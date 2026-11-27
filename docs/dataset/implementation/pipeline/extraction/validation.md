@@ -129,22 +129,20 @@ failure is `extractor_gap`.
 
 ## Failure precedence
 
-When several problems exist, report the earliest in this order:
+One program produces one failure, and a failing stage stops the program, so the
+reported failure is the first check that fires. Precedence is therefore the
+check order, not a rank chosen among all of a program's defects.
 
-1. syntax and module shape;
-2. import;
-3. assignment shape and chained calls;
-4. unknown method and unsupported expression;
-5. unresolved name and duplicate target;
-6. missing final `result`;
-7. AST reference and ID validation;
-8. execution timeout or memory;
-9. CadQuery exception;
-10. recorder and capture failures;
-11. runtime cross-check failures.
+- Stages run in pipeline order. A `02a` failure stops the program before `02b`
+  runs, and a `02b` failure stops it before `02c`; a later stage's failure can
+  only be reported when no earlier stage failed.
+- Within `02a`, the order is
+  [`ast/algorithm/pipeline.md#failure-order`](ast/algorithm/pipeline.md#failure-order):
+  the whole-module checks run first, the first failing statement in program
+  order decides, and AST ID and reference validation runs last.
+- Within a statement, the first failing check in that order decides.
 
-The reported program line and operation ID are the earliest known location for
-the chosen failure.
+The reason tables above give each reason's disposition, not its rank.
 
 ## No partial outputs
 

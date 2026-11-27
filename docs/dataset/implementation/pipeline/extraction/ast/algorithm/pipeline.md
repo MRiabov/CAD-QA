@@ -12,16 +12,57 @@ contract is [`method-signatures.md`](method-signatures.md).
 runs and no partial CadQuery program AST extraction result is emitted.
 
 1. Parse the normalized text with the pinned Python `ast`.
-2. Validate the module shape and the single import.
-3. Walk top-level assignments in order and build bindings.
-4. Build expression trees and classify each assignment.
-5. Derive workplanes, profiles, paths, selectors, and aliases.
-6. Validate the CadQuery program AST extraction result.
-7. Emit the CadQuery program AST extraction result and the instrumented program.
+2. Validate the module-level rules: the single import, at least one assignment,
+   and the final `result` target.
+3. Walk top-level statements in program order. For each statement, validate its
+   shape, resolve its bindings and receivers, build its expression trees,
+   classify it, and derive its records before moving to the next statement.
+4. Validate the CadQuery program AST extraction result: IDs and references.
+5. Emit the CadQuery program AST extraction result and the instrumented program.
+
+## Failure order
+
+One program produces one failure. The passes above run in this order, and a
+failure stops the program; the reported reason is therefore the first check that
+fails, not a rank chosen among all of the program's defects.
+
+The checks that need the whole module run before the statement walk, in this
+order:
+
+1. `syntax`
+2. `import`
+3. `missing_result`
+
+The statement walk then visits statements in program order and stops at the
+first failing statement. Within that statement the checks run in this order:
+
+1. the statement form (`module_shape`) and the target form
+   (`assignment_shape`);
+2. a target already bound (`duplicate_target`);
+3. the assignment's right-hand side form (`unsupported_expression`), starred
+   or `**kwargs` arguments (`assignment_shape`), a chained call (`chained_call`),
+   and the call target (`unsupported_call`);
+4. the method allowlist (`unknown_method`, and `unsupported_call` for a method
+   outside the P0 scope);
+5. the argument signature (`assignment_shape`);
+6. the receiver and input names (`unresolved_name`, and `unsupported_call` for
+   a method on the wrong binding kind).
+
+An alias resolves its target name at step 3, because the name is the assignment's
+right-hand side; the call-only steps that follow do not apply. Argument-signature shape is checked
+only after the method is recognized, so an unknown method reports
+`unknown_method` even when its argument count is also wrong.
+
+After the walk, `invalid_id` and `invalid_reference` validate the derived
+result. There is no ranked list of reasons across statements: a statement's
+position decides between statements, so an earlier `duplicate_target` is
+reported before a later `unknown_method`, and an earlier `unknown_method` is
+reported before a later `duplicate_target`. [`validation.md`](../../validation.md)
+defines each reason's disposition, not an order between reasons.
 
 ## Module validation
 
-Accept exactly this module shape:
+The module shape is exactly:
 
 ```text
 import cadquery as cq
@@ -31,11 +72,19 @@ import cadquery as cq
 ...
 ```
 
-Rules:
+The rules split into two tiers. The whole-module rules run before the statement
+walk:
 
+- The program parses as Python.
 - The first non-empty statement is `import cadquery as cq`.
 - Exactly one import exists; `import cadquery`, other aliases, and
   `from cadquery ...` are rejected.
+- At least one assignment exists.
+- The last assignment target is `result`.
+
+The remaining rules are statement checks, reported at the line of the statement
+that breaks them:
+
 - Every remaining statement is `ast.Assign` with exactly one target, and the
   target is an `ast.Name`.
 - String or constant expression statements, docstrings, `pass`, `assert`,
@@ -45,8 +94,6 @@ Rules:
   `eval`, `exec`, dynamic import, attribute assignment, or augmented assignment.
 - No target name may be assigned twice. Rebinding is rejected because it makes
   receiver history ambiguous.
-- The last assignment target must be `result`.
-- At least one assignment exists.
 
 ## Assignment forms
 

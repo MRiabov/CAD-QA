@@ -2,15 +2,15 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Status:** storage implemented, 2026-11-27; expression projection pending. The
-AST document contract (`EX-27`) replaces the eight-table layout, and the happy
-path, CadQuery selector forms, alias, signature conformance, and the failure-mode
-cases run in `generator/python/tests/test_s02a_extract_cadquery_ast.py` against
-the one `ast_program` row and its `ast_json` document.
+**Status:** storage and failure order implemented, 2026-11-27; expression
+projection pending. The AST document contract (`EX-27`) replaces the eight-table
+layout, and the happy path, CadQuery selector forms, alias, signature
+conformance, and the failure-mode cases run in
+`generator/python/tests/test_s02a_extract_cadquery_ast.py` against the one
+`ast_program` row and its `ast_json` document.
 `test_02a_expression_tree_is_not_evaluated` waits on the `02a` expression
-projection, not on the storage representation; `test_02a_failure_precedence`
-remains blocked on `MC-80`. `import_alias` is the only import field (`MC-78`
-closed).
+projection, not on the storage representation. `import_alias` is the only import
+field (`MC-78` closed).
 
 **Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
 with the accept and reject boundary in
@@ -97,10 +97,16 @@ rule before the 02a depth pass.
   `unsupported_call` and the test's canary file is untouched; a program whose
   body would raise at run time still extracts, because nothing is imported or
   called.
-- `test_02a_failure_precedence` — a program with an unknown method and a
-  duplicate target reports `unknown_method`, and one with a syntax error and an
-  unknown method reports `syntax`, following the documented order rather than
-  the order of discovery.
+- `test_02a_failure_precedence` — the first failing check in the
+  [failure order](../extraction/ast/algorithm/pipeline.md#failure-order)
+  decides. A syntax error with an unknown method reports `syntax`; an unknown
+  method with a missing final `result` reports `missing_result`, because the
+  whole-module checks run first. After that, a statement's position decides: an
+  unknown method on an earlier line and a duplicate target on a later line
+  report `unknown_method`, while a duplicate target on an earlier line and an
+  unknown method on a later line report `duplicate_target`. When one statement
+  both rebinds a target and calls an unknown method, `duplicate_target` wins
+  because the statement checks run `duplicate_target` before `unknown_method`.
 - `test_02a_failure_record` — the rejection carries `pipeline_stage`
   `02a_extract_cadquery_ast`, the reason code from the closed set, the reason's
   `disposition`, `program_line` and `program_span` in the shared failure record,

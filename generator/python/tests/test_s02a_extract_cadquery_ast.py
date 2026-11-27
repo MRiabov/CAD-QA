@@ -3,8 +3,7 @@
 The contract is
 ``docs/dataset/implementation/pipeline/testing/02a-extract-cadquery-ast.md``.
 The happy path reads the one `ast_program` row and its `ast_json` document. The
-expression projection and failure-precedence cases are not here: the former is
-the next `02a` depth item and the latter waits on `MC-80`.
+expression projection is not here: it is the next `02a` depth item.
 """
 
 from __future__ import annotations
@@ -385,6 +384,56 @@ def test_02a_no_execution(tmp_path: Path) -> None:
         extract(program('wp = cq.Workplane("XY")', 'result = open("canary.txt")'))
     assert rejected.value.reason == "unsupported_call"
     assert canary.read_text() == "untouched"
+
+
+def test_02a_failure_precedence() -> None:
+    cases = [
+        (
+            "syntax error before an unknown method",
+            program('wp = cq.Workplane("XY")', "result = wp.magic("),
+            "syntax",
+        ),
+        (
+            "whole-module missing result before a statement failure",
+            program('wp = cq.Workplane("XY")', "bad = wp.magic()", "tail = 1"),
+            "missing_result",
+        ),
+        (
+            "unknown method on an earlier line",
+            program(
+                'wp = cq.Workplane("XY")',
+                "bad = wp.magic()",
+                'bad = cq.Workplane("XY")',
+                "result = bad",
+            ),
+            "unknown_method",
+        ),
+        (
+            "duplicate target on an earlier line",
+            program(
+                'wp = cq.Workplane("XY")',
+                "box = wp.box(1, 2, 3)",
+                "box = wp.box(4, 5, 6)",
+                "bad = wp.magic()",
+                "result = bad",
+            ),
+            "duplicate_target",
+        ),
+        (
+            "duplicate target before an unknown method in one statement",
+            program(
+                'wp = cq.Workplane("XY")',
+                "box = wp.box(1, 2, 3)",
+                "box = wp.magic()",
+                "result = box",
+            ),
+            "duplicate_target",
+        ),
+    ]
+    for label, text, reason in cases:
+        with pytest.raises(AstRejection) as rejected:
+            extract(text)
+        assert rejected.value.reason == reason, label
 
 
 def test_02a_failure_record(tmp_path: Path) -> None:

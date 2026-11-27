@@ -21,7 +21,7 @@ TRANSFORM:
 - record one `AstAlias` per non-call assignment: `alias_id, alias_kind, order, source_line, result_var, target_var, target_expression, source_span`; an alias consumes an assignment index and no operation ID
 - record a CadQuery selector written as a string, as an implicit no-argument call, or as a `cq.NearestToPointSelector` call; do not resolve a CadQuery selector to an entity
 - reject the whole program on the first failed validation with a reason from `syntax, import, module_shape, assignment_shape, unsupported_expression, unsupported_call, chained_call, unknown_method, unresolved_name, duplicate_target, missing_result, invalid_id, invalid_reference, internal`; the row carries that reason's disposition from `../extraction/validation.md`; the result is never partial
-- report the earliest failure in this order: syntax and module shape; import; assignment shape and chained calls; unknown method and unsupported expression; unresolved name and duplicate target; missing final `result`; AST reference and ID validation
+- stop at the first failure in the check order of `../extraction/ast/algorithm/pipeline.md#failure-order`: the whole-module syntax, import, and final-`result` checks first, then the first failing statement in program order, then AST ID and reference validation; a statement's position decides between statements, not its reason
 - do not execute CadQuery and do not produce geometry measurements
 
 WRITE:

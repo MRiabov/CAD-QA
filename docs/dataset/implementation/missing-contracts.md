@@ -14,10 +14,10 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-One entry is open, filed in the 2026-11-27 `02a`-conformance pass: `MC-80`
-(failure precedence). `MC-81` (`transformed`'s operation kind) closed in the
-same pass.
-`MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass.
+No entries are open. `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27
+AST-document pass, `MC-80` closed in the 2026-11-27 failure-order pass, and
+`MC-81` (`transformed`'s operation kind) closed in the 2026-11-27
+`02a`-conformance pass.
 `MC-75` closed in the 2026-11-27 row-identity pass, the first `P0-W3`
 implementation pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
@@ -39,26 +39,8 @@ None.
 
 ### Technical (P0)
 
-Work order:
-
-1. `MC-80` — the failure precedence, one rule and one test reword.
-
-#### MC-80 — two rejections in one program have no stated precedence
-
-[`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#pass-order) runs
-module validation before the assignment walk and classification, and module
-validation rejects a rebound target. So a program that both rebinds a target and
-calls an unknown method reports `duplicate_target`. The test contract
-[`testing/02a-extract-cadquery-ast.md`](pipeline/testing/02a-extract-cadquery-ast.md)
-instead asserts that it reports `unknown_method`, "following the documented order
-rather than the order of discovery". The two documents name different winners and
-neither carries a ranked reason list.
-
-The recommendation is one rule: **the first failing assignment in program order
-decides**, module-level checks (`syntax`, `import`, `module_shape`,
-`missing_result`) first. That keeps "a failure stops the program; no later pass
-runs" literal, and the test example is reworded so the rebound target is the
-later line. `test_02a_failure_precedence` waits on the rule.
+None. `MC-80` closed in the 2026-11-27 failure-order pass and `MC-81` closed in
+the 2026-11-27 `02a`-conformance pass.
 
 ## P1
 
@@ -70,6 +52,18 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 failure-order pass
+
+- `MC-80` — one program produces one failure, and the reported reason is the
+  first check that fires. `02a` runs the whole-module checks (`syntax`, `import`,
+  `missing_result`) before the statement walk, stops at the first failing
+  statement, and runs AST ID and reference validation last; a statement's
+  position decides between statements. The rule is
+  [`pipeline.md#failure-order`](pipeline/extraction/ast/algorithm/pipeline.md#failure-order),
+  [`validation.md`](pipeline/extraction/validation.md#failure-precedence) no
+  longer ranks reasons across statements, and `test_02a_failure_precedence` is
+  implemented.
 
 ## Closed in the 2026-11-27 `02a`-conformance pass
 
