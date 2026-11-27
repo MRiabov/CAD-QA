@@ -29,7 +29,7 @@ program; there is no best-effort fallback.
 |---|---|---|---|
 | `cq.Workplane` | `AstWorkplane` plus `AstOperation` | `workplane` | Start or replace a CadQuery workplane state. |
 | `workplane`, `workplaneFromTagged` | `AstWorkplane` plus `AstOperation` | `workplane` | Derive a CadQuery workplane from the current solid or tag. |
-| `transformed` | `AstWorkplane` plus `AstOperation` | transform | Change the CadQuery workplane frame. |
+| `transformed` | `AstWorkplane` plus `AstOperation` | `workplane` | Change the CadQuery workplane frame. |
 | `center` | `AstOperation` | sketch | Move the sketch cursor. |
 | `translate`, `rotate`, `mirror` | `AstOperation` | transform | Move or mirror the current shape. |
 | `tag` | `AstOperation` | modifier | Attach a named tag; no geometry change. |

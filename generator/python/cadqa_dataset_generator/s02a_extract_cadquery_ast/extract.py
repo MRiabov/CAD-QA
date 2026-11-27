@@ -329,8 +329,8 @@ class Extractor:
         if qualifier is None and method in DEFERRED_METHODS:
             self.reject(
                 "unsupported_call",
-                f"{method}() is allowlisted; its projection awaits the "
-                "AstExpression or transformed-kind contract",
+                f"{method}() is allowlisted; its expression projection is not "
+                "implemented yet",
                 statement.lineno,
             )
         signature = SIGNATURE_BY_CALL.get((qualifier, method))

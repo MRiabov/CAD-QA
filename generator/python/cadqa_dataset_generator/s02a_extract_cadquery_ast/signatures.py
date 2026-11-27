@@ -39,9 +39,9 @@ SHAPE_RECEIVER = frozenset({BindingKind.SHAPE})
 EDGE_RECEIVER = frozenset({BindingKind.EDGE})
 MODULE_RECEIVER = frozenset({BindingKind.MODULE})
 
-# Methods whose expression projection is blocked on `MC-77` or `MC-81`. They are
-# allowlisted, so a rejection names the pending contract instead of
-# `unknown_method`; the entry leaves this set when the contract is settled.
+# Methods whose argument expressions are not projected yet. They are
+# allowlisted, so a rejection names the pending projection instead of
+# `unknown_method`; an entry leaves this set when its projection lands.
 DEFERRED_METHODS = frozenset({"filter", "transformed"})
 
 # CadQuery selector methods the contract excludes by scope. They are real

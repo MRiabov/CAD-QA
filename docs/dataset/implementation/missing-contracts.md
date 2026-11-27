@@ -14,8 +14,9 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Two entries are open, both filed in the 2026-11-27 `02a`-conformance pass:
-`MC-80` (failure precedence) and `MC-81` (`transformed`'s operation kind).
+One entry is open, filed in the 2026-11-27 `02a`-conformance pass: `MC-80`
+(failure precedence). `MC-81` (`transformed`'s operation kind) closed in the
+same pass.
 `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass.
 `MC-75` closed in the 2026-11-27 row-identity pass, the first `P0-W3`
 implementation pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
@@ -41,7 +42,6 @@ None.
 Work order:
 
 1. `MC-80` — the failure precedence, one rule and one test reword.
-2. `MC-81` — `transformed`'s operation kind, one wording change.
 
 #### MC-80 — two rejections in one program have no stated precedence
 
@@ -60,20 +60,6 @@ decides**, module-level checks (`syntax`, `import`, `module_shape`,
 runs" literal, and the test example is reworded so the rebound target is the
 later line. `test_02a_failure_precedence` waits on the rule.
 
-#### MC-81 — `transformed` is a CadQuery workplane operation or a transform operation
-
-[`allowlist.md`](pipeline/extraction/ast/algorithm/allowlist.md#constructors-and-workplanes)
-classifies `transformed` as operation kind `transform`;
-[`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#constructors-and-workplanes)
-classifies it as `workplane`, and its result kind is `workplane` in both. Both
-tables say the mapping is closed.
-
-The recommendation is `workplane`: the call changes the frame and returns a
-CadQuery workplane, `transform` is reserved for `translate`, `rotate`, and
-`mirror` on a solid state, and the `OperationKind` enum already carries both. The
-allowlist row is reworded; the `solid_kind` for `transformed` stays null because
-it produces no solid state.
-
 ## P1
 
 ### Product (P1)
@@ -84,6 +70,19 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 `02a`-conformance pass
+
+- `MC-81` — `transformed` is operation kind `workplane`, not `transform`. The
+  allowlist row now matches
+  [`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#constructors-and-workplanes),
+  [`method-signatures.md`](pipeline/extraction/ast/algorithm/method-signatures.md),
+  and the runtime workplane rule; `transformed` leaves the `SolidKind` transform
+  mapping in
+  [`solids.md`](pipeline/extraction/ast/features/solids.md#mapping) because it
+  produces no solid state, so it carries neither `feature_kind` nor `solid_kind`.
+  The method stays deferred in `02a` until its argument expressions are
+  projected.
 
 ## Closed in the 2026-11-27 AST-document pass
 

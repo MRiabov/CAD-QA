@@ -24,8 +24,11 @@ These fields specialize a `AstOperation` for solid-producing calls.
 - Assembly: `combine`, `newObject`, `add`, `cq.Solid.fuse`, `cq.Compound.fuse`.
 - Modifiers: `cutBlind`, `cutThruAll`, `hole`, `cskHole`, `cboreHole`, `fillet`,
   `chamfer`, `shell`, `split`, `clean`, `rarray`.
-- Transforms: `translate`, `rotate`, `mirror`, `transformed`.
+- Transforms: `translate`, `rotate`, `mirror`.
 
 `feature_kind` and `solid_kind` are AST classifications. The complete method
 table is in [`pipeline.md`](../algorithm/pipeline.md). Runtime material change and topology
 change are measured in [`cadquery/features/effects.md`](../../cadquery/features/effects.md).
+
+`transformed` moves the CadQuery workplane frame and produces no solid state, so
+it carries neither `feature_kind` nor `solid_kind`.
