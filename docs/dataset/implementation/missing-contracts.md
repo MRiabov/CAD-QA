@@ -25,87 +25,104 @@ previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-1. **Does `03b`/`04` row-level identity block the P0-W2 sign-off, or does it
-   wait?** (`MC-75`) The contract is settled: `DS-ADR-07` and the
-   [run contract](run-contract.md#content-identity-and-assignment) already say
-   a unit identity is content and the `03a` plan is a work list. The code still
-   keys the `03b` and `04` pipeline stage identity on the `03a` plan part hash
-   and stores one identity on every part, so a replan deletes and recomputes
-   every accepted task. Closing it is a redesign, not a one-line fix. Either
-   make it part of W2 or defer it with the replan path unused until W4/W5.
-2. **Which exit code does a `run_id` mismatch use?** (`MC-76`) §2, §7 step 3,
-   and the code-1 row of §9.4 make a recomputed `run_id` mismatch a blocked run
-   with exit 1; the CLI section and the code-2 row of §9.4 make a `--run-dir`
-   whose `run_id` differs a usage error with exit 2. Both describe the same
-   event, and the run-contract test list encodes both. Name the rule.
+1. **Does `03b`/`04` row-level identity block W2, or does it wait?** (`MC-75`)
+   The contract is settled in `DS-ADR-07`, but the code keys both pipeline
+   stages on the `03a` plan part hash, so a replan recomputes every accepted
+   task. The recommendation is `P0-W3`; say so if W2 must carry it.
+2. **Which exit code does a `run_id` mismatch use?** (`MC-76`) The run contract
+   says 1 in §2, §7 step 3, and the code-1 row of §9.4, and 2 in the CLI
+   section and the code-2 row. The recommendation is exit 1; confirm it or name
+   the other code.
 
 ## P0
 
 ### Product (P0)
 
-None.
+None. Both owner questions concern how an already-accepted contract is
+implemented, not a new capability.
 
 ### Technical (P0)
 
-Work order: `MC-76` first, because it is a one-line alignment once the owner
-picks a code; then `MC-75`, the larger change. Each entry is blocked on its
-owner question above, and each closes when its owner doc carries the answer.
+Work order:
 
-- `MC-75` — `03b` and `04` do not implement `DS-ADR-07`.
-  [`run-contract.md` §6](run-contract.md#content-identity-and-assignment)
-  states the `03b` identity as `(program_sha256, graph_identity_sha256,
-  task_definition_schema, constructor, construction_seed, quota_target_key)` and
-  says in as many words that "the `03a` plan part hash is not an input", while
-  `04` is keyed by `definition_sha256` and the render inputs. The orchestrator
-  instead hashes every prerequisite's parts into one pipeline stage identity
-  (`environment.pipelineStageIdentity`) and stamps that identity on every part
-  (`cadqa.artifact_identity_sha256`), so `03b`'s identity contains the `03a`
-  plan part hash and the whole `02c` parts hash, and `04`'s contains the whole
-  `03b` parts hash. `removeStaleParts` then deletes every part whose stored
-  identity differs, so a replan or one changed program graph deletes and
-  recomputes every accepted definition and prompt. The audit finding, with its
-  one bare term qualified to match [`glossary.md`](../../glossary.md), was:
+1. `MC-76` — the exit code, a one-line alignment once the code is chosen.
+2. `MC-75` — the identity change; it needs a new resume rule before it needs
+   code.
 
-  > The plan says a `03b` unit is keyed by the program and graph identity, and
-  > the `03a` plan is not an input. The code uses one pipeline stage identity
-  > that includes the plan part hash and the `02c` part hash, and stores it on
-  > every part. A correct fix needs row-level resume (`task_id` +
-  > `definition_sha256`) and a rule that invalidates downstream rows when a
-  > forced upstream changes; without that rule, removing the prerequisite hash
-  > would make `03b` skip silently. I stopped rather than ship half of it.
-  >
-  > Options: defer to W4/W5 with that invalidation rule, or authorize the larger
-  > redesign now.
+#### MC-75 — `03b` and `04` do not implement `DS-ADR-07`
 
-  Closing it needs five pieces, all already named in the docs and none of them
-  implemented: (a) a pipeline stage marker identity that covers the work list
-  and the upstream content identities, so a replan or a graph change re-runs it
-  without invalidating accepted parts; (b) a per-part identity that is the hash
-  of the sorted row identities rather than its enclosing pipeline stage
-  identity; (c) an append-only revision part
-  (`shard-<nn>-<sequence>-<sha256>.parquet`) that never rewrites an accepted
-  row; (d) a row-level resume key for `03b` and `04` — `task_id` with a
-  matching content hash is accepted, a missing `task_id` is new work; and (e)
-  the supersede rule for an upstream content change, where the same `task_id`
-  appears with a different `definition_sha256`: the later revision wins for
-  every reader, and `05` deduplicates the union it exports. The docs state (a)
-  through (d); (e) is the one rule that has no home yet and belongs in
-  [`run-contract.md` §6](run-contract.md#content-identity-and-assignment)
-  before the code changes.
+[`run-contract.md` §6](run-contract.md#content-identity-and-assignment) states
+the `03b` identity as `(program_sha256, graph_identity_sha256,
+task_definition_schema, constructor, construction_seed, quota_target_key)` and
+says in as many words that "the `03a` plan part hash is not an input"; `04` is
+keyed by `definition_sha256` and the render inputs. The orchestrator instead
+hashes every prerequisite's parts into one pipeline stage identity
+(`environment.pipelineStageIdentity`) and stamps that identity on every part
+(`cadqa.artifact_identity_sha256`), so `03b`'s identity contains the `03a` plan
+part hash and the whole `02c` parts hash, and `04`'s contains the whole `03b`
+parts hash. `removeStaleParts` deletes every part whose stored identity differs,
+so a replan or one changed program graph deletes and recomputes every accepted
+definition and prompt.
 
-- `MC-76` — a `run_id` mismatch has two exit codes.
-  [`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)
-  says a recomputed `run_id` that differs from the stored value "exits 1 and
-  names the first field that differs", §7 step 3 repeats it, and the code-1 row
-  of §9.4 lists "manifest mismatch". The CLI section says a `--run-dir` whose
-  `run.json` does not match the current `run_id` "exits 2", and the code-2 row
-  of §9.4 lists a `--run-dir` path "that is missing or has a different
-  `run_id`". Both describe the same recomputed mismatch.
-  `test_run_contract_manifest_mismatch` asserts exit 1 with the field name;
-  `test_run_contract_run_directory_allocation` asserts exit 2 when
-  `--run-dir run0002` receives the `run0001` request. The implementation
-  currently exits 2. Pick one rule and make §2, §7, §8, §9.4, and both tests
-  agree.
+The audit finding, with its one bare term qualified to match
+[`glossary.md`](../../glossary.md), was:
+
+> The plan says a `03b` unit is keyed by the program and graph identity, and
+> the `03a` plan is not an input. The code uses one pipeline stage identity
+> that includes the plan part hash and the `02c` part hash, and stores it on
+> every part. A correct fix needs row-level resume (`task_id` +
+> `definition_sha256`) and a rule that invalidates downstream rows when a
+> forced upstream changes; without that rule, removing the prerequisite hash
+> would make `03b` skip silently. I stopped rather than ship half of it.
+>
+> Options: defer to W4/W5 with that invalidation rule, or authorize the larger
+> redesign now.
+
+Closing it needs five pieces, none of them implemented: (a) a pipeline stage
+marker identity that covers the work list and the upstream content identities,
+so a replan or a graph change recomputes without invalidating accepted parts;
+(b) a per-part identity that is the hash of the sorted row identities rather
+than its enclosing pipeline stage identity; (c) an append-only revision part
+(`shard-<nn>-<sequence>-<sha256>.parquet`) that never rewrites an accepted row;
+(d) a row-level resume key for `03b` and `04` — `task_id` with a matching
+content hash is accepted, a missing `task_id` is new work; and (e) the rule for
+an upstream content change, where the same `task_id` appears with a different
+`definition_sha256`: the later revision supersedes the earlier row for every
+reader, and `05` deduplicates the union it exports.
+
+**Recommendation:** write rule (e) into
+[`run-contract.md` §6](run-contract.md#content-identity-and-assignment) now, and
+implement (a) through (d) in `P0-W3`. Nothing in W2 needs to change: the current
+recompute is deterministic, so a replan costs time, not correctness, and the
+three-program fixture hides that cost. W3 is the first work item where the full
+pool makes it visible, it already replaces the fixture pool, and it changes `02a`
+depth, so the graph identity moves anyway. Until then, treat a replan as a full
+`03b`/`04` recompute and add no fast loop that assumes accepted rows survive one.
+
+#### MC-76 — a `run_id` mismatch has two exit codes
+
+[`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)
+says a recomputed `run_id` that differs from the stored value "exits 1 and names
+the first field that differs", §7 step 3 repeats it, and the code-1 row of §9.4
+lists "manifest mismatch". The CLI section says a `--run-dir` whose `run.json`
+does not match the current `run_id` "exits 2", and the code-2 row of §9.4 lists
+a `--run-dir` path "that is missing or has a different `run_id`". Both describe
+the same recomputed mismatch. `test_run_contract_manifest_mismatch` asserts exit
+1 with the field name; `test_run_contract_run_directory_allocation` asserts exit
+2 when `--run-dir run0002` receives the `run0001` request.
+
+**Recommendation:** make exit 1 the only code for a `run_id` disagreement and
+reserve exit 2 for a malformed invocation — a missing directory, a basename that
+is not `run<NNNN>`, or `--new-run` with `--run-dir`. One check cannot tell "the
+operator named the wrong run" from "an input changed since the run was
+allocated": both are the stored `run.json` disagreeing with the recomputed
+identity, and only the operator can decide which happened. Exit 2 promises a
+fixable command line, which is wrong when the fix is a new run. Then §2, §7 step
+3, and the code-1 row of §9.4 stay as written, the CLI paragraph and the code-2
+row drop the `run_id` sentence, and
+`test_run_contract_run_directory_allocation` expects 1. If the owner prefers 2,
+§2, §7 step 3, the code-1 row, and `test_run_contract_manifest_mismatch` change
+instead.
 
 ## P1
 
