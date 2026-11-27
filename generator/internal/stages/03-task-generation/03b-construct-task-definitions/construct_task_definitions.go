@@ -31,18 +31,28 @@ const TaskDefinitionSchemaVersion = "cadqa-task-v1"
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v1"
 
-// Input is one 03b pass.
+// Input is one 03b pass. Sequence is the revision part to write and
+// ArtifactIdentitySHA256 is that revision's stage identity, which names the
+// part. Accepted and Rejected are the committed rows resume reads: a matching
+// definition_sha256 is skipped, a changed one is appended in this revision.
 type Input struct {
-	Programs               []ProgramGraph
-	Plan                   iocontracts.TaskQuotaPlan
-	OutputDirectory        string
-	FailurePartPath        string
-	ShardCount             int
-	Jobs                   int
-	FlushPolicy            shared.FlushPolicy
-	ArtifactIdentitySHA256 iocontracts.Sha256
-	GeneratorVersion       string
-	ConstructionSeed       int64
+	Programs                  []ProgramGraph
+	Plan                      iocontracts.TaskQuotaPlan
+	OutputDirectory           string
+	FailureDirectory          string
+	Sequence                  int
+	Accepted                  map[string]string
+	Rejected                  map[string]struct{}
+	Targets                   *shared.AppendTargets
+	CommittedDirectory        string
+	CommittedFailureDirectory string
+	FailureTarget             *shared.PartTarget
+	ShardCount                int
+	Jobs                      int
+	FlushPolicy               shared.FlushPolicy
+	ArtifactIdentitySHA256    iocontracts.Sha256
+	GeneratorVersion          string
+	ConstructionSeed          int64
 }
 
 // ProgramGraph is one program's graph location and assignment.
@@ -109,13 +119,55 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if shardCount < 1 {
 		shardCount = 1
 	}
-	type shardState struct {
+	type partState struct {
+		target  shared.PartTarget
 		rows    []iocontracts.TaskDefinition
+		dirty   bool
 		tracker *shared.FlushTracker
 	}
-	shards := map[int]*shardState{}
+	parts := map[shared.PartTarget]*partState{}
+	committedDirectory := input.CommittedDirectory
+	if committedDirectory == "" {
+		committedDirectory = input.OutputDirectory
+	}
+	existingFailures, err := shared.ReadParquetIfExists[shared.FailureRecord](input.committedFailurePartPath())
+	if err != nil {
+		return Output{}, err
+	}
+	var loadErr error
+	// loadPart seeds a part with the rows already committed for this revision,
+	// so a resumed or forced part is completed rather than narrowed to the rows
+	// this pass happened to recompute.
+	loadPart := func(target shared.PartTarget) *partState {
+		if state, ok := parts[target]; ok {
+			return state
+		}
+		path := shared.SequencedPartPath(committedDirectory, target.Shard, target.Sequence, shardCount, string(target.Identity))
+		rows, err := shared.ReadParquetIfExists[iocontracts.TaskDefinition](path)
+		if err != nil {
+			if input.CommittedDirectory == "" {
+				loadErr = err
+				return nil
+			}
+			// A forced recompute repairs the unreadable part, so it starts empty.
+			rows = nil
+		}
+		state := &partState{target: target, rows: rows, tracker: shared.NewFlushTracker(input.FlushPolicy)}
+		parts[target] = state
+		return state
+	}
+	if input.Targets != nil {
+		for _, target := range input.Targets.Parts {
+			loadPart(target)
+		}
+	}
 	var failures []shared.FailureRecord
 	failureTracker := shared.NewFlushTracker(input.FlushPolicy)
+	if input.Targets != nil {
+		for _, target := range input.Targets.Parts {
+			loadPart(target)
+		}
+	}
 	writer := shared.NewPartWriter(ctx, 2*jobs)
 	var submitErr error
 	submit := func(write func() error) {
@@ -132,7 +184,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			failures = append(failures, *result.failure)
 			failureTracker.Add(1)
 			if failureTracker.Due() {
-				rows := slices.Clone(failures)
+				rows := mergeFailureRows(existingFailures, failures)
 				submit(func() error { return writeFailurePart(input, rows, false) })
 				failureTracker.Reset()
 				output.FlushCount++
@@ -140,44 +192,66 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			continue
 		}
 		taskIDs[result.index] = result.definition.TaskID
-		shard := shared.ShardFor(result.definition.ProgramSHA256, shardCount)
-		state, ok := shards[shard]
-		if !ok {
-			state = &shardState{tracker: shared.NewFlushTracker(input.FlushPolicy)}
-			shards[shard] = state
+		if loadErr != nil {
+			continue
 		}
-		state.rows = append(state.rows, result.definition)
+		if stored, ok := input.Accepted[result.definition.TaskID]; ok && stored == result.definition.DefinitionSHA256 {
+			continue
+		}
+		if _, ok := input.Rejected[result.definition.TaskID]; ok {
+			continue
+		}
+		shard := shared.ShardFor(result.definition.ProgramSHA256, shardCount)
+		target := input.targetFor(result.definition.TaskID, shard)
+		state := loadPart(target)
+		if state == nil {
+			continue
+		}
+		state.rows = mergeDefinitionRows(state.rows, []iocontracts.TaskDefinition{result.definition}, input.CommittedDirectory != "")
+		state.dirty = true
 		state.tracker.Add(1)
 		if state.tracker.Due() {
 			rows := slices.Clone(state.rows)
-			submit(func() error { return writeDefinitionPart(input, shard, shardCount, rows, false) })
+			submit(func() error { return writeDefinitionPart(input, target, shardCount, rows, false) })
 			state.tracker.Reset()
 			output.FlushCount++
 		}
+	}
+	if loadErr != nil {
+		_ = writer.Close()
+		return Output{}, loadErr
 	}
 	for _, taskID := range taskIDs {
 		if taskID != "" {
 			output.TaskIDs = append(output.TaskIDs, taskID)
 		}
 	}
-	shardIndexes := make([]int, 0, len(shards))
-	for shard := range shards {
-		shardIndexes = append(shardIndexes, shard)
+	targets := make([]shared.PartTarget, 0, len(parts))
+	for target := range parts {
+		targets = append(targets, target)
 	}
-	sort.Ints(shardIndexes)
-	for _, shard := range shardIndexes {
-		rows := shards[shard].rows
+	sort.Slice(targets, func(left, right int) bool {
+		if targets[left].Sequence != targets[right].Sequence {
+			return targets[left].Sequence < targets[right].Sequence
+		}
+		return targets[left].Shard < targets[right].Shard
+	})
+	for _, target := range targets {
+		state := parts[target]
+		if len(state.rows) == 0 && !state.dirty {
+			continue
+		}
+		rows := state.rows
 		sort.Slice(rows, func(left, right int) bool {
 			return rows[left].TaskID < rows[right].TaskID
 		})
-		path := shared.SequencedPartPath(input.OutputDirectory, shard, 0, shardCount, string(input.ArtifactIdentitySHA256))
-		submit(func() error { return writeDefinitionPart(input, shard, shardCount, rows, true) })
-		output.PartPaths = append(output.PartPaths, path)
+		submit(func() error { return writeDefinitionPart(input, target, shardCount, rows, true) })
+		output.PartPaths = append(output.PartPaths, input.partPath(target, shardCount))
 	}
 	output.FailureCount = len(failures)
-	if len(failures) > 0 {
-		shared.SortFailureRecords(failures)
-		submit(func() error { return writeFailurePart(input, failures, true) })
+	if len(failures) > 0 || (input.CommittedFailureDirectory != "" && len(existingFailures) > 0) {
+		rows := mergeFailureRows(existingFailures, failures)
+		submit(func() error { return writeFailurePart(input, rows, true) })
 	}
 	if err := writer.Close(); err != nil {
 		return Output{}, err
@@ -188,14 +262,104 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	return output, nil
 }
 
-func writeDefinitionPart(input Input, shard, shardCount int, rows []iocontracts.TaskDefinition, complete bool) error {
+// targetFor returns the part a definition is written to. A forced recompute
+// supplies the committed layout; a normal pass writes the new revision.
+func (input Input) targetFor(taskID string, shard int) shared.PartTarget {
+	if input.Targets != nil {
+		if target := input.Targets.Target(taskID, shard); target.Identity != "" {
+			return target
+		}
+	}
+	return shared.PartTarget{Shard: shard, Sequence: input.Sequence, Identity: input.ArtifactIdentitySHA256}
+}
+
+func (input Input) failureTarget() shared.PartTarget {
+	if input.FailureTarget != nil {
+		return *input.FailureTarget
+	}
+	return shared.PartTarget{Sequence: input.Sequence, Identity: input.ArtifactIdentitySHA256}
+}
+
+func (input Input) partPath(target shared.PartTarget, shardCount int) string {
+	return shared.SequencedPartPath(input.OutputDirectory, target.Shard, target.Sequence, shardCount, string(target.Identity))
+}
+
+func (input Input) committedFailurePartPath() string {
+	target := input.failureTarget()
+	directory := input.CommittedFailureDirectory
+	if directory == "" {
+		directory = input.FailureDirectory
+	}
+	return shared.SequencedPartPath(directory, 0, target.Sequence, input.ShardCount, string(target.Identity))
+}
+
+func (input Input) failurePartPath() string {
+	target := input.failureTarget()
+	return shared.SequencedPartPath(input.FailureDirectory, 0, target.Sequence, input.ShardCount, string(target.Identity))
+}
+
+func definitionUnitIdentities(rows []iocontracts.TaskDefinition) []shared.UnitIdentity {
+	units := make([]shared.UnitIdentity, 0, len(rows))
+	for _, row := range rows {
+		units = append(units, shared.UnitIdentity{Key: row.TaskID, Identity: row.DefinitionSHA256})
+	}
+	return units
+}
+
+// mergeDefinitionRows unions rows by task_id. A forced recompute keeps the
+// committed row when its definition_sha256 agrees, so an accepted row keeps the
+// assignment it was constructed under and is reproduced byte for byte.
+func mergeDefinitionRows(existing, added []iocontracts.TaskDefinition, preferCommitted bool) []iocontracts.TaskDefinition {
+	byTask := make(map[string]iocontracts.TaskDefinition, len(existing)+len(added))
+	for _, row := range existing {
+		byTask[row.TaskID] = row
+	}
+	for _, row := range added {
+		if preferCommitted {
+			if current, ok := byTask[row.TaskID]; ok && current.DefinitionSHA256 == row.DefinitionSHA256 {
+				continue
+			}
+		}
+		byTask[row.TaskID] = row
+	}
+	rows := make([]iocontracts.TaskDefinition, 0, len(byTask))
+	for _, row := range byTask {
+		rows = append(rows, row)
+	}
+	sort.Slice(rows, func(left, right int) bool {
+		return rows[left].TaskID < rows[right].TaskID
+	})
+	return rows
+}
+
+func mergeFailureRows(existing, added []shared.FailureRecord) []shared.FailureRecord {
+	byID := make(map[uuid.UUID]shared.FailureRecord, len(existing)+len(added))
+	for _, row := range existing {
+		byID[row.FailureID] = row
+	}
+	for _, row := range added {
+		byID[row.FailureID] = row
+	}
+	rows := make([]shared.FailureRecord, 0, len(byID))
+	for _, row := range byID {
+		rows = append(rows, row)
+	}
+	shared.SortFailureRecords(rows)
+	return rows
+}
+
+func writeDefinitionPart(input Input, target shared.PartTarget, shardCount int, rows []iocontracts.TaskDefinition, complete bool) error {
+	identity, err := shared.UnitSetIdentity(definitionUnitIdentities(rows))
+	if err != nil {
+		return err
+	}
 	return shared.WriteParquetPart(
-		shared.SequencedPartPath(input.OutputDirectory, shard, 0, shardCount, string(input.ArtifactIdentitySHA256)),
+		input.partPath(target, shardCount),
 		rows,
 		shared.PartMetadata{
 			PipelineStage:          iocontracts.Stem03bConstructTaskDefinitions,
-			Shard:                  fmt.Sprintf("%02d-of-%02d", shard, shardCount),
-			ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+			Shard:                  fmt.Sprintf("%02d-of-%02d", target.Shard, shardCount),
+			ArtifactIdentitySHA256: identity,
 			SchemaVersion:          TaskDefinitionSchemaVersion,
 			GeneratorVersion:       input.GeneratorVersion,
 			Complete:               complete,
@@ -204,13 +368,30 @@ func writeDefinitionPart(input Input, shard, shardCount int, rows []iocontracts.
 }
 
 func writeFailurePart(input Input, rows []shared.FailureRecord, complete bool) error {
-	return shared.WriteParquetPart(input.FailurePartPath, rows, shared.PartMetadata{
+	identity, err := shared.UnitSetIdentity(failureUnitIdentities(rows))
+	if err != nil {
+		return err
+	}
+	return shared.WriteParquetPart(input.failurePartPath(), rows, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03bConstructTaskDefinitions,
-		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		ArtifactIdentitySHA256: identity,
 		SchemaVersion:          TaskDefinitionSchemaVersion,
 		GeneratorVersion:       input.GeneratorVersion,
 		Complete:               complete,
 	})
+}
+
+func failureUnitIdentities(rows []shared.FailureRecord) []shared.UnitIdentity {
+	units := make([]shared.UnitIdentity, 0, len(rows))
+	for _, row := range rows {
+		key := row.ProgramID
+		if row.TaskID != nil {
+			key = *row.TaskID
+		}
+		identity := row.FailureID.String() + "\x00" + row.ReasonCode
+		units = append(units, shared.UnitIdentity{Key: key, Identity: identity})
+	}
+	return units
 }
 
 func buildDefinition(program ProgramGraph, input Input) (iocontracts.TaskDefinition, error) {

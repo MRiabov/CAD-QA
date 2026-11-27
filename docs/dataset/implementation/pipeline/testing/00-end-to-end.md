@@ -62,7 +62,10 @@ root; it allocates `run0001`.
 - a second run with the same inputs and the same runs root reuses `run0001`,
   writes byte-identical `release.parquet` and the same `release_id`, executes no
   unit, writes no part, and leaves every pipeline stage completion marker
-  unchanged.
+  unchanged;
+- a replan — a new plan version with the same content — reruns `03b`, appends no
+  definition part, leaves the accepted definition parts byte-identical, and
+  leaves `04` and the release unchanged.
 
 **TDD pin:** pins the chain's count reconciliation, the one-step volume row's
 answer against the graph measurement, split isolation, the skeleton validation mode's

@@ -61,7 +61,7 @@ TRANSFORM:
 - derive `clue_types` from `clue_reduction_form_profile`, in the same order
 - `prompt_sha256 = SHA-256(prompt UTF-8 bytes)` after rendering
 - one row per `task_id`; rendering does not reject a definition
-- a `04` unit is one task; row identity is the definition content and render inputs, not the `03b` part hash; resume skips a `task_id` with the same content hash and a later revision appends a part (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
+- a `04` unit is one task; row identity is the definition content and render inputs, not the `03b` part hash; resume skips a `task_id` with the same content hash and a later revision appends a part; a changed content hash is superseded by the later revision (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - a projection that needs a field the definition lacks is a `03b` defect
 
 WRITE:

@@ -247,7 +247,7 @@ A part's Parquet key-value metadata carries:
 | `cadqa.pipeline_stage` | Pipeline stage doc stem. |
 | `cadqa.shard` | Shard number and count, for example `07-of-16`; absent for a one-unit part. |
 | `cadqa.unit_key` | Unit key when the part holds one unit (`02b`); absent for a sharded part. |
-| `cadqa.artifact_identity_sha256` | Hash of the sorted unit identities in the part. |
+| `cadqa.artifact_identity_sha256` | The part's identity. A one-unit part (`02b`) records the unit identity; a rewritten shard records the writing pipeline stage's identity; an append-only `03b` or `04` part records the hash of the sorted `(unit_key, content identity)` pairs it holds. |
 | `cadqa.schema_version` | Schema version of the part. |
 | `cadqa.generator_version` | Declared generator version. |
 | `cadqa.complete` | `true` when the part holds every row it was written for; `false` for an intermediate flush. For a rewritten shard that means every unit of the shard; for an append-only `03b` or `04` part it means every row of that revision segment. |
@@ -259,15 +259,22 @@ write the new part, commit it, then remove the superseded part after the
 completion marker names the new part set. A crash between the new part and the removal leaves a
 stale part that the next run ignores by identity and removes.
 
+A sequenced part name ends in the writing revision's stage identity, so a part
+from an earlier revision is identifiable from its name; the metadata hash
+identifies its rows.
+
 A shard may be flushed before every unit in it is done. The rows present are
 committed and complete for their units; `cadqa.complete` is `false` until the last
 row the part was written for is present. A later revision of `03b` or `04`
 appends a new part with a sequence suffix instead of rewriting an earlier part,
 because accepted rows are immutable and a replan must not rewrite them
 ([`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
-Resume unions the parts and deduplicates by unit key, requiring the content
-identity to agree. A shard is complete when every unit of it is present in the union of its
-parts, not in any single part.
+Resume unions the parts and deduplicates by unit key. The highest revision
+sequence wins: when the same unit key appears with a different content identity,
+the later revision supersedes the earlier row for every reader. Two different
+content identities for one unit key in the same revision are a defect. A shard
+is complete when every unit of it is present in the union of its parts, not in
+any single part.
 
 The complete part is written in a pipeline stage's stable sort order. An intermediate
 flush may be in completion order, because the complete part replaces it. For an
@@ -471,7 +478,11 @@ For `03b` and `04`, the unit is one task and the identity is row-level:
   release_seed, release_schema, renderer)`.
 
 The `03a` plan part hash is not an input to either. A replan changes the work
-list and leaves every accepted row valid. Shard membership is not an identity
+list and leaves every accepted row valid. An upstream content change is not a
+replan: the same `task_id` then appears with a different `definition_sha256`, and
+the later revision supersedes the earlier row for every reader; `05`
+deduplicates the union it exports. A corrupt part is the integrity error, not a
+stale row. Shard membership is not an identity
 input (`DS-ADR-08`): a shard's hash changes when a sibling unit changes, so
 downstream identity uses the unit's content identity, never the shard file hash.
 
@@ -520,12 +531,13 @@ The resume rule is:
 5. Release the lock and print the summary.
 
 A unit whose identity does not match the current identity is stale and is
-recomputed. A shard is rewritten when any of its units is recomputed. For a
-row-level unit (`03b`, `04`), staleness is per row as
+recomputed. A rewritten shard is replaced when any of its units is recomputed.
+For a row-level unit (`03b`, `04`), staleness is per row as
 [`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
 requires: a `task_id` whose stored content hash disagrees with the current
-computation is an integrity error, not a silent rewrite, because accepted content
-is immutable. A part that fails to
+computation is superseded, so the new row is appended in the next revision part
+and every reader resolves the union to the latest sequence. An accepted part is
+never rewritten. A part that fails to
 parse, or whose metadata is missing, is an integrity error:
 the run exits 1, names the file, and leaves the recovery to
 `--force <pipeline stage>`. A corrupt part is replaced; a valid part is compared

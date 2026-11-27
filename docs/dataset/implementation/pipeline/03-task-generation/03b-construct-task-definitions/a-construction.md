@@ -284,8 +284,9 @@ family and task reasoning step count; `03a` computes it from the remaining step
 quota. On resume, reconcile the `DeficitLedger` accepted counts
 from the committed `TaskDefinition` parts, then construct only the remaining
 target count. A `task_id` already present in the parts or the failure partition
-is skipped when its `definition_sha256` agrees; a disagreement is an integrity
-error. A later revision appends a new shard part instead of rewriting an accepted
+is skipped when its `definition_sha256` agrees; a changed hash means an upstream
+content input moved, and the later revision supersedes the row. A later revision
+appends a new shard part instead of rewriting an accepted
 one, and the plan version is not part of the row identity
 ([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)). Accepted definitions are not regenerated or revalidated while the
 input versions are unchanged. It does not top up a quota target incrementally

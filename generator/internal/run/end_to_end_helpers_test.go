@@ -299,3 +299,76 @@ func assertStageCountsReconcile(t *testing.T, runDir string) {
 		}
 	}
 }
+
+// committedPartFiles records the committed part paths and bytes hashes of one
+// pipeline stage's parts directory.
+func committedPartFiles(t *testing.T, directory string) map[string]string {
+	t.Helper()
+	committed := map[string]string{}
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatalf("read %s: %v", directory, err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		path := filepath.Join(directory, entry.Name())
+		committed[path] = fileHash(t, path)
+	}
+	return committed
+}
+
+func assertPartFilesUnchanged(t *testing.T, committed map[string]string) {
+	t.Helper()
+	for path, want := range committed {
+		if got := fileHash(t, path); got != want {
+			t.Fatalf("%s changed", path)
+		}
+	}
+}
+
+// replanTaskQuotaPlan bumps the committed plan version the way the fast loop
+// does: it rewrites the 03a part and repairs the 03a marker's parts hash. The
+// 03a identity is unchanged because its inputs are unchanged.
+func replanTaskQuotaPlan(t *testing.T, runDir string) {
+	t.Helper()
+	partsDirectory := filepath.Join(runDir, string(iocontracts.Stem03aAllocateTaskQuotas), "parts")
+	entries, err := os.ReadDir(partsDirectory)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("read 03a parts: %v, %d entries", err, len(entries))
+	}
+	path := filepath.Join(partsDirectory, entries[0].Name())
+	rows, err := shared.ReadParquet[iocontracts.TaskQuotaPlan](path)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("read 03a plan: %v, %d rows", err, len(rows))
+	}
+	plan := rows[0]
+	plan.PlanVersion++
+	metadata, err := shared.ReadPartMetadata(path)
+	if err != nil {
+		t.Fatalf("read 03a metadata: %v", err)
+	}
+	if err := shared.WriteParquetPart(path, []iocontracts.TaskQuotaPlan{plan}, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
+		Shard:                  metadata["cadqa.shard"],
+		ArtifactIdentitySHA256: iocontracts.Sha256(metadata["cadqa.artifact_identity_sha256"]),
+		SchemaVersion:          metadata["cadqa.schema_version"],
+		GeneratorVersion:       metadata["cadqa.generator_version"],
+		Complete:               metadata["cadqa.complete"] == "true",
+	}); err != nil {
+		t.Fatalf("rewrite 03a plan: %v", err)
+	}
+	marker, err := shared.ReadPipelineStageMarker(runDir, iocontracts.Stem03aAllocateTaskQuotas)
+	if err != nil || marker == nil {
+		t.Fatalf("read 03a marker: %v", err)
+	}
+	hash, err := shared.HashParts([]string{path})
+	if err != nil {
+		t.Fatalf("hash 03a plan: %v", err)
+	}
+	marker.PartsSHA256 = hash
+	if err := shared.WritePipelineStageMarker(runDir, *marker); err != nil {
+		t.Fatalf("rewrite 03a marker: %v", err)
+	}
+}

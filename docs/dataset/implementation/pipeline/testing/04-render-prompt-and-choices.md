@@ -53,6 +53,12 @@ selected text, not an internal index.
 `test_04_parallel_merge` — rendering the same definitions in parallel produces a
 table byte-identical to the sequential render, merged by `task_id`.
 
+`test_04_row_resume_appends_a_revision` — with a committed part, an unchanged
+render writes no part and leaves the committed part byte-identical; a changed
+answer keeps the `task_id` and appends a superseding row in the next revision
+part. The part's `cadqa.artifact_identity_sha256` is the hash of its sorted
+`(task_id, row content identity)` pairs.
+
 `test_04_newline_collapse` — a task with an empty choice list leaves exactly one
 blank line at the end of the prompt, and a rendered part containing three
 newlines collapses to two.

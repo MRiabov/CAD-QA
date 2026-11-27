@@ -80,7 +80,7 @@ TRANSFORM:
 - construct one batch per plan revision from `construction_attempt_budgets`; accepted definitions are capped at the target; do not top up a target inside the revision
 - a batch is one program pass at one task reasoning step count: the graph and census are loaded once and every target assigned to the program at that step count is filled from the same pass
 - on resume, reconcile accepted counts from the committed `TaskDefinition` parts, then construct only the remaining target count
-- a `task_id` already present in the parts or the failure partition is skipped when its `definition_sha256` agrees; a disagreement is an integrity error; a later revision appends a part instead of rewriting an accepted one, and the plan version is not part of the row identity (`DS-ADR-07`, `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
+- a `task_id` already present in the parts or the failure partition is skipped when its `definition_sha256` agrees; a later revision supersedes a row whose content hash changed; a later revision appends a part instead of rewriting an accepted one, and the plan version is not part of the row identity (`DS-ADR-07`, `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - extra accepted definitions become reserve; they are not release rows
 - an underfilled target is a deficit for `03c`; do not loop inside `03b`
 

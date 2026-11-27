@@ -161,6 +161,17 @@ func ReadParquet[T any](path string, options ...parquet.ReaderOption) ([]T, erro
 	return rows, nil
 }
 
+// ReadParquetIfExists reads a typed Parquet file and returns no rows when the
+// path does not exist. It is the resume reader for an append-only part that a
+// revision has not written yet.
+func ReadParquetIfExists[T any](path string) ([]T, error) {
+	rows, err := ReadParquet[T](path)
+	if err != nil && errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return rows, err
+}
+
 // ReadArtifactMetadata returns the key/value metadata stored in a Parquet file.
 func ReadArtifactMetadata(path string) (map[string]string, error) {
 	file, err := os.Open(path)

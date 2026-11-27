@@ -30,6 +30,12 @@ type environment struct {
 	options  RunOptions
 	logger   *slog.Logger
 	cache    shared.Cache
+	// committedPartsDirectory and committedFailuresDirectory are set while a
+	// forced append-only pipeline stage runs: the live directories are moved
+	// aside, so that pipeline stage reads the committed rows and part layout from
+	// the backup.
+	committedPartsDirectory    string
+	committedFailuresDirectory string
 }
 
 // flushPolicy is the run's Parquet commit cadence for stages that hold rows.
@@ -271,7 +277,17 @@ func (e *environment) runPipelineStageWithForce(
 		_ = os.Rename(backupFailures, failuresDir)
 	}
 
+	restoreCommitted := func() {}
+	if appendOnlyPipelineStage(pipelineStage) {
+		e.committedPartsDirectory = backupParts
+		e.committedFailuresDirectory = backupFailures
+		restoreCommitted = func() {
+			e.committedPartsDirectory = ""
+			e.committedFailuresDirectory = ""
+		}
+	}
 	result, runErr := e.runPipelineStage(ctx, pipelineStage)
+	restoreCommitted()
 	if runErr != nil {
 		restore()
 		return pipelineStageResult{}, runErr
@@ -462,6 +478,17 @@ func (e *environment) writeMarker(
 	})
 }
 
+// appendOnlyPipelineStage reports whether a pipeline stage appends a revision
+// part instead of rewriting a shard (DS-ADR-07).
+func appendOnlyPipelineStage(pipelineStage iocontracts.PipelineStageStem) bool {
+	switch pipelineStage {
+	case iocontracts.Stem03bConstructTaskDefinitions, iocontracts.Stem04RenderPromptAndChoices:
+		return true
+	default:
+		return false
+	}
+}
+
 // runPipelineStage dispatches one pipeline stage. The per-pipeline stage bodies live in
 // stage_wiring.go.
 func (e *environment) runPipelineStage(ctx context.Context, pipelineStage iocontracts.PipelineStageStem) (pipelineStageResult, error) {
@@ -488,7 +515,14 @@ func (e *environment) interruptBudget(pipelineStage iocontracts.PipelineStageSte
 // the current identity is valid partial progress and is kept. A stale part left
 // in place would otherwise be hashed into the next completion marker and read
 // by the next pipeline stage.
+//
+// 03b and 04 are append-only: a part from an earlier revision holds accepted
+// rows, so it is never stale work. Their row-level resume decides what to
+// recompute (DS-ADR-07), and the completion marker covers the whole union.
 func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageStem) error {
+	if appendOnlyPipelineStage(pipelineStage) {
+		return nil
+	}
 	identity := e.pipelineStageIdentityValue(pipelineStage)
 	set, err := shared.ScanPipelineStageParts(e.runDir, pipelineStage)
 	if err != nil {

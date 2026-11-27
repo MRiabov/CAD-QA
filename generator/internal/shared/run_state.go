@@ -350,6 +350,28 @@ type PartSet struct {
 	FailureParts []string
 }
 
+// ListPartPaths returns the committed entries of a parts directory, sorted by
+// name. A directory that does not exist is empty.
+func ListPartPaths(directory string) ([]string, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("scan %s: %w", directory, err)
+	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
+			return nil, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(directory, name))
+		}
+		paths = append(paths, filepath.Join(directory, name))
+	}
+	slices.Sort(paths)
+	return paths, nil
+}
+
 // ScanPipelineStageParts lists committed parts. Only directories and files directly
 // under parts/ and failures/ count; a .tmp- path is an integrity error.
 func ScanPipelineStageParts(runDir string, pipelineStage iocontracts.PipelineStageStem) (PartSet, error) {

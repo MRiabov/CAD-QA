@@ -14,6 +14,14 @@ identity is recorded as `definition_unique` and does not consume quota.
 a byte-identical definition and `definition_sha256`; a changed `plan_version`
 does not change either.
 
+`test_03b_row_resume_appends_a_revision` — with a committed part, a replan with
+the same content writes no part and leaves the committed part byte-identical; a
+changed graph keeps the `task_id`, appends a superseding row in the next
+`shard-<nn>-<sequence>-<sha256>.parquet` part, and leaves the earlier part
+unchanged; a resume that lost a row recompletes its part byte for byte. The
+part's `cadqa.artifact_identity_sha256` is the hash of its sorted
+`(task_id, definition_sha256)` pairs.
+
 `test_03b_hash_boundaries` — `definition_sha256` changes when a content field or
 an input version changes, and does not change when `plan_version`, `split`,
 `subset`, or `cadevolve_program_family_id` changes. `answer_sha256` changes when

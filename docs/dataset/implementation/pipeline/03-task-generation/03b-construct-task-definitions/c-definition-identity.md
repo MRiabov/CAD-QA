@@ -103,7 +103,9 @@ changing an accepted definition, so hashing them would invalidate every accepted
 definition on every replan (`TG-3`). The run-level consequence is
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list):
 `03b` and `04` resume per `task_id` with a matching content hash and append a
-revision part instead of rewriting an accepted row.
+revision part instead of rewriting an accepted row. A changed `definition_sha256`
+for an accepted `task_id` means an upstream content input moved; the later
+revision supersedes the earlier row for every reader.
 
 `answer_sha256` covers `gold_answer`, `tolerance`, `scoring_rule`, and
 `answer_schema_version`. For a multiple-choice task it also

@@ -66,7 +66,9 @@ omit a check the skeleton skips.
 
 ## Scope
 
-- Validate the release table schema and row counts.
+- Validate the release table schema and row counts. The table is the union of
+  `04`'s revision parts; `05` deduplicates by `task_id` and keeps the highest
+  revision sequence, so the exported table has one row per task.
 - Check that the prompt is answer-free.
 - Check `task_id` uniqueness and exactly one answer set per row.
 - Check the release projection: recompute `prompt_sha256` from the `prompt`

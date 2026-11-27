@@ -142,20 +142,30 @@ func Run(ctx context.Context, input Input) (Output, error) {
 }
 
 func readReleaseTable(paths []string) (iocontracts.ReleaseTable, error) {
-	var table iocontracts.ReleaseTable
-	seen := map[string]struct{}{}
-	for _, path := range paths {
+	// 04 appends revision parts, so the same task_id may appear more than once.
+	// The latest revision supersedes the earlier row; within one revision a
+	// duplicate is a defect (run-contract.md §4.1).
+	ordered := append([]string{}, paths...)
+	shared.SortPartsByRevision(ordered)
+	byTask := map[string]iocontracts.ReleaseRow{}
+	seen := map[string]int{}
+	for _, path := range ordered {
+		revision, _ := shared.ParsePartRevision(path)
 		rows, err := shared.ReadParquet[iocontracts.ReleaseRow](path)
 		if err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
-			if _, duplicate := seen[row.TaskID]; duplicate {
-				return nil, fmt.Errorf("release table has duplicate task_id %q", row.TaskID)
+			if previous, duplicate := seen[row.TaskID]; duplicate && previous == revision.Sequence {
+				return nil, fmt.Errorf("release table part %s repeats task_id %q in revision %d", path, row.TaskID, revision.Sequence)
 			}
-			seen[row.TaskID] = struct{}{}
-			table = append(table, row)
+			seen[row.TaskID] = revision.Sequence
+			byTask[row.TaskID] = row
 		}
+	}
+	table := make(iocontracts.ReleaseTable, 0, len(byTask))
+	for _, row := range byTask {
+		table = append(table, row)
 	}
 	sort.Slice(table, func(left, right int) bool {
 		return table[left].TaskID < table[right].TaskID

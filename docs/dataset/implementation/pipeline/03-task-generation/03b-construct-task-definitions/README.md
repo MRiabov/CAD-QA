@@ -17,8 +17,10 @@ canonical identity.
 The records are Parquet shard parts. A `03b` unit is one task and its identity is
 content, not the plan or the `03a` part hash: resume reads the committed parts and
 skips a `task_id` already present with the same `definition_sha256`; a rejected
-`task_id` is in the failure partition and is also skipped. A later revision
-appends a part instead of rewriting an accepted definition. The decision is
+`task_id` is in the failure partition and is also skipped. A `task_id` whose
+`definition_sha256` changed is superseded by the later revision, not rewritten in
+place. A later revision appends a part instead of rewriting an accepted
+definition. The decision is
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
 the persistence and resume rules are in
 [`../../../run-contract.md`](../../../run-contract.md#4-incremental-parquet-persistence).

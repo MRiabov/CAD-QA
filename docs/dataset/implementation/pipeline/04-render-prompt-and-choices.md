@@ -114,9 +114,10 @@ harness adds its own system prompt, answer instruction, and submission format;
   part hash ([`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
   A shard is flushed at most every 30 seconds or every `--flush-rows` rows,
   whichever comes first. Resume reads the committed parts and skips a `task_id`
-  that is already present with the same content hash. A later render revision appends a part
-  instead of rewriting an accepted one. The flush, persistence, and resume rules
-  are in
+  that is already present with the same content hash. A `task_id` whose content
+  hash changed is superseded by the later render revision. A later render revision
+  appends a part instead of rewriting an accepted one. The flush, persistence,
+  and resume rules are in
   [`../run-contract.md`](../run-contract.md#4-incremental-parquet-persistence).
 
 ## No rejection

@@ -333,6 +333,27 @@ func TestPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("second run wrote parts: %d, was %d", got, partCountBefore)
 	}
 
+	t.Run("a replan appends no definition and skips the render", func(t *testing.T) {
+		definitions := committedPartFiles(t, filepath.Join(runDir, "03b-construct-task-definitions", "parts"))
+		renders := committedPartFiles(t, filepath.Join(runDir, "04-render-prompt-and-choices", "parts"))
+		replanTaskQuotaPlan(t, runDir)
+		logs.Reset()
+		if err := Run(context.Background(), options, &logs); err != nil {
+			t.Fatalf("replanned run: %v\nlogs:\n%s", err, logs.String())
+		}
+		assertPartFilesUnchanged(t, definitions)
+		assertPartFilesUnchanged(t, renders)
+		if got := fileHash(t, filepath.Join(releaseDir, "release.parquet")); got != releaseHash {
+			t.Fatalf("a replan changed release.parquet")
+		}
+		if !strings.Contains(logs.String(), `"pipeline_stage":"03b-construct-task-definitions","event":"start"`) {
+			t.Fatalf("a replan did not rerun 03b")
+		}
+		if !strings.Contains(logs.String(), `"pipeline_stage":"04-render-prompt-and-choices","event":"skip"`) {
+			t.Fatalf("a replan rebuilt the render:\n%s", logs.String())
+		}
+	})
+
 	interruptedProgram := pool.Programs[0].ProgramSHA256
 	for _, pipelineStage := range []string{"02a-extract-cadquery-ast", "02b-execute-cadquery", "02c-build-cad-graph", "03b-construct-task-definitions"} {
 		markerPath := filepath.Join(runDir, pipelineStage, "stage.json")

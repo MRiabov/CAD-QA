@@ -14,9 +14,9 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-One entry is open, `MC-75`, from the 2026-11-27 P0-W2 implementation pass; it
-needs an owner decision. `MC-76` closed in the 2026-11-27 exit-code pass. The
-2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
+No entry is open. `MC-75` closed in the 2026-11-27 row-identity pass, the
+first `P0-W3` implementation pass. `MC-76` closed in the 2026-11-27 exit-code
+pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
 pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the
 pair-answer oracle pass.
@@ -24,77 +24,15 @@ P1 and P2 are empty. `MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66`
 closed on 2026-11-25, and `MC-64` and `MC-67` closed on 2026-11-27. The
 previously closed entries below are unchanged.
 
-## Decisions needed from the owner
-
-1. **Does `03b`/`04` row-level identity block W2, or does it wait?** (`MC-75`)
-   The contract is settled in `DS-ADR-07`, but the code keys both pipeline
-   stages on the `03a` plan part hash, so a replan recomputes every accepted
-   task. The recommendation is `P0-W3`; say so if W2 must carry it.
-
 ## P0
 
 ### Product (P0)
 
-None. The remaining owner question concerns how an already-accepted contract is
-implemented, not a new capability.
+None.
 
 ### Technical (P0)
 
-Work order: `MC-75` alone. It needs a new resume rule before it needs code.
-
-#### MC-75 — `03b` and `04` do not implement `DS-ADR-07`
-
-[`run-contract.md` §6](run-contract.md#content-identity-and-assignment) states
-the `03b` identity as `(program_sha256, graph_identity_sha256,
-task_definition_schema, constructor, construction_seed, quota_target_key)` and
-says in as many words that "the `03a` plan part hash is not an input"; `04` is
-keyed by `definition_sha256` and the render inputs. The orchestrator instead
-hashes every prerequisite's parts into one pipeline stage identity
-(`environment.pipelineStageIdentity`) and stamps that identity on every part
-(`cadqa.artifact_identity_sha256`), so `03b`'s identity contains the `03a` plan
-part hash and the whole `02c` parts hash, and `04`'s contains the whole `03b`
-parts hash. `removeStaleParts` deletes every part whose stored identity differs,
-so a replan or one changed program graph deletes and recomputes every accepted
-definition and prompt.
-
-The decision is now linked from §6 and §4.1 of `run-contract.md`, from the
-`01d`, `02a`, `03b`, and `04` contracts, and from the affected
-`performance-audit.md` findings; the code gap below is unchanged.
-
-The audit finding, with its one bare term qualified to match
-[`glossary.md`](../../glossary.md), was:
-
-> The plan says a `03b` unit is keyed by the program and graph identity, and
-> the `03a` plan is not an input. The code uses one pipeline stage identity
-> that includes the plan part hash and the `02c` part hash, and stores it on
-> every part. A correct fix needs row-level resume (`task_id` +
-> `definition_sha256`) and a rule that invalidates downstream rows when a
-> forced upstream changes; without that rule, removing the prerequisite hash
-> would make `03b` skip silently. I stopped rather than ship half of it.
->
-> Options: defer to W4/W5 with that invalidation rule, or authorize the larger
-> redesign now.
-
-Closing it needs five pieces, none of them implemented: (a) a pipeline stage
-marker identity that covers the work list and the upstream content identities,
-so a replan or a graph change recomputes without invalidating accepted parts;
-(b) a per-part identity that is the hash of the sorted row identities rather
-than its enclosing pipeline stage identity; (c) an append-only revision part
-(`shard-<nn>-<sequence>-<sha256>.parquet`) that never rewrites an accepted row;
-(d) a row-level resume key for `03b` and `04` — `task_id` with a matching
-content hash is accepted, a missing `task_id` is new work; and (e) the rule for
-an upstream content change, where the same `task_id` appears with a different
-`definition_sha256`: the later revision supersedes the earlier row for every
-reader, and `05` deduplicates the union it exports.
-
-**Recommendation:** write rule (e) into
-[`run-contract.md` §6](run-contract.md#content-identity-and-assignment) now, and
-implement (a) through (d) in `P0-W3`. Nothing in W2 needs to change: the current
-recompute is deterministic, so a replan costs time, not correctness, and the
-three-program fixture hides that cost. W3 is the first work item where the full
-pool makes it visible, it already replaces the fixture pool, and it changes `02a`
-depth, so the graph identity moves anyway. Until then, treat a replan as a full
-`03b`/`04` recompute and add no fast loop that assumes accepted rows survive one.
+None.
 
 ## P1
 
@@ -106,6 +44,18 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 row-identity pass
+
+- `MC-75` — `03b` and `04` did not implement `DS-ADR-07`. The run contract now
+  states the supersede rule, and `03b`/`04` resume per `task_id`: an accepted
+  `definition_sha256` (or `04` row content hash) is skipped, a changed one is
+  appended as a new revision part, and the parts are never rewritten. A part's
+  `cadqa.artifact_identity_sha256` is the hash of its sorted `(unit_key, content
+  identity)` pairs, and `05` deduplicates the union by `task_id` with the latest
+  sequence winning. The contract is
+  [`run-contract.md` §6](run-contract.md#content-identity-and-assignment) and
+  [§7](run-contract.md#7-resume); the decision is `DS-ADR-07`.
 
 ## Closed in the 2026-11-27 exit-code pass
 

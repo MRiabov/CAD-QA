@@ -782,17 +782,28 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 			GraphDirectory:           graph.PartPath,
 		})
 	}
+	resume, err := e.taskDefinitionResume()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
 	result, err := construct_task_definitions.Run(ctx, construct_task_definitions.Input{
-		Programs:               programs,
-		Plan:                   plan,
-		OutputDirectory:        shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),
-		FailurePartPath:        filepath.Join(shared.PipelineStageFailuresDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), fmt.Sprintf("shard-00-00-%s.parquet", e.pipelineStageIdentityValue(iocontracts.Stem03bConstructTaskDefinitions))),
-		ShardCount:             e.manifest.JournalShardCount,
-		Jobs:                   e.options.Jobs,
-		FlushPolicy:            e.flushPolicy(),
-		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem03bConstructTaskDefinitions),
-		GeneratorVersion:       e.manifest.GeneratorVersion,
-		ConstructionSeed:       e.manifest.PlanSeed,
+		Programs:                  programs,
+		Plan:                      plan,
+		OutputDirectory:           shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),
+		FailureDirectory:          shared.PipelineStageFailuresDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),
+		Sequence:                  resume.Sequence,
+		Accepted:                  resume.Accepted,
+		Rejected:                  resume.Rejected,
+		Targets:                   resume.Targets,
+		CommittedDirectory:        resume.CommittedPartsDirectory,
+		CommittedFailureDirectory: resume.CommittedFailuresDirectory,
+		FailureTarget:             resume.FailureTarget,
+		ShardCount:                e.manifest.JournalShardCount,
+		Jobs:                      e.options.Jobs,
+		FlushPolicy:               e.flushPolicy(),
+		ArtifactIdentitySHA256:    e.pipelineStageIdentityValue(iocontracts.Stem03bConstructTaskDefinitions),
+		GeneratorVersion:          e.manifest.GeneratorVersion,
+		ConstructionSeed:          e.manifest.PlanSeed,
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -806,17 +817,9 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 }
 
 func (e *environment) pipelineStage04(ctx context.Context) (pipelineStageResult, error) {
-	definitionParts, err := e.successParts(iocontracts.Stem03bConstructTaskDefinitions)
+	definitions, err := e.taskDefinitions()
 	if err != nil {
 		return pipelineStageResult{}, err
-	}
-	var definitions []iocontracts.TaskDefinition
-	for _, path := range definitionParts {
-		rows, err := shared.ReadParquet[iocontracts.TaskDefinition](path)
-		if err != nil {
-			return pipelineStageResult{}, err
-		}
-		definitions = append(definitions, rows...)
 	}
 	normalized, err := e.normalizedPrograms()
 	if err != nil {
@@ -830,12 +833,20 @@ func (e *environment) pipelineStage04(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	resume, err := e.releaseRowResume()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
 	result, err := render_prompt_and_choices.Run(ctx, render_prompt_and_choices.Input{
 		Definitions:            definitions,
 		ProgramText:            programText,
 		Templates:              templates,
 		ReleaseSeed:            iocontracts.RenderSeed(e.manifest.ReleaseSeed),
 		PartsDirectory:         shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem04RenderPromptAndChoices),
+		Sequence:               resume.Sequence,
+		Accepted:               resume.Accepted,
+		Targets:                resume.Targets,
+		CommittedDirectory:     resume.CommittedPartsDirectory,
 		ShardCount:             e.manifest.JournalShardCount,
 		Jobs:                   e.options.Jobs,
 		FlushPolicy:            e.flushPolicy(),
