@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -118,6 +120,68 @@ func ReadRunManifest(runDir string) (iocontracts.RunManifest, error) {
 		}
 	}
 	return manifest, nil
+}
+
+// RunIdentityDifference names the first declared identity field that differs
+// between two manifests, as a dotted JSON path in sorted field order. An empty
+// result means the identities agree. A slice or map is reported at its own
+// field, because its elements have no stable name.
+func RunIdentityDifference(stored, requested iocontracts.RunManifest) string {
+	return firstIdentityDifference(reflect.ValueOf(stored.Identity()), reflect.ValueOf(requested.Identity()), "")
+}
+
+func firstIdentityDifference(stored, requested reflect.Value, prefix string) string {
+	if stored.Kind() == reflect.Pointer || requested.Kind() == reflect.Pointer {
+		if stored.IsNil() != requested.IsNil() {
+			return prefix
+		}
+		if stored.IsNil() {
+			return ""
+		}
+		return firstIdentityDifference(stored.Elem(), requested.Elem(), prefix)
+	}
+	if stored.Kind() != reflect.Struct {
+		if reflect.DeepEqual(stored.Interface(), requested.Interface()) {
+			return ""
+		}
+		return prefix
+	}
+	names := make([]string, 0, stored.NumField())
+	indexes := map[string]int{}
+	for index := 0; index < stored.NumField(); index++ {
+		name := jsonFieldName(stored.Type().Field(index))
+		if name == "" {
+			continue
+		}
+		names = append(names, name)
+		indexes[name] = index
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		path := name
+		if prefix != "" {
+			path = prefix + "." + name
+		}
+		index := indexes[name]
+		if difference := firstIdentityDifference(stored.Field(index), requested.Field(index), path); difference != "" {
+			return difference
+		}
+	}
+	return ""
+}
+
+// jsonFieldName returns the declared JSON name of a struct field, or an empty
+// string for a field that carries no JSON name.
+func jsonFieldName(field reflect.StructField) string {
+	if !field.IsExported() {
+		return ""
+	}
+	tag := field.Tag.Get("json")
+	if tag == "" || tag == "-" {
+		return ""
+	}
+	name, _, _ := strings.Cut(tag, ",")
+	return name
 }
 
 // ManifestMismatchError names the first declared input that changed on resume.

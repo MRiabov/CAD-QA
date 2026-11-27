@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -559,7 +560,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 	})
 
-	t.Run("a changed manifest is an integrity error", func(t *testing.T) {
+	t.Run("a tampered manifest is an integrity error", func(t *testing.T) {
 		mismatchRoot := filepath.Join(work, "mismatch")
 		mismatchDir := filepath.Join(mismatchRoot, "run0001")
 		if err := os.MkdirAll(mismatchDir, 0o755); err != nil {
@@ -585,8 +586,46 @@ func TestPipelineEndToEnd(t *testing.T) {
 		mismatched.RunsRoot = mismatchRoot
 		mismatched.RunDir = mismatchDir
 		logs.Reset()
-		if err := Run(context.Background(), mismatched, &logs); err == nil {
+		err = Run(context.Background(), mismatched, &logs)
+		if err == nil {
 			t.Fatalf("run with a changed manifest succeeded")
+		}
+		var blocked *BlockedError
+		if !errors.As(err, &blocked) {
+			t.Fatalf("tampered manifest error = %v, want a BlockedError", err)
+		}
+		if code := reportError(err, io.Discard); code != ExitBlocked {
+			t.Fatalf("tampered manifest exit code = %d, want %d", code, ExitBlocked)
+		}
+	})
+
+	t.Run("a changed input on resume names the field and exits 1", func(t *testing.T) {
+		before := markerHashes(t, runDir)
+		changed := options
+		changed.RunDir = runDir
+		otherSeed := releaseSeed + 1
+		changed.ReleaseSeed = &otherSeed
+		logs.Reset()
+		err := Run(context.Background(), changed, &logs)
+		if err == nil {
+			t.Fatalf("resuming with a changed release seed succeeded")
+		}
+		var blocked *BlockedError
+		if !errors.As(err, &blocked) {
+			t.Fatalf("error = %v, want a BlockedError", err)
+		}
+		if !strings.Contains(err.Error(), "release_seed") {
+			t.Fatalf("error does not name release_seed: %v", err)
+		}
+		var stderr bytes.Buffer
+		if code := reportError(err, &stderr); code != ExitBlocked {
+			t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
+		}
+		if !strings.Contains(stderr.String(), "release_seed") {
+			t.Fatalf("stderr does not name release_seed: %s", stderr.String())
+		}
+		if !equalMaps(before, markerHashes(t, runDir)) {
+			t.Fatalf("a manifest mismatch rewrote a pipeline stage marker")
 		}
 	})
 	t.Run("a graph rejection is a failure row", func(t *testing.T) {

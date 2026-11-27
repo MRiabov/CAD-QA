@@ -609,13 +609,14 @@ generator list [--runs-root <path>]
 With no `--run-dir`, `run` computes `run_id` and reuses the lowest matching
 `run<NNNN>`; if none exists, it allocates the next number. `--new-run` skips
 the reuse. `--run-dir` requires an existing directory whose basename matches
-`run[0-9]{4}` and whose `run.json` matches the current `run_id`; a missing
-directory or a `run_id` mismatch exits 2; a `run_number` mismatch exits 1 as an
-integrity error. `--new-run` with `--run-dir` exits 2. A new run is never
+`run[0-9]{4}` and whose `run.json` matches the current `run_id`. A missing
+directory, a basename outside the pattern, a `run_id` mismatch, and a
+`run_number` mismatch all exit 1; the message names the first declared field
+that differs. `--new-run` with `--run-dir` also exits 1. A new run is never
 created at an arbitrary path.
 
 Pipeline stage selection is a contiguous range of the linear pass. A pipeline stage
-before `--from` must already be complete; otherwise the command exits 2 and
+before `--from` must already be complete; otherwise the command exits 1 and
 names the missing prerequisite. `--force` is the only way to recompute a
 complete pipeline stage. A forced unit that produces different bytes aborts the
 force with exit 1 and leaves the committed part in place.
@@ -664,8 +665,7 @@ lock.
 | Code | Meaning |
 |---|---|
 | 0 | Every selected pipeline stage is complete. Rejections are data and do not change the exit code. |
-| 1 | Run blocked: manifest mismatch, `run_number` mismatch, missing or corrupt part, lock held, integrity error, forced recompute differs, or a blocking release check. |
-| 2 | Usage error: unknown pipeline stage, invalid flag, missing required input, `--from` after `--to`, a missing prerequisite, a `--run-dir` path that is missing or has a different `run_id`, or `--new-run` with `--run-dir`. |
+| 1 | Any failure: a malformed invocation (unknown command, flag, or pipeline stage; missing required input; `--from` after `--to`; a missing prerequisite; a `--run-dir` path that is missing or names another run; `--new-run` with `--run-dir`) or a blocked run (manifest mismatch, `run_number` mismatch, missing or corrupt part, lock held, integrity error, forced recompute differs, or a blocking release check). A usage error writes a `usage:` prefix to stderr. |
 | 130 | Interrupted by `SIGINT`. Partial state is resumable. |
 
 ### 9.5 Logging

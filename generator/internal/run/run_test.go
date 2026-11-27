@@ -3,6 +3,7 @@ package run
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -48,8 +49,8 @@ func TestMainVersion(t *testing.T) {
 func TestMainUnknownCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), []string{"nope"}, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 	if !strings.Contains(stderr.String(), "unknown command") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -60,8 +61,8 @@ func TestRunRequiresExternalDataset(t *testing.T) {
 	args := []string{"run"}
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 	if !strings.Contains(stderr.String(), "--external-dataset") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -77,8 +78,8 @@ func TestRunRejectsNewRunWithRunDir(t *testing.T) {
 	args := append(baseRunArgs(), "--new-run", "--run-dir", runDir)
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "incompatible") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -92,8 +93,8 @@ func TestRunRejectsFromAfterTo(t *testing.T) {
 	)
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 }
 
@@ -101,16 +102,16 @@ func TestRunRejectsUnknownForce(t *testing.T) {
 	args := append(fullRunArgs(), "--force", "not-a-stage")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 }
 
 func TestRunRequiresExternalBenchmarkForRelease(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), append(baseRunArgs(), "--scope", "p1"), &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "--external-benchmark") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -132,8 +133,8 @@ func TestRunRequiresExternalBenchmarkSplitForRelease(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "--external-benchmark-split") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -143,8 +144,8 @@ func TestRunRequiresExternalBenchmarkSplitForRelease(t *testing.T) {
 func TestRunReportsMissingSelectionPolicy(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), fullRunArgs(), &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "selection policy") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -155,16 +156,16 @@ func TestRunRejectsInvalidScope(t *testing.T) {
 	args := append(fullRunArgs(), "--scope", "p9")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 }
 
 func TestStatusRequiresRunDir(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), []string{"status"}, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 }
 
@@ -212,8 +213,8 @@ func TestRunDirMustExist(t *testing.T) {
 	args := append(baseRunArgs(), "--run-dir", runDir, "--to", "04-render-prompt-and-choices")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 	if !strings.Contains(stderr.String(), "does not exist") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -264,8 +265,8 @@ func TestRunRejectsInvalidShardCount(t *testing.T) {
 	args := append(baseRunArgs(), "--shard-count", "0")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 	if !strings.Contains(stderr.String(), "--shard-count") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -276,8 +277,8 @@ func TestRunRejectsNegativeJobs(t *testing.T) {
 	args := append(baseRunArgs(), "--jobs", "-1")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d", code, ExitUsage)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 	if !strings.Contains(stderr.String(), "--jobs") {
 		t.Fatalf("stderr = %q", stderr.String())
@@ -288,8 +289,8 @@ func TestRunAcceptsJobsAndShardCount(t *testing.T) {
 	args := append(fullRunArgs(), "--jobs", "2", "--shard-count", "4")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitUsage {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
 	}
 }
 
@@ -367,5 +368,30 @@ func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(partsDirectory, "current")); err != nil {
 		t.Fatalf("current part was removed: %v", err)
+	}
+}
+
+func TestReportErrorMapsTheExitCodes(t *testing.T) {
+	var stderr bytes.Buffer
+
+	if code := reportError(&UsageError{Message: "bad flag"}, &stderr); code != ExitBlocked {
+		t.Fatalf("usage error exit code = %d, want %d", code, ExitBlocked)
+	}
+	if !strings.HasPrefix(stderr.String(), "usage: ") {
+		t.Fatalf("usage error message = %q, want a usage prefix", stderr.String())
+	}
+
+	stderr.Reset()
+	if code := reportError(&BlockedError{Message: "run is locked"}, &stderr); code != ExitBlocked {
+		t.Fatalf("blocked run exit code = %d, want %d", code, ExitBlocked)
+	}
+	if strings.HasPrefix(stderr.String(), "usage: ") {
+		t.Fatalf("blocked run message = %q, want no usage prefix", stderr.String())
+	}
+
+	stderr.Reset()
+	canceled := fmt.Errorf("pipeline stage: %w", context.Canceled)
+	if code := reportError(canceled, &stderr); code != ExitInterrupted {
+		t.Fatalf("interrupt exit code = %d, want %d", code, ExitInterrupted)
 	}
 }

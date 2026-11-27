@@ -270,16 +270,17 @@ func resolveRunDirectory(
 		}
 		stored, err := shared.ReadRunManifest(options.RunDir)
 		if err != nil {
-			var mismatch *shared.ManifestMismatchError
-			if errors.As(err, &mismatch) {
-				return "", manifest, nil, &UsageError{Message: err.Error()}
-			}
 			return "", manifest, nil, &BlockedError{Message: err.Error()}
 		}
 		if stored.RunID != manifest.RunID {
-			return "", manifest, nil, &UsageError{
-				Message: fmt.Sprintf("--run-dir %s has run_id %s, want %s", options.RunDir, stored.RunID, manifest.RunID),
+			changed := shared.RunIdentityDifference(stored, manifest)
+			if changed == "" {
+				changed = "run_id"
 			}
+			return "", manifest, nil, &BlockedError{Message: fmt.Sprintf(
+				"--run-dir %s does not match the request: %s differs (stored run_id %s, requested %s)",
+				options.RunDir, changed, stored.RunID, manifest.RunID,
+			)}
 		}
 		if stored.RunNumber != number {
 			return "", manifest, nil, &BlockedError{

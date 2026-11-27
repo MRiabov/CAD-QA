@@ -14,11 +14,12 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Two entries are open, `MC-75` and `MC-76`, from the 2026-11-27 P0-W2
-implementation pass; both need an owner decision. The 2026-11-27 P0-W2 audit
-entries closed in the 2026-11-27 W2-scope pass. `MC-68`, `MC-69`, and `MC-72`
-closed on 2026-11-27 in the P0-W2 test-contract pass. `MC-70` closed on
-2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the pair-answer oracle pass.
+One entry is open, `MC-75`, from the 2026-11-27 P0-W2 implementation pass; it
+needs an owner decision. `MC-76` closed in the 2026-11-27 exit-code pass. The
+2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
+`MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
+pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the
+pair-answer oracle pass.
 P1 and P2 are empty. `MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66`
 closed on 2026-11-25, and `MC-64` and `MC-67` closed on 2026-11-27. The
 previously closed entries below are unchanged.
@@ -29,26 +30,17 @@ previously closed entries below are unchanged.
    The contract is settled in `DS-ADR-07`, but the code keys both pipeline
    stages on the `03a` plan part hash, so a replan recomputes every accepted
    task. The recommendation is `P0-W3`; say so if W2 must carry it.
-2. **Which exit code does a `run_id` mismatch use, and does it name the
-   differing input?** (`MC-76`) The run contract says 1 in §2, §7 step 3, and
-   the code-1 row of §9.4, and 2 in the CLI section and the code-2 row; the
-   binary always exits 2 and names both `run_id`s, never the differing input.
-   The recommendation is exit 1; confirm it or name the other code.
 
 ## P0
 
 ### Product (P0)
 
-None. Both owner questions concern how an already-accepted contract is
+None. The remaining owner question concerns how an already-accepted contract is
 implemented, not a new capability.
 
 ### Technical (P0)
 
-Work order:
-
-1. `MC-76` — the exit code, a one-line alignment once the code is chosen.
-2. `MC-75` — the identity change; it needs a new resume rule before it needs
-   code.
+Work order: `MC-75` alone. It needs a new resume rule before it needs code.
 
 #### MC-75 — `03b` and `04` do not implement `DS-ADR-07`
 
@@ -100,47 +92,6 @@ pool makes it visible, it already replaces the fixture pool, and it changes `02a
 depth, so the graph identity moves anyway. Until then, treat a replan as a full
 `03b`/`04` recompute and add no fast loop that assumes accepted rows survive one.
 
-#### MC-76 — a `run_id` mismatch has two exit codes and no field diagnostic
-
-[`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)
-says a recomputed `run_id` that differs from the stored value "exits 1 and names
-the first field that differs", §7 step 3 repeats it, and the code-1 row of §9.4
-lists "manifest mismatch". The CLI section says a `--run-dir` whose `run.json`
-does not match the current `run_id` "exits 2", and the code-2 row of §9.4 lists
-a `--run-dir` path "that is missing or has a different `run_id`".
-`test_run_contract_manifest_mismatch` asserts exit 1 with the field name.
-
-The binary implements neither the code-1 rule nor the field diagnostic. Both
-mismatches it can detect are usage errors. A `--run-dir` whose stored `run_id`
-differs from the request exits 2 with "--run-dir … has run_id X, want Y".
-`ReadRunManifest` also recomputes a stored manifest against itself and raises
-`ManifestMismatchError` with `Field: "run_id"` when the file is inconsistent,
-which `resolveRunDirectory` maps to exit 2 as well; that check never sees the
-request, so "the first declared input that changed" cannot come out of it. No Go
-test exercises either path, and the name lives only in the testing doc.
-
-No artifact changes either way: the mismatch aborts before any pipeline stage,
-so every row, part, and release stays as it was. The defect is a contradictory
-contract plus a diagnostic the contract promises and the code does not produce.
-Exit 2 itself is not imaginary: `generator` with no arguments, an unknown flag,
-and a `--run-dir` basename outside `run<NNNN>` all return it.
-
-**Recommendation:** make exit 1 the only code for a `run_id` disagreement and
-reserve exit 2 for a malformed invocation — a missing directory, a basename that
-is not `run<NNNN>`, or `--new-run` with `--run-dir`. One check cannot tell "the
-operator named the wrong run" from "an input changed since the run was
-allocated": both are the stored `run.json` disagreeing with the recomputed
-identity, and only the operator can decide which happened. Exit 2 promises a
-fixable command line, which is wrong when the fix is a new run. Alongside it,
-have `resolveRunDirectory` compare the request with the stored manifest field by
-field and name the first difference, which is the diagnostic §2 already
-promises. Then §2, §7 step 3, and the code-1 row of §9.4 stay as written, the CLI
-paragraph and the code-2 row drop the `run_id` sentence,
-`test_run_contract_run_directory_allocation` expects 1, and
-`test_run_contract_manifest_mismatch` gets a Go test. If the owner prefers 2, §2,
-§7 step 3, the code-1 row, and `test_run_contract_manifest_mismatch` change
-instead, but the field diagnostic should stay either way.
-
 ## P1
 
 ### Product (P1)
@@ -151,6 +102,20 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 exit-code pass
+
+- `MC-76` — a `run_id` mismatch had exit 1 in §2, §7 step 3, and the code-1 row
+  of §9.4, exit 2 in the CLI section and the code-2 row, and the promised
+  field-level diagnostic did not exist. The contract now has one failure code:
+  a malformed invocation and a blocked run both exit **1**, an interrupt exits
+  130, and a usage error writes a `usage:` prefix to stderr. The same rule
+  governs a `--run-dir` naming another run, so §2, §7 step 3, §9.1, §9.4, and
+  `test_run_contract_run_directory_allocation` agree. The
+  mismatch message now comes from `shared.RunIdentityDifference`, which compares
+  the requested and stored identities field by field and names the first
+  difference as a dotted path, so `test_run_contract_manifest_mismatch` is
+  implementable and implemented.
 
 ## Closed in the 2026-11-27 W2-scope pass
 

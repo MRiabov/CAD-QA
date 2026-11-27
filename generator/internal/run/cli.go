@@ -22,11 +22,12 @@ var runDirectoryPattern = regexp.MustCompile(`^run[0-9]{4}$`)
 // Version is the declared generator version. A release records it.
 var Version = "cadqa-generator/0.1.0"
 
-// Exit codes from the run contract.
+// Exit codes from the run contract. A malformed invocation and a blocked run
+// both exit 1; the stderr message says which, because nothing consumes the
+// difference and one condition cannot be classified reliably.
 const (
 	ExitOK          = 0
 	ExitBlocked     = 1
-	ExitUsage       = 2
 	ExitInterrupted = 130
 )
 
@@ -135,7 +136,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	if len(args) == 0 {
 		printUsage(stderr)
-		return ExitUsage
+		return ExitBlocked
 	}
 	switch args[0] {
 	case "run":
@@ -153,7 +154,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
 		printUsage(stderr)
-		return ExitUsage
+		return ExitBlocked
 	}
 }
 
@@ -210,7 +211,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "unexpected arguments: %v\n", flags.Args())
-		return ExitUsage
+		return ExitBlocked
 	}
 	visited := make(map[string]bool)
 	flags.Visit(func(visitedFlag *flag.Flag) { visited[visitedFlag.Name] = true })
@@ -240,11 +241,11 @@ func statusCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "unexpected arguments: %v\n", flags.Args())
-		return ExitUsage
+		return ExitBlocked
 	}
 	if runDir == "" {
 		fmt.Fprintln(stderr, "status: --run-dir is required")
-		return ExitUsage
+		return ExitBlocked
 	}
 	if err := Status(ctx, runDir, stdout); err != nil {
 		return reportError(err, stderr)
@@ -261,7 +262,7 @@ func listCommand(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	}
 	if flags.NArg() > 0 {
 		fmt.Fprintf(stderr, "unexpected arguments: %v\n", flags.Args())
-		return ExitUsage
+		return ExitBlocked
 	}
 	if err := List(ctx, runsRoot, stdout); err != nil {
 		return reportError(err, stderr)
@@ -284,20 +285,18 @@ func parseFlags(flags *flag.FlagSet, args []string) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return ExitOK
 		}
-		return ExitUsage
+		return ExitBlocked
 	}
 	return ExitOK
 }
 
+// reportError turns an error into the process exit code. Every failure exits 1
+// except an interrupt; a UsageError keeps a "usage: " prefix so a log reader can
+// tell a malformed invocation from a blocked run without a second code.
 func reportError(err error, stderr io.Writer) int {
 	var usage *UsageError
 	if errors.As(err, &usage) {
-		fmt.Fprintln(stderr, usage)
-		return ExitUsage
-	}
-	var blocked *BlockedError
-	if errors.As(err, &blocked) {
-		fmt.Fprintln(stderr, blocked)
+		fmt.Fprintf(stderr, "usage: %s\n", usage)
 		return ExitBlocked
 	}
 	if errors.Is(err, context.Canceled) {

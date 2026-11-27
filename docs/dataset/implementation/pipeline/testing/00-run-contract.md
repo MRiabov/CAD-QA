@@ -54,9 +54,9 @@ a different `run_id` and allocates `<tmp>/runs/run0002`. `--new-run` with the
 <tmp>/runs` prints `run0001`, `run0002`, and `run0003` in that order. A `run0004` directory without `run.json` is printed as
 `invalid` and makes `list` exit 1; a `run0005` directory whose `run.json` has
 `run_number=6` is also `invalid`; a `notes/` directory is ignored.
-`--run-dir <tmp>/runs/notes` exits 2 because the basename is not `run<NNNN>`.
-`--run-dir <tmp>/runs/run0002` with the `run0001` request exits 2 because
-`run_id` differs. `--run-dir <tmp>/runs/run0001` resumes `run0001`.
+`--run-dir <tmp>/runs/notes` exits 1 because the basename is not `run<NNNN>`.
+`--run-dir <tmp>/runs/run0002` with the `run0001` request exits 1, names the
+first differing declared field, and writes no part. `--run-dir <tmp>/runs/run0001` resumes `run0001`.
 
 `test_run_contract_flushes_during_a_pipeline_stage` — a fixture program sleeps
 long enough to observe a part before that pipeline stage finishes. With
@@ -109,7 +109,7 @@ the resume rule, the force rule, the run lock, and the exit codes before the
   pipeline stage marker exists makes the run exit 1 and name the part; the run
   does not silently recompute a complete pipeline stage.
 - `test_run_contract_missing_prerequisite` — `--from 02b` without a complete
-  `02a` exits 2 and names `02a`.
+  `02a` exits 1 and names `02a`.
 - `test_run_contract_cache_hit_is_byte_identical` — a new run directory with the
   same inputs reads the shared cache, writes the same part bytes, and executes
   no child process for a cache-hit unit.
@@ -120,7 +120,7 @@ the resume rule, the force rule, the run lock, and the exit codes before the
   completion marker.
 - `test_run_contract_tolerance_policy` — a `tolerance.yaml` missing a unit, naming
   an unknown unit, giving an `absolute` entry no unit, giving a `relative` entry a
-  unit, or giving an `exact` entry a value each exit 2 before any pipeline stage
+  unit, or giving an `exact` entry a value each exit 1 before any pipeline stage
   and name the entry. A valid policy is copied into `run.json` with
   `tolerance_policy_version` and `tolerance_policy_sha256`, and the hash is over
   the canonical policy object, not the file bytes.
