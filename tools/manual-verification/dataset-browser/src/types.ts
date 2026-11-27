@@ -10,6 +10,8 @@ export interface Facets {
   answer_meanings: string[];
   review_enabled: boolean;
   review_reason: string | null;
+  review_queue_enabled: boolean;
+  review_queue_reason: string | null;
 }
 
 export type ReviewVerdict = "pending" | "pass" | "defect";
@@ -166,8 +168,90 @@ export interface ScenePayload {
   scene_version: number;
   parts: MeshPart[];
   legend: LegendEntry[];
+  labels: SceneLabel[];
   bounds_min: Point3;
   bounds_max: Point3;
   triangle_count: number;
   segment_count: number;
+}
+
+export interface SceneLabel {
+  text: string;
+  detail: string;
+  position: Point3;
+  color: Color;
+}
+
+export interface ReviewCell {
+  clue_type: string;
+  answer_meaning: string;
+  answer_format: string;
+  task_reasoning_step_count: number;
+}
+
+export type ReviewQueueReason = "coverage_gap" | "tier_target" | "step_order" | "stable_order";
+
+export interface ReviewQueueEntry {
+  task: TaskSummary;
+  cell: ReviewCell;
+  tier: number;
+  verdict: ReviewVerdict;
+  reviewed_at: string | null;
+  coverage_gap: boolean;
+  reason: ReviewQueueReason;
+}
+
+export interface ReviewQueuePage {
+  total: number;
+  offset: number;
+  limit: number;
+  entries: ReviewQueueEntry[];
+}
+
+export interface LedgerPage<Row> {
+  available: boolean;
+  path: string;
+  reason: string | null;
+  total: number;
+  offset: number;
+  limit: number;
+  rows: Row[];
+}
+
+export interface AbsenceLedgerRow {
+  ledger_id: string;
+  run_id: string;
+  release_id: string;
+  pipeline_stage: string;
+  subject_kind: string;
+  subject_identity: string;
+  deficit_class: string | null;
+  reason_code: string | null;
+  disposition: string | null;
+  evidence: string;
+  evidence_sha256: string | null;
+  [key: string]: unknown;
+}
+
+export interface ResidualLedgerRow {
+  ledger_id: string;
+  run_id: string;
+  release_id: string;
+  draw_index: number;
+  program_id: string;
+  program_sha256: string;
+  status: string;
+  mismatch_count: number;
+  mismatch_kinds: string[];
+  evidence: string | null;
+  sample_seed: string;
+  pool_sha256: string;
+  pool_size: number;
+  sample_size: number;
+  sample_kind: string;
+  bound_p: string;
+  draw_sha256: string;
+  differential_version: string;
+  tolerance_policy_sha256: string;
+  [key: string]: unknown;
 }

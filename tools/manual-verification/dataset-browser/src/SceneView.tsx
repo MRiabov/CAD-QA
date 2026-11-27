@@ -71,6 +71,38 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
       }
     }
 
+    const labelTextures: THREE.Texture[] = [];
+    const labelMaterials: THREE.Material[] = [];
+    for (const label of scene.labels) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 80;
+      const context = canvas.getContext("2d");
+      if (context === null) continue;
+      const [red, green, blue] = label.color;
+      context.fillStyle = `rgb(${Math.round(red * 255)}, ${Math.round(green * 255)}, ${Math.round(blue * 255)})`;
+      context.beginPath();
+      context.roundRect(4, 4, 152, 72, 16);
+      context.fill();
+      context.fillStyle = "#ffffff";
+      context.font = "bold 44px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(label.text, 80, 42);
+      const texture = new THREE.CanvasTexture(canvas);
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        depthTest: false,
+        transparent: true,
+      });
+      labelTextures.push(texture);
+      labelMaterials.push(material);
+      const sprite = new THREE.Sprite(material);
+      sprite.position.set(...label.position);
+      sprite.scale.set(extent * 0.16, extent * 0.08, 1);
+      world.add(sprite);
+    }
+
     const viewHelper = new ViewHelper(camera, renderer.domElement);
     viewHelper.setLabels("X", "Y", "Z");
 
@@ -98,6 +130,8 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
       controls.dispose();
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
+      for (const material of labelMaterials) material.dispose();
+      for (const texture of labelTextures) texture.dispose();
       viewHelper.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === element) {

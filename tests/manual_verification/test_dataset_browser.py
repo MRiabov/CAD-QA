@@ -9,13 +9,17 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-import pyarrow as pa
-import pyarrow.parquet as pq
 import pytest
 
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
 sys.path.insert(0, str(TOOLS))
 
+from browser_fixtures import (
+    post_json,
+    prompt,
+    write_definitions,
+    write_release,
+)
 from dataset_browser import TaskIndex, build_handler
 from task_oracles import load_oracle_rows
 from task_release import (
@@ -25,94 +29,7 @@ from task_release import (
     load_release_rows,
     prompt_preview,
 )
-from task_scene import PrimitiveKind, scene_digest
-
-PROGRAM = """import cadquery as cq
-
-result = cq.Workplane("XY").box(10, 20, 5)
-"""
-
-TASKS = (
-    (
-        "cadqatask:aaa",
-        "train",
-        "main",
-        "edge",
-        "length",
-        "How long is the target edge?",
-        "1000",
-    ),
-    (
-        "cadqatask:bbb",
-        "test",
-        "warmup",
-        "face",
-        "area",
-        "What is the target face area?",
-        "600",
-    ),
-    (
-        "cadqatask:ccc",
-        "train",
-        "main",
-        "edge",
-        "length",
-        "How long is the other target edge?",
-        "400",
-    ),
-)
-
-
-def prompt(question: str) -> str:
-    return (
-        "Directions use the program frame.\n\n"
-        "```python\n" + PROGRAM + "```\n\n" + question + "\n"
-    )
-
-
-def write_release(path: Path) -> None:
-    answer = pa.struct([("kind", pa.string()), ("number_text", pa.string())])
-    tolerance = pa.struct(
-        [("kind", pa.string()), ("value_text", pa.string()), ("unit", pa.string())]
-    )
-    clue_reduction = pa.struct(
-        [("clue_type", pa.string()), ("clue_reduction_form", pa.string())]
-    )
-    choice = pa.struct([("label", pa.string()), ("candidate", pa.string())])
-    table = pa.table(
-        {
-            "task_id": [task[0] for task in TASKS],
-            "split": [task[1] for task in TASKS],
-            "subset": [task[2] for task in TASKS],
-            "prompt": [prompt(task[5]) for task in TASKS],
-            "prompt_sha256": [f"{index:064x}" for index in range(1, 4)],
-            "program_id": ["cadqaprog:shared"] * 3,
-            "program_sha256": ["b" * 64] * 3,
-            "cadevolve_program_family_id": ["family"] * 3,
-            "task_reasoning_step_count": [1, 2, 3],
-            "target_category": [task[3] for task in TASKS],
-            "clue_types": pa.array([[]] * 3, type=pa.list_(pa.string())),
-            "clue_reduction_form_profile": pa.array(
-                [[]] * 3, type=pa.list_(clue_reduction)
-            ),
-            "answer_format": ["number"] * 3,
-            "answer_meaning": [task[4] for task in TASKS],
-            "geometry_required": [True] * 3,
-            "gold_answer": pa.array(
-                [{"kind": "number", "number_text": task[6]} for task in TASKS],
-                type=answer,
-            ),
-            "tolerance": pa.array(
-                [{"kind": "absolute", "value_text": "0.5", "unit": "millimetre"}] * 3,
-                type=tolerance,
-            ),
-            "scoring_rule": ["numeric_tolerance"] * 3,
-            "answer_sha256": ["c" * 64] * 3,
-            "choices": pa.array([[]] * 3, type=pa.list_(choice)),
-        }
-    )
-    pq.write_table(table, path)
-
+from task_scene import SCENE_VERSION, PrimitiveKind, scene_digest
 
 ORACLES = (
     Path(__file__).resolve().parents[2]
@@ -344,30 +261,6 @@ def test_gold_scene_renders_the_program(tmp_path: Path) -> None:
     assert len(list((tmp_path / "cache").glob("*.json"))) == 1
 
 
-def write_definitions(path: Path) -> None:
-    table = pa.table(
-        {
-            "task_id": [task[0] for task in TASKS],
-            "definition_sha256": [f"{index:064x}" for index in range(4, 7)],
-        }
-    )
-    pq.write_table(table, path)
-
-
-def post_json(url: str, payload: dict) -> tuple[int, dict]:
-    request = urllib.request.Request(
-        url,
-        data=__import__("json").dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return response.status, __import__("json").loads(response.read())
-    except urllib.error.HTTPError as error:
-        return error.code, __import__("json").loads(error.read())
-
-
 def test_review_store_supersedes_and_requires_a_defect_note(tmp_path: Path) -> None:
     table = tmp_path / "release.parquet"
     write_release(table)
@@ -432,7 +325,7 @@ def test_api_records_a_review_and_reads_it_back(tmp_path: Path) -> None:
 
         latest = get_json(f"{origin}/api/reviews?task_id=cadqatask:aaa")
         assert latest["review"]["verdict"] == "pass"
-        assert latest["review"]["scene_version"] == 1
+        assert latest["review"]["scene_version"] == SCENE_VERSION
     finally:
         server.shutdown()
         server.server_close()

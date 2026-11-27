@@ -1,17 +1,35 @@
 import { useEffect, useState } from "react";
-import { fetchFacets, fetchReview, fetchScene, fetchTask, fetchTasks, submitReview } from "./api";
+import {
+  fetchAbsenceLedger,
+  fetchFacets,
+  fetchResidualLedger,
+  fetchReview,
+  fetchReviewQueue,
+  fetchScene,
+  fetchTask,
+  fetchTasks,
+  submitReview,
+} from "./api";
 import type { TaskQuery } from "./api";
+import { LedgerView } from "./LedgerView";
+import type { LedgerColumn } from "./LedgerView";
 import { SceneView } from "./SceneView";
 import { TaskDetail } from "./TaskDetail";
 import { TaskList } from "./TaskList";
 import type {
+  AbsenceLedgerRow,
   Facets,
+  LedgerPage,
+  ResidualLedgerRow,
+  ReviewQueuePage,
   ReviewVerdict,
   ScenePayload,
   TaskDetail as TaskDetailType,
   TaskPage,
   TaskReview,
 } from "./types";
+
+type View = "tasks" | "absence" | "residual";
 
 const INITIAL_QUERY: TaskQuery = {
   offset: 0,
@@ -24,6 +42,29 @@ const INITIAL_QUERY: TaskQuery = {
   order: "file",
   seed: "0",
 };
+
+const LEDGER_LIMIT = 50;
+
+const ABSENCE_COLUMNS: LedgerColumn[] = [
+  { key: "pipeline_stage", label: "pipeline stage" },
+  { key: "subject_kind", label: "kind" },
+  { key: "subject_identity", label: "subject" },
+  { key: "deficit_class", label: "deficit" },
+  { key: "reason_code", label: "reason" },
+  { key: "disposition", label: "disposition" },
+  { key: "evidence", label: "evidence" },
+];
+
+const RESIDUAL_COLUMNS: LedgerColumn[] = [
+  { key: "draw_index", label: "#" },
+  { key: "program_id", label: "program" },
+  { key: "status", label: "status" },
+  { key: "mismatch_count", label: "mismatches" },
+  { key: "mismatch_kinds", label: "kinds" },
+  { key: "sample_size", label: "sample" },
+  { key: "pool_size", label: "pool" },
+  { key: "bound_p", label: "bound_p" },
+];
 
 interface LoadedDetail {
   taskId: string;
@@ -43,8 +84,15 @@ interface LoadedReview {
 
 export default function App() {
   const [facets, setFacets] = useState<Facets | null>(null);
+  const [view, setView] = useState<View>("tasks");
   const [query, setQuery] = useState<TaskQuery>(INITIAL_QUERY);
+  const [queueMode, setQueueMode] = useState(false);
+  const [queueVersion, setQueueVersion] = useState(0);
   const [page, setPage] = useState<TaskPage | null>(null);
+  const [queue, setQueue] = useState<ReviewQueuePage | null>(null);
+  const [ledgerOffset, setLedgerOffset] = useState(0);
+  const [absence, setAbsence] = useState<LedgerPage<AbsenceLedgerRow> | null>(null);
+  const [residual, setResidual] = useState<LedgerPage<ResidualLedgerRow> | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loadedDetail, setLoadedDetail] = useState<LoadedDetail | null>(null);
   const [loadedScene, setLoadedScene] = useState<LoadedScene | null>(null);
@@ -72,11 +120,36 @@ export default function App() {
         if (cancelled) return;
         setPage(next);
         setError(null);
+        if (!queueMode) {
+          setActiveId((current) => {
+            if (current !== null && next.tasks.some((task) => task.task_id === current)) {
+              return current;
+            }
+            return next.tasks[0]?.task_id ?? null;
+          });
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(String(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, queueMode]);
+
+  useEffect(() => {
+    if (!queueMode) return;
+    let cancelled = false;
+    fetchReviewQueue(query)
+      .then((next) => {
+        if (cancelled) return;
+        setQueue(next);
+        setError(null);
         setActiveId((current) => {
-          if (current !== null && next.tasks.some((task) => task.task_id === current)) {
+          if (current !== null && next.entries.some((entry) => entry.task.task_id === current)) {
             return current;
           }
-          return next.tasks[0]?.task_id ?? null;
+          return next.entries[0]?.task.task_id ?? null;
         });
       })
       .catch((reason: unknown) => {
@@ -85,7 +158,26 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, queueMode, queueVersion]);
+
+  useEffect(() => {
+    if (view === "tasks") return;
+    let cancelled = false;
+    const loader =
+      view === "absence"
+        ? fetchAbsenceLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
+            if (!cancelled) setAbsence(value);
+          })
+        : fetchResidualLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
+            if (!cancelled) setResidual(value);
+          });
+    loader.catch((reason: unknown) => {
+      if (!cancelled) setError(String(reason));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, ledgerOffset]);
 
   useEffect(() => {
     if (activeId === null) return;
@@ -133,6 +225,15 @@ export default function App() {
       defect_note: note.trim() === "" ? null : note.trim(),
     });
     setLoadedReview({ taskId, value });
+    setQueueVersion((current) => current + 1);
+  };
+
+  const chooseView = (next: View) => {
+    setView(next);
+    setLedgerOffset(0);
+    if (next !== "tasks") {
+      setQueueMode(false);
+    }
   };
 
   const gold = facets?.input_kind === "gold";
@@ -149,31 +250,84 @@ export default function App() {
       <header className="topbar">
         <h1>{title}</h1>
         <span className="topbar-meta">{countLabel}</span>
+        <nav className="topbar-nav">
+          <button
+            type="button"
+            className={view === "tasks" ? "active" : ""}
+            onClick={() => chooseView("tasks")}
+          >
+            Tasks
+          </button>
+          <select
+            value={view === "tasks" ? "" : view}
+            onChange={(event) => chooseView(event.target.value as View)}
+          >
+            <option value="" disabled>
+              Other…
+            </option>
+            <option value="absence">Absence ledger</option>
+            <option value="residual">Residual ledger</option>
+          </select>
+        </nav>
       </header>
       {error === null ? null : <div className="error-banner">{error}</div>}
-      <main className="layout">
-        <TaskList
-          facets={facets}
-          page={page}
-          query={query}
-          activeId={activeId}
-          onQueryChange={setQuery}
-          onSelect={setActiveId}
-        />
-        <section className="stage">
-          <SceneView scene={scene} />
-          {sceneError === null ? null : <p className="scene-error">{sceneError}</p>}
-        </section>
-        <TaskDetail
-          detail={detail}
-          scene={scene}
-          sceneError={sceneError}
-          review={review}
-          reviewEnabled={facets?.review_enabled ?? false}
-          reviewReason={facets?.review_reason ?? null}
-          onReview={handleReview}
-        />
-      </main>
+      {view === "tasks" ? (
+        <main className="layout">
+          <TaskList
+            facets={facets}
+            page={page}
+            queue={queue}
+            queueMode={queueMode}
+            query={query}
+            activeId={activeId}
+            onQueryChange={setQuery}
+            onToggleQueue={() => {
+              const next = !queueMode;
+              setQueueMode(next);
+              if (!next) setQueue(null);
+              setQuery((current) => ({ ...current, offset: 0 }));
+            }}
+            onSelect={setActiveId}
+          />
+          <section className="stage">
+            <SceneView scene={scene} />
+            {sceneError === null ? null : <p className="scene-error">{sceneError}</p>}
+          </section>
+          <TaskDetail
+            detail={detail}
+            scene={scene}
+            sceneError={sceneError}
+            review={review}
+            reviewEnabled={facets?.review_enabled ?? false}
+            reviewReason={facets?.review_reason ?? null}
+            onReview={handleReview}
+          />
+        </main>
+      ) : (
+        <main className="ledger-layout">
+          {view === "absence" ? (
+            <LedgerView
+              title="Dataset release absence ledger"
+              description="Why each absent program, capability, or capacity was dropped. Derived and read-only."
+              page={absence as LedgerPage<Record<string, unknown>> | null}
+              columns={ABSENCE_COLUMNS}
+              offset={ledgerOffset}
+              limit={LEDGER_LIMIT}
+              onPage={setLedgerOffset}
+            />
+          ) : (
+            <LedgerView
+              title="Dataset release geometry residual ledger"
+              description="The CAD graph kernel-oracle differential result per drawn program. Derived and read-only."
+              page={residual as LedgerPage<Record<string, unknown>> | null}
+              columns={RESIDUAL_COLUMNS}
+              offset={ledgerOffset}
+              limit={LEDGER_LIMIT}
+              onPage={setLedgerOffset}
+            />
+          )}
+        </main>
+      )}
     </div>
   );
 }

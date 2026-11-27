@@ -189,6 +189,16 @@ the release contains. Steps 6–10 use at least 30 tasks per tier, or every task
 the tier has fewer; that is the same review the dataset PRD section 6.1
 release gate requires.
 
+A **review cell** is one such tuple. A release row contributes one cell per
+distinct clue type in `clue_types`; a row with no clue contributes one cell with
+clue type `none`. A cell is required when the support table marks the
+`clue_type`, `answer_meaning`, and `answer_format` values supported at that task
+reasoning step count and at least one release row is in it. The `none` clue type
+needs no support row: a no-clue task is required when its answer meaning and
+format are supported. A cell is covered when at least one task in it has a
+current `pass`. The 6–10 tier target counts tasks with a current `pass`, not
+cells.
+
 Each sampled task carries:
 
 - the prompt text;

@@ -267,6 +267,9 @@ function ReviewContent({
         <button type="button" disabled={busy} onClick={() => void submit("pass")}>
           pass
         </button>
+        <button type="button" disabled={busy} onClick={() => void submit("pending")}>
+          pending
+        </button>
         <button type="button" disabled={busy} onClick={() => void submit("defect")}>
           defect
         </button>

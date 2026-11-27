@@ -421,7 +421,11 @@ tools/manual-verification/
   dataset_browser.py                       exists; local JSON API over one release table, one gold-oracle directory, or one review run
   task_release.py                          exists; release rows, the shared row type, and program execution
   task_oracles.py                          exists; loads gold records as browser rows
-  task_scene.py                            exists; typed scene payload and CadQuery tessellation
+  task_scene.py                            exists; typed scene payload, clue colours, labels, and CadQuery tessellation
+  task_geometry.py                         exists; entity fingerprints and centres for the scene
+  task_bindings.py                         exists; task definitions, CAD graph entities, and clue-bound entity bindings
+  task_review_queue.py                     exists; the review-cell matrix and coverage-gap queue
+  task_ledgers.py                          exists; typed read-only absence and geometry residual ledger views
   dataset-browser/                         exists; Vite+ frontend: task list, review queue, Other views, 3D stage, detail panel
   build_extraction_oracle.py               exists; derives a proposed extraction-graph oracle from a program
   cadquery_method_specs.py                 exists; the method table the oracle builder diffs against the allowlist

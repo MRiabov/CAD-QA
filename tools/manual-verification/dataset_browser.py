@@ -3,14 +3,15 @@
 The browser serves the JSON API the Vite+ app in ``dataset-browser/`` reads, and
 serves the built app when ``dataset-browser/dist`` exists. It reads one
 ``release.parquet`` or the checked-in task-construction oracles, maps both into
-one ``TaskRow``, paginates the task list, and tessellates a task's final solid
-state on demand. One tessellation is cached per program, so tasks that share a
-program share a scene.
+one ``TaskRow``, paginates the task list, orders the coverage-gap review queue,
+and tessellates a task's final solid state on demand. One scene is cached per
+program and task definition, so tasks that share both share a scene.
 
 Run the API and the Vite dev server separately while developing::
 
     uv run python tools/manual-verification/dataset_browser.py \
-        --release runs/run0001/05-validate-and-export-release/current
+        --release runs/run0001/05-validate-and-export-release/current \
+        --graph runs/run0001/02c-build-cad-graph/parts
 
     uv run python tools/manual-verification/dataset_browser.py \
         --oracles docs/dataset/implementation/pipeline/testing/oracles/task-construction
@@ -41,6 +42,24 @@ from typing import Any, override
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pydantic import ValidationError
+from task_bindings import (
+    GraphIndex,
+    TaskDefinitionRow,
+    build_highlights,
+    definition_hashes,
+    graph_entity_paths,
+    load_task_definitions,
+)
+from task_ledgers import (
+    AbsenceLedgerPage,
+    AbsenceLedgerRow,
+    ResidualLedgerPage,
+    ResidualLedgerRow,
+    absence_page,
+    load_absence_ledger,
+    load_residual_ledger,
+    residual_page,
+)
 from task_oracles import load_oracle_rows
 from task_release import (
     Facets,
@@ -52,11 +71,16 @@ from task_release import (
     default_review_ledger_path,
     detail,
     execute_program,
-    load_definition_hashes,
     load_release_rows,
     release_run_dir,
     release_table_path,
     summary,
+)
+from task_review_queue import (
+    ReviewQueue,
+    ReviewQueuePage,
+    SupportTable,
+    load_support_table,
 )
 from task_scene import SCENE_VERSION, ScenePayload, scene_digest, scene_from_shape
 
@@ -82,8 +106,54 @@ class BadRequest(ValueError):
     """A request parameter is outside its allowed form."""
 
 
+class LedgerStore:
+    """The two read-only derived ledgers the browser shows."""
+
+    def __init__(
+        self,
+        absence_path: Path | None,
+        residual_path: Path | None,
+    ) -> None:
+        self.absence_path = absence_path
+        self.residual_path = residual_path
+        self.absence_rows: list[AbsenceLedgerRow] | None = (
+            load_absence_ledger(absence_path) if absence_path is not None else None
+        )
+        self.residual_rows: list[ResidualLedgerRow] | None = (
+            load_residual_ledger(residual_path) if residual_path is not None else None
+        )
+
+    def absence(self, *, offset: int, limit: int) -> AbsenceLedgerPage:
+        if self.absence_path is None:
+            return AbsenceLedgerPage(
+                available=False,
+                path="",
+                reason="gold mode is read-only",
+                total=0,
+                offset=offset,
+                limit=limit,
+            )
+        return absence_page(
+            self.absence_path, self.absence_rows, offset=offset, limit=limit
+        )
+
+    def residual(self, *, offset: int, limit: int) -> ResidualLedgerPage:
+        if self.residual_path is None:
+            return ResidualLedgerPage(
+                available=False,
+                path="",
+                reason="gold mode is read-only",
+                total=0,
+                offset=offset,
+                limit=limit,
+            )
+        return residual_page(
+            self.residual_path, self.residual_rows, offset=offset, limit=limit
+        )
+
+
 class TaskIndex:
-    """One row input, its task list, and its scene cache.
+    """One row input, its task list, its review queue, and its scene cache.
 
     Both inputs map into ``TaskRow``, so the index and the frontend see one
     schema. A gold row has no prompt and carries the record for the detail
@@ -96,11 +166,22 @@ class TaskIndex:
         cache_dir: Path,
         input_kind: str,
         review_store: ReviewStore | None = None,
+        definitions: dict[str, TaskDefinitionRow] | None = None,
+        graph: GraphIndex | None = None,
+        review_queue: ReviewQueue | None = None,
+        queue_reason: str | None = None,
     ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
         self.by_id = {row.task_id: row for row in rows}
         self.scene_lock = threading.Lock()
+        self.definitions = definitions or {}
+        self.graph = graph
+        self.review_queue = review_queue
+        for row in self.rows:
+            definition = self.definitions.get(row.task_id)
+            if definition is not None:
+                row.definition_sha256 = definition.definition_sha256
         self.facets = Facets(
             task_count=len(self.rows),
             input_kind=input_kind,
@@ -114,22 +195,24 @@ class TaskIndex:
                 if review_store is not None
                 else "gold mode is read-only"
             ),
+            review_queue_enabled=review_queue is not None,
+            review_queue_reason=(
+                (queue_reason or "no support table configured")
+                if review_queue is None
+                else None
+            ),
         )
 
-    def page(
+    def filtered(
         self,
         *,
-        offset: int,
-        limit: int,
         search: str,
         split: str,
         subset: str,
         target_category: str,
         answer_meaning: str,
-        order: str,
-        seed: str,
-    ) -> TaskPage:
-        """Filter, order, and slice the task list."""
+    ) -> list[TaskRow]:
+        """Apply the task-list filters; both the list and queue use this."""
 
         rows = self.rows
         if search:
@@ -153,6 +236,30 @@ class TaskIndex:
             rows = [row for row in rows if row.target_category == target_category]
         if answer_meaning:
             rows = [row for row in rows if row.answer_meaning == answer_meaning]
+        return rows
+
+    def page(
+        self,
+        *,
+        offset: int,
+        limit: int,
+        search: str,
+        split: str,
+        subset: str,
+        target_category: str,
+        answer_meaning: str,
+        order: str,
+        seed: str,
+    ) -> TaskPage:
+        """Filter, order, and slice the task list."""
+
+        rows = self.filtered(
+            search=search,
+            split=split,
+            subset=subset,
+            target_category=target_category,
+            answer_meaning=answer_meaning,
+        )
         if order == "random":
             rows = list(rows)
             random.Random(seed).shuffle(rows)
@@ -165,6 +272,32 @@ class TaskIndex:
             tasks=[summary(row) for row in window],
         )
 
+    def queue(
+        self,
+        *,
+        offset: int,
+        limit: int,
+        search: str,
+        split: str,
+        subset: str,
+        target_category: str,
+        answer_meaning: str,
+    ) -> ReviewQueuePage:
+        """Order the filtered task list by coverage gap."""
+
+        if self.review_queue is None:
+            raise BadRequest(
+                self.facets.review_queue_reason or "review queue unavailable"
+            )
+        rows = self.filtered(
+            search=search,
+            split=split,
+            subset=subset,
+            target_category=target_category,
+            answer_meaning=answer_meaning,
+        )
+        return self.review_queue.page(rows, offset=offset, limit=limit)
+
     def detail(self, task_id: str) -> TaskDetail:
         """The detail payload for one task."""
 
@@ -174,12 +307,19 @@ class TaskIndex:
         return detail(row)
 
     def scene(self, task_id: str) -> ScenePayload:
-        """The tessellated final solid state, cached by program."""
+        """The tessellated final solid state, cached by program and definition."""
 
         row = self.by_id.get(task_id)
         if row is None:
             raise KeyError(task_id)
-        cache_path = self.cache_dir / f"{row.program_sha256}-v{SCENE_VERSION}.json"
+        graph_identity = (
+            self.graph.identity(row.program_id) if self.graph is not None else None
+        )
+        identity = row.definition_sha256 or "gold"
+        cache_path = self.cache_dir / (
+            f"{row.program_sha256}-{identity}-{graph_identity or 'neutral'}"
+            f"-v{SCENE_VERSION}.json"
+        )
         if cache_path.exists():
             return ScenePayload.model_validate_json(
                 cache_path.read_text(encoding="utf-8")
@@ -190,7 +330,8 @@ class TaskIndex:
                     cache_path.read_text(encoding="utf-8")
                 )
             shape = execute_program(row.program)
-            payload = scene_from_shape(shape)
+            highlights = build_highlights(self.definitions.get(row.task_id), self.graph)
+            payload = scene_from_shape(shape, highlights)
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             temporary = cache_path.with_suffix(".tmp")
             temporary.write_text(payload.model_dump_json(), encoding="utf-8")
@@ -215,6 +356,7 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
 
     server_version = "CADQADatasetBrowser/1"
     index: TaskIndex
+    ledger_store: LedgerStore
     web_dist: Path
     review_store: ReviewStore | None = None
 
@@ -222,25 +364,40 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         try:
+            query = parse_qs(parsed.query)
             if path == "/api/facets":
                 self._send_json(self.index.facets.model_dump())
             elif path == "/api/reviews":
-                task_id = _str_param(parse_qs(parsed.query), "task_id")
+                task_id = _str_param(query, "task_id")
                 if not task_id:
                     raise BadRequest("task_id is required")
-                review = (
-                    self.review_store.latest(task_id)
-                    if self.review_store is not None
-                    else None
-                )
+                review = self._review(task_id)
                 self._send_json(
                     {
                         "task_id": task_id,
-                        "review": review.model_dump(mode="json") if review else None,
+                        "review": review.model_dump(mode="json")
+                        if review is not None
+                        else None,
                     }
                 )
             elif path == "/api/tasks":
-                self._send_json(self._tasks(parse_qs(parsed.query)).model_dump())
+                self._send_json(self._tasks(query).model_dump())
+            elif path == "/api/review-queue":
+                self._send_json(self._queue(query).model_dump())
+            elif path == "/api/absence-ledger":
+                offset, limit = self._page_params(query)
+                self._send_json(
+                    self.ledger_store.absence(offset=offset, limit=limit).model_dump(
+                        mode="json"
+                    )
+                )
+            elif path == "/api/residual-ledger":
+                offset, limit = self._page_params(query)
+                self._send_json(
+                    self.ledger_store.residual(offset=offset, limit=limit).model_dump(
+                        mode="json"
+                    )
+                )
             elif path.startswith("/api/tasks/") and path.endswith("/scene"):
                 task_id = path[len("/api/tasks/") : -len("/scene")]
                 self._send_json(self.index.scene(task_id).model_dump())
@@ -298,10 +455,21 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             LOGGER.exception("request failed: %s", path)
             self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
 
+    def _review(self, task_id: str) -> Any:
+        if self.review_store is None:
+            return None
+        row = self.index.by_id.get(task_id)
+        if row is None:
+            return None
+        definition_sha256 = (
+            row.definition_sha256 or self.review_store.definition_hashes.get(task_id)
+        )
+        return self.review_store.latest_for(
+            task_id, definition_sha256, row.prompt_sha256
+        )
+
     def _tasks(self, query: dict[str, list[str]]) -> TaskPage:
-        limit = _int_param(query, "limit", 50)
-        limit = max(1, min(limit, MAX_PAGE_SIZE))
-        offset = max(0, _int_param(query, "offset", 0))
+        offset, limit = self._page_params(query)
         return self.index.page(
             offset=offset,
             limit=limit,
@@ -313,6 +481,24 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             order=_str_param(query, "order", "file"),
             seed=_str_param(query, "seed", "0"),
         )
+
+    def _queue(self, query: dict[str, list[str]]) -> ReviewQueuePage:
+        offset, limit = self._page_params(query)
+        return self.index.queue(
+            offset=offset,
+            limit=limit,
+            search=_str_param(query, "search"),
+            split=_str_param(query, "split"),
+            subset=_str_param(query, "subset"),
+            target_category=_str_param(query, "target_category"),
+            answer_meaning=_str_param(query, "answer_meaning"),
+        )
+
+    def _page_params(self, query: dict[str, list[str]]) -> tuple[int, int]:
+        limit = _int_param(query, "limit", 50)
+        limit = max(1, min(limit, MAX_PAGE_SIZE))
+        offset = max(0, _int_param(query, "offset", 0))
+        return offset, limit
 
     def _serve_static(self, path: str) -> None:
         root = self.web_dist.resolve()
@@ -366,13 +552,19 @@ def build_handler(
     index: TaskIndex,
     web_dist: Path,
     review_store: ReviewStore | None = None,
+    ledger_store: LedgerStore | None = None,
 ) -> type[DatasetBrowserHandler]:
-    """Bind one task index, web build, and review ledger to a handler class."""
+    """Bind one task index, web build, and ledgers to a handler class."""
 
     return type(
         "BoundDatasetBrowserHandler",
         (DatasetBrowserHandler,),
-        {"index": index, "web_dist": web_dist, "review_store": review_store},
+        {
+            "index": index,
+            "web_dist": web_dist,
+            "review_store": review_store,
+            "ledger_store": ledger_store or LedgerStore(None, None),
+        },
     )
 
 
@@ -395,7 +587,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--cache-dir",
         type=Path,
         default=Path("runs/manual_verification/dataset_browser/cache"),
-        help="scene cache; one JSON per program",
+        help="scene cache; one JSON per program and definition",
     )
     parser.add_argument(
         "--web-dist",
@@ -406,23 +598,81 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--definitions",
         type=Path,
-        help="task-definition parts used to key the review ledger",
+        help="task-definition parts used to key the review ledger and scene",
     )
     parser.add_argument(
         "--review-ledger",
         type=Path,
-        help="review ledger path; defaults to the run's 05 stage directory",
+        help="review ledger path; defaults to the run's 05 pipeline stage directory",
     )
     parser.add_argument(
         "--reviewer",
         default=getpass.getuser(),
         help="reviewer name recorded in the ledger",
     )
+    parser.add_argument(
+        "--support-table",
+        type=Path,
+        help="task reasoning step support table for the review queue",
+    )
+    parser.add_argument(
+        "--graph",
+        type=Path,
+        help="02c CAD graph entities directory used for clue colours",
+    )
+    parser.add_argument(
+        "--absence-ledger",
+        type=Path,
+        help="absence ledger path; defaults to the release or run directory",
+    )
+    parser.add_argument(
+        "--residual-ledger",
+        type=Path,
+        help="geometry residual ledger path; defaults to the release or run directory",
+    )
     return parser
 
 
-def build_review_store(args: argparse.Namespace) -> ReviewStore:
-    """Resolve the definition parts and ledger path for one release."""
+def default_support_table(release: Path) -> Path | None:
+    """The run's produced support table, when the release sits inside a run."""
+
+    run_dir = release_run_dir(release)
+    if run_dir is None:
+        return None
+    return run_dir / "03a-allocate-task-quotas" / "support" / "support.parquet"
+
+
+def default_ledger_path(release: Path, name: str) -> Path | None:
+    """Look for a derived ledger in the release, then in the run's 05 pipeline stage."""
+
+    release_dir = release_table_path(release).parent
+    candidate = release_dir / name
+    if candidate.is_file():
+        return candidate
+    run_dir = release_run_dir(release)
+    if run_dir is None:
+        return candidate
+    return run_dir / "05-validate-and-export-release" / name
+
+
+def release_seed(release: Path) -> str:
+    """The release seed for the stable queue order, or ``0`` outside a run."""
+
+    run_dir = release_run_dir(release)
+    if run_dir is None:
+        return "0"
+    manifest = run_dir / "run.json"
+    if not manifest.is_file():
+        return "0"
+    try:
+        value = json.loads(manifest.read_text(encoding="utf-8")).get("release_seed")
+    except (OSError, ValueError):
+        return "0"
+    return "0" if value is None else str(value)
+
+
+def load_definitions(args: argparse.Namespace) -> dict[str, TaskDefinitionRow] | None:
+    """Resolve and read the task definitions for one release."""
 
     definitions = args.definitions
     if definitions is None:
@@ -431,9 +681,43 @@ def build_review_store(args: argparse.Namespace) -> ReviewStore:
             candidate = run_dir / "03b-construct-task-definitions"
             if candidate.is_dir():
                 definitions = candidate
-    hashes = load_definition_hashes(definitions) if definitions is not None else {}
+    if definitions is None:
+        return None
+    return load_task_definitions(definitions)
+
+
+def build_review_store(
+    args: argparse.Namespace,
+    definitions: dict[str, TaskDefinitionRow] | None,
+) -> ReviewStore:
+    """Resolve the definition hashes and ledger path for one release."""
+
+    hashes = definition_hashes(definitions) if definitions is not None else {}
     ledger = args.review_ledger or default_review_ledger_path(args.release)
     return ReviewStore(ledger, hashes, args.reviewer)
+
+
+def build_queue(
+    args: argparse.Namespace,
+    rows: list[TaskRow],
+    review_store: ReviewStore,
+) -> tuple[ReviewQueue | None, str | None]:
+    """Build the review queue, or name why it is unavailable."""
+
+    if not review_store.enabled:
+        return None, review_store.reason
+    support_path = args.support_table or default_support_table(args.release)
+    if support_path is None:
+        return None, "the release is not inside a run; pass --support-table"
+    if not support_path.is_file():
+        if args.support_table is not None:
+            raise SystemExit(f"support table does not exist: {support_path}")
+        return None, f"no support table at {support_path}; pass --support-table"
+    support: SupportTable = load_support_table(support_path)
+    return (
+        ReviewQueue(rows, review_store, support, release_seed(args.release)),
+        None,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -443,32 +727,57 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     review_store: ReviewStore | None = None
+    ledger_store = LedgerStore(None, None)
+    graph: GraphIndex | None = None
     if args.oracles is not None:
         rows = load_oracle_rows(args.oracles)
         index = TaskIndex(rows, args.cache_dir, input_kind="gold")
         input_line = f"Gold oracles: {args.oracles}"
         title = "CAD-QA gold oracle review"
+        queue_line = "Review queue: unavailable in gold mode"
     else:
         table_path = release_table_path(args.release)
         rows = load_release_rows(table_path)
-        review_store = build_review_store(args)
+        definitions = load_definitions(args)
+        if args.graph is not None:
+            graph = GraphIndex(graph_entity_paths(args.graph))
+        review_store = build_review_store(args, definitions)
+        queue, queue_reason = build_queue(args, rows, review_store)
         index = TaskIndex(
             rows,
             args.cache_dir,
             input_kind="release",
             review_store=review_store,
+            definitions=definitions,
+            graph=graph,
+            review_queue=queue,
+            queue_reason=queue_reason,
         )
+        absence_path = args.absence_ledger or default_ledger_path(
+            args.release, "absence-ledger.parquet"
+        )
+        residual_path = args.residual_ledger or default_ledger_path(
+            args.release, "residual-ledger.parquet"
+        )
+        ledger_store = LedgerStore(absence_path, residual_path)
         input_line = f"Release table: {table_path}"
         title = "CAD-QA dataset browser"
+        queue_line = (
+            "Review queue: available"
+            if queue is not None
+            else f"Review queue: unavailable ({queue_reason})"
+        )
     server = ThreadingHTTPServer(
         (args.host, args.port),
-        build_handler(index, args.web_dist, review_store),
+        build_handler(index, args.web_dist, review_store, ledger_store),
     )
     url = f"http://{args.host}:{server.server_port}"
     built = "built" if args.web_dist.is_dir() else "not built; run pnpm build"
     print(f"Serving {title} at {url}")
     print(input_line)
     print(f"Rows: {len(index.rows)}")
+    print(queue_line)
+    print(f"Clue colours: {'available' if graph is not None else 'neutral scene'}")
     print(f"Scene cache: {args.cache_dir}")
     print(f"Web app: {args.web_dist} ({built})")
     print(

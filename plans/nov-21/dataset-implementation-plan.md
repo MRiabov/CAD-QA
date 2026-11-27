@@ -99,7 +99,7 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quotas and deficits: `03a` and `03c` | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection | Prompt and choice tests pass; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
-| `P0-W6c` | R-14, R-17, R-19 | Review gate and ledgers | Missing review cell blocks export; absence and residual ledgers reconcile | Open |
+| `P0-W6c` | R-14, R-17, R-19 | Review gate and ledgers | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Open |
 | `P0-W7` | R-14, R-17–R-19 | First real `P0` release | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
 
@@ -503,6 +503,13 @@ release gate derives the expected absence key set and blocks on an absence gap
 or an `extractor_gap`; and the residual sample meets `min(pool_size, 300)` at
 `bound_p = 0.01`.
 
+**State.** The browser half is implemented: the review queue and its matrix,
+the clue-coloured scene with labels, the `pending` verdict, and the read-only
+absence and residual ledger views. The `05` release gate is not: `05` still
+refuses the `full` validation mode, and the absence derivation and residual
+sample belong to `P0-W3c`. This item closes only when those two work items land
+and `05` gates the export on all three ledgers.
+
 ### P0-W6d — evaluation material and grader
 
 **Owner:** train-and-eval. The evaluation material and grader are not
@@ -653,8 +660,10 @@ The scaffold and `P0-W2` are green
 - the graph completeness contract, the extraction-graph oracle format and two
   `proposed` records, the oracle builder, and the task-construction oracle set
   with its schema, runner, and verifier (all thirteen records `verified`);
-- `tools/manual-verification/dataset_browser.py`, its frontend, and the dataset
-  release task review ledger write.
+- `tools/manual-verification/dataset_browser.py`, its frontend, the dataset
+  release task review ledger write, the coverage-gap review queue and its
+  review-cell matrix, the clue-coloured scene with labels, the `pending`
+  verdict, and the read-only absence and geometry residual ledger views.
 
 So `P0-W3` is not "make the chain run"; it is depth on the real pool. `P0-W3a`
 is the extraction and execution slice; `P0-W3b` is the full-pool completeness

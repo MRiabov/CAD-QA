@@ -24,6 +24,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
+from task_bindings import definition_part_paths
 from task_oracle_schema import TaskOracle
 
 PYTHON_FENCE = re.compile(r"```python\n(?P<code>.*?)\n```", re.DOTALL)
@@ -173,6 +174,8 @@ class TaskRow(BaseModel):
     program: str = Field(min_length=1)
     prompt: str | None = Field(default=None)
     prompt_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    clue_types: list[str] = Field(default_factory=list)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
@@ -208,6 +211,7 @@ class TaskDetail(BaseModel):
     answer: str = Field(min_length=1)
     prompt: str | None = Field(default=None)
     program: str = Field(min_length=1)
+    definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
@@ -226,6 +230,8 @@ class Facets(BaseModel):
     answer_meanings: list[str] = Field(default_factory=list)
     review_enabled: bool = Field(default=False)
     review_reason: str | None = Field(default=None)
+    review_queue_enabled: bool = Field(default=False)
+    review_queue_reason: str | None = Field(default=None)
 
 
 class TaskPage(BaseModel):
@@ -401,6 +407,7 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
         program=program_text(row.prompt),
         prompt=row.prompt,
         prompt_sha256=row.prompt_sha256,
+        clue_types=list(row.clue_types),
         choices=row.choices,
         diagnostics=list(diagnostics(row)),
     )
@@ -435,6 +442,7 @@ def detail(row: TaskRow) -> TaskDetail:
         answer=row.answer,
         prompt=row.prompt,
         program=row.program,
+        definition_sha256=row.definition_sha256,
         choices=row.choices,
         diagnostics=row.diagnostics,
         oracle=row.oracle,
@@ -499,19 +507,6 @@ def default_review_ledger_path(release: Path) -> Path | None:
     if run_dir is None:
         return None
     return run_dir / "05-validate-and-export-release" / "review-ledger.parquet"
-
-
-def definition_part_paths(definitions: Path) -> list[Path]:
-    """Resolve a task-definition stage directory, parts directory, or file."""
-
-    if definitions.is_file():
-        return [definitions]
-    if not definitions.is_dir():
-        raise SystemExit(f"definitions path does not exist: {definitions}")
-    parts = definitions / "parts"
-    if parts.is_dir():
-        return sorted(parts.glob("*.parquet"))
-    return sorted(definitions.glob("*.parquet"))
 
 
 def load_definition_hashes(definitions: Path) -> dict[str, str]:
@@ -579,6 +574,29 @@ class ReviewStore:
         """The latest row for one task; a later row supersedes an earlier one."""
 
         matching = [review for review in self.reviews() if review.task_id == task_id]
+        return matching[-1] if matching else None
+
+    def latest_for(
+        self,
+        task_id: str,
+        definition_sha256: str | None,
+        prompt_sha256: str | None,
+    ) -> TaskReview | None:
+        """The latest row for the task's current key, or none when it changed.
+
+        A task whose definition or prompt changed has a new key, so an older
+        verdict does not speak about the task the reviewer would open now.
+        """
+
+        if definition_sha256 is None or prompt_sha256 is None:
+            return None
+        matching = [
+            review
+            for review in self.reviews()
+            if review.task_id == task_id
+            and review.definition_sha256 == definition_sha256
+            and review.prompt_sha256 == prompt_sha256
+        ]
         return matching[-1] if matching else None
 
     def append(

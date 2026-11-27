@@ -1,5 +1,9 @@
 import type {
+  AbsenceLedgerRow,
   Facets,
+  LedgerPage,
+  ResidualLedgerRow,
+  ReviewQueuePage,
   ReviewRequest,
   ScenePayload,
   TaskDetail,
@@ -44,6 +48,36 @@ export function fetchTasks(query: TaskQuery): Promise<TaskPage> {
   params.set("order", query.order);
   if (query.order === "random") params.set("seed", query.seed);
   return getJson<TaskPage>(`/api/tasks?${params.toString()}`);
+}
+
+export function fetchReviewQueue(query: TaskQuery): Promise<ReviewQueuePage> {
+  const params = new URLSearchParams();
+  params.set("offset", String(query.offset));
+  params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  if (query.split) params.set("split", query.split);
+  if (query.subset) params.set("subset", query.subset);
+  if (query.targetCategory) params.set("target_category", query.targetCategory);
+  if (query.answerMeaning) params.set("answer_meaning", query.answerMeaning);
+  return getJson<ReviewQueuePage>(`/api/review-queue?${params.toString()}`);
+}
+
+export function fetchAbsenceLedger(
+  offset: number,
+  limit: number,
+): Promise<LedgerPage<AbsenceLedgerRow>> {
+  return getJson<LedgerPage<AbsenceLedgerRow>>(
+    `/api/absence-ledger?offset=${offset}&limit=${limit}`,
+  );
+}
+
+export function fetchResidualLedger(
+  offset: number,
+  limit: number,
+): Promise<LedgerPage<ResidualLedgerRow>> {
+  return getJson<LedgerPage<ResidualLedgerRow>>(
+    `/api/residual-ledger?offset=${offset}&limit=${limit}`,
+  );
 }
 
 export function fetchTask(taskId: string): Promise<TaskDetail> {

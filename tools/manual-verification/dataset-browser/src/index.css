@@ -59,6 +59,32 @@ select {
   font-size: 12px;
 }
 
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.topbar-nav button,
+.topbar-nav select {
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--ink);
+  padding: 0 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-nav button.active {
+  border-color: #c4d4e8;
+  background: #eef4fb;
+  color: #123e68;
+  font-weight: 600;
+}
+
 .error-banner {
   padding: 8px 16px;
   border-bottom: 1px solid #f3c6c6;
@@ -168,6 +194,53 @@ select {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.task-card-queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.verdict-badge {
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.verdict-badge.pass {
+  background: #e3f4e7;
+  color: #1f6b31;
+}
+
+.verdict-badge.pending {
+  background: #fdf3dc;
+  color: #8a5a00;
+}
+
+.verdict-badge.defect {
+  background: #fdecec;
+  color: #8a1d1d;
+}
+
+.queue-cell {
+  color: #3a4352;
+}
+
+.queue-reason {
+  color: var(--muted);
+}
+
+.queue-toggle.active {
+  border-color: #c4d4e8;
+  background: #eef4fb;
+  color: #123e68;
+  font-weight: 600;
 }
 
 .pager {
@@ -485,4 +558,66 @@ h2.group-title {
 
 .review-error {
   color: #b42318;
+}
+
+.ledger-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px;
+}
+
+.ledger-view {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.ledger-header h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.ledger-header .meta {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+.ledger-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #ececf1;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ledger-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f4f9;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ledger-view .pager {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
 }

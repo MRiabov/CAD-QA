@@ -1,12 +1,15 @@
 import type { TaskQuery } from "./api";
-import type { Facets, TaskPage } from "./types";
+import type { Facets, ReviewQueueEntry, ReviewQueuePage, TaskPage, TaskSummary } from "./types";
 
 interface TaskListProps {
   facets: Facets | null;
   page: TaskPage | null;
+  queue: ReviewQueuePage | null;
+  queueMode: boolean;
   query: TaskQuery;
   activeId: string | null;
   onQueryChange: (query: TaskQuery) => void;
+  onToggleQueue: () => void;
   onSelect: (taskId: string) => void;
 }
 
@@ -36,18 +39,66 @@ function Select({
   );
 }
 
+function QueueMeta({ entry }: { entry: ReviewQueueEntry }) {
+  const cell = entry.cell;
+  return (
+    <span className="task-card-queue">
+      <span className={`verdict-badge ${entry.verdict}`}>{entry.verdict}</span>
+      <span className="queue-cell">
+        {cell.clue_type} · {cell.answer_meaning} · {cell.answer_format} · step {entry.tier}
+      </span>
+      <span className="queue-reason">
+        {entry.coverage_gap ? "coverage gap" : entry.reason.replaceAll("_", " ")}
+      </span>
+    </span>
+  );
+}
+
+function TaskCard({
+  task,
+  active,
+  onSelect,
+  entry,
+  gold,
+}: {
+  task: TaskSummary;
+  active: boolean;
+  onSelect: () => void;
+  entry: ReviewQueueEntry | null;
+  gold: boolean;
+}) {
+  return (
+    <button type="button" className={`task-card${active ? " active" : ""}`} onClick={onSelect}>
+      <span className="task-card-meta">
+        {gold
+          ? `${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`
+          : `${task.split} · ${task.subset} · ${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`}
+      </span>
+      <span className="task-card-prompt">{task.preview}</span>
+      <span className="task-card-answer">{task.answer}</span>
+      {entry === null ? null : <QueueMeta entry={entry} />}
+    </button>
+  );
+}
+
 export function TaskList({
   facets,
   page,
+  queue,
+  queueMode,
   query,
   activeId,
   onQueryChange,
+  onToggleQueue,
   onSelect,
 }: TaskListProps) {
   const update = (patch: Partial<TaskQuery>) => onQueryChange({ ...query, ...patch });
 
-  const first = page === null ? 0 : page.offset + 1;
-  const last = page === null ? 0 : page.offset + page.tasks.length;
+  const total = queueMode ? (queue?.total ?? 0) : (page?.total ?? 0);
+  const count = queueMode ? (queue?.entries.length ?? 0) : (page?.tasks.length ?? 0);
+  const first = count === 0 ? 0 : query.offset + 1;
+  const last = query.offset + count;
+  const gold = facets?.input_kind === "gold";
 
   return (
     <section className="task-list">
@@ -88,20 +139,18 @@ export function TaskList({
           onChange={(answerMeaning) => update({ answerMeaning, offset: 0 })}
         />
         <div className="filter-actions">
-          <select
-            value={query.order}
-            onChange={(event) =>
-              update({
-                order: event.target.value === "random" ? "random" : "file",
-                offset: 0,
-              })
-            }
-          >
-            <option value="file">File order</option>
-            <option value="random">Random</option>
-          </select>
           <button
             type="button"
+            className={`queue-toggle${queueMode ? " active" : ""}`}
+            disabled={facets === null || !facets.review_queue_enabled}
+            title={facets?.review_queue_reason ?? "Order by coverage gap"}
+            onClick={onToggleQueue}
+          >
+            Review queue
+          </button>
+          <button
+            type="button"
+            disabled={queueMode}
             onClick={() =>
               update({
                 order: "random",
@@ -116,23 +165,31 @@ export function TaskList({
       </div>
 
       <div className="task-cards">
-        {page?.tasks.map((task) => (
-          <button
-            key={task.task_id}
-            type="button"
-            className={`task-card${task.task_id === activeId ? " active" : ""}`}
-            onClick={() => onSelect(task.task_id)}
-          >
-            <span className="task-card-meta">
-              {facets?.input_kind === "gold"
-                ? `${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`
-                : `${task.split} · ${task.subset} · ${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`}
-            </span>
-            <span className="task-card-prompt">{task.preview}</span>
-            <span className="task-card-answer">{task.answer}</span>
-          </button>
-        ))}
-        {page !== null && page.tasks.length === 0 ? (
+        {queueMode
+          ? queue?.entries.map((entry) => (
+              <TaskCard
+                key={entry.task.task_id}
+                task={entry.task}
+                entry={entry}
+                gold={gold}
+                active={entry.task.task_id === activeId}
+                onSelect={() => onSelect(entry.task.task_id)}
+              />
+            ))
+          : page?.tasks.map((task) => (
+              <TaskCard
+                key={task.task_id}
+                task={task}
+                entry={null}
+                gold={gold}
+                active={task.task_id === activeId}
+                onSelect={() => onSelect(task.task_id)}
+              />
+            ))}
+        {queueMode && queue !== null && queue.entries.length === 0 ? (
+          <p className="empty">The review queue is empty for these filters.</p>
+        ) : null}
+        {!queueMode && page !== null && page.tasks.length === 0 ? (
           <p className="empty">No tasks match these filters.</p>
         ) : null}
       </div>
@@ -146,11 +203,11 @@ export function TaskList({
           Prev
         </button>
         <span>
-          {first}–{last} of {page?.total ?? 0}
+          {first}–{last} of {total}
         </span>
         <button
           type="button"
-          disabled={page === null || query.offset + query.limit >= page.total}
+          disabled={query.offset + query.limit >= total}
           onClick={() => update({ offset: query.offset + query.limit })}
         >
           Next

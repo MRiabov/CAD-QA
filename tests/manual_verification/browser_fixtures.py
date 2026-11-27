@@ -1,0 +1,382 @@
+"""Shared fixtures for the dataset browser tests."""
+
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid5
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+PROGRAM = """import cadquery as cq
+
+result = cq.Workplane("XY").box(10, 20, 5)
+"""
+
+TASKS = (
+    (
+        "cadqatask:aaa",
+        "train",
+        "main",
+        "edge",
+        "length",
+        "How long is the target edge?",
+        "1000",
+    ),
+    (
+        "cadqatask:bbb",
+        "test",
+        "warmup",
+        "face",
+        "area",
+        "What is the target face area?",
+        "600",
+    ),
+    (
+        "cadqatask:ccc",
+        "train",
+        "main",
+        "edge",
+        "length",
+        "How long is the other target edge?",
+        "400",
+    ),
+)
+
+
+def prompt(question: str) -> str:
+    return (
+        "Directions use the program frame.\n\n"
+        "```python\n" + PROGRAM + "```\n\n" + question + "\n"
+    )
+
+
+def write_release(
+    path: Path,
+    *,
+    tasks: tuple[tuple[str, str, str, str, str, str, str], ...] = TASKS,
+    clue_types: list[list[str]] | None = None,
+    answer_formats: list[str] | None = None,
+    steps: list[int] | None = None,
+) -> None:
+    clue_types = clue_types or [[] for _ in tasks]
+    answer_formats = answer_formats or ["number" for _ in tasks]
+    steps = steps or [1, 2, 3][: len(tasks)]
+    answer = pa.struct([("kind", pa.string()), ("number_text", pa.string())])
+    tolerance = pa.struct(
+        [("kind", pa.string()), ("value_text", pa.string()), ("unit", pa.string())]
+    )
+    clue_reduction = pa.struct(
+        [("clue_type", pa.string()), ("clue_reduction_form", pa.string())]
+    )
+    choice = pa.struct([("label", pa.string()), ("candidate", pa.string())])
+    table = pa.table(
+        {
+            "task_id": [task[0] for task in tasks],
+            "split": [task[1] for task in tasks],
+            "subset": [task[2] for task in tasks],
+            "prompt": [prompt(task[5]) for task in tasks],
+            "prompt_sha256": [f"{index:064x}" for index in range(1, len(tasks) + 1)],
+            "program_id": ["cadqaprog:shared"] * len(tasks),
+            "program_sha256": ["b" * 64] * len(tasks),
+            "cadevolve_program_family_id": ["family"] * len(tasks),
+            "task_reasoning_step_count": steps,
+            "target_category": [task[3] for task in tasks],
+            "clue_types": pa.array(clue_types, type=pa.list_(pa.string())),
+            "clue_reduction_form_profile": pa.array(
+                [[] for _ in tasks], type=pa.list_(clue_reduction)
+            ),
+            "answer_format": answer_formats,
+            "answer_meaning": [task[4] for task in tasks],
+            "geometry_required": [True] * len(tasks),
+            "gold_answer": pa.array(
+                [{"kind": "number", "number_text": task[6]} for task in tasks],
+                type=answer,
+            ),
+            "tolerance": pa.array(
+                [{"kind": "absolute", "value_text": "0.5", "unit": "millimetre"}]
+                * len(tasks),
+                type=tolerance,
+            ),
+            "scoring_rule": ["numeric_tolerance"] * len(tasks),
+            "answer_sha256": ["c" * 64] * len(tasks),
+            "choices": pa.array([[] for _ in tasks], type=pa.list_(choice)),
+        }
+    )
+    pq.write_table(table, path)
+
+
+def write_definitions(
+    path: Path,
+    *,
+    tasks: tuple[tuple[str, str, str, str, str, str, str], ...] = TASKS,
+    hashes: list[str] | None = None,
+    bindings: dict[str, tuple[UUID | None, list[tuple[int, str, list[UUID]]]]]
+    | None = None,
+) -> None:
+    hashes = hashes or [f"{index:064x}" for index in range(4, 4 + len(tasks))]
+    bindings = bindings or {}
+    target = pa.struct(
+        [
+            ("kind", pa.string()),
+            ("node_id", pa.uuid()),
+            ("measurement_name", pa.string()),
+        ]
+    )
+    target_binary = pa.struct(
+        [
+            ("kind", pa.string()),
+            ("node_id", pa.binary(16)),
+            ("measurement_name", pa.string()),
+        ]
+    )
+    clue_result = pa.struct([("bound_entities", pa.list_(pa.uuid()))])
+    clue_binary_result = pa.struct([("bound_entities", pa.list_(pa.binary(16)))])
+    clue = pa.struct(
+        [
+            ("clue_id", pa.string()),
+            ("order", pa.int64()),
+            ("clue_type", pa.string()),
+            ("result", clue_result),
+        ]
+    )
+    clue_binary = pa.struct(
+        [
+            ("clue_id", pa.string()),
+            ("order", pa.int64()),
+            ("clue_type", pa.string()),
+            ("result", clue_binary_result),
+        ]
+    )
+    target_values: list[dict[str, Any]] = []
+    clue_values: list[list[dict[str, Any]]] = []
+    for task in tasks:
+        target_node, clues = bindings.get(task[0], (None, []))
+        target_values.append(
+            {
+                "kind": "entity" if target_node is not None else "measurement",
+                "node_id": target_node.bytes if target_node is not None else None,
+                "measurement_name": None,
+            }
+        )
+        clue_values.append(
+            [
+                {
+                    "clue_id": f"{task[0]}:clue-{order}",
+                    "order": order,
+                    "clue_type": clue_type,
+                    "result": {"bound_entities": [key.bytes for key in keys]},
+                }
+                for order, clue_type, keys in clues
+            ]
+        )
+    table = pa.table(
+        {
+            "task_id": [task[0] for task in tasks],
+            "definition_sha256": hashes,
+            "program_id": ["cadqaprog:shared"] * len(tasks),
+            "program_sha256": ["b" * 64] * len(tasks),
+            "target_binding": pa.array(target_values, type=target_binary).cast(target),
+            "task_clues": pa.array(clue_values, type=pa.list_(clue_binary)).cast(
+                pa.list_(clue)
+            ),
+        }
+    )
+    pq.write_table(table, path)
+
+
+def write_support_table(
+    path: Path,
+    rows: list[tuple[str, str, int, bool]],
+) -> None:
+    table = pa.table(
+        {
+            "dimension": [row[0] for row in rows],
+            "dimension_value": [row[1] for row in rows],
+            "task_reasoning_step_count": pa.array(
+                [row[2] for row in rows], type=pa.int16()
+            ),
+            "supported": [row[3] for row in rows],
+            "implementation_scope": ["P0"] * len(rows),
+            "reason_code": [
+                None if row[3] else "no_valid_construction" for row in rows
+            ],
+            "witness_program_sha256": ["b" * 64 if row[3] else None for row in rows],
+        }
+    )
+    pq.write_table(table, path)
+
+
+GRAPH_NAMESPACE = UUID("09097f5d-9da1-540a-8bf7-20aed4f8a370")
+
+
+def cad_graph_key(program_id: str, category: str, fingerprint: str) -> UUID:
+    """The deterministic entity key the graph fixture writes."""
+
+    return uuid5(GRAPH_NAMESPACE, f"{program_id}\0{category}\0{fingerprint}")
+
+
+def write_cad_graph_entities(
+    path: Path,
+    *,
+    program_id: str = "cadqaprog:shared",
+    state_id: str = "state-1",
+    entities: list[tuple[str, str]],
+) -> None:
+    point = pa.struct([("x", pa.float64()), ("y", pa.float64()), ("z", pa.float64())])
+    bbox = pa.struct([("min", point), ("max", point)])
+    face = pa.struct(
+        [("fingerprint_sha256", pa.string()), ("area", pa.float64()), ("bbox", bbox)]
+    )
+    edge = pa.struct([("fingerprint_sha256", pa.string()), ("length", pa.float64())])
+    vertex = pa.struct([("fingerprint_sha256", pa.string())])
+    solid_state = pa.struct(
+        [
+            ("sequence_index", pa.int64()),
+            ("is_final", pa.bool_()),
+            ("is_solid", pa.bool_()),
+            ("shape_hash", pa.string()),
+        ]
+    )
+    attributes = pa.struct(
+        [
+            ("face", face),
+            ("edge", edge),
+            ("vertex", vertex),
+            ("solid_state", solid_state),
+        ]
+    )
+    cad_graph_keys: list[UUID] = []
+    entity_categories: list[str] = []
+    state_ids: list[str] = []
+    attribute_values: list[dict[str, Any]] = []
+    state_entity = cad_graph_key(program_id, "solid_state", "")
+    cad_graph_keys.append(state_entity)
+    entity_categories.append("solid_state")
+    state_ids.append(state_id)
+    attribute_values.append(
+        {
+            "face": None,
+            "edge": None,
+            "vertex": None,
+            "solid_state": {
+                "sequence_index": 0,
+                "is_final": True,
+                "is_solid": True,
+                "shape_hash": None,
+            },
+        }
+    )
+    for category, fingerprint in entities:
+        graph_key = cad_graph_key(program_id, category, fingerprint)
+        cad_graph_keys.append(graph_key)
+        entity_categories.append(category)
+        state_ids.append(state_id)
+        group: dict[str, Any] = {
+            "face": None,
+            "edge": None,
+            "vertex": None,
+            "solid_state": None,
+        }
+        if category == "face":
+            group["face"] = {
+                "fingerprint_sha256": fingerprint,
+                "area": 0.0,
+                "bbox": None,
+            }
+        elif category == "edge":
+            group["edge"] = {"fingerprint_sha256": fingerprint, "length": 0.0}
+        else:
+            group["vertex"] = {"fingerprint_sha256": fingerprint}
+        attribute_values.append(group)
+    table = pa.table(
+        {
+            "program_id": [program_id] * len(cad_graph_keys),
+            "node_id": pa.array(cad_graph_keys, type=pa.uuid()),
+            "node_type": entity_categories,
+            "state_id": state_ids,
+            "attributes": pa.array(attribute_values, type=attributes),
+        }
+    )
+    pq.write_table(table, path)
+
+
+def write_absence_ledger(
+    path: Path,
+    rows: list[dict[str, Any]],
+) -> None:
+    """Write a schema-shaped absence ledger for the read-only view tests."""
+
+    table = pa.table(
+        {
+            "ledger_id": pa.array([row["ledger_id"] for row in rows], type=pa.uuid()),
+            "run_id": [row["run_id"] for row in rows],
+            "release_id": [row["release_id"] for row in rows],
+            "pipeline_stage": [row["pipeline_stage"] for row in rows],
+            "subject_kind": [row["subject_kind"] for row in rows],
+            "subject_identity": [row["subject_identity"] for row in rows],
+            "deficit_class": [row.get("deficit_class") for row in rows],
+            "reason_code": [row.get("reason_code") for row in rows],
+            "disposition": [row.get("disposition") for row in rows],
+            "evidence": [row["evidence"] for row in rows],
+            "evidence_sha256": [row.get("evidence_sha256") for row in rows],
+        }
+    )
+    pq.write_table(table, path)
+
+
+def write_residual_ledger(
+    path: Path,
+    rows: list[dict[str, Any]],
+) -> None:
+    """Write a schema-shaped geometry residual ledger for the view tests."""
+
+    table = pa.table(
+        {
+            "ledger_id": pa.array([row["ledger_id"] for row in rows], type=pa.uuid()),
+            "run_id": [row["run_id"] for row in rows],
+            "release_id": [row["release_id"] for row in rows],
+            "draw_index": [row["draw_index"] for row in rows],
+            "program_id": [row["program_id"] for row in rows],
+            "program_sha256": [row["program_sha256"] for row in rows],
+            "status": [row["status"] for row in rows],
+            "mismatch_count": [row["mismatch_count"] for row in rows],
+            "mismatch_kinds": pa.array(
+                [row["mismatch_kinds"] for row in rows], type=pa.list_(pa.string())
+            ),
+            "evidence": [row.get("evidence") for row in rows],
+            "sample_seed": [row["sample_seed"] for row in rows],
+            "pool_sha256": [row["pool_sha256"] for row in rows],
+            "pool_size": [row["pool_size"] for row in rows],
+            "sample_size": [row["sample_size"] for row in rows],
+            "sample_kind": [row["sample_kind"] for row in rows],
+            "bound_p": [row["bound_p"] for row in rows],
+            "draw_sha256": [row["draw_sha256"] for row in rows],
+            "differential_version": [row["differential_version"] for row in rows],
+            "tolerance_policy_sha256": [row["tolerance_policy_sha256"] for row in rows],
+        }
+    )
+    pq.write_table(table, path)
+
+
+def get_json(url: str) -> dict[str, Any]:
+    with urllib.request.urlopen(url, timeout=10) as response:
+        return json.loads(response.read())
+
+
+def post_json(url: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read())

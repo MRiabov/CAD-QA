@@ -71,6 +71,6 @@ read-only under its `Other` menu and never asks for a verdict on them.
 
 | Tool | What it does | Status |
 |---|---|---|
-| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks or gold oracles, orders the review queue by coverage gap, records a release row's verdict in the dataset release task review ledger, and shows the derived absence and residual ledgers read-only. | `available`; review queue and approval `planned` |
+| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks or gold oracles, orders the review queue by coverage gap, records a release row's verdict in the dataset release task review ledger, and shows the derived absence and residual ledgers read-only. | `available`; review queue, clue-coloured scene, `pending` verdict, and ledger views available |
 | `residual_sample.py` | Draws `min(pool_size, 300)` programs from the pinned dataset release program pool, runs the CAD graph kernel-oracle differential, and writes the dataset release geometry residual ledger. | `planned` |
 | Don't-say checker | Enforces the glossary's Don't-say table and the identifier renames. | `available`; see [`../../../docs-conventions.md`](../../../docs-conventions.md) |
