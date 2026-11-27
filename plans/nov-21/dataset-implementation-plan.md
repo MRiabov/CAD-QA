@@ -35,11 +35,16 @@ by them and by nothing else.
   preservation, the P1 balance bounds, and publication.
 - `P2` may never execute.
 
-Work items are numbered `P0-W1`–`P0-W7`, `P1-W1`–`P1-W4`, and `P2-W1`–`P2-W3`.
+Work items are numbered `P0-W1`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W3`.
 `W` is a work item and the number is dependency order within the scope. The
 suffix is deliberately not `T` or `M`: `task` already means a CAD-QA dataset
 task (`task_id`, `TaskDefinition`), and `M` is the `03b-M1`–`03b-M5` milestone
 series inside `03b`.
+
+A lower-case letter suffix (`P0-W3a`) is a checkpoint inside one work item: it
+has its own pass condition and, where the owner is in the loop, its own review
+artifact. It is not a new requirement scope, and the parent number stays fixed
+so existing references to `P0-W3`–`P0-W7` remain valid.
 
 The project schedule is a different axis: `Phase 0`–`Phase 6` in
 [`docs/development-plan.md`](../../docs/development-plan.md) are the research
@@ -68,28 +73,34 @@ breadth-first work with no feedback signal. Hardest-first alone is also wrong:
 without a consumer produces graph fields nothing reads.
 
 The DAG is still the right *filling-in* order: the skeleton is one pass through
-every pipeline stage, then each track deepens in dependency order. `P0-W3` and
-`P0-W4` run concurrently because `03b`'s input contract (the graph tables and the
-runtime schema) is already fixed, so it can be built against golden fixtures and
-graphs from a handful of programs. Start `P0-W3` first and `P0-W4` roughly a week
-later, so `02c`'s schema is real before `03b` depends on it.
+every pipeline stage, then each track deepens in dependency order. `P0-W3a` and
+`P0-W4a` run concurrently because `03b`'s input contract (the graph tables and
+the runtime schema) is already fixed, so it can be built against golden fixtures
+and graphs from a handful of programs. Start `P0-W3a` first and `P0-W4a` roughly
+a week later, so `02c`'s schema is real before `03b` depends on it.
 
 ## P0 work list
 
 | Work item | Requirements | Goal | Pass condition | State |
 |---|---|---|---|---|
 | `P0-W1` | — | Contract close-out: the decisions that must exist before code | The owner docs named in [P0-W1](#p0-w1--contract-close-out) carry the new rules; no code | Closed |
-| `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3` |
-| `P0-W3` | R-1, R-4, R-19 | Extraction and execution depth: AST, CadQuery runtime, CAD graph, census, completeness, and the verified oracle set | Validation and persistence tests green on the real pool; failures reconcile; no unexplained missing or orphan row; every must-extract capability has a verified oracle; time and memory per program recorded | In progress |
-| `P0-W4` | R-1–R-9, R-15 | Construction depth: clue search and the P0 vocabulary | Golden records match; property tests hold; yield per program measured on real graphs | Open |
+| `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3b` |
+| `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Next |
+| `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
+| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and disposition; residual sample meets the release bound | Open |
+| `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Construction plumbing, clue search, and the first golden records (`03b-M2`) | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
+| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Golden records match; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quotas and deficits: `03a` and `03c` | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
-| `P0-W6` | R-1–R-10, R-13, R-14, R-17–R-19 | Rendering, validation, and the release contracts: `04`, `05`, the grader, the dataset browser and the three dataset release review ledgers | A release built from the real pool, validated, with every miss recorded as a `known_miss` | Open |
+| `P0-W6a` | R-6, R-7, R-17 | `04` full projection | Prompt and choice tests pass; sample row is answer-free | Open |
+| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
+| `P0-W6c` | R-14, R-17, R-19 | Review gate and ledgers | Missing review cell blocks export; absence and residual ledgers reconcile | Open |
+| `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Open |
 | `P0-W7` | R-14, R-17–R-19 | First real `P0` release | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
 
-State is as of 2026-11-27. `P0-W2`'s code and pass condition are complete; the
-two extraction-graph oracles it names are still `proposed`, so that owner
-verification moves into `P0-W3`. `P0-W3` has started with `MC-75`'s row-level
-resume; its extraction and execution depth remains open.
+State is as of 2026-11-27. `P0-W1` and `P0-W2` are closed; the two
+extraction-graph oracles W2 named are still `proposed` and move to `P0-W3b`.
+`P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
+`P0-W3a` is next.
 
 The five `03b` construction milestones in
 [`plans/nov-19/03b-task-construction-design.md`](../nov-19/03b-task-construction-design.md#milestones)
@@ -98,16 +109,16 @@ are local to `03b` and are numbered `03b-M1`–`03b-M5`:
 | `03b` milestone | Lands in |
 |---|---|
 | `03b-M1` plumbing | `P0-W2` |
-| `03b-M2` clue search | `P0-W4` |
-| `03b-M3` full vocabulary | `P0-W4` |
-| `03b-M4` scheduler | `P0-W4` → `P0-W5` |
-| `03b-M5` first release | `P0-W6` → `P0-W7` |
+| `03b-M2` clue search | `P0-W4a` |
+| `03b-M3` full vocabulary | `P0-W4b` |
+| `03b-M4` scheduler | `P0-W4b` → `P0-W5` |
+| `03b-M5` first release | `P0-W6b`/`P0-W6c` → `P0-W7` |
 
 ## P0-W1 — contract close-out
 
 Nearly no code. Each item is a small edit to one owner document, scheduled here
 because the code that would otherwise encode the wrong answer is `P0-W2` or
-`P0-W3` work. The shared `FailureRecord` struct follows a contract change in
+`P0-W3a` work. The shared `FailureRecord` struct follows a contract change in
 the same change, as `MC-65` did with its disposition column.
 
 No `P0-W1` item remains open, and no `MC-*` entry is open at this update.
@@ -123,7 +134,7 @@ Closed since the audit's `P0-W1` table:
 - `MC-66` — the must-extract capability set and its release check are written:
   `MustExtractCapability` in `extraction/validation.md` is the closed P0 cell
   set, and `extraction_capability_coverage` blocks the export when a declared
-  cell has no accepted graph. The `P0-W3` pass condition can be evaluated.
+  cell has no accepted graph. The `P0-W3b` pass condition can be evaluated.
 - `MC-65` — `FailureDisposition` is the closed `by_design`, `corpus_defect`,
   `extractor_gap` set in `failure-record.md`; every rejecting pipeline stage's
   reason set names the disposition its reasons carry, `05` counts by disposition
@@ -153,40 +164,40 @@ Closed since the audit's `P0-W1` table:
   and the implementation is `P1-W5`. The P0 release makes no R-5 claim.
 - `DA-13` / `MC-44` — the support-table derivation is written in
   `task-step-support.md` and `testing/00-support-tables.md`. The coverage
-  fixtures are programs, so they are `P0-W3` artifacts, not a missing contract.
+  fixtures are programs, so they are `P0-W3a` artifacts, not a missing contract.
 - `DA-5` — the `release_id` inputs are the table in
   `release-dataset-contract.md` §7.1, and the `P0-W2` manifest writer records the
   final field set.
 - `MC-50` — closed in `30c66b5`; pair emission is bounded per reference class
-  (`DS-REQ-37`), which schedules `02c` and `03b` work in `P0-W3` and `P0-W4`.
+  (`DS-REQ-37`), which schedules `02c` and `03b` work in `P0-W3a` and `P0-W4a`.
 - `MC-49` / `DS-ADR-16` — closed in `059e8fb`; the P0 exact-text overlap check
-  belongs to `05` in `P0-W6`.
+  belongs to `05` in `P0-W6b`.
 - `DS-ADR-15` — `982423e` makes run wall time a CadQuery-execution budget; the
-  `P0-W3` measurement certifies it.
+  `P0-W3a` measurement certifies it.
 
 The performance findings `PA-1`–`PA-14` are closed as decisions in `ef3ac58`:
 `EX-22` to `DS-ADR-09` and the run-contract rewrite carry them. `P0-W2`
 implements the run-time ones, and `aab1512` implements `PA-2`'s row-level
-identity; the construction-cost findings land in `P0-W4`.
+identity; the construction-cost findings land in `P0-W4b`.
 
 Closed before the audit list was written: `DA-1` by `run-contract.md`, and
 `DA-3`'s data path by the review ledger in `01578d8`; the browser scene and
-approval are `P0-W6` code, not a `P0-W1` gap.
+approval are `P0-W6c` code, not a `P0-W1` gap.
 The graph completeness contract and the extraction-graph oracle format are
-written; their implementation and the verified oracle set are `P0-W3` work.
+written; their implementation and the verified oracle set are `P0-W3b` work.
 
 Deferred, and deliberately not closed in `P0-W1`:
 
 | Item | Lands in | Reason |
 |---|---|---|
-| `DA-2` evaluation material and grader | `P0-W6` | It is a deliverable, not a generator input; the prompt-only view is `04`'s projection |
-| `DA-6` per-split coverage and balance | `P0-W6` | The checks are `05` code and their bounds depend on what `03b` can construct |
-| `DA-8` family-to-split registry | `P0-W6` writer, `P1-W3` reader | The writer must exist before the first release; only the second release reads it |
+| `DA-2` evaluation material and grader | `P0-W6d` | It is a deliverable, not a generator input; the prompt-only view is `04`'s projection |
+| `DA-6` per-split coverage and balance | `P0-W6b` | The checks are `05` code and their bounds depend on what `03b` can construct |
+| `DA-8` family-to-split registry | `P0-W6b` writer, `P1-W3` reader | The writer must exist before the first release; only the second release reads it |
 | `DA-9` license and attribution | `P1-W4` | Publication blocker, not a first-release blocker |
 | `MC-49` external benchmark program set (the artifact, not its contract) | `P1-W2` | R-16 is P1; `05` runs the overlap check only at P1 (`DS-ADR-19`) |
-| Construction cost constants | `P0-W4` | `TG-10` sets the budget and cover-search rules; the provisional numbers need one measured pass over the pool |
-| `02b` point-probe state scope | `P0-W3` | `ef3ac58` records that P0 binds one solid state but `02b` still probes every state; resolve it with the `DS-REQ-10` rule |
-| Release answer column review | `P0-W6` | `ef3ac58` makes the answer columns typed consumer-facing Parquet; confirm them before the first published release |
+| Construction cost constants | `P0-W4b` | `TG-10` sets the budget and cover-search rules; the provisional numbers need one measured pass over the pool |
+| `02b` point-probe state scope | `P0-W3a` | `ef3ac58` records that P0 binds one solid state but `02b` still probes every state; resolve it with the `DS-REQ-10` rule |
+| Release answer column review | `P0-W6b` | `ef3ac58` makes the answer columns typed consumer-facing Parquet; confirm them before the first published release |
 
 The rule this table encodes: **if a decision does not unblock the next work
 item, defer it to the item that consumes it.** This is the mitigation from
@@ -204,7 +215,7 @@ dataset browser's review-ledger write exist. `TestPipelineEndToEnd` is green at
 `4254272` (29.5 s), including the no-op rerun, forced pipeline stage,
 corrupt part, rejection, shared-cache, and interrupt cases. The owner reviewed
 the three skeleton rows and recorded `pass`; the two extraction-graph oracles
-remain `proposed`, and their owner verification moves to `P0-W3`.
+remain `proposed`, and their owner verification moves to `P0-W3b`.
 
 **Go.**
 
@@ -241,7 +252,7 @@ remain `proposed`, and their owner verification moves to `P0-W3`.
 - The two extraction-graph oracles (`box-with-hole`, `rotated-box`) were to move
   from `proposed` to `verified`; the builder and the records are checked in under
   [`testing/oracles/extraction-graph/`](../../docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/).
-  Both are still `proposed`, so the owner verification is carried into `P0-W3`.
+  Both are still `proposed`, so the owner verification is carried into `P0-W3b`.
 - `03a` emits a one-cell plan covering the three fixture programs, typed from its
   own doc even though the allocation is trivial.
 - `03b` landed the plumbing milestone (`03b-M1`) from
@@ -254,10 +265,10 @@ remain `proposed`, and their owner verification moves to `P0-W3`.
   and its `05` assertion belong to `P0-W5`; the W2 export does not require them.
 - `tools/manual-verification/dataset_browser.py` opens the skeleton row: the final
   solid state, the prompt text, and the gold answer. It is the owner's first
-  verification point and the same tool serves `P0-W4`. Its approval action
+  verification point and the same tool serves `P0-W4a`. Its approval action
   appends the verdict to the dataset release task review ledger at the path the
   release contract defines; that is an edit to the existing browser, and the
-  schema is the one `P0-W6`'s review queue consumes.
+  schema is the one `P0-W6c`'s review queue consumes.
 
 **Pass condition (met at `4254272`).** [`TestPipelineEndToEnd`](../../generator/internal/run/end_to_end_test.go)
 implements `test_pipeline_end_to_end` from `testing/00-end-to-end.md` and is green
@@ -273,14 +284,14 @@ table is part of the contract and is not replaced later.
 
 | Skeleton behaviour | Replaced by | Failure if left |
 |---|---|---|
-| `01` runs on a three-row committed fixture pool | `P0-W3` full pool | the fixture hides fetch, selection, and normalization failures |
+| `01` runs on a three-row committed fixture pool | `P0-W3b` full pool | the fixture hides fetch, selection, and normalization failures |
 | `03a` emits a one-cell plan with no quota competition | `P0-W5` quota allocation | the typed plan bakes in one cell and the fixture's program set |
-| `03b-M1`: final solid state, volume answer, number format, one step | `P0-W4` `03b-M2`/`M3` | the constructor grows a path that the `box-volume` oracle later disagrees with |
-| `05` exports under the `skeleton` validation mode: table validation, reconciliation, and `graph_completeness` only | `P0-W6` `full` validation mode with the P0 checks, support table, and review gate | the skeleton export is mistaken for a consumer release |
-| The chain's `GraphCompletenessReport` covers a fixture-pool program; box-with-hole's is the `02c` test | `P0-W3` whole pool | the report shape is the acceptance gate, and it is untested on hard geometry |
-| `02b` binds one solid state; the point-probe scope is unresolved | `P0-W3` `DS-REQ-10` rule | changing it later invalidates every graph and every `03b` unit |
-| No family-to-split registry | `P0-W6` writer, `P1-W3` reader | the first release becomes the migration |
-| No sampled review queue, only `dataset_browser` and the dataset release task review ledger; the `skeleton` validation mode does not read it | `P0-W6` three-ledger gate and `full` validation mode | the ledger schemas change after rows exist |
+| `03b-M1`: final solid state, volume answer, number format, one step | `P0-W4a`/`P0-W4b` `03b-M2`/`M3` | the constructor grows a path that the `box-volume` oracle later disagrees with |
+| `05` exports under the `skeleton` validation mode: table validation, reconciliation, and `graph_completeness` only | `P0-W6b` `full` validation mode with the P0 checks, support table, and review gate | the skeleton export is mistaken for a consumer release |
+| The chain's `GraphCompletenessReport` covers a fixture-pool program; box-with-hole's is the `02c` test | `P0-W3b` whole pool | the report shape is the acceptance gate, and it is untested on hard geometry |
+| `02b` binds one solid state; the point-probe scope is unresolved | `P0-W3a` `DS-REQ-10` rule | changing it later invalidates every graph and every `03b` unit |
+| No family-to-split registry | `P0-W6b` writer, `P1-W3` reader | the first release becomes the migration |
+| No sampled review queue, only `dataset_browser` and the dataset release task review ledger; the `skeleton` validation mode does not read it | `P0-W6c` three-ledger gate and `P0-W6b` `full` validation mode | the ledger schemas change after rows exist |
 | No graph persistence tuning; one part per `02b` unit | contract, not a shortcut (`DS-ADR-07`/`DS-ADR-09`) | none; this one is not replaced |
 
 **Test contract settled.** `03b-M1` is one-step volume with no clue search, so
@@ -289,7 +300,7 @@ carries the definition's `gold_answer` unchanged, equal to the final solid
 state's measured volume in the graph, with one possible answer, one reasoning
 step, and no clues. It does not compare a golden record. Golden records start at
 `03b-M2`; [`golden/box-with-hole.json`](../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json)
-remains the `02a`/`02b`/`02c` fixture and the `P0-W4` construction record. The
+remains the `02a`/`02b`/`02c` fixture and the `P0-W4a` construction record. The
 fixture pool is the committed three-row CADEvolve copy in
 `testing/fixtures/pipeline-pool.json`, and box-with-hole is a direct
 `02c`/oracle test program, not a chain input.
@@ -301,7 +312,10 @@ deliverable" into a running binary.
 
 ## P0-W3 — `02` depth
 
-Started first of the two concurrent tracks.
+Started first of the two concurrent tracks. `MC-75`'s row-level resume landed in
+`aab1512`; the remaining gates are `P0-W3a`–`P0-W3c`.
+
+### P0-W3a — extraction and execution depth (slice)
 
 - The coverage and rejection fixture set, which is also the support table's
   input.
@@ -323,15 +337,18 @@ Started first of the two concurrent tracks.
   inside the `DS-ADR-15` budget.
 - Shard parts for `01d`, `02a`, and `02c`; `02b` stays one unit per part
   (`DS-ADR-08`).
-- `MC-75` / `DS-ADR-07` (landed in `aab1512`): `03b` and `04` are row-level. A
-  pipeline stage marker identity covers the work list and the upstream content
-  identities; a part identity covers the sorted row identities; `03b`/`04`
-  append a revision part instead of rewriting an accepted row; resume keys a row
-  by `task_id` and its content hash; an upstream content change supersedes the
-  earlier revision for every reader; and `05` deduplicates the union it exports.
-  A replan now reuses every accepted definition and prompt.
 - Resolve the `02b` point-probe scope: P0 binds one solid state per task, so
   decide whether probes follow the same rule before the graph is measured.
+
+**Pass condition.** The extraction validation and graph persistence tests pass
+on a 100-program slice; every program either has a graph or one failure row and
+the counts reconcile; a replan reuses every accepted definition and prompt
+(`MC-75`, landed in `aab1512`); per-program CadQuery-execution wall clock is
+reported against the `DS-ADR-15` budget with import time separate, and CPU and
+peak memory are recorded; and the point-probe rule is settled.
+
+### P0-W3b — completeness and oracle calibration
+
 - The completeness contract: the expected-relation table and the per-program
   `GraphCompletenessReport` with missing, orphan, and unclassified counts. The
   production check is projection-only; the kernel oracle stays a dev-mode
@@ -339,27 +356,31 @@ Started first of the two concurrent tracks.
 - The extraction-graph oracle set: one program per must-extract capability cell,
   plus the hard-geometry classes (rotated, tangent, thin wall, multi-solid, seam,
   spline). Each record is human-verified before it gates a release.
-- The rejection contact sheet and the absence review: every absent program,
-  capability, or capacity gets a row in the dataset release absence ledger; a program row also
-  gets an oracle render, its failure reason, and a disposition.
-- The residual random sample: `min(pool_size, 300)` programs at `bound_p = 0.01`,
-  drawn uniformly from the pinned dataset release program pool and run through the kernel-oracle
-  differential; `residual_sample.py` writes the ledger.
 
 **Pass condition.** The extraction validation and graph persistence tests pass
-on a 100-program slice and then the full active pool; every program either has a
-graph or one failure row and the counts reconcile; a replan reuses every
-accepted definition and prompt (`MC-75`, landed in `aab1512`); per-program
-CadQuery-execution wall clock is reported against the `DS-ADR-15` budget with
-import time separate,
-and CPU and peak memory are recorded; the graph report is comparable to the pre-rebuild
+on the full active pool; every program either has a graph or one failure row and
+the counts reconcile; the graph report is comparable to the pre-rebuild
 measurements (677,937 CAD graph entities and 20,135,608 CAD graph relations for
 1,000 programs); the completeness report has no unexplained missing, orphan, or
-unclassified row, and every must-extract capability has a verified oracle.
+unclassified row; and every must-extract capability has a verified oracle.
+
+### P0-W3c — absence, rejection, and residual accounting
+
+- The rejection contact sheet and the absence review: every absent program,
+  capability, or capacity gets a row in the dataset release absence ledger; a
+  program row also gets an oracle render, its failure reason, and a disposition.
+- The residual random sample: `min(pool_size, 300)` programs at `bound_p = 0.01`,
+  drawn uniformly from the pinned dataset release program pool and run through
+  the kernel-oracle differential; `residual_sample.py` writes the ledger.
+
+**Pass condition.** Every absent program, capability, or capacity has a dataset
+release absence ledger row; every program row has an oracle render, its failure
+reason, and a disposition; and the residual sample meets `min(pool_size, 300)`
+at `bound_p = 0.01` and records no residual defect.
 
 ## P0-W4 — `03b` depth
 
-Started roughly a week after `P0-W3`.
+Started roughly a week after `P0-W3a`.
 
 **Input: the gold matrix is complete.** The owner approved the hand-authored set
 on 2026-11-25 and accepted the three re-verified records on 2026-11-27; it is
@@ -378,26 +399,43 @@ approved worked example as the gold for a cell with no record. §9 of the oracle
 is reworded when `03b` lands so a missing record does not read as a missing
 vocabulary cell.
 
+### P0-W4a — clue search and the first golden records (`03b-M2`)
+
 - The `TG-10` construction rules first: one attempt budget per (CADEvolve program
   family, task reasoning step count), one program pass per revision with the
   census from the plan, and count-based cover-search scope constants. These rules
   are what keep a 10,000-task release from becoming 10^5 cover searches.
-- The clue-search milestone (`03b-M2`), then the full-vocabulary milestone
-  (`03b-M3`): comparison, provenance, multiple target categories, distance,
-  angle, region. This is the P0 vocabulary; aggregation is P1 and the P2 extras
-  stay out.
-- Golden records per task shape, and the property tests: every accepted task is
-  answer-unique under the `same_answer` predicate (`DS-REQ-15`), every clue
-  narrows, and every clue is true of all final possible answers.
+- The clue-search milestone (`03b-M2`).
+- Golden records per M2 task shape, and the property tests for those shapes:
+  every accepted task is answer-unique under the `same_answer` predicate
+  (`DS-REQ-15`), every clue narrows, and every clue is true of all final
+  possible answers.
+- The owner reviews 15–30 constructed definitions on real graphs; this is the
+  quality gate before the full vocabulary.
+
+**Pass condition.** The M2 golden records match; the property tests hold for the
+M2 shapes; and the owner accepts the 15–30 constructed definitions.
+
+### P0-W4b — full P0 vocabulary and yield (`03b-M3`)
+
+- The full-vocabulary milestone (`03b-M3`): comparison, provenance, multiple
+  target categories, distance, angle, region. This is the P0 vocabulary;
+  aggregation is P1 and the P2 extras stay out.
+- Golden records per task shape for every P0 shape, and the property tests
+  across the set: every accepted task is answer-unique under the `same_answer`
+  predicate (`DS-REQ-15`), every clue narrows, and every clue is true of all
+  final possible answers.
 - The multiple-choice pool from the penultimate answer candidate set, under
   `MC-15`.
+- The provisional construction limits (200 candidates, 64 facts, 20,000
+  expansions, 64 rechecks) are measured and either confirmed or replaced.
+- **Yield per program is measured on 50–100 real graphs.** That number, not a
+  schedule estimate, decides whether 10,000 tasks are reachable, how much
+  expansion `03c` must do, and whether the P0 vocabulary needs to shrink.
 
 **Pass condition.** The golden records match; the property tests hold; the
-provisional construction limits (200 candidates, 64 facts, 20,000 expansions,
-64 rechecks) are measured and either confirmed or replaced; and **yield per
-program is measured on 50–100 real graphs**. That number, not a schedule
-estimate, decides whether 10,000 tasks are reachable, how much expansion `03c`
-must do, and whether the P0 vocabulary needs to shrink.
+construction limits are measured and either confirmed or replaced; and yield
+per program is measured on 50–100 real graphs.
 
 ## P0-W5 — `03a` and `03c`
 
@@ -416,28 +454,49 @@ at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
 
 ## P0-W6 — `04`, `05`, and the release contracts
 
+### P0-W6a — `04` full projection
+
 - `04`: the full projection, choices, and the evaluation-namespace prompt.
+
+**Pass condition.** The prompt and choice tests pass; a sample row is answer-free
+and its `prompt_sha256` recomputes from the rendered bytes.
+
+### P0-W6b — `05` full validation and release contracts
+
 - `05`: the `full` validation mode with the P0 release checks, including per-split
   coverage and balance (`DA-6`), `release_id` (`DA-5`), the family-to-split
   registry writer (`DA-8`), the dataset card, and the answer-column review. The
   external benchmark set and its overlap check are P1 (`P1-W2`, `DS-ADR-19`).
-- The dataset browser's review queue and its sampled matrix, per
-  [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
-  the browser and its ledger write already exist from `P0-W2`, and `P0-W6` adds
-  the coverage-gap queue, the clue-coloured scene, and the `pending` rows.
-- The dataset release absence and geometry residual ledgers, and the release gate
-  that derives the expected absence key set and requires the dataset release
-  geometry residual-defect sample to meet
-  `min(pool_size, 300)` at `bound_p = 0.01`, so an open extraction gap blocks
-  export even when the release rows look complete.
 - The `extraction_capability_coverage` check: a must-extract capability with zero
   accepted graphs fails the release.
+
+**Pass condition.** A release built from the real pool with every P0 check green
+or recorded as a `known_miss` with a reason; export blocks when a must-extract
+capability has no accepted graph.
+
+### P0-W6c — review gate and ledgers
+
+- The dataset browser's review queue and its sampled matrix, per
+  [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
+  the browser and its ledger write already exist from `P0-W2`, and `P0-W6c` adds
+  the coverage-gap queue, the clue-coloured scene, and the `pending` rows.
+- The dataset release absence and geometry residual ledgers from `P0-W3c`, and
+  the release gate that derives the expected absence key set and requires the
+  dataset release geometry residual-defect sample to meet
+  `min(pool_size, 300)` at `bound_p = 0.01`, so an open extraction gap blocks
+  export even when the release rows look complete.
+
+**Pass condition.** Export blocks when a review-gate cell is missing; the
+release gate derives the expected absence key set and blocks on an absence gap
+or an `extractor_gap`; and the residual sample meets `min(pool_size, 300)` at
+`bound_p = 0.01`.
+
+### P0-W6d — evaluation material and grader
+
 - The evaluation material and grader (`DA-2`), including the prompt-only view,
   answer parsing per format, and the tolerance semantics from `DA-4`.
 
-**Pass condition.** A release built from the real pool with every P0 check green
-or recorded as a `known_miss` with a reason; the grader scores a gold row and a
-near-miss correctly; export blocks when a review-gate cell is missing.
+**Pass condition.** The grader scores a gold row and a near-miss correctly.
 
 ## P0-W7 — first `P0` release
 
@@ -457,7 +516,7 @@ project plan, not this one.
 | `P1-W4` | R-18 | License and attribution (`DA-9`), and the public dataset card and tagged revision |
 | `P1-W5` | R-5 | `03b` R-5 quality gate: the standalone answer-dependency-chain function, the `shortcut_resistance` validity rule, and the P1 rejection count. Last P1 item; it may move to P2 if the graph parts are not retained or the threshold check is not worth its cost |
 
-`P1-W1` reuses `P0-W4`'s constructor and `P0-W6`'s checks; it is a scope extension,
+`P1-W1` reuses `P0-W4b`'s constructor and `P0-W6b`'s checks; it is a scope extension,
 not a rewrite. A tier that fails its release gate is reported as not covered, and the
 release claims the highest contiguous tier that passed.
 
@@ -478,21 +537,21 @@ planning defect, not a scheduling choice.
 
 | Requirement | Work items |
 |---|---|
-| R-1 answers are correct | `P0-W3`, `P0-W4`, `P0-W6` |
-| R-2 exactly one correct answer | `P0-W4`, `P0-W6` |
-| R-3 multiple choice is fair | `P0-W4`, `P0-W6` |
-| R-4 at least 95% require the built shape | `P0-W1`, `P0-W3`, `P0-W4`, `P0-W6` |
-| R-6 no answer leakage | `P0-W4`, `P0-W6` |
-| R-7 answer-format coverage and balance | `P0-W4`, `P0-W5`, `P0-W6` |
-| R-8 coverage of categories, clue types, forms, meanings | `P0-W4`, `P0-W5`, `P0-W6` |
-| R-9 steps 1–5 | `P0-W4`, `P0-W5`, `P0-W6` |
-| R-10 at least 1,000 CAD models | `P0-W5`, `P0-W6` |
-| R-13 splits do not overlap | `P0-W5`, `P0-W6` |
-| R-14 the test set is never trained on | `P0-W6`, `P0-W7` |
-| R-15 the warmup subset is labeled | `P0-W4`, `P0-W5`, `P0-W6` |
-| R-17 a careful human understands every task | `P0-W2`, `P0-W4`, `P0-W6`, `P0-W7` |
-| R-18 the dataset is reproducible | `P0-W2`, `P0-W6`, `P0-W7` |
-| R-19 nothing disappears silently | `P0-W2`, `P0-W3`, `P0-W4`, `P0-W5`, `P0-W6` |
+| R-1 answers are correct | `P0-W3a`, `P0-W3b`, `P0-W4a`, `P0-W4b`, `P0-W6b`, `P0-W6d` |
+| R-2 exactly one correct answer | `P0-W4a`, `P0-W4b`, `P0-W6d` |
+| R-3 multiple choice is fair | `P0-W4b`, `P0-W6b`, `P0-W6d` |
+| R-4 at least 95% require the built shape | `P0-W1`, `P0-W3a`, `P0-W3b`, `P0-W4a`, `P0-W4b`, `P0-W6b` |
+| R-6 no answer leakage | `P0-W4a`, `P0-W4b`, `P0-W6a`, `P0-W6b` |
+| R-7 answer-format coverage and balance | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6a`, `P0-W6b` |
+| R-8 coverage of categories, clue types, forms, meanings | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b` |
+| R-9 steps 1–5 | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b` |
+| R-10 at least 1,000 CAD models | `P0-W5`, `P0-W6b` |
+| R-13 splits do not overlap | `P0-W5`, `P0-W6b` |
+| R-14 the test set is never trained on | `P0-W6b`, `P0-W6c`, `P0-W7` |
+| R-15 the warmup subset is labeled | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b` |
+| R-17 a careful human understands every task | `P0-W2`, `P0-W4a`, `P0-W4b`, `P0-W6a`, `P0-W6c`, `P0-W7` |
+| R-18 the dataset is reproducible | `P0-W2`, `P0-W6b`, `P0-W7` |
+| R-19 nothing disappears silently | `P0-W2`, `P0-W3a`, `P0-W3b`, `P0-W3c`, `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b`, `P0-W6c` |
 
 ## Owner verification points
 
@@ -508,28 +567,30 @@ points into passes and names the seams they do not cover.
 | Work item | What the owner verifies | Artifact | Time |
 |---|---|---|---|
 | `P0-W2` (done 2026-11-27) | The skeleton row: does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | ~15 min |
-| `P0-W3` | The box-with-hole and rotated-box extraction-graph oracles (both still `proposed`), the first capability-cell oracles, and the completeness report exceptions. This is the check that a supported capability did not silently disappear. | oracle records and the completeness report | ~2–3 h |
-| `P0-W4` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings, plus the yield number. This is where ambiguous wording is cheapest to fix. | a dataset browser sample and the yield report | ~1–2 h |
+| `P0-W3b` | The box-with-hole and rotated-box extraction-graph oracles (both still `proposed`), the first capability-cell oracles, and the completeness report exceptions. This is the check that a supported capability did not silently disappear. | oracle records and the completeness report | ~2–3 h |
+| `P0-W3c` | The absence ledger, rejection contact sheet, and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger, contact sheet, and residual ledger | per the sampling policy |
+| `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | a dataset browser sample | ~1–2 h |
+| `P0-W4b` | The full-vocabulary sample and the yield number. | a dataset browser sample and the yield report | ~1–2 h |
 | `P0-W5` | The deficit ledger: accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | ~30 min |
-| `P0-W6` | The blocking review gate: every required sampling cell has a current `pass`; a `defect` blocks the export. Dataset card sign-off. | the dataset browser and the task review ledger | per the sampling matrix |
-| `P0-W6` | The dataset release absence and geometry residual ledgers: does every absence account for an upstream subject, and does the random pool sample contain a mismatch? | dataset release absence and geometry residual ledgers | per the sampling policy |
+| `P0-W6b` | The release checks and answer-column review: does every P0 check report a real pass or a justified `known_miss`, and are the answer columns the ones the grader uses? | release manifest and dataset card | ~30 min |
+| `P0-W6c` | The blocking review gate: every required sampling cell has a current `pass`; a `defect` blocks the export. | the dataset browser and the task review ledger | per the sampling matrix |
 | `P0-W7` | Release sign-off: manifest, dataset card, `known_misses`, `release_id`. | release directory | ~1 h |
 | `P1-W1` | The PRD section 6.1 release gate per tier: 30 tasks reviewed, or every task. | the dataset browser and the task review ledger | per tier |
 
 - The `P0-W2` skeleton review is complete: the owner recorded `pass` on the
   three rows on 2026-11-27. The two extraction-graph oracles it named were not
-  verified in W2; they are `proposed` at this update and move to `P0-W3`.
-- `P0-W2` and `P0-W4` are cheap, and they are where wording defects are fixed
+  verified in W2; they are `proposed` at this update and move to `P0-W3b`.
+- `P0-W2` and `P0-W4a` are cheap, and they are where wording defects are fixed
   while the prompt copy and the constructor are still moving. Do not defer
-  wording review to `P0-W6`: a defect there costs a re-render, a new
+  wording review to `P0-W6c`: a defect there costs a re-render, a new
   `prompt_sha256`, and a fresh review of that cell.
 - The dataset release task review ledger is written from `P0-W2` on by the
   dataset browser's approval action, so no owner judgement is throwaway.
   `tools/manual-verification/dataset_browser.py` and the ledger are the one
   human review frontend in
   [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
-  the coverage-gap queue with the full matrix lands in `P0-W6`.
-- `P0-W3`'s oracle review is not a spot check of every program: it is the
+  the coverage-gap queue with the full matrix lands in `P0-W6c`.
+- `P0-W3b`'s oracle review is not a spot check of every program: it is the
   calibration set. A verified oracle the checker disagrees with is a checker
   defect; a `proposed` oracle nobody verified is not evidence.
 
@@ -575,25 +636,26 @@ The scaffold and `P0-W2` are green
 - `tools/manual-verification/dataset_browser.py`, its frontend, and the dataset
   release task review ledger write.
 
-So `P0-W3` is not "make the chain run"; it is depth on the real pool: the
-full `02a` allowlist, the `02b` process model, `02c` pair emission, the
-completeness report, and the verified oracle set. The row-level resume already
-landed in `aab1512`. Do not grow `03`–`05` past their `P0-W2` bodies before
-`P0-W4`: a body that guesses its typed models is a second schema to maintain.
+So `P0-W3` is not "make the chain run"; it is depth on the real pool. `P0-W3a`
+is the extraction and execution slice; `P0-W3b` is the full-pool completeness
+and oracle calibration; `P0-W3c` is absence and residual accounting. The
+row-level resume already landed in `aab1512`. Do not grow `03`–`05` past their
+`P0-W2` bodies before `P0-W4b`: a body that guesses its typed models is a second
+schema to maintain.
 
 ## What not to do
 
-- **Do not harden `01` beyond the fixture pool before `P0-W3`.** Its only consumer
-  is `02`; rejection cases should be driven by real pool failures in `P0-W3`.
+- **Do not harden `01` beyond the fixture pool before `P0-W3a`.** Its only consumer
+  is `02`; rejection cases should be driven by real pool failures in `P0-W3a`.
 - **Do not build `05`'s full check suite before `03b`.** The `superseded` bound
   logic exists because construction can make a bound impossible; the checks and
   the constructor are tuned together.
 - **Do not fix `graph_schema_version` before `DS-REQ-10` is implemented.** A schema
-  change after `P0-W3` invalidates every graph and every `03b` unit.
+  change after `P0-W3a` invalidates every graph and every `03b` unit.
 - **Do not design all typed models in one pass.** The docs own the models; the
   code derives them one pipeline stage at a time.
 - **Do not run the real pool without resume.** `P0-W2` proves it with the
-  interrupt test; a `P0-W3` pass that bypasses it turns a 12.5-hour execution
+  interrupt test; a `P0-W3b` pass that bypasses it turns a 12.5-hour execution
   into a single-point failure.
 - **Do not pull `P1` work into `P0`.** The 6–10 tiers, the transfer set, and the
   P1 balance bounds wait for the P0 release; only the family-to-split registry
@@ -611,13 +673,13 @@ the run manifest or the work-item note.
 
 | Quality gate | Work item | Kills the plan if |
 |---|---|---|
-| Tasks per program on real graphs | `P0-W4` | The yield cannot reach 10,000 tasks within the 20%/3-round expansion |
-| Per-program execution wall clock and peak memory | `P0-W3` | The full pool does not fit the available machine time |
-| `03b` attempts per accepted task | `P0-W4` | It exceeds the `TG-10` budget |
-| Construction limits (candidates, facts, expansions, rechecks) | `P0-W4` | The measured pass cannot fill the quota targets within them |
-| Verified extraction-graph oracles | `P0-W3` | A must-extract capability has no verified oracle, or a verified oracle fails |
-| Completeness report on the 100-program slice | `P0-W3` | A missing, orphan, or unclassified row has no disposition |
-| Rejection contact sheet coverage | `P0-W3` | A rejected program has no oracle render or no disposition |
+| Tasks per program on real graphs | `P0-W4b` | The yield cannot reach 10,000 tasks within the 20%/3-round expansion |
+| Per-program execution wall clock and peak memory | `P0-W3b` | The full pool does not fit the available machine time |
+| `03b` attempts per accepted task | `P0-W4b` | It exceeds the `TG-10` budget |
+| Construction limits (candidates, facts, expansions, rechecks) | `P0-W4b` | The measured pass cannot fill the quota targets within them |
+| Verified extraction-graph oracles | `P0-W3b` | A must-extract capability has no verified oracle, or a verified oracle fails |
+| Completeness report on the 100-program slice | `P0-W3b` | A missing, orphan, or unclassified row has no disposition |
+| Rejection contact sheet coverage | `P0-W3c` | A rejected program has no oracle render or no disposition |
 | Time from a program change to a new reviewable row | `P0-W6` | It requires a full corpus rerun (`R-21`) |
-| Import cost as a share of the execution budget | `P0-W3` | It stays at 7–9% per program after `EX-22` |
+| Import cost as a share of the execution budget | `P0-W3a` | It stays at 7–9% per program after `EX-22` |
 | P0 requirement coverage | `P0-W1` | A P0 requirement has no work item in the coverage table |

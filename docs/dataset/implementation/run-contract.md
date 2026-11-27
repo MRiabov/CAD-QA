@@ -378,8 +378,8 @@ would write an incomplete artifact under a valid identity.
 
 The orchestrator runs at most `--jobs` passes at a time. `--jobs` defaults to the
 host's logical CPU count. A sharded pipeline stage is also capped by
-`journal_shard_count`, because one pass owns one shard. The bound is per pipeline
-stage, not one global worker count (`DS-ADR-10`). `02b` execute CadQuery
+`journal_shard_count`, because one pass owns one shard. The bound is per
+pipeline stage, not one global worker count (`DS-ADR-10`). `02b` execute CadQuery
 adds a memory cap: the number of active passes is at most
 `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`, where
 `worker_resident_bytes` is measured once at startup by loading one preloaded

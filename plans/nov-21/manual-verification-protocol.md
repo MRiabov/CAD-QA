@@ -18,10 +18,10 @@ pipeline at three resolutions:
 | Pass | Question | Resolution | When |
 |---|---|---|---|
 | 0. Negative control | Would a broken checker actually fail? | one deliberate mutation per checker | once per checker |
-| 1. Task trace | Does one task hold together across every artifact? | one row, every pipeline stage | `P0-W2`, repeat at `P0-W4` and `P0-W6` |
-| 2. Graph | Does the graph contain what the program contains? | one program, every element | `P0-W3` |
-| 3. Batch | Does it hold at scale, and is anything silently missing? | 100 programs, distributions | `P0-W3`, `P0-W5`, `P0-W6` |
-| 4. Consumer | Can someone use the release without the generator? | 5 rows, fresh environment | `P0-W6`, `P0-W7` |
+| 1. Task trace | Does one task hold together across every artifact? | one row, every pipeline stage | `P0-W2`, repeat at `P0-W4a` and `P0-W6c` |
+| 2. Graph | Does the graph contain what the program contains? | one program, every element | `P0-W3b` |
+| 3. Batch | Does it hold at scale, and is anything silently missing? | 100 programs, distributions | `P0-W3a`/`P0-W3c`, `P0-W5`, `P0-W6b` |
+| 4. Consumer | Can someone use the release without the generator? | 5 rows, fresh environment | `P0-W6b`, `P0-W7` |
 
 Record every pass as a ledger row or a dated note next to the artifact. A pass
 with no named artifact is not evidence.
@@ -212,10 +212,11 @@ and `05` gates on both ledgers.
 | Work item | What the owner verifies | Artifact | Time |
 |---|---|---|---|
 | `P0-W2` | Pass 0 on the oracle checker and the review gate | mutation log | ~30 min |
-| `P0-W3` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
-| `P0-W3` | Pass 2 on one hard program, plus the oracle builder/allowlist diff | hand table and oracle record | ~1–2 h |
-| `P0-W3` | Pass 3 on the 100-program slice: the distribution report and ten failures | run report | ~1–2 h |
-| `P0-W6` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
+| `P0-W3b` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
+| `P0-W3b` | Pass 2 on one hard program, plus the oracle builder/allowlist diff | hand table and oracle record | ~1–2 h |
+| `P0-W3a` | Pass 3 on the 100-program slice: the distribution report and ten failures | run report | ~1–2 h |
+| `P0-W3c` | Pass 3 on the absence ledger, rejection contact sheet, and residual sample | ledgers and contact sheet | per the sampling policy |
+| `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
 | `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | run report and release trace | ~2 h |
 | `P1-W5` | The shortcut-resistance view — reviewed 2026-11-25; re-check if the threshold or topology list changes | [`views/shortcut-resistance.md`](../../docs/dataset/requirements/views/shortcut-resistance.md) | ~30 min |
 

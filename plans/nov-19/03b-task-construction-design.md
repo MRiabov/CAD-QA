@@ -729,10 +729,10 @@ is
 | Milestone | State | Lands in |
 |---|---|---|
 | `03b-M1` plumbing | landed 2026-11-27 | `P0-W2` |
-| `03b-M2` clue search | next | `P0-W4` |
-| `03b-M3` full vocabulary | planned | `P0-W4` |
-| `03b-M4` scheduler | planned | `P0-W4` → `P0-W5` |
-| `03b-M5` first release | planned | `P0-W6` → `P0-W7` |
+| `03b-M2` clue search | next | `P0-W4a` |
+| `03b-M3` full vocabulary | planned | `P0-W4b` |
+| `03b-M4` scheduler | planned | `P0-W4b` → `P0-W5` |
+| `03b-M5` first release | planned | `P0-W6b`/`P0-W6c` → `P0-W7` |
 
 All five land in one Go package,
 `generator/internal/stages/03-task-generation/03b-construct-task-definitions/`
