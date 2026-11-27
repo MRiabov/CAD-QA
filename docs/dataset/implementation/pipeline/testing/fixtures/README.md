@@ -5,7 +5,8 @@ fixture pool, coverage fixtures, and rejection fixtures.
 
 ## Pipeline fixture pool
 
-**Status:** `missing` — `pipeline-pool.json` lands with the `P0-W2` test.
+**Status:** `exists` — `pipeline-pool.json` lands with the `P0-W2` test and the
+end-to-end test reads it.
 
 The end-to-end and stage tests read a committed copy of a few CADEvolve rows, not
 the downloaded cache. `pipeline-pool.json` carries, per row, the `01a` metadata

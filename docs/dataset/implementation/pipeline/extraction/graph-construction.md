@@ -231,6 +231,9 @@ From the CadQuery program runtime extraction result:
 - face: `area`, `bounding_box`, `centroid`;
 - edge: `length`, `bounding_box`, `centroid`;
 - vertex: `centroid`;
+- face `edge_count` and `vertex_count`: derived from the topology records, as the
+  number of distinct `face_has_edge` edges and the number of distinct vertices
+  reached by those edges;
 - CadQuery selector result: `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
@@ -281,7 +284,8 @@ Reject before writing when:
 - an AST operation has no runtime recording;
 - a solid state producing operation has no state or effect;
 - a CadQuery selector result has no state or a selected ID outside that state;
-- a point probe has no state, or its probe index is not 0 or 1;
+- a point probe has no state, its probe index is not 0 or 1, or the state's two
+  probes carry the same label;
 - a CadQuery workplane frame has no AST record;
 - a measurement or relation endpoint is missing;
 - a relation carries a non-null `tolerance` outside the geometry-classification

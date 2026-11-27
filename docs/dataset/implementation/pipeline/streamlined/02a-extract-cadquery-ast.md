@@ -28,6 +28,6 @@ WRITE:
 
 - `CadQueryAstExtractionResult` `(program_sha256, extractor version)` → `program_id, program_sha256, normalization_version, import_alias, ast_status, ast_extraction_result_sha256, failure, document`
 - the `document` is `CadQueryAstDocument`: `operations`, `aliases`, `workplanes`, `profiles`, `paths`, `selectors`, with expression trees inline
-- unit identity/resume: `(program_sha256, ast_extractor version, canonicalization version)`; the `01d` shard hash is not an input, and resume is keyed by `program_sha256` rows (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
+- unit identity/resume: `(program_sha256, ast_extractor version, ast_schema_version, canonicalization version)`; the `01d` shard hash is not an input, and resume is keyed by `program_sha256` rows (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - one `ast_program` Parquet table: the program envelope and `ast_json`; no AST child tables and no geometry measurements
 - failure partition `02a_extract_cadquery_ast`

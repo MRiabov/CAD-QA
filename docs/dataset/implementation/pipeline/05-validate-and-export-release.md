@@ -87,7 +87,9 @@ omit a check the skeleton skips.
   [`05-validate-and-export-release/release-checks.md`](05-validate-and-export-release/release-checks.md)
   define them, and block the export on a miss the owner has not accepted.
 - Aggregate the `GraphCompletenessReport` set into the `graph_completeness`
-  check. A non-zero missing, orphan, or unclassified count is an enforced miss.
+  check. A non-zero missing, orphan, or unclassified count is an enforced miss,
+  and so is a report whose disposition is not `complete` (including
+  `contract_gap` and `corpus_defect`).
   The same set is the observed side of `extraction_capability_coverage`, which
   blocks the export when a declared P0 extraction capability has no accepted
   graph.

@@ -318,12 +318,12 @@ frame from the executed `Workplane`; `02c` uses that measurement.
 | Method | `profile_kind` | Dimensions | Closed |
 |---|---|---|---|
 | `circle` | `circle` | `radius` | yes |
-| `rect` | `rectangle` | `width`, `height` | yes |
-| `ellipse` | `ellipse` | `x_radius`, `y_radius` | yes |
-| `polygon` | `polygon` | `n`, `diameter` | yes |
-| `slot2D` | `slot` | `length`, `diameter` | yes |
-| `offset2D` | `other` | `distance` | yes |
-| `pushPoints` | `other` | `points` | no |
+| `rect` | `rectangle` | `xLen`, `yLen` | yes |
+| `ellipse` | `ellipse` | `x_radius`, `y_radius`, `rotation_angle` | yes |
+| `polygon` | `polygon` | `nSides`, `diameter` | yes |
+| `slot2D` | `slot` | `length`, `diameter`, `angle` | yes |
+| `offset2D` | `other` | `d`, `kind` | yes |
+| `pushPoints` | `other` | `pntList` | no |
 
 Dimensions are `AstExpression` trees. `points` is present only when every
 point is a literal or nested `cq.Vector`/tuple of literals. The CadQuery workplane is the

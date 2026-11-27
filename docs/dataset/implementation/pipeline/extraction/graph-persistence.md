@@ -120,7 +120,7 @@ rejects the graph.
 | `length` | `scalar` | `millimetre` | `edge`, `cadquery_path_segment` | null |
 | `distance` | `scalar` | `millimetre` | `face`, `edge` | `face`, `edge` |
 | `angle` | `scalar` | `degree` or `radian` | `face`, `edge`, `cadquery_path_segment` | same category, or null for a path tangent |
-| `bounding_box` | `bounding_box` | `millimetre` | `solid_state`, `face`, `edge`, `vertex`, `region` | null |
+| `bounding_box` | `bounding_box` | `millimetre` | `solid_state`, `face`, `edge`, `region` | null |
 | `centroid` | `point` | `millimetre` | `solid_state`, `face`, `edge`, `vertex`, `region` | null |
 | `probe_point` | `point` | `millimetre` | `point_probe` | null |
 | `distance_to_face_surface` | `scalar` | `millimetre` | `point_probe` | null |

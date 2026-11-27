@@ -16,18 +16,18 @@ READ:
 
 TRANSFORM:
 
-- cache key = `program_sha256 + ast_extraction_result_sha256 + extractor version + canonicalization version + CadQuery version + OCP version + execution environment + timeout + memory limit + implementation scope`; a hit returns the stored result
+- cache key = `program_sha256 + ast_extraction_result_sha256 + extractor version + ast_schema_version + runtime_schema_version + canonicalization version + CadQuery version + OCP version + execution environment + timeout + memory limit + implementation scope`; a hit returns the stored result
 - run each program in a child Python process (`EX-14`); 30 seconds wall clock and 2 GiB address space; a changed limit is a new execution environment and a new cache key
 - kill on timeout → `timeout`; memory-limit failure → `memory`
 - pin and record the CadQuery and OCP versions
 - execute top-level statements in program order; only the accepted `02a` subset
-- capture one `ShapeSnapshot` per solid-producing assignment: `state_id, operation_id, shape_hash, solid, valid, volume, bbox_min, bbox_max, centroid, face_count, edge_count, vertex_count, entity_table_ref`
+- capture one `ShapeSnapshot` per solid-producing assignment: `state_id, operation_id, shape_hash, is_solid, is_valid, volume, bbox_min, bbox_max, centroid, face_count, edge_count, vertex_count, entity_table_ref`
 - build the entity table with one row per face, edge, and vertex; `entity_id = hash(state_id, category, canonical geometric fingerprint)`
 - fingerprint: vertex = point; edge = endpoints and length; face = centroid, area, normal, and bounding box
 - two entities in one state with the same fingerprint → `fingerprint_collision`; reject the program
 - capture one `CadQuerySelectorResult` per evaluated selector: `selector_result_id, selector_id, state_id, selected_entity_ids, count`; zero matches is success; a CadQuery selector exception rejects the program
 - capture one `CadFeatureSolidStateEffectDelta` per operation: `operation_id, before_state_id, after_state_id, volume change, bounding-box change, topology counts`
-- capture one or two `PointProbe` per solid state: `point_probe_id, state_id, point, location (inside | outside), distance_to_face_surface, classifier, margin`; the centroid probe plus a seeded point next to the state surface on either side, with the first and second probes carrying opposite labels when both survive; do not emit a probe within the clear-case margin; never confine a probe to the bounding box
+- capture one or two `PointProbe` per bindable solid state: `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`; the centroid probe plus a seeded point next to the state surface on either side, with the first and second probes carrying opposite labels when both survive; do not emit a probe within the clear-case margin; never confine a probe to the bounding box
 - capture one `PairDistance` per emitted `distance` pair in each bindable state: `state_id, subject_entity_id, object_entity_id, subject_category, object_category, distance, kernel_call`; the classes are the face surface kind and the bounding-box extreme plane, the candidates are every face and every edge, a class over `max_anchor_class_size` emits nothing, a self-pair is dropped, the pair is unordered with endpoints in canonical `entity_id` order, a touching pair is `0.0`, and a kernel call that does not complete is a `cadquery_exception`
 - set `final_state_id`
 - never persist raw kernel handles or BRep

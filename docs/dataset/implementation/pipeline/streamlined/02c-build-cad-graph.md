@@ -10,6 +10,8 @@ READ:
 - `CadQueryAstExtractionResult` from `02a`
 - `CadQueryRuntimeExtractionResult` from `02b`; a `FailureTombstone` never enters
 - `NormalizedProgram` → `program_id, program_sha256`
+- the run-level `TolerancePolicy` `(version, sha256)` and the release
+  `implementation_scope`
 
 TRANSFORM:
 
@@ -30,5 +32,6 @@ TRANSFORM:
 WRITE:
 
 - `CadGraph` `(program_sha256, graph schema version, runtime_extraction_result_sha256)` → nodes, relations, measurements
-- `nodes.parquet`, `relations.parquet`, `measurements.parquet`
+- one `GraphCompletenessReport` per accepted graph
+- `nodes.parquet`, `relations.parquet`, `measurements.parquet`, `completeness.parquet`
 - failure partition `02c_build_cad_graph`

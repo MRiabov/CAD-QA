@@ -256,7 +256,7 @@ drop the state.
 
 ## Point probes
 
-For every solid state, emit at most one probe per index, `0` then `1`. Both are
+For every bindable solid state, emit at most one probe per index, `0` then `1`. Both are
 classified with `shape.isInside(point, geometric_tolerance × d)` on the recorded
 point; `distance_to_face_surface` is the kernel distance from that point to the
 nearest face. A probe whose `distance_to_face_surface` is below the clear-case margin
@@ -273,8 +273,8 @@ is not emitted.
 - Round the point to the probe grid, `0.1` mm on each axis, before classifying
   it. The grid is a stated constant, not derived from the shape: the point the
   prompt renders is the point the kernel classified.
-- Probe 1 is redrawn, up to 32 attempts, until it clears the margin. When probe
-  0 survives, it is also redrawn until its label differs from probe 0's label.
+- Probe 1 is redrawn, up to 32 attempts, until it clears the margin and, when
+  probe 0 survives, its label differs from probe 0's label.
   Attempt `k` uses `blake2b` over the UTF-8 fields `program_sha256`, `state_id`,
   `probe_index`, and `k`, joined by NUL bytes, as its seed, so the same program
   and state produce the same probes on every run.
@@ -322,7 +322,8 @@ Rows are sorted by that tuple.
 - `operation_id` when the failure occurs after an assignment begins;
 - `error_kind`: `timeout`, `memory`, `cadquery_exception`, `recorder`,
   `result_kind`, `non_solid_result`, `missing_state`, `missing_shape`,
-  `unmapped_entity`, `fingerprint_collision`, `no_state`, or `internal`;
+  `unmapped_entity`, `fingerprint_collision`, `no_state`, `geometry_capture`, or
+  `internal`;
 - `message`, `source_line`, and `source_span` when known;
 - environment record and `cache_key`.
 
@@ -337,7 +338,8 @@ result or failure tombstone, using
 
 - `program_sha256`;
 - `ast_extraction_result_sha256`;
-- extractor, AST extraction, runtime, and canonicalization versions;
+- extractor, AST extraction (`ast_schema_version`), runtime
+  (`runtime_schema_version`), and canonicalization versions;
 - Python, CadQuery, and OCP versions;
 - timeout and memory limit;
 - execution environment identifier.

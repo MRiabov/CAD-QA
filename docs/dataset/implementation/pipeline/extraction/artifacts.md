@@ -12,6 +12,7 @@ Every table carries:
 
 - `program_id`: `cadqaprog:<program_sha256>`;
 - `program_sha256`;
+- `normalization_version`;
 - `extractor_version`;
 - `ast_schema_version` or `runtime_schema_version`;
 - `canonicalization_version`.
@@ -45,6 +46,8 @@ An AST rejection writes one `ast_program` row with `ast_status = failure`, no
 | `runtime_topology` | `(program_id, topology_id)` | Face-edge, edge-vertex, face-face, and state incidence records. |
 | `runtime_workplanes` | `(program_id, workplane_id)` | Measured origin, x direction, normal, CadQuery workplane category, named plane. |
 | `runtime_selectors` | `(program_id, selector_result_id)` | CadQuery selector in the AST extraction result, state, selected entity IDs, count. |
+| `runtime_point_probes` | `(program_id, probe_id)` | Bindable-state probes: point, classification, distance to the nearest face, classifier, and margin. |
+| `runtime_pair_distances` | `(program_id, pair_id)` | One measured `distance` pair per emitted reference-class pair in each bindable state. |
 | `runtime_effects` | `(program_id, effect_id)` | Before/after states and measured deltas. |
 | `runtime_failures` | `(program_id)` | Runtime tombstone: error category, message, operation, program span, cache key. |
 
@@ -58,10 +61,12 @@ CadQuery selector row for the failed operation.
 ## Identity
 
 - `ast_extraction_result_sha256` is the canonical hash of the AST program envelope
-  and its document (`ast-schema.md#ast-extraction-result-hash`).
+  and its document (`ast-schema.md#ast-extraction-result-hash`). The `02a` unit
+  identity is `(program_sha256, extractor_version, ast_schema_version,
+  canonicalization_version)`.
 - `runtime_extraction_result_sha256` is the canonical hash of the complete runtime extraction
   result, including sorted recordings, states, entities, topology, frames,
-  selectors, effects, and final state.
+  selectors, point probes, pair distances, effects, and final state.
 - `cache_key` is defined in
   [`cadquery/algorithm/runtime.md`](cadquery/algorithm/runtime.md).
 - `entity_table_ref` is `entity:<state_id>`. The `runtime_entities` rows for

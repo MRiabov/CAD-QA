@@ -15,7 +15,8 @@ it.
 ## Identity and resume
 
 The `02a` unit identity is `(program_sha256, ast_extractor version,
-canonicalization version)`. The `01d` shard part hash is not an input. `02a`
+ast_schema_version, canonicalization version)`. The `01d` shard part hash is not
+an input. `02a`
 batches many programs per shard part, and resume is keyed by `program_sha256`
 rows. The decision is
 [`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
@@ -93,7 +94,9 @@ narrow:
 - literals, names, attributes, subscripts, and calls;
 - one CadQuery call per top-level assignment; no chained calls in P0/P1;
 - CadQuery selectors over faces, edges, or vertices only;
-- CadQuery selectors written as strings, implicit no-argument calls, or `cq.NearestToPointSelector` calls;
+- CadQuery selectors written as strings, implicit no-argument calls,
+  `cq.NearestToPointSelector` calls, or the narrow `filter(lambda e: ...)`
+  predicate;
 - no function or class definitions;
 - no loops, conditionals, comprehensions, `try`, or `with`;
 - no lambdas except the narrow `filter` predicate;

@@ -192,10 +192,10 @@ graph and copied into the run report by `05`.
 | Field | Meaning |
 |---|---|
 | `program_id` | The program. |
-| `graph_artifact_sha256` | The graph identity the report covers. |
+| `graph_artifact_sha256` | Content hash of the persisted graph rows the report covers; it is not the `02c` unit identity (`graph_identity_sha256`). |
 | `extractor_version`, `canonicalization_version` | The versions that produced the graph. |
 | `tolerance_policy_version`, `tolerance_policy_sha256` | The policy used for value comparison. |
-| `rows` | One `RelationCompleteness` per relation kind. |
+| `rows` | One `RelationCompleteness` per `(relation_kind, subject_kind, object_kind)` identity. |
 | `node_rows` | One `NodeCompleteness` per node kind. |
 | `measurement_rows` | One `MeasurementCompleteness` per subject kind and measurement kind. |
 | `disposition` | `complete`, `extractor_gap`, `corpus_defect`, `contract_gap`, or `unclassified`. |
@@ -206,7 +206,8 @@ A `RelationCompleteness` row carries `relation_kind`, `subject_kind`,
 the missing and orphan endpoint pairs with their evidence.
 
 A `NodeCompleteness` row carries `node_kind`, `expected_count`, `actual_count`,
-`missing_count`, `orphan_count`, `expected_source`, and `actual_source`. A
+`missing_count`, `orphan_count`, `unclassified_count`, `expected_source`, and
+`actual_source`. A
 `MeasurementCompleteness` row carries `subject_kind`, `measurement_kind`,
 `expected_count`, `actual_count`, `missing_count`, `orphan_count`,
 `expected_source`, and `actual_source`; `subject_kind` is a graph entity kind or

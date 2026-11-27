@@ -1,10 +1,10 @@
 # Missing contracts
 
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
-2026-11-27 for the P0-W2 audit. This is not a source of truth. Each entry names
-an absent or contradictory contract. When the contract is written into its owner
-doc, delete the entry. Open questions remain in
-[`open-questions.md`](open-questions.md).
+2026-11-27 for the P0-W2 audit, and reopened 2026-11-27 for the P0-W3 audit.
+This is not a source of truth. Each entry names an absent or contradictory
+contract. When the contract is written into its owner doc, delete the entry.
+Open questions remain in [`open-questions.md`](open-questions.md).
 
 The **Product** sections are the decisions only the owner can make; they are
 collected as questions at the top. The **Technical** sections are contracts a
@@ -14,13 +14,13 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Two entries are open, both filed by the `P0-W3a` fixture pass: `MC-82` (which
-pipeline stage owns the clear-case margin) and `MC-83` (what the answer-freedom
-check covers). `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27
-AST-document pass, `MC-80` closed in the 2026-11-27 failure-order pass, and
-`MC-81` closed in the 2026-11-27 `02a`-conformance pass.
-`MC-75` closed in the 2026-11-27 row-identity pass, the first `P0-W3`
-implementation pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
+Thirteen entries are open: `MC-82` and `MC-83` from the `P0-W3a` fixture pass,
+and `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation audit. `MC-77`,
+`MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass, `MC-80` closed
+in the 2026-11-27 failure-order pass, and `MC-81` closed in the 2026-11-27
+`02a`-conformance pass. `MC-75` closed in the 2026-11-27 row-identity pass, the
+first `P0-W3` implementation pass. `MC-76` closed in the 2026-11-27 exit-code
+pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
 pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the
 pair-answer oracle pass.
@@ -30,7 +30,20 @@ previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-None. The AST-document representation was settled by `EX-27` on 2026-11-27.
+- `MC-87` — how a face–axis angle and an edge–edge angle are represented. The
+  graph cannot store either as its catalog is written.
+- `MC-88` — whether the CadQuery selector result and its count are P0 or P1, and
+  how an implicit selector stores its expression.
+- `MC-90` — whether a program missing from the pinned cache is an absence-ledger
+  row or an integrity error, and how a completeness-derived absence carries a
+  disposition.
+- `MC-92` — the release gate that proves every must-extract cell has a verified
+  extraction-graph oracle.
+- `MC-94` — whether the rejection contact sheet is a generated artifact or the
+  dataset browser's rendered task view.
+
+`MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, and `MC-93` are technical
+contracts a coding agent can close from the decisions already recorded.
 
 ## P0
 
@@ -42,9 +55,364 @@ None.
 
 Work order:
 
-1. `MC-82` — the clear-case margin's owning stage; one rule, and it decides
-   whether the tangent-cut rejection fixture exists at all.
-2. `MC-83` — the answer-freedom check's scope; one rule in the `05` contract.
+1. `MC-84` — the implementation-scope constants and W3a measurements have no
+   recorded artifact; the `02b`/`02c` tests cannot read them.
+2. `MC-85` — region measurements and CadQuery profile area are required and
+   enforced but have no producer.
+3. `MC-86` — `02c` has no closed failure reason set, so it cannot write a valid
+   failure row.
+4. `MC-87` — P0 `angle` has no representation for a face–axis angle and no
+   emitter for an edge–edge pair.
+5. `MC-88` — the CadQuery selector result is P0 and P1 at once, and an implicit
+   CadQuery selector has no storable expression.
+6. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
+   produces no solid state is contradictory.
+7. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
+   measurements but stored as an attribute and a derivation.
+8. `MC-92` — the verified extraction-graph oracle set cannot prove a
+   must-extract cell and no release gate reads it.
+9. `MC-90` — the absence ledger cannot account for unfetchable programs or
+   completeness-derived capability rows.
+10. `MC-94` — the rejection contact sheet and per-program oracle render have no
+    artifact or tool.
+11. `MC-91` — the residual sample tool and ledger have no operational contract.
+12. `MC-82` — the clear-case margin's owning stage; one rule, and it decides
+    whether the tangent-cut rejection fixture exists at all.
+13. `MC-83` — the answer-freedom check's scope; one rule in the `05` contract.
+
+#### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
+
+[`graph-content.md`](../requirements/graph-content.md#41-emission-rules) says
+`max_state_entities` (provisional 500) and `max_anchor_class_size` (provisional
+8) "are measured once, offline, from the selected program pool when an
+implementation scope starts, and recorded with the distribution that produced
+it"; graph construction and planning "read the recorded numbers and never
+recompute them." The run manifest has `implementation_scope` (`p0`/`p1`/`p2`)
+but no field for either constant or its distribution
+([`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)).
+The probe constants are in the same position: the `0.1` mm grid, the
+`U(-1, 1)` offset, and the 32-attempt limit are called scope constants in
+[`runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#point-probes)
+with no artifact that records them. `EX-22` says the import cost and preloaded
+resident set are "measured once per implementation scope and recorded with the
+run"; no run field or artifact carries them either.
+
+The plan's `P0-W3a` pass condition also requires per-program CadQuery wall clock,
+CPU, and peak memory, with import time separate. No artifact or report schema
+carries a per-program timing row; `run_report.py` is a `planned` devtool with no
+input, output, or row contract ([`devtools/README.md`](devtools/README.md#tools)).
+
+Consequence: `test_02c_state_size_rejection` cannot "read the recorded scope
+constant, not recompute it" as its contract says, the `02b` probe test fixes
+constants the contract never records, and W3a's measurement pass has nothing to
+inspect.
+
+The contract needs one typed `ImplementationScope` record (or run-manifest
+struct) with the two limits, the probe constants, the import/preload
+measurement, and the distribution that produced each number, plus a per-program
+timing table or report artifact with a stable schema. The same number must be
+read by graph construction, pair capture, probes, and planning.
+
+#### MC-85 — P0 measurements have no producer: region geometry and CadQuery profile area
+
+[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) makes
+`volume`, `area`, `bounding_box`, and `centroid` on a `region`, and `area` on a
+`cadquery_profile`, P0 measurements.
+[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
+enforces them, and [`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)
+lists them as must-extract cells (`measurement:volume@region`,
+`measurement:area@region`, `measurement:bounding_box@region`,
+`measurement:centroid@region`, and `measurement:area@cadquery_profile`).
+
+[`graph-construction.md`](pipeline/extraction/graph-construction.md#measurement-construction)
+creates `region` entities but gives no rule for their geometry. Its measurement
+construction copies state, face, edge, vertex, CadQuery selector, point probe,
+CadQuery workplane, and effect values; it never names a region value. `02c` is
+Go and cannot import
+CadQuery, so it cannot measure the added or removed shape. `02b` captures no
+region value either ([`02b-execute-cadquery.md`](pipeline/02b-execute-cadquery.md#success-result)).
+
+CadQuery profile area is in the same position.
+[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
+says it is "derived from the CadQuery profile's sketch arguments by an exact
+rule," but no exact rule exists: [`shape-derivation.md`](pipeline/extraction/ast/algorithm/shape-derivation.md#cadquery-profile-derivation)
+defines the dimension names only, and
+[`graph-construction.md`](pipeline/extraction/graph-construction.md#measurement-construction)
+says only "operation counts or literal facts that the catalog allows." An
+`offset2D` CadQuery profile has no exact area from the recorded arguments at all.
+
+Consequence: an accepted graph cannot satisfy the completeness report or
+`extraction_capability_coverage` for these cells, so `P0-W3b` cannot pass.
+
+Either `02b` captures the region geometry (the added or removed material, and
+the CadQuery profile area from CadQuery) and `02c` copies it, or the contract
+defines an exact AST formula per CadQuery profile kind and a region derivation
+from the consecutive states. A CadQuery profile kind whose area cannot be
+derived exactly needs an explicit `by_design` rejection or a P1 mark; silence is
+not either.
+
+#### MC-86 — `02c` has no closed failure reason set
+
+[`failure-record.md`](failure-record.md#writers) makes every rejecting
+pipeline stage the owner of a closed reason set and names
+[`pipeline/extraction/validation.md`](pipeline/extraction/validation.md) as the
+`02c` reason-set owner. That document lists cross-check conditions ("an AST
+operation has no recording", "a selected entity ID does not exist", "a CAD
+topology entity ID hash does not match") and says every one is `extractor_gap`,
+but it never assigns a `reason_code`. The `02c` step doc says a rejection
+"writes a failure row with the reason and its disposition" without naming one
+([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#failure-boundary)).
+The `max_state_entities` rejection is `by_design` but also has no name.
+
+Consequence: `02c` cannot write a `FailureRecord` at all, because
+`reason_code` is required and the disposition is a function of
+`(pipeline_stage, reason_code)` ([`failure-record.md`](failure-record.md#failure-disposition)).
+The W3 tests cannot assert the failure rows.
+
+The contract needs a closed table in `validation.md` with one reason per
+rejection condition and the disposition each carries, including the state-size
+limit as `by_design`, hash/schema/reference/determinism/duplicate failures as
+`extractor_gap`, and `internal`. The names are then fixed for the Go
+implementation and every test. This is a technical contract; no product choice
+is needed beyond confirming that the state-size bound stays `by_design`.
+
+#### MC-87 — P0 `angle` cannot represent a face–axis angle and cannot emit an edge–edge pair
+
+[`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
+declares `Angle` P0 for "two planar faces, two edges, a path tangent, or a
+planar face and a program axis." [`task-structure.md`](../requirements/task-structure.md#24-answer-meaning)
+repeats the face–axis case as a P0 answer meaning, and
+[`clue-list.md`](../requirements/views/clue-list.md#p0) carries "angle between
+the outward normal of the target and `<axis>`" as a P0 clue.
+
+The storage catalog cannot carry the face–axis form:
+[`graph-persistence.md`](pipeline/extraction/graph-persistence.md) declares
+`angle` subject `face`, `edge`, or `cadquery_path_segment`, object
+"same category, or null for a path tangent." A program axis is not a graph
+entity, so there is no object. A null object is already reserved for the path
+tangent, and
+[`measurement_id`](pipeline/extraction/graph-persistence.md#graph-id-derivation)
+includes only `(program, subject, object or "", measurement_type)`, so every
+face–axis angle
+for one face would collide on one id. The answer resolver says "the graph angle
+for the pair" ([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
+and `Angle` declares no answer parameter, so the axis has no place in the
+definition either.
+
+The edge–edge form is the reverse problem: `02c` Q1 records that the reference
+classes are face classes, so a dense `angle` pair is emitted only from a face
+class and no edge–edge row is produced
+([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#open-questions)).
+An edge also stores no direction, only its curve kind and closed flag
+([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)).
+
+The contract needs one of two shapes. Either a face–axis angle (and a two-edge
+angle) is a clue-time predicate derived from the face normal or edge geometry,
+in which case it is not a stored `Angle` measurement and the answer meaning and
+parameter must say so; or it is a stored measurement, with an endpoint kind for
+the axis, an edge reference class, and an edge direction, and the measurement
+identity must distinguish the axis. `P0-W3b` cannot claim the P0 `angle`
+capability until this is settled.
+
+#### MC-88 — the CadQuery selector result is P0 and P1 at once, and an implicit selector has no storable expression
+
+[`graph-content.md` §2](../requirements/graph-content.md#2-graph-entities)
+marks the CadQuery selector result P1, and
+[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-measurements-by-subject)
+lists `selected_count` under "P1 rows are not listed." But the measurement table
+in [`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
+gives `Count` over "Solid state, face, CadQuery selector result" priority P0.
+[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
+does not mark `selected_count` P1 either, so a P0 report would enforce it, while
+`MustExtractCapability` omits it
+([`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)).
+The P0/P1 boundary of a CadQuery selector result is therefore three different
+answers in three docs.
+
+The attribute schema has a separate hole.
+[`selectors.md`](pipeline/extraction/ast/features/selectors.md#ast-cadquery-selectors)
+says `selector_expression` is string or null; an implicit `faces()` call has no
+expression. [`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)
+declares `CadQuerySelectorResultAttributes.selector_expression` as `str`, and
+the attribute rules forbid empty strings and sentinels
+([§Attribute rules](pipeline/extraction/graph-persistence.md#attribute-rules)).
+A P0 program using `faces()` without an argument therefore has no legal stored
+value for the attribute.
+
+The owner has to choose the priority of the CadQuery selector result and its
+count, and the schema needs a null expression or a canonical non-empty text for
+the implicit and `NearestToPointSelector` forms. If that result is P1, the
+P0 `Count` row must name only the P0 subjects. The `02c` completeness row and
+the must-extract set then agree.
+
+#### MC-89 — `feature_kind` and `solid_kind` presence on non-state-producing operations is contradictory
+
+[`operations.md`](pipeline/extraction/ast/features/operations.md#ast-operations)
+requires `feature_kind` and `solid_kind` when `is_state_producing` is true.
+`MC-81` established the converse for `transformed`: because it produces no
+solid state it carries neither field
+([`solids.md`](pipeline/extraction/ast/features/solids.md#mapping)). But the
+operation classification table gives `feature_kind` and `solid_kind` to
+`newObject`, `add`, `tag`, and `toPending`
+([`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#boolean-assembly-modifiers-transforms)),
+all of which are `is_state_producing = no`; `solids.md` also lists `newObject`
+and `add` in its solid mapping. No consumer reads those values: graph
+construction creates a feature only for an operation that produces a solid
+state
+([`graph-construction.md`](pipeline/extraction/graph-construction.md#cad-graph-entity-construction)).
+`tag` and `toPending` are modifiers that change no geometry.
+
+Consequence: the AST document can carry an unvalidated field with no consumer,
+and `transformed` is the only non-producing method with an explicit rule. Either
+every operation that produces no solid state carries neither field, or the
+fields are meaningful for some of them and their consumer and validation need
+naming. This is technical, but it changes the `02a` document and the
+conformance test, so it should be settled before the expression projection
+lands.
+
+#### MC-93 — `Outward normal` and `Centroid coordinate` are listed as measurements but stored as an attribute and a derivation
+
+[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) lists
+`Outward normal` (planar face) and `Centroid coordinate` (solid state, entity,
+region) as P0 measurements. The storage catalog has no `outward_normal` or
+`centroid_x` measurement type: the outward normal is
+`FaceAttributes.outward_normal`, and the centroid coordinate is a component of
+the stored `centroid` point
+([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)
+and its measurement catalog). Neither appears in the completeness measurement
+table or the must-extract set
+([`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness),
+[`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)).
+
+Consequence: the requirement's measurement table has two rows with no
+measurement identity, no completeness row, and no coverage cell. A clue that
+reads the outward normal reads an attribute; a comparison of a centroid
+coordinate reads a component, which is the same treatment the requirement
+already gives the bounding-box center. The table should mark these as derived or
+attribute reads, not stored measurements, so `03b` and `05` read one vocabulary.
+
+#### MC-92 — the verified extraction-graph oracle set cannot prove a must-extract cell and no release gate reads it
+
+The `P0-W3b` pass condition is "every must-extract capability has a verified
+oracle," and the plan says the set is "one program per must-extract capability
+cell"
+([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3b--completeness-and-oracle-calibration)).
+The oracle contract has no cell unit: `expected` carries entities, relations,
+measurements, and task-shape `capabilities`; `covers` names CAD graph entities,
+relations, and measurements, not the
+`relation:<kind>@<subject>-><object>` / `measurement:<kind>@<subject>` cell
+identity ([`oracles/extraction-graph/README.md`](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
+Schema version 1 also declares that it pins no provenance, pair rows, effects,
+selectors, or point probes ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
+which include P0 must-extract cells (`measurement:distance@pair`,
+`measurement:angle@pair`, `entity:point_probe`,
+`measurement:probe_point@point_probe`).
+
+The oracle is explicitly not a pipeline artifact, the generator never reads it,
+and `05` has no oracle check
+([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
+[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md)).
+Consequence: a verified record can leave a P0 cell uncovered, and no check or
+named review step fails the release.
+
+The contract needs a coverage unit equal to the must-extract cell (a `cells`
+list or a `covers` shape that includes subject and object), a schema extension
+for pair, probe, effect, and selector records, and a named gate that proves
+every cell has a `verified` record — either a committed oracle index read by
+`05`, or a manual review step recorded in the manifest or review ledger. This is
+the owner's release-gate decision.
+
+#### MC-90 — the absence ledger cannot account for unfetchable programs or completeness-derived capability rows
+
+[`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)
+says the ledger covers "a rejected or unfetchable program," keys a program row
+`program:<program_id>@<program_sha256>` with `program_sha256` "the failure
+row's `input_sha256`," and copies `disposition` from the upstream failure row.
+But [`failure-record.md`](failure-record.md#writers) lists no `01c` writer, and
+[`01c`](pipeline/01c-fetch-program-pool.md#missing-ids) says a selected ID
+missing from the pinned cache is a cache revision or integrity error, backfilled
+from reserve, not a rejection. Such a program has no failure row, no
+`program_sha256`, and no `input_sha256` to key on; `01c` records the missing ID
+and the cache revision instead. A `01d` rejection's `input_sha256` is the
+`raw_program_sha256`, not the normalized `program_sha256`, and it has no
+`program_id` at all because `program_id` is `cadqaprog:<program_sha256>` and
+normalization failed ([`01d-normalize-programs.md`](pipeline/01d-normalize-programs.md#identity-and-resume)),
+so the identity is not uniform across stages either.
+
+The completeness-derived row has a second gap. The ledger's `reason_code` and
+`disposition` are null "when the absence comes from the completeness report,"
+but the review gate blocks "a row whose upstream `disposition` is
+`extractor_gap`"
+([`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md#review-gate)).
+A completeness-derived row therefore has no disposition for that block to read,
+and no rule maps `extraction:<cell>` to a `pipeline_stage` value.
+
+Consequence: `05` cannot derive the expected key set or the blocking row for an
+unfetchable program or a completeness-derived capability, so `P0-W3c`'s "every
+absent subject has a row and a disposition" is not implementable.
+
+The owner needs to decide whether `01c`'s missing IDs are absence rows or
+integrity errors outside the ledger. For the rows that remain, the contract
+needs the identity for a program without a normalized hash and an explicit
+mapping from a `GraphCompletenessReport` disposition and cell to the ledger's
+`pipeline_stage`, `reason_code`, and `disposition`.
+
+#### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
+
+`P0-W3c` requires "the rejection contact sheet and the absence review"; every
+absent program row "also gets an oracle render, its failure reason, and a
+disposition"
+([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3c--absence-rejection-and-residual-accounting)),
+and the manual-verification protocol schedules "Pass 3 on the absence ledger,
+rejection contact sheet, and residual sample"
+([`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#additions-to-the-owner-verification-table)).
+
+No such artifact or tool is contracted. The absence ledger has no render column
+([`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)),
+the dataset browser's ledger views are read-only text, and the browser doc says
+"There is no separate batch renderer, contact sheet, or per-task PNG"
+([`dataset-browser.md`](devtools/dataset-browser.md)). The devtools README has
+no contact-sheet or rejection-render tool ([`devtools/README.md`](devtools/README.md#tools)).
+A program that was never fetched has no state to render, and `01c` records only
+the missing ID and the cache revision
+([`01c`](pipeline/01c-fetch-program-pool.md#missing-ids)).
+
+The owner has to decide whether the contact sheet is a generated devtool
+artifact (with a format, inputs, output path, and test contract) or whether the
+browser's rendered task view is the oracle render (in which case the plan and
+protocol drop the contact-sheet wording and the absence ledger states how a
+program row is opened). As written, `P0-W3c` cannot be reviewed.
+
+#### MC-91 — the residual sample tool and ledger have no operational contract
+
+[`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)
+defines the ledger schema and the draw arithmetic, and
+[`05`](pipeline/05-validate-and-export-release.md#review-gate) checks the ledger.
+But `residual_sample.py` is only a `planned` tool in
+[`devtools/README.md`](devtools/README.md#tools) and
+[`file-trees.md`](file-trees.md); no document gives its command line, its
+inputs (run directory, `01c` pool, graph parts, release table), how
+`sample_seed` is chosen and recorded, where the ledger is written, or how the
+CAD graph kernel-oracle differential is implemented and versioned. The
+[differential's compared set](../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)
+is named, but there is no implementation contract, no rule for what
+`differential_version` names, and no test that a change to the compared set
+changes it.
+
+The ledger also requires `release_id`, and `release_id` is defined only in the
+`05`/release contract. The sampler has no documented way to compute it before
+`05` writes the release, so the tool cannot fill the column from a release that
+does not exist yet.
+
+No test contract covers the draw, the cycle of the seed, the differential, or
+the `release_id` agreement. `P0-W3c` depends on the tool, so the tool cannot be
+implemented or tested from the docs.
+
+The contract needs a `devtools/residual-sample.md` (or a step doc) with the CLI,
+inputs, seed derivation, output path, differential definition and version, and
+the release-identity helper it shares with `05`, plus a test doc for the
+sampling and differential. The seed and the release-id derivation are the
+owner's decision; the rest is technical.
 
 #### MC-82 — the clear-case margin has no owning stage and the tangent-cut rejection fixture has no expected failure
 

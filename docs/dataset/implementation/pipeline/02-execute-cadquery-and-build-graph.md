@@ -21,7 +21,7 @@ clues and answers can be checked against.
 |---|---|---|---|
 | `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `ast_program.parquet` (one table with `ast_json`). |
 | `02b` | `NormalizedProgram`, `CadQueryAstExtractionResult` | `CadQueryRuntimeExtractionResult` | `runtime_*` tables or a `FailureTombstone`. |
-| `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, `NormalizedProgram` | `CadGraph` | `nodes.parquet`, `relations.parquet`, `measurements.parquet`. |
+| `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, `NormalizedProgram`, `TolerancePolicy`, `implementation_scope` | `CadGraph`, `GraphCompletenessReport` | `nodes.parquet`, `relations.parquet`, `measurements.parquet`, `completeness.parquet`. |
 
 The sub-step docs own the fields and algorithms. This table owns which model and
 artifact crosses each sub-step boundary.

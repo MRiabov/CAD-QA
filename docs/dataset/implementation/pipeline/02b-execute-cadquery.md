@@ -74,7 +74,7 @@ Each `ShapeSnapshot` contains:
 
 - `state_id` and `operation_id`;
 - `shape_hash`;
-- `solid`, `valid`;
+- `is_solid`, `is_valid`;
 - `volume`, `bbox_min`, `bbox_max`, and `centroid`;
 - `face_count`, `edge_count`, and `vertex_count`;
 - `entity_table_ref`, the canonical entity table for this state.
@@ -101,11 +101,12 @@ Each `CadQuerySelectorResult` contains:
 
 Each `PointProbe` contains:
 
-- `point_probe_id` and `state_id`;
+- `probe_id`, `state_id`, and `probe_index`;
 - `point`, in the program frame;
-- `location`, `inside` or `outside`;
+- `is_inside`, the `is_inside(state, point)` classification;
 - `distance_to_face_surface`, measured to the nearest face;
-- `classifier` and the `margin` the probe was tested against.
+- `classifier` and the `margin` the probe was tested against;
+- `source_span`, when known.
 
 A probe within the clear-case margin is not emitted. The centroid probe is the
 state centroid already measured in the Shape snapshot, rounded to the probe grid.
@@ -182,7 +183,8 @@ and [`extraction/validation.md`](extraction/validation.md).
 - `program_id`, `program_sha256`, `operation_id` when known, and `error_kind`;
 - `error_kind` from [`extraction/validation.md`](extraction/validation.md),
   including `timeout`, `memory`, `cadquery_exception`, `recorder`,
-  `non_solid_result`, `missing_state`, and `fingerprint_collision`;
+  `non_solid_result`, `geometry_capture`, `missing_state`, and
+  `fingerprint_collision`;
 - `message`, `source_line`, and `source_span` when known;
 - environment record;
 - `cache_key`.
@@ -192,9 +194,11 @@ A failed result is never passed to graph assembly as a measurable state.
 ## Caching
 
 The cache key includes the normalized program hash, `ast_extraction_result_sha256`,
-extractor and canonicalization versions, CadQuery and OCP versions, the execution
-environment, timeout, memory limit, and the implementation scope. A failure
-tombstone is reusable for the same key. A change to the CadQuery program AST extraction result or canonicalization is a cache miss.
+extractor, `ast_schema_version`, `runtime_schema_version`, and canonicalization
+versions, CadQuery and OCP versions, the execution environment, timeout, memory
+limit, and the implementation scope. A failure tombstone is reusable for the same
+key. A change to the CadQuery program AST extraction result, either schema
+version, or canonicalization is a cache miss.
 
 The cache location, lookup, and resume rule are in
 [`../run-contract.md`](../run-contract.md#8-cache). The run directory stores

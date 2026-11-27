@@ -128,10 +128,12 @@ Every artifact carries:
 - pinned Python, CadQuery, OCP, and Ruff versions where relevant;
 - `program_sha256` and `normalization_version` from `01d`.
 
-The cache key includes the program hash, extractor and canonicalization
-versions, CadQuery/OCP versions, execution limits, and the CadQuery program AST extraction result hash. A
-change to the parser, allowlist, classification, instrumentation, capture,
-rounding, ordering, or hash input is a new `extractor_version` and a cache miss.
+The cache key includes the program hash, extractor, `ast_schema_version`,
+`runtime_schema_version`, and canonicalization versions, CadQuery/OCP versions,
+execution limits, and the CadQuery program AST extraction result hash. A change
+to the parser, allowlist, classification, instrumentation, capture, rounding,
+ordering, or hash input is a new `extractor_version` and a cache miss; a change
+to an artifact schema version is also a cache miss.
 
 ## Determinism
 

@@ -69,7 +69,7 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 | AST extraction result | The CadQuery program AST extraction result is valid and its hash matches the instrumented program. |
 | Recordings | Every AST operation has exactly one recording; no extra recordings exist. |
 | Operation identity | Recorded operation ID, result variable, and method match the AST operation. |
-| Result kind | Every runtime value classifies into the allowed `ResultKind`. |
+| Result kind | Every runtime value classifies into the allowed `ResultKind`, and the classification equals the method's expected `result_kind` in the [operation classification table](ast/algorithm/pipeline.md#operation-classification). |
 | State capture | Every solid state producing operation yields one solid state. |
 | Final state | A successful execution has exactly one final state: the last Shape snapshot in operation order. |
 | Entity tables | Every state has one entity table; every entity ID is unique within its state. |
@@ -78,6 +78,7 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 | CadQuery selector membership | Every selected entity ID exists in the referenced state's entity table; `count` equals the number of IDs. |
 | Effects | Every effect references existing before/after states; null before is allowed only for the first state. |
 | Workplanes | Every captured CadQuery workplane frame references an existing CadQuery workplane in the AST extraction result. |
+| Point probes | A probe index is `0` or `1`; when both indices survive, their `is_inside` labels differ. |
 | Ordering | All lists use the canonical order in [`canonicalization.md`](canonicalization.md). |
 
 ## Cross-pipeline stage validation

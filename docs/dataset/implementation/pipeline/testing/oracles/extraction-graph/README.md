@@ -27,9 +27,10 @@ a capability. An oracle is a program whose expected output a human has checked.
 
 - the program, operation, feature, state, face, edge, vertex, edge-endpoint, and
   region entities for the final state;
-- the provenance, topology, and material-change relations that end at those
-  entities;
-- the state, entity, and effect measurements for the final state.
+- the program-order, topology, and material-change relations that end at those
+  entities; `uses` and `derived_from` provenance is not in version 1;
+- the state and entity measurements for the final state. Effect measurements,
+  pair rows, selectors, and point probes are not in version 1 (section 10).
 
 Intermediate states, selectors, profiles, paths, and workplanes are in the
 schema but may be absent from a record. An absent group is named in `excluded`
@@ -132,7 +133,7 @@ as an unordered pair.
 | `measurement_kind` | string | The measurement kind, for example `volume` or `length`. |
 | `subject_local_id` | string | The CAD graph entity handle the measurement belongs to. |
 | `value` | string | Canonical decimal text, or canonical JSON text for a composite value. |
-| `unit` | string or null | `millimetre`, `square_millimetre`, `cubic_millimetre`, or `unitless`. |
+| `unit` | string or null | `millimetre`, `square_millimetre`, `cubic_millimetre`, `degree`, `radian`, or `unitless`. |
 | `tolerance` | string or null | An override; null uses the run policy. |
 
 A count is compared exactly. A geometric value is compared under the tolerance

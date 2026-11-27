@@ -11,9 +11,13 @@ construction algorithm and persistence schema live in the
 
 ## Input / output
 
-- Input: `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, and
-  `NormalizedProgram`.
-- Output: `CadGraph`.
+- Input: `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`,
+  `NormalizedProgram`, the run-level `TolerancePolicy` with its version and hash,
+  and the release `implementation_scope`. The graph identity names the policy and
+  the scope, and the report compares values under the policy.
+- Output: `CadGraph` and one `GraphCompletenessReport` per program, persisted as
+  `nodes.parquet`, `relations.parquet`, `measurements.parquet`, and
+  `completeness.parquet` in the graph part.
 
 `02c` reads the program's `ast_program` row and decodes `ast_json` into
 `CadQueryAstDocument`; it rejects the same rows `02b` rejects
@@ -31,6 +35,7 @@ emit a partial graph.
 |---|---|
 | [`extraction/graph-construction.md`](extraction/graph-construction.md) | Deterministic mapping from extraction records to CAD graph entities, relations, and measurements. |
 | [`extraction/graph-persistence.md`](extraction/graph-persistence.md) | CAD graph tables, IDs, attributes, enums, tolerances, and evidence fields. |
+| [`extraction/graph-completeness.md`](extraction/graph-completeness.md) | Required rows, expectation sources, and the per-program completeness report. |
 
 Every task target, task clue reference, answer value, and piece of answer evidence
 must resolve to a CAD graph element. A missing graph element rejects the task; it
