@@ -7,8 +7,7 @@ forms, alias, signature conformance, and the failure-mode cases run in
 `generator/python/tests/test_s02a_extract_cadquery_ast.py`.
 `test_02a_expression_tree_is_not_evaluated` is blocked on `MC-77`, and
 `test_02a_failure_precedence` on `MC-80`; both stay in this contract until the
-representation and the precedence rule are settled. The happy path reads
-`import_alias`, not an `imports` list: the list is the contradiction `MC-78`.
+representation and the precedence rule are settled.
 
 **Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
 with the accept and reject boundary in
@@ -32,7 +31,7 @@ assignment.
 
 - `program_id`, `program_sha256`, and `normalization_version` equal the
   normalized program row;
-- `imports` holds exactly one `import cadquery as cq`;
+- `import_alias` is `cq`, the alias of the required `import cadquery as cq`;
 - six operations, with `order` 0 to 5, `operation_id` `op:000000` to `op:000005`,
   `source_line` 3 to 8, and `result_var` `wp`, `box`, `top`, `plane`, `hole`,
   `result`;

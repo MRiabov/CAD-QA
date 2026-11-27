@@ -25,7 +25,8 @@ the part and resume rules are in
 `CadQueryAstExtractionResult` contains:
 
 - `program_id`, `program_sha256`, and `normalization_version`;
-- `imports`: the accepted CadQuery imports;
+- `import_alias`: the alias of the required `import cadquery as cq`, always `cq`
+  on success;
 - `operations`: ordered `AstOperation` records;
 - `workplanes`: `AstWorkplane` records;
 - `profiles`: `AstProfile` records;

@@ -14,10 +14,10 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Five entries are open, all filed in the 2026-11-27 `02a`-conformance pass:
-`MC-77` (the recursive `AstExpression` representation), `MC-78` (`imports`
-versus `import_alias`), `MC-79` (the child-table common columns), `MC-80`
-(failure precedence), and `MC-81` (`transformed`'s operation kind). `MC-75`
+Four entries are open, all filed in the 2026-11-27 `02a`-conformance pass:
+`MC-77` (the recursive `AstExpression` representation), `MC-79` (the child-table
+common columns), `MC-80` (failure precedence), and `MC-81` (`transformed`'s
+operation kind). `MC-78` closed in the 2026-11-27 import-alias pass. `MC-75`
 closed in the 2026-11-27 row-identity pass, the first `P0-W3` implementation
 pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
@@ -47,10 +47,9 @@ Work order:
 
 1. `MC-77` — the expression representation; every other `02a` field projection
    depends on it.
-2. `MC-78` — the `imports` sentence, one wording change.
-3. `MC-79` — the common-column claim, one wording change.
-4. `MC-80` — the failure precedence, one rule and one test reword.
-5. `MC-81` — `transformed`'s operation kind, one wording change.
+2. `MC-79` — the common-column claim, one wording change.
+3. `MC-80` — the failure precedence, one rule and one test reword.
+4. `MC-81` — `transformed`'s operation kind, one wording change.
 
 #### MC-77 — `AstExpression` is declared as a recursive nested Parquet struct
 
@@ -82,21 +81,6 @@ reference to a name binding then stays a `name` expression and is never expanded
 
 Closing it needs the representation chosen, `ast-schema.md` and `artifacts.md`
 rewritten, the schema version bumped, and the `02a`/`02c` readers updated.
-
-#### MC-78 — the AST result has `imports`, the schema has `import_alias`
-
-[`02a-extract-cadquery-ast.md`](pipeline/02a-extract-cadquery-ast.md) lists
-`imports`, "the accepted CadQuery imports", as a field of
-`CadQueryAstExtractionResult`, and the test contract
-[`testing/02a-extract-cadquery-ast.md`](pipeline/testing/02a-extract-cadquery-ast.md)
-asserts "`imports` holds exactly one `import cadquery as cq`". Neither
-[`ast-schema.md`](pipeline/extraction/ast-schema.md#ast_program) nor any table in
-it carries an imports list; `ast_program` carries `import_alias`.
-
-The recommendation is to keep `import_alias` and reword both prose claims:
-module validation accepts at most one import and it is always
-`import cadquery as cq`, so a list has one possible value and adds a column that
-can only disagree with the validator.
 
 #### MC-79 — "every table carries" the program columns, but no child table does
 
@@ -154,6 +138,15 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 import-alias pass
+
+- `MC-78` — the `02a` step doc and its test contract now name `import_alias`,
+  the alias of the required `import cadquery as cq`, instead of an `imports`
+  list. Module validation requires exactly one import and it is always
+  `import cadquery as cq`, so a list has one possible value; `ast_program`
+  carries the single `import_alias` column and neither the schema nor the code
+  changed.
 
 ## Closed in the 2026-11-27 row-identity pass
 
