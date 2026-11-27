@@ -326,7 +326,7 @@ operation with more than one CadQuery selector must number them in program order
 `target_expression` and the root `target_var` when the target resolves to a
 binding. An alias copies the target binding's kind, CadQuery workplane ID,
 selected category, frame status, and runtime state. It creates no state and no
-graph operation.
+graph operation (`EX-10`).
 
 ## AST validation
 

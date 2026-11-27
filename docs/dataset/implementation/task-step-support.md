@@ -2,7 +2,7 @@
 
 **Status:** draft, 2026-11-27. This document defines the derived QA baseline used
 to check a release. It is a run artifact consumed by `03a` allocate task quotas
-and `05` validate and export release; it is not a release file.
+and `05` validate and export release; it is not a release file (`DS-ADR-18`).
 
 ## Role
 

@@ -17,7 +17,7 @@ READ:
 TRANSFORM:
 
 - cache key = `program_sha256 + ast_extraction_result_sha256 + extractor version + canonicalization version + CadQuery version + OCP version + execution environment + timeout + memory limit + implementation scope`; a hit returns the stored result
-- run each program in a child Python process; 30 seconds wall clock and 2 GiB address space; a changed limit is a new execution environment and a new cache key
+- run each program in a child Python process (`EX-14`); 30 seconds wall clock and 2 GiB address space; a changed limit is a new execution environment and a new cache key
 - kill on timeout → `timeout`; memory-limit failure → `memory`
 - pin and record the CadQuery and OCP versions
 - execute top-level statements in program order; only the accepted `02a` subset

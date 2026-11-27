@@ -19,7 +19,8 @@ Effects describe what a solid state producing operation changed.
 
 ## Rules
 
-- Effects are measured from recorded states, not inferred from method names.
+- Effects are measured from recorded states, not inferred from method names
+  (`EX-16`).
 - `before_state_id` is the receiver binding's state immediately before the
   operation. A missing before state means the operation created the first state;
   the change fields are null.

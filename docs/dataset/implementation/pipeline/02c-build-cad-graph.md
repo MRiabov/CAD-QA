@@ -65,7 +65,7 @@ construction (`DS-REQ-37`).
 ## Memory
 
 Graph assembly holds one program at a time; the parallel degree is `--jobs`,
-capped by `journal_shard_count` (`DS-ADR-12`), so peak memory is the per-program
+capped by `journal_shard_count` (`DS-ADR-10`), so peak memory is the per-program
 working set times that degree. The representation is `DS-ADR-14`: columns and
 dense handles inside the process, `uuid.UUID` only at the persistence boundary.
 

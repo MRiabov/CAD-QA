@@ -21,8 +21,8 @@ units that succeeded and the failure partition records the rest.
 
 Every row carries a `disposition` that says why the rejection is legitimate: the
 contract intended it at the declared scope, the input is a corpus defect, or a
-pipeline stage failed on a supported construct. The disposition is what
-separates expected scope attrition from a defect in the generator.
+pipeline stage failed on a supported construct (`DS-ADR-17`). The disposition is
+what separates expected scope attrition from a defect in the generator.
 
 ## What is a rejection
 

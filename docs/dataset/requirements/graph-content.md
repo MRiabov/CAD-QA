@@ -73,7 +73,7 @@ pointing out of the solid, in the program frame. It is a continuous direction,
 stored as a vector. There is no orientation category and no closed set of axes: a
 prompt that says "faces +z" and a prompt that says "30 degrees from +z" read the
 same vector, and the wording is a choice at render time. A curved face has no
-single normal and carries no value.
+single normal and carries no value (`DS-REQ-30`).
 
 The position is a set, not a unique name. A face may touch several extremes, and
 several faces may touch the same extreme; coplanar faces are the common case.
@@ -84,8 +84,8 @@ wording.
 ### 2.2 Point probes
 
 A point probe is a point with a classification, produced where the shape is
-available. It exists because a membership answer needs a point that the task
-generator cannot classify without a kernel.
+available (`DS-REQ-33`). It exists because a membership answer needs a point that
+the task generator cannot classify without a kernel.
 
 - One or two probes per solid state.
 - The first probe is the state centroid, which is already measured.
@@ -153,10 +153,10 @@ program; it does not need the geometry.
 | coplanar_with | Face | Face | The two faces lie in the same plane within tolerance. | P1 |
 | coaxial_with | Edge or path segment | Edge or path segment | The two share an axis within tolerance. | P1 |
 
-Parallelism and perpendicularity are not relations. The graph stores the `Angle`
-measurement: parallel is 0 degrees, or 180 degrees for two faces whose outward
-normals point opposite ways, and perpendicular is 90 degrees. "Parallel" and
-"perpendicular" are render-time wording for those values. `coplanar_with` and
+Parallelism and perpendicularity are not relations (`DS-REQ-36`). The graph
+stores the `Angle` measurement: parallel is 0 degrees, or 180 degrees for two
+faces whose outward normals point opposite ways, and perpendicular is 90 degrees.
+"Parallel" and "perpendicular" are render-time wording for those values. `coplanar_with` and
 `coaxial_with` stay relations because neither reduces to one angle: coplanar is a
 parallel pair at zero plane distance, and coaxial is two collinear axes.
 
@@ -270,8 +270,8 @@ entity, so no stored row has one; the reference form that would name it is
 recorded as missing in
 [`views/reference-forms.md`](views/reference-forms.md#a-point).
 
-**Pair emission is state-scoped.** Pair rows are emitted only for the solid
-states a task can bind in the release implementation scope: the final state in
+**Pair emission is state-scoped** (`DS-REQ-10`). Pair rows are emitted only for
+the solid states a task can bind in the release implementation scope: the final state in
 P0; the final state and the one named intermediate state in P1; both states of a
 declared pair in P2 (`DS-REQ-08`). Per-entity measurements, containment relations,
 and effect measurements stay total over every state, because the topology-change
@@ -346,8 +346,8 @@ the default is `1e-6`.
 - A relation or pair measurement may override it. The override is recorded on the
   row with the tolerance and the reason.
 - It is not the answer precision. A numeric answer is scored at the stated
-  precision, four significant figures by default, which is roughly `1e-4`
-  relative.
+  precision, four significant figures by default (`DS-REQ-14`), which is roughly
+  `1e-4` relative.
 
 **Clear-case margin.** A predicate used by a task must be decided by at least
 `100 × geometric_tolerance`, default `1e-4` relative. Below that the task is
@@ -458,8 +458,8 @@ Q1 and Q4 are resolved below.
 
 - **Q1.** *Resolved 2026-10-21.* P0 and P1 implementation use independent topology per solid
   state (Option C). A face, edge, or vertex in one solid state is not the same
-  entity as one in another solid state. `same_as` is P2 only, for explicit
-  persistence tasks. When P2 persistence uses it, record the CAD graph evidence (kernel
+  entity as one in another solid state. `same_as` is P2 only (`DS-REQ-09`), for
+  explicit persistence tasks. When P2 persistence uses it, record the CAD graph evidence (kernel
   identity or a geometric fingerprint) and reject ambiguous matches. Example: a
   face keeps its area and normal after a fillet but gets a new kernel ID; a
   confident fingerprint may support a P2 `same_as` link. P0 and P1 work that

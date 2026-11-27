@@ -2,7 +2,8 @@
 
 **Parent:** [`README.md`](README.md).
 
-This document fixes the AST extraction artifact schema produced by `02a`. Physical
+This document fixes the AST extraction artifact schema produced by `02a`
+(`EX-20`). Physical
 partitioning is in [`artifacts.md`](artifacts.md); field meanings are in the
 `ast/` documents.
 

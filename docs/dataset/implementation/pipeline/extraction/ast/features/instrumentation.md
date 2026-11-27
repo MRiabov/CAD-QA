@@ -93,7 +93,8 @@ evaluate the receiver or arguments a second time.
 
 ## Rules
 
-- The `evaluate` callable is called once. The original expression is not evaluated twice.
+- The `evaluate` callable is called once (`EX-8`). The original expression is not
+  evaluated twice.
 - Nested constructor, filter, and `list` expressions stay inside the `evaluate` callable.
 - The recorder must preserve object identity and shape-list order.
 - A recorder failure rejects the program with the operation ID and assignment

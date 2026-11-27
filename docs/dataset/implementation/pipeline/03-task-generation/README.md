@@ -8,10 +8,11 @@ and where each contract lives. The sub-step input/output table stays in
 [`../03-task-generation.md`](../03-task-generation.md).
 
 Task generation is a module rather than a single step because it owns three
-sub-steps, a search, a validity contract, and a bounded feedback loop. `03a` and
-`03b` are folders: each holds the contract for its pipeline stage in `README.md` and its
-sub-documents under lettered names (`a-`, `b-`, `c-`). The capability census
-lives in `algorithm/`, and decisions scoped to this module live in `decisions.md`.
+sub-steps, a search, a validity contract, and a bounded feedback loop
+(`DS-REQ-28`). `03a` and `03b` are folders: each holds the contract for its
+pipeline stage in `README.md` and its sub-documents under lettered names (`a-`,
+`b-`, `c-`). The capability census lives in `algorithm/`, and decisions scoped
+to this module live in `decisions.md`.
 
 ## Input
 

@@ -17,7 +17,7 @@ hard to check against its own claims. This rewrite starts with the user outcome:
 what the dataset must let an LLM do, what a reviewer must be able to check, and
 what the dataset must contain. The implementation is chosen after that.
 
-The order is:
+The order is (`DS-REQ-01`):
 
 1. Define what the user gets and what the dataset must contain.
 2. Agree on the words used to describe it.

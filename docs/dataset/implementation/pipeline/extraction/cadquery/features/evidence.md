@@ -2,8 +2,9 @@
 
 **Parent:** [`../algorithm/runtime.md`](../algorithm/runtime.md).
 
-Evidence makes a measurement, effect, or topology record reproducible. It is an
-extraction-local model; `02c` translates it into CAD graph evidence references.
+Evidence makes a measurement, effect, or topology record reproducible (`EX-18`).
+It is an extraction-local model; `02c` translates it into CAD graph evidence
+references.
 
 ## EvidenceRef
 

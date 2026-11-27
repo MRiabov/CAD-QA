@@ -3,7 +3,7 @@
 **Parent:** [`../README.md`](../README.md).
 
 **Status:** draft, 2026-11-20. Derived on demand from the graph by `03a` and
-`03b`; never stored as an artifact.
+`03b`; never stored as an artifact (`TG-9`).
 
 ## Purpose
 

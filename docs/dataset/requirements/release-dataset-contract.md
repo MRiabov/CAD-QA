@@ -6,16 +6,18 @@ dataset, LLM reasoning-output datasets, training artifacts, or evaluation
 responses.
 
 A release dataset is the tasks and answers produced by one implementation scope,
-validated and versioned for release. It is one table with task and answer columns. The
+validated and versioned for release. It is one table with task and answer columns
+(`DS-REQ-20`). The
 LLM model sees the prompt column only; the answer columns are for training,
-scoring, and audit.
+scoring, and audit (`DS-REQ-22`).
 
 ## 1. Scope
 
 A release dataset contains the tasks produced by one generator implementation
 scope. The first release implements the P0 scope; later releases add P1 and P2
-values and are cumulative. P0/P1/P2 are implementation order, not row labels: a
-task is never P0, P1, or P2, and the release table has no task-priority column.
+values and are cumulative. P0/P1/P2 are implementation order, not row labels
+(`DS-ADR-01`): a task is never P0, P1, or P2, and the release table has no
+task-priority column.
 
 The release dataset is not:
 
@@ -52,7 +54,7 @@ would not add task data.
 A P0-W2 `skeleton` export is an internal walking-skeleton artifact, not a
 consumer release: it has no support table, no review ledgers, and no benchmark
 fields, and its manifest records those hashes as null. The `full` validation mode makes
-them required. R-16 and the external benchmark program set are P1.
+them required. R-16 and the external benchmark program set are P1 (`DS-ADR-19`).
 
 ### Dataset release review ledgers
 
@@ -244,7 +246,8 @@ The release table has one row per task, and every row has exactly one answer set
 `cadevolve_program_family_id` also repeats.
 
 Later releases add P1 and P2 values and are cumulative. Their exact counts are
-recorded in `manifest.json`. Warmup is 5% of the release, with no absolute cap.
+recorded in `manifest.json`. Warmup is 5% of the release, with no absolute cap
+(`DS-REQ-27`).
 No CAD model and no correct answer is above 1% of tasks.
 
 ## 4. Release table columns
@@ -253,7 +256,8 @@ No CAD model and no correct answer is above 1% of tasks.
 
 ### Answer value schema
 
-The answer columns are typed Parquet structs, not JSON text. A tagged union
+The answer columns are typed Parquet structs, not JSON text (`DS-REQ-23`). A
+tagged union
 carries exactly one non-null group matching `kind`, the same pattern the CAD
 graph uses for `MeasurementValue`. `Point3D`, `BoundingBox`, and `EvidenceRef`
 are the structs from the CAD graph schema.
@@ -327,7 +331,7 @@ it from there when it needs to recheck uniqueness.
 | `task_reasoning_step_count` | integer | yes | Number of task clue steps plus the task answer step, if any. | `TaskDefinition.task_reasoning_step_count` |
 | `target_category` | enum | yes | Task target category. | `TaskDefinition.target_category` |
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
-| `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference. | `TaskDefinition.clue_reduction_form_profile` |
+| `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
 | `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the answer value it denotes, as canonical text. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and answer value |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
@@ -443,7 +447,8 @@ The task reasoning step support table is a different artifact at a different
 grain: one row per dimension value and task reasoning step count, not one row per
 task. It stays a run input and is not part of this table.
 
-A separate answer table is not required. The release must contain answers for
+A separate answer table is not required (`DS-REQ-21`). The release must contain
+answers for
 training and scoring, and the evaluation harness selects the prompt column. The
 file boundary is not the leak boundary; column selection is.
 
@@ -577,13 +582,13 @@ release:
 
 | Convention | The card states |
 |---|---|
-| Angle | Two faces: the angle between the outward normals, 0–180°. Two edges: the acute angle between the lines, 0–90°. Degrees. Parallel and perpendicular are renderings of 0 or 180° and 90°, not separate values. |
+| Angle | Two faces: the angle between the outward normals, 0–180°. Two edges: the acute angle between the lines, 0–90°. Degrees. Parallel and perpendicular are renderings of 0 or 180° and 90° (`DS-REQ-36`), not separate values. |
 | Distance | The shortest distance between the two entities' geometry, at their closest points, or from the point to the nearest point of the entity. Millimetres; 0 when they touch or intersect. Never the distance between centroids. |
 | Material change | Signed: added material is positive, a cut is negative. |
 | Position | The point the question declares: a face area centroid, an edge midpoint, a vertex point, a region center of mass, or a solid state center of mass. A centroid is the measure-weighted center: the volume centroid (the center of mass under uniform density) for a solid state or region, the area centroid for a face, the length centroid for an edge, and the point for a vertex. The center of the bounding box is a different point and is never this answer. |
 | Topology change | The signed change in the entity category the question declares. |
 | Membership | Inside or outside. A point within the clear-case margin of a face surface is not used, so "on the boundary" is never an answer. |
-| Answer precision | Four significant figures by default. The stated precision is the precision a scorer compares at. |
+| Answer precision | Four significant figures by default (`DS-REQ-14`). The stated precision is the precision a scorer compares at. |
 | Units | No per-row unit column. CadQuery is unitless; the graph declares a measurement unit for tolerance selection, and the card states the convention once: 1 CAD unit = 1 mm, areas mm², volumes mm³, angles degrees. |
 
 ## 9. Generation pipeline

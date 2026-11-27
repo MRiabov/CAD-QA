@@ -12,7 +12,7 @@ coverage and balance arithmetic is in [`release-checks.md`](05-validate-and-expo
 walking skeleton: it validates the table, reconciles failures, and enforces
 `graph_completeness`, but runs only the checks the file lists and reads no
 support table or review ledger. `full` adds the support-table check and the
-review gate. The external benchmark transfer overlap is P1 only.
+review gate. The external benchmark transfer overlap is P1 only (`DS-ADR-19`).
 
 READ:
 
@@ -22,7 +22,7 @@ READ:
 - `balance.yaml` and `release-checks.yaml`
 - `ExternalDatasetManifest` from `01e`
 - `GraphCompletenessReport` per program from `02c` → `disposition`, missing, orphan, and unclassified counts
-- `ExternalBenchmarkProgramSet` from the release author (P1): benchmark name, revision, declared split, normalization version, file hash, and one row per benchmark program with `normalized_program_text`, `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
+- `ExternalBenchmarkProgramSet` from the release author (P1; `DS-ADR-16`): benchmark name, revision, declared split, normalization version, file hash, and one row per benchmark program with `normalized_program_text`, `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
 - failure partitions for each pipeline stage
 - the deficit ledger from `03b`
 - the run manifest; under the `full` validation mode, the dataset release task review ledger and the dataset release geometry residual ledger, at `--review-ledger` and `--residual-ledger`

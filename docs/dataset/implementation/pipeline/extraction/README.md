@@ -9,7 +9,8 @@ boundary. The algorithms that populate the fields live in `ast/algorithm/` and
 and `cadquery/features/`. Cross-cutting schemas, validation, and decisions stay at the
 extraction root.
 
-Extraction is a module inside pipeline stage `02`, not a standalone service. It
+Extraction is a module inside pipeline stage `02`, not a standalone service
+(`EX-1`). It
 has no network API, no service database, and no independent trigger. Its outputs
 are artifacts consumed by `02c` and `03`. The `02c` pipeline stage contract is
 [`../02c-build-cad-graph.md`](../02c-build-cad-graph.md); its construction and
@@ -49,7 +50,7 @@ NormalizedProgram
   → 02c graph assembly
 ```
 
-The process is fail-fast per program and deterministic:
+The process is fail-fast per program and deterministic (`EX-4`):
 
 1. Parse and validate the module.
 2. Process top-level assignments in program order.
@@ -76,7 +77,7 @@ valid solid. Neither side fills the other's missing fields.
 
 ## Identity
 
-Extraction IDs are program-scoped strings, not global IDs:
+Extraction IDs are program-scoped strings, not global IDs (`EX-2`):
 
 - `operation_id = op:<order:06d>`;
 - `state_id = state:<operation_id>`;
@@ -160,19 +161,19 @@ known, environment, and cache key. The taxonomy and validation rules are in
 
 ## P0/P1 scope
 
-P0/P1 accept only the flat CADEvolve-C subset:
+P0/P1 accept only the flat CADEvolve-C subset (`EX-3`):
 
 - one `import cadquery as cq`;
 - top-level assignments only;
 - one CadQuery call per top-level assignment;
 - no chained CadQuery calls;
 - no control flow, functions, classes, comprehensions, or dynamic evaluation;
-- selectors limited to faces, edges, and vertices;
-- no wire or solid CadQuery selectors; shape accessors are limited to the method-signature contract;
+- selectors limited to faces, edges, and vertices (`EX-11`);
+- no wire or solid CadQuery selectors (`EX-6`); shape accessors are limited to the method-signature contract;
 - no `combineSolids`; it is not a CadQuery 2.7 method.
 
-P2 control flow and chained calls are outside this contract. A P2 extension must
-define its own AST and runtime rules rather than weakening these.
+P2 control flow and chained calls are outside this contract (`EX-15`). A P2
+extension must define its own AST and runtime rules rather than weakening these.
 
 ## Decisions
 

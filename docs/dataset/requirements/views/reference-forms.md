@@ -12,7 +12,7 @@ A CadQuery workplane is the exception, and
 [A CadQuery workplane](#a-cadquery-workplane) says why.
 
 None of them is a bare name: each is a set reduced by the condition the phrase
-states, so "the cutBlind operation with depth 3" and "a face whose area is greater
+states (`DS-REQ-29`), so "the cutBlind operation with depth 3" and "a face whose area is greater
 than 10" are the same sort of expression.
 
 A form appears under the release scope that defines it. P0 is the first release;
@@ -117,8 +117,8 @@ only: `volume change` and `topology change`.
 
 ### A CadQuery workplane
 
-No reference form names a CadQuery workplane. A program builds on one named
-CadQuery workplane in almost every case, so "the XY CadQuery workplane" selects
+No reference form names a CadQuery workplane (`DS-REQ-32`). A program builds on
+one named CadQuery workplane in almost every case, so "the XY CadQuery workplane" selects
 the whole program rather than a set of candidates; a face-derived or custom frame
 has no phrase at all. A CadQuery workplane is still a graph entity, is named by
 the `uses` and `derived_from` relations, and carries the `CadQuery workplane
@@ -176,8 +176,8 @@ same: the target and the reference are the two entities of the `Angle`
 measurement, and "parallel" and "perpendicular" are renderings of 0 or 180 and
 90 degrees, not relation values.
 
-`parallel_to` and `perpendicular_to` are not relations. Three facts about the
-relation table in [`graph-content.md`](../graph-content.md) section 3.2 follow:
+`parallel_to` and `perpendicular_to` are not relations (`DS-REQ-36`). Three facts
+about the relation table in [`graph-content.md`](../graph-content.md) section 3.2 follow:
 
 - `adjacent_to` connects a face to a face only. A face and an edge are never
   adjacent in the graph, so "a face adjacent to an edge" does not exist.

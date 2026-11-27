@@ -72,7 +72,7 @@ not be replaced by a simplified description.
 
 The question is the interrogative sentence in the prompt. It always names the
 task target category and asks what to answer. It does not contain a condition
-and does not narrow the candidates.
+and does not narrow the candidates (`DS-REQ-06`).
 
 Examples of a question:
 
@@ -107,8 +107,8 @@ prose paragraphs.
 1. One task clue states one condition. If a list item contains two conditions,
    split it into two task clues.
 2. Task clues are ordered from broad to narrow. The order is the intended
-   reasoning order. They are presented as a numbered list; the number is
-   presentation, not a task reasoning step count. Every clue must also be
+   reasoning order. They are presented as a numbered list (`DS-REQ-06`); the
+   number is presentation, not a task reasoning step count. Every clue must also be
    necessary, so a later clue may not make an earlier one redundant
    (`task-structure.md` §2.2).
 3. Each task clue must be checkable against the program and the shape it
@@ -224,8 +224,8 @@ CadQuery profile kind `other`, which has no noun, so a clue that would have to
 name it is not built; the constructor measures it instead: area in P0, and
 perimeter in P1.
 
-A prompt does not describe a CadQuery workplane. A program builds on one named
-CadQuery workplane in almost every case, so a phrase that names it selects the
+A prompt does not describe a CadQuery workplane (`DS-REQ-32`). A program builds on
+one named CadQuery workplane in almost every case, so a phrase that names it selects the
 whole program and narrows nothing; a face-derived or custom frame has no phrase at
 all. A CadQuery workplane stays a graph entity and a P1 answer; whether it is a
 task target category is open in `task-structure.md` section 8.
@@ -248,7 +248,7 @@ When the answer format is multiple choice, P0 and P1 require:
 - every choice a real candidate from the construction, not padding;
 - a deterministic order.
 
-P2 adds examiner-style distractor quality:
+P2 adds examiner-style distractor quality (`DS-REQ-25`):
 
 - every distractor is a plausible near miss, not random padding;
 - every distractor fails at least one task clue or the answer step;

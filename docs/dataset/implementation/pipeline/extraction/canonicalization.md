@@ -11,8 +11,8 @@ numeric, JSON, hash, span, and ordering rules used by `02a` and `02b`.
 
 The version changes when any rule here changes: decimal precision, rounding
 mode, JSON encoding, hash prefix, fingerprint fields, entity ID inputs, shape
-hash inputs, or sort order. A change invalidates extraction caches and graph
-artifacts built from them.
+hash inputs, or sort order (`EX-12`). A change invalidates extraction caches and
+graph artifacts built from them.
 
 ## Numeric values
 

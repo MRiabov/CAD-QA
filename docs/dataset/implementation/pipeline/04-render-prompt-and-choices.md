@@ -16,7 +16,7 @@ and, for multiple choice, the rendered choice set.
   permutation that respects reference dependencies is P1; it is derived from the
   task render seed, and clue wording uses presentation positions.
 - For multiple choice, render the definition's labeled choice pool in its
-  recorded order. Do not reorder, relabel, re-bind, or recompute.
+  recorded order. Do not reorder, relabel, re-bind, or recompute (`TG-8`).
 - For P2 multiple choice, render the validated near-miss choice pool produced by
   `03`.
 - Emit dataset release rows with the prompt and answer columns.

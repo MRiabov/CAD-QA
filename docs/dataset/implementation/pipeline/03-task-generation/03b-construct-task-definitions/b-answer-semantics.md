@@ -33,8 +33,8 @@ distinct answers of that set. Fewer than five real options rejects the task.
 `04` renders the pool in the recorded order.
 
 The answer must be produced by CadQuery execution or by an exact derivation from
-the program and its geometry, with answer evidence. A guessed or approximate
-answer is not valid.
+the program and its geometry, with answer evidence (`DS-REQ-13`). A guessed or
+approximate answer is not valid.
 
 ### Multiple-choice choices
 
@@ -71,7 +71,7 @@ The pool checks run at construction, on the pool:
 | Fact uniqueness | No two entries share the same `distinguishing_facts`. |
 | Fact cleanliness | No fact is a variable name or an internal identifier, and no fact states the answer value. |
 | Labels | Labels are contiguous from `A`, with no repeat. |
-| P2 near-miss | Every near-miss fails at least one task clue or the answer step, and its `error_mode` is recorded. |
+| P2 near-miss | Every near-miss fails at least one task clue or the answer step, and its `error_mode` is recorded (`DS-REQ-25`). |
 
 The first nine rows are P0. The P2 row is deferred.
 

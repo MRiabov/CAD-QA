@@ -2,7 +2,7 @@
 
 **Parent:** [`README.md`](README.md).
 
-This document fixes the runtime artifact schema produced by `02b`. Field
+This document fixes the runtime artifact schema produced by `02b` (`EX-21`). Field
 meanings are in the `cadquery/` documents; exact tables and nested models are
 here.
 
@@ -250,6 +250,6 @@ vertex uses `point`; edge uses `start`, `end`, and `length`; face uses
 ## Runtime model hash
 
 `runtime_extraction_result_sha256` is the SHA-256 of the canonical JSON of all runtime
-rows for one program, using [`canonicalization.md`](canonicalization.md). Rows
+rows for one program (`EX-23`), using [`canonicalization.md`](canonicalization.md). Rows
 are sorted by their table key. A failure tombstone hashes only
 `runtime_program` and `runtime_failures`.

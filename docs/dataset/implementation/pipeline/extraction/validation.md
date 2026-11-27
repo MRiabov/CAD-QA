@@ -148,7 +148,7 @@ the chosen failure.
 
 ## No partial outputs
 
-- A failed `02a` writes a failure record, not a partial CadQuery program AST extraction result.
+- A failed `02a` writes a failure record, not a partial CadQuery program AST extraction result (`EX-13`).
 - A failed `02b` writes a failure tombstone, not partial states.
 - A failed `02c` writes a failure record, not a partial graph.
 - A failure is reusable as a cache result for the same key.
@@ -174,7 +174,7 @@ because the record must not carry one.
 
 The P0 exclusions above say what a program may not contain. This section says
 what the accepted set must carry: a capability the contract declares and no
-accepted graph realizes is a loss, not a scope decision.
+accepted graph realizes is a loss, not a scope decision (`EX-24`).
 
 A **must-extract capability cell** is one graph row identity the extraction
 contract declares at P0. It is written in the same shape the

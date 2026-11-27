@@ -159,6 +159,10 @@ scoped to the module. `pipeline/extraction/` and
 - Format: `Status` / `Context` / `Decision` / `Consequences`. There is no central
   `docs/adr/` folder.
 - Decisions are forward-looking: record decisions made, not archaeology.
+- **Citation.** Every decision is cited from at least one contract doc outside its
+  own `decisions.md`, and a doc that restates the rule links the decision there
+  too. A plan or an audit backlog does not count: a record cited only from those
+  is a decision the contract cannot find.
 
 ## Naming
 

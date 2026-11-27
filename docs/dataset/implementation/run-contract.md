@@ -18,7 +18,7 @@ how the failure partition is written and resumed.
 
 A **run** is one durable execution of the dataset generator for one input
 identity. A run directory is not a scratch directory that is deleted at the end;
-it is the resumable state of the run.
+it is the resumable state of the run (`DS-ADR-06`).
 
 - A **unit** is the smallest deterministic piece of work a pipeline stage
   produces. The unit is a CadQuery program for most pipeline stages and a task
@@ -336,7 +336,7 @@ unit. A one-unit-per-part pipeline stage (`02b`) commits at the unit boundary
 because the unit is the part. It does not hold a transaction across units. On
 `SIGINT`, the orchestrator stops scheduling new passes, lets each in-flight
 unit finish up to the flush interval (30 seconds), or the unit's execution
-timeout for `02b`, then kills any remaining child or worker. It closes the
+timeout for `02b`, then kills any remaining child or worker (`DS-ADR-12`). It closes the
 queue, drains it, commits the last parts, writes the completion marker of a
 pipeline stage only when every unit is done, releases the run lock, and exits
 130. A
@@ -378,12 +378,14 @@ would write an incomplete artifact under a valid identity.
 
 The orchestrator runs at most `--jobs` passes at a time. `--jobs` defaults to the
 host's logical CPU count. A sharded pipeline stage is also capped by
-`journal_shard_count`, because one pass owns one shard. `02b` execute CadQuery
+`journal_shard_count`, because one pass owns one shard. The bound is per pipeline
+stage, not one global worker count (`DS-ADR-10`). `02b` execute CadQuery
 adds a memory cap: the number of active passes is at most
 `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`, where
 `worker_resident_bytes` is measured once at startup by loading one preloaded
 worker. That value is a scheduling input; it never enters
-`execution_environment` or a unit identity.
+`execution_environment` or a unit identity. Run wall time is bounded by CadQuery
+execution in `02b`, not by graph work (`DS-ADR-15`).
 
 | Pipeline stage | Pass | Concurrency |
 |---|---|---|

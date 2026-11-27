@@ -11,7 +11,7 @@ closed value sets. The prompt that renders a task is defined in
 
 A **task** is one dataset instance: a CadQuery program, a task target, a set of
 task clues, and one answer. A **question** is only the interrogative sentence in
-the prompt; it is not the whole task.
+the prompt; it is not the whole task (`DS-REQ-02`).
 
 ## 1. Why a flat list is wrong
 
@@ -112,7 +112,8 @@ A property clue has one of two shapes:
 - a **measurement** — a number with a unit, compared with a comparator: area,
   length, distance, angle, count, volume, volume change, topology change, a
   centroid coordinate, or perimeter (P1). A direction is measured as the angle
-  between the outward normal and a program axis; it is not a categorical value;
+  between the outward normal and a program axis (`DS-REQ-30`); it is not a
+  categorical value;
 - a **categorical feature** — a closed value compared for equality. Both
   categorical features apply to a face. Their values and meanings are defined in
   [`graph-content.md`](graph-content.md) section 2.1 and are not repeated here:
@@ -126,7 +127,8 @@ A relation clue has one of two shapes:
   section 3, such as `adjacent_to` or `has_edge`;
 - a **measured angle** — the `Angle` measurement between the target and a
   reference, with a comparator and a threshold. Parallel and perpendicular are
-  renderings of 0 or 180 degrees and 90 degrees, not separate relations.
+  renderings of 0 or 180 degrees and 90 degrees (`DS-REQ-36`), not separate
+  relations.
 
 A measured-angle relation is one condition, not a relation combined with a
 property.
@@ -165,8 +167,8 @@ exist, so no task uses one:
 | `cross_state` in P0 and P1 | It needs a second solid state, and P0 and P1 use the final state only (`DS-REQ-08`). |
 
 A comparison task clue may filter both entities, or it may refer to a set bound
-by an earlier task clue. If the reference set has several members, the clue is
-read existentially unless it says "every remaining entity".
+by an earlier task clue (`DS-REQ-07`). If the reference set has several members,
+the clue is read existentially unless it says "every remaining entity".
 
 A task clue states one condition. A list item that combines a named relation
 with a property is two task clues and is split into two list items; a
@@ -240,7 +242,7 @@ bounding-box answer.
 
 The answer meaning is what the answer is about, independent of how it is
 returned. The answer format says "number" or "boolean"; the answer meaning says
-"volume" or "membership".
+"volume" or "membership" (`DS-REQ-12`).
 
 | Answer meaning | What it describes | Priority |
 |---|---|---|
@@ -304,7 +306,8 @@ generated until the graph stores that midpoint.
 
 ### 2.5 Task reasoning step count
 
-Task reasoning step count is the number of task reasoning steps a task requires:
+Task reasoning step count is the number of task reasoning steps a task requires
+(`DS-REQ-16`):
 
 - **Task clue step**: applies one task clue and reduces the set of possible answers.
 - **Task answer step**: produces the answer once the task target is identified.
@@ -319,10 +322,11 @@ answer step. For example:
   task answer step, so step count 3.
 
 The step count is computed from the actual task solution sequence, not from a
-label. The lowest step count in the release is 1; there are no 0-step tasks.
+label. The lowest step count in the release is 1; there are no 0-step tasks
+(`DS-REQ-11`).
 
-The thesis release targets step counts 1 through 10. Steps 1 through 5 are P0;
-steps 6 through 10 are P1 and enter the release only when the 6–10 release gate in the
+The thesis release targets step counts 1 through 10 (`DS-REQ-26`). Steps 1
+through 5 are P0; steps 6 through 10 are P1 and enter the release only when the 6–10 release gate in the
 dataset PRD section 6.1 passes. If the release gate fails, the release is 1 through 5
 and every result names that range.
 
@@ -336,7 +340,7 @@ graph.
 Enumerating every combination of target, clue type, answer meaning, answer
 format, and task reasoning step count would be limiting and useless: it would ask an engineer to
 write logic for each possible combination. The generator composes these
-dimensions instead.
+dimensions instead (`DS-REQ-03`).
 
 The task's properties are recorded for different reasons:
 
@@ -354,9 +358,9 @@ The task's properties are recorded for different reasons:
 Those properties do not create separate generation paths. A new combination of
 properties does not require a new code path.
 
-Coverage and balance are checked **at each task reasoning step count**, not only
-over the whole release. A global target may not be met by concentrating a value
-at one task reasoning step count. The technical specification records a **task
+Coverage and balance are checked **at each task reasoning step count** (`DS-REQ-17`),
+not only over the whole release. A global target may not be met by concentrating
+a value at one task reasoning step count. The technical specification records a **task
 reasoning step support table** that states which values can occur at each step
 count.
 

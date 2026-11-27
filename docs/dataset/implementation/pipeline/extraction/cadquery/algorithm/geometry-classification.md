@@ -8,7 +8,7 @@ entity, and evidence fields. A failure in any required call is a
 
 ## Shape classification
 
-Classify a returned value in this order:
+Classify a returned value in this order (`EX-17`):
 
 1. `cadquery.Workplane` → `workplane`;
 2. `cadquery.ShapeList` → `shape_list`;

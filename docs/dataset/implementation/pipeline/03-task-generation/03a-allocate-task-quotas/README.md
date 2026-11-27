@@ -34,7 +34,7 @@ current revision. See
 ## Resolved questions
 
 - **Q1.** *Resolved 2026-10-21.* Use quota planning, not enumerate-and-cut.
-  Select and sample into a task quota plan.
+  Select and sample into a task quota plan (`TG-5`).
 - **Q3.** *Resolved 2026-10-21.* Allocate the conditional release share from the
   global quota shares before task construction, then fill from available data.
 

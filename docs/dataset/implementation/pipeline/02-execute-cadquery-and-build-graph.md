@@ -32,7 +32,7 @@ artifact crosses each sub-step boundary.
 - **Go:** `02c` graph construction.
 - Pipeline stage 02 is one fused pipeline: for each program, `02a`, then `02b`, then
   `02c`, before the next program in the shard starts. The three sub-steps are
-  not independent parallel steps.
+  not independent parallel steps (`DS-ADR-11`).
 - The pass is the shard ([`run-contract.md`](../run-contract.md#45-concurrency)).
   A pass processes the programs of its shard one at a time in stable
   `program_sha256` order; the number of concurrent shards is a pipeline stage's

@@ -136,7 +136,7 @@ evaluated only in a P1 run; a P0 run records no entry for it.
 |---|---|
 | `clue_satisfied` | Every task clue is satisfied by the bound entities. |
 | `clue_narrows` | Every task clue narrows the possible answers. |
-| `clue_necessary` | Removing any task clue leaves at least two distinct answers, or changes the answer. |
+| `clue_necessary` | Removing any task clue leaves at least two distinct answers, or changes the answer (`DS-REQ-34`, `TG-1`). |
 | `predicate_margin` | Every predicate a task uses is decided by at least the clear-case margin. |
 | `answer_equivalence` | Every candidate in the answer-equivalent set produces the same answer under `same_answer`; an identity answer requires a singleton set (`DS-REQ-15`). |
 | `scalar_target_agrees` | For a scalar target, every remaining instance has the same value. |
@@ -250,7 +250,7 @@ flag. Because it is derived from `task_clues`, `answer_meaning`, and
 
 ## Shortcut resistance
 
-R-5 is P1. The `shortcut_resistance` validity rule calls the standalone
+R-5 is P1 (`TG-12`). The `shortcut_resistance` validity rule calls the standalone
 `evaluate_shortcut_resistance` function over the definition's answer evidence
 and the `CadGraph`. The requirement, the answer dependency chain, the topology
 class, the verdicts, and the policy are in
@@ -279,7 +279,7 @@ rejections; the accepted set is all-pass by construction.
 
 ## Construction attempt budget
 
-Use the plan's `construction_attempt_budgets`. Each entry is one batch for a
+Use the plan's `construction_attempt_budgets` (`TG-10`). Each entry is one batch for a
 family and task reasoning step count; `03a` computes it from the remaining step
 quota. On resume, reconcile the `DeficitLedger` accepted counts
 from the committed `TaskDefinition` parts, then construct only the remaining
@@ -346,7 +346,7 @@ Construction is a local search over one graph. It never enumerates the task spac
 
 ### Pass structure
 
-One pass projects the candidate rows once: a stable row order, the entity
+One pass projects the candidate rows once (`TG-11`): a stable row order, the entity
 descriptor, the fact bitsets, and, for each answer meaning in the plan, the
 canonical answer and its `same_answer` group. The witness loop and the cover
 search read masks over the same rows: a fact applies as an intersection, the

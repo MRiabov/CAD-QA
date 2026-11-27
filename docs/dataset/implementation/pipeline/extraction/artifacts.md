@@ -79,7 +79,7 @@ row whose `program_id` does not match the artifact.
 - Large tables may be partitioned by `program_id`.
 - One program's rows are merged by `program_id`; parallel writers never append to
   a shared file.
-- Raw BRep geometry and kernel objects are not persisted.
+- Raw BRep geometry and kernel objects are not persisted (`EX-9`).
 - `runtime_states` and `runtime_entities` are sufficient for `02c` and for
   inspection. If a debugging export of a shape is needed, it is a separate,
   non-pipeline artifact.

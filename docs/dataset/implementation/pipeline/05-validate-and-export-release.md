@@ -225,11 +225,11 @@ The three ledgers are internal control documents and are not consumer artifacts.
 
 ## External benchmark program set
 
-This input and the overlap check are P1. P0 has no benchmark set, and the
-`skeleton` validation mode does not read one.
+This input and the overlap check are P1 (`DS-ADR-19`). P0 has no benchmark set,
+and the `skeleton` validation mode does not read one.
 
-The benchmark program set is an external input. It is not an artifact of `01`
-external dataset ETL and it is not a pipeline stage output. The release author
+The benchmark program set is an external input (`DS-ADR-16`). It is not an
+artifact of `01` external dataset ETL and it is not a pipeline stage output. The release author
 builds it from the benchmark's declared split with the pinned `01d`
 normalization, and at P1 with the `02a` and `02b` extraction, so its hashes are
 comparable to the release. The P1 columns are the reference-side evidence for

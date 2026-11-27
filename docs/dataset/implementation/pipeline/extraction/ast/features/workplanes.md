@@ -2,8 +2,9 @@
 
 **Parent:** [`../algorithm/pipeline.md`](../algorithm/pipeline.md).
 
-The CadQuery workplane in the AST extraction result record describes the program's intended frame. The measured
-frame is captured by [`../../cadquery/algorithm/runtime.md`](../../cadquery/algorithm/runtime.md).
+The CadQuery workplane in the AST extraction result record describes the program's intended frame (`EX-7`). The
+measured frame is captured by
+[`../../cadquery/algorithm/runtime.md`](../../cadquery/algorithm/runtime.md).
 
 | Field | Field type | Origin | Required | Meaning | Consumer |
 |---|---|---|---|---|---|

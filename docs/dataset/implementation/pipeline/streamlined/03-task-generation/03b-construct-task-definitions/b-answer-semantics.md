@@ -54,7 +54,7 @@ TRANSFORM:
 - `answer_parameter` is null unless the meaning declares a point (position, membership) or a category (topology change); material change declares no parameter
 - evidence is `evidence_kind (measured | derived), evidence_rule, evidence_refs, answer_equivalent_set, point_probe`; `answer_equivalent_set` holds one entry per remaining candidate as `{subject, answer}`, and every entry equals the answer value under `same_answer`
 - an entry's `subject` is a graph entity for an entity target and the measurement name for a scalar target; `04` renders the question from it and the dataset browser colours the entity in the review scene
-- a missing target or a missing graph measurement rejects the task; never guess or approximate
+- a missing target or a missing graph measurement rejects the task; never guess or approximate (`DS-REQ-13`)
 
 WRITE:
 
@@ -64,7 +64,7 @@ WRITE:
 
 TRANSFORM:
 
-- `same_answer`: identity is the same entity; count and rank exact integers; number, coordinate, and bounding box at canonical rounding, 4 significant figures by default; membership and validity label exact; material change the same added and removed volume at the stated precision; topology change the same face, edge, and vertex counts and the same changed set; structured object componentwise
+- `same_answer`: identity is the same entity; count and rank exact integers; number, coordinate, and bounding box at canonical rounding, 4 significant figures by default (`DS-REQ-14`); membership and validity label exact; material change the same added and removed volume at the stated precision; topology change the same face, edge, and vertex counts and the same changed set; structured object componentwise
 - the precision comes from the answer format and the release scoring rule: integer, count, and rank exact; number, coordinate, and bounding box canonical rounding; yes or no, membership, and validity label equality; structured object componentwise
 
 WRITE:

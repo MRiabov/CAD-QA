@@ -3,7 +3,8 @@
 **Parent:** [`02c — Build CAD graph`](../02c-build-cad-graph.md).
 
 **Purpose:** define the deterministic mapping from the extraction contract to
-the CAD graph. Table schemas are in [`graph-persistence.md`](graph-persistence.md);
+the CAD graph (`EX-19`). Table schemas are in
+[`graph-persistence.md`](graph-persistence.md);
 this document defines which rows and relations are created.
 
 ## Inputs
@@ -154,8 +155,8 @@ evaluation reads the set in every case.
 
 ### Pair rows
 
-The P0 pair kinds are the dense measurements `distance` and `angle`. The P1
-pair kinds are the sparse relations `coplanar_with` and `coaxial_with`.
+The P0 pair kinds are the dense measurements `distance` and `angle` (`EX-25`).
+The P1 pair kinds are the sparse relations `coplanar_with` and `coaxial_with`.
 `adjacent_to` is sparse by the same rule and is created from the topology
 records, so it needs no separate emission step and no reference class. Any other
 pair kind is not emitted.

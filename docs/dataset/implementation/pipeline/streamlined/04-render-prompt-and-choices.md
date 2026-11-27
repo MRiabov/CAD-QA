@@ -40,7 +40,7 @@ TRANSFORM:
 - render the question, the numbered clue list, and the choice list first; fill `dataset.prompt_shell` in this order: frame line, program text, question, clue list, choice list
 - render clues in canonical order in P0; P1 applies a seeded permutation that respects reference dependencies, and clue wording uses presentation positions
 - the frame line is the fixed first line of `dataset.prompt_shell`; it is not a per-task variant
-- multiple choice: render `choice_pool` in its recorded order with its recorded labels; never reorder, relabel, re-bind an entity, or recompute an answer
+- multiple choice: render `choice_pool` in its recorded order with its recorded labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an answer
 - the rendered choice block has one line per pool entry, in pool order, with pool labels; a mismatch stops the render before any row is written; never reorder, relabel, or drop an entry to make it fit
 - collapse a run of three or more newlines to two, so an empty choice list leaves one blank line at the end of the prompt
 - the prompt is answer-free and uses no variable name; a multiple-choice label is not answer data, because every label appears in the list
