@@ -14,9 +14,12 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-No entry is open. `MC-75` closed in the 2026-11-27 row-identity pass, the
-first `P0-W3` implementation pass. `MC-76` closed in the 2026-11-27 exit-code
-pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
+Five entries are open, all filed in the 2026-11-27 `02a`-conformance pass:
+`MC-77` (the recursive `AstExpression` representation), `MC-78` (`imports`
+versus `import_alias`), `MC-79` (the child-table common columns), `MC-80`
+(failure precedence), and `MC-81` (`transformed`'s operation kind). `MC-75`
+closed in the 2026-11-27 row-identity pass, the first `P0-W3` implementation
+pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
 pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the
 pair-answer oracle pass.
@@ -24,15 +27,122 @@ P1 and P2 are empty. `MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66`
 closed on 2026-11-25, and `MC-64` and `MC-67` closed on 2026-11-27. The
 previously closed entries below are unchanged.
 
+## Decisions needed from the owner
+
+1. **How is `AstExpression` stored in Parquet?** (`MC-77`) The AST schema
+   declares a recursive nested struct, which Parquet cannot represent, and the
+   docs forbid the JSON escape. The recommendation is one flattened
+   `ast_expressions` child table; confirm it or name the representation.
+
 ## P0
 
 ### Product (P0)
 
-None.
+None. The open question concerns an already-accepted field set, not a new
+capability.
 
 ### Technical (P0)
 
-None.
+Work order:
+
+1. `MC-77` — the expression representation; every other `02a` field projection
+   depends on it.
+2. `MC-78` — the `imports` sentence, one wording change.
+3. `MC-79` — the common-column claim, one wording change.
+4. `MC-80` — the failure precedence, one rule and one test reword.
+5. `MC-81` — `transformed`'s operation kind, one wording change.
+
+#### MC-77 — `AstExpression` is declared as a recursive nested Parquet struct
+
+[`ast-schema.md`](pipeline/extraction/ast-schema.md#nested-models) declares
+`AstExpression` as `STRUCT<..., value_expression: AstExpression | NULL,
+subscript: AstExpression | NULL, callee: AstExpression, args: LIST<AstExpression>,
+kwargs: MAP<STRING, AstExpression>, operand: AstExpression, lambda_body:
+AstExpression>`, and
+[`features/expressions.md`](pipeline/extraction/ast/features/expressions.md)
+states the same field set. [`artifacts.md`](pipeline/extraction/artifacts.md) says
+"expression trees are nested Parquet structs on the owning operation, alias, or
+CadQuery selector row. They are not JSON strings."
+
+A Parquet schema is a tree, so a struct cannot contain itself: the declared model
+has no finite physical form, and the one escape the docs allow (a JSON string)
+is forbidden by the same paragraph. `ast_operations`, `ast_aliases`,
+`ast_workplanes`, `ast_profiles`, `ast_selectors`, and the
+`ast_extraction_result_sha256` input all name `AstExpression` fields, so the
+`02a` depth work cannot write the artifact the contract describes.
+
+The recommendation is one typed child table, `ast_expressions`, keyed
+`(program_id, expression_id)`, with `owner_table`, `owner_id`, `slot`
+(`receiver`, `arg:<index>`, `kwarg:<name>`, `element:<index>`,
+`entry:<index>:key`, `entry:<index>:value`, `target`, `lambda_body`),
+`parent_expression_id`, the flat expression fields, and a deterministic
+`(owner_table, owner_id, slot, parent_expression_id)` order. The owning row keeps
+no inline tree; the table enters `ast_extraction_result_sha256`. A shared
+reference to a name binding then stays a `name` expression and is never expanded.
+
+Closing it needs the representation chosen, `ast-schema.md` and `artifacts.md`
+rewritten, the schema version bumped, and the `02a`/`02c` readers updated.
+
+#### MC-78 — the AST result has `imports`, the schema has `import_alias`
+
+[`02a-extract-cadquery-ast.md`](pipeline/02a-extract-cadquery-ast.md) lists
+`imports`, "the accepted CadQuery imports", as a field of
+`CadQueryAstExtractionResult`, and the test contract
+[`testing/02a-extract-cadquery-ast.md`](pipeline/testing/02a-extract-cadquery-ast.md)
+asserts "`imports` holds exactly one `import cadquery as cq`". Neither
+[`ast-schema.md`](pipeline/extraction/ast-schema.md#ast_program) nor any table in
+it carries an imports list; `ast_program` carries `import_alias`.
+
+The recommendation is to keep `import_alias` and reword both prose claims:
+module validation accepts at most one import and it is always
+`import cadquery as cq`, so a list has one possible value and adds a column that
+can only disagree with the validator.
+
+#### MC-79 — "every table carries" the program columns, but no child table does
+
+[`ast-schema.md`](pipeline/extraction/ast-schema.md#common-columns) and
+[`artifacts.md`](pipeline/extraction/artifacts.md#common-columns) say every AST
+extraction table carries `normalization_version`, `extractor_version`,
+`ast_schema_version`, and `canonicalization_version` in addition to
+`program_id` and `program_sha256`. The per-table column lists in the same
+document list only the two identity columns, and both the Python writer and the
+Go reader carry only those two.
+
+The recommendation is to say the program-level fields live once on `ast_program`
+and that the common columns of every other table are `program_id` and
+`program_sha256`, which is what every reader already assumes; a repeated schema
+version on a child row is a second copy of a fact that cannot drift usefully.
+
+#### MC-80 — two rejections in one program have no stated precedence
+
+[`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#pass-order) runs
+module validation before the assignment walk and classification, and module
+validation rejects a rebound target. So a program that both rebinds a target and
+calls an unknown method reports `duplicate_target`. The test contract
+[`testing/02a-extract-cadquery-ast.md`](pipeline/testing/02a-extract-cadquery-ast.md)
+instead asserts that it reports `unknown_method`, "following the documented order
+rather than the order of discovery". The two documents name different winners and
+neither carries a ranked reason list.
+
+The recommendation is one rule: **the first failing assignment in program order
+decides**, module-level checks (`syntax`, `import`, `module_shape`,
+`missing_result`) first. That keeps "a failure stops the program; no later pass
+runs" literal, and the test example is reworded so the rebound target is the
+later line. `test_02a_failure_precedence` waits on the rule.
+
+#### MC-81 — `transformed` is a CadQuery workplane operation or a transform operation
+
+[`allowlist.md`](pipeline/extraction/ast/algorithm/allowlist.md#constructors-and-workplanes)
+classifies `transformed` as operation kind `transform`;
+[`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#constructors-and-workplanes)
+classifies it as `workplane`, and its result kind is `workplane` in both. Both
+tables say the mapping is closed.
+
+The recommendation is `workplane`: the call changes the frame and returns a
+CadQuery workplane, `transform` is reserved for `translate`, `rotate`, and
+`mirror` on a solid state, and the `OperationKind` enum already carries both. The
+allowlist row is reworded; the `solid_kind` for `transformed` stays null because
+it produces no solid state.
 
 ## P1
 

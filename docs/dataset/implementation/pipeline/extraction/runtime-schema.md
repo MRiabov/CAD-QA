@@ -134,8 +134,9 @@ Every AST call operation has exactly one row.
 | `margin` | `DOUBLE` | not null | Clear-case margin the probe was tested against, `100 × geometric_tolerance × d`. |
 | `source_span` | `SourceSpan` | null | Producing assignment span, when known. |
 
-A state has at most two rows. A state with no surviving row supports no
-membership task; that is a deficit, not a missing row.
+A bindable state has at most two rows; an unbindable state has none (`EX-26`).
+A bindable state with no surviving row supports no membership task; that is a
+deficit, not a missing row.
 
 ## `runtime_pair_distances`
 

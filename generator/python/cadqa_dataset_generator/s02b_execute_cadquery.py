@@ -596,7 +596,7 @@ def execute(
             )
             state_var[variable] = state_id
             last_state_id = state_id
-        elif operation["operation_kind"] == "cadquery_workplane":
+        elif operation["operation_kind"] == "workplane":
             for cadquery_workplane in workplanes:
                 if cadquery_workplane["operation_id"] == operation["operation_id"]:
                     rows["runtime_workplanes.parquet"].append(
@@ -687,7 +687,7 @@ def _classify(value: Any) -> str:
             return "wire"
         if name == "Edge":
             return "edge"
-        return "cadquery_workplane"
+        return "workplane"
     if _is_solid_like(value):
         return "shape"
     if isinstance(value, list):

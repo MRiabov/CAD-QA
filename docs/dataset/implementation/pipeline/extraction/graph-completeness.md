@@ -73,7 +73,7 @@ does not claim capture completeness.
 | `operation` | AST call operation | one per call assignment |
 | `feature` | AST solid state producing operation | one per operation with `is_state_producing` |
 | `solid_state` | runtime `shape_snapshots` | one per Shape snapshot |
-| `point_probe` | runtime point probe | one per row, per state |
+| `point_probe` | runtime point probe | one per row, per bindable state |
 | `face`, `edge`, `vertex` | runtime entity table | one per row, per state |
 | `edge_endpoint` | runtime edge | one start and one end per edge |
 | `cadquery_profile` | AST profile record | one per record |
@@ -106,7 +106,7 @@ data or oracle that supplies the endpoints.
 | `has_edge` | face | edge | one per `face_has_edge` topology record | `graph-construction.md` §Topology | runtime topology record |
 | `has_vertex` | edge | vertex | one per `edge_has_vertex` topology record | `graph-construction.md` §Topology | runtime topology record |
 | `adjacent_to` | face | face | one per `face_adjacent_to_face` topology record | `graph-construction.md` §Topology | runtime topology record |
-| `has_point_probe` | solid_state | point_probe | one per runtime point probe | `graph-construction.md` §Point probes | runtime point probe |
+| `has_point_probe` | solid_state | point_probe | one per runtime point probe of a bindable state | `graph-construction.md` §Point probes | runtime point probe |
 | `coplanar_with` (P1) | face | face | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
 | `coaxial_with` (P1) | edge, cadquery_path_segment | same category | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
 | `endpoint_of` | edge_endpoint | edge | one per endpoint | `graph-construction.md` §Topology | runtime edge endpoint |

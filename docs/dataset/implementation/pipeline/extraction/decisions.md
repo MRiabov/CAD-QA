@@ -378,6 +378,37 @@ change bumps `runtime_schema_version`.
   the two entities touch and is `0.0`; a call that does not complete is a
   `cadquery_exception` failure, never a sentinel or a guess.
 
+## EX-26 — Point probes are captured for bindable states only
+
+- **Status:** accepted (2026-11-27).
+- **Context:** [`graph-content.md` §2.2](../../../requirements/graph-content.md#22-point-probes)
+  says one or two probes per solid state, and `DS-REQ-10` scopes pair rows to
+  the states the release implementation scope can bind. The two rules
+  disagreed on probes: `02b` would have probed every state, while a task binds
+  exactly one state in P0 and two in P1/P2 (`DS-REQ-08`), so a probe of an
+  unbindable state is read by no task. `DS-REQ-10` keeps per-entity
+  measurements, containment relations, and effect measurements total over every
+  state because topology-change answers read them; a probe is none of those. It
+  exists to carry the point literal and classifier for a membership answer about
+  one bound state.
+- **Decision:** `02b` samples point probes only for the solid states the
+  implementation scope can bind: the final state in P0, the final state and the
+  one named intermediate state in P1, both states of a declared pair in P2. A
+  bindable state has at most two probe rows; an unbindable state has none.
+- **Consequences:** the rule is one sentence — a row that only a bound state can
+  read is emitted only for bindable states, and the rows a topology-change
+  answer reads stay total. `02c` copies the probes it receives, so
+  `point_probe`, `has_point_probe`, `probe_point`, and
+  `distance_to_face_surface` rows follow the same scope, and the completeness
+  report expects them per bindable state. Every bindable state still gets its
+  Shape snapshot and entity table, so per-entity measurements are unaffected. A
+  bindable state with no surviving probe supports no membership task and stays a
+  capability deficit; an unbindable state with no probe is not a deficit. A
+  scope change adds the newly bindable state's probes; `implementation_scope`
+  already enters the graph identity, so no schema change is needed. The saving
+  is small next to the pair rows, but it keeps the two state-scoped row families
+  under one rule.
+
 ## Superseded decisions
 
 None.

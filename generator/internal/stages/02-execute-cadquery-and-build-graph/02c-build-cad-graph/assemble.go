@@ -380,8 +380,20 @@ func (b *builder) stateNodes() error {
 }
 
 func (b *builder) entityNodes() error {
+	stateByID := make(map[string]iocontracts.RuntimeStateRow, len(b.records.States))
+	for _, state := range b.records.States {
+		stateByID[state.StateID] = state
+	}
 	for _, entity := range b.records.Entities {
-		entityType, attributes, err := entityNode(entity)
+		state, ok := stateByID[entity.StateID]
+		if !ok {
+			return fmt.Errorf(
+				"entity %q has no runtime state %q",
+				entity.EntityKey,
+				entity.StateID,
+			)
+		}
+		entityType, attributes, err := entityNode(entity, state)
 		if err != nil {
 			return err
 		}
@@ -412,10 +424,10 @@ func (b *builder) entityNodes() error {
 	return nil
 }
 
-func entityNode(entity iocontracts.RuntimeEntityRow) (iocontracts.CADGraphEntityType, iocontracts.CADGraphEntityAttributes, error) {
+func entityNode(entity iocontracts.RuntimeEntityRow, state iocontracts.RuntimeStateRow) (iocontracts.CADGraphEntityType, iocontracts.CADGraphEntityAttributes, error) {
 	switch entity.EntityCategory {
 	case "face":
-		position := facePositions(entity)
+		position := facePositions(entity, state)
 		return iocontracts.CADGraphEntityFace, iocontracts.CADGraphEntityAttributes{Face: &iocontracts.FaceAttributes{
 			FingerprintSHA256: entity.FingerprintSHA256,
 			FaceSurfaceKind:   iocontracts.FaceSurfaceKind(derefString(entity.FaceSurfaceKind)),
@@ -437,35 +449,50 @@ func entityNode(entity iocontracts.RuntimeEntityRow) (iocontracts.CADGraphEntity
 	}
 }
 
-func facePositions(entity iocontracts.RuntimeEntityRow) []iocontracts.FramePosition {
+// facePositions returns every axis-aligned bounding-box extreme plane of the
+// solid state that the face lies in. A face lies in a plane only when every one
+// of its points shares that coordinate, so its own bounding box must have zero
+// extent on the axis and sit on the state's extreme. A side face that merely
+// reaches the top does not lie in the top plane and gets no max_z.
+func facePositions(entity iocontracts.RuntimeEntityRow, state iocontracts.RuntimeStateRow) []iocontracts.FramePosition {
 	if entity.Fingerprint.BBox == nil {
 		return nil
 	}
 	box := *entity.Fingerprint.BBox
 	positions := make([]iocontracts.FramePosition, 0, 6)
-	if entity.Fingerprint.Centroid == nil {
-		return positions
-	}
-	centroid := *entity.Fingerprint.Centroid
-	if roughlyEqual(centroid.X, box.Min.X) {
+	atMinimum, atMaximum := facePositionAt(box.Min.X, box.Max.X, state.BBoxMin.X, state.BBoxMax.X)
+	if atMinimum {
 		positions = append(positions, iocontracts.PositionMinX)
 	}
-	if roughlyEqual(centroid.X, box.Max.X) {
+	if atMaximum {
 		positions = append(positions, iocontracts.PositionMaxX)
 	}
-	if roughlyEqual(centroid.Y, box.Min.Y) {
+	atMinimum, atMaximum = facePositionAt(box.Min.Y, box.Max.Y, state.BBoxMin.Y, state.BBoxMax.Y)
+	if atMinimum {
 		positions = append(positions, iocontracts.PositionMinY)
 	}
-	if roughlyEqual(centroid.Y, box.Max.Y) {
+	if atMaximum {
 		positions = append(positions, iocontracts.PositionMaxY)
 	}
-	if roughlyEqual(centroid.Z, box.Min.Z) {
+	atMinimum, atMaximum = facePositionAt(box.Min.Z, box.Max.Z, state.BBoxMin.Z, state.BBoxMax.Z)
+	if atMinimum {
 		positions = append(positions, iocontracts.PositionMinZ)
 	}
-	if roughlyEqual(centroid.Z, box.Max.Z) {
+	if atMaximum {
 		positions = append(positions, iocontracts.PositionMaxZ)
 	}
 	return positions
+}
+
+// facePositionAt reports whether a face with the given extent on one axis lies
+// in the state's minimum or maximum plane on that axis. Zero extent means every
+// point of the face shares the coordinate; a face spanning the axis lies in
+// neither plane.
+func facePositionAt(faceMinimum, faceMaximum, stateMinimum, stateMaximum float64) (bool, bool) {
+	if !roughlyEqual(faceMinimum, faceMaximum) {
+		return false, false
+	}
+	return roughlyEqual(faceMinimum, stateMinimum), roughlyEqual(faceMinimum, stateMaximum)
 }
 
 func roughlyEqual(left, right float64) bool {

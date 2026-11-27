@@ -1,0 +1,337 @@
+"""02a extract CadQuery AST tests.
+
+The contract is
+``docs/dataset/implementation/pipeline/testing/02a-extract-cadquery-ast.md``.
+The happy path reads the persisted artifact back through the Parquet tables
+`02c` reads. The expression-tree and failure-precedence cases are not here: the
+former waits on `MC-77` and the latter on `MC-80`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+from cadqa_dataset_generator.contracts import S02aExtractCadqueryAstRequest
+from cadqa_dataset_generator.s02a_extract_cadquery_ast import (
+    AstRejection,
+    Extractor,
+    run,
+)
+from cadqa_dataset_generator.schemas import AST_TABLES, NORMALIZED_PROGRAM
+
+GOLDEN = (
+    Path(__file__).parents[3]
+    / "docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json"
+)
+IDENTITY = "a" * 64
+
+
+def golden_program() -> dict[str, str]:
+    return json.loads(GOLDEN.read_text())["program"]
+
+
+def normalized_row(text: str, *, index: int = 0) -> dict[str, object]:
+    """Return one `01d` row for a program text, with a stable identity."""
+
+    canonical = text if text.endswith("\n") else text + "\n"
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    return {
+        "program_id": f"cadqaprog:{digest}",
+        "program_sha256": digest,
+        "raw_program_sha256": digest,
+        "normalization_version": "01d-v1",
+        "canonical_text": canonical,
+        "cadevolve_program_family_id": f"family:{index}",
+    }
+
+
+def run_pipeline_stage(tmp_path: Path, texts: list[str]) -> dict[str, list[dict]]:
+    """Run the real `02a` pipeline stage and read every persisted table back."""
+
+    normalized = tmp_path / "normalized.parquet"
+    pq.write_table(
+        pa.Table.from_pylist(
+            [normalized_row(text, index=index) for index, text in enumerate(texts)],
+            schema=NORMALIZED_PROGRAM,
+        ),
+        normalized,
+    )
+    result = run(
+        S02aExtractCadqueryAstRequest(
+            artifact_identity_sha256=IDENTITY,
+            generator_version="test",
+            normalized_part_paths=[str(normalized)],
+            output_directory=str(tmp_path / "out"),
+            shard_index=0,
+        )
+    )
+    assert result.success_count + result.failure_count == len(texts)
+    tables: dict[str, list[dict]] = {}
+    for name in AST_TABLES:
+        path = Path(result.ast_part_directory) / name
+        tables[name] = pq.read_table(path).to_pylist() if path.exists() else []
+    return tables
+
+
+def extract(text: str) -> Extractor:
+    """Extract one program and return the extractor with its bindings."""
+
+    extractor = Extractor("cadqaprog:test", "0" * 64, "01d-v1")
+    extractor.extract(text)
+    return extractor
+
+
+def program(*lines: str) -> str:
+    return "import cadquery as cq\n\n" + "\n".join(lines) + "\n"
+
+
+def test_02a_extract_happy_path_adversarial(tmp_path: Path) -> None:
+    golden = golden_program()
+    tables = run_pipeline_stage(tmp_path, [golden["text"]])
+    program_row = tables["ast_program.parquet"][0]
+    operations = tables["ast_operations.parquet"]
+
+    assert program_row["program_id"] == golden["program_id"]
+    assert program_row["program_sha256"] == golden["program_sha256"]
+    assert program_row["normalization_version"] == "01d-v1"
+    assert program_row["import_alias"] == "cq"
+    assert program_row["ast_status"] == "success"
+    assert program_row["ast_extraction_result_sha256"]
+
+    assert [row["order"] for row in operations] == [0, 1, 2, 3, 4, 5]
+    assert [row["operation_id"] for row in operations] == [
+        f"op:{order:06d}" for order in range(6)
+    ]
+    assert [row["source_line"] for row in operations] == [3, 4, 5, 6, 7, 8]
+    assert [row["result_var"] for row in operations] == [
+        "wp",
+        "box",
+        "top",
+        "plane",
+        "hole",
+        "result",
+    ]
+    assert operations[0]["receiver_var"] is None
+    assert [row["receiver_var"] for row in operations[1:]] == [
+        "wp",
+        "box",
+        "top",
+        "plane",
+        "hole",
+    ]
+    assert [row["operation_kind"] for row in operations] == [
+        "workplane",
+        "solid",
+        "cadquery_selector",
+        "workplane",
+        "sketch",
+        "modifier",
+    ]
+    assert [row["is_state_producing"] for row in operations] == [
+        False,
+        True,
+        False,
+        False,
+        False,
+        True,
+    ]
+    assert (operations[1]["feature_kind"], operations[1]["solid_kind"]) == (
+        "add_material",
+        "primitive",
+    )
+    assert (operations[5]["feature_kind"], operations[5]["solid_kind"]) == (
+        "remove_material",
+        "modifier",
+    )
+    assert operations[1]["input_vars"] == ["wp"]
+    assert operations[5]["input_vars"] == ["hole"]
+
+    cadquery_selector = tables["ast_selectors.parquet"][0]
+    assert cadquery_selector["selected_entity_category"] == "face"
+    assert cadquery_selector["selector_kind"] == "string"
+    assert cadquery_selector["selector_expression"] == ">Z"
+    assert cadquery_selector["receiver_var"] == "box"
+
+    cadquery_workplane = tables["ast_workplanes.parquet"][0]
+    assert cadquery_workplane["named_plane"] == "xy"
+    assert cadquery_workplane["frame_status"] == "explicit"
+
+    measured = {"volume", "area", "length", "state_id", "entity_id"}
+    for row in operations:
+        assert measured.isdisjoint(row)
+
+
+def test_02a_expression_tree_is_not_evaluated() -> None:
+    # The case is named in the test contract; it cannot run until the
+    # AstExpression representation is settled (`MC-77`).
+    pytest.skip("MC-77: AstExpression has no Parquet representation")
+
+
+def test_02a_cadquery_selector_forms() -> None:
+    cases = [
+        ('y = x.faces(">Z")', "string"),
+        ("y = x.faces()", "implicit"),
+        ("y = x.faces(cq.NearestToPointSelector((0, 0, 1)))", "call"),
+    ]
+    for call, cadquery_selector_kind in cases:
+        extractor = extract(
+            program(
+                'wp = cq.Workplane("XY")', "x = wp.box(1, 2, 3)", call, "result = y"
+            )
+        )
+        assert len(extractor.ast.selectors) == 1
+        cadquery_selector = extractor.ast.selectors[0]
+        assert cadquery_selector["selector_kind"] == cadquery_selector_kind
+        assert cadquery_selector["selected_entity_category"] == "face"
+
+
+def test_02a_alias_is_not_an_operation() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "box = wp.box(1, 2, 3)",
+            'top = box.faces(">Z")',
+            "alias = top",
+            "result = alias",
+        )
+    )
+    assert [row["operation_id"] for row in extractor.ast.operations] == [
+        "op:000000",
+        "op:000001",
+        "op:000002",
+    ]
+    aliases = extractor.ast.aliases
+    assert [(row["alias_id"], row["order"], row["target_var"]) for row in aliases] == [
+        ("alias:000003", 3, "top"),
+        ("alias:000004", 4, "alias"),
+    ]
+    assert extractor.bindings["result"].selected_category == "face"
+    # Aliases copy the current CadQuery workplane; only the constructor and the
+    # CadQuery workplane method own a row ID, and the CadQuery selector copy is a
+    # category, not an ID.
+    assert extractor.bindings["result"].cadquery_workplane_id == "op:000000:0"
+
+
+def test_02a_cadquery_workplane_frames() -> None:
+    derived = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "up = wp.workplane(offset=2)",
+            "result = up",
+        )
+    )
+    rows = derived.ast.workplanes
+    assert len(rows) == 2
+    assert rows[1]["frame_status"] == "derived"
+    assert rows[1]["named_plane"] == "xy"
+    assert rows[1]["derived_from_workplane_id"] == "op:000000:0"
+    assert rows[1]["origin"] == {"x": 0.0, "y": 0.0, "z": 2.0}
+
+    face = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "box = wp.box(10, 20, 5)",
+            'top = box.faces(">Z")',
+            "plane = top.workplane()",
+            "result = plane",
+        )
+    )
+    face_rows = face.ast.workplanes
+    assert face_rows[1]["workplane_kind"] == "face"
+    assert face_rows[1]["frame_status"] == "unknown"
+    assert face_rows[1]["source_selector_id"] == "sel:op:000002:0"
+
+
+def test_02a_chained_call() -> None:
+    with pytest.raises(AstRejection) as rejected:
+        extract(program('result = cq.Workplane("XY").box(1, 2, 3)'))
+    assert rejected.value.reason == "chained_call"
+
+
+def test_02a_rejection_is_whole_program(tmp_path: Path) -> None:
+    text = program(
+        'wp = cq.Workplane("XY")',
+        "for _ in range(3):",
+        "    pass",
+        "result = wp",
+    )
+    with pytest.raises(AstRejection) as rejected:
+        extract(text)
+    assert rejected.value.reason == "module_shape"
+
+    tables = run_pipeline_stage(tmp_path, [text])
+    assert len(tables["ast_program.parquet"]) == 1
+    assert len(tables["ast_failures.parquet"]) == 1
+    for name in (
+        "ast_operations.parquet",
+        "ast_aliases.parquet",
+        "ast_workplanes.parquet",
+        "ast_profiles.parquet",
+        "ast_paths.parquet",
+        "ast_selectors.parquet",
+    ):
+        assert tables[name] == []
+
+
+def test_02a_no_execution(tmp_path: Path) -> None:
+    canary = tmp_path / "canary.txt"
+    canary.write_text("untouched")
+    with pytest.raises(AstRejection) as rejected:
+        extract(program('wp = cq.Workplane("XY")', 'result = open("canary.txt")'))
+    assert rejected.value.reason == "unsupported_call"
+    assert canary.read_text() == "untouched"
+
+
+def test_02a_failure_record(tmp_path: Path) -> None:
+    text = program('wp = cq.Workplane("XY")', "result = wp.magic()")
+    first = tables_failure(tmp_path / "first", text)
+    second = tables_failure(tmp_path / "second", text)
+    assert first["reason_code"] == "unknown_method"
+    assert first["disposition"] == "corpus_defect"
+    assert first["failure_id"] == second["failure_id"]
+    assert first["occurrence_count"] >= 1
+
+
+def test_02a_unknown_method_is_not_a_partial_extraction(tmp_path: Path) -> None:
+    text = program(
+        'wp = cq.Workplane("XY")',
+        "box = wp.box(1, 2, 3)",
+        "bad = box.magic()",
+        "result = bad",
+    )
+    tables = run_pipeline_stage(tmp_path, [text])
+    assert tables["ast_operations.parquet"] == []
+    assert tables["ast_failures.parquet"][0]["failure_kind"] == "unknown_method"
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        ("wp.box(1, 2)", "assignment_shape"),
+        ("wp.box(1, 2, 3, True, True, True, 1)", "assignment_shape"),
+        ("wp.box(1, 2, 3, frobnicate=1)", "assignment_shape"),
+        ("wp.cutBlind()", "assignment_shape"),
+        ('wp.faces(">Z", "tag", 1)', "assignment_shape"),
+        ("wp.Edges()", "unsupported_call"),
+        ("wp.slot(1, 2)", "unknown_method"),
+        ("wp.wires()", "unsupported_call"),
+        ("wp.filter(lambda e: e.Length() < 5)", "unsupported_call"),
+        ("wp.transformed(rotate=(0, 0, 45))", "unsupported_call"),
+    ],
+)
+def test_02a_signature_conformance(call: str, reason: str) -> None:
+    with pytest.raises(AstRejection) as rejected:
+        extract(program('wp = cq.Workplane("XY")', f"x = {call}", "result = x"))
+    assert rejected.value.reason == reason
+
+
+def tables_failure(directory: Path, text: str) -> dict:
+    directory.mkdir(parents=True)
+    run_pipeline_stage(directory, [text])
+    failure_part = directory / "out" / "failures" / f"shard-00-{IDENTITY}.parquet"
+    return pq.read_table(failure_part).to_pylist()[0]

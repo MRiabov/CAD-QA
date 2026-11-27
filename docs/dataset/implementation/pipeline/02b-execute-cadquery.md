@@ -11,9 +11,9 @@ results, or a failure tombstone when execution fails.
 
 - Input: normalized program text, `CadQueryAstExtractionResult`, and the
   implementation scope, which names the solid states a task can bind. The scope
-  is input because the dense pair set is captured per bindable state, and
-  measuring a state no task can bind would spend the execution budget for rows
-  `02c` would drop (`graph-content.md` §4.1).
+  is input because the dense pair set and the point probes are captured per
+  bindable state, and measuring a state no task can bind would spend the
+  execution budget for rows `02c` would drop (`graph-content.md` §4.1, `EX-26`).
 - Output: `CadQueryRuntimeExtractionResult`, either success or a failure tombstone.
 
 ## Execution boundary
@@ -56,8 +56,9 @@ results, or a failure tombstone when execution fails.
 - `workplane_frames`: one per workplane-producing operation;
 - `selector_results`: one per evaluated CadQuery selector;
 - `effect_deltas`: before/after state pairs and measured deltas;
-- `point_probes`: one or two classified points per solid state, written as
-  `runtime_point_probes`;
+- `point_probes`: one or two classified points per **bindable** solid state,
+  written as `runtime_point_probes`. An unbindable state is not probed
+  (`EX-26`); its Shape snapshot and entity table are still captured;
 - `pair_distances`: one row per emitted `distance` pair in each bindable state,
   written as `runtime_pair_distances`;
 - `final_state_id`;

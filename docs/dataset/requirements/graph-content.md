@@ -87,7 +87,8 @@ A point probe is a point with a classification, produced where the shape is
 available (`DS-REQ-33`). It exists because a membership answer needs a point that
 the task generator cannot classify without a kernel.
 
-- One or two probes per solid state.
+- One or two probes per bindable solid state (`DS-REQ-10`, `EX-26`). An
+  unbindable state has no probe, because no task can bind it and read one.
 - The first probe is the state centroid, which is already measured.
 - The second probe is a seeded point next to the state surface, on either side
   of it. It is not confined to the bounding box.

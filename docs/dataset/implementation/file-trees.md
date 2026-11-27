@@ -218,12 +218,16 @@ generator/
     cadqa_dataset_generator/
       __init__.py
       contracts.py                         JSON worker protocol contracts
-      models.py                            Pydantic artifact row models
+      schemas.py                           explicit Parquet schemas
       canonicalization.py                  numbers, JSON, hashes, and ordering
-      worker.py                            worker entry point, one stage per process
+      worker.py                            worker entry point, one pipeline stage per process
       parquet_writer.py                    async immutable Parquet part writer
       s01d_normalize_programs.py           01d normalize programs
-      s02a_extract_cadquery_ast.py         02a extract CadQuery AST
+      s02a_extract_cadquery_ast/           02a extract CadQuery AST
+        __init__.py                        entry point re-export
+        extract.py                         parser, classifier, and AST derivation
+        signatures.py                      closed allowlist and call signatures
+        shard.py                           shard reader, part writer, failure part
       s02b_execute_cadquery.py             02b execute CadQuery
 ```
 
@@ -271,18 +275,22 @@ only; it does not write a release artifact or load `prompts.yaml`.
 generator/python/cadqa_dataset_generator/
   __init__.py
   contracts.py                             JSON worker protocol contracts
-  models.py                                Pydantic artifact row models shared by the worker stages
+  schemas.py                               explicit Parquet schemas shared by the worker stages
   canonicalization.py                      numbers, JSON, hashes, and ordering shared by the worker stages
-  worker.py                                worker entry point, one stage per process
+  worker.py                                worker entry point, one pipeline stage per process
   parquet_writer.py                        async immutable Parquet part writer
   s01d_normalize_programs.py               01d normalize programs
-  s02a_extract_cadquery_ast.py             02a extract CadQuery AST
+  s02a_extract_cadquery_ast/               02a extract CadQuery AST
+    __init__.py                            entry point re-export
+    extract.py                             parser, classifier, and AST derivation
+    signatures.py                          closed allowlist and call signatures
+    shard.py                               shard reader, part writer, failure part
   s02b_execute_cadquery.py                 02b execute CadQuery
 ```
 
 `contracts.py` holds only the JSON request and result documents from
 [`python-and-golang.md`](python-and-golang.md#worker-contract-schema).
-`models.py` holds the Parquet row models; `canonicalization.py` holds the rules
+`schemas.py` holds the explicit Parquet schemas; `canonicalization.py` holds the rules
 in
 [`pipeline/extraction/canonicalization.md`](pipeline/extraction/canonicalization.md).
 Both are shared modules, not pipeline stages, so they are not named `sNNx`.
@@ -291,12 +299,11 @@ Each pipeline stage is one module. When one needs a second file, it becomes a
 folder with the same name and an `__init__.py` that re-exports its entry point:
 
 ```text
-  s02b_execute_cadquery/
+  s02a_extract_cadquery_ast/
     __init__.py
-    child_process.py
-    shape_snapshots.py
-    cad_topology_entities.py
-    point_probes.py
+    extract.py
+    signatures.py
+    shard.py
 ```
 
 The split above is illustrative, not required. The rule is the trigger, not the

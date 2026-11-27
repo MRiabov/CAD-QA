@@ -85,7 +85,7 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 |---|---|---|---|---|
 | `P0-W1` | — | Contract close-out: the decisions that must exist before code | The owner docs named in [P0-W1](#p0-w1--contract-close-out) carry the new rules; no code | Closed |
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3b` |
-| `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Next |
+| `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | In progress |
 | `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and disposition; residual sample meets the release bound | Open |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Construction plumbing, clue search, and the first golden records (`03b-M2`) | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
@@ -100,7 +100,9 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 State is as of 2026-11-27. `P0-W1` and `P0-W2` are closed; the two
 extraction-graph oracles W2 named are still `proposed` and move to `P0-W3b`.
 `P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
-`P0-W3a` is next.
+`P0-W3a` started with the 02a allowlist and call contract and the
+point-probe rule (`EX-26`); the fixture set, the 02b process model, and the
+02c pair emission remain.
 
 The five `03b` construction milestones in
 [`plans/nov-19/03b-task-construction-design.md`](../nov-19/03b-task-construction-design.md#milestones)
@@ -196,7 +198,6 @@ Deferred, and deliberately not closed in `P0-W1`:
 | `DA-9` license and attribution | `P1-W4` | Publication blocker, not a first-release blocker |
 | `MC-49` external benchmark program set (the artifact, not its contract) | `P1-W2` | R-16 is P1; `05` runs the overlap check only at P1 (`DS-ADR-19`) |
 | Construction cost constants | `P0-W4b` | `TG-10` sets the budget and cover-search rules; the provisional numbers need one measured pass over the pool |
-| `02b` point-probe state scope | `P0-W3a` | `ef3ac58` records that P0 binds one solid state but `02b` still probes every state; resolve it with the `DS-REQ-10` rule |
 | Release answer column review | `P0-W6b` | `ef3ac58` makes the answer columns typed consumer-facing Parquet; confirm them before the first published release |
 
 The rule this table encodes: **if a decision does not unblock the next work
@@ -289,7 +290,6 @@ table is part of the contract and is not replaced later.
 | `03b-M1`: final solid state, volume answer, number format, one step | `P0-W4a`/`P0-W4b` `03b-M2`/`M3` | the constructor grows a path that the `box-volume` oracle later disagrees with |
 | `05` exports under the `skeleton` validation mode: table validation, reconciliation, and `graph_completeness` only | `P0-W6b` `full` validation mode with the P0 checks, support table, and review gate | the skeleton export is mistaken for a consumer release |
 | The chain's `GraphCompletenessReport` covers a fixture-pool program; box-with-hole's is the `02c` test | `P0-W3b` whole pool | the report shape is the acceptance gate, and it is untested on hard geometry |
-| `02b` binds one solid state; the point-probe scope is unresolved | `P0-W3a` `DS-REQ-10` rule | changing it later invalidates every graph and every `03b` unit |
 | No family-to-split registry | `P0-W6b` writer, `P1-W3` reader | the first release becomes the migration |
 | No sampled review queue, only `dataset_browser` and the dataset release task review ledger; the `skeleton` validation mode does not read it | `P0-W6c` three-ledger gate and `P0-W6b` `full` validation mode | the ledger schemas change after rows exist |
 | No graph persistence tuning; one part per `02b` unit | contract, not a shortcut (`DS-ADR-07`/`DS-ADR-09`) | none; this one is not replaced |
@@ -337,8 +337,9 @@ Started first of the two concurrent tracks. `MC-75`'s row-level resume landed in
   inside the `DS-ADR-15` budget.
 - Shard parts for `01d`, `02a`, and `02c`; `02b` stays one unit per part
   (`DS-ADR-08`).
-- Resolve the `02b` point-probe scope: P0 binds one solid state per task, so
-  decide whether probes follow the same rule before the graph is measured.
+- The `02b` point-probe scope is settled by `EX-26`: probes follow the
+  bindable-state rule of `DS-REQ-10`, so P0 probes the final state only and a
+  P1/P2 scope adds the newly bindable state's probes.
 
 **Pass condition.** The extraction validation and graph persistence tests pass
 on a 100-program slice; every program either has a graph or one failure row and

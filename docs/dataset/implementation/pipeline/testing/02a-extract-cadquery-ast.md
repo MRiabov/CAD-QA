@@ -2,6 +2,14 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
+**Status:** partially verified, 2026-11-27. The happy path, CadQuery selector
+forms, alias, signature conformance, and the failure-mode cases run in
+`generator/python/tests/test_s02a_extract_cadquery_ast.py`.
+`test_02a_expression_tree_is_not_evaluated` is blocked on `MC-77`, and
+`test_02a_failure_precedence` on `MC-80`; both stay in this contract until the
+representation and the precedence rule are settled. The happy path reads
+`import_alias`, not an `imports` list: the list is the contradiction `MC-78`.
+
 **Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
 with the accept and reject boundary in
 [`../extraction/validation.md`](../extraction/validation.md) and the
@@ -63,8 +71,7 @@ carries the copied category and frame status.
 
 **TDD pin:** pins the six-operation golden extraction, the state-producing pair,
 the CadQuery selector and workplane records, the expression tree, and the alias
-rule
-before `02a` exists.
+rule before the 02a depth pass.
 
 ## Failure-mode tests
 
@@ -88,6 +95,15 @@ before `02a` exists.
   a re-run.
 - `test_02a_unknown_method_is_not_a_partial_extraction` — one allowlisted call
   before one unknown call yields no operations, not the first one.
+- `test_02a_signature_conformance` — the closed
+  [method-signature table](../extraction/ast/algorithm/method-signatures.md)
+  rejects a missing required argument, an unknown keyword argument, and a
+  positional count outside the table as `assignment_shape`; a method outside the
+  allowlist is `unknown_method`; a CadQuery selector method excluded by scope
+  (`wires`) is `unsupported_call`; and a method called on the wrong binding kind
+  is `unsupported_call`. Argument values are not evaluated here: an in-table
+  positional argument whose value has the wrong category still extracts, and the
+  category mismatch is a `02b` runtime failure.
 
 ## What this does not prove
 

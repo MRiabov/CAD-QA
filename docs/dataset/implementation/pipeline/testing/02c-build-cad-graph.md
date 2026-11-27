@@ -22,8 +22,10 @@ real `02b` result and asserts the persisted tables read back through the reader
 - one entity row per face, edge, and vertex, with the category and the
   attributes and measurements `graph-content.md` sections 2 and 4 declare;
 - every face carries its `face_surface_kind`, its `position` set (every
-  bounding-box extreme plane it lies in), and its `outward_normal`, which is null
-  exactly when the face is not planar;
+  bounding-box extreme plane of the **solid state** it lies in), and its
+  `outward_normal`, which is null exactly when the face is not planar. The top
+  face carries `max_z` and not `min_z`; the bottom face carries `min_z` and not
+  `max_z`; a side face that reaches the top but spans z carries neither;
 - `has_face`, `has_edge`, and `has_vertex` derived from the topology records, and
   `adjacent_to` derived from shared topology;
 - per-entity measurements total over their scope: every face has an area, every
