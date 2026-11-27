@@ -14,10 +14,11 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-No entries are open. `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27
+Two entries are open, both filed by the `P0-W3a` fixture pass: `MC-82` (which
+pipeline stage owns the clear-case margin) and `MC-83` (what the answer-freedom
+check covers). `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27
 AST-document pass, `MC-80` closed in the 2026-11-27 failure-order pass, and
-`MC-81` (`transformed`'s operation kind) closed in the 2026-11-27
-`02a`-conformance pass.
+`MC-81` closed in the 2026-11-27 `02a`-conformance pass.
 `MC-75` closed in the 2026-11-27 row-identity pass, the first `P0-W3`
 implementation pass. `MC-76` closed in the 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
@@ -39,8 +40,88 @@ None.
 
 ### Technical (P0)
 
-None. `MC-80` closed in the 2026-11-27 failure-order pass and `MC-81` closed in
-the 2026-11-27 `02a`-conformance pass.
+Work order:
+
+1. `MC-82` — the clear-case margin's owning stage; one rule, and it decides
+   whether the tangent-cut rejection fixture exists at all.
+2. `MC-83` — the answer-freedom check's scope; one rule in the `05` contract.
+
+#### MC-82 — the clear-case margin has no owning stage and the tangent-cut rejection fixture has no expected failure
+
+[`graph-content.md`](../requirements/graph-content.md#42-tolerance) states the
+margin: "A predicate used by a task must be decided by at least
+`100 × geometric_tolerance`, default `1e-4` relative. Below that the task is
+rejected." It names "a cut tangent to a face" as the degenerate program the rule
+exists to catch.
+[`pipeline/testing/fixtures/README.md`](pipeline/testing/fixtures/README.md#rejection-fixtures)
+places that program in the rejection set and says the assertion is in
+[`02c`](pipeline/02c-build-cad-graph.md). `02c` has no margin rule: its pair
+emission is per reference class with the tolerance recorded, and the only
+implemented margin filter is `02b`'s point-probe filter
+([`02b-execute-cadquery.md`](pipeline/02b-execute-cadquery.md)).
+
+The chain accepts the program today. Four tangent-cut programs were run end to
+end at `p0` — a cylinder tangent to a face, a bore whose wall is tangent to a
+face, a sphere tangent to a face, and a cylinder unioned tangent to a face — and
+all four passed `01d` to `05` with no failure row. The tangent bore is
+numerically degenerate: cutting a `r = 2` bore at `x = 3` from a 10 mm box
+removes half the cylinder's volume, and `02b` records the resulting shape as a
+solid state. A task can therefore ask for and score a volume derived from a
+tangent cut.
+
+Two readings are consistent with the requirement and they disagree about the
+fixture:
+
+- **Construction rule.** `02c` emits the pair with its tolerance; `03b`
+  reconstructs the predicate's margin and rejects the clue below
+  `100 × geometric_tolerance` with a `03b` reason code. The rejection fixture
+  records `03b-construct-task-definitions` and that reason. This matches the
+  requirement's own sentence and `graph-content.md` §4.1, where an unemitted
+  pair is not a candidate rather than a defect.
+- **Emission rule.** `02c` drops a below-margin pair. Then `02c`'s contract needs
+  the rule and a reason, and the fixture records `02c`, which is what the
+  fixtures README assumed.
+
+The recommendation is the construction rule, so the margin is decided once,
+where the predicate a task uses is built. Either way the rejection fixture stays
+absent rather than recording a guessed failure.
+
+#### MC-83 — the answer-freedom check has no stated boundary around the program text
+
+[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md#validation-modes)
+says "Check that the prompt is answer-free", and
+[`prompt-content.md`](../requirements/prompt-content.md#1-prompt-parts) says "The
+prompt does not contain the answer or any hidden identifier". The prompt is
+defined as the frame line plus the program text, the question, the clues, and
+the choices, so a literal reading makes the program text part of the checked
+region.
+
+`05`'s `answerAppearsInPrompt` searches the whole prompt for the canonical
+answer text. A number therefore matches its own digits inside the program: a
+60-program fixture run produced a volume task whose answer is `0` and whose
+program contains `moveTo(0, 0)`, and `05` blocked the run with "prompt contains
+the gold answer". Nothing in that prompt tells the LLM model the volume; the number
+is part of the input the LLM model must reason about, and any task whose answer
+digits appear among the program's literals is rejected the same way. A
+multiple-choice answer would fail identically, because the label appears in the
+rendered choice list; no P0 row uses choices yet, so that case is unverified.
+
+The same run also binds a zero-volume degenerate solid as a volume target, which
+is what produced the `0`. `02b` now records it as a solid state because
+`geometry-classification.md` defines `is_solid` as "contains at least one
+solid", so that part follows the contract; whether such a state may be a task
+target is a separate question and is not part of this entry.
+
+The decision needed is the checked region and the comparison:
+
+- exclude the fenced program block, or exclude everything before the question,
+  and check the question, clues, and choices — the recommendation, because the
+  program is input rather than authored text;
+- for a multiple-choice row, compare the answer value rather than the label, or
+  exclude the choice list and rely on the separate choice-pool checks.
+
+The `05` contract gains one sentence with the region, and the check keeps its
+meaning: an authored prompt part never states the answer.
 
 ## P1
 
