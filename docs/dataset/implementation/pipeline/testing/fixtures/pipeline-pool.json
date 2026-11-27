@@ -1,0 +1,70 @@
+{
+  "cache_revision": "cadevolve-fixture-2026-11-27",
+  "cache_schema_version": "cadevolve-parquet-v1",
+  "selection_policy": {
+    "version": 1,
+    "scope": {
+      "tiers": [
+        "C"
+      ],
+      "collections": [
+        "ABC-C"
+      ]
+    },
+    "seed": 7,
+    "active_count": 3,
+    "reserve_count": {
+      "min": 0,
+      "max": 0
+    },
+    "family_cap": 1,
+    "collection_minimum": 1,
+    "feature_tag_minimum": 0,
+    "tag_list": [],
+    "usable_floor": 1
+  },
+  "programs": [
+    {
+      "source_id": "src_17133bfa3cfdac9a",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000007_b33a147f86da49879455d286_trimesh_000+r07+s75+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000007_b33a147f86da49879455d286_trimesh_000",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:527c27fb620097d3fc842ff44d9944457298347ee80e6cf0bb63498466e96b1d",
+      "normalized_code": "import cadquery as cq\nwp1 = cq.Workplane('XZ')\nwp2 = wp1.moveTo(80, 0)\nwp3 = wp2.circle(20)\nwp4 = wp3.revolve(360, [0, 0, 0], [0, 2, 0])\nresult = wp4\n",
+      "program_sha256": "0fe3e5125a2ac73fd982e0130eb53e193c2694b3173fa46e98643405a7c687bb",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XZ\")\nwp2 = wp1.moveTo(80, 0)\nwp3 = wp2.circle(20)\nwp4 = wp3.revolve(360, [0, 0, 0], [0, 2, 0])\nresult = wp4\n",
+      "tier": "C"
+    },
+    {
+      "source_id": "src_c82c1d86c17747df",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000020_ad34a3f60c4a4caa99646600_trimesh_000+r06+s80+t170+p95+k00_emitted_200_centered_scaled_binarized_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000020_ad34a3f60c4a4caa99646600_trimesh_000",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:635272d07ed13757715c8d442e2a675bad2953b0b890e586a5b041bb5b61c60d",
+      "normalized_code": "import cadquery as cq\nwp1 = cq.Workplane('XZ')\nwp2 = wp1.moveTo(68, 0)\nwp3 = wp2.circle(32)\nwp4 = wp3.revolve(350, [0, 0, 0], [0, 3, 0])\nresult = wp4\n",
+      "program_sha256": "4114a31b251700ece91343e08ab8a8f8cd89135b45b45b8763d1cf4afcefb43e",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XZ\")\nwp2 = wp1.moveTo(68, 0)\nwp3 = wp2.circle(32)\nwp4 = wp3.revolve(350, [0, 0, 0], [0, 3, 0])\nresult = wp4\n",
+      "tier": "C"
+    },
+    {
+      "source_id": "src_cdb3d79dad35eb0e",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000029_ad34a3f60c4a4caa99646600_trimesh_009+r12+s100+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000029_ad34a3f60c4a4caa99646600_trimesh_009",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:bf2616dce0537a35537a4b7471addaf67fdaff429844f7bfbd55bde16dfb3b24",
+      "normalized_code": "import cadquery as cq\nwp1 = cq.Workplane('YZ')\nwp2 = wp1.circle(38)\nwp3 = wp2.extrude(200)\nwp4 = wp3.translate([-100, 0, 0])\nresult = wp4\n",
+      "program_sha256": "16425e9bf3595abde54d3c80004e1ec34ac63393a2d6f30c79fad6d43cea82d6",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\")\nwp2 = wp1.circle(38)\nwp3 = wp2.extrude(200)\nwp4 = wp3.translate([-100, 0, 0])\nresult = wp4\n",
+      "tier": "C"
+    }
+  ]
+}

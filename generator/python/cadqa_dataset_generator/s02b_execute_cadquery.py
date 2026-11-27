@@ -1,30 +1,844 @@
+# ruff: noqa: S102
 """02b execute CadQuery — runtime captures or a failure tombstone.
 
-This module lands before its implementation so the worker dispatch, the typed
-request boundary, and the failure partition are fixed first. See
-``docs/dataset/implementation/pipeline/streamlined/02b-execute-cadquery.md``.
+The walking skeleton executes the flat program statement by statement in the
+worker process and captures solid states, entity fingerprints, incidence, and
+effects. The 30-second child-process isolation, point probes, and dense pair
+distances are the 02b depth work (P0-W3); see
+``docs/dataset/implementation/pipeline/02b-execute-cadquery.md``.
 """
 
 from __future__ import annotations
 
+import ast
+import importlib.metadata
+import os
+import platform
+import shutil
+import uuid
+from pathlib import Path
 from typing import Any
 
-from cadqa_dataset_generator import PipelineStageNotImplemented
+import pyarrow.parquet as pq
+
+from cadqa_dataset_generator.canonicalization import (
+    CANONICALIZATION_VERSION,
+    canonical_json,
+    entity_key,
+    fingerprint_sha256,
+    point,
+    round_double,
+    sha256_canonical,
+    shape_hash,
+    topology_id,
+)
+from cadqa_dataset_generator.contracts import (
+    S02bExecuteCadqueryRequest,
+    S02bExecuteCadqueryResult,
+)
+from cadqa_dataset_generator.parquet_writer import (
+    replace_directory,
+    table_from_rows,
+    write_parquet_atomic,
+)
+from cadqa_dataset_generator.schemas import (
+    FAILURE_RECORD,
+    RUNTIME_TABLES,
+)
 
 PIPELINE_STAGE = "02b_execute_cadquery"
+RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v2"
+EXTRACTOR_VERSION = "1"
+FAILURE_NAMESPACE = uuid.uuid5(
+    uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
+)
+REASON_DISPOSITION = {
+    "timeout": "corpus_defect",
+    "memory": "corpus_defect",
+    "cadquery_exception": "corpus_defect",
+    "recorder": "extractor_gap",
+    "result_kind": "corpus_defect",
+    "non_solid_result": "corpus_defect",
+    "missing_state": "extractor_gap",
+    "missing_shape": "corpus_defect",
+    "unmapped_entity": "extractor_gap",
+    "fingerprint_collision": "extractor_gap",
+    "no_state": "corpus_defect",
+    "geometry_capture": "corpus_defect",
+    "internal": "extractor_gap",
+}
+FACE_SURFACE_KIND = {
+    "PLANE": "plane",
+    "CYLINDER": "cylinder",
+    "CONE": "cone",
+    "SPHERE": "sphere",
+    "TORUS": "torus",
+    "BSPLINE": "bspline",
+}
+EDGE_CURVE_KIND = {
+    "LINE": "line",
+    "CIRCLE": "circle",
+    "ELLIPSE": "ellipse",
+    "HYPERBOLA": "hyperbola",
+    "PARABOLA": "parabola",
+    "BSPLINE": "bspline",
+}
+CATEGORY_RANK = {"vertex": 0, "edge": 1, "face": 2}
+
+
+class RuntimeFailure(Exception):
+    """A terminal 02b rejection."""
+
+    def __init__(
+        self,
+        error_kind: str,
+        message: str,
+        operation_id: str | None = None,
+        line: int | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.error_kind = error_kind
+        self.message = message
+        self.operation_id = operation_id
+        self.line = line
+
+
+def _bbox(shape: Any) -> dict[str, Any]:
+    box = shape.BoundingBox()
+    return {
+        "min": point(box.xmin, box.ymin, box.zmin),
+        "max": point(box.xmax, box.ymax, box.zmax),
+    }
+
+
+def _vector(value: Any) -> dict[str, float]:
+    return point(value.x, value.y, value.z)
+
+
+def _version(package: str) -> str:
+    try:
+        return importlib.metadata.version(package)
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"
+
+
+def _ocp_version() -> str:
+    try:
+        import OCP
+
+        return str(getattr(OCP, "__version__", "unknown"))
+    except ImportError:
+        return "unknown"
+
+
+def _is_solid_like(value: Any) -> bool:
+    return hasattr(value, "Volume") and hasattr(value, "Faces")
+
+
+def _shape_of(value: Any) -> Any:
+    if hasattr(value, "val"):
+        return value.val()
+    return value
+
+
+def capture_entities(
+    state_id: str, shape: Any
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Build the state entity table and its lookup maps."""
+
+    rows: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for face in shape.Faces():
+        value_kind = FACE_SURFACE_KIND.get(face.geomType(), "other")
+        fields: dict[str, Any] = {
+            "centroid": _vector(face.Center()),
+            "area": round_double(face.Area()),
+            "normal": _vector(face.normalAt()) if face.geomType() == "PLANE" else None,
+            "bbox": _bbox(face),
+        }
+        fhash = fingerprint_sha256("face", fields)
+        if ("face", fhash) in seen:
+            raise RuntimeFailure(
+                "fingerprint_collision", "two faces share a fingerprint"
+            )
+        seen.add(("face", fhash))
+        rows.append(
+            {
+                "entity_id": entity_key(state_id, "face", fhash),
+                "entity_category": "face",
+                "fingerprint": fields,
+                "fingerprint_sha256": fhash,
+                "face_surface_kind": value_kind,
+                "edge_curve_kind": None,
+                "is_closed": None,
+            }
+        )
+    for edge in shape.Edges():
+        start = edge.startPoint()
+        end = edge.endPoint()
+        fields = {
+            "start": _vector(start),
+            "end": _vector(end),
+            "length": round_double(edge.Length()),
+        }
+        fhash = fingerprint_sha256("edge", fields)
+        if ("edge", fhash) in seen:
+            raise RuntimeFailure(
+                "fingerprint_collision", "two edges share a fingerprint"
+            )
+        seen.add(("edge", fhash))
+        rows.append(
+            {
+                "entity_id": entity_key(state_id, "edge", fhash),
+                "entity_category": "edge",
+                "fingerprint": fields,
+                "fingerprint_sha256": fhash,
+                "face_surface_kind": None,
+                "edge_curve_kind": EDGE_CURVE_KIND.get(edge.geomType(), "other"),
+                "is_closed": bool(getattr(edge, "IsClosed", lambda: False)()),
+            }
+        )
+    for vertex in shape.Vertices():
+        fields = {"point": _vector(vertex.Center())}
+        fhash = fingerprint_sha256("vertex", fields)
+        if ("vertex", fhash) in seen:
+            raise RuntimeFailure(
+                "fingerprint_collision", "two vertices share a fingerprint"
+            )
+        seen.add(("vertex", fhash))
+        rows.append(
+            {
+                "entity_id": entity_key(state_id, "vertex", fhash),
+                "entity_category": "vertex",
+                "fingerprint": fields,
+                "fingerprint_sha256": fhash,
+                "face_surface_kind": None,
+                "edge_curve_kind": None,
+                "is_closed": None,
+            }
+        )
+    rows.sort(
+        key=lambda row: (
+            CATEGORY_RANK[row["entity_category"]],
+            row["fingerprint_sha256"],
+            row["entity_id"],
+        )
+    )
+    lookup = {
+        "by_category_hash": {
+            (row["entity_category"], row["fingerprint_sha256"]): row["entity_id"]
+            for row in rows
+        },
+        "by_category_point": {},
+    }
+    for row in rows:
+        category = row["entity_category"]
+        fingerprint = row["fingerprint"]
+        if category == "vertex":
+            key = (
+                fingerprint["point"]["x"],
+                fingerprint["point"]["y"],
+                fingerprint["point"]["z"],
+            )
+        elif category == "edge":
+            key = (
+                fingerprint["start"]["x"],
+                fingerprint["start"]["y"],
+                fingerprint["start"]["z"],
+                fingerprint["end"]["x"],
+                fingerprint["end"]["y"],
+                fingerprint["end"]["z"],
+            )
+        else:
+            continue
+        lookup["by_category_point"][(category, key)] = row["entity_id"]
+    return rows, lookup
+
+
+def capture_topology(
+    program_id: str,
+    program_sha256: str,
+    state_id: str,
+    shape: Any,
+    lookup: dict[str, Any],
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def emit(relation: str, from_id: str, to_id: str) -> None:
+        key = (relation, from_id, to_id)
+        if key in seen:
+            return
+        seen.add(key)
+        rows.append(
+            {
+                "program_id": program_id,
+                "program_sha256": program_sha256,
+                "topology_id": topology_id(state_id, relation, from_id, to_id),
+                "state_id": state_id,
+                "relation_kind": relation,
+                "from_entity_id": from_id,
+                "to_entity_id": to_id,
+            }
+        )
+
+    edge_to_faces: dict[str, list[str]] = {}
+    for face in shape.Faces():
+        face_fields = {
+            "centroid": _vector(face.Center()),
+            "area": round_double(face.Area()),
+            "normal": _vector(face.normalAt()) if face.geomType() == "PLANE" else None,
+            "bbox": _bbox(face),
+        }
+        face_hash = fingerprint_sha256("face", face_fields)
+        face_id = lookup["by_category_hash"][("face", face_hash)]
+        for edge in face.Edges():
+            edge_fields = {
+                "start": _vector(edge.startPoint()),
+                "end": _vector(edge.endPoint()),
+                "length": round_double(edge.Length()),
+            }
+            edge_hash = fingerprint_sha256("edge", edge_fields)
+            edge_id = lookup["by_category_hash"].get(("edge", edge_hash))
+            if edge_id is None:
+                raise RuntimeFailure(
+                    "unmapped_entity", "a face edge is missing from the entity table"
+                )
+            emit("face_has_edge", face_id, edge_id)
+            edge_to_faces.setdefault(edge_id, []).append(face_id)
+    for edge in shape.Edges():
+        edge_fields = {
+            "start": _vector(edge.startPoint()),
+            "end": _vector(edge.endPoint()),
+            "length": round_double(edge.Length()),
+        }
+        edge_id = lookup["by_category_hash"][
+            ("edge", fingerprint_sha256("edge", edge_fields))
+        ]
+        for vertex in edge.Vertices():
+            vertex_hash = fingerprint_sha256(
+                "vertex", {"point": _vector(vertex.Center())}
+            )
+            vertex_id = lookup["by_category_hash"].get(("vertex", vertex_hash))
+            if vertex_id is None:
+                raise RuntimeFailure(
+                    "unmapped_entity",
+                    "an edge endpoint is missing from the entity table",
+                )
+            emit("edge_has_vertex", edge_id, vertex_id)
+    for faces in edge_to_faces.values():
+        unique = sorted(set(faces))
+        for index, first in enumerate(unique):
+            for second in unique[index + 1 :]:
+                emit("face_adjacent_to_face", first, second)
+    rows.sort(
+        key=lambda row: (
+            row["relation_kind"],
+            row["from_entity_id"],
+            row["to_entity_id"],
+        )
+    )
+    return rows
+
+
+def _state_shape_snapshot(
+    program_id: str,
+    program_sha256: str,
+    state_id: str,
+    operation_id: str,
+    span: dict[str, int],
+    shape: Any,
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+    entities, lookup = capture_entities(state_id, shape)
+    topology = capture_topology(program_id, program_sha256, state_id, shape, lookup)
+    bbox = _bbox(shape)
+    material = [
+        {
+            "category": row["entity_category"],
+            "fingerprint_sha256": row["fingerprint_sha256"],
+        }
+        for row in entities
+    ]
+    state_row = {
+        "program_id": program_id,
+        "program_sha256": program_sha256,
+        "state_id": state_id,
+        "operation_id": operation_id,
+        "shape_hash": shape_hash(
+            shape.Volume(),
+            bbox["min"],
+            bbox["max"],
+            len(shape.Faces()),
+            len(shape.Edges()),
+            len(shape.Vertices()),
+            material,
+        ),
+        "is_solid": shape.Volume() > 0,
+        "is_valid": bool(shape.isValid()),
+        "volume": round_double(shape.Volume()),
+        "bbox_min": bbox["min"],
+        "bbox_max": bbox["max"],
+        "centroid": _vector(shape.Center()),
+        "face_count": len(shape.Faces()),
+        "edge_count": len(shape.Edges()),
+        "vertex_count": len(shape.Vertices()),
+        "entity_table_ref": f"entity:{state_id}",
+        "source_span": span,
+    }
+    entity_rows = [
+        {
+            "program_id": program_id,
+            "program_sha256": program_sha256,
+            "state_id": state_id,
+            **{key: value for key, value in row.items()},
+        }
+        for row in entities
+    ]
+    return state_row, entity_rows, topology
+
+
+def failure_record(
+    program_id: str, program_sha256: str, failure: RuntimeFailure
+) -> dict[str, Any]:
+    key = {
+        "input_sha256": program_sha256,
+        "pipeline_stage": PIPELINE_STAGE,
+        "program_id": program_id,
+        "reason_code": failure.error_kind,
+        "task_id": None,
+    }
+    return {
+        "failure_id": uuid.uuid5(FAILURE_NAMESPACE, canonical_json(key)),
+        "pipeline_stage": PIPELINE_STAGE,
+        "program_id": program_id,
+        "task_id": None,
+        "input_sha256": program_sha256,
+        "reason_code": failure.error_kind,
+        "disposition": REASON_DISPOSITION[failure.error_kind],
+        "detail": failure.message[:500],
+        "program_line": failure.line,
+        "program_span": None,
+        "occurrence_count": 1,
+    }
+
+
+def _runtime_program_row(
+    *,
+    program_id: str,
+    program_sha256: str,
+    normalization_version: str,
+    ast_hash: str,
+    request: S02bExecuteCadqueryRequest,
+    status: str,
+    runtime_hash: str | None,
+    cache_key: str,
+) -> dict[str, Any]:
+    return {
+        "program_id": program_id,
+        "program_sha256": program_sha256,
+        "normalization_version": normalization_version,
+        "extractor_version": EXTRACTOR_VERSION,
+        "runtime_schema_version": RUNTIME_SCHEMA_VERSION,
+        "canonicalization_version": CANONICALIZATION_VERSION,
+        "ast_extraction_result_sha256": ast_hash,
+        "runtime_status": status,
+        "runtime_extraction_result_sha256": runtime_hash,
+        "python_version": platform.python_version(),
+        "cadquery_version": _version("cadquery"),
+        "ocp_version": _ocp_version(),
+        "timeout_seconds": request.timeout_seconds,
+        "memory_bytes": request.memory_limit_bytes,
+        "environment_id": f"{platform.system().lower()}/{platform.machine()}",
+        "cache_key": cache_key,
+    }
+
+
+def execute(
+    program: dict[str, Any],
+    ast_directory: Path,
+    request: S02bExecuteCadqueryRequest,
+) -> dict[str, list[dict[str, Any]]]:
+    program_id = program["program_id"]
+    program_sha256 = program["program_sha256"]
+    normalization_version = program["normalization_version"]
+    code = program["canonical_text"]
+
+    program_table = pq.read_table(ast_directory / "ast_program.parquet").to_pylist()
+    ast_row = next(row for row in program_table if row["program_id"] == program_id)
+    if ast_row["ast_status"] != "success":
+        raise RuntimeFailure(
+            "internal", "02a rejected the program but wrote no failure"
+        )
+    ast_hash = ast_row["ast_extraction_result_sha256"]
+    operations = [
+        row
+        for row in pq.read_table(ast_directory / "ast_operations.parquet").to_pylist()
+        if row["program_id"] == program_id
+    ]
+    workplanes = [
+        row
+        for row in pq.read_table(ast_directory / "ast_workplanes.parquet").to_pylist()
+        if row["program_id"] == program_id
+    ]
+    selectors = [
+        row
+        for row in pq.read_table(ast_directory / "ast_selectors.parquet").to_pylist()
+        if row["program_id"] == program_id
+    ]
+    if selectors:
+        raise RuntimeFailure(
+            "internal", "selector capture is not implemented in the walking skeleton"
+        )
+
+    cache_key = sha256_canonical(
+        {
+            "program_sha256": program_sha256,
+            "ast_extraction_result_sha256": ast_hash,
+            "extractor_version": EXTRACTOR_VERSION,
+            "canonicalization_version": CANONICALIZATION_VERSION,
+            "python": platform.python_version(),
+            "cadquery": _version("cadquery"),
+            "ocp": _ocp_version(),
+            "timeout_seconds": request.timeout_seconds,
+            "memory_bytes": request.memory_limit_bytes,
+            "implementation_scope": request.implementation_scope,
+        }
+    )
+
+    rows: dict[str, list[dict[str, Any]]] = {name: [] for name in RUNTIME_TABLES}
+    states: list[dict[str, Any]] = []
+    state_var: dict[str, str] = {}
+    operation_by_var = {row["result_var"]: row for row in operations}
+
+    import cadquery as cq
+
+    namespace: dict[str, Any] = {"cq": cq}
+    tree = ast.parse(code)
+    last_state_id: str | None = None
+    for statement in tree.body:
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            exec(
+                compile(
+                    ast.Module(body=[statement], type_ignores=[]), "<program>", "exec"
+                ),
+                namespace,
+            )
+            continue
+        if not isinstance(statement, ast.Assign):
+            continue
+        variable = statement.targets[0].id
+        try:
+            exec(
+                compile(
+                    ast.Module(body=[statement], type_ignores=[]), "<program>", "exec"
+                ),
+                namespace,
+            )
+        except Exception as exc:
+            operation = operation_by_var.get(variable)
+            raise RuntimeFailure(
+                "cadquery_exception",
+                f"{type(exc).__name__}: {exc}",
+                operation_id=operation["operation_id"] if operation else None,
+                line=statement.lineno,
+            ) from exc
+        operation = operation_by_var.get(variable)
+        if operation is None:
+            continue
+        value = namespace[variable]
+        result_kind = _classify(value)
+        state_id = None
+        if operation["is_state_producing"]:
+            shape = _shape_of(value)
+            if not _is_solid_like(shape):
+                raise RuntimeFailure(
+                    "non_solid_result",
+                    f"{operation['method']} returned no solid",
+                    operation_id=operation["operation_id"],
+                    line=statement.lineno,
+                )
+            state_id = f"state:{operation['operation_id']}"
+            shape_snapshot, entity_rows, topology_rows = _state_shape_snapshot(
+                program_id,
+                program_sha256,
+                state_id,
+                operation["operation_id"],
+                operation["source_span"],
+                shape,
+            )
+            rows["runtime_states.parquet"].append(shape_snapshot)
+            rows["runtime_entities.parquet"].extend(entity_rows)
+            rows["runtime_topology.parquet"].extend(topology_rows)
+            states.append(shape_snapshot)
+            previous = (
+                state_var.get(operation["receiver_var"])
+                if operation["receiver_var"]
+                else None
+            )
+            rows["runtime_effects.parquet"].append(
+                {
+                    "program_id": program_id,
+                    "program_sha256": program_sha256,
+                    "effect_id": f"effect:{operation['operation_id']}",
+                    "operation_id": operation["operation_id"],
+                    "before_state_id": previous,
+                    "after_state_id": state_id,
+                    "volume_change": (
+                        round_double(
+                            shape_snapshot["volume"] - _volume_of(rows, previous)
+                        )
+                        if previous
+                        else None
+                    ),
+                    "bbox_change": None,
+                    "topology_change": None,
+                }
+            )
+            state_var[variable] = state_id
+            last_state_id = state_id
+        elif operation["operation_kind"] == "cadquery_workplane":
+            for cadquery_workplane in workplanes:
+                if cadquery_workplane["operation_id"] == operation["operation_id"]:
+                    rows["runtime_workplanes.parquet"].append(
+                        {
+                            "program_id": program_id,
+                            "program_sha256": program_sha256,
+                            "workplane_id": cadquery_workplane["workplane_id"],
+                            "operation_id": operation["operation_id"],
+                            "origin": cadquery_workplane["origin"],
+                            "x_direction": cadquery_workplane["x_direction"],
+                            "normal": cadquery_workplane["normal"],
+                            "workplane_kind": cadquery_workplane["workplane_kind"],
+                            "named_plane": cadquery_workplane["named_plane"],
+                            "source_span": cadquery_workplane["source_span"],
+                        }
+                    )
+        if operation["receiver_var"] and operation["receiver_var"] in state_var:
+            state_var[variable] = state_var[operation["receiver_var"]]
+        rows["runtime_recordings.parquet"].append(
+            {
+                "program_id": program_id,
+                "program_sha256": program_sha256,
+                "operation_id": operation["operation_id"],
+                "result_var": variable,
+                "result_kind": result_kind,
+                "state_id": state_id,
+                "selector_result_id": None,
+                "source_span": operation["source_span"],
+            }
+        )
+
+    if not states:
+        raise RuntimeFailure("no_state", "the program produced no solid state")
+    final_state_id = states[-1]["state_id"]
+    if last_state_id != final_state_id:
+        raise RuntimeFailure(
+            "missing_state", "the final state is not the last shape_snapshot"
+        )
+
+    program_row = _runtime_program_row(
+        program_id=program_id,
+        program_sha256=program_sha256,
+        normalization_version=normalization_version,
+        ast_hash=ast_hash,
+        request=request,
+        status="success",
+        runtime_hash=None,
+        cache_key=cache_key,
+    )
+    material = {name: rows[name] for name in RUNTIME_TABLES}
+    material["runtime_program.parquet"] = [program_row]
+    runtime_hash = sha256_canonical(material)
+    rows["runtime_program.parquet"].append(
+        _runtime_program_row(
+            program_id=program_id,
+            program_sha256=program_sha256,
+            normalization_version=normalization_version,
+            ast_hash=ast_hash,
+            request=request,
+            status="success",
+            runtime_hash=runtime_hash,
+            cache_key=cache_key,
+        )
+    )
+    return rows
+
+
+def _volume_of(rows: dict[str, list[dict[str, Any]]], state_id: str | None) -> float:
+    if state_id is None:
+        return 0.0
+    for row in rows["runtime_states.parquet"]:
+        if row["state_id"] == state_id:
+            return row["volume"]
+    return 0.0
+
+
+def _classify(value: Any) -> str:
+    if hasattr(value, "val"):
+        inner = value.val()
+        if _is_solid_like(inner):
+            return "shape"
+        if inner is None:
+            return "none"
+        if isinstance(inner, list):
+            return "list"
+        name = type(inner).__name__
+        if name == "Wire":
+            return "wire"
+        if name == "Edge":
+            return "edge"
+        return "cadquery_workplane"
+    if _is_solid_like(value):
+        return "shape"
+    if isinstance(value, list):
+        return "shape_list"
+    if isinstance(value, (int, float)):
+        return "scalar"
+    return "none"
+
+
+def write_failure(
+    output: Path,
+    program: dict[str, Any],
+    request: S02bExecuteCadqueryRequest,
+    failure: RuntimeFailure,
+    ast_hash: str,
+    cache_key: str,
+) -> tuple[str, str]:
+    program_id = program["program_id"]
+    program_sha256 = program["program_sha256"]
+    rows: dict[str, list[dict[str, Any]]] = {name: [] for name in RUNTIME_TABLES}
+    rows["runtime_program.parquet"].append(
+        _runtime_program_row(
+            program_id=program_id,
+            program_sha256=program_sha256,
+            normalization_version=program["normalization_version"],
+            ast_hash=ast_hash,
+            request=request,
+            status="failure",
+            runtime_hash=None,
+            cache_key=cache_key,
+        )
+    )
+    rows["runtime_failures.parquet"].append(
+        {
+            "program_id": program_id,
+            "program_sha256": program_sha256,
+            "error_kind": failure.error_kind,
+            "operation_id": failure.operation_id,
+            "message": failure.message,
+            "source_line": failure.line,
+            "source_span": None,
+            "cache_key": cache_key,
+        }
+    )
+    part_directory = output / "parts" / program_sha256
+    _write_tables(part_directory, rows, request)
+    failure_part = output / "failures" / f"{program_sha256}.parquet"
+    write_parquet_atomic(
+        failure_part,
+        table_from_rows(
+            [failure_record(program_id, program_sha256, failure)], FAILURE_RECORD
+        ),
+        _metadata(request, program_sha256, complete=True),
+    )
+    return str(part_directory), str(failure_part)
 
 
 def preload() -> None:
-    """Import CadQuery and OCP once per worker before the first request."""
+    """Load CadQuery before the ready document.
+
+    The orchestrator measures the resident size of one preloaded worker to size
+    the 02b memory bound; the measurement is only meaningful after this import.
+    """
 
     import cadquery  # noqa: F401
-    import OCP  # noqa: F401
 
 
-def run(request: dict[str, Any]) -> dict[str, Any]:
+def run(request: S02bExecuteCadqueryRequest) -> S02bExecuteCadqueryResult:
     """Execute one normalized program and write runtime captures or a tombstone."""
 
-    # TODO(02b): run the program in the child process, capture runtime
-    # entities and probes, and write captures or a failure tombstone.
-    del request
-    raise PipelineStageNotImplemented(PIPELINE_STAGE)
+    normalized = pq.read_table(request.normalized_part_path).to_pylist()
+    if len(normalized) != 1:
+        raise RuntimeFailure("internal", "02b requires exactly one normalized program")
+    program = normalized[0]
+    output = Path(request.output_directory)
+    ast_directory = Path(request.ast_part_directory)
+    ast_row = next(
+        row
+        for row in pq.read_table(ast_directory / "ast_program.parquet").to_pylist()
+        if row["program_id"] == program["program_id"]
+    )
+    ast_hash = ast_row["ast_extraction_result_sha256"] or ""
+    cache_key = sha256_canonical(
+        {
+            "program_sha256": program["program_sha256"],
+            "ast_extraction_result_sha256": ast_hash,
+            "extractor_version": EXTRACTOR_VERSION,
+            "canonicalization_version": CANONICALIZATION_VERSION,
+            "python": platform.python_version(),
+            "cadquery": _version("cadquery"),
+            "ocp": _ocp_version(),
+            "timeout_seconds": request.timeout_seconds,
+            "memory_bytes": request.memory_limit_bytes,
+            "implementation_scope": request.implementation_scope,
+        }
+    )
+    try:
+        rows = execute(program, ast_directory, request)
+    except RuntimeFailure as exc:
+        _, failure_part = write_failure(
+            output, program, request, exc, ast_hash, cache_key
+        )
+        return S02bExecuteCadqueryResult(
+            runtime_part_directory="",
+            failure_part_path=failure_part,
+            runtime_status="failure",
+        )
+    part_directory = output / "parts" / program["program_sha256"]
+    _write_tables(part_directory, rows, request)
+    return S02bExecuteCadqueryResult(
+        runtime_part_directory=str(part_directory),
+        failure_part_path="",
+        runtime_status="success",
+    )
+
+
+def _metadata(
+    request: S02bExecuteCadqueryRequest, unit_key: str, *, complete: bool
+) -> dict[str, str]:
+    return {
+        "cadqa.pipeline_stage": PIPELINE_STAGE,
+        "cadqa.unit_key": unit_key,
+        "cadqa.artifact_identity_sha256": request.artifact_identity_sha256,
+        "cadqa.schema_version": RUNTIME_SCHEMA_VERSION,
+        "cadqa.generator_version": request.generator_version,
+        "cadqa.complete": "true" if complete else "false",
+    }
+
+
+def _write_tables(
+    part_directory: Path,
+    rows: dict[str, list[dict[str, Any]]],
+    request: S02bExecuteCadqueryRequest,
+) -> None:
+    part_directory.parent.mkdir(parents=True, exist_ok=True)
+    temporary = part_directory.parent / f".{part_directory.name}.tmp-{uuid.uuid4().hex}"
+    temporary.mkdir(parents=True, exist_ok=False)
+    try:
+        unit_key = part_directory.name
+        for file_name, schema in RUNTIME_TABLES.items():
+            write_parquet_atomic(
+                temporary / file_name,
+                table_from_rows(rows.get(file_name, []), schema),
+                _metadata(request, unit_key, complete=True),
+            )
+        descriptor = os.open(temporary, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        replace_directory(temporary, part_directory)
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary, ignore_errors=True)

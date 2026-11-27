@@ -18,8 +18,14 @@ sys.path.insert(0, str(TOOLS))
 
 from dataset_browser import TaskIndex, build_handler
 from task_oracles import load_oracle_rows
-from task_release import load_release_rows, prompt_preview
-from task_scene import PrimitiveKind
+from task_release import (
+    ReviewStore,
+    ReviewVerdict,
+    load_definition_hashes,
+    load_release_rows,
+    prompt_preview,
+)
+from task_scene import PrimitiveKind, scene_digest
 
 PROGRAM = """import cadquery as cq
 
@@ -336,3 +342,105 @@ def test_gold_scene_renders_the_program(tmp_path: Path) -> None:
     assert first.triangle_count > 0
     assert first.parts[0].positions == second.parts[0].positions
     assert len(list((tmp_path / "cache").glob("*.json"))) == 1
+
+
+def write_definitions(path: Path) -> None:
+    table = pa.table(
+        {
+            "task_id": [task[0] for task in TASKS],
+            "definition_sha256": [f"{index:064x}" for index in range(4, 7)],
+        }
+    )
+    pq.write_table(table, path)
+
+
+def post_json(url: str, payload: dict) -> tuple[int, dict]:
+    request = urllib.request.Request(
+        url,
+        data=__import__("json").dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, __import__("json").loads(response.read())
+    except urllib.error.HTTPError as error:
+        return error.code, __import__("json").loads(error.read())
+
+
+def test_review_store_supersedes_and_requires_a_defect_note(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions)
+
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    row = load_release_rows(table)[0]
+    first = store.append(row, ReviewVerdict.PASS, None, "d" * 64, 1)
+    second = store.append(row, ReviewVerdict.PASS, None, "e" * 64, 1)
+    assert first.reviewed_at
+    assert store.latest(row.task_id) == second
+    assert len(store.reviews()) == 2
+    with pytest.raises(ValueError, match="defect needs a note"):
+        store.append(row, ReviewVerdict.DEFECT, "  ", "f" * 64, 1)
+
+
+def test_api_records_a_review_and_reads_it_back(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions)
+
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    index = TaskIndex(
+        load_release_rows(table), tmp_path / "cache", "release", review_store=store
+    )
+    dist = tmp_path / "dist"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(index, dist, store))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        facets = get_json(f"{origin}/api/facets")
+        assert facets["review_enabled"] is True
+        assert facets["review_reason"] is None
+
+        status, review = post_json(
+            f"{origin}/api/reviews",
+            {"task_id": "cadqatask:aaa", "verdict": "pass"},
+        )
+        assert status == 201
+        assert review["verdict"] == "pass"
+        assert review["definition_sha256"] == f"{4:064x}"
+        assert len(review["scene_sha256"]) == 64
+
+        status, response = post_json(
+            f"{origin}/api/reviews",
+            {"task_id": "cadqatask:bbb", "verdict": "defect", "defect_note": " "},
+        )
+        assert status == 400
+        assert "defect needs a note" in response["error"]
+
+        latest = get_json(f"{origin}/api/reviews?task_id=cadqatask:aaa")
+        assert latest["review"]["verdict"] == "pass"
+        assert latest["review"]["scene_version"] == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_scene_digest_is_canonical(index: TaskIndex) -> None:
+    pytest.importorskip("cadquery")
+    scene = index.scene("cadqatask:aaa")
+    assert scene_digest(scene) == scene_digest(scene)
+    assert len(scene_digest(scene)) == 64

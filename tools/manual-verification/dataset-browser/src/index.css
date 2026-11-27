@@ -444,3 +444,45 @@ h2.group-title {
   color: var(--muted);
   font-size: 11px;
 }
+
+.review-note {
+  width: 100%;
+  min-height: 3.5rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.review-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.review-actions button {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.review-note-text,
+.review-error {
+  margin: 0.35rem 0;
+}
+
+.review-error {
+  color: #b42318;
+}

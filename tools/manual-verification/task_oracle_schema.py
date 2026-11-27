@@ -501,9 +501,7 @@ class TopologyCategoryParameter(_OracleModel):
 
 
 AnswerParameter = Annotated[
-    MembershipPointParameter
-    | PositionPointParameter
-    | TopologyCategoryParameter,
+    MembershipPointParameter | PositionPointParameter | TopologyCategoryParameter,
     Field(discriminator="parameter_kind"),
 ]
 

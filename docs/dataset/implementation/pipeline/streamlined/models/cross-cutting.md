@@ -156,12 +156,19 @@ type ComponentVersions struct {
 type PolicyFiles struct {
 	Balance   PolicyFileRef          `json:"balance"`
 	Checks    PolicyFileRef          `json:"checks"`
-	Prompts   PolicyFileRef          `json:"prompts"`
+	Prompts   PromptFileRef          `json:"prompts"`
 	Tolerance TolerancePolicyFileRef `json:"tolerance"`
 }
 
 type PolicyFileRef struct {
 	Version int    `json:"version"`
+	SHA256  Sha256 `json:"sha256"`
+}
+
+// PromptFileRef carries prompts.yaml. Its declared version is a template
+// version string, not an integer.
+type PromptFileRef struct {
+	Version string `json:"version"`
 	SHA256  Sha256 `json:"sha256"`
 }
 

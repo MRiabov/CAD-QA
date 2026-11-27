@@ -11,6 +11,8 @@ This is a manual-verification devtool. The generator never imports it.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Any, TypeAlias
@@ -175,3 +177,15 @@ def scene_from_shape(shape: Any) -> ScenePayload:
         triangle_count=len(faces) // 9,
         segment_count=len(edges) // 6,
     )
+
+
+def scene_digest(scene: ScenePayload) -> str:
+    """SHA-256 over the canonical scene payload the browser served."""
+
+    canonical = json.dumps(
+        scene.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

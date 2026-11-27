@@ -2,9 +2,9 @@
 
 **Status:** available, 2026-11-23; broadened from a task-list viewer into the one
 human review frontend on 2026-11-27. Browsing a release table or the checked-in
-gold task oracles is `available`; the review queue, the clue-coloured scene, and
-the dataset release task review ledger write are `planned` for `P0-W2`. Gold mode
-stays read-only.
+gold task oracles and the dataset release task review ledger write are
+`available`; the review queue and the clue-coloured scene are `planned`. Gold
+mode stays read-only.
 
 `tools/manual-verification/dataset_browser.py` serves a local JSON API over one
 release `release.parquet`, one directory of
@@ -73,9 +73,12 @@ Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
 `--web-dist` override the defaults. `--review-ledger` moves the ledger path
 (default `<run_dir>/05-validate-and-export-release/review-ledger.parquet`),
 `--reviewer` names the reviewer and defaults to the local user, and
-`--definitions` and `--graph` supply the `TaskDefinition` set and the CAD graph
-that colour clue-bound entities. `--definitions` and `--graph` are `planned`;
-without them the scene is one neutral colour and the clue labels are absent.
+`--definitions` supplies the `TaskDefinition` set the ledger keys on. When the
+release sits inside a run, the API reads
+`<run_dir>/03b-construct-task-definitions/parts` and the default ledger path;
+otherwise pass both flags. `--graph` supplies the CAD graph that colours
+clue-bound entities and is `planned`; without it the scene is one neutral colour
+and the clue labels are absent.
 
 ## Inputs
 
@@ -169,13 +172,13 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 
 | Route | Returns |
 |---|---|
-| `GET /api/facets` | Task count, the input (`release` or `gold`), and the filter values the data contains. |
+| `GET /api/facets` | Task count, the input (`release` or `gold`), the filter values the data contains, and whether the approval action is enabled with the reason when it is not. |
 | `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, and counts. |
 | `GET /api/review-queue?offset=&limit=` | The review queue in coverage-gap order, with each task's cell, tier, and latest verdict. `planned`. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task, or none. |
-| `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, `defect_note`, `scene_sha256`, and `scene_version`. |
+| `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
 | `GET /api/absence-ledger?offset=&limit=` | Rows from the dataset release absence ledger. Read-only. `planned`. |
 | `GET /api/residual-ledger?offset=&limit=` | Rows from the dataset release geometry residual ledger. Read-only. `planned`. |
 

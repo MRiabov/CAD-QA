@@ -14,18 +14,30 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Two entries were open in the 2026-11-27 P0-W2 audit; both closed in the
-2026-11-27 W2-scope pass. `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in
-the P0-W2 test-contract pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and
-`MC-73` closed in the pair-answer oracle pass.
+Two entries are open, `MC-75` and `MC-76`, from the 2026-11-27 P0-W2
+implementation pass; both need an owner decision. The 2026-11-27 P0-W2 audit
+entries closed in the 2026-11-27 W2-scope pass. `MC-68`, `MC-69`, and `MC-72`
+closed on 2026-11-27 in the P0-W2 test-contract pass. `MC-70` closed on
+2026-11-27 with `DS-ADR-18`, and `MC-73` closed in the pair-answer oracle pass.
 P1 and P2 are empty. `MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66`
 closed on 2026-11-25, and `MC-64` and `MC-67` closed on 2026-11-27. The
 previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-None. The 2026-11-27 W2-scope pass moved R-16 and the external benchmark set to
-P1 (`DS-ADR-19`); the P0 release makes no R-16 claim.
+1. **Does `03b`/`04` row-level identity block the P0-W2 sign-off, or does it
+   wait?** (`MC-75`) The contract is settled: `DS-ADR-07` and the
+   [run contract](run-contract.md#content-identity-and-assignment) already say
+   a unit identity is content and the `03a` plan is a work list. The code still
+   keys the `03b` and `04` pipeline stage identity on the `03a` plan part hash
+   and stores one identity on every part, so a replan deletes and recomputes
+   every accepted task. Closing it is a redesign, not a one-line fix. Either
+   make it part of W2 or defer it with the replan path unused until W4/W5.
+2. **Which exit code does a `run_id` mismatch use?** (`MC-76`) §2, §7 step 3,
+   and the code-1 row of §9.4 make a recomputed `run_id` mismatch a blocked run
+   with exit 1; the CLI section and the code-2 row of §9.4 make a `--run-dir`
+   whose `run_id` differs a usage error with exit 2. Both describe the same
+   event, and the run-contract test list encodes both. Name the rule.
 
 ## P0
 
@@ -35,7 +47,65 @@ None.
 
 ### Technical (P0)
 
-None. `MC-71` and `MC-74` closed in the 2026-11-27 W2-scope pass.
+Work order: `MC-76` first, because it is a one-line alignment once the owner
+picks a code; then `MC-75`, the larger change. Each entry is blocked on its
+owner question above, and each closes when its owner doc carries the answer.
+
+- `MC-75` — `03b` and `04` do not implement `DS-ADR-07`.
+  [`run-contract.md` §6](run-contract.md#content-identity-and-assignment)
+  states the `03b` identity as `(program_sha256, graph_identity_sha256,
+  task_definition_schema, constructor, construction_seed, quota_target_key)` and
+  says in as many words that "the `03a` plan part hash is not an input", while
+  `04` is keyed by `definition_sha256` and the render inputs. The orchestrator
+  instead hashes every prerequisite's parts into one pipeline stage identity
+  (`environment.pipelineStageIdentity`) and stamps that identity on every part
+  (`cadqa.artifact_identity_sha256`), so `03b`'s identity contains the `03a`
+  plan part hash and the whole `02c` parts hash, and `04`'s contains the whole
+  `03b` parts hash. `removeStaleParts` then deletes every part whose stored
+  identity differs, so a replan or one changed program graph deletes and
+  recomputes every accepted definition and prompt. The audit finding, with its
+  one bare term qualified to match [`glossary.md`](../../glossary.md), was:
+
+  > The plan says a `03b` unit is keyed by the program and graph identity, and
+  > the `03a` plan is not an input. The code uses one pipeline stage identity
+  > that includes the plan part hash and the `02c` part hash, and stores it on
+  > every part. A correct fix needs row-level resume (`task_id` +
+  > `definition_sha256`) and a rule that invalidates downstream rows when a
+  > forced upstream changes; without that rule, removing the prerequisite hash
+  > would make `03b` skip silently. I stopped rather than ship half of it.
+  >
+  > Options: defer to W4/W5 with that invalidation rule, or authorize the larger
+  > redesign now.
+
+  Closing it needs five pieces, all already named in the docs and none of them
+  implemented: (a) a pipeline stage marker identity that covers the work list
+  and the upstream content identities, so a replan or a graph change re-runs it
+  without invalidating accepted parts; (b) a per-part identity that is the hash
+  of the sorted row identities rather than its enclosing pipeline stage
+  identity; (c) an append-only revision part
+  (`shard-<nn>-<sequence>-<sha256>.parquet`) that never rewrites an accepted
+  row; (d) a row-level resume key for `03b` and `04` — `task_id` with a
+  matching content hash is accepted, a missing `task_id` is new work; and (e)
+  the supersede rule for an upstream content change, where the same `task_id`
+  appears with a different `definition_sha256`: the later revision wins for
+  every reader, and `05` deduplicates the union it exports. The docs state (a)
+  through (d); (e) is the one rule that has no home yet and belongs in
+  [`run-contract.md` §6](run-contract.md#content-identity-and-assignment)
+  before the code changes.
+
+- `MC-76` — a `run_id` mismatch has two exit codes.
+  [`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)
+  says a recomputed `run_id` that differs from the stored value "exits 1 and
+  names the first field that differs", §7 step 3 repeats it, and the code-1 row
+  of §9.4 lists "manifest mismatch". The CLI section says a `--run-dir` whose
+  `run.json` does not match the current `run_id` "exits 2", and the code-2 row
+  of §9.4 lists a `--run-dir` path "that is missing or has a different
+  `run_id`". Both describe the same recomputed mismatch.
+  `test_run_contract_manifest_mismatch` asserts exit 1 with the field name;
+  `test_run_contract_run_directory_allocation` asserts exit 2 when
+  `--run-dir run0002` receives the `run0001` request. The implementation
+  currently exits 2. Pick one rule and make §2, §7, §8, §9.4, and both tests
+  agree.
 
 ## P1
 

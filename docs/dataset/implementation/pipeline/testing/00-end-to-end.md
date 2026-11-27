@@ -39,7 +39,7 @@ root; it allocates `run0001`.
 - each constructed task's release row carries the definition's `gold_answer`
   unchanged, and that value equals the graph measurement the answer meaning
   reads — for the `03b-M1` one-step volume task, the final solid state's measured
-  volume — with `possible_answer_count = 1`,
+  volume — with the definition's `possible_answer_count = 1`,
   `task_reasoning_step_count = 1`, and no clues;
 - each CADEvolve program family sits in exactly one split, and no `task_id`
   appears twice;

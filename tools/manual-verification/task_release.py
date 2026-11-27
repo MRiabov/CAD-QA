@@ -12,12 +12,16 @@ This is a manual-verification devtool. The generator never imports it.
 
 from __future__ import annotations
 
+import os
 import re
+import threading
 import traceback
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
 from task_oracle_schema import TaskOracle
@@ -168,6 +172,7 @@ class TaskRow(BaseModel):
     program_sha256: str = Field(min_length=64, max_length=64)
     program: str = Field(min_length=1)
     prompt: str | None = Field(default=None)
+    prompt_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
@@ -219,6 +224,8 @@ class Facets(BaseModel):
     subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)
     answer_meanings: list[str] = Field(default_factory=list)
+    review_enabled: bool = Field(default=False)
+    review_reason: str | None = Field(default=None)
 
 
 class TaskPage(BaseModel):
@@ -355,10 +362,7 @@ def prompt_preview(prompt: str, limit: int = 180) -> str:
 def diagnostics(row: ReleaseRow) -> tuple[DiagnosticEntry, ...]:
     """The label and value rows the detail panel hides under Diagnostics."""
 
-    slug = row.task_id.removeprefix("cadqatask:")
-    short_slug = slug if len(slug) <= 12 else f"{slug[:12]}…"
     return (
-        DiagnosticEntry(label="task", value=f"Task {short_slug}"),
         DiagnosticEntry(label="task_id", value=row.task_id),
         DiagnosticEntry(label="target category", value=row.target_category),
         DiagnosticEntry(
@@ -396,6 +400,7 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
         program_sha256=row.program_sha256,
         program=program_text(row.prompt),
         prompt=row.prompt,
+        prompt_sha256=row.prompt_sha256,
         choices=row.choices,
         diagnostics=list(diagnostics(row)),
     )
@@ -434,3 +439,209 @@ def detail(row: TaskRow) -> TaskDetail:
         diagnostics=row.diagnostics,
         oracle=row.oracle,
     )
+
+
+class ReviewVerdict(StrEnum):
+    """The closed verdict set of the task review ledger."""
+
+    PENDING = "pending"
+    PASS = "pass"
+    DEFECT = "defect"
+
+
+class TaskReview(BaseModel):
+    """One dataset release task review ledger row."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(min_length=1, max_length=200)
+    definition_sha256: str = Field(min_length=64, max_length=64)
+    prompt_sha256: str = Field(min_length=64, max_length=64)
+    verdict: ReviewVerdict
+    reviewer: str = Field(min_length=1, max_length=200)
+    reviewed_at: str = Field(min_length=1, max_length=40)
+    defect_note: str | None = Field(default=None, max_length=2000)
+    scene_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    scene_version: int | None = Field(default=None, ge=1)
+
+
+REVIEW_LEDGER_SCHEMA = pa.schema(
+    [
+        pa.field("task_id", pa.string(), nullable=False),
+        pa.field("definition_sha256", pa.string(), nullable=False),
+        pa.field("prompt_sha256", pa.string(), nullable=False),
+        pa.field("verdict", pa.string(), nullable=False),
+        pa.field("reviewer", pa.string(), nullable=False),
+        pa.field("reviewed_at", pa.string(), nullable=False),
+        pa.field("defect_note", pa.string(), nullable=True),
+        pa.field("scene_sha256", pa.string(), nullable=True),
+        pa.field("scene_version", pa.int64(), nullable=True),
+    ]
+)
+
+
+def release_run_dir(release: Path) -> Path | None:
+    """Return the run directory a release belongs to, when it is inside one."""
+
+    release_dir = release_table_path(release).parent
+    for candidate in (release_dir.parent, release_dir.parent.parent):
+        if (candidate / "03b-construct-task-definitions").is_dir():
+            return candidate
+        if (candidate / "05-validate-and-export-release").is_dir():
+            return candidate
+    return None
+
+
+def default_review_ledger_path(release: Path) -> Path | None:
+    """Return the run's review ledger path, or None for a copied release."""
+
+    run_dir = release_run_dir(release)
+    if run_dir is None:
+        return None
+    return run_dir / "05-validate-and-export-release" / "review-ledger.parquet"
+
+
+def definition_part_paths(definitions: Path) -> list[Path]:
+    """Resolve a task-definition stage directory, parts directory, or file."""
+
+    if definitions.is_file():
+        return [definitions]
+    if not definitions.is_dir():
+        raise SystemExit(f"definitions path does not exist: {definitions}")
+    parts = definitions / "parts"
+    if parts.is_dir():
+        return sorted(parts.glob("*.parquet"))
+    return sorted(definitions.glob("*.parquet"))
+
+
+def load_definition_hashes(definitions: Path) -> dict[str, str]:
+    """Read ``task_id`` and ``definition_sha256`` from the definition parts."""
+
+    hashes: dict[str, str] = {}
+    for path in definition_part_paths(definitions):
+        table = pq.read_table(path, columns=["task_id", "definition_sha256"])
+        for record in table.to_pylist():
+            task_id = record["task_id"]
+            definition_sha256 = record["definition_sha256"]
+            if task_id in hashes:
+                raise SystemExit(f"task definition {task_id} is in more than one part")
+            hashes[task_id] = definition_sha256
+    if not hashes:
+        raise SystemExit(f"no task definitions under {definitions}")
+    return hashes
+
+
+class ReviewStore:
+    """The append-only task review ledger and the definitions it keys on."""
+
+    def __init__(
+        self,
+        ledger_path: Path | None,
+        definition_hashes: dict[str, str],
+        reviewer: str,
+    ) -> None:
+        self.ledger_path = ledger_path
+        self.definition_hashes = definition_hashes
+        self.reviewer = reviewer
+        self._lock = threading.Lock()
+
+    @property
+    def enabled(self) -> bool:
+        """Whether an approval action can be recorded."""
+
+        return self.reason is None
+
+    @property
+    def reason(self) -> str | None:
+        """Why the approval action is unavailable, or None when it is."""
+
+        if self.ledger_path is None:
+            return "the release is not inside a run; pass --review-ledger"
+        if not self.definition_hashes:
+            return "the run has no task definitions; pass --definitions"
+        if not self.reviewer.strip():
+            return "no reviewer name; pass --reviewer"
+        return None
+
+    def reviews(self) -> list[TaskReview]:
+        """Read the ledger rows in append order."""
+
+        if self.ledger_path is None or not self.ledger_path.exists():
+            return []
+        table = pq.read_table(self.ledger_path)
+        if not table.schema.equals(REVIEW_LEDGER_SCHEMA):
+            raise ValueError(
+                f"{self.ledger_path} does not have the task review ledger schema"
+            )
+        return [TaskReview.model_validate(record) for record in table.to_pylist()]
+
+    def latest(self, task_id: str) -> TaskReview | None:
+        """The latest row for one task; a later row supersedes an earlier one."""
+
+        matching = [review for review in self.reviews() if review.task_id == task_id]
+        return matching[-1] if matching else None
+
+    def append(
+        self,
+        row: TaskRow,
+        verdict: ReviewVerdict,
+        defect_note: str | None,
+        scene_sha256: str,
+        scene_version: int,
+    ) -> TaskReview:
+        """Append one verdict for a release row and return the written row."""
+
+        reason = self.reason
+        if reason is not None:
+            raise ValueError(reason)
+        definition_sha256 = self.definition_hashes.get(row.task_id)
+        if definition_sha256 is None:
+            raise ValueError(f"no task definition for {row.task_id}")
+        if row.prompt_sha256 is None:
+            raise ValueError(f"{row.task_id} has no rendered prompt")
+        note = defect_note.strip() if defect_note is not None else None
+        if verdict is ReviewVerdict.DEFECT and not note:
+            raise ValueError("a defect needs a note")
+        review = TaskReview(
+            task_id=row.task_id,
+            definition_sha256=definition_sha256,
+            prompt_sha256=row.prompt_sha256,
+            verdict=verdict,
+            reviewer=self.reviewer,
+            reviewed_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            defect_note=note or None,
+            scene_sha256=scene_sha256,
+            scene_version=scene_version,
+        )
+        with self._lock:
+            existing = (
+                pq.read_table(self.ledger_path)
+                if self.ledger_path is not None and self.ledger_path.exists()
+                else pa.Table.from_pylist([], schema=REVIEW_LEDGER_SCHEMA)
+            )
+            if not existing.schema.equals(REVIEW_LEDGER_SCHEMA):
+                raise ValueError(
+                    f"{self.ledger_path} does not have the task review ledger schema"
+                )
+            written = pa.Table.from_pylist(
+                [review.model_dump(mode="json")], schema=REVIEW_LEDGER_SCHEMA
+            )
+            combined = pa.concat_tables([existing, written])
+            assert self.ledger_path is not None
+            self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.ledger_path.with_name(self.ledger_path.name + ".tmp")
+            pq.write_table(combined, temporary)
+            os.replace(temporary, self.ledger_path)
+        return review
+
+
+class ReviewRequest(BaseModel):
+    """The body of one approval action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(min_length=1, max_length=200)
+    verdict: ReviewVerdict
+    defect_note: str | None = Field(default=None, max_length=2000)
+    scene_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    scene_version: int | None = Field(default=None, ge=1)

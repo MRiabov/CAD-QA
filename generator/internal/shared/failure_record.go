@@ -10,36 +10,40 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
 // PipelineStage is a pipeline stage name in the snake case used by the failure
-// record. Only stages that write failure rows have a constant here.
-type PipelineStage string
+// record. Only stages that write failure rows have a constant here. The identifier is
+// declared in iocontracts so review-ledger rows can carry it without an import
+// cycle.
+type PipelineStage = iocontracts.PipelineStage
 
 const (
-	PipelineStage01dNormalizePrograms        PipelineStage = "01d_normalize_programs"
-	PipelineStage02aExtractCadqueryAst       PipelineStage = "02a_extract_cadquery_ast"
-	PipelineStage02bExecuteCadquery          PipelineStage = "02b_execute_cadquery"
-	PipelineStage02cBuildCadGraph            PipelineStage = "02c_build_cad_graph"
-	PipelineStage03bConstructTaskDefinitions PipelineStage = "03b_construct_task_definitions"
-	PipelineStage05ValidateAndExportRelease  PipelineStage = "05_validate_and_export_release"
+	PipelineStage01dNormalizePrograms        = iocontracts.PipelineStage01dNormalizePrograms
+	PipelineStage02aExtractCadqueryAst       = iocontracts.PipelineStage02aExtractCadqueryAst
+	PipelineStage02bExecuteCadquery          = iocontracts.PipelineStage02bExecuteCadquery
+	PipelineStage02cBuildCadGraph            = iocontracts.PipelineStage02cBuildCadGraph
+	PipelineStage03bConstructTaskDefinitions = iocontracts.PipelineStage03bConstructTaskDefinitions
+	PipelineStage05ValidateAndExportRelease  = iocontracts.PipelineStage05ValidateAndExportRelease
 )
 
 // FailureDisposition is the closed set that says why a rejection is legitimate.
 // It is a function of the PipelineStage value and the reason code: a rejecting
 // pipeline stage's closed reason set names the disposition its reasons carry.
-type FailureDisposition string
+type FailureDisposition = iocontracts.FailureDisposition
 
 const (
 	// FailureDispositionByDesign is a rejection the contract intends at the
 	// declared scope.
-	FailureDispositionByDesign FailureDisposition = "by_design"
+	FailureDispositionByDesign = iocontracts.FailureDispositionByDesign
 	// FailureDispositionCorpusDefect is an invalid CadQuery program or a
 	// runtime result the contract excludes.
-	FailureDispositionCorpusDefect FailureDisposition = "corpus_defect"
+	FailureDispositionCorpusDefect = iocontracts.FailureDispositionCorpusDefect
 	// FailureDispositionExtractorGap is a supported construct a pipeline stage
 	// failed to capture or process.
-	FailureDispositionExtractorGap FailureDisposition = "extractor_gap"
+	FailureDispositionExtractorGap = iocontracts.FailureDispositionExtractorGap
 )
 
 // FailureRecordNamespace is the UUID v5 namespace for failure_id values. It is
@@ -131,7 +135,7 @@ func (r FailureRecord) Validate() error {
 	if r.FailureID == uuid.Nil {
 		return errors.New("failure record: failure_id is zero")
 	}
-	if !r.PipelineStage.valid() {
+	if !r.PipelineStage.IsValid() {
 		return fmt.Errorf("failure record: unknown pipeline stage %q", r.PipelineStage)
 	}
 	if r.ProgramID == "" {
@@ -140,7 +144,7 @@ func (r FailureRecord) Validate() error {
 	if r.ReasonCode == "" {
 		return errors.New("failure record: reason_code is empty")
 	}
-	if !r.Disposition.valid() {
+	if !r.Disposition.IsValid() {
 		return fmt.Errorf("failure record: unknown disposition %q", r.Disposition)
 	}
 	if r.Detail == "" {
@@ -200,31 +204,6 @@ func MergeFailureRecords(records []FailureRecord) ([]FailureRecord, error) {
 	return result, nil
 }
 
-func (s PipelineStage) valid() bool {
-	switch s {
-	case PipelineStage01dNormalizePrograms,
-		PipelineStage02aExtractCadqueryAst,
-		PipelineStage02bExecuteCadquery,
-		PipelineStage02cBuildCadGraph,
-		PipelineStage03bConstructTaskDefinitions,
-		PipelineStage05ValidateAndExportRelease:
-		return true
-	default:
-		return false
-	}
-}
-
-func (d FailureDisposition) valid() bool {
-	switch d {
-	case FailureDispositionByDesign,
-		FailureDispositionCorpusDefect,
-		FailureDispositionExtractorGap:
-		return true
-	default:
-		return false
-	}
-}
-
 func sameFailureColumns(left, right FailureRecord) bool {
 	return left.FailureID == right.FailureID &&
 		left.PipelineStage == right.PipelineStage &&
@@ -282,4 +261,36 @@ func canonicalJSON(document any) ([]byte, error) {
 // serialize small typed control documents.
 func CanonicalJSON(document any) ([]byte, error) {
 	return canonicalJSON(document)
+}
+
+// SortFailureRecords puts rows in the merge order of
+// failure-record.md#merge-and-order: pipeline stage, program id, task id with
+// nulls first, then reason code. It is the stable sort a complete failure part
+// is written in.
+func SortFailureRecords(records []FailureRecord) {
+	slices.SortFunc(records, func(left, right FailureRecord) int {
+		if order := cmp.Compare(left.PipelineStage, right.PipelineStage); order != 0 {
+			return order
+		}
+		if order := cmp.Compare(left.ProgramID, right.ProgramID); order != 0 {
+			return order
+		}
+		if order := compareOptionalString(left.TaskID, right.TaskID); order != 0 {
+			return order
+		}
+		return cmp.Compare(left.ReasonCode, right.ReasonCode)
+	})
+}
+
+func compareOptionalString(left, right *string) int {
+	switch {
+	case left == nil && right == nil:
+		return 0
+	case left == nil:
+		return -1
+	case right == nil:
+		return 1
+	default:
+		return cmp.Compare(*left, *right)
+	}
 }

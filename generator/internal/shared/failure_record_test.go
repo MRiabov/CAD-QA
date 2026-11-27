@@ -216,11 +216,11 @@ func TestFailureDispositionValid(t *testing.T) {
 		FailureDispositionCorpusDefect,
 		FailureDispositionExtractorGap,
 	} {
-		if !disposition.valid() {
+		if !disposition.IsValid() {
 			t.Fatalf("documented disposition %q is not valid", disposition)
 		}
 	}
-	if FailureDisposition("scope_exclusion").valid() {
+	if FailureDisposition("scope_exclusion").IsValid() {
 		t.Fatal("an undocumented disposition is valid")
 	}
 }

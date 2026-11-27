@@ -1,7 +1,7 @@
 // Command generator is the CAD-QA dataset generator.
 //
 // There is one binary. It owns the run directory, the run lock, pipeline stage
-// selection, the shared cache, and the exit codes. Python stage workers are
+// selection, the shared cache, and the exit codes. Python pipeline stage workers are
 // child processes; bulk data crosses the boundary as Parquet.
 package main
 

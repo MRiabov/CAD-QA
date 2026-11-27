@@ -1,0 +1,346 @@
+// Package validate_and_export_release implements 05 validate and export release.
+//
+// The walking skeleton exports under the skeleton validation mode: it enforces
+// release-table validation, failure reconciliation, and graph_completeness,
+// runs only the checks release-checks.yaml lists, and reads no support table and
+// no review ledger.
+package validate_and_export_release
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+)
+
+// ExporterVersion is the 05 exporter version.
+const ExporterVersion = "1"
+
+// Input is one 05 pass.
+type Input struct {
+	RunDir                 string
+	RunNumber              int
+	Manifest               iocontracts.RunManifest
+	Checks                 shared.CheckPolicy
+	PromptTemplateVersion  string
+	ExternalManifestPath   string
+	ReleaseTableParts      []string
+	FailurePartPaths       []string
+	CompletenessParts      []string
+	ReleaseRoot            string
+	ArtifactIdentitySHA256 iocontracts.Sha256
+	GeneratorVersion       string
+}
+
+// Output is the written release.
+type Output struct {
+	ReleaseID          string
+	ReleasePath        string
+	ReleaseTableSHA256 iocontracts.Sha256
+	TaskCount          int
+	FailureCount       int
+}
+
+// Run validates the release and writes it atomically.
+func Run(ctx context.Context, input Input) (Output, error) {
+	if err := ctx.Err(); err != nil {
+		return Output{}, err
+	}
+	table, err := readReleaseTable(input.ReleaseTableParts)
+	if err != nil {
+		return Output{}, err
+	}
+	failures, err := mergeFailures(input.FailurePartPaths)
+	if err != nil {
+		return Output{}, err
+	}
+	completeness, err := readCompleteness(input.CompletenessParts)
+	if err != nil {
+		return Output{}, err
+	}
+	if err := validateTable(table, completeness); err != nil {
+		return Output{}, err
+	}
+	if err := reconcile(input, table, failures); err != nil {
+		return Output{}, err
+	}
+	releaseID, err := releaseID(input)
+	if err != nil {
+		return Output{}, err
+	}
+	releasePath := filepath.Join(input.ReleaseRoot, releaseID)
+	if _, err := os.Stat(releasePath); err == nil {
+		return Output{}, fmt.Errorf("release %s already exists", releasePath)
+	}
+	staging := filepath.Join(input.ReleaseRoot, ".tmp-"+releaseID)
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		return Output{}, fmt.Errorf("create release staging directory: %w", err)
+	}
+	cleanup := func() { _ = os.RemoveAll(staging) }
+	releaseFile := filepath.Join(staging, "release.parquet")
+	if err := shared.WriteParquetPart(releaseFile, table, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem05ValidateAndExportRelease,
+		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		SchemaVersion:          "cadqa-release-v1",
+		GeneratorVersion:       input.GeneratorVersion,
+		Complete:               true,
+	}); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	tableHash, err := shared.SHA256File(releaseFile)
+	if err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	if err := shared.WriteParquetPart(filepath.Join(staging, "failures.parquet"), failures, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem05ValidateAndExportRelease,
+		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		SchemaVersion:          "cadqa-failure-record-v1",
+		GeneratorVersion:       input.GeneratorVersion,
+		Complete:               true,
+	}); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash)
+	if err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	if err := shared.WriteJSONAtomic(filepath.Join(staging, "manifest.json"), manifest); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	if err := os.WriteFile(filepath.Join(staging, "dataset-card.md"), []byte(datasetCard(manifest)), 0o644); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	if err := syncTree(staging); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	if err := os.Rename(staging, releasePath); err != nil {
+		cleanup()
+		return Output{}, fmt.Errorf("rename release into place: %w", err)
+	}
+	if err := replaceCurrent(input.ReleaseRoot, releaseID); err != nil {
+		return Output{}, err
+	}
+	return Output{
+		ReleaseID:          releaseID,
+		ReleasePath:        releasePath,
+		ReleaseTableSHA256: tableHash,
+		TaskCount:          len(table),
+		FailureCount:       len(failures),
+	}, nil
+}
+
+func readReleaseTable(paths []string) (iocontracts.ReleaseTable, error) {
+	var table iocontracts.ReleaseTable
+	seen := map[string]struct{}{}
+	for _, path := range paths {
+		rows, err := shared.ReadParquet[iocontracts.ReleaseRow](path)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if _, duplicate := seen[row.TaskID]; duplicate {
+				return nil, fmt.Errorf("release table has duplicate task_id %q", row.TaskID)
+			}
+			seen[row.TaskID] = struct{}{}
+			table = append(table, row)
+		}
+	}
+	sort.Slice(table, func(left, right int) bool {
+		return table[left].TaskID < table[right].TaskID
+	})
+	return table, nil
+}
+
+func readCompleteness(paths []string) ([]iocontracts.GraphCompletenessReport, error) {
+	var reports []iocontracts.GraphCompletenessReport
+	for _, path := range paths {
+		rows, err := shared.ReadParquet[iocontracts.GraphCompletenessReport](path)
+		if err != nil {
+			return nil, err
+		}
+		reports = append(reports, rows...)
+	}
+	sort.Slice(reports, func(left, right int) bool {
+		return reports[left].ProgramID < reports[right].ProgramID
+	})
+	return reports, nil
+}
+
+func releaseID(input Input) (string, error) {
+	identity := struct {
+		GeneratorVersion              string                          `json:"generator_version"`
+		ImplementationScope           iocontracts.ImplementationScope `json:"implementation_scope"`
+		ExternalDatasetManifestSHA256 iocontracts.Sha256              `json:"external_dataset_manifest_sha256"`
+		BalancePolicySHA256           iocontracts.Sha256              `json:"balance_policy_sha256"`
+		PromptTemplateVersion         string                          `json:"prompt_template_version"`
+		PromptsYAMLSHA256             iocontracts.Sha256              `json:"prompts_yaml_sha256"`
+		ReleaseSeed                   int64                           `json:"release_seed"`
+	}{
+		GeneratorVersion:              input.GeneratorVersion,
+		ImplementationScope:           input.Manifest.ImplementationScope,
+		ExternalDatasetManifestSHA256: externalManifestHash(input),
+		BalancePolicySHA256:           input.Manifest.PolicyFiles.Balance.SHA256,
+		PromptTemplateVersion:         input.PromptTemplateVersion,
+		PromptsYAMLSHA256:             input.Manifest.PolicyFiles.Prompts.SHA256,
+		ReleaseSeed:                   input.Manifest.ReleaseSeed,
+	}
+	hash, err := shared.SHA256Canonical(identity)
+	if err != nil {
+		return "", err
+	}
+	return "cadqarel:" + string(hash), nil
+}
+
+func externalManifestHash(input Input) iocontracts.Sha256 {
+	manifest, err := readExternalManifest(input.ExternalManifestPath)
+	if err != nil {
+		return ""
+	}
+	hash, err := shared.ExternalDatasetManifestSHA256(manifest)
+	if err != nil {
+		return ""
+	}
+	return hash
+}
+
+func reconcile(input Input, table iocontracts.ReleaseTable, failures []shared.FailureRecord) error {
+	pipelineStageRows := map[iocontracts.PipelineStageStem]int64{}
+	for _, pipelineStage := range []iocontracts.PipelineStageStem{
+		iocontracts.Stem01cFetchProgramPool,
+		iocontracts.Stem01dNormalizePrograms,
+		iocontracts.Stem02aExtractCadQueryAST,
+		iocontracts.Stem02bExecuteCadQuery,
+		iocontracts.Stem02cBuildCADGraph,
+		iocontracts.Stem03bConstructTaskDefinitions,
+		iocontracts.Stem04RenderPromptAndChoices,
+	} {
+		marker, err := shared.ReadPipelineStageMarker(input.RunDir, pipelineStage)
+		if err != nil {
+			return err
+		}
+		if marker == nil {
+			return fmt.Errorf("pipeline stage %s has no completion marker", pipelineStage)
+		}
+		pipelineStageRows[pipelineStage] = marker.RowCount
+	}
+	chain := []iocontracts.PipelineStageStem{
+		iocontracts.Stem01dNormalizePrograms,
+		iocontracts.Stem02aExtractCadQueryAST,
+		iocontracts.Stem02bExecuteCadQuery,
+		iocontracts.Stem02cBuildCADGraph,
+		iocontracts.Stem03bConstructTaskDefinitions,
+		iocontracts.Stem04RenderPromptAndChoices,
+	}
+	previous := pipelineStageRows[iocontracts.Stem01cFetchProgramPool]
+	poolCount := previous
+	for _, pipelineStage := range chain {
+		marker, err := shared.ReadPipelineStageMarker(input.RunDir, pipelineStage)
+		if err != nil {
+			return err
+		}
+		recordedFailures := countFailuresAt(failures, pipelineStage)
+		if marker.RowCount+int64(recordedFailures) != previous {
+			return fmt.Errorf(
+				"failure reconciliation at %s: %d entered, %d left, %d recorded",
+				pipelineStage, previous, marker.RowCount, recordedFailures,
+			)
+		}
+		previous = marker.RowCount
+	}
+	if int64(len(table))+int64(distinctFailedPrograms(failures)) != poolCount {
+		return fmt.Errorf(
+			"release has %d tasks and %d rejected programs, pool has %d programs",
+			len(table), distinctFailedPrograms(failures), poolCount,
+		)
+	}
+	return nil
+}
+
+func countFailuresAt(failures []shared.FailureRecord, pipelineStage iocontracts.PipelineStageStem) int {
+	count := 0
+	for _, failure := range failures {
+		if string(failure.PipelineStage) == pipelineStageFailureName(pipelineStage) {
+			count++
+		}
+	}
+	return count
+}
+
+func pipelineStageFailureName(pipelineStage iocontracts.PipelineStageStem) string {
+	switch pipelineStage {
+	case iocontracts.Stem01dNormalizePrograms:
+		return string(iocontracts.PipelineStage01dNormalizePrograms)
+	case iocontracts.Stem02aExtractCadQueryAST:
+		return string(iocontracts.PipelineStage02aExtractCadqueryAst)
+	case iocontracts.Stem02bExecuteCadQuery:
+		return string(iocontracts.PipelineStage02bExecuteCadquery)
+	case iocontracts.Stem02cBuildCADGraph:
+		return string(iocontracts.PipelineStage02cBuildCadGraph)
+	case iocontracts.Stem03bConstructTaskDefinitions:
+		return string(iocontracts.PipelineStage03bConstructTaskDefinitions)
+	default:
+		return ""
+	}
+}
+
+func distinctFailedPrograms(failures []shared.FailureRecord) int {
+	seen := map[string]struct{}{}
+	for _, failure := range failures {
+		seen[failure.ProgramID] = struct{}{}
+	}
+	return len(seen)
+}
+
+func replaceCurrent(root, releaseID string) error {
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
+	}
+	temporary := filepath.Join(root, ".current.tmp")
+	_ = os.Remove(temporary)
+	if err := os.Symlink(releaseID, temporary); err != nil {
+		return fmt.Errorf("create release/current symlink: %w", err)
+	}
+	if err := os.Rename(temporary, filepath.Join(root, "current")); err != nil {
+		_ = os.Remove(temporary)
+		return fmt.Errorf("replace release/current: %w", err)
+	}
+	return nil
+}
+
+func syncTree(directory string) error {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		handle, err := os.Open(filepath.Join(directory, entry.Name()))
+		if err != nil {
+			return err
+		}
+		if err := handle.Sync(); err != nil {
+			handle.Close()
+			return err
+		}
+		handle.Close()
+	}
+	handle, err := os.Open(directory)
+	if err != nil {
+		return err
+	}
+	defer handle.Close()
+	return handle.Sync()
+}
+
+func nowUTC() string { return time.Now().UTC().Format(time.RFC3339) }

@@ -13,12 +13,28 @@ type S01dNormalizeProgramsContract struct {
 
 // The 01d request: which program pool parts to normalize and where to write.
 type S01dNormalizeProgramsRequest struct {
+	// ArtifactIdentitySha256 corresponds to the JSON schema field
+	// "artifact_identity_sha256".
+	ArtifactIdentitySha256 string `json:"artifact_identity_sha256,omitempty,omitzero"`
+
+	// FlushIntervalMs corresponds to the JSON schema field "flush_interval_ms".
+	FlushIntervalMs int `json:"flush_interval_ms,omitempty,omitzero"`
+
+	// FlushRows corresponds to the JSON schema field "flush_rows".
+	FlushRows int `json:"flush_rows,omitempty,omitzero"`
+
+	// GeneratorVersion corresponds to the JSON schema field "generator_version".
+	GeneratorVersion string `json:"generator_version,omitempty,omitzero"`
+
 	// OutputDirectory corresponds to the JSON schema field "output_directory".
 	OutputDirectory string `json:"output_directory"`
 
 	// ProgramPoolPartPaths corresponds to the JSON schema field
 	// "program_pool_part_paths".
 	ProgramPoolPartPaths []string `json:"program_pool_part_paths"`
+
+	// ShardCount corresponds to the JSON schema field "shard_count".
+	ShardCount int `json:"shard_count,omitempty,omitzero"`
 
 	// ShardIndex corresponds to the JSON schema field "shard_index".
 	ShardIndex int `json:"shard_index"`
@@ -30,7 +46,7 @@ type S01dNormalizeProgramsResult struct {
 	FailureCount int `json:"failure_count"`
 
 	// FailurePartPath corresponds to the JSON schema field "failure_part_path".
-	FailurePartPath string `json:"failure_part_path"`
+	FailurePartPath string `json:"failure_part_path,omitempty,omitzero"`
 
 	// NormalizationVersion corresponds to the JSON schema field
 	// "normalization_version".
@@ -40,5 +56,5 @@ type S01dNormalizeProgramsResult struct {
 	NormalizedCount int `json:"normalized_count"`
 
 	// NormalizedPartPath corresponds to the JSON schema field "normalized_part_path".
-	NormalizedPartPath string `json:"normalized_part_path"`
+	NormalizedPartPath string `json:"normalized_part_path,omitempty,omitzero"`
 }

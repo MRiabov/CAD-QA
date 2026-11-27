@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "S02aExtractCadqueryAstRequest": {
+      "additionalProperties": false,
+      "description": "The 02a request: which normalized programs to extract and where to write.",
+      "properties": {
+        "artifact_identity_sha256": {
+          "default": "",
+          "maxLength": 64,
+          "title": "Artifact Identity Sha256",
+          "type": "string"
+        },
+        "flush_interval_ms": {
+          "default": 30000,
+          "minimum": 1,
+          "title": "Flush Interval Ms",
+          "type": "integer"
+        },
+        "flush_rows": {
+          "default": 10000,
+          "minimum": 1,
+          "title": "Flush Rows",
+          "type": "integer"
+        },
+        "generator_version": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Generator Version",
+          "type": "string"
+        },
+        "normalized_part_paths": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Normalized Part Paths",
+          "type": "array"
+        },
+        "output_directory": {
+          "minLength": 1,
+          "title": "Output Directory",
+          "type": "string"
+        },
+        "shard_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Shard Count",
+          "type": "integer"
+        },
+        "shard_index": {
+          "minimum": 0,
+          "title": "Shard Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "normalized_part_paths",
+        "output_directory",
+        "shard_index"
+      ],
+      "title": "S02aExtractCadqueryAstRequest",
+      "type": "object"
+    },
+    "S02aExtractCadqueryAstResult": {
+      "additionalProperties": false,
+      "description": "The 02a result: the AST table directory and the failure part.",
+      "properties": {
+        "ast_part_directory": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Ast Part Directory",
+          "type": "string"
+        },
+        "ast_schema_version": {
+          "minLength": 1,
+          "title": "Ast Schema Version",
+          "type": "string"
+        },
+        "failure_count": {
+          "minimum": 0,
+          "title": "Failure Count",
+          "type": "integer"
+        },
+        "failure_part_path": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Failure Part Path",
+          "type": "string"
+        },
+        "success_count": {
+          "minimum": 0,
+          "title": "Success Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "success_count",
+        "failure_count",
+        "ast_schema_version"
+      ],
+      "title": "S02aExtractCadqueryAstResult",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/MRiabov/CAD-QA/contracts/worker/v1/s02a_extract_cadquery_ast.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The 02a request and result pair.",
+  "properties": {
+    "request": {
+      "$ref": "#/$defs/S02aExtractCadqueryAstRequest"
+    },
+    "result": {
+      "$ref": "#/$defs/S02aExtractCadqueryAstResult"
+    }
+  },
+  "required": [
+    "request",
+    "result"
+  ],
+  "title": "S02aExtractCadqueryAstContract",
+  "type": "object"
+}

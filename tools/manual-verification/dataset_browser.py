@@ -28,6 +28,7 @@ This is a manual-verification devtool. The generator never imports it.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import logging
 import mimetypes
@@ -39,19 +40,25 @@ from pathlib import Path
 from typing import Any, override
 from urllib.parse import parse_qs, unquote, urlparse
 
+from pydantic import ValidationError
 from task_oracles import load_oracle_rows
 from task_release import (
     Facets,
+    ReviewRequest,
+    ReviewStore,
     TaskDetail,
     TaskPage,
     TaskRow,
+    default_review_ledger_path,
     detail,
     execute_program,
+    load_definition_hashes,
     load_release_rows,
+    release_run_dir,
     release_table_path,
     summary,
 )
-from task_scene import SCENE_VERSION, ScenePayload, scene_from_shape
+from task_scene import SCENE_VERSION, ScenePayload, scene_digest, scene_from_shape
 
 LOGGER = logging.getLogger("cadqa.dataset_browser")
 MAX_PAGE_SIZE = 200
@@ -83,7 +90,13 @@ class TaskIndex:
     panel.
     """
 
-    def __init__(self, rows: list[TaskRow], cache_dir: Path, input_kind: str) -> None:
+    def __init__(
+        self,
+        rows: list[TaskRow],
+        cache_dir: Path,
+        input_kind: str,
+        review_store: ReviewStore | None = None,
+    ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
         self.by_id = {row.task_id: row for row in rows}
@@ -95,6 +108,12 @@ class TaskIndex:
             subsets=sorted({row.subset for row in self.rows}),
             target_categories=sorted({row.target_category for row in self.rows}),
             answer_meanings=sorted({row.answer_meaning for row in self.rows}),
+            review_enabled=review_store.enabled if review_store is not None else False,
+            review_reason=(
+                review_store.reason
+                if review_store is not None
+                else "gold mode is read-only"
+            ),
         )
 
     def page(
@@ -197,6 +216,7 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
     server_version = "CADQADatasetBrowser/1"
     index: TaskIndex
     web_dist: Path
+    review_store: ReviewStore | None = None
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -204,6 +224,21 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         try:
             if path == "/api/facets":
                 self._send_json(self.index.facets.model_dump())
+            elif path == "/api/reviews":
+                task_id = _str_param(parse_qs(parsed.query), "task_id")
+                if not task_id:
+                    raise BadRequest("task_id is required")
+                review = (
+                    self.review_store.latest(task_id)
+                    if self.review_store is not None
+                    else None
+                )
+                self._send_json(
+                    {
+                        "task_id": task_id,
+                        "review": review.model_dump(mode="json") if review else None,
+                    }
+                )
             elif path == "/api/tasks":
                 self._send_json(self._tasks(parse_qs(parsed.query)).model_dump())
             elif path.startswith("/api/tasks/") and path.endswith("/scene"):
@@ -218,6 +253,47 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.BAD_REQUEST, str(error))
         except KeyError:
             self._send_error(HTTPStatus.NOT_FOUND, "task not found")
+        except Exception as error:
+            LOGGER.exception("request failed: %s", path)
+            self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
+
+    def do_POST(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        try:
+            if path != "/api/reviews":
+                self._send_error(HTTPStatus.NOT_FOUND, "file not found")
+                return
+            store = self.review_store
+            if store is None or not store.enabled:
+                reason = store.reason if store is not None else "gold mode is read-only"
+                raise BadRequest(reason or "review is unavailable")
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length) or b"{}")
+            request = ReviewRequest.model_validate(body)
+            row = self.index.by_id.get(request.task_id)
+            if row is None:
+                self._send_error(HTTPStatus.NOT_FOUND, "task not found")
+                return
+            scene = self.index.scene(row.task_id)
+            digest = scene_digest(scene)
+            if request.scene_sha256 is not None and request.scene_sha256 != digest:
+                raise BadRequest("scene_sha256 does not match the served scene")
+            if (
+                request.scene_version is not None
+                and request.scene_version != scene.scene_version
+            ):
+                raise BadRequest("scene_version does not match the served scene")
+            review = store.append(
+                row,
+                request.verdict,
+                request.defect_note,
+                digest,
+                scene.scene_version,
+            )
+            self._send_json(review.model_dump(mode="json"), status=HTTPStatus.CREATED)
+        except (BadRequest, ValidationError, ValueError) as error:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(error))
         except Exception as error:
             LOGGER.exception("request failed: %s", path)
             self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
@@ -286,13 +362,17 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         LOGGER.info("%s - %s", self.address_string(), format % args)
 
 
-def build_handler(index: TaskIndex, web_dist: Path) -> type[DatasetBrowserHandler]:
-    """Bind one task index and web build to a handler class."""
+def build_handler(
+    index: TaskIndex,
+    web_dist: Path,
+    review_store: ReviewStore | None = None,
+) -> type[DatasetBrowserHandler]:
+    """Bind one task index, web build, and review ledger to a handler class."""
 
     return type(
         "BoundDatasetBrowserHandler",
         (DatasetBrowserHandler,),
-        {"index": index, "web_dist": web_dist},
+        {"index": index, "web_dist": web_dist, "review_store": review_store},
     )
 
 
@@ -323,7 +403,37 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path(__file__).with_name("dataset-browser") / "dist",
         help="built Vite+ app to serve",
     )
+    parser.add_argument(
+        "--definitions",
+        type=Path,
+        help="task-definition parts used to key the review ledger",
+    )
+    parser.add_argument(
+        "--review-ledger",
+        type=Path,
+        help="review ledger path; defaults to the run's 05 stage directory",
+    )
+    parser.add_argument(
+        "--reviewer",
+        default=getpass.getuser(),
+        help="reviewer name recorded in the ledger",
+    )
     return parser
+
+
+def build_review_store(args: argparse.Namespace) -> ReviewStore:
+    """Resolve the definition parts and ledger path for one release."""
+
+    definitions = args.definitions
+    if definitions is None:
+        run_dir = release_run_dir(args.release)
+        if run_dir is not None:
+            candidate = run_dir / "03b-construct-task-definitions"
+            if candidate.is_dir():
+                definitions = candidate
+    hashes = load_definition_hashes(definitions) if definitions is not None else {}
+    ledger = args.review_ledger or default_review_ledger_path(args.release)
+    return ReviewStore(ledger, hashes, args.reviewer)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -332,6 +442,7 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    review_store: ReviewStore | None = None
     if args.oracles is not None:
         rows = load_oracle_rows(args.oracles)
         index = TaskIndex(rows, args.cache_dir, input_kind="gold")
@@ -340,11 +451,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         table_path = release_table_path(args.release)
         rows = load_release_rows(table_path)
-        index = TaskIndex(rows, args.cache_dir, input_kind="release")
+        review_store = build_review_store(args)
+        index = TaskIndex(
+            rows,
+            args.cache_dir,
+            input_kind="release",
+            review_store=review_store,
+        )
         input_line = f"Release table: {table_path}"
         title = "CAD-QA dataset browser"
     server = ThreadingHTTPServer(
-        (args.host, args.port), build_handler(index, args.web_dist)
+        (args.host, args.port),
+        build_handler(index, args.web_dist, review_store),
     )
     url = f"http://{args.host}:{server.server_port}"
     built = "built" if args.web_dist.is_dir() else "not built; run pnpm build"
@@ -353,6 +471,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Rows: {len(index.rows)}")
     print(f"Scene cache: {args.cache_dir}")
     print(f"Web app: {args.web_dist} ({built})")
+    print(
+        f"Review: {'enabled' if review_store and review_store.enabled else 'read-only'}"
+    )
+    if review_store is not None and review_store.reason is not None:
+        print(f"Review unavailable: {review_store.reason}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -130,6 +130,7 @@ boundary defects:
 | The graph attribute enums (`FaceSurfaceKind`, `EdgeCurveKind`, `EdgeEnd`, `ProfileKind`, `WorkplaneKind`, `NamedPlane`, `PathKind`, `PathSegmentKind`, `RegionSign`, `SelectorKind`) and `MeasurementValueKind` / `EvidenceRefKind` were `string` fields, so the closed value set lived only in prose. | Declared them as named Go string enums and typed the fields. Declared `TopologyRelationKind` and typed the runtime topology records. |
 | `ReleaseTable` was a struct with `release_id` and `rows`, but `release.parquet` is one row per task and has no `release_id` column. | Declared `ReleaseTable` as `[]ReleaseRow`; `release_id` stays in `ReleaseManifest`. |
 | `PolicyFiles.Tolerance` carried a `version` that the run contract assigns only at the top level. | Gave it the single-field `TolerancePolicyFileRef`; `tolerance_policy_version` stays top-level. |
+| `PolicyFiles.Prompts` used the integer `PolicyFileRef`, but `prompts.yaml` declares a string template version. | Gave it `PromptFileRef` with a string `version`. |
 | `ExecutionEnvironment` carried an `environment_id` that the run-contract field list omits and the runtime schema derives. | Removed the field from the environment record; the runtime schema computes it as the canonical hash of the five environment-class fields. |
 | The three review-ledger row schemas had no typed declaration. | Declared `TaskReviewLedgerRow`, `AbsenceLedgerRow`, and `ResidualLedgerRow` in the `05` models. |
 

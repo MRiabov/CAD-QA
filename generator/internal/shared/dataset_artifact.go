@@ -132,6 +132,28 @@ func WriteParquetAtomic[T any](
 // ReadParquet reads a typed Parquet file. The row type may name a subset of the
 // file schema, in which case only those columns are loaded.
 func ReadParquet[T any](path string, options ...parquet.ReaderOption) ([]T, error) {
+	// A schema-only Parquet file written by PyArrow has no row group, and
+	// parquet-go's row reader does not handle that shape. The file is valid and
+	// empty, so return an empty slice without asking for rows.
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("read Parquet %s: %w", path, err)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, fmt.Errorf("read Parquet %s: %w", path, err)
+	}
+	parquetFile, err := parquet.OpenFile(file, info.Size())
+	if err != nil {
+		file.Close()
+		return nil, fmt.Errorf("read Parquet %s: %w", path, err)
+	}
+	numRows := parquetFile.NumRows()
+	file.Close()
+	if numRows == 0 {
+		return []T{}, nil
+	}
 	rows, err := parquet.ReadFile[T](path, options...)
 	if err != nil {
 		return nil, fmt.Errorf("read Parquet %s: %w", path, err)

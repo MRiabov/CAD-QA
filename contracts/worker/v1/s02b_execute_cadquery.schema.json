@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "S02bExecuteCadqueryRequest": {
+      "additionalProperties": false,
+      "description": "The 02b request: one normalized program and its AST result.",
+      "properties": {
+        "artifact_identity_sha256": {
+          "default": "",
+          "maxLength": 64,
+          "title": "Artifact Identity Sha256",
+          "type": "string"
+        },
+        "ast_part_directory": {
+          "minLength": 1,
+          "title": "Ast Part Directory",
+          "type": "string"
+        },
+        "generator_version": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Generator Version",
+          "type": "string"
+        },
+        "implementation_scope": {
+          "default": "p0",
+          "minLength": 1,
+          "title": "Implementation Scope",
+          "type": "string"
+        },
+        "memory_limit_bytes": {
+          "default": 2147483648,
+          "exclusiveMinimum": 0,
+          "title": "Memory Limit Bytes",
+          "type": "integer"
+        },
+        "normalized_part_path": {
+          "minLength": 1,
+          "title": "Normalized Part Path",
+          "type": "string"
+        },
+        "output_directory": {
+          "minLength": 1,
+          "title": "Output Directory",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 30,
+          "exclusiveMinimum": 0,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "normalized_part_path",
+        "ast_part_directory",
+        "output_directory"
+      ],
+      "title": "S02bExecuteCadqueryRequest",
+      "type": "object"
+    },
+    "S02bExecuteCadqueryResult": {
+      "additionalProperties": false,
+      "description": "The 02b result: the runtime table directory or the failure part.",
+      "properties": {
+        "failure_part_path": {
+          "default": "",
+          "title": "Failure Part Path",
+          "type": "string"
+        },
+        "runtime_part_directory": {
+          "default": "",
+          "title": "Runtime Part Directory",
+          "type": "string"
+        },
+        "runtime_status": {
+          "pattern": "^(success|failure)$",
+          "title": "Runtime Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "runtime_status"
+      ],
+      "title": "S02bExecuteCadqueryResult",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/MRiabov/CAD-QA/contracts/worker/v1/s02b_execute_cadquery.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The 02b request and result pair.",
+  "properties": {
+    "request": {
+      "$ref": "#/$defs/S02bExecuteCadqueryRequest"
+    },
+    "result": {
+      "$ref": "#/$defs/S02bExecuteCadqueryResult"
+    }
+  },
+  "required": [
+    "request",
+    "result"
+  ],
+  "title": "S02bExecuteCadqueryContract",
+  "type": "object"
+}

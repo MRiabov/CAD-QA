@@ -26,9 +26,9 @@ a capability. An oracle is a program whose expected output a human has checked.
 `schema_version` 1 covers the **final solid state**:
 
 - the program, operation, feature, state, face, edge, vertex, edge-endpoint, and
-  region nodes for the final state;
+  region entities for the final state;
 - the provenance, topology, and material-change relations that end at those
-  nodes;
+  entities;
 - the state, entity, and effect measurements for the final state.
 
 Intermediate states, selectors, profiles, paths, and workplanes are in the
@@ -49,9 +49,9 @@ pipeline/testing/oracles/extraction-graph/<slug>.json
 The top-level mapping has ten required keys, plus an optional `notes` list.
 Unknown keys are rejected at every level. The executable form of this section is
 the Pydantic schema in `tools/manual-verification/extraction_oracle_schema.py`;
-the `02c` Go test parses every record with it (`missing` — the former Python
-validator `tests/test_extraction_oracles.py` was removed because `02c` is a Go
-pipeline stage; the Go test lands with the graph builder).
+the `02c` Go test parses every record with it
+(`oracle_records_test.go`; the former Python validator
+`tests/test_extraction_oracles.py` was removed because `02c` is a Go pipeline stage).
 
 | Key | Value shape | Meaning |
 |---|---|---|
@@ -62,7 +62,7 @@ pipeline stage; the Go test lands with the graph builder).
 | `verification` | object | Who approved it and when. |
 | `program` | object | The normalized program and its identity. |
 | `environment` | object | The versions that produced the record. |
-| `expected` | object | Nodes, relations, measurements, and capabilities. |
+| `expected` | object | Entities, relations, measurements, and capabilities. |
 | `covers` | object | The vocabulary this record pins. |
 | `excluded` | list | Expected absences, each with a reason. |
 
@@ -99,14 +99,14 @@ fails.
 
 ## 4. Expected content
 
-`expected` has four keys: `nodes`, `relations`, `measurements`, `capabilities`.
+`expected` has four keys: `entities`, `relations`, `measurements`, `capabilities`.
 
-### 4.1 Nodes
+### 4.1 Entities
 
 | Key | Value shape | Meaning |
 |---|---|---|
 | `local_id` | string | A within-file handle. It is not an identity and is never compared across files. |
-| `kind` | string | The CAD graph entity kind, for example `operation`, `solid_state`, `face`. |
+| `entity_kind` | string | The CAD graph entity kind, for example `operation`, `solid_state`, `face`. |
 | `descriptor` | object | The resolution target in the actual graph. |
 | `attributes` | object | String-valued facts the CAD graph entity must carry, for example `method` or `is_final`. |
 
@@ -117,8 +117,8 @@ file and meaningless outside it.
 
 | Key | Value shape | Meaning |
 |---|---|---|
-| `kind` | string | The relation kind, for example `has_edge`. |
-| `from_local_id` | string | The subject node handle. |
+| `relation_kind` | string | The relation kind, for example `has_edge`. |
+| `from_local_id` | string | The subject entity handle. |
 | `to_local_id` | string | The CAD graph entity handle of the relation object. |
 | `evidence_rule` | string | The rule that establishes the relation. |
 
@@ -129,7 +129,7 @@ as an unordered pair.
 
 | Key | Value shape | Meaning |
 |---|---|---|
-| `kind` | string | The measurement kind, for example `volume` or `length`. |
+| `measurement_kind` | string | The measurement kind, for example `volume` or `length`. |
 | `subject_local_id` | string | The CAD graph entity handle the measurement belongs to. |
 | `value` | string | Canonical decimal text, or canonical JSON text for a composite value. |
 | `unit` | string or null | `millimetre`, `square_millimetre`, `cubic_millimetre`, or `unitless`. |
@@ -160,7 +160,7 @@ partial:
 
 | Key | Meaning |
 |---|---|
-| `node_kinds` | CAD graph entity kinds the record pins. |
+| `entity_kinds` | CAD graph entity kinds the record pins. |
 | `relation_kinds` | Relation kinds the record pins. |
 | `measurement_kinds` | Measurement kinds the record pins. |
 
@@ -209,7 +209,7 @@ An exclusion records a group the human decided is not expected, with the reason:
 
 ```json
 {
-  "kind": "relation",
+  "exclusion_kind": "relation",
   "local_id": null,
   "reason": "selector relations need 02b selector results; added when `02b` lands"
 }
@@ -228,7 +228,7 @@ vacuously.
 The checker:
 
 1. resolves every entity descriptor against the actual graph in the scope;
-2. compares the resolved node set with the oracle node set;
+2. compares the resolved entity set with the oracle entity set;
 3. resolves every relation endpoint and compares the relation set;
 4. compares measurements under the tolerance policy, and counts exactly;
 5. checks every exclusion in both directions;
@@ -250,7 +250,7 @@ uv run python tools/manual-verification/build_extraction_oracle.py \
   --out docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/rotated-box.json
 ```
 
-The tool executes the program with plain CadQuery, derives the final-state nodes,
+The tool executes the program with plain CadQuery, derives the final-state entities,
 incidence relations, and measurements, and writes a `proposed` record. A human
 reviews it against the program text and a render, then sets `verified` and names
 the reviewer.

@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
 func TestS01dContractRoundTrip(t *testing.T) {
@@ -39,23 +42,39 @@ func TestS01dContractRoundTrip(t *testing.T) {
 func TestPythonWorkerAcceptsTypedS01dRequest(t *testing.T) {
 	worker := pythonWorkerForTest(t)
 
-	request := S01dNormalizeProgramsRequest{
-		OutputDirectory:      "runs/run0001/01d",
-		ProgramPoolPartPaths: []string{"runs/run0001/01c/pool-000.parquet"},
-		ShardIndex:           0,
-	}
-	var response map[string]any
-	err := worker.Run(context.Background(), request, &response)
-	if err == nil {
-		t.Fatal("unimplemented pipeline stage returned no error")
+	directory := t.TempDir()
+	poolPath := filepath.Join(directory, "pool.parquet")
+	pool := iocontracts.ProgramPool{Rows: []iocontracts.ProgramPoolRow{
+		{
+			CADEvolveID:              "src_test",
+			ProgramText:              "import cadquery as cq\nresult = cq.Workplane(\"XY\").box(1, 1, 1)\n",
+			CadevolveProgramFamilyID: "cadevolve:box",
+			Status:                   iocontracts.PoolActive,
+		},
+	}}
+	if err := WriteParquetPart(poolPath, []iocontracts.ProgramPool{pool}, PartMetadata{
+		PipelineStage:    iocontracts.Stem01cFetchProgramPool,
+		SchemaVersion:    "cadqa-program-pool-v1",
+		GeneratorVersion: GeneratorVersion,
+		Complete:         true,
+	}); err != nil {
+		t.Fatalf("write pool: %v", err)
 	}
 
-	var workerError *WorkerError
-	if !errors.As(err, &workerError) {
-		t.Fatalf("error = %v, want *WorkerError", err)
+	request := S01dNormalizeProgramsRequest{
+		OutputDirectory:      filepath.Join(directory, "01d"),
+		ProgramPoolPartPaths: []string{poolPath},
+		ShardIndex:           0,
 	}
-	if workerError.Code != "stage_not_implemented" {
-		t.Fatalf("error code = %q, want stage_not_implemented", workerError.Code)
+	var response S01dNormalizeProgramsResult
+	if err := worker.Run(context.Background(), request, &response); err != nil {
+		t.Fatalf("normalize: %v", err)
+	}
+	if response.NormalizedCount != 1 || response.FailureCount != 0 {
+		t.Fatalf("counts = %d normalized, %d failed; want 1 and 0", response.NormalizedCount, response.FailureCount)
+	}
+	if response.NormalizationVersion == "" || response.NormalizedPartPath == "" {
+		t.Fatalf("result = %#v, want paths and a version", response)
 	}
 }
 

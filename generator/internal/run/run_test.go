@@ -8,6 +8,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 func baseRunArgs() []string {
@@ -23,6 +26,7 @@ func baseRunArgs() []string {
 
 func fullRunArgs() []string {
 	return append(baseRunArgs(),
+		"--scope", "p1",
 		"--external-benchmark", "bench",
 		"--external-benchmark-id", "bench-id",
 		"--external-benchmark-revision", "bench-rev",
@@ -104,7 +108,7 @@ func TestRunRejectsUnknownForce(t *testing.T) {
 
 func TestRunRequiresExternalBenchmarkForRelease(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := Main(context.Background(), baseRunArgs(), &stdout, &stderr)
+	code := Main(context.Background(), append(baseRunArgs(), "--scope", "p1"), &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
 	}
@@ -121,6 +125,7 @@ func TestRunRequiresExternalBenchmarkSplitForRelease(t *testing.T) {
 		"--selection-policy", "selection.yaml",
 		"--plan-seed", "1",
 		"--release-seed", "2",
+		"--scope", "p1",
 		"--external-benchmark", "bench",
 		"--external-benchmark-id", "bench-id",
 		"--external-benchmark-revision", "bench-rev",
@@ -135,13 +140,13 @@ func TestRunRequiresExternalBenchmarkSplitForRelease(t *testing.T) {
 	}
 }
 
-func TestRunReportsNotImplemented(t *testing.T) {
+func TestRunReportsMissingSelectionPolicy(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), fullRunArgs(), &stdout, &stderr)
-	if code != ExitBlocked {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
+	if code != ExitUsage {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "not implemented") {
+	if !strings.Contains(stderr.String(), "selection policy") {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }
@@ -283,7 +288,84 @@ func TestRunAcceptsJobsAndShardCount(t *testing.T) {
 	args := append(fullRunArgs(), "--jobs", "2", "--shard-count", "4")
 	var stdout, stderr bytes.Buffer
 	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitBlocked {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
+	if code != ExitUsage {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitUsage, stderr.String())
+	}
+}
+
+func TestStageIdentityIncludesThe02bExecutionEnvironment(t *testing.T) {
+	environment := &environment{
+		runDir: t.TempDir(),
+		logger: newLogger(LogLevelError, &bytes.Buffer{}),
+		manifest: iocontracts.RunManifest{
+			ExecutionEnvironment: iocontracts.ExecutionEnvironment{
+				OSArch:             "linux/amd64",
+				TimeoutSeconds:     30,
+				MemoryLimitBytes:   2 << 30,
+				WorkerPreload:      true,
+				WorkerRequestLimit: 32,
+			},
+		},
+	}
+	before, err := environment.pipelineStageIdentity(iocontracts.Stem02bExecuteCadQuery)
+	if err != nil {
+		t.Fatalf("02b identity: %v", err)
+	}
+	renderBefore, err := environment.pipelineStageIdentity(iocontracts.Stem04RenderPromptAndChoices)
+	if err != nil {
+		t.Fatalf("04 identity: %v", err)
+	}
+	environment.manifest.ExecutionEnvironment.TimeoutSeconds = 60
+	after, err := environment.pipelineStageIdentity(iocontracts.Stem02bExecuteCadQuery)
+	if err != nil {
+		t.Fatalf("02b identity after a change: %v", err)
+	}
+	renderAfter, err := environment.pipelineStageIdentity(iocontracts.Stem04RenderPromptAndChoices)
+	if err != nil {
+		t.Fatalf("04 identity after a change: %v", err)
+	}
+	if before == after {
+		t.Fatalf("a changed execution environment did not change the 02b identity")
+	}
+	if renderBefore != renderAfter {
+		t.Fatalf("a changed execution environment changed the 04 identity")
+	}
+}
+
+func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
+	environment := &environment{
+		runDir:   t.TempDir(),
+		logger:   newLogger(LogLevelError, &bytes.Buffer{}),
+		manifest: iocontracts.RunManifest{JournalShardCount: 16},
+	}
+	current := environment.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)
+	partsDirectory := filepath.Join(environment.runDir, "02b-execute-cadquery", "parts")
+	for _, part := range []struct {
+		name     string
+		identity string
+	}{
+		{name: "stale", identity: "stale-identity"},
+		{name: "current", identity: string(current)},
+	} {
+		path := filepath.Join(partsDirectory, part.name, "runtime_program.parquet")
+		if err := shared.WriteParquetPart(path, []iocontracts.RuntimeProgramRow{{ProgramID: "cadqaprog:" + part.name}}, shared.PartMetadata{
+			PipelineStage:          iocontracts.Stem02bExecuteCadQuery,
+			UnitKey:                part.name,
+			ArtifactIdentitySHA256: iocontracts.Sha256(part.identity),
+			SchemaVersion:          "cadqa-runtime-v1",
+			GeneratorVersion:       "test",
+			Complete:               true,
+		}); err != nil {
+			t.Fatalf("write %s part: %v", part.name, err)
+		}
+	}
+	if err := environment.removeStaleParts(iocontracts.Stem02bExecuteCadQuery); err != nil {
+		t.Fatalf("remove stale parts: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(partsDirectory, "stale")); !os.IsNotExist(err) {
+		t.Fatalf("stale part was not removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(partsDirectory, "current")); err != nil {
+		t.Fatalf("current part was removed: %v", err)
 	}
 }

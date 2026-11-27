@@ -1,12 +1,22 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Code } from "./Code";
-import type { OracleRecord, ScenePayload, TaskDetail as TaskDetailType } from "./types";
+import type {
+  OracleRecord,
+  ReviewVerdict,
+  ScenePayload,
+  TaskDetail as TaskDetailType,
+  TaskReview,
+} from "./types";
 
 interface TaskDetailProps {
   detail: TaskDetailType | null;
   scene: ScenePayload | null;
   sceneError: string | null;
+  review: TaskReview | null;
+  reviewEnabled: boolean;
+  reviewReason: string | null;
+  onReview: (verdict: ReviewVerdict, note: string) => Promise<void>;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -209,7 +219,72 @@ function fullPrompt(detail: TaskDetailType): string {
   return lines.join("\n");
 }
 
-export function TaskDetail({ detail, scene, sceneError }: TaskDetailProps) {
+function ReviewContent({
+  review,
+  onReview,
+}: {
+  review: TaskReview | null;
+  onReview: (verdict: ReviewVerdict, note: string) => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (verdict: ReviewVerdict) => {
+    if (verdict === "defect" && note.trim() === "") {
+      setError("A defect needs a note.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onReview(verdict, note);
+      setNote("");
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="answer-block">
+      <h2>Review</h2>
+      <p className="meta">
+        {review === null
+          ? "No verdict yet."
+          : `Latest: ${review.verdict} by ${review.reviewer} at ${review.reviewed_at}`}
+      </p>
+      {review?.defect_note ? <p className="review-note-text">{review.defect_note}</p> : null}
+      <textarea
+        className="review-note"
+        value={note}
+        onChange={(event) => setNote(event.currentTarget.value)}
+        placeholder="Defect note (required for a defect)"
+        rows={3}
+      />
+      <div className="review-actions">
+        <button type="button" disabled={busy} onClick={() => void submit("pass")}>
+          pass
+        </button>
+        <button type="button" disabled={busy} onClick={() => void submit("defect")}>
+          defect
+        </button>
+      </div>
+      {error === null ? null : <p className="review-error">{error}</p>}
+    </section>
+  );
+}
+
+export function TaskDetail({
+  detail,
+  scene,
+  sceneError,
+  review,
+  reviewEnabled,
+  reviewReason,
+  onReview,
+}: TaskDetailProps) {
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({
     verification: true,
   });
@@ -254,6 +329,11 @@ export function TaskDetail({ detail, scene, sceneError }: TaskDetailProps) {
           <p className="answer">{detail.answer}</p>
           {oracle === null ? null : <OracleStatus oracle={oracle} />}
         </section>
+        {reviewEnabled ? (
+          <ReviewContent review={review} onReview={onReview} />
+        ) : (
+          <p className="meta">Review unavailable: {reviewReason ?? "read-only input"}</p>
+        )}
         {oracle === null
           ? null
           : panel("verification", "Verification", <VerificationContent oracle={oracle} />)}

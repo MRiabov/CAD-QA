@@ -1,0 +1,775 @@
+package build_cad_graph
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+
+	"github.com/google/uuid"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+)
+
+type graph struct {
+	Nodes          []iocontracts.CADGraphEntity
+	Relations      []iocontracts.GraphRelation
+	Measurements   []iocontracts.GraphMeasurement
+	entityKeys     map[string]uuid.UUID
+	stateNodeIDs   map[string]uuid.UUID
+	Identity       iocontracts.Sha256
+	ArtifactSHA256 iocontracts.Sha256
+}
+
+type builder struct {
+	graph
+	programID     string
+	programSHA256 string
+	records       extraction
+}
+
+func assemble(records extraction, input Input) (graph, error) {
+	identity, err := graphIdentity(records, input)
+	if err != nil {
+		return graph{}, err
+	}
+	b := &builder{
+		graph: graph{
+			entityKeys:   map[string]uuid.UUID{},
+			stateNodeIDs: map[string]uuid.UUID{},
+			Identity:     identity,
+		},
+		programID:     input.ProgramID,
+		programSHA256: input.ProgramSHA256,
+		records:       records,
+	}
+	if err := b.programNode(); err != nil {
+		return graph{}, err
+	}
+	if err := b.operationNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.astNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.stateNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.entityNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.endpointNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.regionNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.provenanceRelations(); err != nil {
+		return graph{}, err
+	}
+	if err := b.topologyRelations(); err != nil {
+		return graph{}, err
+	}
+	if err := b.materialRelations(); err != nil {
+		return graph{}, err
+	}
+	if err := b.stateMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.entityMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.operationMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.finalize(); err != nil {
+		return graph{}, err
+	}
+	return b.graph, nil
+}
+
+func graphIdentity(records extraction, input Input) (iocontracts.Sha256, error) {
+	return shared.SHA256Canonical(struct {
+		ProgramSHA256    string `json:"program_sha256"`
+		ASTHash          string `json:"ast_extraction_result_sha256"`
+		RuntimeHash      string `json:"runtime_extraction_result_sha256"`
+		GraphSchema      string `json:"graph_schema_version"`
+		GraphRules       string `json:"graph_rule_set_version"`
+		Extractor        string `json:"extractor_version"`
+		Canonicalization string `json:"canonicalization_version"`
+	}{
+		ProgramSHA256:    input.ProgramSHA256,
+		ASTHash:          derefString(records.Program.ASTExtractionResultSHA256),
+		RuntimeHash:      derefString(records.Runtime.RuntimeExtractionResultSHA256),
+		GraphSchema:      GraphSchemaVersion,
+		GraphRules:       GraphRuleSetVersion,
+		Extractor:        records.Program.ExtractorVersion,
+		Canonicalization: records.Program.CanonicalizationVersion,
+	})
+}
+
+func (b *builder) addEntity(entityType iocontracts.CADGraphEntityType, localID, label string, stateID, operationID *string, attributes iocontracts.CADGraphEntityAttributes) error {
+	id, err := entityKey(b.programSHA256, entityType, localID)
+	if err != nil {
+		return err
+	}
+	if _, duplicate := b.entityKeys[localID]; duplicate {
+		return fmt.Errorf("duplicate graph node local ID %q", localID)
+	}
+	b.entityKeys[localID] = id
+	b.Nodes = append(b.Nodes, iocontracts.CADGraphEntity{
+		ProgramID:          b.programID,
+		GraphSchemaVersion: GraphSchemaVersion,
+		EntityKey:          id,
+		EntityType:         entityType,
+		LocalID:            localID,
+		StateID:            stateID,
+		OperationID:        operationID,
+		Label:              label,
+		Attributes:         attributes,
+	})
+	return nil
+}
+
+func (b *builder) addRelation(relationType iocontracts.RelationType, from, to uuid.UUID, rule string, refs []iocontracts.EvidenceRef) error {
+	id, err := relationID(b.programSHA256, relationType, from, to)
+	if err != nil {
+		return err
+	}
+	b.Relations = append(b.Relations, iocontracts.GraphRelation{
+		ProgramID:          b.programID,
+		GraphSchemaVersion: GraphSchemaVersion,
+		RelationID:         id,
+		RelationType:       relationType,
+		FromEntityKey:      from,
+		ToEntityKey:        to,
+		EvidenceKind:       iocontracts.EvidenceDerived,
+		EvidenceRule:       rule,
+		EvidenceRefs:       refs,
+	})
+	return nil
+}
+
+func (b *builder) addMeasurement(
+	subject uuid.UUID,
+	object *uuid.UUID,
+	valueKind iocontracts.MeasurementType,
+	value iocontracts.MeasurementValue,
+	unit iocontracts.MeasurementUnit,
+	rule string,
+) error {
+	id, err := measurementID(b.programSHA256, subject, object, valueKind)
+	if err != nil {
+		return err
+	}
+	b.Measurements = append(b.Measurements, iocontracts.GraphMeasurement{
+		ProgramID:          b.programID,
+		GraphSchemaVersion: GraphSchemaVersion,
+		MeasurementID:      id,
+		SubjectEntityKey:   subject,
+		ObjectEntityKey:    object,
+		MeasurementType:    valueKind,
+		Value:              value,
+		Unit:               unit,
+		EvidenceKind:       iocontracts.EvidenceMeasured,
+		EvidenceRule:       rule,
+		EvidenceRefs:       []iocontracts.EvidenceRef{graphEntityRef(subject)},
+	})
+	return nil
+}
+
+func (b *builder) programNode() error {
+	return b.addEntity(
+		iocontracts.CADGraphEntityCadQueryScript,
+		b.programID,
+		b.programID,
+		nil,
+		nil,
+		iocontracts.CADGraphEntityAttributes{CadQueryScript: &iocontracts.CadQueryScriptAttributes{
+			ProgramSHA256:                 b.programSHA256,
+			NormalizationVersion:          b.records.Program.NormalizationVersion,
+			ExtractorVersion:              b.records.Program.ExtractorVersion,
+			RuntimeExtractionResultSHA256: derefString(b.records.Runtime.RuntimeExtractionResultSHA256),
+			GraphIdentitySHA256:           string(b.Identity),
+		}},
+	)
+}
+
+func (b *builder) operationNodes() error {
+	operations := slices.Clone(b.records.Ops)
+	slices.SortFunc(operations, func(left, right iocontracts.ASTOperationRow) int {
+		if left.Order != right.Order {
+			return int(left.Order - right.Order)
+		}
+		return compareStrings(left.OperationID, right.OperationID)
+	})
+	for _, operation := range operations {
+		resultVar := operation.ResultVar
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityOperation,
+			operation.OperationID,
+			operation.OperationID,
+			nil,
+			&operation.OperationID,
+			iocontracts.CADGraphEntityAttributes{Operation: &iocontracts.OperationAttributes{
+				OperationKind: operation.OperationKind,
+				Method:        operation.Method,
+				Order:         operation.Order,
+				ProgramLine:   operation.ProgramLine,
+				ResultVar:     &resultVar,
+			}},
+		); err != nil {
+			return err
+		}
+		if operation.IsStateProducing {
+			featureLocal := operation.OperationID + ":feature"
+			if err := b.addEntity(
+				iocontracts.CADGraphEntityFeature,
+				featureLocal,
+				featureLocal,
+				nil,
+				&operation.OperationID,
+				iocontracts.CADGraphEntityAttributes{Feature: &iocontracts.FeatureAttributes{
+					FeatureKind: derefString(operation.FeatureKind),
+				}},
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (b *builder) astNodes() error {
+	for _, ap := range b.records.CadQueryWorkplanes {
+		cadQueryWorkplaneID := ap.CadQueryWorkplaneID
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityCadQueryWorkplane,
+			cadQueryWorkplaneID,
+			cadQueryWorkplaneID,
+			nil,
+			&ap.OperationID,
+			iocontracts.CADGraphEntityAttributes{CadQueryWorkplane: &iocontracts.CadQueryWorkplaneAttributes{
+				CadQueryWorkplaneKind: ap.CadQueryWorkplaneKind,
+				NamedPlane:            ap.NamedPlane,
+			}},
+		); err != nil {
+			return err
+		}
+	}
+	for _, cadQueryProfile := range b.records.Profiles {
+		cadQueryProfileID := cadQueryProfile.CadQueryProfileID
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityCadQueryProfile,
+			cadQueryProfileID,
+			cadQueryProfileID,
+			nil,
+			&cadQueryProfile.OperationID,
+			iocontracts.CADGraphEntityAttributes{CadQueryProfile: &iocontracts.CadQueryProfileAttributes{
+				CadQueryProfileKind: cadQueryProfile.CadQueryProfileKind,
+				IsClosed:            cadQueryProfile.IsClosed,
+			}},
+		); err != nil {
+			return err
+		}
+		if cadQueryProfile.CadQueryWorkplaneID == nil {
+			continue
+		}
+		cadQueryWorkplaneEntity, err := requireNode(b.entityKeys, *cadQueryProfile.CadQueryWorkplaneID)
+		if err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelDerivedFrom,
+			b.entityKeys[cadQueryProfileID],
+			cadQueryWorkplaneEntity,
+			"profile_derived_from_workplane",
+			[]iocontracts.EvidenceRef{operationRef(cadQueryProfile.OperationID)},
+		); err != nil {
+			return err
+		}
+	}
+	for _, path := range b.records.Paths {
+		pathID := path.PathID
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityCadQueryPath,
+			pathID,
+			pathID,
+			nil,
+			&path.OperationID,
+			iocontracts.CADGraphEntityAttributes{CadQueryPath: &iocontracts.CadQueryPathAttributes{
+				PathKind: path.PathKind,
+				IsClosed: path.IsClosed,
+			}},
+		); err != nil {
+			return err
+		}
+		if path.CadQueryWorkplaneID == nil {
+			continue
+		}
+		cadQueryWorkplaneEntity, err := requireNode(b.entityKeys, *path.CadQueryWorkplaneID)
+		if err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelDerivedFrom,
+			b.entityKeys[pathID],
+			cadQueryWorkplaneEntity,
+			"path_derived_from_workplane",
+			[]iocontracts.EvidenceRef{operationRef(path.OperationID)},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) stateNodes() error {
+	states := slices.Clone(b.records.States)
+	slices.SortFunc(states, func(left, right iocontracts.RuntimeStateRow) int {
+		return compareStrings(left.OperationID, right.OperationID)
+	})
+	for index, state := range states {
+		stateID := state.StateID
+		operationID := state.OperationID
+		attributes := &iocontracts.SolidStateAttributes{
+			SequenceIndex: int64(index),
+			IsFinal:       index == len(states)-1,
+			IsSolid:       state.IsSolid,
+		}
+		if state.ShapeHash != "" {
+			shapeHash := state.ShapeHash
+			attributes.ShapeHash = &shapeHash
+		}
+		if err := b.addEntity(
+			iocontracts.CADGraphEntitySolidState,
+			stateID,
+			stateID,
+			&stateID,
+			&operationID,
+			iocontracts.CADGraphEntityAttributes{SolidState: attributes},
+		); err != nil {
+			return err
+		}
+		b.stateNodeIDs[stateID] = b.entityKeys[stateID]
+		featureLocal := operationID + ":feature"
+		featureNode, err := requireNode(b.entityKeys, featureLocal)
+		if err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelCreates,
+			b.entityKeys[operationID],
+			featureNode,
+			"operation_creates_feature",
+			[]iocontracts.EvidenceRef{operationRef(operationID)},
+		); err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelCreates,
+			b.entityKeys[operationID],
+			b.entityKeys[stateID],
+			"operation_creates_solid_state",
+			[]iocontracts.EvidenceRef{operationRef(operationID)},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) entityNodes() error {
+	for _, entity := range b.records.Entities {
+		entityType, attributes, err := entityNode(entity)
+		if err != nil {
+			return err
+		}
+		stateID := entity.StateID
+		entityKey := entity.EntityKey
+		if err := b.addEntity(entityType, entityKey, entityKey, &stateID, nil, attributes); err != nil {
+			return err
+		}
+	}
+	for _, entity := range b.records.Entities {
+		if entity.EntityCategory != "face" {
+			continue
+		}
+		stateNode, err := b.stateNode(entity.StateID)
+		if err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelHasFace,
+			stateNode,
+			b.entityKeys[entity.EntityKey],
+			"state_has_face",
+			[]iocontracts.EvidenceRef{graphEntityRef(b.entityKeys[entity.EntityKey])},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func entityNode(entity iocontracts.RuntimeEntityRow) (iocontracts.CADGraphEntityType, iocontracts.CADGraphEntityAttributes, error) {
+	switch entity.EntityCategory {
+	case "face":
+		position := facePositions(entity)
+		return iocontracts.CADGraphEntityFace, iocontracts.CADGraphEntityAttributes{Face: &iocontracts.FaceAttributes{
+			FingerprintSHA256: entity.FingerprintSHA256,
+			FaceSurfaceKind:   iocontracts.FaceSurfaceKind(derefString(entity.FaceSurfaceKind)),
+			OutwardNormal:     entity.Fingerprint.Normal,
+			Position:          position,
+		}}, nil
+	case "edge":
+		return iocontracts.CADGraphEntityEdge, iocontracts.CADGraphEntityAttributes{Edge: &iocontracts.EdgeAttributes{
+			FingerprintSHA256: entity.FingerprintSHA256,
+			EdgeCurveKind:     iocontracts.EdgeCurveKind(derefString(entity.EdgeCurveKind)),
+			IsClosed:          entity.IsClosed != nil && *entity.IsClosed,
+		}}, nil
+	case "vertex":
+		return iocontracts.CADGraphEntityVertex, iocontracts.CADGraphEntityAttributes{Vertex: &iocontracts.VertexAttributes{
+			FingerprintSHA256: entity.FingerprintSHA256,
+		}}, nil
+	default:
+		return "", iocontracts.CADGraphEntityAttributes{}, fmt.Errorf("unknown entity category %q", entity.EntityCategory)
+	}
+}
+
+func facePositions(entity iocontracts.RuntimeEntityRow) []iocontracts.FramePosition {
+	if entity.Fingerprint.BBox == nil {
+		return nil
+	}
+	box := *entity.Fingerprint.BBox
+	positions := make([]iocontracts.FramePosition, 0, 6)
+	if entity.Fingerprint.Centroid == nil {
+		return positions
+	}
+	centroid := *entity.Fingerprint.Centroid
+	if roughlyEqual(centroid.X, box.Min.X) {
+		positions = append(positions, iocontracts.PositionMinX)
+	}
+	if roughlyEqual(centroid.X, box.Max.X) {
+		positions = append(positions, iocontracts.PositionMaxX)
+	}
+	if roughlyEqual(centroid.Y, box.Min.Y) {
+		positions = append(positions, iocontracts.PositionMinY)
+	}
+	if roughlyEqual(centroid.Y, box.Max.Y) {
+		positions = append(positions, iocontracts.PositionMaxY)
+	}
+	if roughlyEqual(centroid.Z, box.Min.Z) {
+		positions = append(positions, iocontracts.PositionMinZ)
+	}
+	if roughlyEqual(centroid.Z, box.Max.Z) {
+		positions = append(positions, iocontracts.PositionMaxZ)
+	}
+	return positions
+}
+
+func roughlyEqual(left, right float64) bool {
+	difference := left - right
+	if difference < 0 {
+		difference = -difference
+	}
+	return difference <= 1e-9
+}
+
+func (b *builder) endpointNodes() error {
+	for _, entity := range b.records.Entities {
+		if entity.EntityCategory != "edge" {
+			continue
+		}
+		for _, end := range []iocontracts.EdgeEnd{iocontracts.EdgeEndStart, iocontracts.EdgeEndEnd} {
+			localID := entity.EntityKey + ":" + string(end)
+			if err := b.addEntity(
+				iocontracts.CADGraphEntityEdgeEndpoint,
+				localID,
+				localID,
+				nil,
+				nil,
+				iocontracts.CADGraphEntityAttributes{EdgeEndpoint: &iocontracts.EdgeEndpointAttributes{End: end}},
+			); err != nil {
+				return err
+			}
+			if err := b.addRelation(
+				iocontracts.RelEndpointOf,
+				b.entityKeys[localID],
+				b.entityKeys[entity.EntityKey],
+				"edge_endpoint_of_edge",
+				[]iocontracts.EvidenceRef{graphEntityRef(b.entityKeys[entity.EntityKey])},
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (b *builder) regionNodes() error {
+	for _, operation := range b.records.Ops {
+		if !operation.IsStateProducing || operation.FeatureKind == nil {
+			continue
+		}
+		sign, ok := regionSign(*operation.FeatureKind)
+		if !ok {
+			continue
+		}
+		localID := operation.OperationID + ":region"
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityRegion,
+			localID,
+			localID,
+			nil,
+			&operation.OperationID,
+			iocontracts.CADGraphEntityAttributes{Region: &iocontracts.RegionAttributes{RegionSign: sign}},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func regionSign(featureKind string) (iocontracts.RegionSign, bool) {
+	switch featureKind {
+	case "add_material":
+		return iocontracts.RegionAdded, true
+	case "remove_material":
+		return iocontracts.RegionRemoved, true
+	default:
+		return "", false
+	}
+}
+
+func (b *builder) provenanceRelations() error {
+	operations := slices.Clone(b.records.Ops)
+	slices.SortFunc(operations, func(left, right iocontracts.ASTOperationRow) int {
+		return int(left.Order - right.Order)
+	})
+	for index := 1; index < len(operations); index++ {
+		previous := b.entityKeys[operations[index-1].OperationID]
+		current := b.entityKeys[operations[index].OperationID]
+		if err := b.addRelation(iocontracts.RelBefore, previous, current, "operation_order", nil); err != nil {
+			return err
+		}
+		if err := b.addRelation(iocontracts.RelAfter, current, previous, "operation_order", nil); err != nil {
+			return err
+		}
+	}
+	for _, operation := range b.records.Ops {
+		if !operation.IsStateProducing {
+			continue
+		}
+		cadQueryWorkplaneID, cadQueryProfileIDs := b.operationChain(operation)
+		featureNode, err := requireNode(b.entityKeys, operation.OperationID+":feature")
+		if err != nil {
+			return err
+		}
+		if cadQueryWorkplaneID != "" {
+			cadQueryWorkplaneEntity, err := requireNode(b.entityKeys, cadQueryWorkplaneID)
+			if err != nil {
+				return err
+			}
+			if err := b.addRelation(
+				iocontracts.RelUses,
+				featureNode,
+				cadQueryWorkplaneEntity,
+				"feature_uses_workplane",
+				[]iocontracts.EvidenceRef{operationRef(operation.OperationID)},
+			); err != nil {
+				return err
+			}
+		}
+		for _, cadQueryProfileID := range cadQueryProfileIDs {
+			cadQueryProfileEntity, err := requireNode(b.entityKeys, cadQueryProfileID)
+			if err != nil {
+				return err
+			}
+			if err := b.addRelation(
+				iocontracts.RelUses,
+				featureNode,
+				cadQueryProfileEntity,
+				"feature_uses_profile",
+				[]iocontracts.EvidenceRef{operationRef(operation.OperationID)},
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// operationChain walks a solid state producing operation's receiver chain to find
+// the cadQueryWorkplane and cadQueryProfile records it reads.
+func (b *builder) operationChain(operation iocontracts.ASTOperationRow) (string, []string) {
+	byVar := map[string]iocontracts.ASTOperationRow{}
+	cadQueryWorkplaneByOp := map[string]string{}
+	for _, row := range b.records.Ops {
+		byVar[row.ResultVar] = row
+	}
+	for _, row := range b.records.CadQueryWorkplanes {
+		cadQueryWorkplaneByOp[row.OperationID] = row.CadQueryWorkplaneID
+	}
+	cadQueryProfileByOp := map[string]string{}
+	for _, row := range b.records.Profiles {
+		cadQueryProfileByOp[row.OperationID] = row.CadQueryProfileID
+	}
+	cadQueryWorkplaneID := ""
+	var cadQueryProfileIDs []string
+	seen := map[string]bool{}
+	current := operation.ReceiverVar
+	for current != nil && !seen[*current] {
+		name := *current
+		seen[name] = true
+		row, ok := byVar[name]
+		if !ok {
+			break
+		}
+		if cadQueryWorkplaneID == "" {
+			cadQueryWorkplaneID = cadQueryWorkplaneByOp[row.OperationID]
+		}
+		if cadQueryProfileID, ok := cadQueryProfileByOp[row.OperationID]; ok {
+			cadQueryProfileIDs = append(cadQueryProfileIDs, cadQueryProfileID)
+		}
+		current = row.ReceiverVar
+	}
+	sort.Strings(cadQueryProfileIDs)
+	return cadQueryWorkplaneID, cadQueryProfileIDs
+}
+
+func (b *builder) topologyRelations() error {
+	for _, relation := range b.records.Topology {
+		from, ok := b.entityKeys[relation.FromEntityKey]
+		if !ok {
+			return fmt.Errorf("topology from entity %q has no node", relation.FromEntityKey)
+		}
+		to, ok := b.entityKeys[relation.ToEntityKey]
+		if !ok {
+			return fmt.Errorf("topology to entity %q has no node", relation.ToEntityKey)
+		}
+		switch relation.RelationKind {
+		case "face_has_edge":
+			if err := b.addRelation(iocontracts.RelHasEdge, from, to, "face_has_edge", nil); err != nil {
+				return err
+			}
+		case "edge_has_vertex":
+			if err := b.addRelation(iocontracts.RelHasVertex, from, to, "edge_has_vertex", nil); err != nil {
+				return err
+			}
+		case "face_adjacent_to_face":
+			if err := b.addRelation(iocontracts.RelAdjacentTo, from, to, "face_adjacent_to_face", nil); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("unknown topology relation %q", relation.RelationKind)
+		}
+	}
+	return nil
+}
+
+func (b *builder) materialRelations() error {
+	for _, operation := range b.records.Ops {
+		if !operation.IsStateProducing || operation.FeatureKind == nil {
+			continue
+		}
+		sign, ok := regionSign(*operation.FeatureKind)
+		if !ok {
+			continue
+		}
+		featureNode, err := requireNode(b.entityKeys, operation.OperationID+":feature")
+		if err != nil {
+			return err
+		}
+		regionNode, err := requireNode(b.entityKeys, operation.OperationID+":region")
+		if err != nil {
+			return err
+		}
+		relation := iocontracts.RelAddsMaterial
+		if sign == iocontracts.RegionRemoved {
+			relation = iocontracts.RelRemovesMaterial
+		}
+		if err := b.addRelation(
+			relation,
+			featureNode,
+			regionNode,
+			"feature_material_change",
+			[]iocontracts.EvidenceRef{operationRef(operation.OperationID)},
+		); err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelPartOf,
+			regionNode,
+			featureNode,
+			"region_part_of_feature",
+			[]iocontracts.EvidenceRef{operationRef(operation.OperationID)},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *builder) stateNode(stateID string) (uuid.UUID, error) {
+	id, ok := b.stateNodeIDs[stateID]
+	if !ok {
+		return uuid.Nil, fmt.Errorf("state %q has no graph node", stateID)
+	}
+	return id, nil
+}
+
+func (b *builder) finalize() error {
+	slices.SortFunc(b.Nodes, func(left, right iocontracts.CADGraphEntity) int {
+		if left.EntityType != right.EntityType {
+			return compareStrings(string(left.EntityType), string(right.EntityType))
+		}
+		return compareStrings(left.LocalID, right.LocalID)
+	})
+	slices.SortFunc(b.Relations, func(left, right iocontracts.GraphRelation) int {
+		if left.RelationType != right.RelationType {
+			return compareStrings(string(left.RelationType), string(right.RelationType))
+		}
+		if order := compareStrings(left.FromEntityKey.String(), right.FromEntityKey.String()); order != 0 {
+			return order
+		}
+		return compareStrings(left.ToEntityKey.String(), right.ToEntityKey.String())
+	})
+	slices.SortFunc(b.Measurements, func(left, right iocontracts.GraphMeasurement) int {
+		if left.MeasurementType != right.MeasurementType {
+			return compareStrings(string(left.MeasurementType), string(right.MeasurementType))
+		}
+		if order := compareStrings(left.SubjectEntityKey.String(), right.SubjectEntityKey.String()); order != 0 {
+			return order
+		}
+		return compareStrings(left.MeasurementID.String(), right.MeasurementID.String())
+	})
+	hash, err := shared.SHA256Canonical(struct {
+		Nodes        []iocontracts.CADGraphEntity   `json:"nodes"`
+		Relations    []iocontracts.GraphRelation    `json:"relations"`
+		Measurements []iocontracts.GraphMeasurement `json:"measurements"`
+	}{b.Nodes, b.Relations, b.Measurements})
+	if err != nil {
+		return err
+	}
+	b.ArtifactSHA256 = hash
+	return nil
+}
+
+func compareStrings(left, right string) int {
+	switch {
+	case left < right:
+		return -1
+	case left > right:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}

@@ -110,7 +110,7 @@ func (w *PythonWorker) startLocked() error {
 		return nil
 	}
 	if w.PipelineStage == "" {
-		return fmt.Errorf("python worker: stage is required")
+		return fmt.Errorf("python worker: pipeline stage is required")
 	}
 
 	lifetime := w.lifetime
@@ -185,6 +185,18 @@ func (w *PythonWorker) waitReadyLocked() error {
 		return fmt.Errorf("python worker %s: did not signal ready", w.PipelineStage)
 	}
 	return nil
+}
+
+// ResidentBytes returns the worker process's resident set size, or zero when
+// the platform does not expose it. It is a scheduling input, never part of a
+// unit identity.
+func (w *PythonWorker) ResidentBytes() int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.cmd == nil || w.cmd.Process == nil {
+		return 0
+	}
+	return ResidentBytes(w.cmd.Process.Pid)
 }
 
 // Run sends one request and decodes one response. The context bounds the
@@ -287,7 +299,7 @@ func (w *PythonWorker) stopLocked() {
 	w.done = nil
 }
 
-// ListStages asks a one-shot worker which stage modules it can dispatch.
+// ListStages asks a one-shot worker which pipeline stage modules it can dispatch.
 func (w *PythonWorker) ListStages(ctx context.Context) ([]string, error) {
 	command := w.command(ctx, "--list-stages")
 
@@ -306,7 +318,7 @@ func (w *PythonWorker) ListStages(ctx context.Context) ([]string, error) {
 		Stages          []string `json:"stages"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &document); err != nil {
-		return nil, fmt.Errorf("decode python worker stage list: %w", err)
+		return nil, fmt.Errorf("decode python worker pipeline stage list: %w", err)
 	}
 	if document.ProtocolVersion != WorkerProtocolVersion {
 		return nil, fmt.Errorf(

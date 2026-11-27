@@ -8,6 +8,28 @@ export interface Facets {
   subsets: string[];
   target_categories: string[];
   answer_meanings: string[];
+  review_enabled: boolean;
+  review_reason: string | null;
+}
+
+export type ReviewVerdict = "pending" | "pass" | "defect";
+
+export interface TaskReview {
+  task_id: string;
+  definition_sha256: string;
+  prompt_sha256: string;
+  verdict: ReviewVerdict;
+  reviewer: string;
+  reviewed_at: string;
+  defect_note: string | null;
+  scene_sha256: string | null;
+  scene_version: number | null;
+}
+
+export interface ReviewRequest {
+  task_id: string;
+  verdict: ReviewVerdict;
+  defect_note: string | null;
 }
 
 export interface TaskSummary {

@@ -1,0 +1,512 @@
+package run
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+)
+
+// pipelineStageResult is one pipeline stage's aggregate result.
+type pipelineStageResult struct {
+	UnitCount    int
+	RowCount     int64
+	FailureCount int
+	FlushCount   int
+	Outputs      map[string]string
+}
+
+// environment is the per-run orchestration state.
+type environment struct {
+	runDir   string
+	manifest iocontracts.RunManifest
+	options  RunOptions
+	logger   *slog.Logger
+	cache    shared.Cache
+}
+
+// flushPolicy is the run's Parquet commit cadence for stages that hold rows.
+func (e *environment) flushPolicy() shared.FlushPolicy {
+	return shared.FlushPolicy{Interval: e.options.FlushInterval, Rows: e.options.FlushRows}
+}
+
+func (e *environment) flushIntervalMilliseconds() int {
+	return int(e.options.FlushInterval / time.Millisecond)
+}
+
+func (e *environment) flushRows() int {
+	return int(e.options.FlushRows)
+}
+
+func newEnvironment(
+	runDir string,
+	manifest iocontracts.RunManifest,
+	options RunOptions,
+	logger *slog.Logger,
+) (*environment, error) {
+	cacheRoot := options.CacheDir
+	if cacheRoot == "" {
+		cacheRoot = filepath.Join(options.RunsRoot, "cache")
+	}
+	return &environment{
+		runDir:   runDir,
+		manifest: manifest,
+		options:  options,
+		logger:   logger,
+		cache:    shared.Cache{Root: cacheRoot, Disabled: options.NoCache},
+	}, nil
+}
+
+func (e *environment) selectedStages() []iocontracts.PipelineStageStem {
+	from, to := e.options.rangeBounds()
+	fromIndex, _ := selectableIndex(from)
+	toIndex, _ := selectableIndex(to)
+	return append([]iocontracts.PipelineStageStem{}, iocontracts.SelectableStages[fromIndex:toIndex+1]...)
+}
+
+// prerequisiteStages is the DAG edges before each selectable pipeline stage.
+var prerequisiteStages = map[iocontracts.PipelineStageStem][]iocontracts.PipelineStageStem{
+	iocontracts.Stem01aReadCADEvolveMetadata: nil,
+	iocontracts.Stem01bSelectProgramPool:     {iocontracts.Stem01aReadCADEvolveMetadata},
+	iocontracts.Stem01cFetchProgramPool:      {iocontracts.Stem01bSelectProgramPool},
+	iocontracts.Stem01dNormalizePrograms:     {iocontracts.Stem01cFetchProgramPool},
+	iocontracts.Stem01eWriteExternalDatasetManifest: {
+		iocontracts.Stem01aReadCADEvolveMetadata,
+		iocontracts.Stem01cFetchProgramPool,
+		iocontracts.Stem01dNormalizePrograms,
+	},
+	iocontracts.Stem02aExtractCadQueryAST: {iocontracts.Stem01dNormalizePrograms},
+	iocontracts.Stem02bExecuteCadQuery:    {iocontracts.Stem02aExtractCadQueryAST},
+	iocontracts.Stem02cBuildCADGraph:      {iocontracts.Stem02aExtractCadQueryAST, iocontracts.Stem02bExecuteCadQuery},
+	iocontracts.Stem03aAllocateTaskQuotas: {
+		iocontracts.Stem02cBuildCADGraph,
+		iocontracts.Stem01aReadCADEvolveMetadata,
+		iocontracts.Stem01bSelectProgramPool,
+	},
+	iocontracts.Stem03bConstructTaskDefinitions: {
+		iocontracts.Stem03aAllocateTaskQuotas,
+		iocontracts.Stem02cBuildCADGraph,
+	},
+	iocontracts.Stem04RenderPromptAndChoices: {
+		iocontracts.Stem03bConstructTaskDefinitions,
+		iocontracts.Stem01dNormalizePrograms,
+	},
+	iocontracts.Stem05ValidateAndExportRelease: {iocontracts.Stem04RenderPromptAndChoices},
+}
+
+func (e *environment) checkPrerequisites() error {
+	for _, pipelineStage := range e.selectedStages() {
+		for _, prerequisite := range prerequisiteStages[pipelineStage] {
+			if slices.Contains(e.selectedStages(), prerequisite) {
+				continue
+			}
+			identity, err := e.pipelineStageIdentity(prerequisite)
+			if err != nil {
+				return err
+			}
+			marker, err := shared.ReadPipelineStageMarker(e.runDir, prerequisite)
+			if err != nil {
+				return &BlockedError{Message: err.Error()}
+			}
+			complete, err := shared.VerifyPipelineStageMarker(e.runDir, marker, identity)
+			if err != nil {
+				return &BlockedError{Message: err.Error()}
+			}
+			if !complete {
+				return &UsageError{Message: fmt.Sprintf(
+					"pipeline stage %s requires a complete %s", pipelineStage, prerequisite,
+				)}
+			}
+		}
+	}
+	return nil
+}
+
+type pipelineStageIdentityDocument struct {
+	PipelineStage     iocontracts.PipelineStageStem `json:"pipeline_stage"`
+	SchemaVersion     string                        `json:"schema_version"`
+	InputHashes       map[string]string             `json:"input_hashes"`
+	ComponentVersions map[string]string             `json:"component_versions"`
+	PolicyHashes      map[string]string             `json:"policy_hashes"`
+}
+
+func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineStageStem) (iocontracts.Sha256, error) {
+	inputs := map[string]string{
+		"external_dataset_revision": e.manifest.ExternalDataset.Revision,
+		"external_dataset_uri":      e.manifest.ExternalDataset.URI,
+		"external_dataset_schema":   e.manifest.ExternalDataset.SchemaVersion,
+		"plan_seed":                 fmt.Sprintf("%d", e.manifest.PlanSeed),
+		"release_seed":              fmt.Sprintf("%d", e.manifest.ReleaseSeed),
+		"journal_shard_count":       fmt.Sprintf("%d", e.manifest.JournalShardCount),
+		"implementation_scope":      string(e.manifest.ImplementationScope),
+		"selection_policy_sha256":   string(e.manifest.Selection.PolicySHA256),
+	}
+	for _, prerequisite := range prerequisiteStages[pipelineStage] {
+		hash, err := e.pipelineStagePartsHash(prerequisite)
+		if err != nil {
+			return "", err
+		}
+		inputs[string(prerequisite)] = string(hash)
+	}
+	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
+		environmentHash, err := shared.SHA256Canonical(e.manifest.ExecutionEnvironment)
+		if err != nil {
+			return "", err
+		}
+		inputs["execution_environment"] = string(environmentHash)
+	}
+	policyHashes := map[string]string{
+		"balance":          string(e.manifest.PolicyFiles.Balance.SHA256),
+		"checks":           string(e.manifest.PolicyFiles.Checks.SHA256),
+		"prompts":          string(e.manifest.PolicyFiles.Prompts.SHA256),
+		"tolerance":        string(e.manifest.PolicyFiles.Tolerance.SHA256),
+		"tolerance_policy": string(e.manifest.TolerancePolicySHA256),
+	}
+	document := pipelineStageIdentityDocument{
+		PipelineStage:     pipelineStage,
+		SchemaVersion:     pipelineStageSchemaVersion(pipelineStage),
+		InputHashes:       inputs,
+		ComponentVersions: componentVersionMap(e.manifest.ComponentVersions),
+		PolicyHashes:      policyHashes,
+	}
+	return shared.SHA256Canonical(document)
+}
+
+func (e *environment) pipelineStagePartsHash(pipelineStage iocontracts.PipelineStageStem) (iocontracts.Sha256, error) {
+	set, err := shared.ScanPipelineStageParts(e.runDir, pipelineStage)
+	if err != nil {
+		return "", err
+	}
+	return shared.HashParts(set.SuccessParts)
+}
+
+func pipelineStageSchemaVersion(pipelineStage iocontracts.PipelineStageStem) string {
+	switch pipelineStage {
+	case iocontracts.Stem02aExtractCadQueryAST:
+		return iocontracts.ASTSchemaVersion
+	case iocontracts.Stem02bExecuteCadQuery:
+		return iocontracts.RuntimeSchemaVersion
+	case iocontracts.Stem02cBuildCADGraph:
+		return "cadqa-graph-v1"
+	case iocontracts.Stem03bConstructTaskDefinitions:
+		return "cadqa-task-v1"
+	case iocontracts.Stem05ValidateAndExportRelease:
+		return "cadqa-release-v1"
+	default:
+		return "1"
+	}
+}
+
+func componentVersionMap(versions iocontracts.ComponentVersions) map[string]string {
+	return map[string]string{
+		"metadata_reader":                       versions.MetadataReader,
+		"selection":                             versions.Selection,
+		"fetcher":                               versions.Fetcher,
+		"normalization":                         versions.Normalization,
+		"external_dataset_manifest_schema":      versions.ExternalDatasetManifestSchema,
+		"external_benchmark_program_set_schema": versions.ExternalBenchmarkProgramSetSchema,
+		"ast_extractor":                         versions.ASTExtractor,
+		"runtime_extractor":                     versions.RuntimeExtractor,
+		"canonicalization":                      versions.Canonicalization,
+		"graph_builder":                         versions.GraphBuilder,
+		"planner":                               versions.Planner,
+		"constructor":                           versions.Constructor,
+		"support_derivation":                    versions.SupportDerivation,
+		"deficit_controller":                    versions.DeficitController,
+		"renderer":                              versions.Renderer,
+		"exporter":                              versions.Exporter,
+		"graph_schema":                          versions.GraphSchema,
+		"task_definition_schema":                versions.TaskDefinitionSchema,
+		"release_schema":                        versions.ReleaseSchema,
+		"cadquery":                              versions.CadQuery,
+		"ocp":                                   versions.OCP,
+		"python":                                versions.Python,
+		"go":                                    versions.Go,
+	}
+}
+
+// runPipelineStageWithForce runs one pipeline stage and, when forced, checks that the recompute
+// is byte-identical to the committed parts.
+func (e *environment) runPipelineStageWithForce(
+	ctx context.Context,
+	pipelineStage iocontracts.PipelineStageStem,
+	forced bool,
+) (pipelineStageResult, error) {
+	marker, err := shared.ReadPipelineStageMarker(e.runDir, pipelineStage)
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	if !forced || marker == nil {
+		if err := e.removeStaleParts(pipelineStage); err != nil {
+			return pipelineStageResult{}, err
+		}
+		return e.runPipelineStage(ctx, pipelineStage)
+	}
+	if pipelineStage == iocontracts.Stem05ValidateAndExportRelease {
+		return e.forceRelease(ctx, pipelineStage, marker)
+	}
+
+	partsDir := shared.PipelineStagePartsDirectory(e.runDir, pipelineStage)
+	failuresDir := shared.PipelineStageFailuresDirectory(e.runDir, pipelineStage)
+	backupParts := partsDir + ".force-backup"
+	backupFailures := failuresDir + ".force-backup"
+	for _, pair := range [][2]string{{partsDir, backupParts}, {failuresDir, backupFailures}} {
+		if _, err := os.Stat(pair[0]); err == nil {
+			if err := os.Rename(pair[0], pair[1]); err != nil {
+				return pipelineStageResult{}, fmt.Errorf("back up forced pipeline stage: %w", err)
+			}
+		}
+	}
+	restore := func() {
+		_ = os.RemoveAll(partsDir)
+		_ = os.RemoveAll(failuresDir)
+		_ = os.Rename(backupParts, partsDir)
+		_ = os.Rename(backupFailures, failuresDir)
+	}
+
+	result, runErr := e.runPipelineStage(ctx, pipelineStage)
+	if runErr != nil {
+		restore()
+		return pipelineStageResult{}, runErr
+	}
+	set, err := shared.ScanPipelineStageParts(e.runDir, pipelineStage)
+	if err != nil {
+		restore()
+		return pipelineStageResult{}, err
+	}
+	newHash, err := shared.HashParts(set.SuccessParts)
+	if err != nil {
+		restore()
+		return pipelineStageResult{}, err
+	}
+	committedParts, err := listPartPaths(backupParts)
+	if err != nil {
+		restore()
+		return pipelineStageResult{}, err
+	}
+	committedHash, err := shared.HashParts(committedParts)
+	if err != nil {
+		restore()
+		return pipelineStageResult{}, err
+	}
+	if committedHash == newHash {
+		_ = os.RemoveAll(backupParts)
+		_ = os.RemoveAll(backupFailures)
+		return result, nil
+	}
+	// The recompute differs from the committed bytes. Unless it reproduces the
+	// accepted artifact and the committed set is corrupt or incomplete, that is
+	// a determinism failure: a valid but altered part must abort.
+	if newHash != marker.PartsSHA256 {
+		restore()
+		return pipelineStageResult{}, fmt.Errorf(
+			"forced recompute of %s produced different parts (%s, was %s)",
+			pipelineStage, newHash, marker.PartsSHA256,
+		)
+	}
+	corrupt, corruptErr := firstCorruptPart(backupParts)
+	if corruptErr != nil {
+		restore()
+		return pipelineStageResult{}, corruptErr
+	}
+	if corrupt == "" && len(committedParts) == marker.PartCount {
+		restore()
+		return pipelineStageResult{}, fmt.Errorf(
+			"forced recompute of %s found a valid but altered committed part set",
+			pipelineStage,
+		)
+	}
+	if corrupt != "" {
+		e.logger.Warn("replacing a corrupt part", "pipeline_stage", pipelineStage, "part", corrupt)
+	}
+	_ = os.RemoveAll(backupParts)
+	_ = os.RemoveAll(backupFailures)
+	return result, nil
+}
+
+// forceRelease recomputes 05 around its release directory. The previous release
+// is moved aside so the exporter can write the same release id; the new
+// release.parquet must match the committed one byte for byte, unless the
+// committed release is corrupt, which the force replaces.
+func (e *environment) forceRelease(
+	ctx context.Context,
+	pipelineStage iocontracts.PipelineStageStem,
+	marker *iocontracts.PipelineStageCompletionMarker,
+) (pipelineStageResult, error) {
+	releaseID := marker.Outputs["release_id"]
+	if releaseID == "" {
+		return e.runPipelineStage(ctx, pipelineStage)
+	}
+	releaseRoot := filepath.Join(e.runDir, "release")
+	releasePath := filepath.Join(releaseRoot, releaseID)
+	backup := filepath.Join(releaseRoot, ".force-backup-"+releaseID)
+	if err := os.RemoveAll(backup); err != nil {
+		return pipelineStageResult{}, err
+	}
+	existing := false
+	if _, err := os.Stat(releasePath); err == nil {
+		if err := os.Rename(releasePath, backup); err != nil {
+			return pipelineStageResult{}, fmt.Errorf("back up release %s: %w", releaseID, err)
+		}
+		existing = true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return pipelineStageResult{}, err
+	}
+	result, runErr := e.runPipelineStage(ctx, pipelineStage)
+	if runErr != nil {
+		_ = os.RemoveAll(releasePath)
+		if existing {
+			_ = os.Rename(backup, releasePath)
+		}
+		return pipelineStageResult{}, runErr
+	}
+	if !existing {
+		return result, nil
+	}
+	newHash, newErr := shared.SHA256File(filepath.Join(releasePath, "release.parquet"))
+	oldHash, oldErr := shared.SHA256File(filepath.Join(backup, "release.parquet"))
+	if newErr == nil && oldErr == nil && newHash == oldHash {
+		_ = os.RemoveAll(backup)
+		return result, nil
+	}
+	if oldErr != nil {
+		e.logger.Warn("replacing a corrupt release", "pipeline_stage", pipelineStage, "release", releaseID)
+		_ = os.RemoveAll(backup)
+		return result, nil
+	}
+	_ = os.RemoveAll(releasePath)
+	_ = os.Rename(backup, releasePath)
+	return pipelineStageResult{}, fmt.Errorf(
+		"forced recompute of %s produced different release bytes", pipelineStage,
+	)
+}
+
+// listPartPaths lists the committed part paths directly under a parts
+// directory. A missing directory is an empty set.
+func listPartPaths(directory string) ([]string, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	paths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		paths = append(paths, filepath.Join(directory, entry.Name()))
+	}
+	return paths, nil
+}
+
+// firstCorruptPart returns the first backed-up part that does not parse. An
+// empty result means every committed part is structurally valid.
+func firstCorruptPart(partsDir string) (string, error) {
+	entries, err := os.ReadDir(partsDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", nil
+		}
+		return "", err
+	}
+	for _, entry := range entries {
+		path := filepath.Join(partsDir, entry.Name())
+		if err := shared.ValidatePart(path); err != nil {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
+func (e *environment) writeMarker(
+	pipelineStage iocontracts.PipelineStageStem,
+	identity iocontracts.Sha256,
+	result pipelineStageResult,
+) error {
+	set, err := shared.ScanPipelineStageParts(e.runDir, pipelineStage)
+	if err != nil {
+		return err
+	}
+	partsHash, err := shared.HashParts(set.SuccessParts)
+	if err != nil {
+		return err
+	}
+	var failureHash *iocontracts.Sha256
+	if len(set.FailureParts) > 0 {
+		hash, err := shared.HashParts(set.FailureParts)
+		if err != nil {
+			return err
+		}
+		failureHash = &hash
+	}
+	outputs := result.Outputs
+	if outputs == nil {
+		outputs = map[string]string{}
+	}
+	return shared.WritePipelineStageMarker(e.runDir, iocontracts.PipelineStageCompletionMarker{
+		PipelineStage:               pipelineStage,
+		PipelineStageIdentitySHA256: identity,
+		PartsSHA256:                 partsHash,
+		PartCount:                   len(set.SuccessParts),
+		RowCount:                    result.RowCount,
+		FailurePartsSHA256:          failureHash,
+		FailureCount:                result.FailureCount,
+		Outputs:                     outputs,
+		Complete:                    true,
+	})
+}
+
+// runPipelineStage dispatches one pipeline stage. The per-pipeline stage bodies live in
+// stage_wiring.go.
+func (e *environment) runPipelineStage(ctx context.Context, pipelineStage iocontracts.PipelineStageStem) (pipelineStageResult, error) {
+	return e.runPipelineStageImpl(ctx, pipelineStage)
+}
+
+// ensure errors is used by future pipeline stage wiring.
+var _ = errors.New
+
+// interruptBudget is how long the first SIGINT lets an in-flight unit finish.
+// A 02b unit is one program execution, so its own execution timeout bounds it;
+// every other unit is bounded by the flush interval (run-contract.md#43-async-writer).
+func (e *environment) interruptBudget(pipelineStage iocontracts.PipelineStageStem) time.Duration {
+	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
+		if timeout := time.Duration(e.manifest.ExecutionEnvironment.TimeoutSeconds) * time.Second; timeout > 0 {
+			return timeout
+		}
+	}
+	return e.flushPolicy().Interval
+}
+
+// removeStaleParts deletes this pipeline stage's own parts whose identity no
+// longer matches the current one. Resume recomputes those units; a part with
+// the current identity is valid partial progress and is kept. A stale part left
+// in place would otherwise be hashed into the next completion marker and read
+// by the next pipeline stage.
+func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageStem) error {
+	identity := e.pipelineStageIdentityValue(pipelineStage)
+	set, err := shared.ScanPipelineStageParts(e.runDir, pipelineStage)
+	if err != nil {
+		return err
+	}
+	parts := append(append([]string{}, set.SuccessParts...), set.FailureParts...)
+	for _, part := range parts {
+		metadata, err := shared.ReadPartMetadata(part)
+		if err != nil {
+			return err
+		}
+		if metadata["cadqa.artifact_identity_sha256"] == string(identity) {
+			continue
+		}
+		e.logger.Info("remove stale part", "pipeline_stage", pipelineStage, "part", part)
+		if err := os.RemoveAll(part); err != nil {
+			return err
+		}
+	}
+	return nil
+}

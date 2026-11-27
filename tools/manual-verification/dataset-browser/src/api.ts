@@ -1,4 +1,11 @@
-import type { Facets, ScenePayload, TaskDetail, TaskPage } from "./types";
+import type {
+  Facets,
+  ReviewRequest,
+  ScenePayload,
+  TaskDetail,
+  TaskPage,
+  TaskReview,
+} from "./types";
 
 export interface TaskQuery {
   offset: number;
@@ -45,4 +52,23 @@ export function fetchTask(taskId: string): Promise<TaskDetail> {
 
 export function fetchScene(taskId: string): Promise<ScenePayload> {
   return getJson<ScenePayload>(`/api/tasks/${encodeURIComponent(taskId)}/scene`);
+}
+
+export function fetchReview(taskId: string): Promise<TaskReview | null> {
+  return getJson<{ review: TaskReview | null }>(
+    `/api/reviews?task_id=${encodeURIComponent(taskId)}`,
+  ).then((payload) => payload.review);
+}
+
+export async function submitReview(request: ReviewRequest): Promise<TaskReview> {
+  const response = await fetch("/api/reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(body || `${response.status} ${response.statusText}`);
+  }
+  return (await response.json()) as TaskReview;
 }

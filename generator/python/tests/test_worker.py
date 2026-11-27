@@ -14,7 +14,6 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-
 from cadqa_dataset_generator import worker
 
 S01D_REQUEST: dict[str, Any] = {
@@ -80,19 +79,20 @@ def test_ready_document() -> None:
     ]
 
 
-def test_stage_not_implemented_is_data() -> None:
-    # 02a has no typed contract yet, so it exercises the free-form path.
-    result = run_worker("02a_extract_cadquery_ast", request="{}\n")
+def test_stage_not_implemented_is_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    def runner(request: Any) -> Any:
+        del request
+        from cadqa_dataset_generator import PipelineStageNotImplemented
 
-    assert result.returncode == 0
-    assert response_of(result) == {
-        "ok": False,
-        "protocol_version": 1,
-        "error": {
-            "code": "stage_not_implemented",
-            "message": "pipeline stage 02a_extract_cadquery_ast is not implemented yet",
-        },
-    }
+        raise PipelineStageNotImplemented("99_free_form")
+
+    monkeypatch.setattr(worker, "resolve_pipeline_stage", resolver(runner))
+
+    response = worker.handle("99_free_form", {})
+
+    assert response.ok is False
+    assert response.error is not None
+    assert response.error.code == "stage_not_implemented"
 
 
 def test_unknown_stage_is_data() -> None:
@@ -151,8 +151,8 @@ def test_worker_serves_multiple_requests() -> None:
 
         first = json.loads(process.stdout.readline())
         second = json.loads(process.stdout.readline())
-        assert first["error"]["code"] == "stage_not_implemented"
-        assert second["error"]["code"] == "stage_not_implemented"
+        assert first["error"]["code"] == "invalid_request"
+        assert second["error"]["code"] == "invalid_request"
 
         process.stdin.close()
         assert process.wait(timeout=10) == 0
@@ -168,7 +168,7 @@ def test_handle_success(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(worker, "resolve_pipeline_stage", resolver(runner))
 
-    response = worker.handle("02a_extract_cadquery_ast", {"value": 3})
+    response = worker.handle("99_free_form", {"value": 3})
 
     assert response.ok is True
     assert response.result == {"echo": 3}
@@ -182,7 +182,7 @@ def test_handle_stage_failure(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(worker, "resolve_pipeline_stage", resolver(runner))
 
-    response = worker.handle("02a_extract_cadquery_ast", {})
+    response = worker.handle("99_free_form", {})
 
     assert response.ok is False
     assert response.error is not None
@@ -197,7 +197,7 @@ def test_handle_invalid_result(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(worker, "resolve_pipeline_stage", resolver(runner))
 
-    response = worker.handle("02a_extract_cadquery_ast", {})
+    response = worker.handle("99_free_form", {})
 
     assert response.ok is False
     assert response.error is not None
@@ -212,12 +212,12 @@ def test_handle_rejects_invalid_typed_request() -> None:
     assert response.error.code == "invalid_request"
 
 
-def test_handle_accepts_typed_request_until_stage_lands() -> None:
+def test_handle_accepts_typed_request() -> None:
     response = worker.handle("01d_normalize_programs", S01D_REQUEST)
 
     assert response.ok is False
     assert response.error is not None
-    assert response.error.code == "stage_not_implemented"
+    assert response.error.code == "stage_failed"
 
 
 def test_handle_rejects_invalid_typed_result(monkeypatch: pytest.MonkeyPatch) -> None:

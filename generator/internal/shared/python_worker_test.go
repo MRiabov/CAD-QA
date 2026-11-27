@@ -56,28 +56,29 @@ func TestPythonWorkerListsStages(t *testing.T) {
 	}
 	for pipelineStage, found := range want {
 		if !found {
-			t.Fatalf("stage %q is missing from %v", pipelineStage, stages)
+			t.Fatalf("pipeline stage %q is missing from %v", pipelineStage, stages)
 		}
 	}
 }
 
-func TestPythonWorkerReturnsPipelineStageNotImplemented(t *testing.T) {
-	// 02a has no typed contract yet, so it exercises the free-form path.
+func TestPythonWorkerRejectsIncompleteTypedRequest(t *testing.T) {
+	// 02a has a typed contract, so an empty request fails validation before the
+	// pipeline stage body runs.
 	worker := pythonWorkerForPipelineStage(t, "02a_extract_cadquery_ast")
 	startWorker(t, worker)
 
 	var response map[string]any
 	err := worker.Run(context.Background(), map[string]any{}, &response)
 	if err == nil {
-		t.Fatal("unimplemented stage returned no error")
+		t.Fatal("incomplete typed request returned no error")
 	}
 
 	var workerError *WorkerError
 	if !errors.As(err, &workerError) {
 		t.Fatalf("error = %v, want *WorkerError", err)
 	}
-	if workerError.Code != "stage_not_implemented" {
-		t.Fatalf("error code = %q, want stage_not_implemented", workerError.Code)
+	if workerError.Code != "invalid_request" {
+		t.Fatalf("error code = %q, want invalid_request", workerError.Code)
 	}
 }
 

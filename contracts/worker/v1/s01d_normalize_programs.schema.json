@@ -4,6 +4,30 @@
       "additionalProperties": false,
       "description": "The 01d request: which program pool parts to normalize and where to write.",
       "properties": {
+        "artifact_identity_sha256": {
+          "default": "",
+          "maxLength": 64,
+          "title": "Artifact Identity Sha256",
+          "type": "string"
+        },
+        "flush_interval_ms": {
+          "default": 30000,
+          "minimum": 1,
+          "title": "Flush Interval Ms",
+          "type": "integer"
+        },
+        "flush_rows": {
+          "default": 10000,
+          "minimum": 1,
+          "title": "Flush Rows",
+          "type": "integer"
+        },
+        "generator_version": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Generator Version",
+          "type": "string"
+        },
         "output_directory": {
           "minLength": 1,
           "title": "Output Directory",
@@ -16,6 +40,12 @@
           "minItems": 1,
           "title": "Program Pool Part Paths",
           "type": "array"
+        },
+        "shard_count": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Shard Count",
+          "type": "integer"
         },
         "shard_index": {
           "minimum": 0,
@@ -41,7 +71,8 @@
           "type": "integer"
         },
         "failure_part_path": {
-          "minLength": 1,
+          "default": "",
+          "maxLength": 4000,
           "title": "Failure Part Path",
           "type": "string"
         },
@@ -56,14 +87,13 @@
           "type": "integer"
         },
         "normalized_part_path": {
-          "minLength": 1,
+          "default": "",
+          "maxLength": 4000,
           "title": "Normalized Part Path",
           "type": "string"
         }
       },
       "required": [
-        "normalized_part_path",
-        "failure_part_path",
         "normalized_count",
         "failure_count",
         "normalization_version"

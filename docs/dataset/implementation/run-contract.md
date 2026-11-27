@@ -287,11 +287,11 @@ is a contract violation, not a performance tuning choice.
 | Pipeline stage | Unit | Durable part | Flush trigger | Resume key |
 |---|---|---|---|---|
 | `01a` read CADEvolve metadata | cache read | `parts/program-metadata.parquet` | single write | Pipeline stage completion marker |
-| `01b` select program pool | selection call | `parts/program-selection-<delta_id>.parquet` | single write per selection call | `delta_id` |
+| `01b` select program pool | selection call | `parts/program-selection-<delta_id>.parquet`, where the initial selection that carries no supplemental delta uses `initial` | single write per selection call | `delta_id` |
 | `01c` fetch program pool | fetch batch | `parts/part-<sequence>-<sha256>.parquet` | per batch, at most 30 seconds | `program_id` rows |
 | `01d` normalize programs | program | `parts/shard-<nn>-<sha256>.parquet`, many programs per file with a `raw_program_sha256` column | per shard, at most 30 seconds | `raw_program_sha256` rows |
 | `01e` write external dataset manifest | manifest | `external-dataset-manifest.json` | single write | Pipeline stage completion marker |
-| `02a` extract CadQuery AST | program | `parts/shard-<nn>-<sha256>.parquet`, many programs per file with a `program_sha256` column | per shard, at most 30 seconds | `program_sha256` rows |
+| `02a` extract CadQuery AST | program | `parts/shard-<nn>-<sha256>/`, the seven AST tables with a `program_sha256` column | per shard, at most 30 seconds | `program_sha256` rows |
 | `02b` execute CadQuery | program | `parts/<program_sha256>/`, the runtime tables | per program | `program_sha256` |
 | `02c` build CAD graph | program | `parts/shard-<nn>-<sha256>/`, many programs per shard with a `program_id` column | per shard, at most 30 seconds | `program_id` rows |
 | `03a` allocate task quotas | plan revision | `parts/task-quota-plan-<plan_version>.parquet` | single write per revision | `plan_version` |
