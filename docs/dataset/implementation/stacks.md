@@ -25,7 +25,7 @@ wired and what is still a TODO.
 | Docs | `rumdl` | wired |
 | Python | `ruff format` | wired |
 | Python | `ruff check --fix` | wired |
-| Python | `pyrefly check` | wired on the manual stage; promote to pre-commit when the old tree is removed |
+| Python | `pyrefly check` | wired (blocking; strict preset) |
 | Lockfile | `uv lock --check` | wired |
 | Repository | `file-length` (warn above 800 lines, fail above 1,200) | wired |
 | Go | `gofumpt` | `missing` — TODO; `generator/` exists, so this can be wired |
@@ -249,15 +249,14 @@ the `vite-plus` skill.
   superseded, but that is not a reason to adopt an unrecommended preset.
 - **Decision:** Python type checking uses `pyrefly` with `preset = "strict"` and
   `python-version = "3.12"` in `pyproject.toml`. Mypy is removed from the dev
-  dependencies. The pre-commit hook is installed on the manual stage until the
-  old tree is removed; removing its `stages` line promotes it to a blocking
-  hook.
-- **Consequences:** `uv run pyrefly check` is the static-check command. New
-  Python code is checked against the strict preset when the hook runs, but a
-  finding does not block a commit until the manual stage is promoted.
-  `preset = "all"` remains available as a one-off audit, not the project setting.
-  `ty` returns if Pyrefly's diagnostics or performance become a measured
-  problem.
+  dependencies. The hook was installed on the manual stage while the old tree
+  and the tooling tree still had findings; it became blocking on 2026-11-27,
+  when the tree reached zero.
+- **Consequences:** `uv run pyrefly check` is the static-check command, a
+  finding blocks a commit, and the `python` CI job runs the same check.
+  `preset = "all"` remains available as a one-off audit, not the project
+  setting. `ty` returns if Pyrefly's diagnostics or performance become a
+  measured problem.
 
 ### STK-5 — The dataset browser uses Vite+ with React and three.js
 

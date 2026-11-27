@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import threading
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -51,7 +54,7 @@ def index(tmp_path: Path) -> TaskIndex:
 
 
 @pytest.fixture()
-def origin(tmp_path: Path, index: TaskIndex) -> str:
+def origin(tmp_path: Path, index: TaskIndex) -> Iterator[str]:
     dist = tmp_path / "dist"
     server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(index, dist))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -64,9 +67,9 @@ def origin(tmp_path: Path, index: TaskIndex) -> str:
         thread.join(timeout=5)
 
 
-def get_json(url: str) -> dict:
+def get_json(url: str) -> dict[str, Any]:
     with urllib.request.urlopen(url, timeout=10) as response:
-        return __import__("json").loads(response.read())
+        return json.loads(response.read())
 
 
 def get_text(url: str) -> str:

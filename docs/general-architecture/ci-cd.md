@@ -134,6 +134,7 @@ environment. `generator/internal/shared/python_worker_test.go` starts
 
 ```bash
 uv sync --frozen --no-default-groups --group test
+uv run --frozen --with 'pyrefly==1.5.0' pyrefly check
 uv run --frozen --no-sync pytest -q
 ```
 
@@ -141,8 +142,16 @@ uv run --frozen --no-sync pytest -q
 sync followed by `--no-sync` separates the install from the test, so a slow run
 is attributable.
 
+The static check runs in this job, not in `quality-and-plan`, because Pyrefly
+resolves imports through the project environment: without the base
+dependencies it would report every `pydantic` and `pyarrow` import as missing.
+`uv run --with` layers the checker onto the synced environment, so the job still
+does not install the `dev` group. The `pyrefly==1.5.0` pin is the version
+`uv.lock` resolves; a checker bump is a visible change in both places, like the
+`rumdl` pin.
+
 CI installs the base dependencies and the `test` group, not the local `dev`
-group. The `dev` group carries mypy, ruff, pre-commit, and the experiment
+group. The `dev` group carries pyrefly, ruff, pre-commit, and the experiment
 drivers (`hf`, `vastai`, `kaggle`); the suite needs pytest and the worker's
 runtime, nothing else. The result is about 359 MB; the full `dev` environment is
 about 644 MB, and the kernel extra takes it to about 2.3 GB.
@@ -240,7 +249,7 @@ run `46027279335`) took 35 s for `quality-and-plan`, 35 s for `python`, and
 |---|---|---|---|
 | `quality-and-plan` | about 2 s of checks | tools only | under 60 s |
 | `go` | 1.2 s | 21.7 s (empty build cache) | under 90 s |
-| `python` | 1.6 s | install dominates; `[estimated]` 15-45 s | under 90 s |
+| `python` | about 2 s (the Pyrefly pass added 2026-11-27) | install dominates; `[estimated]` 15-45 s | under 90 s |
 
 A job that exceeds its target by 2x is a signal to split it or move the slow
 part to a local run. Do not add coverage upload, a version matrix, or a service
@@ -260,6 +269,7 @@ require all three.
 
 ```bash
 uv run pytest -q
+uv run pyrefly check
 cd generator && go test -count=1 ./...
 uv run rumdl check docs plans
 uv run python -m tools.ci_cd.check_fanout
@@ -396,11 +406,6 @@ until a dependency-update bot is added.
 - **Q2.** Should the Go suite add `-race` now? The run orchestrator will be
   concurrent; the current code is not. (Current: no, add it when `internal/run`
   starts goroutines.)
-- **Q3.** Python lint is not wired. `ruff check` fails on one tracked file
-  (`generator/python/cadqa_dataset_generator/worker.py`, TRY004) and
-  `ruff format --check` wants three files; `mypy` fails on the gitignored
-  `runs/` tree and on the `tools/ci_cd/check_dont_say.py` module name. Wire it
-  into the quality job after the tree is clean.
 - **Q4.** Should `README.md` and the other root Markdown files be linted?
   `rumdl`'s include is `docs/` and `plans/` only.
 - **Q5.** Workflow lint is not wired.
@@ -414,3 +419,16 @@ until a dependency-update bot is added.
   **Resolved 2026-11-21:** no scheduled or manual full run. CI runs on pull
   requests and pushes to `main` only, and stays incremental; the owner runs the
   full suite locally when needed.
+- **Q3.** Should Python lint be wired? (2026-11-27: yes, and it is.)
+  **Resolved 2026-11-27:** the strict `pyrefly` check is a blocking pre-commit
+  hook and runs in the `python` CI job, and both the hook and CI report zero
+  findings. Mypy was removed in `STK-4`; the reference to it here was stale.
+  `ruff check` and `ruff format` are clean inside the hook scope, which excludes
+  `experiments/old/`; the findings that remain only appear when either tool is
+  run from the repository root over that archive. Pyrefly excludes the same
+  archive through `project-excludes`, so the archive is not statically checked
+  either. What made the check landing possible:
+  `known-first-party` names the worker package (Ruff otherwise infers a
+  different root inside `.worktrees/` and rewrites its import block), and
+  `search-path` names the script directories whose modules import their
+  siblings by bare name.

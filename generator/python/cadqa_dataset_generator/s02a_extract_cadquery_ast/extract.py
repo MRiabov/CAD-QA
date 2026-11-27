@@ -16,7 +16,7 @@ from __future__ import annotations
 import ast
 import uuid
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, NoReturn
 
 from cadqa_dataset_generator.canonicalization import (
     CANONICALIZATION_VERSION,
@@ -121,7 +121,7 @@ class ProgramAst:
         }
 
 
-def _span(ast_node: ast.AST) -> dict[str, int]:
+def _span(ast_node: ast.expr | ast.stmt) -> dict[str, int]:
     return {
         "start_line": ast_node.lineno,
         "start_column": ast_node.col_offset,
@@ -217,7 +217,13 @@ class Extractor:
         self.ast = ProgramAst(program_id, program_sha256, normalization_version)
         self.bindings: dict[str, Binding] = {MODULE_ALIAS: Binding(BindingKind.MODULE)}
 
-    def reject(self, reason: str, detail: str, line: int | None = None) -> None:
+    def reject(self, reason: str, detail: str, line: int | None = None) -> NoReturn:
+        """Reject the program and never return: callers rely on the stop.
+
+        ``NoReturn`` lets the checker narrow after every guard instead of
+        treating the rejected branch as a path that falls through.
+        """
+
         raise AstRejection(reason, detail, line)
 
     def extract(self, text: str) -> ProgramAst:
@@ -909,7 +915,7 @@ class Extractor:
         if "result" not in self.bindings:
             self.reject("missing_result", "the final assignment must be `result`")
         document = self.ast.document()
-        program_row = {
+        program_row: dict[str, Any] = {
             "program_id": self.program_id,
             "program_sha256": self.program_sha256,
             "normalization_version": self.normalization_version,

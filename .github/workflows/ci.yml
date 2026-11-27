@@ -174,5 +174,8 @@ jobs:
       - name: Install
         run: uv sync --frozen --no-default-groups --group test
 
+      - name: Types
+        run: uv run --frozen --with 'pyrefly==1.5.0' pyrefly check
+
       - name: Test
         run: uv run --frozen --no-sync pytest -q

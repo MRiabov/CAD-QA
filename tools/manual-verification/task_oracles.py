@@ -44,7 +44,11 @@ def _display_value(answer: Answer) -> str:
 
 def _answer_text(oracle: TaskOracle) -> str:
     value = _display_value(oracle.answer)
-    unit_name = oracle.answer.unit.value
+    answer_unit = oracle.answer.unit
+    # A structured answer is scored by exact JSON and carries no unit.
+    if answer_unit is None:
+        return value
+    unit_name = answer_unit.value
     unit = "" if unit_name == "unitless" else unit_name.replace("_", " ")
     return f"{value} {unit}".strip()
 

@@ -17,16 +17,16 @@ from extraction_oracle_schema import (
 
 METHOD_SPECS: dict[str, MethodSpec] = {
     "Workplane": MethodSpec(
-        operation_kind=OperationKind.WORKPLANE, state_producing=False
+        operation_kind=OperationKind.CADQUERY_WORKPLANE, state_producing=False
     ),
     "workplane": MethodSpec(
-        operation_kind=OperationKind.WORKPLANE, state_producing=False
+        operation_kind=OperationKind.CADQUERY_WORKPLANE, state_producing=False
     ),
     "workplaneFromTagged": MethodSpec(
-        operation_kind=OperationKind.WORKPLANE, state_producing=False
+        operation_kind=OperationKind.CADQUERY_WORKPLANE, state_producing=False
     ),
     "transformed": MethodSpec(
-        operation_kind=OperationKind.WORKPLANE, state_producing=False
+        operation_kind=OperationKind.CADQUERY_WORKPLANE, state_producing=False
     ),
     "center": MethodSpec(operation_kind=OperationKind.SKETCH, state_producing=False),
     "circle": MethodSpec(operation_kind=OperationKind.SKETCH, state_producing=False),

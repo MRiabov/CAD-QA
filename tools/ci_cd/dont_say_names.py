@@ -20,6 +20,7 @@ import logging
 import re
 import subprocess
 from pathlib import Path
+from typing import override
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -99,66 +100,86 @@ class _PythonNames(ast.NodeVisitor):
     def _scope(self) -> str:
         return self._scopes[-1] if self._scopes else "module"
 
+    def _generic_parameters(
+        self, current: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> None:
+        """Record the PEP 695 parameters a generic class or function declares."""
+
+        for param in getattr(current, "type_params", ()):
+            if isinstance(param, (ast.TypeVar, ast.ParamSpec, ast.TypeVarTuple)):
+                self._add(param, "type parameter", param.name)
+
+    @override
     def visit_ClassDef(self, current: ast.ClassDef) -> None:
         self._add(current, "class", current.name)
-        for param in getattr(current, "type_params", ()):
-            self._add(param, "type parameter", param.name)
+        self._generic_parameters(current)
         self._scopes.append("class")
         self.generic_visit(current)
         self._scopes.pop()
 
+    @override
     def visit_FunctionDef(self, current: ast.FunctionDef) -> None:
         self._function(current)
 
+    @override
     def visit_AsyncFunctionDef(self, current: ast.AsyncFunctionDef) -> None:
         self._function(current)
 
     def _function(self, current: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         form = "method" if self._scope() == "class" else "function"
         self._add(current, form, current.name)
-        for param in getattr(current, "type_params", ()):
-            self._add(param, "type parameter", param.name)
+        self._generic_parameters(current)
         self._scopes.append("function")
         self.generic_visit(current)
         self._scopes.pop()
 
+    @override
     def visit_arg(self, current: ast.arg) -> None:
         self._add(current, "parameter", current.arg)
 
+    @override
     def visit_Assign(self, current: ast.Assign) -> None:
         form = "field" if self._scope() == "class" else "variable"
         for target in current.targets:
             self._target(target, form)
         self.generic_visit(current)
 
+    @override
     def visit_AnnAssign(self, current: ast.AnnAssign) -> None:
         form = "field" if self._scope() == "class" else "variable"
         self._target(current.target, form)
         self.generic_visit(current)
 
+    @override
     def visit_AugAssign(self, current: ast.AugAssign) -> None:
         self._target(current.target, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_NamedExpr(self, current: ast.NamedExpr) -> None:
         self._target(current.target, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_For(self, current: ast.For) -> None:
         self._target(current.target, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_AsyncFor(self, current: ast.AsyncFor) -> None:
         self._target(current.target, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_comprehension(self, current: ast.comprehension) -> None:
         self._target(current.target, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_With(self, current: ast.With) -> None:
         self._with(current)
 
+    @override
     def visit_AsyncWith(self, current: ast.AsyncWith) -> None:
         self._with(current)
 
@@ -168,34 +189,41 @@ class _PythonNames(ast.NodeVisitor):
                 self._target(item.optional_vars, "variable")
         self.generic_visit(current)
 
+    @override
     def visit_ExceptHandler(self, current: ast.ExceptHandler) -> None:
         if current.name:
             self._add(current, "variable", current.name)
         self.generic_visit(current)
 
+    @override
     def visit_Global(self, current: ast.Global) -> None:
         for name in current.names:
             self._add(current, "variable", name)
 
+    @override
     def visit_Nonlocal(self, current: ast.Nonlocal) -> None:
         for name in current.names:
             self._add(current, "variable", name)
 
+    @override
     def visit_MatchAs(self, current: ast.MatchAs) -> None:
         if current.name:
             self._add(current, "variable", current.name)
         self.generic_visit(current)
 
+    @override
     def visit_MatchStar(self, current: ast.MatchStar) -> None:
         if current.name:
             self._add(current, "variable", current.name)
         self.generic_visit(current)
 
+    @override
     def visit_MatchMapping(self, current: ast.MatchMapping) -> None:
         if current.rest:
             self._add(current, "variable", current.rest)
         self.generic_visit(current)
 
+    @override
     def visit_TypeAlias(self, current: ast.TypeAlias) -> None:
         if isinstance(current.name, ast.Name):
             self._add(current.name, "type alias", current.name.id)

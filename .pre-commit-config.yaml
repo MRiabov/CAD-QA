@@ -4,8 +4,8 @@
 # The rumdl hook lints Markdown against .rumdl.toml and fails on violations;
 # add `args: [--fix]` (or use the `rumdl-fmt` hook) to rewrite files in place.
 #
-# Pyrefly runs on the manual stage until the old Python tree is removed.
-# Remove the `stages` line to make it a blocking pre-commit hook.
+# Pyrefly type-checks the whole project on every commit (strict preset). It
+# runs as a blocking hook: the remaining findings were cleared on 2026-11-27.
 # TODO(go): add gofumpt, goimports, and golangci-lint; generator/ exists, so they
 # can be wired. The hook set and its status are declared in
 # docs/dataset/implementation/stacks.md#pre-commit.
@@ -34,7 +34,6 @@ repos:
         name: Pyrefly (type checking)
         pass_filenames: false
         language: system
-        stages: [manual]
   - repo: local
     hooks:
       - id: uv-lock

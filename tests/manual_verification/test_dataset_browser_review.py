@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 import urllib.error
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -43,11 +43,18 @@ from task_ledgers import (
 from task_release import (
     ReviewStore,
     ReviewVerdict,
+    TaskRow,
     execute_program,
     load_definition_hashes,
     load_release_rows,
 )
-from task_review_queue import ReviewQueue, ReviewQueueReason, load_support_table
+from task_review_queue import (
+    ReviewQueue,
+    ReviewQueueEntry,
+    ReviewQueuePage,
+    ReviewQueueReason,
+    load_support_table,
+)
 from task_scene import CLUE_COLORS, TARGET_COLOR, scene_digest
 
 QUEUE_TASKS = (
@@ -80,7 +87,7 @@ SUPPORT_ROWS = [
 
 def build_queue(
     tmp_path: Path,
-) -> tuple[ReviewQueue, ReviewStore, list]:
+) -> tuple[ReviewQueue, ReviewStore, list[TaskRow]]:
     table = tmp_path / "release.parquet"
     write_release(
         table,
@@ -106,7 +113,7 @@ def build_queue(
     return queue, store, load_release_rows(table)
 
 
-def entry(page, task_id: str):
+def entry(page: ReviewQueuePage, task_id: str) -> ReviewQueueEntry:
     matches = [entry for entry in page.entries if entry.task.task_id == task_id]
     assert matches, f"{task_id} is not in the queue"
     return matches[0]
@@ -363,7 +370,7 @@ def serve(
     *,
     review_store: ReviewStore | None = None,
     ledger_store: LedgerStore | None = None,
-) -> Iterator[str]:
+) -> Generator[str]:
     dist = Path(index.cache_dir).parent / "dist"
     server = ThreadingHTTPServer(
         ("127.0.0.1", 0),

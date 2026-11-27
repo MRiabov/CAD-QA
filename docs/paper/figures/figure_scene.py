@@ -206,13 +206,14 @@ def _apply_filter(
     match key:
         case "position":
             axis, extreme = _parse_position(value)
-            centre = lambda entity: getattr(entity.Center(), axis)
-            values = [centre(entity) for entity in entities]
+            values = [getattr(entity.Center(), axis) for entity in entities]
             if not values:
                 return []
             target = max(values) if extreme == "max" else min(values)
             return [
-                entity for entity in entities if abs(centre(entity) - target) < 1e-6
+                entity
+                for entity in entities
+                if abs(getattr(entity.Center(), axis) - target) < 1e-6
             ]
         case "surface_kind" | "curve_kind":
             wanted = value.upper()

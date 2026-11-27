@@ -76,10 +76,23 @@ def test_exception_allows_more(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_exception_limit_is_bounded() -> None:
+    # `model_validate` keeps the deliberate boundary payload out of the static
+    # config: the constructor signature rejects these values at static-check
+    # time, and this test asserts the runtime validator rejects them too.
+    too_low: dict[str, object] = {
+        "path": "x",
+        "limit": DEFAULT_LIMIT,
+        "reason": "too low",
+    }
+    too_high: dict[str, object] = {
+        "path": "x",
+        "limit": ROOT_LIMIT + 1,
+        "reason": "too high",
+    }
     with pytest.raises(ValidationError):
-        FanoutException(path="x", limit=DEFAULT_LIMIT, reason="too low")
+        FanoutException.model_validate(too_low)
     with pytest.raises(ValidationError):
-        FanoutException(path="x", limit=ROOT_LIMIT + 1, reason="too high")
+        FanoutException.model_validate(too_high)
 
 
 def test_repository_fanout() -> None:

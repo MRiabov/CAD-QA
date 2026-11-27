@@ -10,6 +10,7 @@ dependencies = [
     "pyarrow>=25.0",
     "pydantic>=2.14",
     "PyYAML>=6.0",
+    "typing-extensions>=4.14",
 ]
 
 [project.optional-dependencies]
@@ -59,9 +60,38 @@ packages = ["generator/python/cadqa_dataset_generator"]
 testpaths = ["tests", "generator/python/tests"]
 pythonpath = ["generator/python", "."]
 
+# The worker package lives under `generator/python`, outside the paths Ruff
+# infers first-party imports from. Naming it here keeps the
+# third-party/first-party split the same in the primary checkout and in a
+# `.worktrees/` checkout, where the inferred root is ignored and the
+# sorted-imports rule would otherwise rewrite the blank line before this
+# package.
+[tool.ruff.lint.isort]
+known-first-party = ["cadqa_dataset_generator"]
+
 [tool.pyrefly]
 preset = "strict"
 python-version = "3.12"
+# experiments/old/ is archived experiment code, kept to re-read and re-run old
+# runs rather than maintained; the pre-commit hooks exclude it for the same
+# reason.
+project-excludes = ["experiments/old"]
+# The manual-verification tools and the paper figure scripts are directories of
+# standalone scripts, not installed packages: they import their siblings by
+# bare module name, the same way pytest puts a test file's directory on
+# sys.path.
+search-path = [
+    "generator/python",
+    "tools/manual-verification",
+    "tests/manual_verification",
+    "docs/paper/figures",
+]
+
+[tool.pyrefly.errors]
+# ``ast.NodeVisitor.visit_*`` takes a parameter named ``node``. The repository's
+# prose and name policy forbids a bare "node", so the visitor keeps its own
+# ``current`` name; dispatch is positional and the name is not part of the API.
+bad-override-param-name = false
 
 [dependency-groups]
 # The Python test suite's runtime. CI installs this group without the local

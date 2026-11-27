@@ -337,6 +337,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "pyyaml" },
+    { name = "typing-extensions" },
 ]
 
 [package.optional-dependencies]
@@ -421,6 +422,7 @@ requires-dist = [
     { name = "transformers", marker = "extra == 'training'", specifier = ">=4.40,<=5.17" },
     { name = "trl", marker = "extra == 'training'", specifier = ">=0.8,<=1.15" },
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0.12.20261113" },
+    { name = "typing-extensions", specifier = ">=4.14" },
     { name = "unsloth", marker = "extra == 'training'" },
     { name = "vastai", marker = "extra == 'experiment'", specifier = ">=1.11" },
 ]

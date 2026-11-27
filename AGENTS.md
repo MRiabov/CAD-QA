@@ -94,6 +94,7 @@ Run from the repository root unless stated:
 ```bash
 (cd generator && go test -count=1 ./...)
 uv run pytest -q
+uv run pyrefly check
 uv run rumdl check docs
 tools/ci_cd/file-length
 tools/ci_cd/fanout

@@ -13,10 +13,15 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
-import bpy
-from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+# Blender-only modules: this file is executed by Blender's bundled Python, so
+# they are absent from the repository's environment.
+import bpy  # pyrefly: ignore[missing-import]  # Blender-only
+from bpy_extras.object_utils import (  # pyrefly: ignore[missing-import]  # Blender-only
+    world_to_camera_view,
+)
+from mathutils import Vector  # pyrefly: ignore[missing-import]  # Blender-only
 
 
 def _arguments() -> tuple[Path, Path, Path]:
@@ -62,7 +67,7 @@ def _material(
     return material
 
 
-def _mesh_part(part: dict, material: bpy.types.Material) -> None:
+def _mesh_part(part: dict[str, Any], material: bpy.types.Material) -> None:
     mesh = bpy.data.meshes.new(part["name"])
     mesh.from_pydata(part["vertices"], [], part["triangles"])
     mesh.validate()
@@ -74,7 +79,7 @@ def _mesh_part(part: dict, material: bpy.types.Material) -> None:
     obj.data.materials.append(material)
 
 
-def _edge_group(group: dict, material: bpy.types.Material) -> None:
+def _edge_group(group: dict[str, Any], material: bpy.types.Material) -> None:
     curve = bpy.data.curves.new(group["name"], "CURVE")
     curve.dimensions = "3D"
     curve.resolution_u = 1
@@ -92,7 +97,10 @@ def _edge_group(group: dict, material: bpy.types.Material) -> None:
 
 
 def _camera(
-    scene: bpy.types.Scene, spec: dict, bounds_min: Vector, bounds_max: Vector
+    scene: bpy.types.Scene,
+    spec: dict[str, Any],
+    bounds_min: Vector,
+    bounds_max: Vector,
 ) -> bpy.types.Object:
     centre = (bounds_min + bounds_max) / 2
     extent = max(bounds_max - bounds_min)
@@ -139,7 +147,9 @@ def _workbench(scene: bpy.types.Scene) -> None:
     shading.background_color = (1.0, 1.0, 1.0)
 
 
-def _render_settings(scene: bpy.types.Scene, spec: dict, render_path: Path) -> None:
+def _render_settings(
+    scene: bpy.types.Scene, spec: dict[str, Any], render_path: Path
+) -> None:
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.render_aa = "16"
     scene.render.film_transparent = False
@@ -155,11 +165,11 @@ def _render_settings(scene: bpy.types.Scene, spec: dict, render_path: Path) -> N
 
 
 def _projections(
-    scene: bpy.types.Scene, camera: bpy.types.Object, spec: dict
-) -> list[dict]:
+    scene: bpy.types.Scene, camera: bpy.types.Object, spec: dict[str, Any]
+) -> list[dict[str, Any]]:
     width = spec["render"]["width"]
     height = spec["render"]["height"]
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     for label in spec["labels"]:
         coordinate = world_to_camera_view(scene, camera, Vector(label["position"]))
         rows.append(

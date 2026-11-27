@@ -48,7 +48,11 @@ def _font(path: Path, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _css(color: tuple[float, float, float]) -> tuple[int, int, int]:
-    return tuple(round(channel * 255) for channel in color)
+    return (
+        round(color[0] * 255),
+        round(color[1] * 255),
+        round(color[2] * 255),
+    )
 
 
 def _wrap(

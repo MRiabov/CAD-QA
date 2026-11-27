@@ -554,7 +554,9 @@ def execute(
             continue
         if not isinstance(statement, ast.Assign):
             continue
-        variable = statement.targets[0].id
+        target = statement.targets[0]
+        assert isinstance(target, ast.Name), "02a normalizes every target to a name"
+        variable = target.id
         try:
             exec(
                 compile(

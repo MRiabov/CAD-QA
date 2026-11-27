@@ -157,6 +157,8 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
                 flush_if_due()
                 continue
             success_count += 1
+            if result.program_row is None:
+                raise AssertionError("a successful extraction produced no program row")
             ast_rows["ast_program.parquet"].append(result.program_row)
             success_tracker.add()
             flush_if_due()

@@ -164,7 +164,7 @@ def code_prose_lines(text: str) -> list[tuple[int, str]]:
                     and isinstance(first.value.value, str)
                 ):
                     start = first.lineno
-                    end = getattr(first, "end_lineno", start)
+                    end = first.end_lineno if first.end_lineno is not None else start
                     for line_no in range(start, end + 1):
                         if 1 <= line_no <= len(lines):
                             prose.append((line_no, lines[line_no - 1]))

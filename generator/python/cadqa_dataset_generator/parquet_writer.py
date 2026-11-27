@@ -51,7 +51,7 @@ def write_parquet_atomic(
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     schema_metadata = {
-        str(key).encode("utf-8"): str(value).encode("utf-8")
+        key.encode("utf-8"): value.encode("utf-8")
         for key, value in metadata.items()
         if value is not None
     }

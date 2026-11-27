@@ -11,6 +11,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any, Unpack
+
+from typing_extensions import TypedDict
 
 # The CadQuery alias. It is the only module binding a program may use.
 MODULE_ALIAS = "cq"
@@ -96,10 +99,27 @@ class Binding:
 
     binding_kind: BindingKind
     cadquery_workplane_id: str | None = None
-    cadquery_workplane: dict[str, object] | None = None
+    cadquery_workplane: dict[str, Any] | None = None
     selected_category: str | None = None
     cadquery_selector_id: str | None = None
     tag: str | None = None
+
+
+class _SignatureOptions(TypedDict, total=False, closed=True):
+    """The optional :class:`Signature` fields a table setter may pass.
+
+    ``closed`` matters: Pyrefly only rejects a misspelled option name when the
+    typed dict has no extra keys.
+    """
+
+    optional: tuple[str, ...]
+    variadic: bool
+    open_arguments: bool
+    operation_kind: str
+    result: BindingKind
+    state_producing: bool
+    feature_kind: str | None
+    solid_kind: str | None
 
 
 @dataclass(frozen=True)
@@ -120,12 +140,12 @@ class Signature:
     solid_kind: str | None = None
 
 
-def _method(method: str, *args: str, **kwargs: object) -> Signature:
+def _method(method: str, *args: str, **kwargs: Unpack[_SignatureOptions]) -> Signature:
     return Signature(None, method, CADQUERY_WORKPLANE_RECEIVER, args, **kwargs)
 
 
 def _constructor(
-    qualifier: str, method: str, *args: str, **kwargs: object
+    qualifier: str, method: str, *args: str, **kwargs: Unpack[_SignatureOptions]
 ) -> Signature:
     return Signature(qualifier, method, MODULE_RECEIVER, args, **kwargs)
 

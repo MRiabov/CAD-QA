@@ -161,7 +161,9 @@ def state_shape(namespace: dict[str, Any], assignment: Assignment) -> cq.Shape |
     if not isinstance(value, cq.Workplane):
         raise TypeError(f"{assignment.target} is not a Workplane")
     shape = value.val()
-    if shape is None or len(shape.Solids()) < 1:
+    # The CadQuery workplane's `val()` is untyped in the stubs: it may hand back
+    # a selection location or a sketch rather than the solid this tool requires.
+    if not isinstance(shape, cq.Shape) or not shape.Solids():
         raise ValueError(f"{assignment.target} did not produce a solid")
     return shape
 
@@ -221,7 +223,7 @@ def build_oracle(slug: str, text: str) -> Oracle:
             entity_kind=CadGraphEntityKind.CADQUERY_PROGRAM,
             descriptor=Descriptor(
                 category=CadGraphEntityKind.CADQUERY_PROGRAM,
-                filters={"program_sha256": program_sha256},
+                filters={FilterName.PROGRAM_SHA256: program_sha256},
             ),
             attributes={AttributeName.NORMALIZATION_VERSION: "1"},
         )

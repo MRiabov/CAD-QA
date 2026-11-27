@@ -11,10 +11,12 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+
 from cadqa_dataset_generator.canonicalization import (
     canonical_json,
     sha256_canonical,
@@ -53,7 +55,9 @@ def normalized_row(text: str, *, index: int = 0) -> dict[str, object]:
     }
 
 
-def run_pipeline_stage(tmp_path: Path, texts: list[str]) -> dict[str, list[dict]]:
+def run_pipeline_stage(
+    tmp_path: Path, texts: list[str]
+) -> dict[str, list[dict[str, Any]]]:
     """Run the real `02a` pipeline stage and read every persisted table back."""
 
     normalized = tmp_path / "normalized.parquet"
@@ -74,7 +78,7 @@ def run_pipeline_stage(tmp_path: Path, texts: list[str]) -> dict[str, list[dict]
         )
     )
     assert result.success_count + result.failure_count == len(texts)
-    tables: dict[str, list[dict]] = {}
+    tables: dict[str, list[dict[str, Any]]] = {}
     for name in AST_TABLES:
         path = Path(result.ast_part_directory) / name
         tables[name] = pq.read_table(path).to_pylist() if path.exists() else []
@@ -481,7 +485,7 @@ def test_02a_signature_conformance(call: str, reason: str) -> None:
     assert rejected.value.reason == reason
 
 
-def tables_failure(directory: Path, text: str) -> dict:
+def tables_failure(directory: Path, text: str) -> dict[str, Any]:
     directory.mkdir(parents=True)
     run_pipeline_stage(directory, [text])
     failure_part = directory / "out" / "failures" / f"shard-00-{IDENTITY}.parquet"

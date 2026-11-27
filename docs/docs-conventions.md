@@ -295,8 +295,10 @@ P0/P1 commitment.
   `streamlined/` and `testing/`. `decisions.md`, `algorithm/`, and `extraction/`
   are exempt; `streamlined/models/`, `testing/00-*.md`, and the test-data folders
   are allowed additions. It runs in the CI quality job and as a pre-commit hook.
-- **Python and Go hooks.** `ruff format` and `ruff check --fix` are wired.
-  `pyrefly` is wired on the manual stage until the old Python tree is removed. The Go
+- **Python and Go hooks.** `ruff format` and `ruff check --fix` are wired, and
+  `pyrefly` is a blocking hook. `pyproject.toml` names the worker package as
+  first-party so the import block is identical in the primary checkout and in
+  `.worktrees/`. The Go
   hooks (`gofumpt`, `goimports`, `golangci-lint`) are declared as TODOs in
   [`dataset/implementation/stacks.md`](dataset/implementation/stacks.md#pre-commit);
   `generator/` exists, but the hooks are not wired yet.
