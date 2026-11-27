@@ -1,29 +1,32 @@
 # 03b task construction — working design
 
-**Status:** plan, 2026-11-19. Working design for `03b`; not a specification.
-It records the construction picture and the clue operand form proposal from the
-2026-11-19 discussion so the construction grammar can be written next.
+**Status:** plan, 2026-11-19; revised 2026-11-27. Working design for `03b`; not a
+specification. It records the construction picture and the clue reduction form
+proposal from the 2026-11-19 discussion that the construction grammar was
+written from. The 2026-11-27 revision follows the term rename and the module doc
+split, and marks which proposals have landed.
 
 **Canonical home:** `docs/dataset/implementation/pipeline/03-task-generation/`.
 This plan is the working record; the module contract and its decisions are the
-authority once written.
+authority.
 
 **Companion docs:** `plans/nov-19/dataset-kernel-known-issues.md` (KI-DS-REQ-01,
 KI-DS-REQ-02, KI-DS-REQ-03),
-`docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions.md`,
-and `docs/dataset/requirements/task-structure.md`.
+`docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md`
+and its sub-documents, and `docs/dataset/requirements/task-structure.md`.
 
 ## Purpose
 
-`03b` currently defines `TaskDefinition` fields, the clue predicate schema,
-validity predicates, step accounting, canonical identity, and attempt budgets.
-It does not define the construction algorithm (KI-DS-REQ-01). This document fixes
-the working picture:
+The canonical `03b` contract defines `TaskDefinition` fields, the clue predicate
+schema, validity predicates, step accounting, canonical identity, attempt
+budgets, and the construction algorithm. This plan records the working picture
+and the milestone order that led there; it is not a second contract. The picture
+is:
 
 - a task is a path through a possible-answer set, not a filled template;
 - the clue chain is the primary object, and the target and answer are the leaf;
-- a clue is one narrowing statement, described by its clue type and by how
-  its reference resolves;
+- a clue is one narrowing statement, described by its clue type and by its
+  clue reduction form;
 - task construction is a local search, while quota filling is a global
   scheduler.
 
@@ -107,10 +110,15 @@ Validator
   accepts or rejects task definitions, and updates the ledger. It is serial
   because it owns the release-level counts.
 
+`GraphIndex` is the loaded `02c` graph; the other names are components inside the
+single `03b` Go package, not separate packages. [Milestones](#milestones) gives
+the package path and the milestone state.
+
 The task quota plan is a shopping list: "I need 40 four-step face-area tasks,
-at each step count a mix of clue operand forms, and at least one `comparison` clue
-with a `selected` reference in the four-step bucket." The synthesizer is a
-personal shopper per program. It does not enumerate the whole task space.
+at each step count a mix of clue reduction forms, and at least one `comparison`
+clue with a `selected_in_earlier_clue` reference in the four-step bucket." The
+synthesizer is a personal shopper per program. It does not enumerate the whole
+task space.
 
 This also explains why enumerate-and-cut is wrong: the plan is the constraint,
 and the search is local.
@@ -155,6 +163,12 @@ answer are the answer-equivalent set (`DS-REQ-15`); they are not wrong-answer
 candidates. The through-hole example depends on this: two circular edges of
 equal length are a valid final set.
 
+One pass projects candidate answers once (`TG-11`): the canonical answer and its
+`same_answer` group are computed per candidate row, so the witness loop and the
+cover search read masks. Before a definition is accepted, definitions that share
+a prompt identity are grouped; the group keeps one definition when the gold
+answers agree and accepts none when they disagree (`DS-REQ-35`).
+
 ## Uniqueness
 
 **`answer_unique(narrowed)` is not necessarily "one entity."** For a
@@ -168,15 +182,16 @@ where the set holds exactly one entity.
 
 ### Where uniqueness is checked
 
-Uniqueness is one predicate, called from one place: task validity.
+Uniqueness is one predicate. The chain search uses it to decide when to stop;
+validity uses it to accept or reject the task.
 
 ```text
 answer_unique(narrowed) =
-    every pair (a, b) in answer_equivalent_set satisfies equals(answer_meaning, a, b)
+    every pair (a, b) in answer_equivalent_set satisfies same_answer(a, b)
 ```
 
-`equals` is supplied by the answer meaning, so there is no second code path and
-no mode flag. The consequences are placed where they belong:
+`same_answer` is supplied by the answer meaning, so there is no second code path
+and no mode flag. The consequences are placed where they belong:
 
 | Place | What it decides | Keyed on |
 |---|---|---|
@@ -203,14 +218,15 @@ Two consequences are easy to get wrong:
 |---|---|---|
 | identity | `a` is `b` | P0 |
 | volume, area, length, distance, angle | same canonical string at the stated precision | P0 |
-| count, rank | same integer | P0 |
+| count | same integer | P0 |
+| rank | same integer | P1 |
 | membership | same label: inside, outside, or on the boundary | P0 |
-| validity | same boolean | P0 |
-| position | same point at the stated precision, component by component | P1 |
-| extent | same minimum and maximum corner at the stated precision | P1 |
+| validity | same boolean | P2 |
+| position | same point at the stated precision, component by component | P0 |
+| extent | same minimum and maximum corner at the stated precision | P0 |
 | CadQuery workplane state | same origin and frame at the stated precision | P1 |
-| material change | same added and removed volume at the stated precision | P1 |
-| topology change | same face, edge, and vertex counts, and the same changed set | P1 |
+| material change | same added and removed volume at the stated precision | P0 |
+| topology change | same face, edge, and vertex counts, and the same changed set | P0 |
 
 `same_answer` is the only comparison the build and the grader share. The
 precision comes from the release scoring rule, not from a constant in the task
@@ -224,9 +240,10 @@ scoring time.
 | yes or no, membership, validity | label equality |
 | structured object | componentwise under the same rules |
 
-`position`, `extent`, and the change meanings are P1 because their equality rule
-needs a decision about component order and about which topology changes count as
-the same. They are left undefined on purpose rather than guessed.
+`Count` is P0; `Rank` and `CadQuery workplane state` are P1; `Validity` is P2.
+The equality rules are the ones in
+[`b-answer-semantics.md`](../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-equality);
+the `DS-REQ-15` requirement that each meaning has one is satisfied there.
 
 ## Describing a clue
 
@@ -250,38 +267,34 @@ TaskClue = (clue_type, subject_binding, reference_binding | none, predicate)
 - **`clue_type`** is what the clue asserts: property, relation, comparison,
   aggregation, or provenance. The five clue types are already defined in
   `requirements/task-structure.md`; this design does not add a sixth.
-- **`clue_operand_form`** is how the clue's reference resolves. It is a property
-  of `reference_binding`, and it is absent when the clue has no reference.
+- **`clue_reduction_form`** is how the clue's reference set is reduced from the
+  graph. It is a property of `reference_binding`, and it is absent when the clue
+  has no reference. `DS-REQ-04` and `DS-REQ-29` own the term and the values;
+  "clue operand form" is retired.
 
-| Clue operand form | The reference is identified by | Example |
+| Clue reduction form | The reference set is reduced by | Example |
 |---|---|---|
-| `named` | its construction or geometry | "adjacent to the cylindrical face" |
-| `selected` | an entity selected by an earlier clue | "adjacent to the face selected in step 1" |
-| `aggregated` | an extreme, rank, or count over a set | "adjacent to the largest face of the hole" |
-| `cross_state` | a before/after solid state | "created by the operation that removed the most material" |
+| `filtered` | the entities of a category that satisfy one condition | "adjacent to a cylindrical face" |
+| `selected_in_earlier_clue` | the set an earlier clue bound | "adjacent to the faces from clue 1" |
+| `aggregated` | an extreme or rank over a set | "adjacent to the largest of the faces from clue 1" |
+| `cross_state` | a before/after solid state pair | P2 only |
 
 The two axes answer different questions — what is asserted, and what it is
 asserted about — so they are orthogonal wherever a reference exists. They are
-not freely combinable, and the support grid says which cells are real:
+not freely combinable. `task-structure.md` §2.2 owns the grid and states the
+combinations that cannot exist:
 
-| Clue type | `named` | `selected` | `aggregated` | `cross_state` |
-|---|---|---|---|---|
-| Property | no reference | redundant | two clues | two clues |
-| Relation | canonical | canonical | needs aggregation | needs cross-state graph |
-| Comparison | canonical | canonical | canonical | needs cross-state graph |
-| Aggregation | canonical | canonical | degenerate | needs cross-state graph |
-| Provenance | canonical | canonical | needs aggregation | canonical |
+| Combination | Why it cannot exist |
+|---|---|
+| Property with any form | A property clue is about the target alone and has no reference. |
+| Aggregation with `aggregated` | That is aggregation over an aggregate, and it is written as two clues. |
+| `selected_in_earlier_clue` at step count 1 | It needs an earlier clue. |
+| `cross_state` in P0 and P1 | P0 and P1 use the final state only (`DS-REQ-08`). |
 
-- **Property has no reference.** "The face is planar" constrains the candidate
-  set directly. "The face selected in step 1 is planar" is redundant, because
-  step 1 already selected it. "The largest face is planar" is aggregation plus
-  property, which `requirements/task-structure.md` already splits into two
-  clues. So the property row carries no clue operand form.
-- **Aggregation with an `aggregated` reference is degenerate.** It is
-  aggregation over an aggregate, and it is better written as two clues.
-
-Of the twenty nominal cells, about fourteen are meaningful. The support table
-declares the rest rather than letting the grid imply twenty equal buckets.
+The reference is a set, read existentially (`DS-REQ-29`); only the task target
+binding resolves to exactly one entity. The support table observes which forms
+the constructor produced, so a combination that cannot exist simply has no
+supported value.
 
 This also keeps the step count honest: one clue is one step regardless of how
 many graph elements its evaluation reads. Resolving a reference, reading two
@@ -290,22 +303,23 @@ extra task reasoning steps.
 
 ### The generation lever
 
-Clue operand form is not only a classification. It is how the generator populates the
-grid from the same graph facts, by changing how the reference resolves:
+Clue reduction form is not only a classification. It is how the generator
+populates the grid from the same graph facts, by changing how the reference set
+is reduced:
 
-- `relation` with a `named` reference: "the face is adjacent to the face
-  created by `cutBlind`."
-- `relation` with a `selected` reference: "the face is adjacent to the face
-  selected in step 1."
+- `relation` with a `filtered` reference: "the face is adjacent to a
+  cylindrical face."
+- `relation` with a `selected_in_earlier_clue` reference: "the face is adjacent
+  to the faces from clue 1."
 - `relation` with an `aggregated` reference: "the face is adjacent to the
-  largest face created by `cutBlind`."
+  largest of the faces from clue 1."
 - `comparison` with an `aggregated` reference: "the face has a larger area than
-  every other face created by `cutBlind`."
+  every other face from clue 1."
 
-The clue schema's `BindingRef` (target, earlier result, named graph element,
-literal) is already close to what is needed. The missing pieces are the
-`clue_operand_form` annotation and the aggregation and derived-measurement
-support that the `aggregated` form needs.
+The clue schema's `BindingRef` now carries `clue_reduction_form` and records the
+set expression rather than a resolved entity (`DS-REQ-29`). The remaining
+generation work is the aggregation and derived-measurement support that the
+`aggregated` form needs, which is P1.
 
 ### The answer is not a separate ladder
 
@@ -324,19 +338,19 @@ A task is described by:
 
 ```text
 task_reasoning_step_count = number of task clue steps + (task answer step ? 1 : 0)
-clue_operand_form_profile = [(clue type, clue operand form), ...]   # one per clue
+clue_reduction_form_profile = [(clue type, clue reduction form), ...]   # one per clue
 answer_meaning = one of the answer meanings
 ```
 
-The step count remains the chain length. The clue operand form profile describes each
-clue, and the clue operand form is absent for a clue with no reference. A four-step
-task of four `property` clues is not the same benchmark item as a two-step task
-of two `comparison` clues with `selected` references, even though neither
-number is a difficulty label.
+The step count remains the chain length. The clue reduction form profile
+describes each clue, and the form is absent for a clue with no reference. A
+four-step task of four `property` clues is not the same benchmark item as a
+two-step task of two `comparison` clues with `selected_in_earlier_clue`
+references, even though neither number is a difficulty label.
 
-This is the `DS-REQ-16` tension. `DS-REQ-16` says task reasoning step count is the only
-measure. The proposal is to amend it: step count is the length measure, and
-clue operand form is the per-clue measure; neither is a task label. See `D10`.
+`DS-REQ-19` settles the `DS-REQ-16` tension: step count is the length measure,
+and clue reduction form is a descriptive per-clue breakdown, not a task label.
+`DS-REQ-16` is unchanged. See `D10`.
 
 ## Worked example
 
@@ -348,26 +362,29 @@ result = (
 )
 ```
 
-Task description: a four-step chain on the final solid, with clue operand form profile
-`[(relation, named), (relation, named), (comparison, selected)]` and answer meaning length.
-The chain resolves to an edge; the answer is its length, as a number.
+Task description: the original sketch was a four-step chain on the final solid,
+with clue reduction form profile
+`[(relation, filtered), (relation, filtered), (comparison, selected_in_earlier_clue)]`
+and answer meaning length. The chain resolves to an edge; the answer is its
+length, as a number. The sketch's counts are corrected below.
 
 Initial possible-answer set: all edges of the final solid — the box edges plus
 the two circular edges of the hole.
 
 Bound answer entity: the top circular edge of the hole.
 
-| Step | Clue | Set after | Clue type | Clue operand form |
+| Step | Clue | Set after | Clue type | Clue reduction form |
 |---|---|---|---|---|
-| 1 | The edge is adjacent to the top face of the box. | 5 edges | Relation | `named` |
-| 2 | The edge is adjacent to the cylindrical face. | 2 circular edges | Relation | `named` |
-| 3 | The edge has a larger z-coordinate than the other edge adjacent to the cylindrical face. | 1 edge | Comparison | `selected` |
+| 1 | The edge is adjacent to the top face of the box. | 5 edges | Relation | `filtered` |
+| 2 | The edge is adjacent to the cylindrical face. | 2 circular edges | Relation | `filtered` |
+| 3 | The edge has a larger z-coordinate than the other edge adjacent to the cylindrical face. | 1 edge | Comparison | `selected_in_earlier_clue` |
 | Answer | Return the length. | `12.57` | none | answer meaning: length |
 
 Each clue narrows. Clue 3 is a comparison whose reference is the other circular
-edge left by clue 2, so its clue operand form is `selected`, not `named`. The chain
-is broad-to-narrow. The answer is `2πr` rounded to 4 significant figures. The
-answer evidence points to the edge, the measurement, and the rule.
+edge left by clue 2, so its clue reduction form is
+`selected_in_earlier_clue`, not `filtered`. The chain is broad-to-narrow. The
+answer is `2πr` rounded to 4 significant figures. The answer evidence points to
+the edge, the measurement, and the rule.
 
 If the hole were a through-hole, both circular edges would have the same
 length. Then:
@@ -383,48 +400,54 @@ That is the first schema decision (`D1` below).
 
 The counts in the table above are not the BRep counts. The final solid has 15
 edges, not 14: the cylindrical face carries a periodic seam edge in addition to
-the two circular edges. Clue 1 leaves five edges, but clue 2 then leaves one
-edge, not two, because only the top circular edge is shared by the top face and
-the cylindrical face. Clue 3 is redundant: after clue 2 the answer is already
-unique, and selecting the top of two equal-length circles would not change a
-length answer. The valid P0 length task is three steps, not four.
+the two circular edges. The face touching the top of the axis-aligned bounding
+box leaves five edges, and the cylindrical face leaves the one edge shared with
+that face. Clue 3 is redundant: after clue 2 the answer is already unique, and
+selecting the top of two equal-length circles would not change a length answer.
+The valid P0 length task is two relation clues plus the length answer, so three
+steps, with `clue_reduction_form_profile` `[(relation, filtered), (relation, filtered)]`.
 
 The fixed record is
 `docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`. Its
 format, counts, and comparison rules are in
-`docs/dataset/implementation/pipeline/testing/golden-records.md`.
+`docs/dataset/implementation/pipeline/testing/golden/README.md`. The checked-in
+record still spells the field `clue_operand_form` and the form `named` until
+`03b` rebuilds it.
 
-## Three uses of the clue operand form profile
+## Three uses of the clue reduction form profile
 
 ### 1. Generation and quotas
 
-Add `clue_operand_form` as a quota dimension. At each step count, require
-coverage of the supported clue operand forms and balance them with the conditional
-release share. The plan becomes "40 four-step tasks, at least one with a
-`comparison` clue whose reference is `selected`," not just "40 four-step
-tasks." This prevents the generator from hitting the step-count mix with four
-`property` clues.
+`clue_reduction_form` is a quota dimension (`DS-REQ-18`). In P0 it is
+coverage-only: every form the support table marks supported at a step count must
+appear there. P1 adds the balance range against the conditional release share.
+The plan becomes "40 four-step tasks, at least one with a `comparison` clue whose
+reference is `selected_in_earlier_clue`," not just "40 four-step tasks." This
+prevents the generator from hitting the step-count mix with four `property`
+clues.
 
 ### 2. Coverage and balance
 
-Check coverage over `(clue_type, clue_operand_form)` cells for clues that carry
-a reference, not clue type alone. Otherwise a dataset can cover every clue type
-at `named` references and claim coverage. A support table,
-`clue-operand-form-by-step.json`, records which clue operand forms are structurally supported at
-each step count and why not. It also records the two known non-cells: the
-property row has no clue operand form, and `aggregation` with an `aggregated`
-reference is degenerate.
+Check coverage per clue reduction form for clues that carry a reference, not
+per clue type alone. Otherwise a dataset can cover every clue type at `filtered`
+references and claim coverage. The single task reasoning step support table is a
+run artifact at `<run>/03a-allocate-task-quotas/support/support.parquet`, not a
+release file (`TG-4`); it records which forms the constructor supported at each
+step count and why not, including the combinations `task-structure.md` §2.2 rules
+out. The per-task profile keeps the clue type, so a
+`(clue_type, clue_reduction_form)` breakdown stays derivable (`DS-REQ-19`).
 
 ### 3. Evaluation and splits
 
-Report accuracy by `(task_reasoning_step_count, clue_operand_form)` and by
-`(task_reasoning_step_count, clue_type)`, not just by task reasoning step count. An LLM model that fails
-`selected` references is different from one that fails long chains of `named`
-relations. Stratify the test split so each reported cell has enough tasks to
-measure; otherwise the per-cell number is noise.
+Report accuracy by `(task_reasoning_step_count, clue_reduction_form)` and by
+`(task_reasoning_step_count, clue_type)`, not just by task reasoning step count.
+An LLM model that fails `selected_in_earlier_clue` references is different from
+one that fails long chains of `filtered` relations. Stratify the test split so
+each reported cell has enough tasks to measure; otherwise the per-cell number is
+noise.
 
-The warmup subset should be one step with only `named` references, not just one
-step. A one-step `aggregated` clue is not warmup.
+The warmup subset should be one step with only `filtered` references, not just
+one step. A one-step `aggregated` clue is not warmup.
 
 ## Construction strategy: supply-driven, capability-aware deficits
 
@@ -451,10 +474,12 @@ can support it, and synthesized into the cell. The reasons to reject it:
 What remains is a **capability-aware deficit loop**:
 
 1. `01b` stays metadata-based.
-2. `02c` emits a `ProgramCapabilityCensus` as a by-product of the graph:
-   available target categories, clue constructors, supported clue operand
-   forms per clue type, measurement kinds, relation kinds, answer meanings,
-   maximum task reasoning step count, and entity counts.
+2. `03a` derives a `ProgramCapabilityCensus` from the graph and stores the
+   per-program entry in `program_census` and the union per family in
+   `family_profiles`: available target categories, clue constructors, supported
+   clue reduction forms per clue type, measurement kinds, relation kinds, answer
+   meanings, maximum task reasoning step count, and entity counts. The census is
+   a function, not an artifact, and `02c` does not emit it (`TG-9`).
 3. `03b` is supply-driven by default.
 4. `03a` and `03c` use the census for deficits. When a quota target is
    underfilled, query the census for capable programs and request supplemental
@@ -463,16 +488,25 @@ What remains is a **capability-aware deficit loop**:
    a naturalness check, and a miss is recorded rather than forced.
 
 This preserves pipeline stage order, keeps task construction natural, and
-confines the demand logic to the deficit path where it belongs.
+confines the demand logic to the deficit path where it belongs. Construction
+itself is one pass per program and plan revision, budgeted per `(family, task
+reasoning step count)` (`TG-10`).
 
 ## Open decisions
 
 Each decision is written so it can be answered on its own. The recommendation is
 a default, not a ruling, and the ID is stable so other documents can refer to it.
 
-Accepted decisions move to `docs/dataset/decisions.md` and are marked here with
-their record ID. The clue operand form model is `DS-REQ-04`, answer uniqueness is `DS-REQ-15`,
-the construction strategy is `TG-6`, and state scope is `DS-REQ-08`.
+Accepted decisions move to the document that owns their scope and are marked
+here with their record ID: requirements decisions to
+`docs/dataset/requirements/decisions.md` (`DS-REQ-*`), implementation decisions
+that span more than one pipeline stage to
+`docs/dataset/implementation/decisions.md` (`DS-ADR-*`), and module
+decisions to
+`docs/dataset/implementation/pipeline/03-task-generation/decisions.md`
+(`TG-*`). The clue reduction form model is `DS-REQ-04` and `DS-REQ-29`, answer
+uniqueness is `DS-REQ-15`, the construction strategy is `TG-6` revised by `TG-9`,
+and state scope is `DS-REQ-08`.
 
 ### 1. `D1` — What is the equality relation for answer uniqueness?
 
@@ -494,11 +528,12 @@ Accepted as `DS-REQ-08`.
 
 Options: the final state only, the final state plus one named intermediate
 state, or a before/after pair. Recommendation: the final state only in P0. A
-named intermediate state arrives in P1, and before/after pairs arrive in P2 with
-the change answer meanings.
+named intermediate state arrives in P1, and before/after pairs arrive in P2. The
+change answer meanings are P0: they read the bound operation's recorded delta and
+need no second state; only an answer that compares two states waits for P2.
 
-The state is bound before the clue chain starts and is named in the prompt
-preamble. A clue cannot introduce it: the possible-answer set must exist before
+The state is bound before the clue chain starts and is named in the user prompt.
+A clue cannot introduce it: the possible-answer set must exist before
 the first clue is applied, and a scoping clue would spend a task reasoning step
 on something that does not narrow.
 
@@ -514,10 +549,10 @@ generated first and evaluated afterwards. The construction design enumerates
 facts from the graph, and each fact carries the extension it selects, so an
 unsupported predicate is never attempted and there is no inapplicable clue to
 evaluate. What remains is graph completeness, which is a graph-contract rule
-rather than a clue-evaluation rule: a per-entity measurement is total over its
-scope, and a pair element exists only inside the pair emission rule.
-
-Tracked as `MC-36` and in `requirements/graph-content.md` section 4.1.
+rather than a clue-evaluation rule, and it is in
+`requirements/graph-content.md` section 4.1: a per-entity measurement is total
+over its scope, and a pair row exists only inside the pair emission rule.
+`MC-36` is closed by that section.
 
 ### 4. `D4` — When do two candidate answers count as different?
 
@@ -552,7 +587,7 @@ is therefore checked in canonical order only.
 
 ### 6. `D6` — Must every clue be necessary?
 
-Accepted as `TG-1`.
+Accepted as `TG-1`; the requirement is `DS-REQ-34`.
 
 Options: each clue may leave one answer; every clue must be necessary; every
 non-final clue must leave at least `k` answers.
@@ -585,10 +620,10 @@ Count, labels, uniqueness, leakage, and ordering are already fixed by
 `prompt-content.md` section 5 and PRD Q2: at least five choices, with seven as
 the goal.
 
-Recommendation: identity answers draw options from the penultimate answer
-answer candidate set, the entities the last clue discriminated between. Numeric answers
-draw options from the distinct answers of that set, so the options are
-comparable numbers. Below five real options, the task is rejected; options are
+Recommendation: identity answers draw options from the penultimate
+answer candidate set — the entities the last clue discriminated between.
+Numeric answers draw options from the distinct answers of that set, so the
+options are comparable numbers. Below five real options, the task is rejected; options are
 never padded.
 
 Blocks: the `03b` choice pool and `04` rendering.
@@ -607,14 +642,13 @@ target. A task is accepted when it fills an unfilled target and does not push
 any cell past its maximum. An acceptance that would overfill is rejected and
 recorded.
 
-`03a` defines the priority tiers and the minimum, target count, and maximum for
-each target, but not the fill order or the acceptance rule for one task that
-affects several targets. The earlier wording said "minimum, then target, then
-the volume"; `03a` has no volume, so that was undefined.
+`03a` defines the priority tiers — coverage, then balance, then volume — and the
+minimum, target count, and maximum for each target, but not the fill order or
+the acceptance rule for one task that affects several targets.
 
 Blocks: quota filling, overfill handling, and deficits.
 
-### 9. `D9` — Is clue operand form a coverage dimension, a balance dimension, or both?
+### 9. `D9` — Is clue reduction form a coverage dimension, a balance dimension, or both?
 
 Accepted as `DS-REQ-18`.
 
@@ -622,17 +656,19 @@ Options: coverage only; coverage and balance; neither.
 
 Coverage requires a supported value to appear at all. Balance requires its share
 at a task reasoning step count to stay within half to twice the conditional
-release share. Clue operand forms are unevenly available: `selected` needs an
-earlier clue, `cross_state` waits for P2, and five of the twenty nominal
-clue type × clue operand form cells are structurally empty.
+release share. Clue reduction forms are unevenly available:
+`selected_in_earlier_clue` needs an earlier clue, `cross_state` waits for P2, a
+property clue has no form, and `aggregation` with `aggregated` is two clues
+(`task-structure.md` §2.2).
 
-Recommendation: coverage only in P0, balance in P1. A balance range at a step
-count where a form cannot exist would either be vacuous or force invalid tasks,
-and eleven usable cells are too few for proportional targets to mean anything.
+Recommendation: coverage only in P0, balance in P1 (`DS-REQ-18`). A balance range
+at a step count where a form cannot exist would either be vacuous or force
+invalid tasks, and a P0 release could concentrate one form; P1 balance is the
+correction.
 
 Blocks: coverage, balance, and the support table.
 
-### 10. `D10` — What role does clue operand form play in reporting?
+### 10. `D10` — What role does clue reduction form play in reporting?
 
 Accepted as `DS-REQ-19`.
 
@@ -640,41 +676,48 @@ Options: none, step count only; a coverage dimension; a difficulty axis.
 
 Recommendation: a coverage dimension and a per-task descriptive breakdown, not a
 difficulty axis. `DS-REQ-16` stays intact: task reasoning step count remains the
-length measure, and clue operand form is descriptive.
+length measure, and clue reduction form is descriptive.
 
 The release reports aggregate coverage per step count, and the per-task
-`clue_operand_form_profile` stays in the definition. Benchmark results may name the step
-counts and clue operand forms they cover, without ranking tasks by clue operand form.
+`clue_reduction_form_profile` stays in the definition. Benchmark results may name
+the step counts and clue reduction forms they cover, without ranking tasks by
+clue reduction form.
 
-Blocks: PRD section 6, R-9, and benchmark reporting.
+Blocks: PRD section 6, R-8, R-9, and benchmark reporting.
 
 ### 11. `D11` — What is the construction strategy?
 
-Accepted as `TG-6`.
+Accepted as `TG-6`; revised by `TG-9` (the census is derived, not emitted) and
+`TG-10` (one pass per program, budgeted per family and task reasoning step
+count).
 
 Options: supply-driven, full demand-driven, or supply-driven with
 capability-aware deficits. Recommendation: supply-driven with capability-aware
 deficits. The reasons are recorded in the construction strategy section above.
 
-Blocks: `01b`, `02c`, `03a`, `03b`, and `03c`.
+Blocks: `01b`, `03a`, `03b`, and `03c`.
 
-## Proposed document and schema changes
+## Applied changes and current owners
 
-| Change | Owner |
-|---|---|
-| Add the clue grammar and the clue type × clue operand form grid to `requirements/task-structure.md` and `requirements/terminology.md` | `requirements/task-structure.md`, `requirements/terminology.md` |
-| Add `clue_operand_form` to `TaskClue`; add `clue_operand_form_profile` and `state_scope` to `TaskDefinition`; add `answer_equivalent_set` to the answer evidence; define `answer_unique` over that set with an equality relation per answer meaning; record `answer_meaning` instead of an answer ladder | `03b` |
-| Require a singleton `answer_equivalent_set` for an identity answer in multiple-choice format | `04` |
-| Add `clue_operand_form` as a quota dimension; require coverage at each step count; balance with the conditional share | `03a` |
-| Add `support/clue-operand-form-by-step.json` | `05`, task-step support |
-| Add `clue_operand_form_profile` to the release table | release contract, `04` |
-| Check coverage and balance over `(clue_type, clue_operand_form)` for reference-bearing clues | `05` |
-| Emit `ProgramCapabilityCensus` as a by-product of graph construction | `02c` |
-| Use the census to allocate quota targets to capable families, not to pre-select the pool | `03a` |
-| Add a `capability_deficit` reason and a supplemental-program request path | `03c` |
-| Keep supply-driven construction as the default; add a cell-level demand query only as a fallback with a `forced` flag | `03b` |
-| Add `DS-REQ-04`: step count is the chain length; clue operand form describes how a clue's reference resolves; neither is a task label | `decisions.md` |
-| State that every benchmark result names the step counts and clue operand forms it covers | PRD |
+The table records what this plan proposed and where each item now lives. A row
+marked Done is settled in the named document; that document, not this plan, is
+the authority. A row marked Outstanding is still implementation or doc work.
+
+| Change | Owner | Status |
+|---|---|---|
+| Clue grammar, the clue type × clue reduction form grid, and the combinations that cannot exist | `requirements/task-structure.md` §2.2, `requirements/terminology.md` | Done |
+| `clue_reduction_form` on `TaskClue`; `clue_reduction_form_profile` and `state_scope` on `TaskDefinition`; `answer_equivalent_set` in answer evidence; `answer_unique` over that set; `answer_meaning` instead of an answer ladder | `03b` | Done |
+| A singleton `answer_equivalent_set` for an identity answer in multiple-choice format | `04`, `DS-REQ-15` | Done |
+| Clue reduction form as a P0 coverage dimension at each step count; balance in P1 | `03a`, `DS-REQ-18` | Done |
+| One task reasoning step support table as a run artifact (`support/support.parquet`), not a release file | `03a`, `TG-4` | Done |
+| `clue_reduction_form_profile` on the release table | release contract, `04` | Done |
+| Per-clue reduction form coverage; the per-task profile keeps the clue type, so the pair breakdown is derivable | `05`, `DS-REQ-19` | Done |
+| The capability census is derived from the graph, not emitted by `02c`, and stored in `TaskQuotaPlan` | `03a`, `TG-9` | Done |
+| Census used to allocate quota targets and resolve deficits, not to pre-select the pool | `03a`, `03c` | Done |
+| A `capability_deficit` reason and a supplemental-program request path | `03c`, `TG-6` | Done |
+| Supply-driven construction as the default; a cell-level demand query only as a forced fallback | `03b` | Done |
+| `DS-REQ-04` and `DS-REQ-29`: one clue is one narrowing statement, described by clue type and clue reduction form; the reference is a set; neither is a task label | `requirements/decisions.md` | Done |
+| State that every benchmark result names the step counts and clue reduction forms it covers | PRD R-15, `DS-REQ-19` | Outstanding: step counts are required; naming clue reduction forms is permitted, not required |
 
 ## Milestones
 
@@ -683,13 +726,37 @@ phases and not `P0` work items. The build order, and where each of these lands,
 is
 [`plans/nov-21/dataset-implementation-plan.md`](../../plans/nov-21/dataset-implementation-plan.md#p0-work-list).
 
-**`03b-M1` — plumbing.** One program, final solid state, target = solid state,
-answer = volume, format = number, one step. This proves graph → possible answers
-→ answer resolver → `TaskDefinition` → render → release row. No clue search yet.
+| Milestone | State | Lands in |
+|---|---|---|
+| `03b-M1` plumbing | landed 2026-11-27 | `P0-W2` |
+| `03b-M2` clue search | next | `P0-W4` |
+| `03b-M3` full vocabulary | planned | `P0-W4` |
+| `03b-M4` scheduler | planned | `P0-W4` → `P0-W5` |
+| `03b-M5` first release | planned | `P0-W6` → `P0-W7` |
+
+All five land in one Go package,
+`generator/internal/stages/03-task-generation/03b-construct-task-definitions/`
+(package `construct_task_definitions`). `TaskSynthesizer`, `PossibleAnswerSet`,
+`ClueGenerator`, `ChainSearch`, `AnswerResolver`, and `Validator` in the diagram
+above are components of that package, not separate packages. Read the canonical
+contract in
+[`03b-construct-task-definitions/README.md`](../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md)
+and its sub-documents before changing the package; this plan supplies the
+milestone order, not a second contract.
+
+**`03b-M1` — plumbing (landed 2026-11-27).** One program, final solid state,
+target = solid state, answer = volume, format = number, one step. This proves
+graph → possible answers → answer resolver → `TaskDefinition` → render → release
+row. No clue search yet. The constructor version is `03b-m1-v1`; the proof is
+`generator/internal/run/end_to_end_test.go`, and there is no golden record at
+this milestone.
 
 **`03b-M2` — clue search.** Target = face, answer = area, two to three steps.
 Property and relation clues only. Build the narrowing record, the uniqueness
-check, and the multiple-choice pool from the penultimate set.
+check, and the multiple-choice pool from the penultimate set. The first golden
+narrowing record is
+[`testing/golden/box-with-hole.json`](../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json),
+rebuilt under the current field names.
 
 **`03b-M3` — full vocabulary.** Comparison, aggregation, provenance; multiple
 target categories; distance, angle, region, CadQuery profile (after KI-DS-REQ-02).
@@ -704,13 +771,18 @@ multiple-choice availability, deficits. This is where `03b` meets `03a` and
 balance pass for the implemented scope. This is the release the thesis claim
 rests on.
 
-**P2 extras.** Near-miss choices, six or more steps, arbitrary control flow. Not
-a milestone; it must not delay the first release.
+**P1 work.** Steps six through ten ship behind the 6–10 release gate
+(`DS-REQ-16`, `DS-REQ-26`); clue reduction form gains its balance range
+(`DS-REQ-18`), and the `shortcut_resistance` quality gate runs (`TG-12`).
+**P2 work.** Near-miss choices (`DS-REQ-25`) and arbitrary control flow. Neither
+is a `03b` milestone, and neither may delay the first release.
 
 Each milestone from `03b-M2` gets a golden narrowing record, a property test
 (every accepted task is answer-unique, every clue narrows, every clue is true of
-all final possible answers), a replay test, and one end-to-end test. `03b-M1`
-has no clue to narrow; its proof is the end-to-end row and the property tests.
+all final possible answers), a replay test, and one end-to-end test. They are Go
+tests beside the package; the end-to-end test runs in `generator/internal/run/`.
+`03b-M1` has no clue to narrow; its proof is the end-to-end row and the
+canonical-answer unit test beside the package.
 
 ## Deferred
 
@@ -730,21 +802,29 @@ rates.
 All construction decisions are settled. `D1`, `D2`, `D5`, `D6`, `D7`, `D8`,
 `D9`, `D10`, and `D11` are recorded as decisions, `D3` was withdrawn into graph
 completeness, and `D4` was folded into `DS-REQ-15`. The algorithm is written in
-`03-task-generation/algorithm/construction.md`, the clue model is in `03b`, and
-the program capability census is in
+`03-task-generation/03b-construct-task-definitions/a-construction.md`, the clue
+contract is in the `03b` README and `a-construction.md`, and the program
+capability census is in
 `03-task-generation/algorithm/program-capability-census.md`.
 The box-and-hole example is the first golden record; its fixed form and
 corrected counts are in
-`docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`.
+`docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`, and the
+record format is in
+`docs/dataset/implementation/pipeline/testing/golden/README.md`.
 
-The concern that the vocabulary may be growing without a stopping rule is
-recorded in `plans/nov-20/vocabulary-scope-risk.md`. Its mitigation is to
-build the plumbing milestone first and keep the release scope at P0, as the PRD
-defines it.
+`03b-M1` has landed; `03b-M2` is the next construction work. The concern that
+the vocabulary may be growing without a stopping rule is recorded in
+`plans/nov-20/vocabulary-scope-risk.md`. Its mitigation is to build the plumbing
+milestone first and keep the release scope at P0, as the PRD defines it.
 
 ## References
 
-- `docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions.md`
+- `docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md`
+- `docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md`
+- `docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md`
+- `docs/dataset/implementation/pipeline/03-task-generation/decisions.md`
+- `docs/dataset/implementation/pipeline/03-task-generation/algorithm/program-capability-census.md`
+- `docs/dataset/implementation/pipeline/testing/golden/README.md`
 - `docs/dataset/requirements/task-structure.md`
 - `docs/dataset/requirements/graph-content.md`
 - `docs/dataset/implementation/task-step-support.md`
