@@ -97,6 +97,10 @@ measured import cost in `02b` so the decision is not re-litigated.
 
 ## `PA-2` — A replan changes every `03b`/`04` unit identity
 
+**Status:** closed by
+[`DS-ADR-07`](../../docs/dataset/implementation/decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
+(2026-11-21); the implementation gap is tracked as `MC-75`.
+
 **Evidence:** `implementation/run-contract.md:328-330` (`03a` identity includes
 the whole `02c` pipeline stage parts hash; `03b` identity includes the `03a`
 plan part hash; `04` identity includes the `03b` part hash);
@@ -279,6 +283,11 @@ before any graph is written.
 
 ## `PA-8` — One-row Parquet parts for cheap per-program units
 
+**Status:** closed by
+[`DS-ADR-07`](../../docs/dataset/implementation/decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
+and `DS-ADR-08` (2026-11-21): `01d` and `02a` batch many programs per shard
+part, and `02c` writes fixed shards rather than one directory per program.
+
 **Evidence:** `implementation/run-contract.md:141-152` (run directory) and
 `:243-247` (one part per program for `01d`, `02a`, `02b`; a three-file directory
 per program for `02c`).
@@ -395,6 +404,11 @@ is unchanged, and the re-encode disappears.
 ---
 
 ## `PA-13` — `01c` batch parts and `01d` per-program identity
+
+**Status:** closed by
+[`DS-ADR-07`](../../docs/dataset/implementation/decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
+(2026-11-21): `01d` is keyed by `raw_program_sha256`, not the `01c` batch part
+hash.
 
 **Evidence:** `run-contract.md:322-323` (`01c` writes
 `part-<sequence>-<sha256>.parquet`; `01d` identity is "`01c` pool part hash for

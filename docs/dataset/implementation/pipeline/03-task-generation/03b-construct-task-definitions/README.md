@@ -14,9 +14,13 @@ canonical identity.
   (empty on the first run).
 - Output: `TaskDefinition` records and the updated `DeficitLedger`.
 
-The records are Parquet shard parts. Resume reads the committed parts and skips a
-`task_id` that is already present; a rejected `task_id` is in the failure
-partition and is also skipped. The persistence and resume rules are in
+The records are Parquet shard parts. A `03b` unit is one task and its identity is
+content, not the plan or the `03a` part hash: resume reads the committed parts and
+skips a `task_id` already present with the same `definition_sha256`; a rejected
+`task_id` is in the failure partition and is also skipped. A later revision
+appends a part instead of rewriting an accepted definition. The decision is
+[`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
+the persistence and resume rules are in
 [`../../../run-contract.md`](../../../run-contract.md#4-incremental-parquet-persistence).
 
 ## Task definition

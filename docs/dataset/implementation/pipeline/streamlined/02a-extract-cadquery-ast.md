@@ -27,5 +27,6 @@ TRANSFORM:
 WRITE:
 
 - `CadQueryAstExtractionResult` `(program_sha256, extractor version)` → `program_id, program_sha256, normalization_version, imports, operations, workplanes, profiles, paths, selectors`
+- unit identity/resume: `(program_sha256, ast_extractor version, canonicalization version)`; the `01d` shard hash is not an input, and resume is keyed by `program_sha256` rows (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - `ast_*` Parquet tables; no geometry measurements
 - failure partition `02a_extract_cadquery_ast`

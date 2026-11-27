@@ -51,6 +51,7 @@ WRITE:
 TRANSFORM:
 
 - record `provenance`: `runtime_extraction_sha256, graph_identity_sha256, constructor_version, construction_seed, plan_version, balance_policy_version`
+- row identity is content, not the plan or the `03a` part hash; a later revision appends a part and resume deduplicates by `task_id` with the same `definition_sha256` (`DS-ADR-07`, `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - rendering provenance — render seed, template version, and `prompts.yaml` hash — belongs to `04`, not to the definition
 - extra accepted definitions become reserve, not release rows
 - an underfilled target is a deficit for `03c`; do not loop inside `03b`

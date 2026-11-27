@@ -100,7 +100,10 @@ and `construction_seed`.
 It does not cover `plan_version`, `cadevolve_program_family_id`, `split`, or
 `subset`. Those are assignment: `03a` re-enters with a new plan version without
 changing an accepted definition, so hashing them would invalidate every accepted
-definition on every replan (`TG-3`).
+definition on every replan (`TG-3`). The run-level consequence is
+[`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list):
+`03b` and `04` resume per `task_id` with a matching content hash and append a
+revision part instead of rewriting an accepted row.
 
 `answer_sha256` covers `gold_answer`, `tolerance`, `scoring_rule`, and
 `answer_schema_version`. For a multiple-choice task it also

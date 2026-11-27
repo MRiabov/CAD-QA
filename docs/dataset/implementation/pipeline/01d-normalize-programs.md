@@ -13,6 +13,18 @@ used by graph build, overlap checks, and release grouping.
   normalization version, `program_sha256`, `raw_program_sha256`, and
   `cadevolve_program_family_id`.
 
+## Identity and resume
+
+The `01d` unit identity is `(raw_program_sha256, normalization_version)`. The
+`01c` batch part hash is not an input, so refetching or rebatching a pool does
+not invalidate the normalized text of a program that did not change.
+`program_sha256` identifies the normalized output row; the unit key is the raw
+hash. `01d` batches many programs per shard part, and resume is keyed by
+`raw_program_sha256` rows. The decision is
+[`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
+the part and resume rules are in
+[`run-contract.md` §4](../run-contract.md#4-incremental-parquet-persistence).
+
 ## Normalization algorithm
 
 Normalization uses the Python AST and Ruff in this order:

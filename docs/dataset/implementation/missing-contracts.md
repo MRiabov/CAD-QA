@@ -57,6 +57,10 @@ parts hash. `removeStaleParts` deletes every part whose stored identity differs,
 so a replan or one changed program graph deletes and recomputes every accepted
 definition and prompt.
 
+The decision is now linked from §6 and §4.1 of `run-contract.md`, from the
+`01d`, `02a`, `03b`, and `04` contracts, and from the affected
+`performance-audit.md` findings; the code gap below is unchanged.
+
 The audit finding, with its one bare term qualified to match
 [`glossary.md`](../../glossary.md), was:
 

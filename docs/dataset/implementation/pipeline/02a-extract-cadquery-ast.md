@@ -10,6 +10,16 @@ it.
 - Input: normalized program text.
 - Output: `CadQueryAstExtractionResult`.
 
+## Identity and resume
+
+The `02a` unit identity is `(program_sha256, ast_extractor version,
+canonicalization version)`. The `01d` shard part hash is not an input. `02a`
+batches many programs per shard part, and resume is keyed by `program_sha256`
+rows. The decision is
+[`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
+the part and resume rules are in
+[`run-contract.md` §4](../run-contract.md#4-incremental-parquet-persistence).
+
 ## AST extraction result
 
 `CadQueryAstExtractionResult` contains:

@@ -252,8 +252,8 @@ A part's Parquet key-value metadata carries:
 | `cadqa.generator_version` | Declared generator version. |
 | `cadqa.complete` | `true` when the part holds every row it was written for; `false` for an intermediate flush. For a rewritten shard that means every unit of the shard; for an append-only `03b` or `04` part it means every row of that revision segment. |
 
-A shard is a container, not a transaction. Its rows carry the unit key
-(`program_sha256` or `task_id`) and the unit's content identity, so a reader
+A shard is a container, not a transaction (`DS-ADR-09`). Its rows carry the unit
+key (`program_sha256` or `task_id`) and the unit's content identity, so a reader
 recovers units without a side index. A rewritten shard is replaced on recompute:
 write the new part, commit it, then remove the superseded part after the
 completion marker names the new part set. A crash between the new part and the removal leaves a
@@ -263,9 +263,10 @@ A shard may be flushed before every unit in it is done. The rows present are
 committed and complete for their units; `cadqa.complete` is `false` until the last
 row the part was written for is present. A later revision of `03b` or `04`
 appends a new part with a sequence suffix instead of rewriting an earlier part,
-because accepted rows are immutable and a replan must not rewrite them. Resume
-unions the parts and deduplicates by unit key, requiring the content identity to
-agree. A shard is complete when every unit of it is present in the union of its
+because accepted rows are immutable and a replan must not rewrite them
+([`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
+Resume unions the parts and deduplicates by unit key, requiring the content
+identity to agree. A shard is complete when every unit of it is present in the union of its
 parts, not in any single part.
 
 The complete part is written in a pipeline stage's stable sort order. An intermediate
@@ -300,8 +301,10 @@ is a contract violation, not a performance tuning choice.
 | `04` render prompt and choices | task | `parts/shard-<nn>-<sequence>-<sha256>.parquet`, many task rows per file | per shard, at most 30 seconds | `task_id` rows |
 | `05` validate and export release | release | `release/<release_id>/` | single writer, staged directory | `release_id` |
 
-`01d`, `02a`, `02c`, `03b`, and `04` write shard parts. `01d`, `02a`, and `02c`
-rewrite the shard; `03b` and `04` append a part per revision. `02b` writes one
+`01d`, `02a`, `02c`, `03b`, and `04` write shard parts (`DS-ADR-08`). `01d`,
+`02a`, and `02c` rewrite the shard; `03b` and `04` append a part per revision
+([`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
+`02b` writes one
 part per program because one execution is as long as the flush interval; a shard
 would lose a whole execution on a crash. A crash in a sharded stage loses at most
 the rows not yet flushed, which the flush interval already bounds. `01c` and `05`
@@ -450,6 +453,7 @@ and is not repeated here.
 
 ### Content identity and assignment
 
+This section states [`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 A unit identity covers the inputs that determine the rows the unit produces. It
 does not cover the scheduling inputs that decide *which* units a revision works
 on. The plan's targets, the plan version, the deficit ledger, and the family
@@ -468,8 +472,8 @@ For `03b` and `04`, the unit is one task and the identity is row-level:
 
 The `03a` plan part hash is not an input to either. A replan changes the work
 list and leaves every accepted row valid. Shard membership is not an identity
-input: a shard's hash changes when a sibling unit changes, so downstream identity
-uses the unit's content identity, never the shard file hash.
+input (`DS-ADR-08`): a shard's hash changes when a sibling unit changes, so
+downstream identity uses the unit's content identity, never the shard file hash.
 
 | Pipeline stage | Identity inputs |
 |---|---|
@@ -517,9 +521,11 @@ The resume rule is:
 
 A unit whose identity does not match the current identity is stale and is
 recomputed. A shard is rewritten when any of its units is recomputed. For a
-row-level unit (`03b`, `04`), staleness is per row: a `task_id` whose stored
-content hash disagrees with the current computation is an integrity error, not a
-silent rewrite, because accepted content is immutable. A part that fails to
+row-level unit (`03b`, `04`), staleness is per row as
+[`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
+requires: a `task_id` whose stored content hash disagrees with the current
+computation is an integrity error, not a silent rewrite, because accepted content
+is immutable. A part that fails to
 parse, or whose metadata is missing, is an integrity error:
 the run exits 1, names the file, and leaves the recovery to
 `--force <pipeline stage>`. A corrupt part is replaced; a valid part is compared

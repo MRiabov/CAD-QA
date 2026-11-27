@@ -17,7 +17,9 @@ A plan revision is a work-list input to `03b`, not part of an accepted
 definition's identity. A new plan version does not invalidate accepted
 definitions: `03b` skips their `task_id`s and constructs only the remaining
 work. The identity rule is in
-[`../../../run-contract.md`](../../../run-contract.md#6-pipeline-stage-identity).
+[`../../../run-contract.md`](../../../run-contract.md#6-pipeline-stage-identity),
+decided by
+[`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 
 The `DeficitLedger` carries accepted and rejected counts by quota target, family,
 and task reasoning step count. A task can contribute to several quota targets, so

@@ -25,4 +25,5 @@ TRANSFORM:
 WRITE:
 
 - normalized program Parquet `(program_sha256, normalization_version)` → `program_id, canonical_text, normalization_version, program_sha256, raw_program_sha256, cadevolve_program_family_id`
+- unit identity/resume: `(raw_program_sha256, normalization_version)`; the `01c` part hash is not an input, and resume is keyed by `raw_program_sha256` rows (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - failure partition `01d_normalize_programs`

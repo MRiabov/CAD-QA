@@ -72,7 +72,9 @@ that owns them.
 - **Consequences:** A replan preserves accepted definitions and their hashes. A
   hash mismatch means the content or one of its inputs changed, and the
   provenance block names which. Assignment changes are visible in the plan and
-  the release row, not in the definition hash.
+  the release row, not in the definition hash. The run-level rule for a unit
+  identity and the plan as a work list is
+  [`DS-ADR-07`](../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 
 ## TG-4 — `03` writes task definitions; the task reasoning step support table is a QA projection
 

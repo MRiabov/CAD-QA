@@ -194,7 +194,7 @@ still cheap to change.
 - Implement the run-contract code half that is documented but absent:
   `internal/shared/run_manifest.go`, `run_state.go` (lock, pipeline stage markers, part
   scan), `cache_index.go`, `parquet_writer.go`.
-- The writer is the sharded part writer from `DS-ADR-07`: a unit belongs to
+- The writer is the sharded part writer from `DS-ADR-08`: a unit belongs to
   `sha256(pass_key) mod journal_shard_count`, the default is 16, and
   `journal_shard_count` is part of `run_id`. `02b` stays one unit per part.
 - A shard is a container, not a transaction (`DS-ADR-09`): a rejection, timeout, or
@@ -304,7 +304,7 @@ Started first of the two concurrent tracks.
   cost is 38.5 ms at the median and 811 ms at the worst of 40 sampled programs,
   inside the `DS-ADR-15` budget.
 - Shard parts for `01d`, `02a`, and `02c`; `02b` stays one unit per part
-  (`DS-ADR-07`).
+  (`DS-ADR-08`).
 - Resolve the `02b` point-probe scope: P0 binds one solid state per task, so
   decide whether probes follow the same rule before the graph is measured.
 - The completeness contract: the expected-relation table and the per-program

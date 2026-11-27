@@ -25,6 +25,7 @@ TRANSFORM:
 - a clue type with accepted clue occurrences has a remaining minimum of zero
 - do not move an accepted task to another family or split; a family with accepted tasks keeps its split
 - accepted definitions are immutable while the program, CAD graph, and definition-rule versions are unchanged; when any of them changes, do not reuse them and start a new plan
+- a plan revision is a work-list input to `03b`, not part of an accepted definition's identity; `03b` skips accepted `task_id`s and appends a revision part (`DS-ADR-07`, `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - reject the request and keep the current plan version when a new absolute target is below its accepted count, a bound is exceeded, the step quotas do not sum to the task count, or a family with accepted tasks would change split
 - increment `plan_version`, set `parent_plan_version`; the previous plan and accepted definitions stay immutable
 - do not fetch, normalize, or execute

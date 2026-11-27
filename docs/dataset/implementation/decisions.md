@@ -197,12 +197,13 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Decision:** A unit identity covers the inputs that determine its rows.
   Scheduling inputs — plan targets, plan version, deficit ledger, family
   assignment — are not identity. For `03b` and `04` the unit is a task and
-  identity is row-level; a later revision appends a part
-  (`<program_sha256>-<sequence>.parquet`) and resume deduplicates by `task_id`
-  with a matching content hash. `01d` is keyed by `raw_program_sha256`, `02a` by
-  `program_sha256`, and neither by a batch part hash. `01d` and `02a` batch many
-  programs per part because a unit is milliseconds; `02b` and `02c` keep one part
-  per program because a unit is an execution.
+  identity is row-level; a later revision appends a shard part with a sequence
+  suffix (`shard-<nn>-<sequence>-<sha256>.parquet`) and resume deduplicates by
+  `task_id` with a matching content hash. `01d` is keyed by `raw_program_sha256`,
+  `02a` by `program_sha256`, and neither by a batch part hash. `01d` and `02a`
+  batch many programs per part because a unit is milliseconds; `02b` writes one
+  part per program because a unit is an execution, and `02c` shards its graph
+  tables (`DS-ADR-08`).
 - **Consequences:** A replan changes the work list and nothing else, so the fast
   loop is actually cheap. An appended row never rewrites an accepted one. A
   changed graph invalidates that program's downstream units, not every unit of

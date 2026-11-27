@@ -44,8 +44,11 @@ writes its own partition, and `05` merges the partitions into
 dedupe key, merge, and reconciliation rules are in
 [`failure-record.md`](failure-record.md).
 
-Bulk run state is Parquet. A pipeline stage commits one immutable Parquet part
-per unit, and the part is the unit's completion marker;
+Bulk run state is Parquet. A pipeline stage commits immutable Parquet parts as
+units complete; a one-unit part is that unit's completion marker, and a sharded
+part holds many units whose rows carry the unit key and content identity.
+[`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
+owns unit identity, and `DS-ADR-08` owns shard membership;
 [`run-contract.md`](run-contract.md) owns the persistence, flush, cache, and
 resume rules. JSON is limited to the run manifest, pipeline stage completion
 markers, the deficit ledger, and other small or rare control documents. `DS-ADR-04`
@@ -72,7 +75,8 @@ graph.
   new part and replaces the superseded part; a part is never edited in place. The
   pipeline stage completion marker names the current part set.
 - Identity includes the input hash and every component version and policy hash
-  that affects the output; the exact composition is in
+  that affects the output, and excludes scheduling inputs such as the plan
+  version and family assignment (`DS-ADR-07`); the exact composition is in
   [`run-contract.md`](run-contract.md).
 - A pipeline stage reads only the artifacts listed for it. It does not reach into another
   pipeline stage's private intermediate state.

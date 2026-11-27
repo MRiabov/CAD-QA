@@ -286,7 +286,8 @@ from the committed `TaskDefinition` parts, then construct only the remaining
 target count. A `task_id` already present in the parts or the failure partition
 is skipped when its `definition_sha256` agrees; a disagreement is an integrity
 error. A later revision appends a new shard part instead of rewriting an accepted
-one, and the plan version is not part of the row identity. Accepted definitions are not regenerated or revalidated while the
+one, and the plan version is not part of the row identity
+([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)). Accepted definitions are not regenerated or revalidated while the
 input versions are unchanged. It does not top up a quota target incrementally
 within the same plan revision.
 
