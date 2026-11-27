@@ -99,7 +99,7 @@ measured import cost in `02b` so the decision is not re-litigated.
 
 **Status:** closed by
 [`DS-ADR-07`](../../docs/dataset/implementation/decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)
-(2026-11-21); the implementation gap is tracked as `MC-75`.
+(2026-11-21) and implemented in `aab1512`, which closed `MC-75`.
 
 **Evidence:** `implementation/run-contract.md:328-330` (`03a` identity includes
 the whole `02c` pipeline stage parts hash; `03b` identity includes the `03a`
