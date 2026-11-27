@@ -154,15 +154,22 @@ type ComponentVersions struct {
 }
 
 type PolicyFiles struct {
-	Balance   PolicyFileRef `json:"balance"`
-	Checks    PolicyFileRef `json:"checks"`
-	Prompts   PolicyFileRef `json:"prompts"`
-	Tolerance PolicyFileRef `json:"tolerance"`
+	Balance   PolicyFileRef          `json:"balance"`
+	Checks    PolicyFileRef          `json:"checks"`
+	Prompts   PolicyFileRef          `json:"prompts"`
+	Tolerance TolerancePolicyFileRef `json:"tolerance"`
 }
 
 type PolicyFileRef struct {
 	Version int    `json:"version"`
 	SHA256  Sha256 `json:"sha256"`
+}
+
+// TolerancePolicyFileRef carries only the file hash. The policy version is the
+// top-level tolerance_policy_version, because the canonical policy object has
+// its own tolerance_policy_sha256.
+type TolerancePolicyFileRef struct {
+	SHA256 Sha256 `json:"sha256"`
 }
 ```
 
@@ -174,7 +181,9 @@ environment enters the `02b` unit identity, not `run_id`.
 `ExecutionEnvironment` is declared in
 [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
 It names an environment class, not a machine: no hostname, PID, container ID,
-kernel version, CPU typed model, or timestamp.
+kernel version, CPU typed model, or timestamp. `environment_id` is not a field
+of this record; the runtime schema derives it as the canonical hash of the five
+environment-class fields.
 
 ## StageCompletionMarker (JSON: pipeline stage.json)
 

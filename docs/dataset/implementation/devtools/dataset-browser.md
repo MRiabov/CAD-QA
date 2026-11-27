@@ -70,7 +70,8 @@ uv run python tools/manual-verification/dataset_browser.py \
 ```
 
 Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
-`--web-dist` override the defaults. `--review-ledger` moves the ledger path,
+`--web-dist` override the defaults. `--review-ledger` moves the ledger path
+(default `<run_dir>/05-validate-and-export-release/review-ledger.parquet`),
 `--reviewer` names the reviewer and defaults to the local user, and
 `--definitions` and `--graph` supply the `TaskDefinition` set and the CAD graph
 that colour clue-bound entities. `--definitions` and `--graph` are `planned`;
@@ -105,7 +106,11 @@ When a release has already exported, `release.parquet` and the three ledgers sit
 in the release directory. The browser reads them from there; `--absence-ledger`
 and `--residual-ledger` override the paths while the release is still being
 reviewed, and `--support-table` points at the run's support table when the run
-directory has moved.
+directory has moved. The task review ledger is written to the run, not into the
+release: its default path is
+`<run_dir>/05-validate-and-export-release/review-ledger.parquet`, which is the
+default `05` reads. A release directory already exported keeps the ledger copy
+`05` made, so re-reviewing a copied ledger never edits the release.
 
 ## Review queue
 
@@ -134,9 +139,9 @@ the task is re-reviewed.
 The tool writes no release file. It writes the
 [dataset release task review ledger](../../requirements/release-dataset-contract.md#dataset-release-task-review-ledger)
 for a release row the reviewer approves or rejects, at
-`runs/manual_verification/dataset_browser/<release_id>/review-ledger.parquet`;
-`--review-ledger` overrides the path and `--reviewer` names the reviewer. `05`
-copies the ledger into the release and never renders.
+`<run_dir>/05-validate-and-export-release/review-ledger.parquet`, the default
+path `05` reads; `--review-ledger` overrides it and `--reviewer` names the
+reviewer. `05` copies the ledger into the release and never renders.
 
 It caches one tessellation per program under
 `runs/manual_verification/dataset_browser/cache/<program_sha256>-v1.json`, so

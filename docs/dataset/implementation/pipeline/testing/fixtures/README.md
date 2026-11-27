@@ -29,6 +29,11 @@ real file rather than bypassed.
 The pool is input for the end-to-end and stage seams. It is not a golden record
 and not the coverage fixture set below.
 
+`release-checks-skeleton.yaml` is the P0-W2 check policy fixture: `version: 1`,
+`validation_mode: skeleton`, and an empty `checks` list. The end-to-end test passes it as
+`--checks`. It is not a production policy; it exercises the skeleton checks in
+[`../../05-validate-and-export-release.md`](../../05-validate-and-export-release.md#validation-modes).
+
 ## Coverage fixtures
 
 Programs that define what the support table means by "supported". See

@@ -94,19 +94,29 @@ The check list is data in
 lists, and records one or more report rows per check. `manifest.json` records the
 file version and hash, so a release names the check list it was measured against.
 
+`validation_mode` is `full` (the default) or `skeleton`. A `full` check policy requires at
+least one check; `skeleton` is the P0-W2 walking-skeleton validation mode, so its check
+list may be empty and `05` runs only the checks in the
+[`05` validation mode table](../05-validate-and-export-release.md#validation-modes).
+The validation mode is release-validation provenance: it changes which checks run, not
+which release rows are written, and it is identified by the policy file's
+version and hash.
+
 A check that is not in the file is not run. A report row whose check is not in
 the file is a defect. That is what makes a missing check visible: the list is one
 artifact, not a table in this document and a second table in code.
 
 ```yaml
-- id: answer_format_share_range
-  requirement: [R-7]
-  arithmetic: share_range
-  scope: release
-  dimension: answer_format
-  minimum: dimensions.answer_format.min
-  maximum: dimensions.answer_format.max
-  disposition: enforced
+validation_mode: full
+checks:
+  - id: answer_format_share_range
+    requirement: [R-7]
+    arithmetic: share_range
+    scope: release
+    dimension: answer_format
+    minimum: dimensions.answer_format.min
+    maximum: dimensions.answer_format.max
+    disposition: enforced
 ```
 
 | Field | Meaning |
@@ -121,11 +131,13 @@ artifact, not a table in this document and a second table in code.
 | `disposition` | `enforced`, `reported`, or `deferred`. |
 | bounds | The fields the `arithmetic` needs. |
 
-`05` rejects an unknown field, an unknown `arithmetic`, a duplicate `id`, and a
-bound reference that does not resolve in `balance.yaml`. A policy that fails
-validation stops the export before any check runs. A `target` or `values` entry
-that names a cell the support table marks unsupported is a policy error, like an
-unknown key: an unsupported cell has no target and no share.
+The root document carries `version`, optional `validation_mode`, and `checks`. `05`
+rejects an unknown field, an unknown `arithmetic`, an unknown `validation_mode`, a
+duplicate `id`, and a bound reference that does not resolve in `balance.yaml`. A
+policy that fails validation stops the export before any check runs. A `target`
+or `values` entry that names a cell the support table marks unsupported is a
+policy error, like an unknown key: an unsupported cell has no target and no
+share.
 
 The requirement sources are `R-4`, `R-7`, `R-8`, `R-9`, `R-10`, `R-11`, `R-12`,
 `R-15`, `R-19` for extraction capability coverage, `PRD-8` for the PRD section 8
@@ -387,9 +399,9 @@ release produce the same report.
   the released pool recheck is in `05` validate and export release.
 - Release table schema, prompt answer-freedom, `task_id` uniqueness, and split
   isolation: `05` validate and export release.
-- The transfer overlap check (R-16): `05` validate and export release. It is a
-  validity check, not a coverage or balance check, so it has no `release-checks.yaml`
-  row and no accepted miss.
+- The transfer overlap check (R-16): `05` validate and export release at P1. It
+  is a validity check, not a coverage or balance check, so it has no
+  `release-checks.yaml` row and no accepted miss. P0 runs no overlap check.
 - Failure record reconciliation and the review gate: `05` validate and export
   release.
 - The allocation equations: `03a` allocate task quotas.

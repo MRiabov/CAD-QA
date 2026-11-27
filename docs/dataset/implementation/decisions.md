@@ -428,7 +428,8 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 
 ## DS-ADR-16 — The external benchmark program set is a pinned external input, not a pipeline stage
 
-- **Status:** accepted (2026-11-25).
+- **Status:** accepted (2026-11-25); the P0 check and blocking rule are
+  superseded by `DS-ADR-19` (2026-11-27), which moves the overlap check to P1.
 - **Context:** `05` checks that no transfer-benchmark program appears in training
   or evaluation (R-16) and records the benchmark identity, but no artifact or
   pipeline stage supplied the program set. The set cannot come from `01`
@@ -521,3 +522,23 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   fixture without an accepted graph fails `03a` rather than reading as
   unsupported. The P0-W2 end-to-end support assertion moves to P0-W5, where the
   derivation and fixtures exist.
+
+## DS-ADR-19 — The transfer overlap check is P1, not P0
+
+- **Status:** accepted (2026-11-27).
+- **Context:** PRD R-16 is P1, and the plan defers the
+  `ExternalBenchmarkProgramSet` to `P1-W2`, but `DS-ADR-16` made the exact-text
+  overlap a blocking P0 check and the run contract required
+  `--external-benchmark` whenever `05` ran. Every P0 export therefore needed a P1
+  artifact, and the P0-W2 skeleton could not run `05` at all.
+- **Decision:** P0 runs no transfer overlap check and reads no benchmark set.
+  The benchmark set, the exact-text overlap, and the same-CAD-model audit are one
+  P1 deliverable. `external_benchmark` is nullable in `run.json`, and the
+  `--external-benchmark*` flags are required only at P1 when `--to` includes
+  `05`. The release manifest's four benchmark fields are null at P0. `DS-ADR-16`
+  still defines the artifact's shape, pinning, and identity, but its P0 check and
+  its P0 blocking rule are superseded.
+- **Consequences:** A P0 export blocks on no benchmark input, so the P0-W2
+  skeleton and the first P0 release can run without a P1 artifact. The P0 release
+  makes no R-16 claim; R-16 is measured in the P1 release. The benchmark fields
+  remain excluded from `release_id` and included in `run_id` at P1.

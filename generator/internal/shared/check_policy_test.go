@@ -16,6 +16,9 @@ func TestLoadCheckPolicy(t *testing.T) {
 	if policy.Version != 1 {
 		t.Fatalf("version = %d, want 1", policy.Version)
 	}
+	if policy.EffectiveValidationMode() != ValidationModeFull {
+		t.Fatalf("validation_mode = %q, want full", policy.EffectiveValidationMode())
+	}
 	if len(policy.Checks) == 0 {
 		t.Fatal("checks is empty")
 	}
@@ -49,6 +52,41 @@ func TestLoadCheckPolicy(t *testing.T) {
 	}
 	if taskCount.Minimum.IsNumber() {
 		t.Fatal("release.tasks_min path was read as a number")
+	}
+}
+
+func TestLoadCheckPolicySkeletonAllowsNoChecks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "release-checks.yaml")
+	document := "version: 1\nvalidation_mode: skeleton\nchecks: []\n"
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
+		t.Fatalf("write policy: %v", err)
+	}
+
+	policy, err := LoadCheckPolicy(path)
+	if err != nil {
+		t.Fatalf("load skeleton policy: %v", err)
+	}
+	if policy.EffectiveValidationMode() != ValidationModeSkeleton {
+		t.Fatalf("validation_mode = %q, want skeleton", policy.EffectiveValidationMode())
+	}
+	if len(policy.Checks) != 0 {
+		t.Fatalf("checks = %d, want 0", len(policy.Checks))
+	}
+}
+
+func TestCheckPolicyRejectsUnknownValidationMode(t *testing.T) {
+	policy := CheckPolicy{Version: 1, ValidationMode: "walking", Checks: []ReleaseCheck{{}}}
+
+	if err := policy.Validate(); err == nil {
+		t.Fatal("unknown validation mode was accepted")
+	}
+}
+
+func TestCheckPolicyFullRequiresACheck(t *testing.T) {
+	policy := CheckPolicy{Version: 1, ValidationMode: ValidationModeFull}
+
+	if err := policy.Validate(); err == nil {
+		t.Fatal("full validation mode with no checks was accepted")
 	}
 }
 

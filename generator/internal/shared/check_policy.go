@@ -39,10 +39,28 @@ const (
 	CheckDispositionReported CheckDisposition = "reported"
 )
 
+// ValidationMode selects which release-validation checks a policy runs.
+type ValidationMode string
+
+const (
+	ValidationModeFull     ValidationMode = "full"
+	ValidationModeSkeleton ValidationMode = "skeleton"
+)
+
 // CheckPolicy is the typed root release-checks.yaml document.
 type CheckPolicy struct {
-	Version int            `yaml:"version"`
-	Checks  []ReleaseCheck `yaml:"checks"`
+	Version        int            `yaml:"version"`
+	ValidationMode ValidationMode `yaml:"validation_mode"`
+	Checks         []ReleaseCheck `yaml:"checks"`
+}
+
+// EffectiveValidationMode returns the configured validation mode, defaulting to full
+// when the field is absent.
+func (p CheckPolicy) EffectiveValidationMode() ValidationMode {
+	if p.ValidationMode == "" {
+		return ValidationModeFull
+	}
+	return p.ValidationMode
 }
 
 // ReleaseCheck is one row of the release check policy. A bound is a number or
@@ -125,8 +143,14 @@ func (p CheckPolicy) Validate() error {
 	if p.Version < 1 {
 		return fmt.Errorf("version is %d, minimum is 1", p.Version)
 	}
-	if len(p.Checks) == 0 {
-		return fmt.Errorf("checks is empty")
+	switch p.EffectiveValidationMode() {
+	case ValidationModeFull:
+		if len(p.Checks) == 0 {
+			return fmt.Errorf("checks is empty")
+		}
+	case ValidationModeSkeleton:
+	default:
+		return fmt.Errorf("unknown validation mode %q", p.ValidationMode)
 	}
 	seen := make(map[string]struct{}, len(p.Checks))
 	for index, check := range p.Checks {

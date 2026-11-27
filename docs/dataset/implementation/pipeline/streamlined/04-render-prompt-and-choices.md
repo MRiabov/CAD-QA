@@ -65,4 +65,4 @@ TRANSFORM:
 
 WRITE:
 
-- `ReleaseTable` `(release_id)` → one row per task, in the release contract column order: `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`
+- `ReleaseTable` → one row per task, in the release contract column order: `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`

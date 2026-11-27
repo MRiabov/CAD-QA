@@ -339,7 +339,6 @@ class ExecutionEnvironment(BaseModel):
     memory_limit_bytes: int = Field(gt=0)
     worker_preload: bool
     worker_request_limit: int = Field(gt=0)
-    environment_id: str
 
 
 class RecordedAssignment(BaseModel):

@@ -24,9 +24,11 @@ because both sides of the set comparison come from
 manifest carries the accepted reason. The same release without the entry blocks
 and names the check.
 
-`test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, a
-duplicate `id`, or a bound reference that does not resolve in `balance.yaml`
-stops the export before any check runs, and no check report row is written.
+`test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, an
+unknown `validation_mode`, a duplicate `id`, or a bound reference that does not resolve
+in `balance.yaml` stops the export before any check runs, and no check report
+row is written. A `skeleton` policy with no checks loads; a `full` policy with
+no checks does not.
 
 `test_05_bound_conversion` — each arithmetic converts its bound to an integer
 count with the documented rounding: `share_range` rounds the lower bound up and

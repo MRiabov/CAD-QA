@@ -94,7 +94,7 @@ run directory and recomputes only the `02b` units whose environment changed.
 | `plan_seed` | integer | Deterministic seed for `03a` allocate task quotas. |
 | `release_seed` | integer | `RenderConfig.release_seed` for `04` render prompt and choices. |
 | `journal_shard_count` | integer | Number of journal shards. A unit belongs to `sha256(pass_key) mod journal_shard_count`. Part of `run_id`; changing it is a new run. |
-| `external_benchmark` | struct, nullable | `uri`, `id`, `revision`, `split`, and `program_set_sha256`. Required when `05` validate and export release runs. `program_set_sha256` is the SHA-256 of the file bytes. The artifact contract is in `05` validate and export release. |
+| `external_benchmark` | struct, nullable | `uri`, `id`, `revision`, `split`, and `program_set_sha256`. P1 only: required when `--scope p1` and `05` validate and export release runs the transfer overlap check. Null at P0. `program_set_sha256` is the SHA-256 of the file bytes. The artifact contract is in `05` validate and export release. |
 | `support_fixtures` | struct | `fixture_set_sha256` over the sorted fixture `program_sha256` values committed under `pipeline/testing/fixtures/`, and `count`. The task reasoning step support table is a function of this set, so the set enters `run_id`. |
 | `component_versions` | struct | `metadata_reader`, `selection`, `fetcher`, `normalization`, `external_dataset_manifest_schema`, `external_benchmark_program_set_schema`, `ast_extractor`, `runtime_extractor`, `canonicalization`, `graph_builder`, `planner`, `constructor`, `support_derivation`, `deficit_controller`, `renderer`, `exporter`, `graph_schema`, `task_definition_schema`, `release_schema`, `cadquery`, `ocp`, `python`, and `go`. |
 | `execution_environment` | struct | The `02b` execute CadQuery environment record: `os_arch` (for example `linux/amd64`), `timeout_seconds`, `memory_limit_bytes`, `worker_preload` (boolean), and `worker_request_limit`. It never contains a hostname, PID, container ID, kernel version, CPU model, or timestamp. Recorded for audit; enters the `02b` unit identity, not `run_id`. |
@@ -484,7 +484,7 @@ uses the unit's content identity, never the shard file hash.
 | `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
 | `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`, `quota_target_key`. The `03a` plan part hash is a work-list input, not identity. |
 | `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
-| `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash, prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, external benchmark hash, `release_schema` version, `exporter` version. |
+| `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
 
 A changed input for one program invalidates that program's downstream per-program
 units, not every unit of a per-program pipeline stage. A global pipeline stage
@@ -589,10 +589,12 @@ generator list [--runs-root <path>]
 | `--checks` | no | `generator/config/release-checks.yaml` | Check policy file. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
 | `--tolerance-policy` | no | `generator/config/tolerance.yaml` | Tolerance policy file. |
-| `--external-benchmark` | conditional | — | Pinned external benchmark program set. Required when `--to` includes `05`. |
+| `--external-benchmark` | conditional | — | Pinned external benchmark program set. P1 only: required with `--scope p1` when `--to` includes `05`. |
 | `--external-benchmark-id` | conditional | — | Benchmark name. Required with `--external-benchmark`. |
 | `--external-benchmark-revision` | conditional | — | Benchmark revision. Required with `--external-benchmark`. |
 | `--external-benchmark-split` | conditional | — | Declared benchmark split. Required with `--external-benchmark`. |
+| `--review-ledger` | no | `<run_dir>/05-validate-and-export-release/review-ledger.parquet` | Dataset release task review ledger read by `05` under the `full` validation mode. |
+| `--residual-ledger` | no | `<run_dir>/05-validate-and-export-release/residual-ledger.parquet` | Dataset release geometry residual ledger read by `05` under the `full` validation mode. |
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
@@ -628,11 +630,17 @@ stages it names under the same resume rules.
 an unknown field is a usage error. The manifest records the effective values
 and the canonical hash.
 
-`--external-benchmark` names a Parquet program set, not a config file. At run
-start the orchestrator hashes its bytes and records `external_benchmark` with
-the URI, name, revision, split, and hash in `run.json`. `05` re-reads that path
-and rejects a file whose hash differs, so a resume cannot silently check
-against a different set.
+`--external-benchmark` names a Parquet program set, not a config file. It is a
+P1 input; a P0 run does not pass it. At P1 run start the orchestrator hashes its
+bytes and records `external_benchmark` with the URI, name, revision, split, and
+hash in `run.json`. `05` re-reads that path and rejects a file whose hash differs,
+so a resume cannot silently check against a different set.
+
+`--review-ledger` and `--residual-ledger` name the two human and sampled control
+inputs `05` reads under the `full` validation mode. They are review provenance, not run
+identity: a changed ledger changes whether the export passes, not `run_id`, and
+the release manifest records their hashes outside `release_id`. The absence
+ledger is derived by `05` and has no input flag.
 
 ### 9.2 `status`
 

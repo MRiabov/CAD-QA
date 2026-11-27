@@ -59,10 +59,10 @@ version and is never stored as a release column.
 ## Output — ReleaseTable
 
 ```go
-type ReleaseTable struct { // Parquet: release.parquet
-	ReleaseID string       `parquet:"release_id"`
-	Rows      []ReleaseRow `parquet:"rows"`
-}
+// ReleaseTable is release.parquet: one row per task, in the release contract
+// column order. The file has no release_id column; release_id belongs to the
+// release manifest.
+type ReleaseTable []ReleaseRow
 
 type ReleaseRow struct {
 	TaskID                   string          `parquet:"task_id"`
@@ -109,6 +109,10 @@ type ReleaseAnswerEvidence struct { // the release carries the count, not the fu
 `ScoringRule` are declared once in
 [`03-task-generation.md`](03-task-generation.md). `04` copies them; it does not
 redefine or re-serialize an answer value.
+
+`ReleaseTable` is the Parquet file, not a wrapper row: it is a list of
+`ReleaseRow` values, one per task. The release identity is in `ReleaseManifest`,
+so `release.parquet` has no `release_id` column.
 
 `ReleaseAnswerEvidence` is the release projection of the definition's
 `AnswerEvidence`: it carries the answer-equivalent count and shared answer, not

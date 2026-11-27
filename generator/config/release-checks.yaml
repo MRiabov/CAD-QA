@@ -15,9 +15,15 @@
 # `value` and `minimum_value` select the dimension value a `share_range` check
 # measures; they are not bounds and not balance paths.
 #
+# `validation_mode` is `full` (the default) or `skeleton`. `skeleton` is the P0-W2
+# walking-skeleton validation mode; its check list may be empty and `05` runs only the
+# checks in its validation mode table. A `full` validation mode needs at least one
+# check.
+#
 # Comments are not data.
 
 version: 1
+validation_mode: full
 
 checks:
   # Coverage: every value the support table supports at a step count appears there.

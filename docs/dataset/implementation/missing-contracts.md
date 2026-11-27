@@ -14,63 +14,28 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Two entries are open: `MC-71` and `MC-74`, both from the 2026-11-27 P0-W2
-audit. `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2
-test-contract pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and `MC-73`
-closed in the pair-answer oracle pass.
+Two entries were open in the 2026-11-27 P0-W2 audit; both closed in the
+2026-11-27 W2-scope pass. `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in
+the P0-W2 test-contract pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and
+`MC-73` closed in the pair-answer oracle pass.
 P1 and P2 are empty. `MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66`
 closed on 2026-11-25, and `MC-64` and `MC-67` closed on 2026-11-27. The
 previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-1. **Is the external-benchmark overlap check a P0 requirement?**
-   [`PRD.md`](../requirements/PRD.md#74-usability-and-trust) marks R-16 as P1
-   and the plan defers the `ExternalBenchmarkProgramSet` artifact to `P1-W2`,
-   but [`05`](pipeline/05-validate-and-export-release.md#scope) makes the
-   exact-text overlap a blocking P0 check and the
-   [run contract](run-contract.md#91-run) requires `--external-benchmark`
-   whenever `05` runs. Either ship the set at P0 and keep the check, or move
-   the check to P1 and remove the P0 requirement; the current state blocks
-   every P0 export.
+None. The 2026-11-27 W2-scope pass moved R-16 and the external benchmark set to
+P1 (`DS-ADR-19`); the P0 release makes no R-16 claim.
 
 ## P0
 
 ### Product (P0)
 
-The external-benchmark scope question above is the only product decision. All
-other open P0 entries are technical.
+None.
 
 ### Technical (P0)
 
-Work order: `MC-71` (the P0-W2 `05` check set), then `MC-74` (the typed
-declarations, which land with the code they correct).
-
-- `MC-71` — the P0-W2 `05` check set is undefined.
-  [`05`](pipeline/05-validate-and-export-release.md#scope) runs every
-  `release-checks.yaml` check, its
-  [review gate](pipeline/05-validate-and-export-release.md#review-gate) blocks
-  on the three review ledgers, and the run contract requires
-  `--external-benchmark` whenever `05` runs; the P0-W2 plan says `05` exports
-  without the full check suite and has only the task review ledger; the
-  end-to-end test supplies neither a benchmark set nor the ledgers. Write the
-  W2 scope in `05` and in the test: which of the release checks,
-  `graph_completeness`, the review gate, and the benchmark overlap are
-  enforced. The dataset browser's review-ledger path is also not a `05` input
-  path or a run CLI flag.
-
-- `MC-74` — four typed declarations contradict their contracts.
-  [`ReleaseTable`](pipeline/streamlined/models/04-render-prompt-and-choices.md#output--releasetable)
-  nests `Rows []ReleaseRow` under a `release_id` field, but `release.parquet`
-  is one row per task and has no `release_id` column
-  ([release table columns](../requirements/release-dataset-contract.md#4-release-table-columns)).
-  `PolicyFiles.Tolerance` carries a `version` that the run contract assigns
-  only at the top level, and `ExecutionEnvironment` carries `environment_id`
-  that the run-contract field list omits
-  ([run manifest](run-contract.md#2-run-identity-and-the-run-manifest)). The
-  three review-ledger row schemas have no typed declaration in
-  `streamlined/models/`. Fix the declarations before `04`, `05`, and the run
-  manifest writer copy them.
+None. `MC-71` and `MC-74` closed in the 2026-11-27 W2-scope pass.
 
 ## P1
 
@@ -82,6 +47,26 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-27 W2-scope pass
+
+- `MC-71` — the P0-W2 `05` check set is written as the `skeleton` validation
+  mode in `05`: table validation, failure reconciliation, and
+  `graph_completeness` are enforced; the check file may list no checks; the
+  support table and the three review ledgers are not read and their manifest
+  hashes are null. The `full` validation mode adds the check suite, support table, and
+  review gate. The transfer overlap and the benchmark set move to P1
+  (`DS-ADR-19`), so no P0 run needs `--external-benchmark`. The W2 end-to-end
+  test names the skeleton check set. The dataset browser and `05` share the task
+  review ledger path `<run_dir>/05-validate-and-export-release/review-ledger.parquet`,
+  exposed as `--review-ledger`; `--residual-ledger` is the matching residual
+  path.
+- `MC-74` — `ReleaseTable` is `[]ReleaseRow` with no `release_id` column;
+  `PolicyFiles.Tolerance` is a hash-only `TolerancePolicyFileRef`;
+  `ExecutionEnvironment` no longer carries `environment_id`, which the runtime
+  schema derives from the environment class; and `TaskReviewLedgerRow`,
+  `AbsenceLedgerRow`, and `ResidualLedgerRow` are declared in the `05` models.
+  `DS-ADR-16`'s P0 check is superseded by `DS-ADR-19`.
 
 ## Closed in the 2026-11-27 P0-W2 test-contract pass
 
@@ -202,7 +187,8 @@ closed in the 2026-11-25 benchmark-program-set pass.
   typed declaration is `ExternalBenchmarkProgramSet` in
   [`05` validate and export release](pipeline/streamlined/models/05-validate-and-export-release.md#externalbenchmarkprogramset-parquet).
   `05` validates it against the run manifest's `external_benchmark` and blocks
-  the P0 exact-text overlap; the P1 same-CAD-model comparison is a graph-reading
+  the P1 exact-text overlap; the P0 part of this rule is superseded by
+  `DS-ADR-19`. The P1 same-CAD-model comparison is a graph-reading
   audit over the same set. The release manifest records the identity, revision,
   split, and hash as validation provenance excluded from `release_id`. The
   decision is `DS-ADR-16`.

@@ -15,11 +15,15 @@ reader a dataset consumer uses.
 **Given** a pipeline fixture pool in `fixtures/pipeline-pool.json`: three CADEvolve
 rows copied once into the repository as metadata, program text, and typed
 packets for the `01c` fetch that replace the network, plus the small-run
-`SelectionPolicy` the fixture names. The test writes the three-row
+`SelectionPolicy` the fixture names and the
+`fixtures/release-checks-skeleton.yaml` policy (`validation_mode: skeleton`, no checks).
+The test writes the three-row
 `cadevolve_sources.parquet` into a temporary directory and passes it as
-`--external-dataset`, so the downloaded cache is not a precondition. Nothing else is mocked: CadQuery and OCP execute, the
-graph is built, definitions are constructed, prompts are rendered, and the
-release is exported.
+`--external-dataset`, so the downloaded cache is not a precondition. It supplies
+no external benchmark set, no support table, and no review ledger: those are
+`P1-W2`, `P0-W5`, and `P0-W6` inputs. Nothing else is mocked: CadQuery and OCP
+execute, the graph is built, definitions are constructed, prompts are rendered,
+and the release is exported.
 
 **When** the chain runs once with a fixed `release_seed` in a temporary runs
 root; it allocates `run0001`.
@@ -44,8 +48,14 @@ root; it allocates `run0001`.
 - `manifest.json` records the generator version, the scope, the balance and check
   policy versions and hashes, the prompt template version and `prompts.yaml`
   hash, and the release seed;
+- the W2 export enforces release-table validation, failure reconciliation, and
+  `graph_completeness`; the manifest carries one `graph_completeness` row and it
+  is a pass;
+- the W2 export runs no release-check suite, no review gate, and no transfer
+  overlap; the manifest's support-table and review-ledger hashes are null, and
+  its four benchmark fields are null;
 - `release.parquet`, `failures.parquet`, `manifest.json`, and `dataset-card.md`
-  are all written, and no `support/` directory is written;
+  are all written, and no `support/` directory or ledger file is written;
 - `run0001/run.json` exists, its `run_number` is 1, and its `run_id` recomputes
   from the canonical manifest body without the `run_id`, `run_number`, and
   `execution_environment` fields;
@@ -55,8 +65,8 @@ root; it allocates `run0001`.
   unchanged.
 
 **TDD pin:** pins the chain's count reconciliation, the one-step volume row's
-answer against the graph measurement, split isolation, and the manifest fields
-before any pipeline stage exists.
+answer against the graph measurement, split isolation, the skeleton validation mode's
+check set, and the manifest fields before any pipeline stage exists.
 
 ## Failure-mode tests
 
@@ -77,6 +87,9 @@ before any pipeline stage exists.
 - That a task definition matches a golden record. That is the `03b` construction
   test, which starts at `03b-M2`.
 - That the release meets its targets. That is the check policy, run by `05` and
-  reported in the manifest.
-- That a task is natural or well worded. That is the review gate.
+  reported in the manifest; the W2 skeleton validation mode does not run it.
+- That a task is natural or well worded. That is the review gate; the W2
+  skeleton validation mode does not run it.
+- That the release is free of benchmark overlap. That is the P1 transfer check;
+  P0 makes no R-16 claim.
 - That the dataset trains well. That is a training experiment, not a test.

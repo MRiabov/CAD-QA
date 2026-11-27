@@ -57,7 +57,7 @@ cross-boundary audit: a read outside it is a boundary defect, not an optimizatio
 | `03b` | `CadGraph`, `TaskQuotaPlan` (with `QuotaTarget`, `ProgramCapabilityCensus`), `DeficitLedger` | `TaskDefinition`, `DeficitLedger` | `ReleaseTable`, `RenderConfig` |
 | `03c` | `DeficitLedger`, `TaskQuotaPlan`, `ProgramMetadata`, `SelectionPolicy` | `ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss` | `TaskDefinition`, `ReleaseTable` |
 | `04` | `TaskDefinition`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` | `CadGraph`, `TaskQuotaPlan`, failure partitions |
-| `05` | `ReleaseTable`, `RenderConfig`, policy files, the task reasoning step support table, `GraphCompletenessReport`, failure partitions, `ExternalDatasetManifest`, `ExternalBenchmarkProgramSet`, run manifest, `DeficitLedger`, dataset release task review, absence, and geometry residual ledgers | `ReleaseArtifacts` | `CadGraph`, `TaskDefinition`, `TaskQuotaPlan` |
+| `05` | `ReleaseTable`, `RenderConfig`, policy files, the task reasoning step support table, `GraphCompletenessReport`, failure partitions, `ExternalDatasetManifest`, `ExternalBenchmarkProgramSet` (P1), run manifest, `DeficitLedger`, `TaskReviewLedgerRow`, `AbsenceLedgerRow`, `ResidualLedgerRow` | `ReleaseArtifacts` | `CadGraph`, `TaskDefinition`, `TaskQuotaPlan` |
 
 `05` reads `answer_evidence` only through the release row. It does not read the
 task definition: the release carries the answer-equivalent count and shared
@@ -128,6 +128,10 @@ boundary defects:
 | `03a/d` listed `planned_clue_occurrences` as a `TaskQuotaPlan` field. | The plan field is `clue_occurrences`; `planned_clue_occurrences` is the derivation's local value. |
 | The `DeficitLedger` bullets attributed `coverage_infeasible` and `probe_deficit` to the ledger. | Named them as `AllocationDetail` and `DeficitClass` values on a `DeficitEntry`. |
 | The graph attribute enums (`FaceSurfaceKind`, `EdgeCurveKind`, `EdgeEnd`, `ProfileKind`, `WorkplaneKind`, `NamedPlane`, `PathKind`, `PathSegmentKind`, `RegionSign`, `SelectorKind`) and `MeasurementValueKind` / `EvidenceRefKind` were `string` fields, so the closed value set lived only in prose. | Declared them as named Go string enums and typed the fields. Declared `TopologyRelationKind` and typed the runtime topology records. |
+| `ReleaseTable` was a struct with `release_id` and `rows`, but `release.parquet` is one row per task and has no `release_id` column. | Declared `ReleaseTable` as `[]ReleaseRow`; `release_id` stays in `ReleaseManifest`. |
+| `PolicyFiles.Tolerance` carried a `version` that the run contract assigns only at the top level. | Gave it the single-field `TolerancePolicyFileRef`; `tolerance_policy_version` stays top-level. |
+| `ExecutionEnvironment` carried an `environment_id` that the run-contract field list omits and the runtime schema derives. | Removed the field from the environment record; the runtime schema computes it as the canonical hash of the five environment-class fields. |
+| The three review-ledger row schemas had no typed declaration. | Declared `TaskReviewLedgerRow`, `AbsenceLedgerRow`, and `ResidualLedgerRow` in the `05` models. |
 
 `Workplane` in the extraction docs is CadQuery's class, not a typed model in this
 folder; it is not declared.

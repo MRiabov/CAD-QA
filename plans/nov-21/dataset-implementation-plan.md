@@ -174,7 +174,7 @@ Deferred, and deliberately not closed in `P0-W1`:
 | `DA-6` per-split coverage and balance | `P0-W6` | The checks are `05` code and their bounds depend on what `03b` can construct |
 | `DA-8` family-to-split registry | `P0-W6` writer, `P1-W3` reader | The writer must exist before the first release; only the second release reads it |
 | `DA-9` license and attribution | `P1-W4` | Publication blocker, not a first-release blocker |
-| `MC-49` external benchmark program set (the artifact, not its contract) | `P1-W2` | R-16 is P1; `05` owns the P0 overlap check and the manifest fields |
+| `MC-49` external benchmark program set (the artifact, not its contract) | `P1-W2` | R-16 is P1; `05` runs the overlap check only at P1 (`DS-ADR-19`) |
 | Construction cost constants | `P0-W4` | `TG-10` sets the budget and cover-search rules; the provisional numbers need one measured pass over the pool |
 | `02b` point-probe state scope | `P0-W3` | `ef3ac58` records that P0 binds one solid state but `02b` still probes every state; resolve it with the `DS-REQ-10` rule |
 | Release answer column review | `P0-W6` | `ef3ac58` makes the answer columns typed consumer-facing Parquet; confirm them before the first published release |
@@ -258,11 +258,11 @@ table is part of the contract and is not replaced later.
 | `01` runs on a three-row committed fixture pool | `P0-W3` full pool | the fixture hides fetch, selection, and normalization failures |
 | `03a` emits a one-cell plan with no quota competition | `P0-W5` quota allocation | the typed plan bakes in one cell and the fixture's program set |
 | `03b-M1`: final solid state, volume answer, number format, one step | `P0-W4` `03b-M2`/`M3` | the constructor grows a path that the `box-volume` oracle later disagrees with |
-| `05` exports without the full check suite | `P0-W6` P0 checks and `known_misses` | the partial export becomes the release contract |
+| `05` exports under the `skeleton` validation mode: table validation, reconciliation, and `graph_completeness` only | `P0-W6` `full` validation mode with the P0 checks, support table, and review gate | the skeleton export is mistaken for a consumer release |
 | The chain's `GraphCompletenessReport` covers a fixture-pool program; box-with-hole's is the `02c` test | `P0-W3` whole pool | the report shape is the acceptance gate, and it is untested on hard geometry |
 | `02b` binds one solid state; the point-probe scope is unresolved | `P0-W3` `DS-REQ-10` rule | changing it later invalidates every graph and every `03b` unit |
 | No family-to-split registry | `P0-W6` writer, `P1-W3` reader | the first release becomes the migration |
-| No sampled review queue, only `dataset_browser` and the dataset release task review ledger | `P0-W6` three-ledger gate | the ledger schemas change after rows exist |
+| No sampled review queue, only `dataset_browser` and the dataset release task review ledger; the `skeleton` validation mode does not read it | `P0-W6` three-ledger gate and `full` validation mode | the ledger schemas change after rows exist |
 | No graph persistence tuning; one part per `02b` unit | contract, not a shortcut (`DS-ADR-07`/`DS-ADR-09`) | none; this one is not replaced |
 
 **Test contract settled.** `03b-M1` is one-step volume with no clue search, so
@@ -390,10 +390,10 @@ at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
 ## P0-W6 — `04`, `05`, and the release contracts
 
 - `04`: the full projection, choices, and the evaluation-namespace prompt.
-- `05`: the P0 release checks, including per-split coverage and balance
-  (`DA-6`), `release_id` (`DA-5`), the family-to-split registry writer (`DA-8`),
-  the P0 exact-text overlap check against the external benchmark program set
-  (`MC-49`, `DS-ADR-16`), the dataset card, and the answer-column review.
+- `05`: the `full` validation mode with the P0 release checks, including per-split
+  coverage and balance (`DA-6`), `release_id` (`DA-5`), the family-to-split
+  registry writer (`DA-8`), the dataset card, and the answer-column review. The
+  external benchmark set and its overlap check are P1 (`P1-W2`, `DS-ADR-19`).
 - The dataset browser's review queue and its sampled matrix, per
   [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
   the browser and its ledger write already exist from `P0-W2`, and `P0-W6` adds
@@ -425,7 +425,7 @@ project plan, not this one.
 | Work item | Requirements | Goal |
 |---|---|---|
 | `P1-W1` | R-9 (6–10) | 6–10 tiers behind the PRD section 6.1 release gate: a synthesis pilot, at least two real candidates, 30 reviewed tasks per tier or every task, and a test row per tier |
-| `P1-W2` | R-16 | External benchmark program set and the transfer overlap check (`MC-49`) |
+| `P1-W2` | R-16 | External benchmark program set, the exact-text transfer overlap check, and the same-CAD-model audit (`MC-49`, `DS-ADR-19`) |
 | `P1-W3` | R-11, R-12 | Cumulative releases (PRD section 10): honour the family-to-split registry, and add the P1 balance bounds (no CAD model above 1%, no clue type above 25%, answer-meaning shares, at least 1,000 distinct answers) |
 | `P1-W4` | R-18 | License and attribution (`DA-9`), and the public dataset card and tagged revision |
 | `P1-W5` | R-5 | `03b` R-5 quality gate: the standalone answer-dependency-chain function, the `shortcut_resistance` validity rule, and the P1 rejection count. Last P1 item; it may move to P2 if the graph parts are not retained or the threshold check is not worth its cost |

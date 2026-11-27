@@ -20,12 +20,13 @@ and asserts the artifacts read back the way a dataset consumer reads them.
 
 **Given** a release table of 12 tasks from 4 programs in 3 families, with 10 in
 train, 1 in validation, and 1 in test, and at least one row per answer format. A
-`release-checks.yaml` fixture names three checks: one enforced and passing, one reported
-and missing, and one not applicable. An external dataset manifest, the task
-reasoning step support table with its schema version and hash, a `TaskQuotaPlan`
-that records the same support hash, a fixed generator version, the three failure
-partitions, a deficit ledger, and dataset release task review, absence, and
-geometry residual ledgers that meet the review gate.
+`release-checks.yaml` fixture with `validation_mode: full` names three checks: one
+enforced and passing, one reported and missing, and one not applicable. An
+external dataset manifest, the task reasoning step support table with its schema
+version and hash, a `TaskQuotaPlan` that records the same support hash, a fixed
+generator version, the three failure partitions, a deficit ledger, and dataset
+release task review, absence, and geometry residual ledgers that meet the review gate. No external benchmark set is supplied: it is a P1
+input.
 
 **When** `05` validates and exports.
 
@@ -54,9 +55,8 @@ geometry residual ledgers that meet the review gate.
   policy versions and hashes, the prompt template version and `prompts.yaml`
   hash, the release seed, the support-table schema version and hash, and the
   support schema version and hash equal the plan's;
-- the manifest records the benchmark identity, revision, split, and
-  program-set hash, and its `release_id` does not change when only the benchmark
-  set changes;
+- the manifest's four benchmark fields are null, because P0 reads no benchmark
+  set;
 - the manifest records the hashes of the dataset release task review ledger,
   the dataset release absence ledger, and the dataset release geometry residual ledger,
   and the three ledgers are copied into the release as control documents;
@@ -91,8 +91,8 @@ test recomputes the id from the documented inputs.
 
 **TDD pin:** pins the projection rechecks, the choice-pool recheck, split
 isolation, the failure merge, the count reconciliation, the manifest fields, the
-sorted check rows, the three review gates, and the manifest-last rule before
-`05` exists.
+sorted check rows, the validation-mode check set, the three review gates, and the
+manifest-last rule before `05` exists.
 
 ## Failure-mode tests
 
@@ -101,13 +101,9 @@ sorted check rows, the three review gates, and the manifest-last rule before
 - `test_05_count_mismatch` — a step with 10 entering, 8 leaving, and 1 failure
   blocks and names the step and the three counts, because a failure row cannot
   report its own absence.
-- `test_05_transfer_overlap_p0` — a benchmark program's exact normalized text in
-  the release blocks, naming the benchmark program and the release tasks; the
-  same family with different text does not block.
-- `test_05_benchmark_set_mismatch` — a file whose hash differs from
-  `external_benchmark.program_set_sha256`, a schema-version mismatch, a split
-  other than the declared one, and a normalization-version mismatch each block
-  as an input error before the check runs; no manifest is written.
+- `test_05_validation_mode_checks` — a `skeleton` policy with no checks, no support table,
+  and no ledgers exports, and a non-zero `graph_completeness` count still blocks.
+  The same inputs with `validation_mode: full` block as missing required inputs.
 - `test_05_review_gate` — a task review sample missing one answer format
   blocks, and a `defect` verdict records its note and blocks.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
@@ -122,6 +118,21 @@ sorted check rows, the three review gates, and the manifest-last rule before
 - `test_05_support_table_mismatch` — a support table whose hash or schema version
   differs from the plan's blocks as an input error before any check runs.
 
+## P1 transfer overlap (not P0)
+
+These tests run only at P1, when the release reads an external benchmark set.
+
+- `test_05_transfer_overlap_p1` — a benchmark program's exact normalized text in
+  the release blocks, naming the benchmark program and the release tasks; the
+  same family with different text does not block.
+- `test_05_benchmark_set_mismatch` — a file whose hash differs from
+  `external_benchmark.program_set_sha256`, a schema-version mismatch, a split
+  other than the declared one, and a normalization-version mismatch each block
+  as an input error before the check runs; no manifest is written.
+- `test_05_benchmark_provenance` — the manifest records the benchmark identity,
+  revision, split, and program-set hash, and `release_id` does not change when
+  only the benchmark set changes.
+
 ## What this does not prove
 
 - That the prompt renders correctly. That is
@@ -129,6 +140,7 @@ sorted check rows, the three review gates, and the manifest-last rule before
 - That the plan is balanced. That is
   [`../03-task-generation/03a-allocate-task-quotas/README.md`](../03-task-generation/03a-allocate-task-quotas/README.md).
 - That the release trains well. That is a training experiment.
-- That the P1 same-CAD-model audit finds every equivalent program. It reads the
-  CAD graph, so it is not part of `05`; `05` proves only the P0 exact-text
-  overlap.
+- That the transfer overlap finds a benchmark program at P0. P0 runs no
+  overlap check; the P1 same-CAD-model audit reads the CAD graph, so it is not
+  part of `05` either. `05` proves the P1 exact-text check only when P1 supplies
+  the set.

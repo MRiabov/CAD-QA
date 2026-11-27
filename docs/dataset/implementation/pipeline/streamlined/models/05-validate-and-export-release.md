@@ -52,13 +52,13 @@ type ReleaseManifest struct { // JSON: manifest.json
 	BalancePolicySHA256               string              `json:"balance_policy_sha256"`
 	ChecksPolicyVersion               int                 `json:"checks_policy_version"`
 	ChecksPolicySHA256                string              `json:"checks_policy_sha256"`
-	SupportSchemaVersion              string              `json:"support_schema_version"`
-	SupportTableSHA256                string              `json:"support_table_sha256"`
+	SupportSchemaVersion              *string             `json:"support_schema_version"`
+	SupportTableSHA256                *string             `json:"support_table_sha256"`
 	Checks                            []CheckReportRow    `json:"checks"`
 	KnownMisses                       []KnownMiss         `json:"known_misses"`
-	ReviewLedgerSHA256                string              `json:"review_ledger_sha256"`
-	AbsenceLedgerSHA256               string              `json:"absence_ledger_sha256"`
-	ResidualLedgerSHA256              string              `json:"residual_ledger_sha256"`
+	ReviewLedgerSHA256                *string             `json:"review_ledger_sha256"`
+	AbsenceLedgerSHA256               *string             `json:"absence_ledger_sha256"`
+	ResidualLedgerSHA256              *string             `json:"residual_ledger_sha256"`
 	FailureCount                      int                 `json:"failure_count"`
 }
 ```
@@ -74,6 +74,11 @@ external benchmark fields are validation provenance and are excluded for the
 same reason. `support_schema_version` and `support_table_sha256` are also
 validation provenance: the table is a run input that `05` verifies, not a
 release artifact, so it is excluded from `release_id`.
+
+The support-table fields and the three ledger hashes are null in a `skeleton`
+export: it reads no support table and no ledger. The `full` validation mode
+requires all of them. The external benchmark fields are null at P0 and set at
+P1.
 
 ## ExternalBenchmarkProgramSet (Parquet)
 
@@ -102,6 +107,101 @@ and `05` compares `program_sha256` only. The file schema version is in the
 Parquet metadata and is compared with
 `component_versions.external_benchmark_program_set_schema`; the file hash is in
 the run manifest. Neither is a column.
+
+## Review ledgers (Parquet)
+
+The three internal control documents have the schemas in the
+[release contract §2](../../../../requirements/release-dataset-contract.md#dataset-release-review-ledgers).
+Each uses the UUID v5 namespace
+`uuid5(URL namespace, "https://github.com/MRiabov/CAD-QA/dataset-review-ledger")`.
+The dataset browser writes the task review ledger, `05` derives and writes the
+absence ledger, and `residual_sample.py` writes the geometry residual ledger.
+
+```go
+type TaskReviewVerdict string
+
+const (
+	TaskReviewPending TaskReviewVerdict = "pending"
+	TaskReviewPass    TaskReviewVerdict = "pass"
+	TaskReviewDefect  TaskReviewVerdict = "defect"
+)
+
+type TaskReviewLedgerRow struct { // Parquet: review-ledger.parquet
+	TaskID           string            `parquet:"task_id"`
+	DefinitionSHA256 Sha256            `parquet:"definition_sha256"`
+	PromptSHA256     Sha256            `parquet:"prompt_sha256"`
+	Verdict          TaskReviewVerdict `parquet:"verdict"`
+	Reviewer         string            `parquet:"reviewer"`
+	ReviewedAt       string            `parquet:"reviewed_at"` // RFC 3339 UTC
+	DefectNote       *string           `parquet:"defect_note"`
+	SceneSHA256      *Sha256           `parquet:"scene_sha256"`
+	SceneVersion     *int              `parquet:"scene_version"`
+}
+
+type AbsenceSubjectKind string
+
+const (
+	AbsenceProgram    AbsenceSubjectKind = "program"
+	AbsenceCapability AbsenceSubjectKind = "capability"
+	AbsenceCapacity   AbsenceSubjectKind = "capacity"
+)
+
+type AbsenceLedgerRow struct { // Parquet: absence-ledger.parquet
+	LedgerID        uuid.UUID              `parquet:"ledger_id"` // UUIDv5 of the key
+	RunID           string                 `parquet:"run_id"`
+	ReleaseID       string                 `parquet:"release_id"`
+	PipelineStage   PipelineStage          `parquet:"pipeline_stage"`
+	SubjectKind     AbsenceSubjectKind     `parquet:"subject_kind"`
+	SubjectIdentity string                 `parquet:"subject_identity"`
+	DeficitClass    *DeficitClass          `parquet:"deficit_class"`
+	ReasonCode      *string                `parquet:"reason_code"`
+	Disposition     *FailureDisposition    `parquet:"disposition"`
+	Evidence        string                 `parquet:"evidence"`
+	EvidenceSHA256  *Sha256                `parquet:"evidence_sha256"`
+}
+
+type ResidualStatus string
+
+const (
+	ResidualMatch    ResidualStatus = "match"
+	ResidualMismatch ResidualStatus = "mismatch"
+)
+
+type ResidualSampleKind string
+
+const (
+	ResidualSample ResidualSampleKind = "sample"
+	ResidualCensus ResidualSampleKind = "census"
+)
+
+type ResidualLedgerRow struct { // Parquet: residual-ledger.parquet
+	LedgerID            uuid.UUID          `parquet:"ledger_id"` // UUIDv5 of (run_id, program_id)
+	RunID               string             `parquet:"run_id"`
+	ReleaseID           string             `parquet:"release_id"`
+	DrawIndex           int                `parquet:"draw_index"`
+	ProgramID           string             `parquet:"program_id"`
+	ProgramSHA256       Sha256             `parquet:"program_sha256"`
+	Status              ResidualStatus     `parquet:"status"`
+	MismatchCount       int                `parquet:"mismatch_count"`
+	MismatchKinds       []string           `parquet:"mismatch_kinds"`
+	Evidence            *string            `parquet:"evidence"`
+	SampleSeed          string             `parquet:"sample_seed"`
+	PoolSHA256          Sha256             `parquet:"pool_sha256"`
+	PoolSize            int                `parquet:"pool_size"`
+	SampleSize          int                `parquet:"sample_size"`
+	SampleKind          ResidualSampleKind `parquet:"sample_kind"`
+	BoundP              string             `parquet:"bound_p"` // decimal text, "0.01"
+	DrawSHA256          Sha256             `parquet:"draw_sha256"`
+	DifferentialVersion string             `parquet:"differential_version"`
+	TolerancePolicySHA256 Sha256           `parquet:"tolerance_policy_sha256"`
+}
+```
+
+`TaskReviewLedgerRow.ReviewedAt` is provenance, not release identity. The task
+review key is `(task_id, definition_sha256, prompt_sha256)`; the latest row with
+that key wins and `pending` never satisfies the review gate. `AbsenceLedgerRow` and
+`ResidualLedgerRow` carry no human verdict. `AbsenceLedgerRow.Disposition` is
+copied from the upstream failure row and is null when no failure row defines one.
 
 ## CheckReport
 

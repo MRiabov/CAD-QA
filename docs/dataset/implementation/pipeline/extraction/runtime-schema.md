@@ -34,7 +34,7 @@ kernel handles.
 | `ocp_version` | `STRING` | not null | Pinned OCP version. |
 | `timeout_seconds` | `INT64` | not null | Child wall-clock limit. |
 | `memory_bytes` | `INT64` | not null | Child address-space limit. |
-| `environment_id` | `STRING` | not null | Canonical environment identity. |
+| `environment_id` | `STRING` | not null | Canonical environment identity: the SHA-256 of the canonical `ExecutionEnvironment`. It is derived from the five environment-class fields, not a field of the environment record. |
 | `cache_key` | `STRING` | not null | Cache identity. |
 
 Exactly one row exists per `program_id`.

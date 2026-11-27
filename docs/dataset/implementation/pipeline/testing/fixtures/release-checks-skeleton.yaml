@@ -1,0 +1,9 @@
+# P0-W2 walking-skeleton check policy fixture.
+#
+# The skeleton validation mode enforces release-table validation, failure
+# reconciliation, and graph_completeness. It runs only the checks listed here,
+# reads no support table, and reads no review ledger. See
+# docs/dataset/implementation/pipeline/05-validate-and-export-release.md#validation-modes.
+version: 1
+validation_mode: skeleton
+checks: []

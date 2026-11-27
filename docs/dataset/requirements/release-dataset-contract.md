@@ -49,6 +49,11 @@ hash, and every coverage and balance row in `checks` records the cell's
 `supported_cell` and `reason_code`. Shipping the matrix would duplicate an input and
 would not add task data.
 
+A P0-W2 `skeleton` export is an internal walking-skeleton artifact, not a
+consumer release: it has no support table, no review ledgers, and no benchmark
+fields, and its manifest records those hashes as null. The `full` validation mode makes
+them required. R-16 and the external benchmark program set are P1.
+
 ### Dataset release review ledgers
 
 The three internal control documents have the schemas below. The
@@ -462,8 +467,8 @@ for one row.
 | `upstream_dataset_version` | `cache_revision` from the external dataset manifest, verbatim. |
 | `external_dataset_manifest_sha256` | SHA-256 of the external dataset manifest. |
 | `release_table_sha256` | SHA-256 of the `release.parquet` file bytes. |
-| `external_benchmark_id`, `external_benchmark_revision`, `external_benchmark_split` | The transfer benchmark, its revision, and the declared split (R-16). |
-| `external_benchmark_program_set_sha256` | SHA-256 of the external benchmark program set file. |
+| `external_benchmark_id`, `external_benchmark_revision`, `external_benchmark_split` | The transfer benchmark, its revision, and the declared split (R-16). P1 only; null at P0. |
+| `external_benchmark_program_set_sha256` | SHA-256 of the external benchmark program set file. P1 only; null at P0. |
 | `task_count`, `split_counts` | Tasks in the release, and tasks per `split`. |
 | `program_family_count`, `program_family_split_counts` | CADEvolve program families in the release, and per `split`. |
 | `task_reasoning_step_counts` | Tasks per `task_reasoning_step_count`. |
@@ -473,13 +478,13 @@ for one row.
 | `prompt_template_version`, `prompts_yaml_sha256`, `release_seed` | The template set version and file hash, and the seed `04` rendered from. |
 | `balance_policy_version`, `balance_policy_sha256` | The balance policy version and file hash. |
 | `checks_policy_version`, `checks_policy_sha256` | The check policy version and file hash. |
-| `support_schema_version`, `support_table_sha256` | Schema version and file hash of the derived task reasoning step support table that `05` checked the release against. It is not a release file. |
+| `support_schema_version`, `support_table_sha256` | Schema version and file hash of the derived task reasoning step support table that `05` checked the release against. It is not a release file. Null in a `skeleton` export. |
 | `checks` | One or more rows per coverage and balance check in [`05` validate and export release](../implementation/pipeline/05-validate-and-export-release/release-checks.md). |
 | `known_misses` | The `checks` misses the owner accepted, with their reasons. |
 | `failure_count` | Rows in `failures.parquet`. |
-| `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. |
-| `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. |
-| `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. |
+| `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. Null in a `skeleton` export. |
+| `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. Null in a `skeleton` export. |
+| `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. Null in a `skeleton` export. |
 
 The manifest is not a table. It describes the release and is never passed to
 the LLM model.
@@ -501,9 +506,9 @@ inputs:
 The same inputs give the same id, so two runs of the same generation are the same
 release. `created_at` is not an input, so re-exporting a generation keeps its id.
 
-The external benchmark fields are not identity inputs. They are validation
+The external benchmark fields are not identity inputs. They are P1 validation
 provenance: the benchmark set changes no release row, only whether the transfer
-overlap check passes. `05` records them in the manifest and excludes them from
+overlap check passes. `05` records them in the P1 manifest and excludes them from
 `release_id`, as it does the three dataset release review ledger hashes. The run manifest pins
 them because they are declared run inputs, so they are part of `run_id`
 ([`run-contract.md`](../implementation/run-contract.md#2-run-identity-and-the-run-manifest)).
