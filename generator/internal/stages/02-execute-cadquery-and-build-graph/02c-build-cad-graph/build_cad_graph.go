@@ -11,6 +11,7 @@ package build_cad_graph
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 
@@ -111,21 +112,18 @@ func readExtraction(input Input) (extraction, error) {
 	if err := readProgram(filepath.Join(input.RuntimeDirectory, "runtime_program.parquet"), input.ProgramID, func(row iocontracts.RuntimeProgramRow) string { return row.ProgramID }, &records.Runtime); err != nil {
 		return extraction{}, err
 	}
-	if err := readFiltered(filepath.Join(input.ASTDirectory, "ast_operations.parquet"), input.ProgramID, func(row iocontracts.ASTOperationRow) string { return row.ProgramID }, &records.Ops); err != nil {
-		return extraction{}, err
+	if records.Program.ASTJSON == nil {
+		return extraction{}, fmt.Errorf("ast_program row for %s has no ast_json", input.ProgramID)
 	}
-	if err := readFiltered(filepath.Join(input.ASTDirectory, "ast_workplanes.parquet"), input.ProgramID, func(row iocontracts.ASTWorkplaneRow) string { return row.ProgramID }, &records.CadQueryWorkplanes); err != nil {
-		return extraction{}, err
+	var document iocontracts.ASTDocument
+	if err := json.Unmarshal([]byte(*records.Program.ASTJSON), &document); err != nil {
+		return extraction{}, fmt.Errorf("decode ast_json for %s: %w", input.ProgramID, err)
 	}
-	if err := readFiltered(filepath.Join(input.ASTDirectory, "ast_profiles.parquet"), input.ProgramID, func(row iocontracts.ASTProfileRow) string { return row.ProgramID }, &records.Profiles); err != nil {
-		return extraction{}, err
-	}
-	if err := readFiltered(filepath.Join(input.ASTDirectory, "ast_paths.parquet"), input.ProgramID, func(row iocontracts.ASTPathRow) string { return row.ProgramID }, &records.Paths); err != nil {
-		return extraction{}, err
-	}
-	if err := readFiltered(filepath.Join(input.ASTDirectory, "ast_selectors.parquet"), input.ProgramID, func(row iocontracts.ASTSelectorRow) string { return row.ProgramID }, &records.Selectors); err != nil {
-		return extraction{}, err
-	}
+	records.Ops = document.Operations
+	records.CadQueryWorkplanes = document.Workplanes
+	records.Profiles = document.Profiles
+	records.Paths = document.Paths
+	records.Selectors = document.Selectors
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_states.parquet"), input.ProgramID, func(row iocontracts.RuntimeStateRow) string { return row.ProgramID }, &records.States); err != nil {
 		return extraction{}, err
 	}

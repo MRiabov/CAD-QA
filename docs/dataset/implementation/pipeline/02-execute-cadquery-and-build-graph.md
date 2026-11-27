@@ -19,7 +19,7 @@ clues and answers can be checked against.
 
 | Sub-step | Input model | Output model | Persisted artifact |
 |---|---|---|---|
-| `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `ast_*` tables. |
+| `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `ast_program.parquet` (one table with `ast_json`). |
 | `02b` | `NormalizedProgram`, `CadQueryAstExtractionResult` | `CadQueryRuntimeExtractionResult` | `runtime_*` tables or a `FailureTombstone`. |
 | `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, `NormalizedProgram` | `CadGraph` | `nodes.parquet`, `relations.parquet`, `measurements.parquet`. |
 

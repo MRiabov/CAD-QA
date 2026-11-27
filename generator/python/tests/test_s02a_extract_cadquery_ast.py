@@ -2,9 +2,9 @@
 
 The contract is
 ``docs/dataset/implementation/pipeline/testing/02a-extract-cadquery-ast.md``.
-The happy path reads the persisted artifact back through the Parquet tables
-`02c` reads. The expression-tree and failure-precedence cases are not here: the
-former waits on `MC-77` and the latter on `MC-80`.
+The happy path reads the one `ast_program` row and its `ast_json` document. The
+expression projection and failure-precedence cases are not here: the former is
+the next `02a` depth item and the latter waits on `MC-80`.
 """
 
 from __future__ import annotations
@@ -16,6 +16,10 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from cadqa_dataset_generator.canonicalization import (
+    canonical_json,
+    sha256_canonical,
+)
 from cadqa_dataset_generator.contracts import S02aExtractCadqueryAstRequest
 from cadqa_dataset_generator.s02a_extract_cadquery_ast import (
     AstRejection,
@@ -94,13 +98,15 @@ def test_02a_extract_happy_path_adversarial(tmp_path: Path) -> None:
     golden = golden_program()
     tables = run_pipeline_stage(tmp_path, [golden["text"]])
     program_row = tables["ast_program.parquet"][0]
-    operations = tables["ast_operations.parquet"]
+    document = json.loads(program_row["ast_json"])
+    operations = document["operations"]
 
     assert program_row["program_id"] == golden["program_id"]
     assert program_row["program_sha256"] == golden["program_sha256"]
     assert program_row["normalization_version"] == "01d-v1"
     assert program_row["import_alias"] == "cq"
     assert program_row["ast_status"] == "success"
+    assert program_row["ast_schema_version"] == "cadqa-ast-v2"
     assert program_row["ast_extraction_result_sha256"]
 
     assert [row["order"] for row in operations] == [0, 1, 2, 3, 4, 5]
@@ -151,13 +157,13 @@ def test_02a_extract_happy_path_adversarial(tmp_path: Path) -> None:
     assert operations[1]["input_vars"] == ["wp"]
     assert operations[5]["input_vars"] == ["hole"]
 
-    cadquery_selector = tables["ast_selectors.parquet"][0]
+    cadquery_selector = document["selectors"][0]
     assert cadquery_selector["selected_entity_category"] == "face"
     assert cadquery_selector["selector_kind"] == "string"
     assert cadquery_selector["selector_expression"] == ">Z"
     assert cadquery_selector["receiver_var"] == "box"
 
-    cadquery_workplane = tables["ast_workplanes.parquet"][0]
+    cadquery_workplane = document["workplanes"][0]
     assert cadquery_workplane["named_plane"] == "xy"
     assert cadquery_workplane["frame_status"] == "explicit"
 
@@ -166,10 +172,109 @@ def test_02a_extract_happy_path_adversarial(tmp_path: Path) -> None:
         assert measured.isdisjoint(row)
 
 
+def test_02a_ast_document(tmp_path: Path) -> None:
+    golden = golden_program()
+    tables = run_pipeline_stage(tmp_path, [golden["text"]])
+    assert set(tables) == {"ast_program.parquet"}
+    part = tmp_path / "out" / "parts" / f"shard-00-{IDENTITY}" / "ast_program.parquet"
+    assert [path.name for path in part.parent.iterdir()] == ["ast_program.parquet"]
+    table = pq.read_table(part)
+    assert isinstance(table.schema.field("ast_json").type, pa.JsonType)
+    program_row = tables["ast_program.parquet"][0]
+    assert isinstance(program_row["ast_json"], str)
+    document = json.loads(program_row["ast_json"])
+    assert program_row["ast_json"] == canonical_json(document)
+    envelope = {
+        key: value
+        for key, value in program_row.items()
+        if key not in ("ast_json", "ast_extraction_result_sha256")
+    }
+    assert program_row["ast_extraction_result_sha256"] == sha256_canonical(
+        {"program": envelope, "document": document}
+    )
+    assert set(document) == {
+        "operations",
+        "aliases",
+        "workplanes",
+        "profiles",
+        "paths",
+        "selectors",
+    }
+    for member in ("operations", "aliases", "workplanes", "profiles", "paths"):
+        assert all("program_id" not in row for row in document[member])
+        assert all("program_sha256" not in row for row in document[member])
+    fields = {
+        "operations": {
+            "operation_id",
+            "order",
+            "source_line",
+            "source_span",
+            "result_var",
+            "method",
+            "operation_kind",
+            "receiver",
+            "receiver_var",
+            "args",
+            "kwargs",
+            "input_vars",
+            "is_state_producing",
+            "feature_kind",
+            "solid_kind",
+        },
+        "workplanes": {
+            "workplane_id",
+            "operation_id",
+            "workplane_kind",
+            "named_plane",
+            "origin",
+            "x_direction",
+            "normal",
+            "frame_status",
+            "derived_from_workplane_id",
+            "source_selector_id",
+            "offset",
+            "tag",
+            "args",
+            "source_span",
+        },
+        "profiles": {
+            "profile_id",
+            "operation_id",
+            "profile_kind",
+            "dimensions",
+            "points",
+            "is_closed",
+            "workplane_id",
+            "source_span",
+        },
+        "selectors": {
+            "selector_id",
+            "operation_id",
+            "selector_kind",
+            "selected_entity_category",
+            "selector_expression",
+            "receiver_var",
+            "filter_predicate",
+            "source_span",
+        },
+    }
+    for member, expected in fields.items():
+        for row in document[member]:
+            assert set(row) == expected
+
+    rerun_root = tmp_path / "rerun"
+    rerun_root.mkdir()
+    run_pipeline_stage(rerun_root, [golden["text"]])
+    rerun_part = (
+        rerun_root / "out" / "parts" / f"shard-00-{IDENTITY}" / "ast_program.parquet"
+    )
+    assert rerun_part.read_bytes() == part.read_bytes()
+
+
 def test_02a_expression_tree_is_not_evaluated() -> None:
-    # The case is named in the test contract; it cannot run until the
-    # AstExpression representation is settled (`MC-77`).
-    pytest.skip("MC-77: AstExpression has no Parquet representation")
+    # The document storage is settled; the recursive expression projection is
+    # the next 02a depth item, so the operation arguments are still empty.
+    pytest.skip("02a expression projection is not implemented yet")
 
 
 def test_02a_cadquery_selector_forms() -> None:
@@ -265,17 +370,12 @@ def test_02a_rejection_is_whole_program(tmp_path: Path) -> None:
     assert rejected.value.reason == "module_shape"
 
     tables = run_pipeline_stage(tmp_path, [text])
+    assert set(tables) == {"ast_program.parquet"}
     assert len(tables["ast_program.parquet"]) == 1
-    assert len(tables["ast_failures.parquet"]) == 1
-    for name in (
-        "ast_operations.parquet",
-        "ast_aliases.parquet",
-        "ast_workplanes.parquet",
-        "ast_profiles.parquet",
-        "ast_paths.parquet",
-        "ast_selectors.parquet",
-    ):
-        assert tables[name] == []
+    program_row = tables["ast_program.parquet"][0]
+    assert program_row["ast_status"] == "failure"
+    assert program_row["ast_json"] is None
+    assert program_row["failure_kind"] == "module_shape"
 
 
 def test_02a_no_execution(tmp_path: Path) -> None:
@@ -305,8 +405,10 @@ def test_02a_unknown_method_is_not_a_partial_extraction(tmp_path: Path) -> None:
         "result = bad",
     )
     tables = run_pipeline_stage(tmp_path, [text])
-    assert tables["ast_operations.parquet"] == []
-    assert tables["ast_failures.parquet"][0]["failure_kind"] == "unknown_method"
+    program_row = tables["ast_program.parquet"][0]
+    assert program_row["ast_status"] == "failure"
+    assert program_row["ast_json"] is None
+    assert program_row["failure_kind"] == "unknown_method"
 
 
 @pytest.mark.parametrize(

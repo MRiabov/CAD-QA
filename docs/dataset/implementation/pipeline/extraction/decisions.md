@@ -273,6 +273,10 @@ validation, and hash inputs unambiguous.
 **Consequence:** Expression trees are nested structs, and a schema change bumps
 `ast_schema_version`.
 
+**Superseded by:** [`EX-27`](#ex-27--the-ast-extraction-result-is-one-program-row-with-a-canonical-json-document)
+(2026-11-27). The expression tree is part of the AST document, not a nested
+Parquet struct.
+
 ## EX-21 — Runtime artifacts are typed
 
 **Decision:** The runtime model uses the table columns and nested models in
@@ -409,6 +413,47 @@ change bumps `runtime_schema_version`.
   is small next to the pair rows, but it keeps the two state-scoped row families
   under one rule.
 
+## EX-27 — The AST extraction result is one program row with a canonical JSON document
+
+- **Status:** accepted (2026-11-27).
+- **Context:** [`ast-schema.md`](ast-schema.md) declared eight AST tables and a
+  recursive `AstExpression` nested struct. A Parquet schema is a tree, so a
+  struct cannot contain itself: the declared expression tree has no finite
+  physical form, and `DS-ADR-03` forbids the JSON-string escape that would
+  otherwise resolve it. The eight-table layout also wrote the same expression
+  tree on an operation and on its derived workplane and profile rows. No
+  consumer queries AST fields across programs: `02b` and `02c` read the complete
+  result for one program. The AST is a per-program document, not a many-row
+  relational artifact.
+- **Decision:** `ast_program.parquet` is the only AST table. It has one row per
+  program: the identity, version, status, import alias, result-hash, and failure
+  columns, plus `ast_json`, a column with the Parquet JSON logical annotation
+  holding the canonical document. The document carries `operations`, `aliases`,
+  `workplanes`, `profiles`, `paths`, and `selectors`, with expression trees
+  inline. `ast_schema_version` is `cadqa-ast-v2`. A rejection is a row with
+  `ast_status = failure`, no `ast_json`, and the failure columns; the shared
+  `FailureRecord` partition remains the reconciliation input. There is no
+  `ast_failures` table and no AST child table.
+- **Why this is an exception, not a rule:** `DS-ADR-03` prefers typed nested
+  Parquet and limits JSON to payloads with no typed schema. The AST shape is
+  ours to define, so this change does not generalise that rule. It is a named
+  exception for this artifact, justified by three facts: the document is written
+  once and read whole, the expression tree is not representable as a finite
+  Parquet schema, and no pipeline stage queries AST fields across programs. Any
+  other recursive or document-shaped artifact needs its own decision.
+- **Consequences:** `ast_json` is canonical JSON with the encoding and ordering
+  in [`ast-schema.md`](ast-schema.md); the column carries the Parquet JSON
+  logical annotation. `ast_extraction_result_sha256` hashes the program envelope without the
+  hash field plus the document, so `extractor_version` bumps with the hash-input
+  change. `02b` and `02c` read `ast_program.parquet` and decode the document;
+  the CAD graph remains typed Parquet. `EX-20` is superseded. The one document
+  is the single physical copy of the AST result; the declared
+  `AstWorkplane.args` and `AstProfile.dimensions` members stay in it rather than
+  becoming separate tables. `MC-77` and `MC-79` close, and `import_alias` is the
+  only import field, so `MC-78` closes.
+
 ## Superseded decisions
 
-None.
+- `EX-20` — AST extraction artifacts are typed. Superseded by `EX-27`
+  (2026-11-27): the AST extraction result is one program row with a canonical
+  JSON document; its child tables are gone.

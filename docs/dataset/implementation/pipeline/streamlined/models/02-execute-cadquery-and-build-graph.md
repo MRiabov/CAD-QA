@@ -167,7 +167,7 @@ class AstStatus(StrEnum):
     FAILURE = "failure"
 ```
 
-## 02a — AST extraction result (Python, Parquet)
+## 02a — AST extraction result (Python, in-memory document)
 
 ```python
 class DictEntry(BaseModel):
@@ -292,18 +292,25 @@ class AstSelector(BaseModel):
     source_span: SourceSpan
 
 
-class CadQueryImport(BaseModel):
-    alias: str = "cq"
-
-
 class AstFailure(BaseModel):
     failure_kind: str
     message: str
     source_line: int | None = None
 
 
+class CadQueryAstDocument(BaseModel):
+    """The canonical JSON document stored in `ast_json`."""
+
+    operations: list[AstOperation] = []
+    aliases: list[AstAlias] = []
+    workplanes: list[AstWorkplane] = []
+    profiles: list[AstProfile] = []
+    paths: list[AstPath] = []
+    selectors: list[AstSelector] = []
+
+
 class CadQueryAstExtractionResult(BaseModel):
-    """One program. A rejection has status=failure and no downstream records."""
+    """One program. A rejection has status=failure, no document, and failure detail."""
 
     program_id: str
     program_sha256: str
@@ -312,16 +319,16 @@ class CadQueryAstExtractionResult(BaseModel):
     ast_schema_version: str
     canonicalization_version: str
     ast_status: AstStatus
-    imports: list[CadQueryImport] = []
-    operations: list[AstOperation] = []
-    aliases: list[AstAlias] = []
-    workplanes: list[AstWorkplane] = []
-    profiles: list[AstProfile] = []
-    paths: list[AstPath] = []
-    selectors: list[AstSelector] = []
+    import_alias: str | None = None
+    document: CadQueryAstDocument | None = None
     ast_extraction_result_sha256: str | None = None
     failure: AstFailure | None = None
 ```
+
+`CadQueryAstDocument` is the `ast_json` value; `CadQueryAstExtractionResult` is
+the row envelope plus that document. The canonical encoding, member order, hash,
+and reader rejection rules are in
+[`../../extraction/ast-schema.md`](../../extraction/ast-schema.md#document).
 
 The AST rejection reason set is closed: `syntax`, `import`, `module_shape`,
 `assignment_shape`, `unsupported_expression`, `unsupported_call`, `chained_call`,

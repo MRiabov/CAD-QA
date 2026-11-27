@@ -15,6 +15,12 @@ construction algorithm and persistence schema live in the
   `NormalizedProgram`.
 - Output: `CadGraph`.
 
+`02c` reads the program's `ast_program` row and decodes `ast_json` into
+`CadQueryAstDocument`; it rejects the same rows `02b` rejects
+([`extraction/ast-schema.md`](extraction/ast-schema.md#reader-rejection)). It
+joins the document members to the runtime rows on `operation_id`, with
+`program_id` taken from the row.
+
 A failure tombstone from `02b` never enters graph assembly as a measurable state.
 The `02c` contract emits one complete graph per program or rejects the pair; it does not
 emit a partial graph.

@@ -8,7 +8,9 @@ it.
 ## Input / output
 
 - Input: normalized program text.
-- Output: `CadQueryAstExtractionResult`.
+- Output: `CadQueryAstExtractionResult`, persisted as one `ast_program` row. The
+  row carries the program envelope and `ast_json`, the canonical AST document
+  (`EX-27`).
 
 ## Identity and resume
 
@@ -27,11 +29,9 @@ the part and resume rules are in
 - `program_id`, `program_sha256`, and `normalization_version`;
 - `import_alias`: the alias of the required `import cadquery as cq`, always `cq`
   on success;
-- `operations`: ordered `AstOperation` records;
-- `workplanes`: `AstWorkplane` records;
-- `profiles`: `AstProfile` records;
-- `paths`: `AstPath` records;
-- `selectors`: `AstSelector` records.
+- `ast_status`, `ast_extraction_result_sha256`, and the failure detail;
+- `document`: a `CadQueryAstDocument` with `operations` (ordered `AstOperation`
+  records), `aliases`, `workplanes`, `profiles`, `paths`, and `selectors`.
 
 `AstOperation` contains:
 
@@ -56,11 +56,22 @@ evaluating them.
 `AstSelector` records the CadQuery selector expression and the variable it
 selects from.
 
+## Persisted form
+
+The result is one `ast_program` row with the program envelope and the document
+serialized to `ast_json` (`EX-27`). The canonical encoding, member order, JSON
+logical type, hash input, and reader rejection rules are in
+[`extraction/ast-schema.md`](extraction/ast-schema.md). There are no AST child
+tables and no `ast_failures` table. A rejection writes the row with
+`ast_status = failure`, no `ast_json`, and the failure columns; the shared
+`FailureRecord` partition carries the rejection for reconciliation.
+
 ## Field contracts
 
 The complete field sets, expression typing, instrumentation rewrite, and runtime
 join keys are in [`extraction/README.md`](extraction/README.md). Exact AST extraction
-columns are in [`extraction/ast-schema.md`](extraction/ast-schema.md). In particular:
+columns and the document encoding are in
+[`extraction/ast-schema.md`](extraction/ast-schema.md). In particular:
 
 - [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md);
 - [`extraction/ast/algorithm/method-signatures.md`](extraction/ast/algorithm/method-signatures.md);
@@ -91,7 +102,8 @@ narrow:
 - no wire or solid CadQuery selector; shape accessors `Edges` and `Solids` are allowed only on shape bindings.
 
 A program outside this subset is rejected as a whole. The CadQuery program AST extraction result is never
-partial: a rejected program records the reason and produces no operations.
+partial: a rejected program records the reason on the `ast_program` row and
+produces no document members.
 
 The closed method allowlist and its AST mapping are in
 [`extraction/ast/algorithm/allowlist.md`](extraction/ast/algorithm/allowlist.md).
@@ -105,6 +117,8 @@ The closed method allowlist and its AST mapping are in
 - Preserve assignment order and program line numbers.
 - Record CadQuery workplanes, profiles, paths, and selectors with canonical IDs.
 - Reject the program on the first failed validation.
+- Write one `ast_program` row per program, with the document on success and the
+  failure columns on rejection; write the shared failure partition on rejection.
 - Do not execute CadQuery and do not produce geometry measurements.
 
 ## Open questions

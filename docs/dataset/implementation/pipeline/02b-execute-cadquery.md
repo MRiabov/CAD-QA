@@ -16,6 +16,12 @@ results, or a failure tombstone when execution fails.
   execution budget for rows `02c` would drop (`graph-content.md` §4.1, `EX-26`).
 - Output: `CadQueryRuntimeExtractionResult`, either success or a failure tombstone.
 
+`02b` reads the program's `ast_program` row and decodes `ast_json` into
+`CadQueryAstDocument`. It rejects an unknown `ast_schema_version`, a success row
+with no document, a failure row with a document, or a document that does not
+validate against `CadQueryAstDocument`
+([`extraction/ast-schema.md`](extraction/ast-schema.md#reader-rejection)).
+
 ## Execution boundary
 
 - Run each program in a fresh child process forked from a worker whose

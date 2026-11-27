@@ -2,191 +2,109 @@
 
 **Parent:** [`README.md`](README.md).
 
-This document fixes the AST extraction artifact schema produced by `02a`
-(`EX-20`). Physical
-partitioning is in [`artifacts.md`](artifacts.md); field meanings are in the
-`ast/` documents.
+**Status:** active, 2026-11-27. The artifact representation is `EX-27`.
 
-`ast_schema_version = "cadqa-ast-v1"`.
+This document fixes the AST extraction artifact produced by `02a` (`EX-27`).
+Physical partitioning is in [`artifacts.md`](artifacts.md); the document members
+and their field meanings are in the `ast/` documents and declared by
+[`CadQueryAstDocument`](../streamlined/models/02-execute-cadquery-and-build-graph.md).
 
-## Common columns
-
-Every AST extraction table carries:
-
-- `program_id: STRING`;
-- `program_sha256: STRING`;
-- `normalization_version: STRING`;
-- `extractor_version: STRING`;
-- `ast_schema_version: STRING`;
-- `canonicalization_version: STRING`.
-
-No AST extraction table carries timestamps, hostnames, process IDs, absolute paths, or
-kernel handles.
+`ast_schema_version = "cadqa-ast-v2"`.
 
 ## `ast_program`
 
 | Column | Parquet value category | Null | Meaning |
 |---|---|---|---|
+| `program_id` | `STRING` | not null | `cadqaprog:<program_sha256>`. |
+| `program_sha256` | `STRING` | not null | Normalized program hash. |
+| `normalization_version` | `STRING` | not null | `01d` normalization version. |
+| `extractor_version` | `STRING` | not null | `02a` implementation version. |
+| `ast_schema_version` | `STRING` | not null | `cadqa-ast-v2`. |
+| `canonicalization_version` | `STRING` | not null | Canonical JSON version. |
 | `ast_status` | `STRING` enum `success`, `failure` | not null | Terminal result. |
 | `import_alias` | `STRING` | null | Always `cq` on success. |
-| `ast_extraction_result_sha256` | `STRING` | null | Canonical hash of the complete CadQuery program AST extraction result. |
+| `ast_extraction_result_sha256` | `STRING` | null | Canonical hash of the program envelope and document. |
 | `failure_kind` | `STRING` | null | AST rejection category. |
 | `failure_message` | `STRING` | null | Failure message. |
 | `failure_line` | `INT64` | null | One-based CadQuery program line. |
+| `ast_json` | `JSON` | null | Canonical AST document on success. |
 
 Exactly one row exists per `program_id`.
 
-## `ast_operations`
+The `ast_json` column is a `BYTE_ARRAY` with the Parquet JSON logical type.
+Python writes it with `pa.json_()`; Go reads and writes it with
+`parquet:"ast_json,optional,json"`. The logical type marks the bytes as a JSON
+document; it does not canonicalise or validate them, so the writer applies the
+form below. A tool that drops the logical type must not rewrite this table,
+following the same rule as the UUID logical type in `DS-ADR-05`.
 
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `operation_id` | `STRING` | not null | `op:<order:06d>`. |
-| `order` | `INT64` | not null | Zero-based assignment index. |
-| `source_line` | `INT64` | not null | One-based call start line. |
-| `source_span` | `SourceSpan` | not null | Call span. |
-| `result_var` | `STRING` | not null | Assigned variable. |
-| `method` | `STRING` | not null | Allowlisted method or qualified constructor. |
-| `operation_kind` | `STRING` enum `OperationKind` | not null | Operation category. |
-| `receiver` | `AstExpression` | null | Receiver expression. |
-| `receiver_var` | `STRING` | null | Receiver name when it is a `Name`. |
-| `args` | `LIST<AstExpression>` | not null | Positional arguments. |
-| `kwargs` | `MAP<STRING, AstExpression>` | not null | Keyword arguments. |
-| `input_vars` | `LIST<STRING>` | not null | Read variables in program order. |
-| `is_state_producing` | `BOOLEAN` | not null | Solid state producing flag. |
-| `feature_kind` | `STRING` | null | Required for solid state producing operations. |
-| `solid_kind` | `STRING` | null | Required for solid state producing operations. |
+## Document
 
-## `ast_aliases`
+`ast_json` is the canonical JSON of `CadQueryAstDocument`:
 
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `alias_id` | `STRING` | not null | `alias:<order:06d>`. |
-| `alias_kind` | `STRING` enum `name`, `subscript` | not null | Alias form. |
-| `order` | `INT64` | not null | Zero-based assignment index. |
-| `source_line` | `INT64` | not null | One-based assignment line. |
-| `result_var` | `STRING` | not null | New variable. |
-| `target_var` | `STRING` | null | Root target name. |
-| `target_expression` | `AstExpression` | null | Subscript target. |
-| `source_span` | `SourceSpan` | not null | Assignment span. |
+- `operations`: `AstOperation` records, ascending `order`;
+- `aliases`: `AstAlias` records, ascending `order`;
+- `workplanes`: `AstWorkplane` records in creating-operation order, then ordinal;
+- `profiles`: `AstProfile` records in the same order;
+- `paths`: `AstPath` records in the same order;
+- `selectors`: `AstSelector` records in the same order.
 
-## `ast_workplanes`
+No member repeats `program_id`, `program_sha256`, a version, `ast_status`, the
+result hash, or the failure detail; the row owns those. Every declared field is
+present, an absent scalar is null, and an absent list or map is empty. Map keys
+are sorted. A list preserves the order above; the writer never sorts a list
+independently of its IDs. `AstExpression` and `DictEntry` are recursive document
+members, not Parquet structs. The document is written to the
+`CadQueryAstDocument` shape; typed model validation and the expression members
+land with the `02a` expression projection. Parquet checks only the envelope
+columns.
 
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `workplane_id` | `STRING` | not null | `<operation_id>:<ordinal>`. |
-| `operation_id` | `STRING` | not null | Creating operation. |
-| `workplane_kind` | `STRING` enum `named`, `custom`, `face` | not null | CadQuery workplane category. |
-| `named_plane` | `STRING` enum `xy`, `yz`, `xz` | null | Named plane. |
-| `origin` | `Point3D` | null | AST frame origin. |
-| `x_direction` | `Vector3D` | null | AST x direction. |
-| `normal` | `Vector3D` | null | AST normal. |
-| `frame_status` | `STRING` enum `explicit`, `derived`, `unknown` | not null | AST frame confidence. |
-| `derived_from_workplane_id` | `STRING` | null | Receiver CadQuery workplane. |
-| `source_selector_id` | `STRING` | null | Face CadQuery selector. |
-| `offset` | `DOUBLE` | null | Offset. |
-| `tag` | `STRING` | null | Tag. |
-| `args` | `LIST<AstExpression>` | not null | Unevaluated arguments. |
-| `source_span` | `SourceSpan` | not null | Creating call span. |
+`ast_json` is canonical JSON, so every double in it is a canonical decimal
+string, not a JSON number ([`canonicalization.md`](canonicalization.md)).
+`CadQueryAstDocument` and its members are the decoded form, and a reader parses
+those strings into the typed model's `double` fields before validating. Integers
+stay JSON numbers. This keeps one canonical-JSON definition and makes the
+document byte-identical on replay.
 
-## `ast_profiles`
-
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `profile_id` | `STRING` | not null | `<operation_id>:<ordinal>`. |
-| `operation_id` | `STRING` | not null | Creating operation. |
-| `profile_kind` | `STRING` enum `ProfileKind` | not null | CadQuery profile category. |
-| `dimensions` | `MAP<STRING, AstExpression>` | not null | Named dimensions. |
-| `points` | `LIST<Point2D>` | null | Fixed points. |
-| `is_closed` | `BOOLEAN` | not null | Closed boundary flag. |
-| `workplane_id` | `STRING` | null | CadQuery workplane. |
-| `source_span` | `SourceSpan` | not null | Creating call span. |
-
-## `ast_paths`
-
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `path_id` | `STRING` | not null | `<operation_id>:<ordinal>`. |
-| `operation_id` | `STRING` | not null | Creating operation. |
-| `path_kind` | `STRING` enum `PathKind` | not null | Path category. |
-| `points` | `LIST<Point3D>` | null | Fixed points. |
-| `segments` | `LIST<PathSegment>` | not null | Segment records. |
-| `is_closed` | `BOOLEAN` | not null | Closed path flag. |
-| `workplane_id` | `STRING` | null | CadQuery workplane. |
-| `source_span` | `SourceSpan` | not null | Creating call span. |
-
-`PathSegment` is defined in
-[`ast/algorithm/shape-derivation.md`](ast/algorithm/shape-derivation.md).
-
-## `ast_selectors`
-
-| Column | Parquet value category | Null | Meaning |
-|---|---|---|---|
-| `selector_id` | `STRING` | not null | `sel:<operation_id>:<ordinal>`. |
-| `operation_id` | `STRING` | not null | Evaluating operation. |
-| `selector_kind` | `STRING` enum `string`, `call`, `filter`, `implicit` | not null | CadQuery selector category. |
-| `selected_entity_category` | `STRING` enum `face`, `edge`, `vertex` | not null | Selected entity category. |
-| `selector_expression` | `STRING` | null | CadQuery selector string. |
-| `receiver_var` | `STRING` | not null | Receiver variable. |
-| `filter_predicate` | `FilterPredicate` | null | Filter predicate. |
-| `source_span` | `SourceSpan` | not null | CadQuery selector call span. |
-
-## Nested models
-
-```text
-SourceSpan = STRUCT<
-  start_line: INT64,
-  start_column: INT64,
-  end_line: INT64,
-  end_column: INT64
->
-
-Point2D = STRUCT<x: DOUBLE, y: DOUBLE>
-Point3D = STRUCT<x: DOUBLE, y: DOUBLE, z: DOUBLE>
-Vector3D = STRUCT<x: DOUBLE, y: DOUBLE, z: DOUBLE>
-
-DictEntry = STRUCT<
-  key: AstExpression,
-  value: AstExpression
->
-
-FilterPredicate = STRUCT<
-  attribute: STRING,
-  comparator: STRING,
-  threshold: DOUBLE
->
-
-AstExpression = STRUCT<
-  expression_kind: STRING,
-  source_span: SourceSpan,
-  literal_value: STRING | NULL,
-  name: STRING | NULL,
-  value_expression: AstExpression | NULL,
-  attribute: STRING | NULL,
-  subscript: AstExpression | NULL,
-  callee: AstExpression | NULL,
-  args: LIST<AstExpression>,
-  kwargs: MAP<STRING, AstExpression>,
-  elements: LIST<AstExpression>,
-  entries: LIST<DictEntry>,
-  operator: STRING | NULL,
-  operand: AstExpression | NULL,
-  lambda_parameter: STRING | NULL,
-  lambda_body: AstExpression | NULL
->
-```
-
-`literal_value` uses a tagged string encoding for hash and Parquet stability:
-`int64:<value>`, `double:<canonical decimal>`, `string:<value>`, `bool:true`,
-`bool:false`, or `null`.
-
-Expression trees are nested values. They are never JSON strings on the bulk
-data path.
+`literal_value` uses a tagged string encoding: `int64:<value>`,
+`double:<canonical decimal>`, `string:<value>`, `bool:true`, `bool:false`, or
+`null`.
 
 ## AST extraction result hash
 
-`ast_extraction_result_sha256` is the SHA-256 of the canonical JSON of all AST extraction rows for
-one program, using [`canonicalization.md`](canonicalization.md). Rows are sorted
-by their table key. It covers the program row, operations, aliases, CadQuery
-workplanes, CadQuery profiles, paths, and CadQuery selectors.
+`ast_extraction_result_sha256` is the SHA-256, using
+[`canonicalization.md`](canonicalization.md), of the canonical JSON of:
 
-An AST rejection has `ast_extraction_result_sha256 = null` and no downstream table rows.
+```text
+{"program": <the ast_program row without ast_extraction_result_sha256 and ast_json>,
+ "document": <the decoded ast_json document>}
+```
+
+The hash covers the program envelope and every document member. A rejection has
+`ast_extraction_result_sha256 = null`, `ast_json = null`, and the failure
+columns set. `02b` copies the hash into the runtime result; `02c` compares it.
+
+## Reader rejection
+
+`02b` rejects the row when:
+
+- `ast_schema_version` is not `cadqa-ast-v2`;
+- `ast_status = success` has no `ast_json`, or `ast_status = failure` has one;
+- `ast_json` is not JSON;
+- `ast_extraction_result_sha256` is missing on success, or does not match the
+  hash recomputed from the row and the decoded document.
+
+`02c` rejects the row when the schema version is not `cadqa-ast-v2`, the success
+row has no `ast_json`, or its `ast_extraction_result_sha256` differs from the
+hash `02b` copied into `runtime_program`. The document members are built by
+`02a` from its typed extractor state, so member order, IDs, and references are a
+writer contract; a reader that consumes validated upstream parts checks the
+version, presence, and hash chain above.
+
+## Schema change rules
+
+A change to a column, document member, enum, hash input, or ordering rule bumps
+`ast_schema_version`; a change to the parser, classifier, allowlist, or hash
+input also bumps `extractor_version`. The shared extraction rules are in
+[`README.md`](README.md#versions) and
+[`artifacts.md`](artifacts.md#schema-change-rules).

@@ -61,7 +61,7 @@ the user-visible outcome.
 | **Forced task** | Internal | A task produced by a cell-level demand query rather than by a natural clue chain, flagged for review. |
 | **Failure tombstone** | Internal | A recorded failed program or operation, with the error and cache key, used for debugging and cache hits. It is not a graph entity and never supports an answer. |
 | **Failure record** | Internal | One row per distinct rejection of a program or task, with its pipeline stage, subject, reason, disposition, and occurrence count. `05` merges the per-pipeline-stage partitions into `failures.parquet`. `In code:` `FailureRecord`. |
-| **CadQuery program AST extraction result** | Internal | The result of extracting a CadQuery program without running it: operations, CadQuery workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and their relationships in the CadQuery program. |
+| **CadQuery program AST extraction result** | Internal | The result of extracting a CadQuery program without running it: operations, aliases, CadQuery workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and their relationships in the CadQuery program. |
 | **CadQuery program runtime extraction result** | Internal | The result of executing a CadQuery program and extracting Shape snapshots, CAD feature solid state effect deltas, CadQuery selector results, and evidence. |
 | **solid state producing operation** | Internal | A CadQuery program operation that can produce a solid state. |
 | **CAD feature solid state effect delta** | Domain | The measured before/after volume, bounding box, and topology change caused by a CAD feature. Distinct from the Measurement scope `feature_application_effect`. |
@@ -249,9 +249,9 @@ may not be concentrated at one task reasoning step count.
   and `Execution*` are retired, and extraction uses
   `CadQueryAstExtractionResult`, `Ast*`, `CadQueryRuntimeExtractionResult`,
   `CadQueryRuntimeExtractionSuccess`, `FailureTombstone`,
-  `CadFeatureSolidStateEffectDelta`, `CadQuerySelectorResult`, `ast_*` and
-  `runtime_*` tables, and the matching hash fields. Every later pipeline stage
-  follows the same rule.
+  `CadFeatureSolidStateEffectDelta`, `CadQuerySelectorResult`, the `ast_program`
+  table and its `ast_json` document, the `runtime_*` tables, and the matching
+  hash fields. Every later pipeline stage follows the same rule.
 
 ## 5. Terms to avoid
 

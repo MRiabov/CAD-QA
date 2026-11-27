@@ -1,11 +1,18 @@
 package iocontracts
 
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 // File extraction.go declares the 02a AST and 02b runtime artifact rows. The
 // walking skeleton writes the columns 02c and 03b read; the full expression
 // tree projection belongs to the 02a depth work (P0-W3).
 
 // ASTSchemaVersion is the 02a schema version.
-const ASTSchemaVersion = "cadqa-ast-v1"
+const ASTSchemaVersion = "cadqa-ast-v2"
 
 // RuntimeSchemaVersion is the 02b schema version.
 const RuntimeSchemaVersion = "cadqa-runtime-v2"
@@ -39,121 +46,182 @@ type TextSpan struct {
 
 // ASTProgramRow is the ast_program row.
 type ASTProgramRow struct {
-	ProgramID                 string    `parquet:"program_id"`
-	ProgramSHA256             string    `parquet:"program_sha256"`
-	NormalizationVersion      string    `parquet:"normalization_version"`
-	ExtractorVersion          string    `parquet:"extractor_version"`
-	ASTSchemaVersion          string    `parquet:"ast_schema_version"`
-	CanonicalizationVersion   string    `parquet:"canonicalization_version"`
-	ASTStatus                 ASTStatus `parquet:"ast_status"`
-	ImportAlias               *string   `parquet:"import_alias,optional"`
-	ASTExtractionResultSHA256 *string   `parquet:"ast_extraction_result_sha256,optional"`
-	FailureKind               *string   `parquet:"failure_kind,optional"`
-	FailureMessage            *string   `parquet:"failure_message,optional"`
-	FailureLine               *int64    `parquet:"failure_line,optional"`
+	ProgramID                 string    `json:"program_id" parquet:"program_id"`
+	ProgramSHA256             string    `json:"program_sha256" parquet:"program_sha256"`
+	NormalizationVersion      string    `json:"normalization_version" parquet:"normalization_version"`
+	ExtractorVersion          string    `json:"extractor_version" parquet:"extractor_version"`
+	ASTSchemaVersion          string    `json:"ast_schema_version" parquet:"ast_schema_version"`
+	CanonicalizationVersion   string    `json:"canonicalization_version" parquet:"canonicalization_version"`
+	ASTStatus                 ASTStatus `json:"ast_status" parquet:"ast_status"`
+	ImportAlias               *string   `json:"import_alias" parquet:"import_alias,optional"`
+	ASTExtractionResultSHA256 *string   `json:"ast_extraction_result_sha256" parquet:"ast_extraction_result_sha256,optional"`
+	FailureKind               *string   `json:"failure_kind" parquet:"failure_kind,optional"`
+	FailureMessage            *string   `json:"failure_message" parquet:"failure_message,optional"`
+	FailureLine               *int64    `json:"failure_line" parquet:"failure_line,optional"`
+	ASTJSON                   *string   `json:"ast_json" parquet:"ast_json,optional,json"`
 }
 
-// ASTOperationRow is one ast_operations row.
+// ASTDocument is the canonical ast_json document.
+type ASTDocument struct {
+	Operations []ASTOperationRow `json:"operations"`
+	Aliases    []ASTAliasRow     `json:"aliases"`
+	Workplanes []ASTWorkplaneRow `json:"workplanes"`
+	Profiles   []ASTProfileRow   `json:"profiles"`
+	Paths      []ASTPathRow      `json:"paths"`
+	Selectors  []ASTSelectorRow  `json:"selectors"`
+}
+
+// ASTOperationRow is one document operation member.
 type ASTOperationRow struct {
-	ProgramID        string   `parquet:"program_id"`
-	ProgramSHA256    string   `parquet:"program_sha256"`
-	OperationID      string   `parquet:"operation_id"`
-	Order            int64    `parquet:"order"`
-	ProgramLine      int64    `parquet:"source_line"`
-	TextSpan         TextSpan `parquet:"source_span"`
-	ResultVar        string   `parquet:"result_var"`
-	Method           string   `parquet:"method"`
-	OperationKind    string   `parquet:"operation_kind"`
-	ReceiverVar      *string  `parquet:"receiver_var,optional"`
-	InputVars        []string `parquet:"input_vars"`
-	IsStateProducing bool     `parquet:"is_state_producing"`
-	FeatureKind      *string  `parquet:"feature_kind,optional"`
-	SolidKind        *string  `parquet:"solid_kind,optional"`
+	OperationID      string   `json:"operation_id"`
+	Order            int64    `json:"order"`
+	ProgramLine      int64    `json:"source_line"`
+	TextSpan         TextSpan `json:"source_span"`
+	ResultVar        string   `json:"result_var"`
+	Method           string   `json:"method"`
+	OperationKind    string   `json:"operation_kind"`
+	ReceiverVar      *string  `json:"receiver_var"`
+	InputVars        []string `json:"input_vars"`
+	IsStateProducing bool     `json:"is_state_producing"`
+	FeatureKind      *string  `json:"feature_kind"`
+	SolidKind        *string  `json:"solid_kind"`
 }
 
-// ASTAliasRow is one ast_aliases row.
+// ASTAliasRow is one document alias member.
 type ASTAliasRow struct {
-	ProgramID     string   `parquet:"program_id"`
-	ProgramSHA256 string   `parquet:"program_sha256"`
-	AliasID       string   `parquet:"alias_id"`
-	AliasKind     string   `parquet:"alias_kind"`
-	Order         int64    `parquet:"order"`
-	ProgramLine   int64    `parquet:"source_line"`
-	ResultVar     string   `parquet:"result_var"`
-	TargetVar     *string  `parquet:"target_var,optional"`
-	TextSpan      TextSpan `parquet:"source_span"`
+	AliasID     string   `json:"alias_id"`
+	AliasKind   string   `json:"alias_kind"`
+	Order       int64    `json:"order"`
+	ProgramLine int64    `json:"source_line"`
+	ResultVar   string   `json:"result_var"`
+	TargetVar   *string  `json:"target_var"`
+	TextSpan    TextSpan `json:"source_span"`
 }
 
-// ASTWorkplaneRow is one ast_workplanes row.
+// ASTWorkplaneRow is one document CadQuery workplane member.
 type ASTWorkplaneRow struct {
-	ProgramID                      string                `parquet:"program_id"`
-	ProgramSHA256                  string                `parquet:"program_sha256"`
-	CadQueryWorkplaneID            string                `parquet:"workplane_id"`
-	OperationID                    string                `parquet:"operation_id"`
-	CadQueryWorkplaneKind          CadQueryWorkplaneKind `parquet:"workplane_kind"`
-	NamedPlane                     *NamedPlane           `parquet:"named_plane,optional"`
-	Origin                         *Point3D              `parquet:"origin,optional"`
-	XDirection                     *Vector3D             `parquet:"x_direction,optional"`
-	Normal                         *Vector3D             `parquet:"normal,optional"`
-	FrameStatus                    string                `parquet:"frame_status"`
-	DerivedFromCadQueryWorkplaneID *string               `parquet:"derived_from_workplane_id,optional"`
-	UpstreamCadQuerySelectorID     *string               `parquet:"source_selector_id,optional"`
-	Offset                         *float64              `parquet:"offset,optional"`
-	Tag                            *string               `parquet:"tag,optional"`
-	TextSpan                       TextSpan              `parquet:"source_span"`
+	CadQueryWorkplaneID            string                `json:"workplane_id"`
+	OperationID                    string                `json:"operation_id"`
+	CadQueryWorkplaneKind          CadQueryWorkplaneKind `json:"workplane_kind"`
+	NamedPlane                     *NamedPlane           `json:"named_plane"`
+	Origin                         *Point3D              `json:"origin"`
+	XDirection                     *Vector3D             `json:"x_direction"`
+	Normal                         *Vector3D             `json:"normal"`
+	FrameStatus                    string                `json:"frame_status"`
+	DerivedFromCadQueryWorkplaneID *string               `json:"derived_from_workplane_id"`
+	UpstreamCadQuerySelectorID     *string               `json:"source_selector_id"`
+	Offset                         *CanonicalDouble      `json:"offset"`
+	Tag                            *string               `json:"tag"`
+	TextSpan                       TextSpan              `json:"source_span"`
 }
 
-// ASTProfileRow is one ast_profiles row.
+// ASTProfileRow is one document CadQuery profile member.
 type ASTProfileRow struct {
-	ProgramID           string              `parquet:"program_id"`
-	ProgramSHA256       string              `parquet:"program_sha256"`
-	CadQueryProfileID   string              `parquet:"profile_id"`
-	OperationID         string              `parquet:"operation_id"`
-	CadQueryProfileKind CadQueryProfileKind `parquet:"profile_kind"`
-	Points              []Point2D           `parquet:"points"`
-	IsClosed            bool                `parquet:"is_closed"`
-	CadQueryWorkplaneID *string             `parquet:"workplane_id,optional"`
-	TextSpan            TextSpan            `parquet:"source_span"`
+	CadQueryProfileID   string              `json:"profile_id"`
+	OperationID         string              `json:"operation_id"`
+	CadQueryProfileKind CadQueryProfileKind `json:"profile_kind"`
+	Points              []Point2D           `json:"points"`
+	IsClosed            bool                `json:"is_closed"`
+	CadQueryWorkplaneID *string             `json:"workplane_id"`
+	TextSpan            TextSpan            `json:"source_span"`
 }
 
 // Point2D is a point on a sketch plane.
 type Point2D struct {
-	X float64 `json:"x" parquet:"x"`
-	Y float64 `json:"y" parquet:"y"`
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
 }
 
-// ASTPathRow is one ast_paths row.
+// CanonicalDouble is a double read from canonical JSON. Canonical JSON stores
+// every double as its canonical decimal text (`canonicalization.md`), so the
+// decoder accepts a JSON string as well as a JSON number.
+type CanonicalDouble float64
+
+func (value *CanonicalDouble) UnmarshalJSON(data []byte) error {
+	decoded, err := decodeCanonicalDouble(data)
+	if err != nil {
+		return err
+	}
+	*value = CanonicalDouble(decoded)
+	return nil
+}
+
+func decodeCanonicalDouble(data []byte) (float64, error) {
+	text := strings.TrimSpace(string(data))
+	if text == "null" {
+		return 0, nil
+	}
+	if strings.HasPrefix(text, `"`) {
+		var decoded string
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			return 0, err
+		}
+		text = decoded
+	}
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		return 0, fmt.Errorf("decode canonical double %q: %w", text, err)
+	}
+	return value, nil
+}
+
+func (point *Point2D) UnmarshalJSON(data []byte) error {
+	var decoded struct {
+		X CanonicalDouble `json:"x"`
+		Y CanonicalDouble `json:"y"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	point.X, point.Y = float64(decoded.X), float64(decoded.Y)
+	return nil
+}
+
+func (point *Point3D) UnmarshalJSON(data []byte) error {
+	var decoded struct {
+		X CanonicalDouble `json:"x"`
+		Y CanonicalDouble `json:"y"`
+		Z CanonicalDouble `json:"z"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	point.X, point.Y, point.Z = float64(decoded.X), float64(decoded.Y), float64(decoded.Z)
+	return nil
+}
+
+func (vector *Vector3D) UnmarshalJSON(data []byte) error {
+	var decoded struct {
+		X CanonicalDouble `json:"x"`
+		Y CanonicalDouble `json:"y"`
+		Z CanonicalDouble `json:"z"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	vector.X, vector.Y, vector.Z = float64(decoded.X), float64(decoded.Y), float64(decoded.Z)
+	return nil
+}
+
+// ASTPathRow is one document CadQuery path member.
 type ASTPathRow struct {
-	ProgramID           string   `parquet:"program_id"`
-	ProgramSHA256       string   `parquet:"program_sha256"`
-	PathID              string   `parquet:"path_id"`
-	OperationID         string   `parquet:"operation_id"`
-	PathKind            PathKind `parquet:"path_kind"`
-	IsClosed            bool     `parquet:"is_closed"`
-	CadQueryWorkplaneID *string  `parquet:"workplane_id,optional"`
-	TextSpan            TextSpan `parquet:"source_span"`
+	PathID              string   `json:"path_id"`
+	OperationID         string   `json:"operation_id"`
+	PathKind            PathKind `json:"path_kind"`
+	IsClosed            bool     `json:"is_closed"`
+	CadQueryWorkplaneID *string  `json:"workplane_id"`
+	TextSpan            TextSpan `json:"source_span"`
 }
 
-// ASTSelectorRow is one ast_selectors row.
+// ASTSelectorRow is one document CadQuery selector member.
 type ASTSelectorRow struct {
-	ProgramID                  string               `parquet:"program_id"`
-	ProgramSHA256              string               `parquet:"program_sha256"`
-	CadQuerySelectorID         string               `parquet:"selector_id"`
-	OperationID                string               `parquet:"operation_id"`
-	CadQuerySelectorKind       CadQuerySelectorKind `parquet:"selector_kind"`
-	SelectedEntityCategory     string               `parquet:"selected_entity_category"`
-	CadQuerySelectorExpression *string              `parquet:"selector_expression,optional"`
-	ReceiverVar                string               `parquet:"receiver_var"`
-	TextSpan                   TextSpan             `parquet:"source_span"`
-}
-
-// ASTFailureRow is one ast_failures row.
-type ASTFailureRow struct {
-	ProgramID     string `parquet:"program_id"`
-	ProgramSHA256 string `parquet:"program_sha256"`
-	FailureKind   string `parquet:"failure_kind"`
-	Message       string `parquet:"message"`
-	ProgramLine   *int64 `parquet:"source_line,optional"`
+	CadQuerySelectorID         string               `json:"selector_id"`
+	OperationID                string               `json:"operation_id"`
+	CadQuerySelectorKind       CadQuerySelectorKind `json:"selector_kind"`
+	SelectedEntityCategory     string               `json:"selected_entity_category"`
+	CadQuerySelectorExpression *string              `json:"selector_expression"`
+	ReceiverVar                string               `json:"receiver_var"`
+	TextSpan                   TextSpan             `json:"source_span"`
 }
 
 // RuntimeProgramRow is the runtime_program row.

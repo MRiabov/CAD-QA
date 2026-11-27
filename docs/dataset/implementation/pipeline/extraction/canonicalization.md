@@ -22,7 +22,9 @@ graph artifacts built from them.
 - Hash and canonical-JSON floats use a decimal string, never Python `repr`.
   The string has no exponent, no trailing zeros, and no trailing decimal point:
   `12`, `0.5`, `-3.125`.
-- Parquet columns remain `DOUBLE`. The decimal string is the hash input only.
+- Parquet columns typed `DOUBLE` remain `DOUBLE`. The decimal string is the
+  hash input and the `ast_json` encoding; a reader of `ast_json` parses the
+  string back into the typed field (`EX-27`).
 - Integer fields are signed 64-bit unless a field says otherwise.
 - Counts and ordinals are non-negative.
 
@@ -139,8 +141,8 @@ is absent from the state entity table rejects the state.
 
 ## Artifact hashes
 
-- `ast_extraction_result_sha256` is the canonical hash of the complete
-  `CadQueryAstExtractionResult` after AST ordering.
+- `ast_extraction_result_sha256` is the canonical hash defined in
+  [`ast-schema.md`](ast-schema.md#ast-extraction-result-hash).
 - `runtime_extraction_result_sha256` is the canonical hash of the complete successful
   `CadQueryRuntimeExtractionResult` or failure tombstone.
 - `entity_table_ref = "entity:<state_id>"` is a logical reference; the physical

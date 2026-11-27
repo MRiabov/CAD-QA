@@ -18,25 +18,21 @@ Every table carries:
 
 No table carries timestamps, hostnames, process IDs, or kernel handles.
 
-## `02a` AST extraction tables
+## `02a` AST extraction table
 
 | Table | Key | Contents |
 |---|---|---|
-| `ast_program` | `program_id` | Program identity, normalization version, import alias, AST extraction status, `ast_extraction_result_sha256`. |
-| `ast_operations` | `(program_id, operation_id)` | Call operations, classification, receiver, expression trees, program span. |
-| `ast_aliases` | `(program_id, alias_id)` | Name and subscript aliases. |
-| `ast_workplanes` | `(program_id, workplane_id)` | CadQuery workplane kind in the AST extraction result, named plane, frame status, derivations, tags. |
-| `ast_profiles` | `(program_id, profile_id)` | CadQuery profile kind, dimensions, points, closed flag, CadQuery workplane reference. |
-| `ast_paths` | `(program_id, path_id)` | Path kind, points, segments, closed flag, CadQuery workplane reference. |
-| `ast_selectors` | `(program_id, selector_id)` | CadQuery selector kind, expression, category, filter predicate. |
-| `ast_failures` | `(program_id)` | AST rejection reason and location. |
+| `ast_program` | `program_id` | Program identity, versions, import alias, AST status, `ast_extraction_result_sha256`, failure detail, and the canonical AST document. |
 
-Expression trees are nested Parquet structs on the owning operation, alias, or
-CadQuery selector row. They are not JSON strings. Exact columns and nested models
-are in [`ast-schema.md`](ast-schema.md).
+The AST extraction result is one `ast_json` document on the `ast_program` row
+(`EX-27`), not nested Parquet structs and not a JSONL export. The document
+members are `operations`, `aliases`, `workplanes`, `profiles`, `paths`, and
+`selectors`; their field meanings are in the `ast/` documents, and the exact
+columns and document encoding are in [`ast-schema.md`](ast-schema.md).
 
-An AST rejection writes only `ast_program` and `ast_failures`. It writes no
-operation, alias, CadQuery workplane, CadQuery profile, path, or CadQuery selector rows.
+An AST rejection writes one `ast_program` row with `ast_status = failure`, no
+`ast_json`, and the failure columns. It writes no document members. The shared
+`FailureRecord` partition records the rejection for reconciliation.
 
 ## `02b` runtime tables
 
@@ -61,7 +57,8 @@ CadQuery selector row for the failed operation.
 
 ## Identity
 
-- `ast_extraction_result_sha256` is the canonical hash of the complete CadQuery program AST extraction result.
+- `ast_extraction_result_sha256` is the canonical hash of the AST program envelope
+  and its document (`ast-schema.md#ast-extraction-result-hash`).
 - `runtime_extraction_result_sha256` is the canonical hash of the complete runtime extraction
   result, including sorted recordings, states, entities, topology, frames,
   selectors, effects, and final state.
@@ -75,7 +72,8 @@ row whose `program_id` does not match the artifact.
 
 ## Physical shape policy
 
-- AST extraction and runtime tables are Parquet.
+- AST extraction is one Parquet table with a JSON document column; runtime
+  tables are Parquet.
 - Large tables may be partitioned by `program_id`.
 - One program's rows are merged by `program_id`; parallel writers never append to
   a shared file.

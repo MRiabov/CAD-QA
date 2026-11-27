@@ -31,7 +31,8 @@ for crash isolation and resource limits, but it is not a security sandbox.
 
 Extraction produces two logical results:
 
-- `CadQueryAstExtractionResult`, written by `02a` without running CadQuery;
+- `CadQueryAstExtractionResult`, written by `02a` without running CadQuery as
+  one `ast_program` row with a canonical JSON document (`EX-27`);
 - `CadQueryRuntimeExtractionResult`, written by `02b`, either successful runtime
   captures or a failure tombstone.
 
@@ -54,7 +55,7 @@ The process is fail-fast per program and deterministic (`EX-4`):
 
 1. Parse and validate the module.
 2. Process top-level assignments in program order.
-3. Build typed AST records and expression trees.
+3. Build the typed AST document and its expression trees.
 4. Validate the CadQuery program AST extraction result.
 5. Rewrite the program for runtime recording.
 6. Execute once in a child process.
@@ -105,12 +106,14 @@ runtime records unless a value leaves program scope.
 Class and table names mirror the extraction terms (see
 [`TERM-2`](../../../requirements/terminology.md#4-naming-decisions)):
 
-- `CadQueryAstExtractionResult`, `AstOperation`, `AstWorkplane`, `AstProfile`,
-  `AstPath`, `AstSelector`, `AstAlias`, `AstExpression`;
+- `CadQueryAstExtractionResult`, `CadQueryAstDocument`, `AstOperation`,
+  `AstWorkplane`, `AstProfile`, `AstPath`, `AstSelector`, `AstAlias`,
+  `AstExpression`;
 - `CadQueryRuntimeExtractionResult`, `CadQueryRuntimeExtractionSuccess`,
   `FailureTombstone`, `CadFeatureSolidStateEffectDelta`,
   `CadQuerySelectorResult`;
-- `ast_*` and `runtime_*` artifact tables;
+- the `ast_program` table and its `ast_json` document, and the `runtime_*`
+  artifact tables;
 - `ast_extraction_result_sha256` and `runtime_extraction_result_sha256`.
 
 The old `Static*` and `Execution*` names are retired under TERM-2.
@@ -135,7 +138,8 @@ rounding, ordering, or hash input is a new `extractor_version` and a cache miss.
 - Same program, versions, environment, and limits produce byte-identical
   extraction artifacts.
 - All lists have a canonical order defined in
-  [`canonicalization.md`](canonicalization.md).
+  [`canonicalization.md`](canonicalization.md); the AST document member order is
+  in [`ast-schema.md`](ast-schema.md#document).
 - No wall-clock values, random IDs, unordered sets, or kernel handles are
   persisted.
 - Parallel programs never share mutable state. Results merge by `program_id`.
@@ -147,7 +151,10 @@ data, not an exception across the dataset pipeline boundary.
 
 AST rejection happens before execution: syntax, import, statement shape,
 unsupported call, unknown method, chained call, invalid expression, unresolved
-name, duplicate target, missing final `result`, or invalid CadQuery program AST extraction result.
+name, duplicate target, missing final `result`, or invalid CadQuery program AST
+extraction result. A rejected `02a` program is one `ast_program` row with
+`ast_status = failure`, no `ast_json`, and the failure columns; the shared
+`FailureRecord` partition carries it for reconciliation.
 
 Runtime failures produce a tombstone: timeout, memory, CadQuery exception,
 recorder failure, non-solid result for a solid state producing operation, CadQuery selector

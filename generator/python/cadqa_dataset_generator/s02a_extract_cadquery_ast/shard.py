@@ -128,32 +128,22 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
                     row["program_sha256"],
                     row["normalization_version"],
                 )
-                rejected.program_rows.append(
-                    {
-                        "program_id": row["program_id"],
-                        "program_sha256": row["program_sha256"],
-                        "normalization_version": row["normalization_version"],
-                        "extractor_version": EXTRACTOR_VERSION,
-                        "ast_schema_version": AST_SCHEMA_VERSION,
-                        "canonicalization_version": CANONICALIZATION_VERSION,
-                        "ast_status": "failure",
-                        "import_alias": None,
-                        "ast_extraction_result_sha256": None,
-                        "failure_kind": exc.reason,
-                        "failure_message": exc.detail,
-                        "failure_line": exc.line,
-                    }
-                )
-                ast_rows["ast_program.parquet"].extend(rejected.program_rows)
-                ast_rows["ast_failures.parquet"].append(
-                    {
-                        "program_id": row["program_id"],
-                        "program_sha256": row["program_sha256"],
-                        "failure_kind": exc.reason,
-                        "message": exc.detail,
-                        "source_line": exc.line,
-                    }
-                )
+                rejected.program_row = {
+                    "program_id": row["program_id"],
+                    "program_sha256": row["program_sha256"],
+                    "normalization_version": row["normalization_version"],
+                    "extractor_version": EXTRACTOR_VERSION,
+                    "ast_schema_version": AST_SCHEMA_VERSION,
+                    "canonicalization_version": CANONICALIZATION_VERSION,
+                    "ast_status": "failure",
+                    "import_alias": None,
+                    "ast_extraction_result_sha256": None,
+                    "failure_kind": exc.reason,
+                    "failure_message": exc.detail,
+                    "failure_line": exc.line,
+                    "ast_json": None,
+                }
+                ast_rows["ast_program.parquet"].append(rejected.program_row)
                 failure_rows.append(
                     failure_record(
                         row["program_id"],
@@ -167,13 +157,7 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
                 flush_if_due()
                 continue
             success_count += 1
-            ast_rows["ast_program.parquet"].extend(result.program_rows)
-            ast_rows["ast_operations.parquet"].extend(result.operations)
-            ast_rows["ast_aliases.parquet"].extend(result.aliases)
-            ast_rows["ast_workplanes.parquet"].extend(result.workplanes)
-            ast_rows["ast_profiles.parquet"].extend(result.profiles)
-            ast_rows["ast_paths.parquet"].extend(result.paths)
-            ast_rows["ast_selectors.parquet"].extend(result.selectors)
+            ast_rows["ast_program.parquet"].append(result.program_row)
             success_tracker.add()
             flush_if_due()
 

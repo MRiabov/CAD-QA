@@ -4,10 +4,11 @@ The P0/P1 accepted subset is the flat CADEvolve-C program: one ``import
 cadquery as cq``, top-level assignments, one CadQuery call per assignment, and
 no control flow. A rejection is one failure record, never a partial result.
 
-The closed allowlist and argument contract live in ``signatures``. The
-expression-tree projection, the CadQuery selector filter predicate, and the
-operation kind of ``transformed`` are still open; their contracts are `MC-77`
-and `MC-81`, and a call that needs them is rejected rather than half-projected.
+The closed allowlist and argument contract live in ``signatures``. The AST
+document storage is settled (`EX-27`); expression-tree projection and the
+`filter`/`transformed` methods remain the next `02a` depth item, so a call that
+needs them is rejected rather than half-projected and the document carries empty
+expression fields for now.
 """
 
 from __future__ import annotations
@@ -37,8 +38,8 @@ from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
 )
 
 PIPELINE_STAGE = "02a_extract_cadquery_ast"
-AST_SCHEMA_VERSION = "cadqa-ast-v1"
-EXTRACTOR_VERSION = "1"
+AST_SCHEMA_VERSION = "cadqa-ast-v2"
+EXTRACTOR_VERSION = "2"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -75,7 +76,7 @@ class ProgramAst:
     program_id: str
     program_sha256: str
     normalization_version: str
-    program_rows: list[dict[str, Any]] = field(default_factory=list)
+    program_row: dict[str, Any] | None = None
     operations: list[dict[str, Any]] = field(default_factory=list)
     aliases: list[dict[str, Any]] = field(default_factory=list)
     workplanes: list[dict[str, Any]] = field(default_factory=list)
@@ -84,15 +85,39 @@ class ProgramAst:
     selectors: list[dict[str, Any]] = field(default_factory=list)
     failure: dict[str, Any] | None = None
 
-    def hash_material(self) -> dict[str, Any]:
+    def document(self) -> dict[str, list[dict[str, Any]]]:
+        """Return the program's document members without the row identity.
+
+        Expression fields are present with empty values until the expression
+        projection lands; the document shape is the `cadqa-ast-v2` contract.
+        """
+
+        def clean(
+            rows: list[dict[str, Any]], defaults: dict[str, Any]
+        ) -> list[dict[str, Any]]:
+            cleaned: list[dict[str, Any]] = []
+            for row in rows:
+                item = {
+                    key: value
+                    for key, value in row.items()
+                    if key not in ("program_id", "program_sha256")
+                }
+                for key, default in defaults.items():
+                    if key not in item:
+                        item[key] = default() if callable(default) else default
+                cleaned.append(item)
+            return cleaned
+
         return {
-            "program": self.program_rows,
-            "operations": self.operations,
-            "aliases": self.aliases,
-            "workplanes": self.workplanes,
-            "profiles": self.profiles,
-            "paths": self.paths,
-            "selectors": self.selectors,
+            "operations": clean(
+                self.operations,
+                {"receiver": None, "args": list, "kwargs": dict},
+            ),
+            "aliases": clean(self.aliases, {"target_expression": None}),
+            "workplanes": clean(self.workplanes, {"args": list}),
+            "profiles": clean(self.profiles, {"dimensions": dict}),
+            "paths": clean(self.paths, {"points": None, "segments": list}),
+            "selectors": clean(self.selectors, {"filter_predicate": None}),
         }
 
 
@@ -883,6 +908,7 @@ class Extractor:
     def _finalize(self) -> None:
         if "result" not in self.bindings:
             self.reject("missing_result", "the final assignment must be `result`")
+        document = self.ast.document()
         program_row = {
             "program_id": self.program_id,
             "program_sha256": self.program_sha256,
@@ -896,11 +922,18 @@ class Extractor:
             "failure_kind": None,
             "failure_message": None,
             "failure_line": None,
+            "ast_json": canonical_json(document),
         }
-        material = self.ast.hash_material()
-        material["program"] = [program_row]
+        material = {
+            "program": {
+                key: value
+                for key, value in program_row.items()
+                if key not in ("ast_json", "ast_extraction_result_sha256")
+            },
+            "document": document,
+        }
         program_row["ast_extraction_result_sha256"] = sha256_canonical(material)
-        self.ast.program_rows.append(program_row)
+        self.ast.program_row = program_row
 
 
 def _display_method(signature: Signature) -> str:

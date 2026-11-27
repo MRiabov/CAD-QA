@@ -2,12 +2,15 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Status:** partially verified, 2026-11-27. The happy path, CadQuery selector
-forms, alias, signature conformance, and the failure-mode cases run in
-`generator/python/tests/test_s02a_extract_cadquery_ast.py`.
-`test_02a_expression_tree_is_not_evaluated` is blocked on `MC-77`, and
-`test_02a_failure_precedence` on `MC-80`; both stay in this contract until the
-representation and the precedence rule are settled.
+**Status:** storage implemented, 2026-11-27; expression projection pending. The
+AST document contract (`EX-27`) replaces the eight-table layout, and the happy
+path, CadQuery selector forms, alias, signature conformance, and the failure-mode
+cases run in `generator/python/tests/test_s02a_extract_cadquery_ast.py` against
+the one `ast_program` row and its `ast_json` document.
+`test_02a_expression_tree_is_not_evaluated` waits on the `02a` expression
+projection, not on the storage representation; `test_02a_failure_precedence`
+remains blocked on `MC-80`. `import_alias` is the only import field (`MC-78`
+closed).
 
 **Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
 with the accept and reject boundary in
@@ -18,9 +21,9 @@ classification in
 ## Happy-path integration test (test-first, adversarial)
 
 `test_02a_extract_happy_path_adversarial` — extracts the golden program in
-[`golden/box-with-hole.json`](golden/box-with-hole.json) and asserts the persisted
-`CadQueryAstExtractionResult` read back through the reader `02c` build CAD graph
-uses.
+[`golden/box-with-hole.json`](golden/box-with-hole.json), reads the one
+`ast_program` row, decodes `ast_json` into its six document members, and asserts
+the result that the `02c` build CAD graph reader uses.
 
 **Given** the golden program's normalized text, which is one CadQuery call per
 assignment.
@@ -32,7 +35,9 @@ assignment.
 - `program_id`, `program_sha256`, and `normalization_version` equal the
   normalized program row;
 - `import_alias` is `cq`, the alias of the required `import cadquery as cq`;
-- six operations, with `order` 0 to 5, `operation_id` `op:000000` to `op:000005`,
+- `ast_json` is the Parquet JSON logical type, its bytes are canonical, and the
+  row carries the document hash, not a hash of a table set;
+- six operations in the document, with `order` 0 to 5, `operation_id` `op:000000` to `op:000005`,
   `source_line` 3 to 8, and `result_var` `wp`, `box`, `top`, `plane`, `hole`,
   `result`;
 - `receiver_var` is null for the `cq.Workplane` constructor and names the earlier
@@ -48,15 +53,23 @@ assignment.
   receiver `box`;
 - the CadQuery workplane record for `cq.Workplane("XY")` names the `XY` plane and
   records an explicit frame status;
-- no column carries a volume, area, length, state ID, or entity ID: extraction
+- no AST field carries a volume, area, length, state ID, or entity ID: extraction
   states what the program says, not what the kernel returns.
 
+`test_02a_ast_document` — a shard part contains one `ast_program.parquet` and no
+AST child table. A success row has one canonical `ast_json` document, the
+`cadqa-ast-v2` version, and a hash that covers the envelope and the document. A
+rejection row has `ast_status = failure`, no `ast_json`, and the failure columns.
+The test writes and reads the JSON logical type through the Python schema, and a
+rerun produces byte-identical document bytes.
+
 `test_02a_expression_tree_is_not_evaluated` — a program whose workplane is built
-from a plane and two vectors yields one operation. Its first argument is a call
-expression, the plane call has `origin` and `normal` keyword expressions, and
-each of those is a vector call carrying three literals. The operation count stays
-one: nested constructors are expressions, not operations. The test asserts the
-tree shape, never a resolved coordinate.
+from a plane and two vectors yields one operation. Its first argument in
+`ast_json` is a call expression, the plane call has `origin` and `normal`
+keyword expressions, and each of those is a vector call carrying three literals.
+The operation count stays one: nested constructors are expressions, not
+operations. The test asserts the tree shape, never a resolved coordinate. It
+waits on the `02a` expression projection; the document storage is settled.
 
 `test_02a_selector_forms` — three programs write the same CadQuery selector as
 a string, as an implicit no-argument call, and as a `cq.NearestToPointSelector`
@@ -78,8 +91,8 @@ rule before the 02a depth pass.
   is rejected as `chained_call`. This is the regression guard for the fixture:
   the golden program is flat because the accepted subset is flat.
 - `test_02a_rejection_is_whole_program` — a program with a loop is rejected as
-  `module_shape` and writes no operations, aliases, workplanes, profiles, paths,
-  or selectors.
+  `module_shape` and writes one `ast_program` row with `ast_status = failure` and
+  no `ast_json`; the shared failure partition carries one row.
 - `test_02a_no_execution` — a program that calls `open` is rejected as
   `unsupported_call` and the test's canary file is untouched; a program whose
   body would raise at run time still extracts, because nothing is imported or
@@ -90,10 +103,11 @@ rule before the 02a depth pass.
   the order of discovery.
 - `test_02a_failure_record` — the rejection carries `pipeline_stage`
   `02a_extract_cadquery_ast`, the reason code from the closed set, the reason's
-  `disposition`, `program_line` and `program_span`, and the same `failure_id` on
-  a re-run.
+  `disposition`, `program_line` and `program_span` in the shared failure record,
+  the failure columns on the AST row, and the same `failure_id` on a re-run.
 - `test_02a_unknown_method_is_not_a_partial_extraction` — one allowlisted call
-  before one unknown call yields no operations, not the first one.
+  before one unknown call yields no document, not a document with the first
+  operation.
 - `test_02a_signature_conformance` — the closed
   [method-signature table](../extraction/ast/algorithm/method-signatures.md)
   rejects a missing required argument, an unknown keyword argument, and a

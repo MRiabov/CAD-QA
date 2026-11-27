@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ast
 import importlib.metadata
+import json
 import os
 import platform
 import shutil
@@ -40,6 +41,9 @@ from cadqa_dataset_generator.parquet_writer import (
     replace_directory,
     table_from_rows,
     write_parquet_atomic,
+)
+from cadqa_dataset_generator.s02a_extract_cadquery_ast.extract import (
+    AST_SCHEMA_VERSION,
 )
 from cadqa_dataset_generator.schemas import (
     FAILURE_RECORD,
@@ -453,6 +457,18 @@ def _runtime_program_row(
     }
 
 
+def _decode_point(value: dict[str, str] | None) -> dict[str, float] | None:
+    """Decode a point whose coordinates are canonical decimal strings.
+
+    `ast_json` is canonical JSON, which stores every double as its canonical
+    decimal string (`canonicalization.md`). The runtime tables keep doubles.
+    """
+
+    if value is None:
+        return None
+    return {axis: float(coordinate) for axis, coordinate in value.items()}
+
+
 def execute(
     program: dict[str, Any],
     ast_directory: Path,
@@ -470,21 +486,33 @@ def execute(
             "internal", "02a rejected the program but wrote no failure"
         )
     ast_hash = ast_row["ast_extraction_result_sha256"]
-    operations = [
-        row
-        for row in pq.read_table(ast_directory / "ast_operations.parquet").to_pylist()
-        if row["program_id"] == program_id
-    ]
-    workplanes = [
-        row
-        for row in pq.read_table(ast_directory / "ast_workplanes.parquet").to_pylist()
-        if row["program_id"] == program_id
-    ]
-    selectors = [
-        row
-        for row in pq.read_table(ast_directory / "ast_selectors.parquet").to_pylist()
-        if row["program_id"] == program_id
-    ]
+    if ast_row["ast_schema_version"] != AST_SCHEMA_VERSION:
+        raise RuntimeFailure(
+            "internal",
+            f"unknown AST schema version {ast_row['ast_schema_version']!r}",
+        )
+    if not ast_row["ast_json"] or not ast_hash:
+        raise RuntimeFailure("internal", "02a success row has no AST document")
+    try:
+        document = json.loads(ast_row["ast_json"])
+    except json.JSONDecodeError as exc:
+        raise RuntimeFailure("internal", f"AST document is not JSON: {exc}") from exc
+    envelope = {
+        key: value
+        for key, value in ast_row.items()
+        if key not in ("ast_json", "ast_extraction_result_sha256")
+    }
+    if sha256_canonical({"program": envelope, "document": document}) != ast_hash:
+        raise RuntimeFailure("internal", "AST document hash does not match its row")
+    operations = document["operations"]
+    workplanes = document["workplanes"]
+    selectors = document["selectors"]
+    for cadquery_workplane in workplanes:
+        cadquery_workplane["origin"] = _decode_point(cadquery_workplane["origin"])
+        cadquery_workplane["x_direction"] = _decode_point(
+            cadquery_workplane["x_direction"]
+        )
+        cadquery_workplane["normal"] = _decode_point(cadquery_workplane["normal"])
     if selectors:
         raise RuntimeFailure(
             "internal", "selector capture is not implemented in the walking skeleton"

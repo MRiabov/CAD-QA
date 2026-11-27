@@ -33,7 +33,11 @@ field change ambiguous.
 
 `test_models_parquet_is_typed` — every `// Parquet` typed model has a struct or list
 field for a nested record, never a JSON string. A `STRING` field whose name ends
-in `_json` fails unless it is the documented `structured` answer payload.
+in `_json` fails unless it is the documented `structured` answer payload. The
+`ast_json` column in
+[`../extraction/ast-schema.md`](../extraction/ast-schema.md) is a Parquet JSON
+logical type under `EX-27`, not a stringified struct, and is the documented
+exception on the extraction path.
 
 **TDD pin:** pins the typed model index, the field resolution, the boundary audit, the
 one-home rule, and the typed-Parquet rule before the parser exists.

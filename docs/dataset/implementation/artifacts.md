@@ -61,6 +61,11 @@ graph.
 - Known schemas use typed nested structs and lists, not one JSON string per row.
 - JSON is for small control documents and opaque versioned payloads that cannot
   be typed.
+- The AST extraction result is the named exception (`EX-27`): one `ast_json`
+  column with the Parquet JSON logical annotation on the one `ast_program` row,
+  because the recursive expression tree has no finite typed Parquet form and the
+  document is written once and read whole. This is not a general rule for other
+  artifacts.
 - JSONL is an optional inspection export, never a pipeline stage or release
   contract.
 - Large tables are partitioned into deterministic shards; the release is one file.
