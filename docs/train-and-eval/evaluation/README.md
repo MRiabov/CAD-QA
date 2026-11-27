@@ -1,7 +1,10 @@
 # Evaluation
 
-**Status:** active, 2026-10-09. Part of the docs restructure
-(`plans/oct-7/restructure-docs.md`).
+**Status:** `stale` for code, 2026-10-09. The evaluation code this directory
+describes was removed from the working tree with `train_and_eval/` on
+2026-11-21. The tree remains the owner of the evaluation contract: the harness
+mechanics, grader, prompt-only view, answer parsing, and scoring. It is design
+input for the owner's later rewrite, not a scrapped design.
 
 This directory documents how CAD-QA is evaluated: the harnesses that run an LLM model
 over dataset rows, and the baselines those results are compared against. It is the

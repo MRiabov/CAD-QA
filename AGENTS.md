@@ -67,6 +67,12 @@ The pre-rebuild generator (`dataset/`) and its training and evaluation stack
 checkout that predates the deletion keeps only ignored `__pycache__` directories
 on disk. Do not edit, import, or recreate those trees.
 
+The deletion is a working state, not a decision to scrap the training and
+evaluation stack. That stack remains part of the project: whether it is
+rewritten, replaced, or retired, and when, is the owner's decision as a
+developer, made later. Agents do not decide it. Do not record the deletion as a
+scope decision, and do not move evaluation ownership into the dataset tree.
+
 The replacement is:
 
 - `generator/` — Go module `github.com/MRiabov/CAD-QA/generator`: CLI,
@@ -74,10 +80,12 @@ The replacement is:
 - `generator/python/cadqa_dataset_generator/` — Python worker package: the JSON worker protocol
   and one module per Python pipeline stage.
 
-`docs/train-and-eval/` describes the deleted training stack. Treat it as design
-input for the rewrite, not as documentation of existing code. The
-`.agents/skills/run-experiments` skill predates the rebuild and references
-`scripts/` and `configs/` that do not exist; do not treat its paths as current.
+`docs/train-and-eval/` describes the training and evaluation stack the deletion
+removed from the working tree. Treat it as design input for the owner's later
+rewrite or replacement, not as documentation of existing code and not as a
+scrapped design. The `.agents/skills/run-experiments` skill predates the rebuild
+and references `scripts/` and `configs/` that do not exist; do not treat its
+paths as current.
 
 ## Build and check
 

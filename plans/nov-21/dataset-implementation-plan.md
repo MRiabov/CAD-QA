@@ -1,8 +1,9 @@
 # Dataset implementation plan — 2026-11-21
 
 **Status:** working plan, updated 2026-11-27 against commit `aab1512`.
-`P0-W1` and `P0-W2` are closed, and `P0-W3` is in progress: its row-level
-resume landed in `aab1512`.
+`P0-W2` is closed, and `P0-W3` is in progress: its row-level resume landed in
+`aab1512`. The contract close-out that preceded `P0-W2` is documentation work
+recorded in the owner docs, not a work item in this plan.
 
 This document owns the order in which the replacement dataset generator is
 built, keyed by the requirement scope each work item implements. It does not own
@@ -18,6 +19,12 @@ It exists because three fragments implied three different orders:
 `plans/nov-19/03b-task-construction-design.md` §Milestones is depth-first inside
 `03b` only, and `plans/nov-21/dataset-architecture-audit.md` §Recommended
 pre-implementation order is about documents, not code.
+
+This is an implementation plan. Documentation and contract edits are not work
+items here: a contract or decision must already exist in its owner document
+before a work item starts, and a missing contract blocks the item rather than
+becoming a documentation task in this plan. The contract close-out recorded
+below is a prerequisite, not a work item; `P0-W1` is only its historical name.
 
 ## Scoping rule
 
@@ -35,7 +42,7 @@ by them and by nothing else.
   preservation, the P1 balance bounds, and publication.
 - `P2` may never execute.
 
-Work items are numbered `P0-W1`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W3`.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W3`. `P0-W1` is the historical name of the closed contract close-out and is not a work item.
 `W` is a work item and the number is dependency order within the scope. The
 suffix is deliberately not `T` or `M`: `task` already means a CAD-QA dataset
 task (`task_id`, `TaskDefinition`), and `M` is the `03b-M1`–`03b-M5` milestone
@@ -83,7 +90,6 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 
 | Work item | Requirements | Goal | Pass condition | State |
 |---|---|---|---|---|
-| `P0-W1` | — | Contract close-out: the decisions that must exist before code | The owner docs named in [P0-W1](#p0-w1--contract-close-out) carry the new rules; no code | Closed |
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3b` |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | In progress |
 | `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
@@ -97,8 +103,10 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Open |
 | `P0-W7` | R-14, R-17–R-19 | First real `P0` release | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
 
-State is as of 2026-11-27. `P0-W1` and `P0-W2` are closed; the two
-extraction-graph oracles W2 named are still `proposed` and move to `P0-W3b`.
+State is as of 2026-11-27. `P0-W2` is closed; the contract close-out that
+preceded it is documentation work recorded in the owner docs, not a work item in
+this plan. The two extraction-graph oracles W2 named are still `proposed` and
+move to `P0-W3b`.
 `P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
 `P0-W3a` started with the 02a allowlist and call contract and the
 point-probe rule (`EX-26`); the fixture set, the 02b process model, and the
@@ -116,14 +124,17 @@ are local to `03b` and are numbered `03b-M1`–`03b-M5`:
 | `03b-M4` scheduler | `P0-W4b` → `P0-W5` |
 | `03b-M5` first release | `P0-W6b`/`P0-W6c` → `P0-W7` |
 
-## P0-W1 — contract close-out
+## Contract close-out — documentation prerequisite (not a work item)
 
-Nearly no code. Each item is a small edit to one owner document, scheduled here
-because the code that would otherwise encode the wrong answer is `P0-W2` or
-`P0-W3a` work. The shared `FailureRecord` struct follows a contract change in
-the same change, as `MC-65` did with its disposition column.
+This section records the contract close-out that preceded the implementation
+items. It is not scheduled, estimated, or closed as work in this plan: the owner
+documents are the source of truth, and the implementation items below start only
+when their contracts already exist. The shared `FailureRecord` struct followed
+its contract change in the same change, as `MC-65` did with its disposition
+column.
 
-No `P0-W1` item remains open, and no `MC-*` entry is open at this update.
+No contract-close-out item remains open, and no `MC-*` entry is open at this
+update.
 `DA-4`, `DA-15`, `DA-13`, and `DA-5` closed between
 the audit and 2026-11-25 and are listed below; `DA-7` / `MC-63` closed by
 re-scoping R-5 to P1, `MC-66` closed by the must-extract capability set,
@@ -131,7 +142,7 @@ re-scoping R-5 to P1, `MC-66` closed by the must-extract capability set,
 release absence and geometry residual ledgers, and `MC-67` closed by the
 pair-distance contract and its measured capture cost.
 
-Closed since the audit's `P0-W1` table:
+Closed since the audit's contract close-out table:
 
 - `MC-66` — the must-extract capability set and its release check are written:
   `MustExtractCapability` in `extraction/validation.md` is the closed P0 cell
@@ -184,11 +195,11 @@ identity; the construction-cost findings land in `P0-W4b`.
 
 Closed before the audit list was written: `DA-1` by `run-contract.md`, and
 `DA-3`'s data path by the review ledger in `01578d8`; the browser scene and
-approval are `P0-W6c` code, not a `P0-W1` gap.
+approval are `P0-W6c` code, not a contract-close-out gap.
 The graph completeness contract and the extraction-graph oracle format are
 written; their implementation and the verified oracle set are `P0-W3b` work.
 
-Deferred, and deliberately not closed in `P0-W1`:
+Deferred, and deliberately not closed in the contract close-out:
 
 | Item | Lands in | Reason |
 |---|---|---|
@@ -494,6 +505,14 @@ or an `extractor_gap`; and the residual sample meets `min(pool_size, 300)` at
 
 ### P0-W6d — evaluation material and grader
 
+**Owner:** train-and-eval. The evaluation material and grader are not
+dataset-generator code; this item is listed here only because the first `P0`
+release depends on it. Implement it in the train-and-eval tree, and keep its
+contract in
+[`docs/train-and-eval/evaluation/`](../../docs/train-and-eval/evaluation/README.md).
+It is not a dataset work item and does not belong under `generator/` or
+`docs/dataset/implementation/`.
+
 - The evaluation material and grader (`DA-2`), including the prompt-only view,
   answer parsing per format, and the tolerance semantics from `DA-4`.
 
@@ -541,7 +560,7 @@ planning defect, not a scheduling choice.
 | R-1 answers are correct | `P0-W3a`, `P0-W3b`, `P0-W4a`, `P0-W4b`, `P0-W6b`, `P0-W6d` |
 | R-2 exactly one correct answer | `P0-W4a`, `P0-W4b`, `P0-W6d` |
 | R-3 multiple choice is fair | `P0-W4b`, `P0-W6b`, `P0-W6d` |
-| R-4 at least 95% require the built shape | `P0-W1`, `P0-W3a`, `P0-W3b`, `P0-W4a`, `P0-W4b`, `P0-W6b` |
+| R-4 at least 95% require the built shape | `P0-W3a`, `P0-W3b`, `P0-W4a`, `P0-W4b`, `P0-W6b` |
 | R-6 no answer leakage | `P0-W4a`, `P0-W4b`, `P0-W6a`, `P0-W6b` |
 | R-7 answer-format coverage and balance | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6a`, `P0-W6b` |
 | R-8 coverage of categories, clue types, forms, meanings | `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b` |
@@ -662,10 +681,11 @@ schema to maintain.
   P1 balance bounds wait for the P0 release; only the family-to-split registry
   writer is early, because the first release would otherwise become the
   migration.
-- **Do not read `missing-contracts.md` as the status of `P0-W1`.** It is
-  explicitly ephemeral and tracks the entries someone remembered to file.
-  `P0-W1` is closed and no `MC-*` entry is open at this update. The owner doc
-  named in the `P0-W1` table is still the only evidence that a contract exists.
+- **Do not read `missing-contracts.md` as the status of the contract
+  close-out.** It is explicitly ephemeral and tracks the entries someone
+  remembered to file. The contract close-out is closed and no `MC-*` entry is
+  open at this update. The owner document is still the only evidence that a
+  contract exists.
 
 ## Quality gates
 
@@ -683,4 +703,4 @@ the run manifest or the work-item note.
 | Rejection contact sheet coverage | `P0-W3c` | A rejected program has no oracle render or no disposition |
 | Time from a program change to a new reviewable row | `P0-W6` | It requires a full corpus rerun (`R-21`) |
 | Import cost as a share of the execution budget | `P0-W3a` | It stays at 7–9% per program after `EX-22` |
-| P0 requirement coverage | `P0-W1` | A P0 requirement has no work item in the coverage table |
+| P0 requirement coverage | Contract close-out, then the work list | A P0 requirement has no work item in the coverage table |

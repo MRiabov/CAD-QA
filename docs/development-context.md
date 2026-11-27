@@ -4,11 +4,17 @@
 proven, what is assumed, and what is missing. Everything is either evidence or explicitly
 marked (`[unknown]`, `[unverified — needs <env>]`, `[assumed]`).
 
-**Superseded for code layout.** The pre-rebuild generator (`dataset/`) and the training
+**Stale for code layout.** The pre-rebuild generator (`dataset/`) and the training
 and evaluation stack (`train_and_eval/`) were deleted on 2026-11-21 and are preserved by
 the tag `before-deleting-the-old-generator-and-harness`. The component list below
 describes them as they were on 2026-10-07. The replacement is specified in
 [`dataset/implementation/`](dataset/implementation/).
+
+The deletion is not a decision to scrap the training and evaluation stack. Whether it
+is rewritten, replaced, or retired, and when, is the owner's later decision as a
+developer. The evaluation contract remains owned by
+[`train-and-eval/evaluation/`](train-and-eval/evaluation/README.md), not by the dataset
+tree.
 
 ## Repo identity
 
@@ -158,9 +164,13 @@ Liquid tool-use docs).
    fairly judge an answer. Needs a clarification pass (rewrite to unambiguous wording, then
    re-render and re-check) before the benchmark is immutable. Tracked in
    `_audit/owner-audit-todo.md` (E5).
-9. **The fine-tuning stack is being replaced.** Most of `train_and_eval/` — teacher, rejection
-   sampling, agent training trace normalization, SFT, GRPO, evaluation, serving — is expected to
-   be deleted in Phase 3, keeping only the rows loader and the typed tool/answer contract
+9. **The fine-tuning stack replacement is proposed, not settled.** `FT-D12` records the
+   owner-stated direction that most of `train_and_eval/` — teacher, rejection sampling,
+   agent training trace normalization, SFT, GRPO, evaluation, serving — would be replaced in
+   Phase 3, keeping only the rows loader and the typed tool/answer contract. The decision is
+   `proposed`, its boundary is not confirmed, and the evaluation contract is a keep
+   candidate. Do not read it as a decision to scrap the stack; any deletion or replacement
+   is the owner's later call as a developer
    ([FT-D12](train-and-eval/fine-tuning/decisions.md#ft-d12--the-phase-3-rewrite-retains-only-the-loader-and-the-typed-tool-contract)).
    The component list above is the 2026-08 state, not the target.
 

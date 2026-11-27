@@ -22,7 +22,8 @@ BenchCAD (H3, P1); and, as a P2 stretch, a tuned model that beats its teacher on
 **Phases and priorities are different axes.** `Phase 0`–`Phase 6` are the
 schedule. `P0`–`P2` are requirement scopes; in the dataset they are also the
 implementation order (`DS-ADR-01`), and the generator's work items are numbered by
-them (`P0-W1` and so on). They are different number spaces.
+them (`P0-W2` and so on; `P0-W1` is the historical contract-close-out name, not
+a work item). They are different number spaces.
 
 ## Phase 0 — Trust audit (no GPU) [P0]
 
@@ -45,6 +46,13 @@ and the Harbor runner/grader — lives in `train_and_eval/`. The two packages ar
 by the rows IO contract. Folder fan-out CI is implemented in
 `tools/ci_cd/check_fanout.py` and wired into pre-commit and the
 `quality-and-plan` CI job.
+
+The `train_and_eval/` tree is currently deleted from the working tree. That is a
+working state, not a scope decision: the training and evaluation stack remains
+part of the project, and whether it is rewritten, replaced, or retired is the
+owner's later call. The evaluation contract stays with
+[`train-and-eval/evaluation/`](train-and-eval/evaluation/README.md), not with the
+dataset generator.
 
 ## Phase 0b — Prior-art code mining [P1]
 

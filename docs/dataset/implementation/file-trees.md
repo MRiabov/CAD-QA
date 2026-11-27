@@ -32,9 +32,10 @@ Those are separate trees with separate owners.
 4. **A Python module for a pipeline stage keeps its pipeline stage number with
    an `s` prefix**, because a Python module name must be an identifier:
    `s01d_normalize_programs`.
-5. The pre-rebuild generator and harness are deleted; see
-   [Deleted generator](#deleted-generator). New code does not resurrect their
-   modules.
+5. The pre-rebuild generator and harness were removed from the working tree;
+   see [Pre-rebuild trees removed from the working tree](#pre-rebuild-trees-removed-from-the-working-tree).
+   New dataset-generator code does not resurrect their modules. That removal is
+   not a decision to scrap the training and evaluation stack.
 6. Artifacts are written under a run directory given on the command line.
    `data/` and `runs/` are gitignored; no artifact is committed.
 7. **Cross-pipeline-stage typed models live in `internal/iocontracts/`**, a
@@ -524,13 +525,13 @@ This section is the file and package bootstrap order within those work items.
    geometry residual ledger it writes, as the owner verification points need
    them. `05` writes the derived absence ledger.
 
-## Deleted generator
+## Pre-rebuild trees removed from the working tree
 
 `dataset/` was the pre-rebuild generator, and `train_and_eval/` was its training
-and evaluation stack. Both were deleted on 2026-11-21. The tag
-`before-deleting-the-old-generator-and-harness` preserves them in history.
+and evaluation stack. Both were removed from the working tree on 2026-11-21. The
+tag `before-deleting-the-old-generator-and-harness` preserves them in history.
 
-They were deleted rather than migrated for two reasons:
+They were removed rather than migrated at that time for two reasons:
 
 - their release validator rejected rows their own materializer produced, so the
   tests encoded a contract that no longer held;
@@ -539,6 +540,13 @@ They were deleted rather than migrated for two reasons:
   removed the two-file row views that the evaluation stack was built on, and the
   prompt no longer has a tool-call round trip.
 
+The removal is not a decision to scrap the training and evaluation stack. It
+records the working state on that date; whether the stack is rewritten,
+replaced, or retired, and when, is the owner's later decision as a developer.
+The evaluation contract stays with
+[`../../train-and-eval/evaluation/`](../../train-and-eval/evaluation/README.md),
+not with this tree.
+
 The tests and tools that only served them were deleted with them:
 `tests/test_graph_first_pipeline.py`, `tests/test_operation_extraction.py`,
 `tests/test_void_region_policy.py`,
@@ -546,8 +554,10 @@ The tests and tools that only served them were deleted with them:
 `tools/verify_cadevolve_parquet_parity.py`, `tools/dataset_explorer.py`, and
 `tools/bench_graph_columnar.py`.
 
-`docs/train-and-eval/` is kept for the training stack rewrite. It describes the
-deleted stack and does not describe code that exists.
+`docs/train-and-eval/` is kept as design input for the owner's later rewrite or
+replacement of the training and evaluation stack. It describes the stack as it
+was before the removal and does not describe code that exists; it is not a
+record of a scrapped design.
 
 New generator code never imports the deleted modules, because they no longer
 exist; a change that needs a helper from them reimplements it against the
