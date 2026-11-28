@@ -18,10 +18,11 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Eleven entries are open: `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation
-audit. The 2026-11-28 P0-W4 audit files ten more: `MC-95`–`MC-104`;
-`MC-105`–`MC-110` are its directly resolved minor items. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
-clear-case-margin pass and `MC-83` (what the answer-freedom check covers) closed
+Twenty-one entries are open: eleven (`MC-84`–`MC-94`) from the 2026-11-27 P0-W3
+documentation audit and ten more (`MC-95`–`MC-104`) from the 2026-11-28 P0-W4
+audit; `MC-105`–`MC-110` are its directly resolved minor items. `MC-82` (the
+clear-case margin's owning stage) closed in the 2026-11-27 clear-case-margin
+pass and `MC-83` (what the answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
 `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass,
 `MC-80` closed in the 2026-11-27 failure-order pass, and `MC-81` closed in the
@@ -180,6 +181,18 @@ measurement, and the distribution that produced each number, plus a per-program
 timing table or report artifact with a stable schema. The same number must be
 read by graph construction, pair capture, probes, and planning.
 
+**Recommendation:** Add one typed `ImplementationScope` record — the run
+manifest struct, or a `scope-constants.yaml` the manifest points at — carrying
+`max_state_entities`, `max_anchor_class_size`, the probe grid, offset, and
+attempt constants, and the import-time and preloaded-RSS measurements with the
+distribution that produced each number; graph construction, pair capture, probe
+sampling, and planning read that record and never recompute. Add the per-program
+timing table `02b` writes (wall clock, CPU, peak RSS, import time separate) and
+its row schema to the run contract, replacing `run_report.py`'s planned stub.
+`P0-W3a` carries it, and `test_02c_state_size_rejection` then reads the recorded
+limit as its contract already says. The `P0-W4b` construction constants join the
+same record (`MC-100`).
+
 #### MC-85 — P0 measurements have no producer: region geometry and CadQuery profile area
 
 [`graph-content.md` §4](../requirements/graph-content.md#4-measurements) makes
@@ -218,6 +231,16 @@ from the consecutive states. A CadQuery profile kind whose area cannot be
 derived exactly needs an explicit `by_design` rejection or a P1 mark; silence is
 not either.
 
+**Recommendation:** Have `02b` capture region geometry — the added or removed
+material's `volume`, `area`, `bounding_box`, and `centroid` — and have `02c`
+copy those values into the `region` measurements rather than deriving them in
+Go. For a CadQuery profile, `02b` captures its area and `02c` copies it into the
+`cadquery_profile` measurement. Write the exact AST formula for each CadQuery profile
+form whose area is a function of the recorded arguments; for a CadQuery profile
+with no exact formula — `offset2D` today — add a `by_design` rejection reason
+that names it. `P0-W3a` carries it and `P0-W3b` verifies the cells through the
+completeness report.
+
 #### MC-86 — `02c` has no closed failure reason set
 
 [`failure-record.md`](failure-record.md#writers) makes every rejecting
@@ -242,6 +265,15 @@ limit as `by_design`, hash/schema/reference/determinism/duplicate failures as
 `extractor_gap`, and `internal`. The names are then fixed for the Go
 implementation and every test. This is a technical contract; no product choice
 is needed beyond confirming that the state-size bound stays `by_design`.
+
+**Recommendation:** Add the closed reason table to
+[`validation.md`](pipeline/extraction/validation.md): one `reason_code` per
+rejection condition, each with its disposition, `max_state_entities` as
+`by_design`, the hash, schema, reference, determinism, and duplicate failures as
+`extractor_gap`, and `internal` for a panic. `02c` then writes `FailureRecord`
+rows and the W3 tests assert the codes and dispositions. The contract is
+technical; the one owner confirmation is that the state-size bound stays
+`by_design`. `P0-W3a` carries it.
 
 #### MC-87 — P0 `angle` cannot represent a face–axis angle and cannot emit an edge–edge pair
 
@@ -281,6 +313,19 @@ the axis, an edge reference class, and an edge direction, and the measurement
 identity must distinguish the axis. `P0-W3b` cannot claim the P0 `angle`
 capability until this is settled.
 
+**Recommendation:** Keep a stored `angle` measurement only for the forms the
+catalog can carry — face–face, and edge–edge once an edge stores a direction and
+the reference class includes an edge — and make the face–axis angle a clue-time
+derivation from `FaceAttributes.outward_normal` and the program axis, declared
+as such in
+[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning) and
+in the answer resolver's parameter. The path tangent stays the null-object
+case.
+This avoids inventing an axis endpoint kind and an identity suffix, and lets
+`P0-W3b` claim the angle capability for the forms the graph carries while the
+face–axis form is recorded as a derivation. Owner decision; the doc change lands
+with `P0-W3b`.
+
 #### MC-88 — the CadQuery selector result is P0 and P1 at once, and an implicit selector has no storable expression
 
 [`graph-content.md` §2](../requirements/graph-content.md#2-graph-entities)
@@ -312,6 +357,16 @@ the implicit and `NearestToPointSelector` forms. If that result is P1, the
 P0 `Count` row must name only the P0 subjects. The `02c` completeness row and
 the must-extract set then agree.
 
+**Recommendation:** Make the CadQuery selector result P1 for the first release:
+keep `graph-content.md` §2 and `capability-coverage.md` as they are, drop the
+CadQuery selector result from the P0 `Count` row, and leave `selected_count` out
+of the P0 completeness and must-extract tables, so the three docs agree. In the
+same schema revision make
+`CadQuerySelectorResultAttributes.selector_expression` nullable, so an implicit
+`faces()` or a `NearestToPointSelector` stores null instead of a sentinel the
+attribute rules forbid. Owner decision; the schema change lands with the next
+`02b`/`02c` revision in `P0-W3a`.
+
 #### MC-89 — `feature_kind` and `solid_kind` presence on non-state-producing operations is contradictory
 
 [`operations.md`](pipeline/extraction/ast/features/operations.md#ast-operations)
@@ -337,6 +392,13 @@ naming. This is technical, but it changes the `02a` document and the
 conformance test, so it should be settled before the expression projection
 lands.
 
+**Recommendation:** Generalize the `transformed` rule: every operation with
+`is_state_producing = no` carries neither `feature_kind` nor `solid_kind`, so
+[`solids.md`](pipeline/extraction/ast/features/solids.md#mapping) drops
+`newObject` and `add` from its solid mapping, and the operation table and the
+`02a` conformance test assert the absence. `P0-W3a` carries it, before the
+expression projection makes the fields load-bearing.
+
 #### MC-93 — `Outward normal` and `Centroid coordinate` are listed as measurements but stored as an attribute and a derivation
 
 [`graph-content.md` §4](../requirements/graph-content.md#4-measurements) lists
@@ -357,6 +419,14 @@ reads the outward normal reads an attribute; a comparison of a centroid
 coordinate reads a component, which is the same treatment the requirement
 already gives the bounding-box center. The table should mark these as derived or
 attribute reads, not stored measurements, so `03b` and `05` read one vocabulary.
+
+**Recommendation:** Mark `Outward normal` and `Centroid coordinate` in
+[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) as an
+attribute read and a derivation rather than stored measurements —
+`FaceAttributes.outward_normal` and a component of the stored `centroid` point —
+the way the bounding-box center is already treated, and keep them out of the
+measurement coverage expectations. `03b` and `05` then read one vocabulary.
+Technical; the doc change lands before `P0-W3b` claims the cells.
 
 #### MC-92 — the verified extraction-graph oracle set cannot prove a must-extract cell and no release gate reads it
 
@@ -388,6 +458,14 @@ for pair, probe, effect, and selector records, and a named gate that proves
 every cell has a `verified` record — either a committed oracle index read by
 `05`, or a manual review step recorded in the manifest or review ledger. This is
 the owner's release-gate decision.
+
+**Recommendation:** Make the must-extract cell the coverage unit — a `cells` list
+on the oracle, using `relation:<kind>@<subject>-><object>` and
+`measurement:<kind>@<subject>` — extend the schema to pair, probe, effect, and
+CadQuery selector records, and gate the release on a committed oracle index
+(cell → oracle id → verification state) that `05` reads and fails on, rather
+than a manual review step: an index is checkable and a review ledger is not.
+Owner decision; `P0-W3b` carries it.
 
 #### MC-90 — the absence ledger cannot account for unfetchable programs or completeness-derived capability rows
 
@@ -424,6 +502,16 @@ needs the identity for a program without a normalized hash and an explicit
 mapping from a `GraphCompletenessReport` disposition and cell to the ledger's
 `pipeline_stage`, `reason_code`, and `disposition`.
 
+**Recommendation:** Rule that `01c`'s missing IDs are integrity errors outside
+the ledger — a backfill from reserve is not a rejection — so every program row
+comes from a pipeline stage that rejected a program, keyed by the hash that
+pipeline stage records (`raw_program_sha256` for `01d`, with `program_id` null).
+For
+completeness-derived rows, add the explicit mapping from
+`(GraphCompletenessReport disposition, cell)` to the ledger's `pipeline_stage`,
+`reason_code`, and `disposition`, with a non-null disposition so the review gate
+can read it. Owner decision; `P0-W3c` carries it.
+
 #### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
 
 `P0-W3c` requires "the rejection contact sheet and the absence review"; every
@@ -449,6 +537,14 @@ artifact (with a format, inputs, output path, and test contract) or whether the
 browser's rendered task view is the oracle render (in which case the plan and
 protocol drop the contact-sheet wording and the absence ledger states how a
 program row is opened). As written, `P0-W3c` cannot be reviewed.
+
+**Recommendation:** Make the contact sheet a generated devtool artifact:
+`rejection_sheet.py` writes one page per absent program — its oracle render when
+the program was fetched, its missing-ID and cache-revision record when it was not
+— plus the failure reason and disposition, under
+`runs/manual_verification/rejection-sheet/`, with a stated input set and a test
+that every ledger row appears once. The browser keeps the read-only view. Owner
+decision; `P0-W3c` carries it.
 
 #### MC-91 — the residual sample tool and ledger have no operational contract
 
@@ -480,6 +576,15 @@ inputs, seed derivation, output path, differential definition and version, and
 the release-identity helper it shares with `05`, plus a test doc for the
 sampling and differential. The seed and the release-id derivation are the
 owner's decision; the rest is technical.
+
+**Recommendation:** Write `devtools/residual-sample.md` with the CLI, the inputs
+(run directory, `01c` pool, graph parts, release table), the deterministic
+`sample_seed` derivation recorded in the ledger, the output path, the
+differential definition and the rule that names `differential_version`, and the
+`release_id` helper it shares with `05`; add its test doc for the draw, the seed
+cycle, the differential, and the id agreement. The seed derivation and the
+helper's placement are the owner's decision; the rest is technical. `P0-W3c`
+carries it.
 
 #### MC-96 — The P0-W4b fact vocabulary is named but not written
 
@@ -523,7 +628,7 @@ ordered by a stable hash of `(task_id, candidate)`. There is no rule for which
 seven distinct candidates are kept when the penultimate set has more than seven.
 `04` renders `dataset.choice.description` from a `description: text` placeholder,
 but no contract maps a typed fact to that text
-([`prompt-templates.md`](prompt-templates.md#6-template-selection)).
+([`prompt-templates.md`](prompt-templates.md#6-templates-and-selection)).
 
 **Recommendation:** Add a typed choice-candidate union or an entity or entity-descriptor
 `AnswerValue` variant; make `distinguishing_facts` a typed fact union; define the
