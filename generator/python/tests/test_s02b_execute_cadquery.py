@@ -7,12 +7,23 @@ pure functions over the runtime rows.
 
 from __future__ import annotations
 
+import hashlib
 import random
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from cadqa_dataset_generator import s02b_execute_cadquery as stage
 from cadqa_dataset_generator import s02b_point_probes as probes
+from cadqa_dataset_generator.contracts import (
+    S02aExtractCadqueryAstRequest,
+    S02bExecuteCadqueryRequest,
+)
+from cadqa_dataset_generator.s02a_extract_cadquery_ast import run as run_02a
+from cadqa_dataset_generator.schemas import NORMALIZED_PROGRAM
 
 
 @dataclass
@@ -27,6 +38,7 @@ class FakeEdge:
     start: FakePoint
     end: FakePoint
     length: float
+    center: FakePoint | None = None
 
     def startPoint(self) -> FakePoint:
         return self.start
@@ -36,6 +48,15 @@ class FakeEdge:
 
     def Length(self) -> float:
         return self.length
+
+    def Center(self) -> FakePoint:
+        if self.center is not None:
+            return self.center
+        return FakePoint(
+            (self.start.x + self.end.x) / 2,
+            (self.start.y + self.end.y) / 2,
+            (self.start.z + self.end.z) / 2,
+        )
 
 
 @dataclass
@@ -71,9 +92,24 @@ def test_edge_fingerprint_is_orientation_independent() -> None:
     assert forward == reverse
     assert forward["start"] == {"x": 0.0, "y": 0.0, "z": -2.5}
     assert forward["end"] == {"x": 0.0, "y": 0.0, "z": 2.5}
+    assert forward["centroid"] == {"x": 0.0, "y": 0.0, "z": 0.0}
     assert stage.fingerprint_sha256("edge", forward) == stage.fingerprint_sha256(
         "edge", reverse
     )
+
+
+def test_edge_fingerprint_separates_two_arcs_on_one_chord() -> None:
+    start = FakePoint(-100.0, 12.0, -6.0)
+    end = FakePoint(-90.0, 12.0, -6.0)
+    upper = FakeEdge(start, end, 15.707963, FakePoint(-95.0, 12.0, -2.817))
+    lower = FakeEdge(start, end, 15.707963, FakePoint(-95.0, 12.0, -9.183))
+
+    assert stage._edge_fingerprint_fields(upper) != stage._edge_fingerprint_fields(
+        lower
+    )
+    assert stage.fingerprint_sha256(
+        "edge", stage._edge_fingerprint_fields(upper)
+    ) != stage.fingerprint_sha256("edge", stage._edge_fingerprint_fields(lower))
 
 
 @dataclass
@@ -395,3 +431,83 @@ class _CadQueryWorkplane:
 
 def test_cadquery_workplane_is_classified_from_its_runtime_value() -> None:
     assert stage._classify(_CadQueryWorkplane()) == "workplane"
+
+
+def _normalized_row(text: str) -> dict[str, str]:
+    canonical = text if text.endswith("\n") else text + "\n"
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    return {
+        "program_id": f"cadqaprog:{digest}",
+        "program_sha256": digest,
+        "raw_program_sha256": digest,
+        "normalization_version": "01d-v1",
+        "canonical_text": canonical,
+        "cadevolve_program_family_id": "family:0",
+    }
+
+
+def _run_02a(tmp_path: Path, text: str) -> tuple[Path, dict[str, Any]]:
+    normalized = tmp_path / "normalized.parquet"
+    row = _normalized_row(text)
+    pq.write_table(
+        pa.Table.from_pylist([row], schema=NORMALIZED_PROGRAM),
+        normalized,
+    )
+    result = run_02a(
+        S02aExtractCadqueryAstRequest(
+            artifact_identity_sha256="a" * 64,
+            generator_version="test",
+            normalized_part_paths=[str(normalized)],
+            output_directory=str(tmp_path / "02a"),
+            shard_index=0,
+        )
+    )
+    ast_directory = Path(result.ast_part_directory)
+    program_row = pq.read_table(ast_directory / "ast_program.parquet").to_pylist()[0]
+    return ast_directory, {**row, "ast_status": program_row["ast_status"]}
+
+
+def _execute(text: str, tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
+    ast_directory, program = _run_02a(tmp_path, text)
+    assert program["ast_status"] == "success"
+    return stage.execute(
+        program,
+        ast_directory,
+        S02bExecuteCadqueryRequest(
+            artifact_identity_sha256="b" * 64,
+            generator_version="test",
+            normalized_part_path=str(tmp_path / "normalized.parquet"),
+            ast_part_directory=str(ast_directory),
+            output_directory=str(tmp_path / "02b"),
+            max_anchor_class_size=8,
+            probe_grid_mm=0.1,
+            probe_sampling_tolerance_mm=0.1,
+            probe_offset_limit_mm=1.0,
+            probe_attempt_limit=32,
+        ),
+    )
+
+
+def test_selector_after_a_modifier_binds_to_the_modifier_state(tmp_path: Path) -> None:
+    """A later operation must not rebind a state-producing result to its receiver."""
+
+    rows = _execute(
+        "import cadquery as cq\n"
+        "\n"
+        'wp1 = cq.Workplane("XY")\n'
+        "wp2 = wp1.box(200, 33, 36)\n"
+        'wp3 = wp2.faces(">Y")\n'
+        "wp4 = wp3.workplane()\n"
+        "wp5 = wp4.rect(194, 30)\n"
+        "wp6 = wp5.cutBlind(-30)\n"
+        'wp7 = wp6.edges("|Z")\n'
+        "wp8 = wp7.fillet(1)\n"
+        "result = wp8\n",
+        tmp_path,
+    )
+
+    selectors = {row["selector_id"]: row for row in rows["runtime_selectors.parquet"]}
+    assert selectors["sel:op:000006:0"]["state_id"] == "state:op:000005"
+    effects = {row["operation_id"]: row for row in rows["runtime_effects.parquet"]}
+    assert effects["op:000007"]["before_state_id"] == "state:op:000005"
+    assert effects["op:000007"]["after_state_id"] == "state:op:000007"

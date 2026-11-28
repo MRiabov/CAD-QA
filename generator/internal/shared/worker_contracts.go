@@ -47,4 +47,8 @@ type S02bExecuteCadqueryResult struct {
 	RuntimePartDirectory string `json:"runtime_part_directory"`
 	FailurePartPath      string `json:"failure_part_path"`
 	RuntimeStatus        string `json:"runtime_status"`
+	WorkerReadyMS        *int64 `json:"worker_ready_ms,omitempty"`
+	ExecutionWallMS      *int64 `json:"execution_wall_ms,omitempty"`
+	CPUMs                *int64 `json:"cpu_ms,omitempty"`
+	PeakRSSBytes         *int64 `json:"peak_rss_bytes,omitempty"`
 }

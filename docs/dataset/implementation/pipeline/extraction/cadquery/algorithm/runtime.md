@@ -15,7 +15,9 @@ capture rules, and failure boundary.
 - The worker preloads CadQuery and OCP once, with `PYTHONHASHSEED=0` set before
   the preload. A forked child inherits the preloaded modules, and a program still
   cannot observe another program's CadQuery or OCP state.
-- Apply 30 seconds wall clock and 2 GiB address space to the child by default.
+- Apply 30 seconds wall clock and a 2 GiB address-space budget above the child's
+  inherited preload address space by default
+  ([`EX-30`](../../decisions.md#ex-30--a-forked-child-reports-through-a-status-document-and-the-parent-commits)).
   The wall clock starts when the child signals that the program is about to
   execute, not when the process is created; import time is worker startup, not
   execution time.
@@ -362,9 +364,14 @@ result or failure tombstone, using
   (`runtime_schema_version`), and canonicalization versions;
 - Python, CadQuery, and OCP versions;
 - timeout and memory limit;
-- execution environment identifier.
+- execution environment identifier;
+- the `scope_constants` hash and `implementation_scope`.
 
-A change to any input produces a new cache entry.
+A change to any input produces a new cache entry. The orchestrator composes this
+identity and passes it to `02b`, which records it as the program's `cache_key`,
+so the lookup key and the recorded key are one value. It names no upstream
+pipeline stage: a version bump upstream of `02a` must not re-execute CadQuery
+programs whose inputs are unchanged.
 
 ## Cross-check with AST extraction
 

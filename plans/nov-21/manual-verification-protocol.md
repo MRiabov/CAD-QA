@@ -176,6 +176,40 @@ Use a fresh environment with no generator code. Read only the release directory.
 Pass: a consumer can use the release without the generator, and the card's
 conventions match the actual answers.
 
+## Failure budget
+
+A rejection is a miss the owner may accept only while it stays small. The
+budget is a share of the input entering a pipeline stage, per pipeline stage and
+per reason:
+
+| Share of the input to a pipeline stage | Meaning |
+|---|---|
+| more than 5% | a defect to patch; the checkpoint is not ready |
+| 5% or less | a miss the owner may accept, named at the checkpoint |
+
+`share = units rejected with the reason / units entering that pipeline stage`.
+A pipeline stage that rejects more than 5% of its input in total is also a
+defect, even when no single reason is over the line. The budget is measured over the slice or pool the work item
+runs, not over the release.
+
+The budget decides sequencing: an agent that is over budget patches before it
+presents the checkpoint, and it does not report the rejection as an accepted
+miss. It does not soften the reason or move the program to another disposition
+to get under the line. Only the owner can waive the budget, and the waiver is
+recorded with the checkpoint verdict, not assumed.
+
+The budget is a review trigger, not a release check. The release gate remains
+`05`, the task review ledger, and the absence and residual ledgers.
+
+Worked examples from `P0-W3a`:
+
+- 39 of 99 programs (39%) were rejected as `unmapped_entity`; the state-binding
+  defect was patched (`f382252`) before the checkpoint.
+- 24 of 99 (24%) were rejected as `geometry_capture`; the volume-neutral
+  operation rule was patched (`1019e1f`, `EX-31`) instead of accepting the
+  rejections.
+- Every remaining reason is at 2% or less.
+
 ## Requirement coverage
 
 | Requirement | Manual pass | Batch pass |

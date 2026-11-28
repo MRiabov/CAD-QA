@@ -454,8 +454,99 @@ change bumps `runtime_schema_version`.
   becoming separate tables. `MC-77` and `MC-79` close, and `import_alias` is the
   only import field, so `MC-78` closes.
 
+## EX-28 — Construction sketches are operations, not CadQuery profiles
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `02c` creates a `cadquery_profile` entity per AST profile record and
+  requires its area measurement, while the graph contract says a construction
+  CadQuery profile (`forConstruction`) is not a `cadquery_profile` entity and has no area
+  row. The AST profile record carried no construction flag, so the two rules
+  could not both hold. CadQuery implements `forConstruction` by keeping the
+  drawn wire out of the CadQuery workplane's pending wire set.
+- **Decision:** `02a` records no `AstProfile` member for a sketch call whose
+  `forConstruction` argument is the literal `True`; the call stays an operation.
+  `02b` measures a closed CadQuery profile from the returned wire that is still in the
+  pending wire set, and treats a closed CadQuery profile with no pending wire as
+  `geometry_capture`. An open point set (`pushPoints`) draws no face and has no
+  area row.
+- **Why:** The graph contract and the runtime contract agree without a new AST
+  field or schema version: a construction sketch never reaches the CadQuery profile set,
+  and an open point set is the only CadQuery profile kind that is legitimately
+  unmeasured. A non-literal `forConstruction` value stays a CadQuery profile, so `02b`
+  rejects it visibly instead of dropping it silently.
+- **Consequences:** `02a` CadQuery profile count can differ from its sketch-operation
+  count, which is the rule, not a gap. `02c` requires an area row for every
+  closed CadQuery profile and none for an open point set. The kernel calls are recorded as
+  the area evidence (`BRepGProp.SurfaceProperties`) and the region evidence
+  (`runtime_region_measurement`).
+
+## EX-29 — A region with no solid is a capture failure
+
+- **Status:** superseded by `EX-31` (2026-11-28).
+- **Context:** A region is the material one operation changes. The runtime schema
+  requires a non-null volume, bounding box, and centroid, so an empty difference
+  has no representable row. The step doc already made a failed boolean a
+  `geometry_capture` failure.
+- **Decision:** A region boolean difference that completes with no solid is the
+  same `geometry_capture` failure as one that does not complete.
+- **Why:** A zero-volume row with no bounding box would either lie or require a
+  nullable region contract that no consumer asked for. Rejecting the program
+  names the defect where it happens and leaves the failure ledger a complete
+  account.
+- **Consequences:** A program whose add or remove operation changes no material
+  is rejected as a corpus defect. The region contract has no empty row.
+
+## EX-30 — A forked child reports through a status document and the parent commits
+
+- **Status:** accepted (2026-11-28).
+- **Context:** The runtime contract requires one fresh child per program, a ready
+  signal, a 30-second clock from that signal, a 2 GiB address-space budget above
+  the preloaded baseline, and a parent that validates and commits the part. The
+  child must not use stdout as a result channel, so a handled rejection and a
+  crash need different reports.
+- **Decision:** `02b` forks. The child raises `RLIMIT_AS` to its current address
+  space plus the request's budget, writes one byte on a pipe as ready, executes,
+  writes its tables to a temporary part, and writes a small JSON status document
+  that names the temporary part or the failure. The parent enforces the 10-second
+  ready bound and the 30-second wall clock with `wait4`, records CPU and peak
+  resident set from the child's usage, maps a memory signal to `memory`, validates
+  the temporary part, and performs the rename and directory fsync. A timeout, a
+  signal, or a status-less child becomes a tombstone written by the parent.
+- **Why:** A status document separates a failed program from a failed process
+  without parsing stderr. `wait4` returns the child's accounting in the same call
+  that reaps it, so no `/proc` read races the reap.
+- **Consequences:** A child never commits a part; a partially written temporary
+  directory is never visible. The timing values are per program and are written to
+  `timings.parquet`, not the runtime result.
+
+## EX-31 — A volume-neutral operation has no region
+
+- **Status:** accepted (2026-11-28). Supersedes `EX-29`.
+- **Context:** `EX-29` rejected a program whose add or remove operation changed
+  no material, because the region schema has no empty row. On the `P0-W3a`
+  100-program slice, 24 of 99 programs (24%) were rejected for a volume-neutral
+  operation: generated programs repeat cuts and unions whose tool misses the
+  solid or lies inside it. The programs are valid CadQuery; the rejection was
+  the contract's, not the corpus's.
+- **Decision:** A volume-neutral operation writes no `runtime_regions` row and
+  is a `modify` for region purposes: it creates no region entity or
+  material-change relation in `02c`, and keeps its AST feature classification.
+  A boolean difference that is empty while the before and after volumes differ
+  is still a `geometry_capture` failure. A region row is authoritative, so a
+  non-empty difference whose volume rounds to zero keeps its region.
+- **Why:** The graph describes the material an operation changes; zero material
+  has no region to describe, and a zero-volume row would lie about a bounding
+  box and a centroid. The operation stays in the graph as an operation and a
+  feature, so the program's text is still represented.
+- **Consequences:** `02c` uses the runtime region row to decide whether a region
+  exists; a missing row is excused only by a zero volume change. A no-op
+  operation is not a corpus defect.
+
 ## Superseded decisions
 
+- `EX-29` — A region with no solid is a capture failure. Superseded by `EX-31`
+  (2026-11-28): an empty difference over two states of equal volume is a
+  volume-neutral operation with no region, not a corpus defect.
 - `EX-20` — AST extraction artifacts are typed. Superseded by `EX-27`
   (2026-11-27): the AST extraction result is one program row with a canonical
   JSON document; its child tables are gone.

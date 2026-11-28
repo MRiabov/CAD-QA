@@ -13,7 +13,6 @@ from __future__ import annotations
 import ast
 import importlib.metadata
 import json
-import os
 import platform
 import shutil
 import uuid
@@ -39,25 +38,29 @@ from cadqa_dataset_generator.contracts import (
 )
 from cadqa_dataset_generator.parquet_writer import (
     replace_directory,
+    sync_directory,
     table_from_rows,
     write_parquet_atomic,
 )
 from cadqa_dataset_generator.s02a_extract_cadquery_ast.extract import (
     AST_SCHEMA_VERSION,
 )
+from cadqa_dataset_generator.s02b_child_process import run_in_child
 from cadqa_dataset_generator.s02b_pair_distances import capture_pair_distances
 from cadqa_dataset_generator.s02b_point_probes import (
     bindable_state_ids,
     capture_point_probes,
 )
+from cadqa_dataset_generator.s02b_profile_areas import capture_profile_area
+from cadqa_dataset_generator.s02b_regions import capture_region, region_sign
 from cadqa_dataset_generator.schemas import (
     FAILURE_RECORD,
     RUNTIME_TABLES,
 )
 
 PIPELINE_STAGE = "02b_execute_cadquery"
-RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v2"
-EXTRACTOR_VERSION = "2"
+RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v3"
+EXTRACTOR_VERSION = "5"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -141,6 +144,7 @@ def _edge_fingerprint_fields(edge: Any) -> dict[str, Any]:
         "start": endpoints[0],
         "end": endpoints[1],
         "length": round_double(edge.Length()),
+        "centroid": _vector(edge.Center()),
     }
 
 
@@ -560,6 +564,18 @@ def _decode_point(value: dict[str, str] | None) -> dict[str, float] | None:
     return {axis: float(coordinate) for axis, coordinate in value.items()}
 
 
+def _cache_key(request: S02bExecuteCadqueryRequest) -> str:
+    """Return the caller's unit identity, which is the cache key.
+
+    The orchestrator composes it from the program, its AST result, the versions
+    and limits in the manifest, and the scope record, so one value serves as the
+    cache key, the part identity, and the program's recorded `cache_key`.
+    """
+    if not request.artifact_identity_sha256:
+        raise RuntimeFailure("internal", "02b request carries no artifact identity")
+    return request.artifact_identity_sha256
+
+
 def execute(
     program: dict[str, Any],
     ast_directory: Path,
@@ -598,6 +614,7 @@ def execute(
     operations = document["operations"]
     workplanes = document["workplanes"]
     selectors = document["selectors"]
+    profiles = document["profiles"]
     for cadquery_workplane in workplanes:
         cadquery_workplane["origin"] = _decode_point(cadquery_workplane["origin"])
         cadquery_workplane["x_direction"] = _decode_point(
@@ -605,27 +622,16 @@ def execute(
         )
         cadquery_workplane["normal"] = _decode_point(cadquery_workplane["normal"])
     cadquery_selector_by_operation = {row["operation_id"]: row for row in selectors}
+    cadquery_profile_by_operation = {row["operation_id"]: row for row in profiles}
 
-    cache_key = sha256_canonical(
-        {
-            "program_sha256": program_sha256,
-            "ast_extraction_result_sha256": ast_hash,
-            "extractor_version": EXTRACTOR_VERSION,
-            "canonicalization_version": CANONICALIZATION_VERSION,
-            "python": platform.python_version(),
-            "cadquery": _version("cadquery"),
-            "ocp": _ocp_version(),
-            "timeout_seconds": request.timeout_seconds,
-            "memory_bytes": request.memory_limit_bytes,
-            "implementation_scope": request.implementation_scope,
-        }
-    )
+    cache_key = _cache_key(request)
 
     rows: dict[str, list[dict[str, Any]]] = {name: [] for name in RUNTIME_TABLES}
     states: list[dict[str, Any]] = []
     # Probe capture needs the shape after the program finishes, so the state
     # shapes are kept until then. Only bindable states are probed.
     state_shapes: list[tuple[str, Any, dict[str, int] | None]] = []
+    state_shapes_by_id: dict[str, Any] = {}
     state_lookups: dict[str, dict[str, Any]] = {}
     state_entities: dict[str, list[dict[str, Any]]] = {}
     state_var: dict[str, str] = {}
@@ -697,6 +703,7 @@ def execute(
             rows["runtime_topology.parquet"].extend(topology_rows)
             states.append(shape_snapshot)
             state_shapes.append((state_id, shape, operation["source_span"]))
+            state_shapes_by_id[state_id] = shape
             previous = (
                 state_var.get(operation["receiver_var"])
                 if operation["receiver_var"]
@@ -740,6 +747,27 @@ def execute(
                             "source_span": cadquery_workplane["source_span"],
                         }
                     )
+        elif operation["operation_kind"] == "sketch":
+            cadquery_profile = cadquery_profile_by_operation.get(
+                operation["operation_id"]
+            )
+            if cadquery_profile is not None:
+                try:
+                    cadquery_profile_row = capture_profile_area(
+                        program_id=program_id,
+                        program_sha256=program_sha256,
+                        cadquery_profile=cadquery_profile,
+                        value=value,
+                    )
+                except Exception as exc:
+                    raise RuntimeFailure(
+                        "geometry_capture",
+                        f"{type(exc).__name__}: {exc}",
+                        operation_id=operation["operation_id"],
+                        line=statement.lineno,
+                    ) from exc
+                if cadquery_profile_row is not None:
+                    rows["runtime_profile_areas.parquet"].append(cadquery_profile_row)
         elif operation["operation_kind"] == "cadquery_selector":
             cadquery_selector = cadquery_selector_by_operation.get(
                 operation["operation_id"]
@@ -782,7 +810,11 @@ def execute(
             )
             rows["runtime_selectors.parquet"].append(cadquery_selector_row)
             cadquery_selector_result_id = cadquery_selector_row["selector_result_id"]
-        if operation["receiver_var"] and operation["receiver_var"] in state_var:
+        if (
+            state_id is None
+            and operation["receiver_var"]
+            and operation["receiver_var"] in state_var
+        ):
             state_var[variable] = state_var[operation["receiver_var"]]
         rows["runtime_recordings.parquet"].append(
             {
@@ -807,6 +839,38 @@ def execute(
 
     bindable = bindable_state_ids(request.implementation_scope, states)
     state_bboxes = {state_id: _bbox(shape) for state_id, shape, _span in state_shapes}
+
+    operation_by_id = {row["operation_id"]: row for row in operations}
+    for effect in rows["runtime_effects.parquet"]:
+        operation = operation_by_id[effect["operation_id"]]
+        feature_kind = operation["feature_kind"]
+        if feature_kind is None or region_sign(feature_kind) is None:
+            continue
+        before_state_id = effect["before_state_id"]
+        try:
+            region_row = capture_region(
+                program_id=program_id,
+                program_sha256=program_sha256,
+                operation_id=operation["operation_id"],
+                feature_kind=feature_kind,
+                before_state_id=before_state_id,
+                before_shape=(
+                    state_shapes_by_id[before_state_id] if before_state_id else None
+                ),
+                after_state_id=effect["after_state_id"],
+                after_shape=state_shapes_by_id[effect["after_state_id"]],
+            )
+        except Exception as exc:
+            raise RuntimeFailure(
+                "geometry_capture",
+                f"{type(exc).__name__}: {exc}",
+                operation_id=operation["operation_id"],
+                line=operation["source_span"]["start_line"],
+            ) from exc
+        if region_row is not None:
+            rows["runtime_regions.parquet"].append(region_row)
+    rows["runtime_profile_areas.parquet"].sort(key=lambda row: row["profile_id"])
+    rows["runtime_regions.parquet"].sort(key=lambda row: row["region_id"])
     try:
         for state_id, shape, span in state_shapes:
             if state_id not in bindable:
@@ -980,7 +1044,7 @@ def preload() -> None:
 
 
 def run(request: S02bExecuteCadqueryRequest) -> S02bExecuteCadqueryResult:
-    """Execute one normalized program and write runtime captures or a tombstone."""
+    """Execute one program in a forked child and return its captures or tombstone."""
 
     normalized = pq.read_table(request.normalized_part_path).to_pylist()
     if len(normalized) != 1:
@@ -994,37 +1058,79 @@ def run(request: S02bExecuteCadqueryRequest) -> S02bExecuteCadqueryResult:
         if row["program_id"] == program["program_id"]
     )
     ast_hash = ast_row["ast_extraction_result_sha256"] or ""
-    cache_key = sha256_canonical(
-        {
-            "program_sha256": program["program_sha256"],
-            "ast_extraction_result_sha256": ast_hash,
-            "extractor_version": EXTRACTOR_VERSION,
-            "canonicalization_version": CANONICALIZATION_VERSION,
-            "python": platform.python_version(),
-            "cadquery": _version("cadquery"),
-            "ocp": _ocp_version(),
-            "timeout_seconds": request.timeout_seconds,
-            "memory_bytes": request.memory_limit_bytes,
-            "implementation_scope": request.implementation_scope,
-        }
+    cache_key = _cache_key(request)
+    return run_in_child(
+        program_sha256=program["program_sha256"],
+        request=request,
+        output=output,
+        work=lambda: _child_work(
+            program=program,
+            ast_directory=ast_directory,
+            request=request,
+            output=output,
+            ast_hash=ast_hash,
+            cache_key=cache_key,
+        ),
+        on_failure=lambda error_kind, message, timing: _failure_result(
+            program=program,
+            request=request,
+            output=output,
+            ast_hash=ast_hash,
+            cache_key=cache_key,
+            error_kind=error_kind,
+            message=message,
+            timing=timing,
+        ),
     )
+
+
+def _child_work(
+    *,
+    program: dict[str, Any],
+    ast_directory: Path,
+    request: S02bExecuteCadqueryRequest,
+    output: Path,
+    ast_hash: str,
+    cache_key: str,
+) -> dict[str, Any]:
+    """Run in the child and return the status document the parent reads."""
+
     try:
         rows = execute(program, ast_directory, request)
-    except RuntimeFailure as exc:
-        _, failure_part = write_failure(
-            output, program, request, exc, ast_hash, cache_key
-        )
-        return S02bExecuteCadqueryResult(
-            runtime_part_directory="",
-            failure_part_path=failure_part,
-            runtime_status="failure",
-        )
+    except RuntimeFailure as failure:
+        write_failure(output, program, request, failure, ast_hash, cache_key)
+        return {"status": "failure"}
     part_directory = output / "parts" / program["program_sha256"]
-    _write_tables(part_directory, rows, request)
+    temporary = _write_tables(part_directory, rows, request, commit=False)
+    return {"status": "success", "temporary": str(temporary)}
+
+
+def _failure_result(
+    *,
+    program: dict[str, Any],
+    request: S02bExecuteCadqueryRequest,
+    output: Path,
+    ast_hash: str,
+    cache_key: str,
+    error_kind: str,
+    message: str,
+    timing: dict[str, int] | None,
+) -> S02bExecuteCadqueryResult:
+    """Write the tombstone for a child that failed outside its own code."""
+
+    _, failure_part = write_failure(
+        output,
+        program,
+        request,
+        RuntimeFailure(error_kind, message),
+        ast_hash,
+        cache_key,
+    )
     return S02bExecuteCadqueryResult(
-        runtime_part_directory=str(part_directory),
-        failure_part_path="",
-        runtime_status="success",
+        runtime_part_directory="",
+        failure_part_path=failure_part,
+        runtime_status="failure",
+        **(timing or {}),
     )
 
 
@@ -1045,7 +1151,16 @@ def _write_tables(
     part_directory: Path,
     rows: dict[str, list[dict[str, Any]]],
     request: S02bExecuteCadqueryRequest,
-) -> None:
+    *,
+    commit: bool = True,
+) -> Path:
+    """Write the runtime tables to a temporary part and optionally commit it.
+
+    The child writes the temporary directory and leaves it; the parent validates
+    it and performs the rename and directory fsync. A direct call commits, which
+    the failure tombstone path uses for its own part.
+    """
+
     part_directory.parent.mkdir(parents=True, exist_ok=True)
     temporary = part_directory.parent / f".{part_directory.name}.tmp-{uuid.uuid4().hex}"
     temporary.mkdir(parents=True, exist_ok=False)
@@ -1057,12 +1172,13 @@ def _write_tables(
                 table_from_rows(rows.get(file_name, []), schema),
                 _metadata(request, unit_key, complete=True),
             )
-        descriptor = os.open(temporary, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        sync_directory(temporary)
+        if not commit:
+            return temporary
         replace_directory(temporary, part_directory)
-    finally:
+        sync_directory(part_directory.parent)
+        return part_directory
+    except BaseException:
         if temporary.exists():
             shutil.rmtree(temporary, ignore_errors=True)
+        raise

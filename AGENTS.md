@@ -212,5 +212,10 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
 - No artifact is committed. `data/`, `runs/`, `.worktrees/`, caches, and build
   output are gitignored; manual-verification tools write under
   `runs/manual_verification/<tool>/`.
+- A pipeline-stage reason that rejects more than 5% of the stage's input is a
+  defect to patch before the checkpoint, not a miss to report; only the owner
+  can waive it, and the waiver is recorded with the verdict. The rule and its
+  worked examples are in
+  [`manual-verification-protocol.md`](plans/nov-21/manual-verification-protocol.md#failure-budget).
 - Report every non-text artifact (screenshot, render, PDF, log, archive) with
   its full absolute path.

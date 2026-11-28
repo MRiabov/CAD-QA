@@ -92,10 +92,49 @@
       "additionalProperties": false,
       "description": "The 02b result: the runtime table directory or the failure part.",
       "properties": {
+        "cpu_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpu Ms"
+        },
+        "execution_wall_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Execution Wall Ms"
+        },
         "failure_part_path": {
           "default": "",
           "title": "Failure Part Path",
           "type": "string"
+        },
+        "peak_rss_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Peak Rss Bytes"
         },
         "runtime_part_directory": {
           "default": "",
@@ -106,6 +145,19 @@
           "pattern": "^(success|failure)$",
           "title": "Runtime Status",
           "type": "string"
+        },
+        "worker_ready_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worker Ready Ms"
         }
       },
       "required": [

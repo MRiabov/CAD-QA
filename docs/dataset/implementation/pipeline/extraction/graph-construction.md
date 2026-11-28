@@ -64,7 +64,11 @@ An alias has no CAD graph entity. It is consumed when resolving the target bindi
    - `removed` for an operation whose `feature_kind` is `remove_material`;
    - `modify` operations create no region.
    A first state with no before state creates only the region implied by its
-   AST feature kind.
+   AST feature kind. An operation with no runtime region row is a `modify` for
+   region purposes: it keeps its AST feature kind but creates no region, no
+   `adds_material`/`removes_material` relation, and no region measurement. A
+   runtime region row is authoritative even when its volume rounds to zero, so a
+   non-empty sliver still creates its region.
 8. Create one `point_probe` CAD graph entity for every runtime point probe. Copy
    the probe index, classification, and classifier; attach the probe point and
    distance as measurements.
@@ -249,7 +253,7 @@ From the CadQuery program runtime extraction result:
   value is measured by `02b`'s boolean difference; `02c` does not derive it from
   the consecutive states;
 - CadQuery profile: `area`, copied from the `runtime_profile_areas` row whose
-  `profile_id` matches;
+  `profile_id` matches, for a closed profile; an open point set has no area row;
 - CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
@@ -257,9 +261,9 @@ From the CadQuery program runtime extraction result:
 
 From the CadQuery program AST extraction result, create only exact derived measurements for operation
 counts or literal facts that the catalog allows. Do not derive geometry from
-method names. A region or a CadQuery profile with no matching runtime row is a
-missing required measurement and rejects the graph; it is not filled from an AST
-formula.
+method names. A region, or a closed CadQuery profile, with no matching runtime
+row is a missing required measurement and rejects the graph; it is not filled
+from an AST formula.
 
 A measurement `tolerance` is null unless the run policy or the record supplies
 an override. Do not write a per-program tolerance policy.

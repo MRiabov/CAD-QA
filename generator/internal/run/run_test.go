@@ -12,6 +12,7 @@ import (
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 )
 
 func baseRunArgs() []string {
@@ -394,4 +395,109 @@ func TestReportErrorMapsTheExitCodes(t *testing.T) {
 	if code := reportError(canceled, &stderr); code != ExitInterrupted {
 		t.Fatalf("interrupt exit code = %d, want %d", code, ExitInterrupted)
 	}
+}
+
+func TestStageIdentityIncludesTheScopeConstants(t *testing.T) {
+	environment := &environment{
+		runDir: t.TempDir(),
+		logger: newLogger(LogLevelError, &bytes.Buffer{}),
+		manifest: iocontracts.RunManifest{
+			PolicyFiles: iocontracts.PolicyFiles{
+				ScopeConstants: iocontracts.PolicyFileRef{SHA256: iocontracts.Sha256("a" + strings.Repeat("0", 63))},
+			},
+		},
+	}
+	before, err := environment.pipelineStageIdentity(iocontracts.Stem02bExecuteCadQuery)
+	if err != nil {
+		t.Fatalf("02b identity: %v", err)
+	}
+	environment.manifest.PolicyFiles.ScopeConstants.SHA256 = iocontracts.Sha256("b" + strings.Repeat("0", 63))
+	after, err := environment.pipelineStageIdentity(iocontracts.Stem02bExecuteCadQuery)
+	if err != nil {
+		t.Fatalf("02b identity after a scope change: %v", err)
+	}
+	if before == after {
+		t.Fatal("a changed scope-constants file did not change the 02b identity")
+	}
+}
+
+func TestCadGraphFailureMapsTheStateSizeBound(t *testing.T) {
+	program := iocontracts.NormalizedProgram{
+		ProgramID:     "cadqaprog:" + strings.Repeat("a", 64),
+		ProgramSHA256: strings.Repeat("a", 64),
+	}
+	record := cadGraphFailure(program, &build_cad_graph.StateSizeError{
+		StateID:     "state:op:000002",
+		EntityCount: 600,
+		Limit:       500,
+	})
+	if record.ReasonCode != "state_size_limit" {
+		t.Fatalf("reason = %q, want state_size_limit", record.ReasonCode)
+	}
+	if record.Disposition != iocontracts.FailureDispositionByDesign {
+		t.Fatalf("disposition = %q, want by_design", record.Disposition)
+	}
+	if !strings.Contains(record.Detail, "state:op:000002") {
+		t.Fatalf("detail = %q, want the state named", record.Detail)
+	}
+}
+
+func TestStageIdentityNamesOnlyItsPolicyFiles(t *testing.T) {
+	environment := &environment{
+		runDir: t.TempDir(),
+		logger: newLogger(LogLevelError, &bytes.Buffer{}),
+		manifest: iocontracts.RunManifest{
+			PolicyFiles: iocontracts.PolicyFiles{
+				Balance:        iocontracts.PolicyFileRef{SHA256: iocontracts.Sha256("a" + strings.Repeat("0", 63))},
+				Checks:         iocontracts.PolicyFileRef{SHA256: iocontracts.Sha256("b" + strings.Repeat("0", 63))},
+				Prompts:        iocontracts.PromptFileRef{SHA256: iocontracts.Sha256("c" + strings.Repeat("0", 63))},
+				ScopeConstants: iocontracts.PolicyFileRef{SHA256: iocontracts.Sha256("d" + strings.Repeat("0", 63))},
+				Tolerance:      iocontracts.TolerancePolicyFileRef{SHA256: iocontracts.Sha256("e" + strings.Repeat("0", 63))},
+			},
+		},
+	}
+	identity := func(pipelineStage iocontracts.PipelineStageStem) iocontracts.Sha256 {
+		t.Helper()
+		value, err := environment.pipelineStageIdentity(pipelineStage)
+		if err != nil {
+			t.Fatalf("%s identity: %v", pipelineStage, err)
+		}
+		return value
+	}
+
+	astBefore := identity(iocontracts.Stem02aExtractCadQueryAST)
+	executeBefore := identity(iocontracts.Stem02bExecuteCadQuery)
+	planBefore := identity(iocontracts.Stem03aAllocateTaskQuotas)
+	renderBefore := identity(iocontracts.Stem04RenderPromptAndChoices)
+
+	environment.manifest.PolicyFiles.ScopeConstants.SHA256 = iocontracts.Sha256("f" + strings.Repeat("0", 63))
+	if identity(iocontracts.Stem02aExtractCadQueryAST) != astBefore {
+		t.Fatal("the scope record changed the 02a identity, which does not name it")
+	}
+	if identity(iocontracts.Stem02bExecuteCadQuery) == executeBefore {
+		t.Fatal("the scope record did not change the 02b identity, which names it")
+	}
+
+	executeScope := identity(iocontracts.Stem02bExecuteCadQuery)
+	planScope := identity(iocontracts.Stem03aAllocateTaskQuotas)
+	environment.manifest.PolicyFiles.Balance.SHA256 = iocontracts.Sha256("1" + strings.Repeat("0", 63))
+	if identity(iocontracts.Stem02bExecuteCadQuery) != executeScope {
+		t.Fatal("the balance policy changed the 02b identity, which does not name it")
+	}
+	if identity(iocontracts.Stem03aAllocateTaskQuotas) == planScope {
+		t.Fatal("the balance policy did not change the 03a identity, which names it")
+	}
+
+	planBalance := identity(iocontracts.Stem03aAllocateTaskQuotas)
+	environment.manifest.PolicyFiles.Prompts.SHA256 = iocontracts.Sha256("2" + strings.Repeat("0", 63))
+	if identity(iocontracts.Stem03aAllocateTaskQuotas) != planBalance {
+		t.Fatal("the prompts policy changed the 03a identity, which does not name it")
+	}
+	if identity(iocontracts.Stem04RenderPromptAndChoices) == renderBefore {
+		t.Fatal("the prompts policy did not change the 04 identity, which names it")
+	}
+	if identity(iocontracts.Stem02aExtractCadQueryAST) != astBefore {
+		t.Fatal("a policy change altered the 02a identity, which names no policy")
+	}
+	_ = planBefore
 }

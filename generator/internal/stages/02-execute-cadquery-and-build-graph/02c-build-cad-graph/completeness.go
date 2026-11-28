@@ -122,14 +122,18 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	stateOperations := int64(0)
 	adds, removes := int64(0), int64(0)
 	cadQueryProfileUses, cadQueryWorkplaneUses := int64(0), int64(0)
+	regionOperations := map[string]bool{}
+	for _, region := range records.Regions {
+		regionOperations[region.OperationID] = true
+	}
 	for _, operation := range records.Ops {
 		if !operation.IsStateProducing {
 			continue
 		}
 		stateOperations++
-		if operation.FeatureKind != nil {
+		if operation.FeatureKind != nil && regionOperations[operation.OperationID] {
 			switch *operation.FeatureKind {
-			case "add_material":
+			case "add_material", "construction":
 				adds++
 			case "remove_material":
 				removes++
@@ -218,6 +222,14 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 			measurements[relationKey(iocontracts.CADGraphEntityPointProbe, valueKind)]++
 		}
 	}
+	for range records.Regions {
+		for _, valueKind := range regionMeasurementKinds() {
+			measurements[relationKey(iocontracts.CADGraphEntityRegion, valueKind)]++
+		}
+	}
+	for range records.CadQueryProfileAreas {
+		measurements[relationKey(iocontracts.CADGraphEntityCadQueryProfile, iocontracts.MeasureArea)]++
+	}
 	for _, effect := range records.Effects {
 		if effect.VolumeChange != nil {
 			measurements[relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureVolumeChange)]++
@@ -276,6 +288,15 @@ func solidStateMeasurementKinds() []iocontracts.MeasurementType {
 		iocontracts.MeasureFaceCount,
 		iocontracts.MeasureEdgeCount,
 		iocontracts.MeasureVertexCount,
+	}
+}
+
+func regionMeasurementKinds() []iocontracts.MeasurementType {
+	return []iocontracts.MeasurementType{
+		iocontracts.MeasureVolume,
+		iocontracts.MeasureArea,
+		iocontracts.MeasureBoundingBox,
+		iocontracts.MeasureCentroid,
 	}
 }
 
@@ -342,6 +363,10 @@ func allMeasurementKeys() []string {
 	for _, valueKind := range probeMeasurementKinds() {
 		keys = append(keys, relationKey(iocontracts.CADGraphEntityPointProbe, valueKind))
 	}
+	for _, valueKind := range regionMeasurementKinds() {
+		keys = append(keys, relationKey(iocontracts.CADGraphEntityRegion, valueKind))
+	}
+	keys = append(keys, relationKey(iocontracts.CADGraphEntityCadQueryProfile, iocontracts.MeasureArea))
 	sort.Strings(keys)
 	return keys
 }

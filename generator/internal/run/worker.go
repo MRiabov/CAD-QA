@@ -12,6 +12,9 @@ import (
 // when it exists, and the generator Python package is put on PYTHONPATH.
 func (e *environment) pythonWorker(pipelineStage string) *shared.PythonWorker {
 	worker := shared.NewPythonWorker(pipelineStage)
+	// Stable hashing is part of the execution environment: a worker must not
+	// observe a different dict order between runs.
+	worker.Env = append(worker.Env, "PYTHONHASHSEED=0")
 	root, ok := repositoryRoot()
 	if !ok {
 		return worker

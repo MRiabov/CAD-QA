@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -291,233 +290,15 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 	}, nil
 }
 
-func (e *environment) pipelineStage02b(ctx context.Context) (pipelineStageResult, error) {
-	normalized, err := e.normalizedPrograms()
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	inputDirectory := filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), "inputs")
-	if err := os.MkdirAll(inputDirectory, 0o755); err != nil {
-		return pipelineStageResult{}, err
-	}
-	completed, err := e.completedUnitKeys(iocontracts.Stem02bExecuteCadQuery)
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	accepted, err := e.astAcceptedPrograms()
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	programs := make([]iocontracts.NormalizedProgram, 0, len(normalized))
-	for _, program := range normalized {
-		if _, ok := accepted[program.ProgramSHA256]; ok {
-			programs = append(programs, program)
-		}
-	}
-	workers, err := e.executeCadqueryWorkers(ctx, len(programs))
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	defer func() {
-		for _, worker := range workers {
-			_ = worker.Close()
-		}
-	}()
-
-	unitCtx, cancelUnits := context.WithCancel(ctx)
-	defer cancelUnits()
-	type unitResult struct {
-		program iocontracts.NormalizedProgram
-		output  string
-		success bool
-		err     error
-	}
-	queue := make(chan iocontracts.NormalizedProgram)
-	results := make(chan unitResult, 2*len(workers))
-	var wait sync.WaitGroup
-	for _, worker := range workers {
-		wait.Add(1)
-		go func(worker *shared.PythonWorker) {
-			defer wait.Done()
-			for program := range queue {
-				output, success, unitErr := e.executeCadqueryUnit(unitCtx, worker, program, inputDirectory, completed)
-				results <- unitResult{program: program, output: output, success: success, err: unitErr}
-			}
-		}(worker)
-	}
-	go func() {
-		defer close(queue)
-		for _, program := range programs {
-			if isInterrupted(e.options.Interrupt) {
-				return
-			}
-			select {
-			case queue <- program:
-			case <-unitCtx.Done():
-				return
-			}
-			if e.options.observeUnitStart != nil {
-				e.options.observeUnitStart(program)
-			}
-		}
-	}()
-	go func() {
-		wait.Wait()
-		close(results)
-	}()
-
-	result := pipelineStageResult{Outputs: map[string]string{}}
-	var firstErr error
-	for unit := range results {
-		if unit.err != nil {
-			if firstErr == nil {
-				firstErr = unit.err
-			}
-			if !errors.Is(unit.err, context.Canceled) {
-				cancelUnits()
-			}
-			continue
-		}
-		if !unit.success {
-			result.FailureCount++
-			continue
-		}
-		result.RowCount++
-		result.Outputs[unit.program.ProgramSHA256] = unit.output
-	}
-	if firstErr != nil {
-		if errors.Is(firstErr, context.Canceled) {
-			return pipelineStageResult{}, context.Canceled
-		}
-		return pipelineStageResult{}, firstErr
-	}
-	if isInterrupted(e.options.Interrupt) {
-		return pipelineStageResult{}, context.Canceled
-	}
-	return result, nil
-}
-
-// executeCadqueryWorkers starts up to the 02b concurrency bound. The first
-// worker is measured after its preload, and the memory bound caps how many
-// further workers fit; an unreadable memory figure does not throttle the run.
-func (e *environment) executeCadqueryWorkers(ctx context.Context, units int) ([]*shared.PythonWorker, error) {
-	if units == 0 {
-		return nil, nil
-	}
-	jobs := e.options.PipelineStageConcurrency(iocontracts.Stem02bExecuteCadQuery)
-	if jobs > units {
-		jobs = units
-	}
-	if jobs < 1 {
-		jobs = 1
-	}
-	first := e.pythonWorker("02b_execute_cadquery")
-	if err := first.Start(ctx); err != nil {
-		return nil, err
-	}
-	workers := []*shared.PythonWorker{first}
-	available := shared.AvailableMemoryBytes()
-	resident := first.ResidentBytes()
-	if jobs > 1 && available > 0 && resident > 0 {
-		bound := MemoryBoundJobs(available, e.manifest.ExecutionEnvironment.MemoryLimitBytes, resident)
-		if bound < 1 {
-			e.logger.Warn("02b memory bound fits no child; running one", "available_memory", available, "worker_resident", resident)
-			bound = 1
-		}
-		if bound < jobs {
-			jobs = bound
-		}
-	}
-	for len(workers) < jobs {
-		worker := e.pythonWorker("02b_execute_cadquery")
-		if err := worker.Start(ctx); err != nil {
-			for _, started := range workers {
-				_ = started.Close()
-			}
-			return nil, err
-		}
-		workers = append(workers, worker)
-	}
-	return workers, nil
-}
-
-// executeCadqueryUnit runs one program on one worker and reports whether a
-// runtime capture was written. A rejected program is a failure unit, not an
-// error.
-func (e *environment) executeCadqueryUnit(
-	ctx context.Context,
-	worker *shared.PythonWorker,
-	program iocontracts.NormalizedProgram,
-	inputDirectory string,
-	completed map[string]struct{},
-) (string, bool, error) {
-	partDirectory := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), program.ProgramSHA256)
-	if _, done := completed[program.ProgramSHA256]; done {
-		if _, statErr := os.Stat(partDirectory); statErr == nil {
-			return partDirectory, true, nil
-		}
-		return "", false, nil
-	}
-	cacheIdentity := shared.SHA256Bytes([]byte(string(e.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)) + "\x00" + program.ProgramSHA256))
-	if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02bExecuteCadQuery, cacheIdentity, partDirectory); cacheErr != nil {
-		e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", cacheErr)
-	} else if hit {
-		return partDirectory, true, nil
-	}
-	inputPath := filepath.Join(inputDirectory, program.ProgramSHA256+".parquet")
-	if err := shared.WriteParquetPart(inputPath, []iocontracts.NormalizedProgram{program}, shared.PartMetadata{
-		PipelineStage:          iocontracts.Stem02bExecuteCadQuery,
-		UnitKey:                program.ProgramSHA256,
-		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery),
-		SchemaVersion:          "cadqa-normalized-v1",
-		GeneratorVersion:       e.manifest.GeneratorVersion,
-		Complete:               true,
-	}); err != nil {
-		return "", false, err
-	}
-	astDirectory := e.astDirectory(program.ProgramSHA256)
-	if _, statErr := os.Stat(astDirectory); statErr != nil {
-		return "", false, fmt.Errorf("02b: program %s has no AST part: %w", program.ProgramSHA256, statErr)
-	}
-	if e.options.observeUnitExecution != nil {
-		e.options.observeUnitExecution(program)
-	}
-	scope, err := e.cadqueryScopeConstants()
-	if err != nil {
-		return "", false, err
-	}
-	var response shared.S02bExecuteCadqueryResult
-	if err := worker.Run(ctx, shared.S02bExecuteCadqueryRequest{
-		NormalizedPartPath:       inputPath,
-		ASTPartDirectory:         astDirectory,
-		OutputDirectory:          shared.PipelineStageDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery),
-		TimeoutSeconds:           int64(e.manifest.ExecutionEnvironment.TimeoutSeconds),
-		MemoryLimitBytes:         e.manifest.ExecutionEnvironment.MemoryLimitBytes,
-		ImplementationScope:      string(e.manifest.ImplementationScope),
-		MaxAnchorClassSize:       scope.maxAnchorClassSize,
-		ProbeGridMM:              scope.probeGridMM,
-		ProbeSamplingToleranceMM: scope.probeSamplingToleranceMM,
-		ProbeOffsetLimitMM:       scope.probeOffsetLimitMM,
-		ProbeAttemptLimit:        scope.probeAttemptLimit,
-		ArtifactIdentitySHA256:   string(e.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)),
-		GeneratorVersion:         e.manifest.GeneratorVersion,
-	}, &response); err != nil {
-		return "", false, err
-	}
-	if response.RuntimeStatus != string(iocontracts.RuntimeStatusSuccess) {
-		return "", false, nil
-	}
-	if err := e.cache.StoreDirectory(iocontracts.Stem02bExecuteCadQuery, cacheIdentity, response.RuntimePartDirectory); err != nil {
-		e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
-	}
-	return response.RuntimePartDirectory, true, nil
-}
-
 // buildGraph is a seam for the 02c failure test; production uses the builder.
 var buildGraph = build_cad_graph.Run
 
 func (e *environment) pipelineStage02c(ctx context.Context) (pipelineStageResult, error) {
 	normalized, err := e.normalizedPrograms()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	scope, err := e.cadqueryScopeConstants()
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
@@ -629,6 +410,7 @@ func (e *environment) pipelineStage02c(ctx context.Context) (pipelineStageResult
 					OutputDirectory:        scratch,
 					ArtifactIdentitySHA256: identity,
 					GeneratorVersion:       e.manifest.GeneratorVersion,
+					MaxStateEntities:       scope.maxStateEntities,
 					TolerancePolicyVersion: e.manifest.TolerancePolicyVersion,
 					TolerancePolicySHA256:  e.manifest.TolerancePolicySHA256,
 				})
@@ -1003,6 +785,11 @@ func cadGraphFailure(program iocontracts.NormalizedProgram, cause error) shared.
 		Detail:          cause.Error(),
 		OccurrenceCount: 1,
 	}
+	var sizeError *build_cad_graph.StateSizeError
+	if errors.As(cause, &sizeError) {
+		record.ReasonCode = "state_size_limit"
+		record.Disposition = iocontracts.FailureDispositionByDesign
+	}
 	_ = record.AssignFailureID()
 	return record
 }
@@ -1042,24 +829,26 @@ func (e *environment) graphPrograms() ([]graphProgram, error) {
 	return programs, nil
 }
 
-// astAcceptedPrograms returns the programs whose 02a extraction succeeded.
-// 02b must not schedule an AST-rejected program: its 02a failure row is the
-// rejection, and a second 02b failure would double-count it.
-func (e *environment) astAcceptedPrograms() (map[string]struct{}, error) {
+// astAcceptedPrograms returns the programs whose 02a extraction succeeded and
+// their AST extraction result hash. 02b must not schedule an AST-rejected
+// program: its 02a failure row is the rejection, and a second 02b failure would
+// double-count it.
+func (e *environment) astAcceptedPrograms() (map[string]string, error) {
 	parts, err := e.successParts(iocontracts.Stem02aExtractCadQueryAST)
 	if err != nil {
 		return nil, err
 	}
-	accepted := map[string]struct{}{}
+	accepted := map[string]string{}
 	for _, part := range parts {
 		rows, err := shared.ReadParquet[iocontracts.ASTProgramRow](filepath.Join(part, "ast_program.parquet"))
 		if err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
-			if row.ASTStatus == "success" {
-				accepted[row.ProgramSHA256] = struct{}{}
+			if row.ASTStatus != "success" || row.ASTExtractionResultSHA256 == nil {
+				continue
 			}
+			accepted[row.ProgramSHA256] = *row.ASTExtractionResultSHA256
 		}
 	}
 	return accepted, nil

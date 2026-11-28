@@ -84,12 +84,28 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	familyCount := map[string]int{}
 	active := make([]iocontracts.ProgramSelectionRow, 0, input.Policy.ActiveCount)
 	reserve := make([]iocontracts.ProgramSelectionRow, 0, input.Policy.ReserveCount.Max)
-	for collection, candidates := range byCollection {
+	// Walk the policy's collection order, not the map: duplicate exclusions are
+	// emitted inside this loop, and ranging a map permutes them between runs, so
+	// the same input produced different part bytes.
+	processed := make([]iocontracts.UpstreamCollection, 0, len(input.Policy.Scope.Collections))
+	for _, collection := range input.Policy.Scope.Collections {
+		if slices.Contains(processed, collection) {
+			continue
+		}
+		processed = append(processed, collection)
+		candidates := byCollection[collection]
+		if len(candidates) == 0 {
+			continue
+		}
 		slices.SortFunc(candidates, func(left, right candidate) int {
 			return strings.Compare(left.order, right.order)
 		})
-		// Deduplicate by normalized program text hash within one collection.
-		seen := map[string]string{}
+		// Deduplicate by normalized program text hash within one collection. The
+		// survivor keeps the position of the hash's first row in `order`, so the
+		// hash indexes that row instead of the id: a duplicate then costs one
+		// lookup, where searching `unique` for the previous survivor was
+		// quadratic in the duplicate count and dominated a full-pool selection.
+		survivorIndex := map[string]int{}
 		unique := candidates[:0]
 		for _, item := range candidates {
 			hash := item.metadata.NormalizedSourceCodeHash
@@ -97,32 +113,28 @@ func Run(ctx context.Context, input Input) (Output, error) {
 				unique = append(unique, item)
 				continue
 			}
-			if kept, ok := seen[hash]; ok {
-				if item.metadata.CADEvolveID < kept {
-					// This row is the survivor; the earlier one becomes the exclusion.
-					exclusions = append(exclusions, iocontracts.ExclusionRow{
-						CADEvolveID:        kept,
-						UpstreamCollection: collection,
-						Reason:             iocontracts.ExclusionDuplicateHash,
-					})
-					seen[hash] = item.metadata.CADEvolveID
-					for index := range unique {
-						if unique[index].metadata.CADEvolveID == kept {
-							unique[index] = item
-							break
-						}
-					}
-				} else {
-					exclusions = append(exclusions, iocontracts.ExclusionRow{
-						CADEvolveID:        item.metadata.CADEvolveID,
-						UpstreamCollection: collection,
-						Reason:             iocontracts.ExclusionDuplicateHash,
-					})
-				}
+			index, seen := survivorIndex[hash]
+			if !seen {
+				survivorIndex[hash] = len(unique)
+				unique = append(unique, item)
 				continue
 			}
-			seen[hash] = item.metadata.CADEvolveID
-			unique = append(unique, item)
+			kept := unique[index].metadata.CADEvolveID
+			if item.metadata.CADEvolveID < kept {
+				// This row is the survivor; the earlier one becomes the exclusion.
+				exclusions = append(exclusions, iocontracts.ExclusionRow{
+					CADEvolveID:        kept,
+					UpstreamCollection: collection,
+					Reason:             iocontracts.ExclusionDuplicateHash,
+				})
+				unique[index] = item
+				continue
+			}
+			exclusions = append(exclusions, iocontracts.ExclusionRow{
+				CADEvolveID:        item.metadata.CADEvolveID,
+				UpstreamCollection: collection,
+				Reason:             iocontracts.ExclusionDuplicateHash,
+			})
 		}
 		byCollection[collection] = unique
 	}

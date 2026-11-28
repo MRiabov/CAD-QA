@@ -17,7 +17,8 @@ is the caller's ``cadquery_exception`` failure.
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from cadqa_dataset_generator.canonicalization import round_double
 
@@ -93,8 +94,8 @@ def _kernel_distance(
     import importlib
 
     extrema = importlib.import_module("OCP.BRepExtrema")
-    ext_ff = getattr(extrema, "BRepExtrema_ExtFF")
-    ext_cf = getattr(extrema, "BRepExtrema_ExtCF")
+    ext_ff = extrema.BRepExtrema_ExtFF
+    ext_cf = extrema.BRepExtrema_ExtCF
 
     if first_category == "face" and second_category == "face":
         calculation = ext_ff(first.wrapped, second.wrapped)

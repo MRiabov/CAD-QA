@@ -18,7 +18,7 @@ TRANSFORM:
 
 - reject the pair when extraction hashes do not match
 - map extraction records to graph entities, relations, and measurements per the construction sub-document
-- copy the `runtime_regions` volume, area, bounding box, and centroid into the matching `region` measurements, and the `runtime_profile_areas` area into the matching `cadquery_profile` measurement; a missing row is `missing_required_measurement`
+- copy the `runtime_regions` volume, area, bounding box, and centroid into the matching `region` measurements, and the `runtime_profile_areas` area into the matching `cadquery_profile` measurement; a runtime region row creates its region entity and material-change relation even when its volume rounds to zero, and a closed profile requires its area row, or the graph is `missing_required_measurement`; an operation with no region row has no region and needs none
 - attach every point probe to its solid state; a probe with no state is a graph defect
 - assign graph IDs deterministically from their documented components
 - every task-facing target, clue reference, answer value, and answer evidence resolves to a graph element or a derived predicate's primitive references; a missing element or primitive rejects the pair with `extractor_gap`

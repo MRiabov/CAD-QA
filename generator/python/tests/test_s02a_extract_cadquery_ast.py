@@ -275,9 +275,145 @@ def test_02a_ast_document(tmp_path: Path) -> None:
 
 
 def test_02a_expression_tree_is_not_evaluated() -> None:
-    # The document storage is settled; the recursive expression projection is
-    # the next 02a depth item, so the operation arguments are still empty.
-    pytest.skip("02a expression projection is not implemented yet")
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "box = wp.box(10, 20, 5)",
+            "moved = box.translate(cq.Vector(1, 2, 3))",
+            "result = moved",
+        )
+    )
+    argument = extractor.ast.operations[2]["args"][0]
+    assert argument["expression_kind"] == "call"
+    assert argument["callee"]["expression_kind"] == "attribute"
+    assert argument["callee"]["attribute"] == "Vector"
+    with pytest.raises(AstRejection) as rejected:
+        extract(
+            program(
+                'wp = cq.Workplane("XY")',
+                "box = wp.box(1, 2, 3)",
+                "moved = box.translate(helper(1))",
+                "result = moved",
+            )
+        )
+    assert rejected.value.reason == "unsupported_expression"
+
+
+def test_02a_expression_projection() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY", origin=(1, 2, 3))',
+            "box = wp.box(10, 20, 5)",
+            "result = box",
+        )
+    )
+    constructor, box = extractor.ast.operations
+    assert constructor["receiver"]["name"] == "cq"
+    assert constructor["args"][0]["literal_value"] == "XY"
+    assert constructor["kwargs"]["origin"]["expression_kind"] == "tuple"
+    assert box["receiver"]["expression_kind"] == "name"
+    assert box["receiver"]["name"] == "wp"
+    assert [argument["literal_value"] for argument in box["args"]] == [10, 20, 5]
+
+
+def test_02a_cadquery_profile_dimensions_and_points() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "hole = wp.circle(2)",
+            "points = wp.pushPoints([(0, 0), (1, 2)])",
+            "result = points",
+        )
+    )
+    circle, points = extractor.ast.profiles
+    assert circle["dimensions"]["radius"]["literal_value"] == 2
+    assert points["points"] == [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 2.0}]
+    assert points["dimensions"]["pntList"]["expression_kind"] == "list"
+
+
+def test_02a_alias_target_expression() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "box = wp.box(10, 20, 5)",
+            'top = box.faces(">Z")',
+            "one = top[0]",
+            "result = one",
+        )
+    )
+    aliases = extractor.ast.aliases
+    subscript_alias = aliases[-2]
+    assert subscript_alias["target_expression"]["expression_kind"] == "subscript"
+    assert subscript_alias["target_expression"]["subscript"]["literal_value"] == 0
+
+
+def test_02a_filter_predicate() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "box = wp.box(10, 20, 5)",
+            'edges = box.edges(">Z")',
+            "short = edges.filter(lambda e: e.Length() <= 12.5)",
+            "result = short",
+        )
+    )
+    cadquery_selector = extractor.ast.selectors[-1]
+    assert cadquery_selector["selector_kind"] == "filter"
+    assert cadquery_selector["selected_entity_category"] == "edge"
+    assert cadquery_selector["filter_predicate"] == {
+        "attribute": "Length",
+        "comparator": "le",
+        "threshold": 12.5,
+    }
+
+
+def test_02a_filter_needs_a_prior_selection() -> None:
+    with pytest.raises(AstRejection) as rejected:
+        extract(
+            program(
+                'wp = cq.Workplane("XY")',
+                "short = wp.filter(lambda e: e.Length() < 5)",
+                "result = short",
+            )
+        )
+    assert rejected.value.reason == "unsupported_call"
+
+
+def test_02a_filter_rejects_other_predicates() -> None:
+    for predicate in (
+        "lambda x: x.Length() < 5",
+        "lambda e: e.Length() > 5",
+        "lambda e: e.Length() < wp",
+    ):
+        with pytest.raises(AstRejection) as rejected:
+            extract(
+                program(
+                    'wp = cq.Workplane("XY")',
+                    "box = wp.box(1, 2, 3)",
+                    'edges = box.edges(">Z")',
+                    f"short = edges.filter({predicate})",
+                    "result = short",
+                )
+            )
+        assert rejected.value.reason == "unsupported_call"
+
+
+def test_02a_transformed_workplane() -> None:
+    extractor = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "rotated = wp.transformed(rotate=(0, 0, 45))",
+            "result = rotated",
+        )
+    )
+    operation = extractor.ast.operations[1]
+    assert operation["method"] == "transformed"
+    assert operation["args"] == []
+    cadquery_workplane = extractor.ast.workplanes[1]
+    assert cadquery_workplane["workplane_kind"] == "custom"
+    assert cadquery_workplane["frame_status"] == "unknown"
+    assert cadquery_workplane["derived_from_workplane_id"] == "op:000000:0"
+    assert cadquery_workplane["args"][0]["expression_kind"] == "tuple"
 
 
 def test_02a_cadquery_selector_forms() -> None:
@@ -296,6 +432,19 @@ def test_02a_cadquery_selector_forms() -> None:
         cadquery_selector = extractor.ast.selectors[0]
         assert cadquery_selector["selector_kind"] == cadquery_selector_kind
         assert cadquery_selector["selected_entity_category"] == "face"
+
+
+def test_02a_construction_sketch_is_not_a_cadquery_profile() -> None:
+    for call in ("circle(2, forConstruction=True)", "circle(2, True)"):
+        extractor = extract(
+            program(
+                'wp = cq.Workplane("XY")',
+                f"guide = wp.{call}",
+                "live = wp.circle(3)",
+                "result = live",
+            )
+        )
+        assert [row["profile_id"] for row in extractor.ast.profiles] == ["op:000002:0"]
 
 
 def test_02a_alias_is_not_an_operation() -> None:
@@ -476,7 +625,6 @@ def test_02a_unknown_method_is_not_a_partial_extraction(tmp_path: Path) -> None:
         ("wp.slot(1, 2)", "unknown_method"),
         ("wp.wires()", "unsupported_call"),
         ("wp.filter(lambda e: e.Length() < 5)", "unsupported_call"),
-        ("wp.transformed(rotate=(0, 0, 45))", "unsupported_call"),
     ],
 )
 def test_02a_signature_conformance(call: str, reason: str) -> None:

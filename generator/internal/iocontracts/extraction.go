@@ -15,7 +15,7 @@ import (
 const ASTSchemaVersion = "cadqa-ast-v2"
 
 // RuntimeSchemaVersion is the 02b schema version.
-const RuntimeSchemaVersion = "cadqa-runtime-v2"
+const RuntimeSchemaVersion = "cadqa-runtime-v3"
 
 // CanonicalizationVersion is the extraction canonicalization version.
 const CanonicalizationVersion = "cadqa-extract-canonicalization-v1"
@@ -244,6 +244,25 @@ type RuntimeProgramRow struct {
 	CacheKey                      string        `parquet:"cache_key"`
 }
 
+// RuntimeTimingRow is one 02b timings.parquet row. It is a run-level
+// measurement report: it is excluded from the runtime result hash and from the
+// 02b unit identity.
+type RuntimeTimingRow struct {
+	TimingSchemaVersion string `parquet:"timing_schema_version"`
+	ProgramID           string `parquet:"program_id"`
+	ProgramSHA256       string `parquet:"program_sha256"`
+	Status              string `parquet:"status"`
+	CacheStatus         string `parquet:"cache_status"`
+	WorkerReadyMS       *int64 `parquet:"worker_ready_ms,optional"`
+	ImportMS            *int64 `parquet:"import_ms,optional"`
+	ExecutionWallMS     *int64 `parquet:"execution_wall_ms,optional"`
+	CPUMs               *int64 `parquet:"cpu_ms,optional"`
+	PeakRSSBytes        *int64 `parquet:"peak_rss_bytes,optional"`
+	TimeoutSeconds      int64  `parquet:"timeout_seconds"`
+	MemoryLimitBytes    int64  `parquet:"memory_limit_bytes"`
+	EnvironmentID       string `parquet:"environment_id"`
+}
+
 // RuntimeRecordingRow is one runtime_recordings row.
 type RuntimeRecordingRow struct {
 	ProgramID                string   `parquet:"program_id"`
@@ -380,6 +399,32 @@ type RuntimeEffectRow struct {
 	VolumeChange   *float64           `parquet:"volume_change,optional"`
 	BBoxChange     *BoundingBoxChange `parquet:"bbox_change,optional"`
 	TopologyChange *TopologyDelta     `parquet:"topology_change,optional"`
+}
+
+// RuntimeRegionRow is one runtime_regions row.
+type RuntimeRegionRow struct {
+	ProgramID     string  `parquet:"program_id"`
+	ProgramSHA256 string  `parquet:"program_sha256"`
+	RegionID      string  `parquet:"region_id"`
+	OperationID   string  `parquet:"operation_id"`
+	RegionSign    string  `parquet:"region_sign"`
+	BeforeStateID *string `parquet:"before_state_id,optional"`
+	AfterStateID  string  `parquet:"after_state_id"`
+	Volume        float64 `parquet:"volume"`
+	Area          float64 `parquet:"area"`
+	BBoxMin       Point3D `parquet:"bbox_min"`
+	BBoxMax       Point3D `parquet:"bbox_max"`
+	Centroid      Point3D `parquet:"centroid"`
+}
+
+// RuntimeProfileAreaRow is one runtime_profile_areas row.
+type RuntimeProfileAreaRow struct {
+	ProgramID         string  `parquet:"program_id"`
+	ProgramSHA256     string  `parquet:"program_sha256"`
+	CadQueryProfileID string  `parquet:"profile_id"`
+	OperationID       string  `parquet:"operation_id"`
+	Area              float64 `parquet:"area"`
+	KernelCall        string  `parquet:"kernel_call"`
 }
 
 // RuntimeFailureRow is one runtime_failures row.

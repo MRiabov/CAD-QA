@@ -60,6 +60,10 @@ type PythonWorker struct {
 	log      *workerLog
 	requests int
 	started  bool
+	// importMS and preloadedRSSBytes are the ready document's startup
+	// measurement. They describe the worker, not any one request.
+	importMS          *int64
+	preloadedRSSBytes *int64
 }
 
 // NewPythonWorker returns a worker for one pipeline stage, configured from the
@@ -178,13 +182,33 @@ func (w *PythonWorker) waitReadyLocked() error {
 		return fmt.Errorf("python worker %s: not ready", w.PipelineStage)
 	}
 	var ready struct {
-		Ready bool `json:"ready"`
+		Ready             bool   `json:"ready"`
+		ImportMS          *int64 `json:"import_ms"`
+		PreloadedRSSBytes *int64 `json:"preloaded_rss_bytes"`
 	}
 	if len(envelope.Result) == 0 || json.Unmarshal(envelope.Result, &ready) != nil || !ready.Ready {
 		w.stopLocked()
 		return fmt.Errorf("python worker %s: did not signal ready", w.PipelineStage)
 	}
+	w.importMS = ready.ImportMS
+	w.preloadedRSSBytes = ready.PreloadedRSSBytes
 	return nil
+}
+
+// ImportMS returns the worker's reported startup import time, or nil when the
+// worker did not report one. It is a measurement, never part of an identity.
+func (w *PythonWorker) ImportMS() *int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.importMS
+}
+
+// PreloadedRSSBytes returns the worker's resident set after its preload, or nil
+// when the platform does not report it.
+func (w *PythonWorker) PreloadedRSSBytes() *int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.preloadedRSSBytes
 }
 
 // ResidentBytes returns the worker process's resident set size, or zero when

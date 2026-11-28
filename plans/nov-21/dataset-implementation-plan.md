@@ -115,8 +115,22 @@ entity IDs, so the `box-with-hole` golden record builds its graph. The Go
 orchestrator reads `scope-constants.yaml` into the run manifest and supplies the
 probe constants and `max_anchor_class_size` to `02b`; `02b` captures the dense
 face-face and face-edge distance residue with the specialized extrema classes,
-and `02c` copies those rows as `distance` measurements. The `02b` process model,
-the timing table and import measurement, and regions and profile areas remain. `P0-W6d` landed the prompt-only view and grader in
+and `02c` copies those rows as `distance` measurements. `02b` also measures the
+added, removed, or construction region solid and each closed CadQuery profile's
+sketch face; `02c` copies them as the region and `cadquery_profile` area
+measurements, and a construction sketch no longer becomes an `AstProfile`
+member (`EX-28`, `EX-29`). The runtime table set changed, so
+`runtime_schema_version` is `cadqa-runtime-v3`. `02b` forks one child per
+program, starts the 30-second clock at the child's ready signal, bounds the
+child's address space above the preloaded baseline, and records CPU and peak
+resident set; the orchestrator writes the per-program `timings.parquet`, and the
+worker ready document carries the preload measurement (`EX-30`). `02a` now
+projects the typed expression tree, accepts the narrow `filter` predicate and
+`transformed`, and records the filter predicate on the CadQuery selector
+(`MC-111`). The
+remaining `P0-W3a` work is the measured `scope-constants` pass and the
+100-program slice report. `P0-W6d` landed the prompt-only
+view and grader in
 `generator/internal/evaluation/`, with the contract in
 [`evaluation.md`](../../docs/dataset/implementation/evaluation.md).
 

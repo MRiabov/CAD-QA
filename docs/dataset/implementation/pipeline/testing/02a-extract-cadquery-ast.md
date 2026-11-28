@@ -2,14 +2,13 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Status:** storage and failure order implemented, 2026-11-27; expression
-projection pending. The AST document contract (`EX-27`) replaces the eight-table
-layout, and the happy path, CadQuery selector forms, alias, signature
+**Status:** storage, expression projection, and the `filter`/`transformed`
+acceptance implemented, 2026-11-28. The AST document contract (`EX-27`) replaces
+the eight-table layout, and the happy path, CadQuery selector forms, filter
+predicate, transformed workplane, expression projection, alias, signature
 conformance, and the failure-mode cases run in
 `generator/python/tests/test_s02a_extract_cadquery_ast.py` against the one
-`ast_program` row and its `ast_json` document.
-`test_02a_expression_tree_is_not_evaluated` waits on the `02a` expression
-projection, not on the storage representation. `import_alias` is the only import
+`ast_program` row and its `ast_json` document. `import_alias` is the only import
 field (`MC-78` closed).
 
 **Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
@@ -69,8 +68,24 @@ from a plane and two vectors yields one operation. Its first argument in
 `ast_json` is a call expression, the plane call has `origin` and `normal`
 keyword expressions, and each of those is a vector call carrying three literals.
 The operation count stays one: nested constructors are expressions, not
-operations. The test asserts the tree shape, never a resolved coordinate. It
-waits on the `02a` expression projection; the document storage is settled.
+operations. The test asserts the tree shape, never a resolved coordinate.
+
+`test_02a_expression_projection`, `test_02a_profile_dimensions_and_points`, and
+`test_02a_alias_target_expression` assert the projected receiver, argument,
+keyword, dimension, point, and alias-subscript trees. A nested call outside the
+closed nested-call set rejects as `unsupported_expression`; it is never
+evaluated.
+
+`test_02a_filter_predicate` accepts `edges.filter(lambda e: e.Length() <= 12.5)`
+and asserts `selector_kind = filter` with the `Length`/`le`/`12.5` predicate. A
+filter without a prior face, edge, or vertex selection, a different parameter,
+a different comparator, or a non-literal threshold rejects. The operation's
+`args` is empty because the expression tree has no comparison node (`MC-111`).
+
+`test_02a_transformed_workplane` accepts `transformed(rotate=(0, 0, 45))` and
+asserts an `AstWorkplane` with `workplane_kind = custom`,
+`frame_status = unknown`, the receiver as `derived_from_workplane_id`, and the
+argument expression.
 
 `test_02a_selector_forms` — three programs write the same CadQuery selector as
 a string, as an implicit no-argument call, and as a `cq.NearestToPointSelector`

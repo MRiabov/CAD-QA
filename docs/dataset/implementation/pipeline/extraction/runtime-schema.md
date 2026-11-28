@@ -6,7 +6,7 @@ This document fixes the runtime artifact schema produced by `02b` (`EX-21`). Fie
 meanings are in the `cadquery/` documents; exact tables and nested models are
 here.
 
-`runtime_schema_version = "cadqa-runtime-v2"`.
+`runtime_schema_version = "cadqa-runtime-v3"`.
 
 ## Common columns
 
@@ -188,8 +188,10 @@ not a missing row.
 | `centroid` | `Point3D` | not null | Region volume centroid. |
 
 One row per added or removed region. A `modify` operation has no row. A region
-whose boolean difference fails is a `geometry_capture` failure, not a missing
-row.
+whose boolean difference fails, or whose difference yields no solid, is a
+`geometry_capture` failure, not a missing row: the region contract has no empty
+row and no null bounding box. A construction operation's region is its whole
+after state; it has no `before_state_id` when the operation starts the program.
 
 ## `runtime_profile_areas`
 
@@ -201,7 +203,8 @@ row.
 | `kernel_call` | `STRING` | not null | Kernel operation that produced the area. |
 
 One row per CadQuery profile that draws a sketch face. A construction profile has
-no row. A non-construction CadQuery profile sketch that produces no face is a
+no row, and neither does an open point set (`pushPoints`), which draws no face by
+design. A closed CadQuery profile sketch that produces no face is a
 `geometry_capture` failure.
 
 ## `runtime_failures`

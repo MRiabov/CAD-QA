@@ -20,7 +20,7 @@ import (
 )
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
-const GraphRuleSetVersion = "cadqa-graph-rules-w3"
+const GraphRuleSetVersion = "cadqa-graph-rules-w4"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).
@@ -35,6 +35,7 @@ type Input struct {
 	OutputDirectory        string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
+	MaxStateEntities       int
 	TolerancePolicyVersion int
 	TolerancePolicySHA256  iocontracts.Sha256
 }
@@ -51,20 +52,22 @@ type Output struct {
 }
 
 type extraction struct {
-	Program            iocontracts.ASTProgramRow
-	Runtime            iocontracts.RuntimeProgramRow
-	Ops                []iocontracts.ASTOperationRow
-	CadQueryWorkplanes []iocontracts.ASTWorkplaneRow
-	Profiles           []iocontracts.ASTProfileRow
-	Paths              []iocontracts.ASTPathRow
-	Selectors          []iocontracts.ASTSelectorRow
-	States             []iocontracts.RuntimeStateRow
-	Entities           []iocontracts.RuntimeEntityRow
-	Topology           []iocontracts.RuntimeTopologyRow
-	RuntimeWP          []iocontracts.RuntimeWorkplaneRow
-	Probes             []iocontracts.RuntimePointProbeRow
-	Pairs              []iocontracts.RuntimePairDistanceRow
-	Effects            []iocontracts.RuntimeEffectRow
+	Program              iocontracts.ASTProgramRow
+	Runtime              iocontracts.RuntimeProgramRow
+	Ops                  []iocontracts.ASTOperationRow
+	CadQueryWorkplanes   []iocontracts.ASTWorkplaneRow
+	Profiles             []iocontracts.ASTProfileRow
+	Paths                []iocontracts.ASTPathRow
+	Selectors            []iocontracts.ASTSelectorRow
+	States               []iocontracts.RuntimeStateRow
+	Entities             []iocontracts.RuntimeEntityRow
+	Topology             []iocontracts.RuntimeTopologyRow
+	RuntimeWP            []iocontracts.RuntimeWorkplaneRow
+	Probes               []iocontracts.RuntimePointProbeRow
+	Pairs                []iocontracts.RuntimePairDistanceRow
+	Effects              []iocontracts.RuntimeEffectRow
+	Regions              []iocontracts.RuntimeRegionRow
+	CadQueryProfileAreas []iocontracts.RuntimeProfileAreaRow
 }
 
 // Run builds one complete graph and its completeness report, or writes a
@@ -78,6 +81,9 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		return Output{}, err
 	}
 	if err := verifyPair(records, input); err != nil {
+		return Output{}, err
+	}
+	if err := checkStateSize(records.States, input.MaxStateEntities); err != nil {
 		return Output{}, err
 	}
 	graph, err := assemble(records, input)
@@ -146,6 +152,12 @@ func readExtraction(input Input) (extraction, error) {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_effects.parquet"), input.ProgramID, func(row iocontracts.RuntimeEffectRow) string { return row.ProgramID }, &records.Effects); err != nil {
+		return extraction{}, err
+	}
+	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_regions.parquet"), input.ProgramID, func(row iocontracts.RuntimeRegionRow) string { return row.ProgramID }, &records.Regions); err != nil {
+		return extraction{}, err
+	}
+	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_profile_areas.parquet"), input.ProgramID, func(row iocontracts.RuntimeProfileAreaRow) string { return row.ProgramID }, &records.CadQueryProfileAreas); err != nil {
 		return extraction{}, err
 	}
 	return records, nil

@@ -398,8 +398,10 @@ adds a memory cap: the number of active passes is at most
 `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`, where
 `worker_resident_bytes` is measured once at startup by loading one preloaded
 worker. That value is a scheduling input; it never enters
-`execution_environment` or a unit identity. Run wall time is bounded by CadQuery
-execution in `02b`, not by graph work (`DS-ADR-15`).
+`execution_environment` or a unit identity. The orchestrator returns the
+previous pipeline stage's reserved heap before it reads `available_memory`, so
+the bound reflects the host rather than the previous pipeline stage's footprint. Run wall time is
+bounded by CadQuery execution in `02b`, not by graph work (`DS-ADR-15`).
 
 | Pipeline stage | Pass | Concurrency |
 |---|---|---|
@@ -466,7 +468,9 @@ not per-unit state; a per-unit JSON checkpoint would repeat the mistake that
 
 `stage_identity_sha256` is SHA-256 over the canonical JSON of
 `{pipeline_stage, schema_version, input_hashes, component_versions,
-policy_hashes}`.
+policy_hashes}`. `policy_hashes` holds only the policy files named for the
+pipeline stage in the table below; a pipeline stage that does not read a policy
+is not invalidated by a change to it.
 
 The unit identity, `artifact_identity_sha256`, is the same composition with the
 unit key and the upstream part hashes for that unit. The `02b` execute CadQuery

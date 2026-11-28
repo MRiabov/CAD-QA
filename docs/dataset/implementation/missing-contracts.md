@@ -402,6 +402,17 @@ closed in the 2026-11-25 benchmark-program-set pass.
   `DS-REQ-41`, the vertex/straight-edge subset is a derived predicate; the
   captured set is the kernel-only residue.
 
+## Closed in the 2026-11-28 02a depth pass
+
+- `MC-111` — the filter lambda's comparison has no expression node. The typed
+  expression tree has `lambda` with a body, but no comparison expression kind, so the
+  comparator and threshold cannot be represented inside the tree. They are
+  carried by `AstSelector.filter_predicate`, and a `filter` operation's `args`
+  is empty; the behavior is recorded in
+  [`expressions.md`](pipeline/extraction/ast/features/expressions.md), and `02b`
+  evaluates the original program text, so no consumer reads the lambda as an
+  expression.
+
 ## Closed in the 2026-11-27 review-ledger pass
 
 - `MC-64` — the review gate has three ledgers. The dataset release task review

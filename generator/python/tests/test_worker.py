@@ -71,13 +71,24 @@ def test_list_stages_is_json() -> None:
     }
 
 
+def assert_ready_document(document: dict[str, Any]) -> None:
+    """Check the ready document and its worker-start measurement."""
+
+    assert document["ok"] is True
+    assert document["protocol_version"] == 1
+    ready = document["result"]
+    assert ready["ready"] is True
+    assert isinstance(ready["import_ms"], int)
+    assert isinstance(ready["preloaded_rss_bytes"], int)
+
+
 def test_ready_document() -> None:
     result = run_worker("01d_normalize_programs")
 
     assert result.returncode == 0
-    assert responses_of(result) == [
-        {"ok": True, "protocol_version": 1, "result": {"ready": True}}
-    ]
+    documents = responses_of(result)
+    assert len(documents) == 1
+    assert_ready_document(documents[0])
 
 
 def test_stage_not_implemented_is_data(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,11 +152,7 @@ def test_worker_serves_multiple_requests() -> None:
         assert process.stdout is not None
 
         ready = json.loads(process.stdout.readline())
-        assert ready == {
-            "ok": True,
-            "protocol_version": 1,
-            "result": {"ready": True},
-        }
+        assert_ready_document(ready)
 
         process.stdin.write("{}\n{}\n")
         process.stdin.flush()

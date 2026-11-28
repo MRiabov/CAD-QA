@@ -42,11 +42,6 @@ SHAPE_RECEIVER = frozenset({BindingKind.SHAPE})
 EDGE_RECEIVER = frozenset({BindingKind.EDGE})
 MODULE_RECEIVER = frozenset({BindingKind.MODULE})
 
-# Methods whose argument expressions are not projected yet. They are
-# allowlisted, so a rejection names the pending projection instead of
-# `unknown_method`; an entry leaves this set when its projection lands.
-DEFERRED_METHODS = frozenset({"filter", "transformed"})
-
 # CadQuery selector methods the contract excludes by scope. They are real
 # CadQuery methods, so the reason is `unsupported_call`, not `unknown_method`.
 SCOPE_EXCLUDED_METHODS = frozenset({"wires", "solids"})
@@ -245,6 +240,7 @@ SIGNATURES: tuple[Signature, ...] = (
         operation_kind="workplane",
     ),
     _method("workplaneFromTagged", "name", operation_kind="workplane"),
+    _method("transformed", optional=("rotate", "offset"), operation_kind="workplane"),
     _method("center", "x", "y", operation_kind="sketch"),
     _method(
         "translate",

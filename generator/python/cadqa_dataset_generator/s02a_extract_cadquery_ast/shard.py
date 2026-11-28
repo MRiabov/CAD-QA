@@ -6,7 +6,6 @@ parts, writes the AST tables and the failure part, and returns the 02a result.
 
 from __future__ import annotations
 
-import os
 import shutil
 import uuid
 from collections.abc import Mapping
@@ -28,6 +27,7 @@ from cadqa_dataset_generator.flush import FlushTracker
 from cadqa_dataset_generator.parquet_writer import (
     PartWriter,
     replace_directory,
+    sync_directory,
     table_from_rows,
     write_parquet_atomic,
 )
@@ -200,11 +200,7 @@ def _write_tables(
                     "cadqa.complete": "true" if complete else "false",
                 },
             )
-        descriptor = os.open(temporary, os.O_RDONLY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
+        sync_directory(temporary)
         replace_directory(temporary, part_directory)
     finally:
         if temporary.exists():

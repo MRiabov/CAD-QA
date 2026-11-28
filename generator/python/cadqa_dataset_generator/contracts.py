@@ -165,6 +165,10 @@ class S02bExecuteCadqueryResult(BaseModel):
     runtime_part_directory: str = ""
     failure_part_path: str = ""
     runtime_status: str = Field(pattern=r"^(success|failure)$")
+    worker_ready_ms: int | None = Field(default=None, ge=0)
+    execution_wall_ms: int | None = Field(default=None, ge=0)
+    cpu_ms: int | None = Field(default=None, ge=0)
+    peak_rss_bytes: int | None = Field(default=None, ge=0)
 
 
 class S02bExecuteCadqueryContract(BaseModel):

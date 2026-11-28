@@ -62,6 +62,14 @@ arguments that are present. Omitted optional arguments are absent, not null.
 `is_closed` is true for the closed profile methods. `pushPoints` is an open point
 set.
 
+A sketch call with `forConstruction=True` is not a CadQuery profile: it records
+no `AstProfile` member, because CadQuery excludes the construction wire from the
+pending wire set and the graph contract makes a construction CadQuery profile neither a
+`cadquery_profile` entity nor an area row. The operation is still recorded. A
+non-literal `forConstruction` argument is not decidable at extraction time and
+stays a CadQuery profile; `02b` then rejects it as a closed CadQuery profile that drew no pending
+wire.
+
 The CadQuery workplane reference is the receiver binding's current `workplane_id`.
 `profile_id` is `<operation_id>:<ordinal>`; the ordinal is program order within the
 operation.

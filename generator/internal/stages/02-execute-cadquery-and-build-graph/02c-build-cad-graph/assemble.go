@@ -91,6 +91,12 @@ func assemble(records extraction, input Input) (graph, error) {
 	if err := b.pairMeasurements(); err != nil {
 		return graph{}, err
 	}
+	if err := b.regionMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.cadQueryProfileAreaMeasurements(); err != nil {
+		return graph{}, err
+	}
 	if err := b.finalize(); err != nil {
 		return graph{}, err
 	}
@@ -266,7 +272,18 @@ func (b *builder) astNodes() error {
 			return err
 		}
 	}
+	areasByCadQueryProfile := map[string]iocontracts.RuntimeProfileAreaRow{}
+	for _, area := range b.records.CadQueryProfileAreas {
+		areasByCadQueryProfile[area.CadQueryProfileID] = area
+	}
 	for _, cadQueryProfile := range b.records.Profiles {
+		_, hasArea := areasByCadQueryProfile[cadQueryProfile.CadQueryProfileID]
+		if cadQueryProfile.IsClosed && !hasArea {
+			return fmt.Errorf("CadQuery profile %q has no runtime area row", cadQueryProfile.CadQueryProfileID)
+		}
+		if !cadQueryProfile.IsClosed && hasArea {
+			return fmt.Errorf("open CadQuery profile %q has an area row", cadQueryProfile.CadQueryProfileID)
+		}
 		cadQueryProfileID := cadQueryProfile.CadQueryProfileID
 		if err := b.addEntity(
 			iocontracts.CADGraphEntityCadQueryProfile,
@@ -544,6 +561,11 @@ func (b *builder) endpointNodes() error {
 }
 
 func (b *builder) regionNodes() error {
+	regionByOperation := map[string]iocontracts.RuntimeRegionRow{}
+	for _, region := range b.records.Regions {
+		regionByOperation[region.OperationID] = region
+	}
+	neutral := volumeNeutralOperations(b.records.Effects)
 	for _, operation := range b.records.Ops {
 		if !operation.IsStateProducing || operation.FeatureKind == nil {
 			continue
@@ -551,6 +573,16 @@ func (b *builder) regionNodes() error {
 		sign, ok := regionSign(*operation.FeatureKind)
 		if !ok {
 			continue
+		}
+		region, hasRegion := regionByOperation[operation.OperationID]
+		if !hasRegion {
+			if neutral[operation.OperationID] {
+				continue
+			}
+			return fmt.Errorf("operation %q has no runtime region row", operation.OperationID)
+		}
+		if iocontracts.RegionSign(region.RegionSign) != sign {
+			return fmt.Errorf("operation %q region sign is %q, want %q", operation.OperationID, region.RegionSign, sign)
 		}
 		localID := operation.OperationID + ":region"
 		if err := b.addEntity(
@@ -569,7 +601,7 @@ func (b *builder) regionNodes() error {
 
 func regionSign(featureKind string) (iocontracts.RegionSign, bool) {
 	switch featureKind {
-	case "add_material":
+	case "add_material", "construction":
 		return iocontracts.RegionAdded, true
 	case "remove_material":
 		return iocontracts.RegionRemoved, true
@@ -752,12 +784,16 @@ func (b *builder) topologyRelations() error {
 }
 
 func (b *builder) materialRelations() error {
+	regionOperations := map[string]bool{}
+	for _, region := range b.records.Regions {
+		regionOperations[region.OperationID] = true
+	}
 	for _, operation := range b.records.Ops {
 		if !operation.IsStateProducing || operation.FeatureKind == nil {
 			continue
 		}
 		sign, ok := regionSign(*operation.FeatureKind)
-		if !ok {
+		if !ok || !regionOperations[operation.OperationID] {
 			continue
 		}
 		featureNode, err := requireNode(b.entityKeys, operation.OperationID+":feature")

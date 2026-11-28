@@ -223,7 +223,7 @@ a release artifact.
 | `cpu_ms` | `INT64` | null | User plus system CPU of the child, from the parent's wait accounting. Null on a cache hit or when the platform does not report it. |
 | `peak_rss_bytes` | `INT64` | null | Peak resident set of the child. Null on a cache hit or when the platform does not report it. |
 | `timeout_seconds` | `INT64` | not null | The child wall-clock limit in force. |
-| `memory_limit_bytes` | `INT64` | not null | The child address-space limit in force. |
+| `memory_limit_bytes` | `INT64` | not null | The declared per-child execution budget that the address-space limit adds to the child's inherited preload address space (`02b`). |
 | `environment_id` | `STRING` | not null | The canonical `ExecutionEnvironment` identity. |
 
 `execution_wall_ms` is the number compared with the `DS-ADR-15` budget. Import

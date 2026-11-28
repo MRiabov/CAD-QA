@@ -31,7 +31,15 @@ PART_METADATA_KEYS = (
 )
 
 
-def _sync_directory(directory: Path) -> None:
+def sync_directory(directory: Path) -> None:
+    """Fsync a directory entry after a rename.
+
+    ``Path.open`` cannot open a directory, so the descriptor is taken with
+    ``os.open`` and released in a ``finally``. That is the only way to make a
+    directory entry durable on Linux; the raw descriptor has no ``with``
+    protocol.
+    """
+
     descriptor = os.open(directory, os.O_RDONLY)
     try:
         os.fsync(descriptor)
@@ -72,7 +80,7 @@ def write_parquet_atomic(
         with open(temporary, "rb") as handle:
             os.fsync(handle.fileno())
         os.replace(temporary, target)
-        _sync_directory(target.parent)
+        sync_directory(target.parent)
     finally:
         if temporary.exists():
             temporary.unlink(missing_ok=True)

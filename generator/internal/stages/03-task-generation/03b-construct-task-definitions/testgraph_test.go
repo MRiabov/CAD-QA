@@ -79,6 +79,8 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 	}
 	var runtimeResult shared.S02bExecuteCadqueryResult
 	runWorker(t, ctx, root, "02b_execute_cadquery", shared.S02bExecuteCadqueryRequest{
+		ArtifactIdentitySHA256:   strings.Repeat("0", 64),
+		GeneratorVersion:         "test",
 		NormalizedPartPath:       normalizedPath,
 		ASTPartDirectory:         astResult.ASTPartDirectory,
 		OutputDirectory:          runtimeDirectory,
@@ -109,6 +111,7 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 		OutputDirectory:        graphDirectory,
 		ArtifactIdentitySHA256: iocontracts.Sha256(sha256Text("graph-fixture")),
 		GeneratorVersion:       "test",
+		MaxStateEntities:       500,
 		TolerancePolicyVersion: 1,
 		TolerancePolicySHA256:  iocontracts.Sha256(sha256Text("tolerance-fixture")),
 	}); err != nil {

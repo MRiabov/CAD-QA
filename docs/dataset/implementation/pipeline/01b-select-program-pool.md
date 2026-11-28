@@ -44,6 +44,10 @@ Within the in-scope pool:
    deduplicate across collections or across P and C. Within each duplicate group,
    keep the record with the lexicographically smallest `source_id`; record the
    discarded IDs and any family conflict. The survivor's family is used.
+   Collections are processed in `policy.scope.collections` order, and a
+   collection's duplicate exclusions are emitted as one block, so the artifact's
+   row order is a function of the policy and the input and a rerun writes the
+   same bytes.
 2. Apply the hard family cap: at most two active programs per
    `cadevolve_program_family_id`. The cap counts active programs; a family at the
    cap can still supply reserve rows.

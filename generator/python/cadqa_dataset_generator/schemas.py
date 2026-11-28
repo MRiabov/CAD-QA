@@ -246,6 +246,34 @@ RUNTIME_EFFECTS = pa.schema(
     ]
 )
 
+RUNTIME_REGIONS = pa.schema(
+    [
+        ("program_id", pa.string()),
+        ("program_sha256", pa.string()),
+        ("region_id", pa.string()),
+        ("operation_id", pa.string()),
+        ("region_sign", pa.string()),
+        ("before_state_id", pa.string()),
+        ("after_state_id", pa.string()),
+        ("volume", pa.float64()),
+        ("area", pa.float64()),
+        ("bbox_min", POINT3D),
+        ("bbox_max", POINT3D),
+        ("centroid", POINT3D),
+    ]
+)
+
+RUNTIME_PROFILE_AREAS = pa.schema(
+    [
+        ("program_id", pa.string()),
+        ("program_sha256", pa.string()),
+        ("profile_id", pa.string()),
+        ("operation_id", pa.string()),
+        ("area", pa.float64()),
+        ("kernel_call", pa.string()),
+    ]
+)
+
 RUNTIME_FAILURES = pa.schema(
     [
         ("program_id", pa.string()),
@@ -270,6 +298,8 @@ RUNTIME_TABLES = {
     "runtime_point_probes.parquet": RUNTIME_POINT_PROBES,
     "runtime_pair_distances.parquet": RUNTIME_PAIR_DISTANCES,
     "runtime_effects.parquet": RUNTIME_EFFECTS,
+    "runtime_regions.parquet": RUNTIME_REGIONS,
+    "runtime_profile_areas.parquet": RUNTIME_PROFILE_AREAS,
     "runtime_failures.parquet": RUNTIME_FAILURES,
 }
 

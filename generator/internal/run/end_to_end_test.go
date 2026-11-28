@@ -218,6 +218,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if len(failures) != 0 {
 		t.Fatalf("release has %d failures, want 0", len(failures))
 	}
+	assertExecuteCadqueryTimings(t, runDir, pool, "executed")
 	for _, pipelineStage := range []string{"01d-normalize-programs", "02a-extract-cadquery-ast", "02b-execute-cadquery", "02c-build-cad-graph"} {
 		entries, err := os.ReadDir(filepath.Join(runsRoot, "cache", pipelineStage))
 		if err != nil {
@@ -395,6 +396,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if got := fileHash(t, filepath.Join(releaseDir, "release.parquet")); got != releaseHash {
 		t.Fatalf("resume run changed release.parquet")
 	}
+	assertExecuteCadqueryTimings(t, runDir, pool, "cache_hit")
 
 	var status bytes.Buffer
 	if err := Status(context.Background(), runDir, &status); err != nil {
@@ -1040,4 +1042,37 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 	})
 
+}
+
+// assertExecuteCadqueryTimings checks the run-level timing report: one row per
+// selected program, sorted by program hash, with the pass's cache status.
+func assertExecuteCadqueryTimings(t *testing.T, runDir string, pool fixture, cacheStatus string) {
+	t.Helper()
+	rows, err := shared.ReadParquet[iocontracts.RuntimeTimingRow](filepath.Join(runDir, "02b-execute-cadquery", "timings.parquet"))
+	if err != nil {
+		t.Fatalf("read 02b timings: %v", err)
+	}
+	if len(rows) != len(pool.Programs) {
+		t.Fatalf("02b timings has %d rows, want %d", len(rows), len(pool.Programs))
+	}
+	for index, row := range rows {
+		if index > 0 && rows[index-1].ProgramSHA256 >= row.ProgramSHA256 {
+			t.Fatalf("02b timings are not sorted by program hash at row %d", index)
+		}
+		if row.Status != "success" || row.CacheStatus != cacheStatus {
+			t.Fatalf("timing row %s = %s/%s, want success/%s", row.ProgramSHA256, row.Status, row.CacheStatus, cacheStatus)
+		}
+		if row.TimeoutSeconds != 30 || row.MemoryLimitBytes != 2<<30 || row.EnvironmentID == "" {
+			t.Fatalf("timing row %s has limits %d/%d in %q", row.ProgramSHA256, row.TimeoutSeconds, row.MemoryLimitBytes, row.EnvironmentID)
+		}
+		if cacheStatus == "cache_hit" {
+			if row.WorkerReadyMS != nil || row.ExecutionWallMS != nil || row.CPUMs != nil || row.PeakRSSBytes != nil || row.ImportMS != nil {
+				t.Fatalf("cache-hit timing row %s carries timings", row.ProgramSHA256)
+			}
+			continue
+		}
+		if row.WorkerReadyMS == nil || row.ExecutionWallMS == nil || row.PeakRSSBytes == nil || *row.PeakRSSBytes <= 0 {
+			t.Fatalf("executed timing row %s is incomplete: %+v", row.ProgramSHA256, row)
+		}
+	}
 }

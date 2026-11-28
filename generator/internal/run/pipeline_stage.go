@@ -48,8 +48,9 @@ func (e *environment) flushPolicy() shared.FlushPolicy {
 	return shared.FlushPolicy{Interval: e.options.FlushInterval, Rows: e.options.FlushRows}
 }
 
-// cadqueryScopeConstants are the scope-record numbers 02b reads.
+// cadqueryScopeConstants are the scope-record numbers 02b and 02c read.
 type cadqueryScopeConstants struct {
+	maxStateEntities         int
 	maxAnchorClassSize       int
 	probeGridMM              float64
 	probeSamplingToleranceMM float64
@@ -57,9 +58,13 @@ type cadqueryScopeConstants struct {
 	probeAttemptLimit        int
 }
 
-// cadqueryScopeConstants reads the four probe constants and the reference-class
-// bound from the run's scope record.
+// cadqueryScopeConstants reads the state and reference-class bounds, and the
+// four probe constants, from the run's scope record.
 func (e *environment) cadqueryScopeConstants() (cadqueryScopeConstants, error) {
+	maxStateEntities, err := e.scopeConstants.MaxStateEntities()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
 	maxAnchorClassSize, err := e.scopeConstants.MaxAnchorClassSize()
 	if err != nil {
 		return cadqueryScopeConstants{}, err
@@ -81,6 +86,7 @@ func (e *environment) cadqueryScopeConstants() (cadqueryScopeConstants, error) {
 		return cadqueryScopeConstants{}, err
 	}
 	return cadqueryScopeConstants{
+		maxStateEntities:         maxStateEntities,
 		maxAnchorClassSize:       maxAnchorClassSize,
 		probeGridMM:              probeGridMM,
 		probeSamplingToleranceMM: probeSamplingToleranceMM,
@@ -219,13 +225,7 @@ func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineSt
 		}
 		inputs["execution_environment"] = string(environmentHash)
 	}
-	policyHashes := map[string]string{
-		"balance":          string(e.manifest.PolicyFiles.Balance.SHA256),
-		"checks":           string(e.manifest.PolicyFiles.Checks.SHA256),
-		"prompts":          string(e.manifest.PolicyFiles.Prompts.SHA256),
-		"tolerance":        string(e.manifest.PolicyFiles.Tolerance.SHA256),
-		"tolerance_policy": string(e.manifest.TolerancePolicySHA256),
-	}
+	policyHashes := pipelineStagePolicyHashes(pipelineStage, e.manifest)
 	document := pipelineStageIdentityDocument{
 		PipelineStage:     pipelineStage,
 		SchemaVersion:     pipelineStageSchemaVersion(pipelineStage),
@@ -234,6 +234,32 @@ func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineSt
 		PolicyHashes:      policyHashes,
 	}
 	return shared.SHA256Canonical(document)
+}
+
+// pipelineStagePolicyHashes returns the policy-file hashes the run-contract
+// identity table names for one pipeline stage. A pipeline stage that does not
+// read a policy file is not invalidated by a change to it.
+func pipelineStagePolicyHashes(pipelineStage iocontracts.PipelineStageStem, manifest iocontracts.RunManifest) map[string]string {
+	hashes := map[string]string{}
+	switch pipelineStage {
+	case iocontracts.Stem02bExecuteCadQuery:
+		hashes["scope_constants"] = string(manifest.PolicyFiles.ScopeConstants.SHA256)
+	case iocontracts.Stem02cBuildCADGraph:
+		hashes["scope_constants"] = string(manifest.PolicyFiles.ScopeConstants.SHA256)
+		hashes["tolerance"] = string(manifest.PolicyFiles.Tolerance.SHA256)
+		hashes["tolerance_policy"] = string(manifest.TolerancePolicySHA256)
+	case iocontracts.Stem03aAllocateTaskQuotas:
+		hashes["balance"] = string(manifest.PolicyFiles.Balance.SHA256)
+		hashes["scope_constants"] = string(manifest.PolicyFiles.ScopeConstants.SHA256)
+	case iocontracts.Stem04RenderPromptAndChoices:
+		hashes["prompts"] = string(manifest.PolicyFiles.Prompts.SHA256)
+	case iocontracts.Stem05ValidateAndExportRelease:
+		hashes["balance"] = string(manifest.PolicyFiles.Balance.SHA256)
+		hashes["checks"] = string(manifest.PolicyFiles.Checks.SHA256)
+		hashes["prompts"] = string(manifest.PolicyFiles.Prompts.SHA256)
+		hashes["scope_constants"] = string(manifest.PolicyFiles.ScopeConstants.SHA256)
+	}
+	return hashes
 }
 
 func (e *environment) pipelineStagePartsHash(pipelineStage iocontracts.PipelineStageStem) (iocontracts.Sha256, error) {

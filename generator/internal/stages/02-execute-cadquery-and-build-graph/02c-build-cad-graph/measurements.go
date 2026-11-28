@@ -232,6 +232,50 @@ func (b *builder) pairMeasurements() error {
 	return nil
 }
 
+// regionMeasurements copies the region solid's volume, area, bounding box, and
+// centroid. `02b` measures them with the kernel boolean difference; `02c` does
+// not derive them from consecutive states.
+func (b *builder) regionMeasurements() error {
+	for _, region := range b.records.Regions {
+		subject, ok := b.entityKeys[region.OperationID+":region"]
+		if !ok {
+			return fmt.Errorf("region %q has no CAD graph entity", region.RegionID)
+		}
+		box := iocontracts.BoundingBox{Min: region.BBoxMin, Max: region.BBoxMax}
+		measurements := []struct {
+			valueKind iocontracts.MeasurementType
+			value     iocontracts.MeasurementValue
+			unit      iocontracts.MeasurementUnit
+		}{
+			{iocontracts.MeasureVolume, scalarValue(region.Volume), iocontracts.UnitCubicMillimetre},
+			{iocontracts.MeasureArea, scalarValue(region.Area), iocontracts.UnitSquareMillimetre},
+			{iocontracts.MeasureBoundingBox, boundingBoxValue(box), iocontracts.UnitMillimetre},
+			{iocontracts.MeasureCentroid, pointValue(region.Centroid), iocontracts.UnitMillimetre},
+		}
+		for _, measurement := range measurements {
+			if err := b.addMeasurement(subject, nil, measurement.valueKind, measurement.value, measurement.unit, "runtime_region_measurement"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// cadQueryProfileAreaMeasurements copies the sketch face area `02b` measured
+// before the solid-producing operation consumed the CadQuery profile.
+func (b *builder) cadQueryProfileAreaMeasurements() error {
+	for _, area := range b.records.CadQueryProfileAreas {
+		subject, ok := b.entityKeys[area.CadQueryProfileID]
+		if !ok {
+			return fmt.Errorf("CadQuery profile %q has no CAD graph entity", area.CadQueryProfileID)
+		}
+		if err := b.addMeasurement(subject, nil, iocontracts.MeasureArea, scalarValue(area.Area), iocontracts.UnitSquareMillimetre, "runtime_profile_area"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func allEntityTypes() []iocontracts.CADGraphEntityType {
 	return []iocontracts.CADGraphEntityType{
 		iocontracts.CADGraphEntityCadQueryScript,

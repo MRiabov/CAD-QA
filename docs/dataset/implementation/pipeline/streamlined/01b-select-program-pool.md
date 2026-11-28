@@ -27,7 +27,7 @@ WRITE:
 TRANSFORM:
 
 - scope: `policy.scope`; C only for P0/P1 (`ABC-C`, `CADEvolve-C-core`, `ShapeNet-C`); P2 adds P as a separate pool sized inside its own tier, never against a combined C+P total
-- deduplicate by `normalized_source_code_hash` within each collection; keep the lexicographically smallest `source_id`; record discarded IDs and family conflicts; the survivor's family wins; never deduplicate across collections or across P and C
+- deduplicate by `normalized_source_code_hash` within each collection; keep the lexicographically smallest `source_id`; record discarded IDs and family conflicts; the survivor's family wins; never deduplicate across collections or across P and C; process collections in policy order so the artifact's row order and bytes are a function of the input
 - hard family cap: at most `policy.family_cap` (2) active programs per `cadevolve_program_family_id`; reserve programs do not count toward the cap
 - feature-tag reservation: at least `policy.feature_tag_minimum` (50) active seats for each tag in `policy.tag_list`; one program may satisfy several; `kernel_vertex_selector` is diagnostic with no quota
 - collection minimum: `policy.collection_minimum` (300) active per in-scope collection; tag reservations count toward it

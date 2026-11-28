@@ -17,8 +17,8 @@ func TestLoadScopeConstants(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if version != 1 {
-		t.Fatalf("version = %d, want 1", version)
+	if version != 4 {
+		t.Fatalf("version = %d, want the committed revision 4", version)
 	}
 	if hash == "" {
 		t.Fatalf("file hash is empty")
@@ -27,8 +27,8 @@ func TestLoadScopeConstants(t *testing.T) {
 		t.Fatalf("implementation_scope = %q, want p0", document.ImplementationScope)
 	}
 	maxStateEntities, err := document.MaxStateEntities()
-	if err != nil || maxStateEntities != 500 {
-		t.Fatalf("max_state_entities = %d, %v, want 500", maxStateEntities, err)
+	if err != nil || maxStateEntities != 2100 {
+		t.Fatalf("max_state_entities = %d, %v, want the measured 2100", maxStateEntities, err)
 	}
 	maxAnchorClassSize, err := document.MaxAnchorClassSize()
 	if err != nil || maxAnchorClassSize != 8 {

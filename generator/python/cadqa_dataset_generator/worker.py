@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import sys
+import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -47,6 +48,24 @@ from cadqa_dataset_generator.contracts import (
 )
 
 PipelineStageRunner = Callable[[Any], Any]
+
+# Worker start, used by the ready document to report the CadQuery/OCP import.
+# It is a startup measurement, never part of an artifact identity.
+PROCESS_START_MONOTONIC = time.monotonic()
+
+
+def _resident_bytes() -> int | None:
+    """Return the process resident set size, or None where it is not exposed."""
+
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            for line in status:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        return None
+    return None
+
 
 # TODO(bootstrap): remove the free-form fallback as each remaining
 # pipeline stage gets an entry in PIPELINE_STAGE_CONTRACTS.
@@ -210,7 +229,13 @@ def _serve(pipeline_stage: str) -> int:
             WorkerResponse(
                 ok=True,
                 protocol_version=WORKER_PROTOCOL_VERSION,
-                result={"ready": True},
+                result={
+                    "ready": True,
+                    "import_ms": int(
+                        (time.monotonic() - PROCESS_START_MONOTONIC) * 1000
+                    ),
+                    "preloaded_rss_bytes": _resident_bytes(),
+                },
             )
         )
     )

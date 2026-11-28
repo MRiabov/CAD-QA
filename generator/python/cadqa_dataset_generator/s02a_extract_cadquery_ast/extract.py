@@ -5,10 +5,9 @@ cadquery as cq``, top-level assignments, one CadQuery call per assignment, and
 no control flow. A rejection is one failure record, never a partial result.
 
 The closed allowlist and argument contract live in ``signatures``. The AST
-document storage is settled (`EX-27`); expression-tree projection and the
-`filter`/`transformed` methods remain the next `02a` depth item, so a call that
-needs them is rejected rather than half-projected and the document carries empty
-expression fields for now.
+document storage is settled (`EX-27`); the document carries the typed expression
+tree for every operation, CadQuery workplane, CadQuery profile, alias, and
+CadQuery selector, and the narrow `filter` predicate.
 """
 
 from __future__ import annotations
@@ -23,10 +22,23 @@ from cadqa_dataset_generator.canonicalization import (
     canonical_json,
     sha256_canonical,
 )
+from cadqa_dataset_generator.s02a_extract_cadquery_ast.s02a_ast_values import (
+    argument as bound_argument,
+)
+from cadqa_dataset_generator.s02a_extract_cadquery_ast.s02a_ast_values import (
+    call_name,
+    expression,
+    filter_predicate,
+    literal,
+    literal_points,
+    number,
+    span,
+    vector,
+    vector_expression,
+)
 from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
     CADQUERY_PROFILE_KINDS,
     CADQUERY_SELECTOR_CATEGORIES,
-    DEFERRED_METHODS,
     MODULE_ALIAS,
     NAMED_PLANES,
     PATH_KINDS,
@@ -39,7 +51,7 @@ from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
 
 PIPELINE_STAGE = "02a_extract_cadquery_ast"
 AST_SCHEMA_VERSION = "cadqa-ast-v2"
-EXTRACTOR_VERSION = "2"
+EXTRACTOR_VERSION = "3"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -121,88 +133,26 @@ class ProgramAst:
         }
 
 
-def _span(ast_node: ast.expr | ast.stmt) -> dict[str, int]:
-    return {
-        "start_line": ast_node.lineno,
-        "start_column": ast_node.col_offset,
-        "end_line": getattr(ast_node, "end_lineno", ast_node.lineno) or ast_node.lineno,
-        "end_column": getattr(ast_node, "end_col_offset", ast_node.col_offset)
-        or ast_node.col_offset,
-    }
+def _is_construction(call: ast.Call, signature: Signature) -> bool:
+    """Return whether a sketch call explicitly marks itself construction geometry.
 
-
-def _call_name(call: ast.Call) -> str:
-    if isinstance(call.func, ast.Name):
-        return call.func.id
-    if isinstance(call.func, ast.Attribute):
-        return call.func.attr
-    return ""
-
-
-def _literal(ast_node: ast.AST | None) -> Any:
-    if ast_node is None:
-        return None
-    try:
-        return ast.literal_eval(ast_node)
-    except (ValueError, SyntaxError):
-        return None
-
-
-def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _number(ast_node: ast.AST | None) -> float | None:
-    value = _literal(ast_node)
-    if _is_number(value):
-        return float(value)
-    return None
-
-
-def _vector(ast_node: ast.AST | None) -> dict[str, float] | None:
-    """Return a literal three-element point, or None.
-
-    Only literal and unary-literal coordinates are fixed at AST time; a point
-    that needs evaluation stays in the operation arguments (`MC-77`).
+    A construction solid is not a `cadquery_profile` graph entity and has no area
+    row, so it must not become an `AstProfile` record. CadQuery implements the
+    flag by keeping the drawn wire out of the pending-wire set; only a literal
+    ``True`` is decidable here. A non-literal flag stays a CadQuery profile, and
+    `02b` then rejects it as a closed CadQuery profile that drew no pending wire
+    instead of silently dropping it.
     """
 
-    value = _literal(ast_node)
-    if (
-        isinstance(value, (list, tuple))
-        and len(value) == 3
-        and all(_is_number(coordinate) for coordinate in value)
-    ):
-        return {
-            "x": float(value[0]),
-            "y": float(value[1]),
-            "z": float(value[2]),
-        }
-    return None
-
-
-def _vector_expression(ast_node: ast.AST | None) -> dict[str, float] | None:
-    """Return a fixed point from a literal or a `cq.Vector(...)` call."""
-
-    literal = _vector(ast_node)
-    if literal is not None:
-        return literal
-    if (
-        isinstance(ast_node, ast.Call)
-        and _call_name(ast_node) == "Vector"
-        and isinstance(ast_node.func, ast.Attribute)
-        and isinstance(ast_node.func.value, ast.Name)
-        and ast_node.func.value.id == MODULE_ALIAS
-    ):
-        coordinates = [_literal(argument) for argument in ast_node.args]
-        if len(coordinates) in (2, 3) and all(
-            _is_number(coordinate) for coordinate in coordinates
-        ):
-            return {
-                "x": float(coordinates[0]),
-                "y": float(coordinates[1]),
-                "z": float(coordinates[2]) if len(coordinates) == 3 else 0.0,
-            }
-    return None
+    names = signature.required + signature.optional
+    if "forConstruction" not in names:
+        return False
+    index = names.index("forConstruction")
+    value: ast.expr | None = call.args[index] if index < len(call.args) else None
+    for keyword in call.keywords:
+        if keyword.arg == "forConstruction":
+            value = keyword.value
+    return isinstance(value, ast.Constant) and value.value is True
 
 
 class Extractor:
@@ -289,14 +239,26 @@ class Extractor:
         value = statement.value
         if isinstance(value, ast.Name):
             target_binding = self._binding(value.id, statement)
-            self._record_alias(statement, order, target, "name", value.id)
+            self._record_alias(
+                statement,
+                order,
+                target,
+                "name",
+                value.id,
+                self._expression(value, statement.lineno),
+            )
             self.bindings[target] = replace(target_binding)
             return
         if isinstance(value, ast.Subscript):
             root = self._subscript_root(value)
             target_binding = self.bindings.get(root) if root is not None else None
             self._record_alias(
-                statement, order, target, "subscript", root if target_binding else None
+                statement,
+                order,
+                target,
+                "subscript",
+                root if target_binding else None,
+                self._expression(value, statement.lineno),
             )
             self.bindings[target] = (
                 replace(target_binding)
@@ -330,13 +292,6 @@ class Extractor:
             self.reject(
                 "unsupported_call",
                 f"{method}() is outside the P0 CadQuery selector scope",
-                statement.lineno,
-            )
-        if qualifier is None and method in DEFERRED_METHODS:
-            self.reject(
-                "unsupported_call",
-                f"{method}() is allowlisted; its expression projection is not "
-                "implemented yet",
                 statement.lineno,
             )
         signature = SIGNATURE_BY_CALL.get((qualifier, method))
@@ -486,6 +441,7 @@ class Extractor:
         target: str,
         alias_kind: str,
         target_var: str | None,
+        target_expression: dict[str, Any],
     ) -> None:
         self.ast.aliases.append(
             {
@@ -497,7 +453,8 @@ class Extractor:
                 "source_line": statement.lineno,
                 "result_var": target,
                 "target_var": target_var,
-                "source_span": _span(statement),
+                "target_expression": target_expression,
+                "source_span": span(statement),
             }
         )
 
@@ -522,6 +479,12 @@ class Extractor:
             add(keyword.value)
         return names
 
+    def _expression(self, ast_node: ast.AST, line: int) -> dict[str, Any]:
+        return expression(ast_node, line, self.reject)
+
+    def _filter_predicate(self, ast_node: ast.AST, line: int) -> dict[str, Any]:
+        return filter_predicate(ast_node, line, self.reject)
+
     def _record_operation(
         self,
         statement: ast.Assign,
@@ -540,11 +503,29 @@ class Extractor:
                 "operation_id": operation_id,
                 "order": order,
                 "source_line": statement.lineno,
-                "source_span": _span(call),
+                "source_span": span(call),
                 "result_var": target,
                 "method": _display_method(signature),
                 "operation_kind": signature.operation_kind,
+                "receiver": (
+                    self._expression(call.func.value, statement.lineno)
+                    if isinstance(call.func, ast.Attribute)
+                    else None
+                ),
                 "receiver_var": receiver_name,
+                # The filter lambda has no comparison expression form; its fields live
+                # in the CadQuery selector's filter_predicate.
+                "args": []
+                if signature.method == "filter"
+                else [
+                    self._expression(argument, statement.lineno)
+                    for argument in call.args
+                ],
+                "kwargs": {
+                    keyword.arg: self._expression(keyword.value, statement.lineno)
+                    for keyword in call.keywords
+                    if keyword.arg is not None
+                },
                 "input_vars": self._input_vars(call),
                 "is_state_producing": signature.state_producing,
                 "feature_kind": signature.feature_kind
@@ -575,7 +556,7 @@ class Extractor:
                 cadquery_workplane=row,
             )
             return
-        if signature.method in {"workplane", "workplaneFromTagged"}:
+        if signature.method in {"workplane", "workplaneFromTagged", "transformed"}:
             row = self._derive_workplane(
                 call, operation_id, receiver_binding, signature.method, statement
             )
@@ -590,7 +571,9 @@ class Extractor:
             binding = _inherit(receiver_binding)
         else:
             binding = Binding(signature.result)
-        if signature.method in CADQUERY_PROFILE_KINDS:
+        if signature.method in CADQUERY_PROFILE_KINDS and not _is_construction(
+            call, signature
+        ):
             cadquery_profile_kind, is_closed = CADQUERY_PROFILE_KINDS[signature.method]
             self.ast.profiles.append(
                 {
@@ -599,14 +582,15 @@ class Extractor:
                     "profile_id": f"{operation_id}:0",
                     "operation_id": operation_id,
                     "profile_kind": cadquery_profile_kind,
-                    "points": [],
+                    "dimensions": self._cadquery_profile_dimensions(call, signature),
+                    "points": literal_points(call, signature),
                     "is_closed": is_closed,
                     "workplane_id": (
                         receiver_binding.cadquery_workplane_id
                         if receiver_binding
                         else None
                     ),
-                    "source_span": _span(call),
+                    "source_span": span(call),
                 }
             )
         if signature.method in PATH_KINDS:
@@ -624,16 +608,36 @@ class Extractor:
                         if receiver_binding
                         else None
                     ),
-                    "source_span": _span(call),
+                    "source_span": span(call),
                 }
             )
-        if signature.method in CADQUERY_SELECTOR_CATEGORIES:
+        if signature.method == "filter":
+            if receiver_binding is None or receiver_binding.selected_category is None:
+                self.reject(
+                    "unsupported_call",
+                    "filter() needs a prior face, edge, or vertex selection",
+                    statement.lineno,
+                )
             cadquery_selector_id = f"sel:{operation_id}:0"
             self._record_cadquery_selector(
                 call,
                 operation_id,
                 cadquery_selector_id,
                 signature.method,
+                receiver_binding.selected_category,
+                receiver_name,
+                statement,
+            )
+            binding.selected_category = receiver_binding.selected_category
+            binding.cadquery_selector_id = cadquery_selector_id
+        elif signature.method in CADQUERY_SELECTOR_CATEGORIES:
+            cadquery_selector_id = f"sel:{operation_id}:0"
+            self._record_cadquery_selector(
+                call,
+                operation_id,
+                cadquery_selector_id,
+                signature.method,
+                CADQUERY_SELECTOR_CATEGORIES[signature.method],
                 receiver_name,
                 statement,
             )
@@ -643,7 +647,7 @@ class Extractor:
             binding.selected_category = None
             binding.cadquery_selector_id = None
         if signature.method == "tag":
-            tag_node = _argument(call, ("name",), "name")
+            tag_node = bound_argument(call, ("name",), "name")
             if isinstance(tag_node, ast.Constant) and isinstance(tag_node.value, str):
                 binding.tag = tag_node.value
         self.bindings[target] = binding
@@ -654,18 +658,29 @@ class Extractor:
         operation_id: str,
         cadquery_selector_id: str,
         method: str,
+        selected_category: str,
         receiver_name: str | None,
         statement: ast.stmt,
     ) -> None:
         cadquery_selector_expression: str | None = None
         cadquery_selector_kind = "implicit"
-        if call.args:
+        filter_predicate: dict[str, Any] | None = None
+        if method == "filter":
+            if len(call.args) != 1 or call.keywords:
+                self.reject(
+                    "unsupported_call",
+                    "filter() takes exactly one predicate",
+                    statement.lineno,
+                )
+            cadquery_selector_kind = "filter"
+            filter_predicate = self._filter_predicate(call.args[0], statement.lineno)
+        elif call.args:
             argument = call.args[0]
-            literal = _literal(argument)
-            if isinstance(literal, str):
-                cadquery_selector_expression = literal
+            cadquery_selector_literal = literal(argument)
+            if isinstance(cadquery_selector_literal, str):
+                cadquery_selector_expression = cadquery_selector_literal
                 cadquery_selector_kind = "string"
-            elif isinstance(argument, ast.Call) and _call_name(argument) == (
+            elif isinstance(argument, ast.Call) and call_name(argument) == (
                 "NearestToPointSelector"
             ):
                 cadquery_selector_kind = "call"
@@ -682,18 +697,32 @@ class Extractor:
                 "selector_id": cadquery_selector_id,
                 "operation_id": operation_id,
                 "selector_kind": cadquery_selector_kind,
-                "selected_entity_category": CADQUERY_SELECTOR_CATEGORIES[method],
+                "selected_entity_category": selected_category,
                 "selector_expression": cadquery_selector_expression,
                 "receiver_var": receiver_name or "",
-                "source_span": _span(call),
+                "filter_predicate": filter_predicate,
+                "source_span": span(call),
             }
         )
+
+    def _cadquery_profile_dimensions(
+        self, call: ast.Call, signature: Signature
+    ) -> dict[str, Any]:
+        """Return the named argument expressions of one CadQuery profile."""
+
+        names = signature.required + signature.optional
+        dimensions: dict[str, Any] = {}
+        for name in names:
+            argument_node = bound_argument(call, names, name)
+            if argument_node is not None:
+                dimensions[name] = self._expression(argument_node, call.lineno)
+        return dimensions
 
     def _constructor_workplane(
         self, call: ast.Call, operation_id: str, statement: ast.stmt
     ) -> dict[str, Any]:
-        in_plane = _argument(call, ("inPlane",), "inPlane")
-        origin_node = _argument(call, ("inPlane", "origin"), "origin")
+        in_plane = bound_argument(call, ("inPlane",), "inPlane")
+        origin_node = bound_argument(call, ("inPlane", "origin"), "origin")
         if isinstance(in_plane, ast.Constant) and isinstance(in_plane.value, str):
             name = in_plane.value.upper()
             if name not in NAMED_PLANES:
@@ -704,7 +733,7 @@ class Extractor:
                 )
             origin, x_direction, normal = NAMED_PLANES[name]
             if origin_node is not None:
-                explicit = _vector(origin_node)
+                explicit = vector(origin_node)
                 if explicit is None:
                     return self._cadquery_workplane_row(
                         operation_id,
@@ -735,15 +764,15 @@ class Extractor:
                 None,
                 call,
             )
-        if isinstance(in_plane, ast.Call) and _call_name(in_plane) == "Plane":
-            plane_origin = _vector_expression(
-                _argument(in_plane, ("origin", "xDir", "normal"), "origin")
+        if isinstance(in_plane, ast.Call) and call_name(in_plane) == "Plane":
+            plane_origin = vector_expression(
+                bound_argument(in_plane, ("origin", "xDir", "normal"), "origin")
             )
-            x_direction = _vector_expression(
-                _argument(in_plane, ("origin", "xDir", "normal"), "xDir")
+            x_direction = vector_expression(
+                bound_argument(in_plane, ("origin", "xDir", "normal"), "xDir")
             )
-            normal = _vector_expression(
-                _argument(in_plane, ("origin", "xDir", "normal"), "normal")
+            normal = vector_expression(
+                bound_argument(in_plane, ("origin", "xDir", "normal"), "normal")
             )
             explicit = (
                 plane_origin is not None
@@ -780,8 +809,23 @@ class Extractor:
     ) -> dict[str, Any]:
         receiver_row = receiver.cadquery_workplane if receiver is not None else None
         derived_from = receiver.cadquery_workplane_id if receiver is not None else None
+        if method == "transformed":
+            return self._cadquery_workplane_row(
+                operation_id,
+                "custom",
+                None,
+                None,
+                None,
+                None,
+                "unknown",
+                derived_from,
+                None,
+                None,
+                None,
+                call,
+            )
         if method == "workplaneFromTagged":
-            tag_node = _argument(call, ("name",), "name")
+            tag_node = bound_argument(call, ("name",), "name")
             tag = (
                 tag_node.value
                 if isinstance(tag_node, ast.Constant)
@@ -817,10 +861,10 @@ class Extractor:
                 None,
                 call,
             )
-        offset_node = _argument(
+        offset_node = bound_argument(
             call, ("offset", "invert", "centerOption", "origin"), "offset"
         )
-        offset = _number(offset_node) if offset_node is not None else None
+        offset = number(offset_node) if offset_node is not None else None
         cadquery_workplane_kind = (
             receiver_row.get("workplane_kind") if receiver_row else "custom"
         )
@@ -908,7 +952,13 @@ class Extractor:
             "source_selector_id": upstream_cadquery_selector_id,
             "offset": offset,
             "tag": tag,
-            "source_span": _span(call),
+            "args": [self._expression(argument, call.lineno) for argument in call.args]
+            + [
+                self._expression(keyword.value, call.lineno)
+                for keyword in call.keywords
+                if keyword.arg is not None
+            ],
+            "source_span": span(call),
         }
 
     def _finalize(self) -> None:
@@ -950,22 +1000,6 @@ def _display_method(signature: Signature) -> str:
 
 def _point(coordinates: tuple[float, float, float]) -> dict[str, float]:
     return {"x": coordinates[0], "y": coordinates[1], "z": coordinates[2]}
-
-
-def _argument(call: ast.Call, names: tuple[str, ...], name: str) -> ast.AST | None:
-    """Return the expression bound to one named argument.
-
-    `names` is the signature's ordered positional name list, so a positional
-    argument binds to the same name the keyword form uses.
-    """
-
-    index = names.index(name)
-    if index < len(call.args):
-        return call.args[index]
-    for keyword in call.keywords:
-        if keyword.arg == name:
-            return keyword.value
-    return None
 
 
 def _inherit(receiver: Binding | None) -> Binding:

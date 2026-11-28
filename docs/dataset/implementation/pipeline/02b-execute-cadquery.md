@@ -44,14 +44,19 @@ validate against `CadQueryAstDocument`
 - Pin the CadQuery and OCP versions and record them in the result.
 - Use stable defaults: 30 seconds wall clock and a 2 GiB address-space budget
   per child process. The 30-second clock starts at the child's ready signal. The
-  memory budget is above the preloaded baseline: measure the preloaded worker's
-  address space once and add the 2 GiB budget, so the preload is not charged
-  twice. A changed limit is a new execution environment and a new cache key.
+  budget is added to the child's inherited preload address space at fork, so the
+  preload is not charged twice
+  ([`EX-30`](extraction/decisions.md#ex-30--a-forked-child-reports-through-a-status-document-and-the-parent-commits)).
+  A changed limit is a new execution environment and a new cache key.
 - A child that does not signal ready within 10 seconds is killed and recorded as
   an `internal` failure. The ready timeout is a fixed constant, outside the
   30-second execution budget.
+- The worker's ready document reports the preload duration and the resident set
+  after the preload. The orchestrator copies them into the timing report as
+  `import_ms`; they are startup, not program execution.
 - Kill the child on timeout and record a `timeout` failure. A memory-limit failure
-  records a `memory` failure.
+  records a `memory` failure: a child that dies of a memory signal while the
+  address-space limit is in force is a memory failure, not an internal crash.
 - A worker has one child in flight at a time. With a shard pass, the number of
   concurrent children is the number of active shards
   ([`run-contract.md`](../run-contract.md#45-concurrency)).
@@ -151,9 +156,12 @@ A **region** is the material one solid state producing operation changes:
 
 `02b` computes the region with the kernel's boolean difference, then measures the
 region solid's `volume`, `area`, `bounding_box`, and `centroid`. `area` is the
-total surface area of the region solid, not the area of one face. A region whose
-boolean operation fails is a `geometry_capture` failure, not an empty row. The
-row is written as `runtime_regions` and keyed by
+total surface area of the region solid, not the area of one face. A boolean
+operation that fails, or whose difference yields no solid while the two states
+differ in volume, is a `geometry_capture` failure. A difference that yields no
+solid because the operation changed no material is a volume-neutral operation:
+it has no region row, and its effect records a zero volume change. The row is
+written as `runtime_regions` and keyed by
 `region:<operation_id>:<sign>`; `02c` maps it to the graph's region entity by
 the producing operation and the same sign.
 
@@ -162,11 +170,12 @@ operation draws on its CadQuery workplane, before the solid-producing operation
 consumes it. `02b` captures the sketch value at the sketch operation, sums the
 areas when the sketch creates several faces, and writes one
 `runtime_profile_areas` row keyed by the AST `profile_id`. `offset2D` is measured
-the same way; it needs no AST formula and no `by_design` rejection. A CadQuery profile
-operation that produces no face is a `geometry_capture` failure: a closure the
-contract cannot measure is not silently given an area of zero. The exception is
-the construction profile, which is not a `cadquery_profile` entity. A construction
-CadQuery profile (`forConstruction`) is not a `cadquery_profile` entity and has no row.
+the same way; it needs no AST formula and no `by_design` rejection. A closed
+CadQuery profile operation that produces no face is a `geometry_capture` failure:
+a closure the contract cannot measure is not silently given an area of zero. An
+open point set (`pushPoints`) draws no face by design and has no row. A
+construction profile (`forConstruction`) is not an `AstProfile` member, so it is
+neither a `cadquery_profile` entity nor an area row.
 
 ### Execution timing report
 
