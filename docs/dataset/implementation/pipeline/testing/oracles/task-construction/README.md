@@ -166,7 +166,7 @@ A property check is one of two shapes, discriminated by `property_shape`:
 
 | `property_shape` | Keys | Meaning |
 |---|---|---|
-| `measurement` | `measurement`, `comparator`, and `threshold` or `range_min`/`range_max`; `axis` when the measurement is `angle` | A measured value. The comparator is a `label.comparator` key (`eq`, `gt`, `ge`, `lt`, `le`); `between` marks a range. A direction is the `angle` measurement against the named program axis. |
+| `measurement` | `measurement`, `comparator`, and `threshold` or `range_min`/`range_max`; `axis` when the measurement is `angle` | A measured value. The comparator is a `label.comparator` key (`eq`, `gt`, `ge`, `lt`, `le`); `between` marks a range. A direction is the derived `angle` predicate against the named program axis. |
 | `categorical_feature` | `feature`, `value` | Equality on a face's categorical feature: `face_surface_kind` or `position`. |
 
 A relation check is one of two shapes, discriminated by `relation_shape`:
@@ -174,7 +174,7 @@ A relation check is one of two shapes, discriminated by `relation_shape`:
 | `relation_shape` | Keys | Meaning |
 |---|---|---|
 | `named` | `relation_type`, `direction`, `object` | A named relation from `graph-content.md` §3. |
-| `angle` | `measurement` (`angle`), `comparator`, `threshold`, `object` | The `Angle` measurement between the target and the reference. |
+| `angle` | `measurement` (`angle`), `comparator`, `threshold`, `object` | The derived `Angle` predicate between the target and the reference. |
 
 A comparison check carries `measurement`, `comparator`, and `reference`; a
 provenance check carries exactly one of `operation` or `cadquery_profile`.
@@ -269,13 +269,15 @@ category for a topology change", and is null otherwise.
 | `membership_point` | The point the probe classifies. | The point is the question parameter and the probe input, bound once. |
 | `position_point` | The point kind (`face_centroid`, `edge_midpoint`, `vertex_point`, `region_centroid`, `solid_state_centroid`). | The coordinates are the answer. Storing them in the parameter would render the answer into the prompt. |
 | `topology_category` | `face`, `edge`, or `vertex`. | The question declares which count changes. |
+| `angle_axis` | The directed program axis (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`). | The axis is the question parameter for a face–axis angle and is not the answer. |
 
 The membership and topology-category rows are already in `03b`. The position
 row sharpens an ambiguity: "the point for a position" reads as coordinates,
 which are the answer.
 
-A `Distance` or `Angle` answer has no parameter and no row in the table. A pair
-answer reads the reference set bound by a task clue
+A `Distance` or pair `Angle` answer has no parameter and no row in the table. A
+face–axis `Angle` answer carries the directed axis in `angle_axis`
+(`DS-REQ-39`). A pair answer reads the reference set bound by a task clue
 ([`task-structure.md` §2.2](../../../../../requirements/task-structure.md#22-task-clue),
 [`b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
 and the question names that reference

@@ -21,11 +21,12 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Nineteen entries are open: nine (`MC-84`–`MC-87`, `MC-89`, and `MC-91`–`MC-94`)
+Eighteen entries are open: eight (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-94`)
 from the 2026-11-27 P0-W3 documentation audit and ten more (`MC-95`–`MC-104`) from
 the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved minor
 items. `MC-90` (the absence ledger's subjects and its blocking rule) closed in the
-2026-11-28 absence-ledger pass. `MC-82` (the clear-case margin's owning stage)
+2026-11-28 absence-ledger pass. `MC-87` (the angle representation) closed in the
+2026-11-28 derived-angle pass. `MC-82` (the clear-case margin's owning stage)
 closed in the 2026-11-27 clear-case-margin pass and `MC-83` (what the
 answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
@@ -45,8 +46,6 @@ previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-- `MC-87` — how a face–axis angle and an edge–edge angle are represented. The
-  graph cannot store either as its catalog is written.
 - `MC-92` — the release gate that proves every must-extract cell has a verified
   extraction-graph oracle.
 - `MC-94` — whether the rejection contact sheet is a generated artifact or the
@@ -117,11 +116,14 @@ measurements, and task-shape `capabilities`; `covers` names CAD graph entities,
 relations, and measurements, not the
 `relation:<kind>@<subject>-><object>` / `measurement:<kind>@<subject>` cell
 identity ([`oracles/extraction-graph/README.md`](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
-Schema version 1 also declares that it pins no provenance, pair rows, effects,
-selectors, or point probes ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
+Schema version 1 also declares that it pins no provenance, pair rows, derived
+predicates, effects, selectors, or point probes
+([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
 which include P0 must-extract cells (`measurement:distance@pair`,
-`measurement:angle@pair`, `entity:point_probe`,
-`measurement:probe_point@point_probe`).
+`derived:angle@face-face`, `derived:angle@face-axis`,
+`derived:angle@edge-edge`, `derived:distance@vertex-vertex`,
+`derived:distance@vertex-edge`, `derived:distance@edge-edge`,
+`entity:point_probe`, `measurement:probe_point@point_probe`).
 
 The oracle is explicitly not a pipeline artifact, the generator never reads it,
 and `05` has no oracle check
@@ -178,60 +180,6 @@ the program was fetched, its missing-ID and cache-revision record when it was no
 `runs/manual_verification/rejection-sheet/`, with a stated input set and a test
 that every ledger row appears once. The browser keeps the read-only view. Owner
 decision; `P0-W3c` carries it.
-
-#### MC-87 — P0 `angle` cannot represent a face–axis angle and cannot emit an edge–edge pair
-
-[`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
-declares `Angle` P0 for "two planar faces, two edges, a path tangent, or a
-planar face and a program axis." [`task-structure.md`](../requirements/task-structure.md#24-answer-meaning)
-repeats the face–axis case as a P0 answer meaning, and
-[`clue-list.md`](../requirements/views/clue-list.md#p0) carries "angle between
-the outward normal of the target and `<axis>`" as a P0 clue.
-
-The storage catalog cannot carry the face–axis form:
-[`graph-persistence.md`](pipeline/extraction/graph-persistence.md) declares
-`angle` subject `face`, `edge`, or `cadquery_path_segment`, object
-"same category, or null for a path tangent." A program axis is not a graph
-entity, so there is no object. A null object is already reserved for the path
-tangent, and
-[`measurement_id`](pipeline/extraction/graph-persistence.md#graph-id-derivation)
-includes only `(program, subject, object or "", measurement_type)`, so every
-face–axis angle
-for one face would collide on one id. The answer resolver says "the graph angle
-for the pair" ([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
-and `Angle` declares no answer parameter, so the axis has no place in the
-definition either.
-
-The edge–edge form is the reverse problem: `02c` Q1 records that the reference
-classes are face classes, so a dense `angle` pair is emitted only from a face
-class and no edge–edge row is produced
-([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#open-questions)).
-An edge also stores no direction, only its curve kind and closed flag
-([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)).
-
-The contract needs one of two shapes. Either a face–axis angle (and a two-edge
-angle) is a clue-time predicate derived from the face normal or edge geometry,
-in which case it is not a stored `Angle` measurement and the answer meaning and
-parameter must say so; or it is a stored measurement, with an endpoint kind for
-the axis, an edge reference class, and an edge direction, and the measurement
-identity must distinguish the axis. `P0-W3b` cannot claim the P0 `angle`
-capability until this is settled.
-
-**Recommendation:** Keep a stored `angle` measurement only for the forms the
-catalog can carry — face–face, and edge–edge once an edge stores a direction and
-the reference class includes an edge — and make the face–axis angle a clue-time
-derivation from `FaceAttributes.outward_normal` and the program axis, declared
-as such in
-[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning) and
-in the answer resolver's parameter. The path tangent stays the null-object
-case.
-This avoids inventing an axis endpoint kind and an identity suffix, and lets
-`P0-W3b` claim the angle capability for the forms the graph carries while the
-face–axis form is recorded as a derivation. Owner decision; the doc change lands
-with `P0-W3b`.
-
-**Pending resolution:** `DS-REQ-39` on the `derived-angle` branch decides this;
-merging that branch closes the entry.
 
 ### Technical (P0)
 
@@ -886,7 +834,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
   [`graph-content.md`](../requirements/graph-content.md) §4.1 declares a face and
   an edge, and because a reference class is always a face class the emitted rows
   are face–face and face–edge; an edge–edge pair needs an edge reference class,
-  which P0 does not have (`02c` Q1). `02b` captures the dense set while the state
+  which P0 does not have (`02c` Q1). `02b` captures the dense measured residue while the state
   and CadQuery are in hand, written as `runtime_pair_distances`
   ([`02b-execute-cadquery.md`](pipeline/02b-execute-cadquery.md#pair-distances),
   [`runtime-schema.md`](pipeline/extraction/runtime-schema.md#runtime_pair_distances),
@@ -898,7 +846,9 @@ closed in the 2026-11-25 benchmark-program-set pass.
   pair than the generic dispatcher (`EX-25`). The consumer the entry did not name
   was also missing: no P0 binding joined the target to a second entity.
   `task-structure.md` §9 Q3 resolves it — a clue binds its reference set, a pair
-  answer reads the nearest member, and no task narrows a second set.
+  answer reads the nearest member, and no task narrows a second set. Since
+  `DS-REQ-41`, the vertex/straight-edge subset is a derived predicate; the
+  captured set is the kernel-only residue.
 
 ## Closed in the 2026-11-27 review-ledger pass
 

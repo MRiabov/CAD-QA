@@ -256,9 +256,9 @@ field. The selection is deterministic; it does not use an LLM.
 | Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`. |
 | Property clue, range | `dataset.clue.property.range` | `clue_type=property`, check has `range`. |
 | Property clue, face surface kind | `dataset.clue.property.face_surface_kind` | `clue_type=property`, check is a categorical feature `face_surface_kind`. |
-| Property clue, direction | `dataset.clue.property.direction` | `clue_type=property`, check is an `angle` measurement against a program axis. |
+| Property clue, direction | `dataset.clue.property.direction` | `clue_type=property`, check is the derived `angle` predicate against a program axis. |
 | Property clue, position | `dataset.clue.property.position` | `clue_type=property`, check is a categorical feature `position`. |
-| Relation clue, angle | `dataset.clue.relation.angle` | `clue_type=relation`, check is an `angle` measurement. |
+| Relation clue, angle | `dataset.clue.relation.angle` | `clue_type=relation`, check is the derived `angle` predicate. |
 | Relation clue, named | `dataset.clue.relation` | `clue_type=relation`, check is a named relation. |
 | Comparison clue | `dataset.clue.comparison` | `clue_type=comparison`. |
 | Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has `operation_id`. |

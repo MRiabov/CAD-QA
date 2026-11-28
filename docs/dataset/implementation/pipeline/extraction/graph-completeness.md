@@ -41,6 +41,7 @@ of them. The origins split by when they run:
 | `contract_rule` | the row the graph must contain for an entity kind | every CAD graph entity, relation, and measurement | every program |
 | `upstream_record` | AST and runtime extraction rows | operations, features, states, profiles, paths, workplanes, selectors, effects | every program |
 | `emission_rule` | pair rows from the entity tables and the reference classes | pair relations and pair measurements | every program |
+| `derived_predicate` | the primitive rows a derived-predicate rule reads | derived-predicate availability | every program |
 | `kernel_oracle` | geometry and incidence measured by plain CadQuery and OCP, without instrumentation | calibration of the rule table, and the dataset release geometry residual-defect sample in the [dataset release geometry residual ledger](../../../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger) | development and sampled runs only |
 
 **Production check.** The report compares the persisted graph with the upstream
@@ -137,17 +138,20 @@ Parallelism and perpendicularity are not relation kinds. The graph stores the
 | `cadquery_selector_result` | `selected_count` | runtime selector result |
 | `cadquery_workplane` | `workplane_frame` | runtime frame capture |
 | `operation` | `volume_change`, `bounding_box_change`, `topology_change` | runtime effect delta |
-| `pair` | `distance`, `angle` | runtime pair distance for `distance`; derived geometry for `angle` |
+| `pair` | `distance` | runtime pair distance for the measured residue |
 
 The subject for an effect delta is `operation`: the effect belongs to the
 operation that produced it, and the measurement type catalog in
 [`graph-persistence.md`](graph-persistence.md) names `operation` as the
 subject.
 
-The P0 measurement set includes `distance` and `angle`. `selected_count`,
-`workplane_frame`, and `bounding_box_change` are P1, and `validity` is P2; a P0
-report lists them but does not enforce them. A `region` and a `cadquery_profile`
-are P0 graph entities, so their measurements are enforced in P0.
+The P0 measurement set includes the stored residue of `distance`. `angle` and
+the vertex/straight-edge forms of `distance` are derived predicates, not
+measurement rows (`DS-REQ-39`, `DS-REQ-41`); their availability is checked from
+their primitive rows in section 8.1. `selected_count`, `workplane_frame`, and
+`bounding_box_change` are P1, and `validity` is P2; a P0 report lists them but
+does not enforce them. A `region` and a `cadquery_profile` are P0 graph
+entities, so their measurements are enforced in P0.
 
 A per-entity measurement is total over its scope. A missing row is a defect, not
 a data condition. A measurement value is compared with the runtime record; the
@@ -164,6 +168,12 @@ The expected pair set is the emission rule applied to the state:
 3. drop a pair whose two endpoints are the same entity;
 4. reduce to unordered pairs;
 5. order the endpoints canonically.
+
+`angle` is not a pair row and is not in the expected pair set. A `distance` with
+two vertex or straight-edge endpoints is also not a pair row. Their P0 forms are
+derived predicates (`DS-REQ-39`, `DS-REQ-41`), checked by section 8.1. The
+expected `distance` set is the kernel-only residue: a pair with a face or a
+curved edge.
 
 `expected_source = emission_rule`. A pair the rule does not emit is not expected.
 A pair the rule emits and the graph lacks is missing. The checker compares sets,
@@ -198,6 +208,7 @@ graph and copied into the run report by `05`.
 | `rows` | One `RelationCompleteness` per `(relation_kind, subject_kind, object_kind)` identity. |
 | `node_rows` | One `NodeCompleteness` per node kind. |
 | `measurement_rows` | One `MeasurementCompleteness` per subject kind and measurement kind. |
+| `derived_rows` | One `DerivedPredicateCompleteness` per derived-predicate cell. |
 | `disposition` | `complete`, `extractor_gap`, `corpus_defect`, `contract_gap`, or `unclassified`. |
 
 A `RelationCompleteness` row carries `relation_kind`, `subject_kind`,
@@ -213,17 +224,44 @@ A `NodeCompleteness` row carries `node_kind`, `expected_count`, `actual_count`,
 `expected_source`, and `actual_source`; `subject_kind` is a graph entity kind or
 `pair`.
 
+A `DerivedPredicateCompleteness` row carries `predicate`, `form`,
+`rule_version`, `primitive_refs` (the graph rows the rule reads), `present`, and
+`disposition`. It is `complete` when every primitive reference exists and the
+rule version is the constructor version; otherwise it is `extractor_gap` (a
+primitive is missing) or `contract_gap` (the rule cannot name its primitives).
+
+### 8.1 Derived predicates
+
+A derived predicate is not a row, so `expected_count` and `actual_count` do not
+apply. Its completeness is primitive availability: each P0 form names the rows
+it reads (`DS-REQ-39`, `DS-REQ-41`), and the checker recomputes the predicate
+from those rows with the same versioned rule the constructor uses. The check is a consistency check
+over the artifact, not a kernel measurement; the oracle calibration in
+[`../testing/oracles/`](../testing/oracles/) is the independent check.
+
+The P0 derived-predicate cells are `derived:angle@face-face`,
+`derived:angle@face-axis`, `derived:angle@edge-edge`,
+`derived:distance@vertex-vertex`, `derived:distance@vertex-edge`, and
+`derived:distance@edge-edge`. The cells and their primitive references are
+listed in
+[`validation.md`](validation.md#the-must-extract-capability-set).
+
+**Status:** `missing` in the W3 builder. The builder writes the stored-row
+cells; `derived_rows` lands with the derived-predicate capability in `P0-W3b`.
+
 The row identity is the
 [must-extract capability cell](validation.md#the-must-extract-capability-set)
 identity: `entity:<node_kind>` for a CAD graph entity row,
-`relation:<relation_kind>@<subject_kind>-><object_kind>` for a relation row, and
-`measurement:<measurement_kind>@<subject_kind>` for a measurement row. `05`
+`relation:<relation_kind>@<subject_kind>-><object_kind>` for a relation row,
+`measurement:<measurement_kind>@<subject_kind>` for a measurement row, and
+`derived:<predicate>@<form>` for a derived-predicate row. `05`
 reads `actual_count` from these rows to prove that at least one accepted graph
 realizes each declared capability: a cell with `actual_count > 0` in any one
 report is covered.
 
 `actual_source` is always `graph_artifact`. In a production report,
-`expected_source` is `contract_rule`, `upstream_record`, or `emission_rule`.
+`expected_source` is `contract_rule`, `upstream_record`, `emission_rule`, or
+`derived_predicate`.
 `kernel_oracle` appears only in a calibration report, which the production DAG
 does not write.
 

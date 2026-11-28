@@ -102,8 +102,8 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Volume | The volume of the bound solid state. | Kernel volume. |
 | Area | The area of the bound face or profile. | Kernel area. |
 | Length | The length of the bound edge or path segment. | Kernel length. |
-| Distance | The smallest graph `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. | The `distance` measurement row for that pair. |
-| Angle | The graph angle for the pair, with the convention in `graph-content.md`. | Graph measurement. |
+| Distance | The smallest `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. It is the measured residue row or the derived vertex/straight-edge predicate (`DS-REQ-41`). | The `distance` measurement row for that pair, or the derived rule and its primitive references. |
+| Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
 | Count | The number of entities in the bound set. | Set size. |
 | Membership | Inside or outside, from the point probe. | Probe classification. |
 | Position | The declared point: face area centroid, edge midpoint, vertex point, region center of mass, or solid state center of mass. | Kernel point or graph centroid. |
@@ -121,11 +121,13 @@ and it is null for every meaning that declares no pair. It is not an answer
 parameter: the definition identity already covers the clue's binding, so a pair
 answer adds no identity component. A pair answer with a null `reference_set` is
 rejected, not resolved. The answer evidence names the target, the reference
-member the pair read, and the measurement row, so the answer is reproducible
-from the artifact.
+member the pair read, and the measurement row or, for a derived predicate, the
+rule and its primitive references, so the answer is reproducible from the
+artifact and the rule.
 
 `answer_parameter` is null for every meaning that declares nothing. It carries
-the point for a position or a membership and the category for a topology change.
+the point for a position or a membership, the category for a topology change,
+and the directed axis for a face–axis angle (`DS-REQ-39`).
 A material change declares no parameter: its sign carries the direction, so a cut
 answers a negative number.
 

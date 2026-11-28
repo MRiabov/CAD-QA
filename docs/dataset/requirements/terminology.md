@@ -44,6 +44,7 @@ the user-visible outcome.
 | **CAD graph entity** | Internal | One entity in the CAD graph, such as a face, edge, operation, or region. |
 | **CAD graph relation** | Domain | A named link between two CAD graph entities. |
 | **CAD graph measurement** | Domain | A numeric or geometric value about a CAD graph entity or a pair of CAD graph entities. |
+| **Derived predicate** | Internal | A graph predicate evaluated from stored primitives at read time by an exact, versioned rule, instead of being persisted as a measurement row. The P0 angle forms are derived predicates; the graph stores their primitives. `Distinct from:` a derived measurement, which is computed once at graph build time and stored. |
 | **Reference class** | Internal | The set of graph entities one clue reference names directly: all faces of one face surface kind, all faces lying in one bounding-box extreme plane, or all faces one operation created. It is derived from the face attributes, not chosen, and a clue reads it existentially. |
 | **Pair emission rule** | Internal | A sparse pair kind is emitted for every true pair. A dense pair kind is emitted for every member of a reference class with at most `max_anchor_class_size` members, times the candidate endpoints of the declared endpoint entity kind. A class is emitted whole or not at all. |
 | **Emitted pairs** | Internal | The pairs one solid state emits under the pair emission rule: every true pair for a sparse kind, and each in-bound reference class times the candidate endpoints of the declared endpoint entity kind for a dense kind. |

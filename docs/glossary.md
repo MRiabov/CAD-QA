@@ -137,6 +137,16 @@ entities.
 
 ---
 
+### Derived predicate
+
+A graph predicate evaluated from stored primitives at read time by an exact,
+versioned rule, instead of being persisted as a measurement row. The graph stores
+the primitives; the rule and its primitive references are the evidence. The P0
+angle forms are derived predicates (`DS-REQ-39`). `Distinct from:` a derived
+measurement, which is computed once at graph build time and stored as a row.
+
+---
+
 ### Must-extract capability cell
 
 One P0 row the extraction contract requires some accepted CAD graph to carry: an

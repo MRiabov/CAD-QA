@@ -250,8 +250,8 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Volume | The volume of a shape. | P0 |
 | Area | An area. | P0 |
 | Length | A length. | P0 |
-| Distance | A distance between two entities or a point and an entity. | P0 |
-| Angle | An angle between two faces, two edges, a path tangent, or a planar face and a program axis. Two faces use outward normals, two edges the acute angle between the lines. | P0 |
+| Distance | A distance between two entities or a point and an entity. A vertex or straight-edge pair is derived; a pair with a face or a curved edge is measured by the kernel (`DS-REQ-41`). | P0 |
+| Angle | A derived angle between two faces, two straight edges, or a planar face and a directed program axis; P1: a curved edge and a path tangent. Two faces use outward normals, two straight edges the acute angle between the lines. It is a derived predicate, not a stored measurement row (`DS-REQ-39`). | P0 |
 | Count | A number of entities. | P0 |
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
@@ -262,8 +262,9 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Topology change | A change in face, edge, or vertex counts. The question declares the category; the answer is the signed delta for that category. | P0 |
 | Validity | Whether a shape is valid. | P2 |
 
-Position, membership, and topology change declare a parameter in the question:
-the point for a position or a membership, and the category for a topology change.
+Position, membership, topology change, and a face–axis angle declare a parameter
+in the question: the point for a position or a membership, the category for a
+topology change, and the directed axis for a face–axis angle.
 The parameter is part of the task definition and the answer evidence, not a
 convention the resolver picks. A material change declares no parameter; its sign
 carries the direction.
@@ -286,8 +287,8 @@ vocabularies cannot drift. The measurement definitions are in
 | Volume | `Volume` of a solid state or region. | none |
 | Area | `Area` of a face, CadQuery profile, or region. | none |
 | Length | `Length` of an edge or path segment. | none |
-| Distance | `Distance` between the bound target and a clue's bound reference set. | none |
-| Angle | `Angle`. | none |
+| Distance | `Distance` between the bound target and a clue's bound reference set, measured or derived (`DS-REQ-41`). | none |
+| Angle | `Angle`, a derived predicate (`DS-REQ-39`). | the directed axis for the face–axis form; none for a pair |
 | Count | `Count`, or a stored count such as `face_count`. | the counted entity kind |
 | Rank | Derived by the task: the ordinal of the target in a reference set ordered by one measurement and direction. It is not a stored measurement. | the ordering measurement and direction |
 | Membership | The `is_inside` predicate on a solid state. | the point or point probe |

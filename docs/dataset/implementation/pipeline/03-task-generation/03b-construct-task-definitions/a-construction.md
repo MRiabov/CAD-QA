@@ -85,8 +85,8 @@ The typed check variants are:
 
 | Clue type | Check fields |
 |---|---|
-| Property | `measurement`, `comparator`, `threshold` or `range`; or `feature`, `value` for a categorical feature (face surface kind, position). A direction is the `angle` measurement against a program axis. |
-| Relation | `relation_type`, `direction` (`object_to_subject` or `subject_to_object`), `object`; or the `angle` measurement, `comparator`, `threshold`, `object`. |
+| Property | `measurement`, `comparator`, `threshold` or `range`; or `feature`, `value` for a categorical feature (face surface kind, position). A direction is the derived `angle` predicate against a program axis. |
+| Relation | `relation_type`, `direction` (`object_to_subject` or `subject_to_object`), `object`; or the derived `angle` predicate, `comparator`, `threshold`, `object`. |
 | Comparison | `measurement`, `comparator`, `reference`. |
 | Aggregation | `scope`, `aggregation_kind`, `measurement`, `rank` or extreme. |
 | Provenance | `operation_id` or `profile_id`. |
@@ -477,7 +477,7 @@ of `constructor_version`.
 
 The `P0-W4a` vocabulary is these four kinds for the target categories
 `solid_state`, `face`, and `edge` and the answer meanings `volume`, `area`, and
-`length`. Comparison, measured-angle relation, provenance, and the direction,
+`length`. Comparison, angle relation, provenance, and the direction,
 measured-value, and earlier-clue reference conditions are `P0-W4b` and extend
 this table; a later extension is a new `constructor_version` and a new decision.
 Aggregation is P1 and is not a P0 fact kind.

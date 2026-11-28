@@ -119,7 +119,6 @@ rejects the graph.
 | `area` | `scalar` | `square_millimetre` | `face`, `cadquery_profile`, `region` | null |
 | `length` | `scalar` | `millimetre` | `edge`, `cadquery_path_segment` | null |
 | `distance` | `scalar` | `millimetre` | `face`, `edge` | `face`, `edge` |
-| `angle` | `scalar` | `degree` or `radian` | `face`, `edge`, `cadquery_path_segment` | same category, or null for a path tangent |
 | `bounding_box` | `bounding_box` | `millimetre` | `solid_state`, `face`, `edge`, `region` | null |
 | `centroid` | `point` | `millimetre` | `solid_state`, `face`, `edge`, `vertex`, `region` | null |
 | `probe_point` | `point` | `millimetre` | `point_probe` | null |
@@ -133,6 +132,19 @@ rejects the graph.
 | `bounding_box_change` | `bounding_box_change` | `millimetre` | `operation` | null |
 | `topology_change` | `topology_delta` | `unitless` | `operation` | null |
 | `workplane_frame` | `workplane_frame` | `millimetre` | `cadquery_workplane` | null |
+
+The catalog is the stored measurement vocabulary. `angle` is not in it: it is a
+derived predicate evaluated at read time from the attributes and measurements
+already listed (`DS-REQ-39`). A curved-edge angle and the path tangent are P1
+and need a stored direction or tangent primitive; that is P1 schema work, not a
+P0 row. Removing `angle` predates the first artifact that could carry the measurement type
+and changes no column or value group, so it does not change
+`graph_schema_version`.
+
+`distance` is in the catalog only for the measured residue: a pair with a face
+or a curved edge. A vertex–vertex, vertex–straight-edge, or
+straight-edge–straight-edge distance is a derived predicate and has no row
+(`DS-REQ-41`).
 
 For `workplane_frame`, `unit` describes the origin; the direction components are
 unitless.

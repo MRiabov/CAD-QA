@@ -49,7 +49,8 @@ degenerate.
 Each fixture covers at least one of:
 
 - several solid states, for provenance and effect answers;
-- a pair measurement, for `distance` and `angle`;
+- a pair measurement for `distance`, and the derived `angle` and `distance`
+  predicates;
 - a CadQuery profile;
 - a CadQuery workplane;
 - a feature-added region.

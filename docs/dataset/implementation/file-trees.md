@@ -156,6 +156,8 @@ generator/
       run_state.go                         run lock, pipeline stage marker, part scan
       cache_index.go                       content-addressed shared cache
       failure_record.go                    failure record row and partition merge
+      angle.go                             exact derived-angle rule shared by 02c, 03b, and 05
+      distance.go                          exact derived-distance rule shared by 02c, 03b, and 05
       balance_policy.go                    balance.yaml loader
       check_policy.go                      release-checks.yaml loader
       tolerance_policy.go                  tolerance.yaml loader and validation

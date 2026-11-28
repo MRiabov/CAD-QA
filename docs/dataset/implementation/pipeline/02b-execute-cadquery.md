@@ -126,9 +126,10 @@ Each `CadFeatureSolidStateEffectDelta` contains:
 
 ### Pair distances
 
-`02b` measures the dense `distance` pairs, because the emission rule is defined
-on a reference class of the state's face attributes and the kernel is only
-available in Python. `02c` is Go and cannot import CadQuery, so it can copy the
+`02b` measures the dense residue of `distance` pairs (a pair with a face or a
+curved edge), because the emission rule is defined on a reference class of the
+state's face attributes and the kernel is only available in Python. A vertex or
+straight-edge pair is derived in `03b` and is not captured here (`DS-REQ-41`). `02c` is Go and cannot import CadQuery, so it can copy the
 rows but not produce them
 ([`extraction/graph-construction.md`](extraction/graph-construction.md#pair-rows),
 [`python-and-golang.md`](../python-and-golang.md)).

@@ -54,7 +54,9 @@ naming the failure, with no partial success result. A re-run produces the same
 tombstone.
 
 `test_02b_pair_distances` — on the box-with-hole fixture, the `pair_distances`
-set equals the emission rule recomputed from the entity table: face surface kind
+set equals the emission rule for the measured residue recomputed from the entity
+table: a pair with a face or a curved edge, so a vertex or straight-edge pair is
+not expected. The classes are the face surface kind
 and bounding-box extreme plane classes, every face and edge as candidates, no
 class over `max_anchor_class_size`, no self-pair, and each unordered pair once
 even when two classes draw it. Every value equals a kernel distance oracle within

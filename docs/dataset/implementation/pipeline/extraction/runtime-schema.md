@@ -151,8 +151,9 @@ deficit, not a missing row.
 | `distance` | `DOUBLE` | not null | Shortest distance in millimetres; `0.0` when the two touch or intersect. |
 | `kernel_call` | `STRING` | not null | Kernel operation that produced the distance. |
 
-One row per emitted `distance` pair per state, after dropping self-pairs and
-reducing to unordered pairs. A pair that two reference classes both draw is one
+One row per emitted measured-residue `distance` pair per state, after dropping
+self-pairs and reducing to unordered pairs. A vertex or straight-edge pair has no
+row; `03b` derives it (`DS-REQ-41`). A pair that two reference classes both draw is one
 row, because the measurement identity is the pair and the measurement type, not the class.
 The rows are in every bindable state of the implementation scope, which is the
 final state in P0. A pair the emission rule does not draw has no row; that is

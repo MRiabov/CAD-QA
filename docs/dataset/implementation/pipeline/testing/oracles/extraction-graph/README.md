@@ -276,7 +276,8 @@ not pin the rest of the P0 vocabulary:
 | final-state topology and incidence | yes | — |
 | per-entity measurements | yes | — |
 | provenance (`uses`, `derived_from`) | no | 02a CadQuery profile and CadQuery workplane records |
-| pair relations and measurements | no | pair emission from the state |
+| pair relations and `distance` measurements | no | pair emission from the state |
+| derived predicates (`angle`, `distance`) | no | the primitive rows plus the versioned rule, calibrated against OCP |
 | effects | no | 02b effect capture |
 | selectors | no | 02b selector results |
 | membership (point probes) | no | builder support for runtime point probes |

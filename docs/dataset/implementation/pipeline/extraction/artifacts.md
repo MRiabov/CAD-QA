@@ -47,7 +47,7 @@ An AST rejection writes one `ast_program` row with `ast_status = failure`, no
 | `runtime_workplanes` | `(program_id, workplane_id)` | Measured origin, x direction, normal, CadQuery workplane category, named plane. |
 | `runtime_selectors` | `(program_id, selector_result_id)` | CadQuery selector in the AST extraction result, state, selected entity IDs, count. |
 | `runtime_point_probes` | `(program_id, probe_id)` | Bindable-state probes: point, classification, distance to the nearest face, classifier, and margin. |
-| `runtime_pair_distances` | `(program_id, pair_id)` | One measured `distance` pair per emitted reference-class pair in each bindable state. |
+| `runtime_pair_distances` | `(program_id, pair_id)` | One measured `distance` pair per emitted reference-class pair of the residue (a pair with a face or a curved edge) in each bindable state. |
 | `runtime_effects` | `(program_id, effect_id)` | Before/after states and measured deltas. |
 | `runtime_failures` | `(program_id)` | Runtime tombstone: error category, message, operation, program span, cache key. |
 

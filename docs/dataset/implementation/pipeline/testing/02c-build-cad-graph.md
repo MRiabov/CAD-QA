@@ -36,9 +36,9 @@ real `02b` result and asserts the persisted tables read back through the reader
 - every relation and measurement row carries CAD graph evidence: `derived` with
   its rule and references, or `measured` with the kernel call.
 
-`test_02c_pair_emission_completeness` — for every pair measurement, and every
-P1 pair relation, in the state, recompute the expected pair set from the entity
-tables:
+`test_02c_pair_emission_completeness` — for every stored pair measurement
+(`distance`) and every P1 pair relation in the state, recompute the expected pair
+set from the entity tables:
 
 1. derive the reference classes of the state — face surface kind, position, and
    provenance — and the candidate endpoints of the declared endpoint entity
@@ -60,6 +60,14 @@ exists. A class over the bound emits no pair row for a dense kind and does not
 reject the program; the test reads the recorded constant, asserts the absence,
 and asserts that the clue which needs the class fails at `03b` with the bound as
 its reason.
+
+`test_02c_derived_predicate_completeness` — for each derived-predicate cell, the
+report carries a `DerivedPredicateCompleteness` row with the rule version and the
+primitive references; every primitive exists; the angle or distance recomputed
+from the primitives equals the constructor's angle or distance under the form's
+convention. A missing normal, a missing vertex centroid, or a straight edge
+without exactly two vertices is `extractor_gap`. A curved edge is not a P0
+`angle` or derived `distance` endpoint (`DS-REQ-39`, `DS-REQ-41`).
 
 `test_02c_state_size_rejection` — a program whose state exceeds
 `max_state_entities` is rejected with the state, the count, the limit, and

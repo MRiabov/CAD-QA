@@ -150,7 +150,8 @@ stores the unit direction that points out of the solid. It is a continuous
 vector, so no orientation label is derived from it and no axis is stored. A clue
 about direction measures the angle between that vector and the axis the clue
 names. It is a clue condition, not a pair endpoint. A pair angle between two
-faces or two edges is a pair measurement, not a relation.
+faces or two straight edges is a derived predicate (`DS-REQ-39`), not a relation
+and not a pair row.
 
 A face can carry several labels, and a label may select no face or several faces.
 A label is not a relation and creates no row. Pair emission emits a reference
@@ -159,7 +160,10 @@ evaluation reads the set in every case.
 
 ### Pair rows
 
-The P0 pair kinds are the dense measurements `distance` and `angle` (`EX-25`).
+The P0 stored pair kind is the dense measurement `distance` for the kernel-only
+residue: a pair with a face or a curved edge (`EX-25`, `DS-REQ-41`). `angle` is
+a derived predicate and emits no row (`DS-REQ-39`). A vertex or straight-edge
+`distance` is also derived and emits no row.
 The P1 pair kinds are the sparse relations `coplanar_with` and `coaxial_with`.
 `adjacent_to` is sparse by the same rule and is created from the topology
 records, so it needs no separate emission step and no reference class. Any other
@@ -188,11 +192,13 @@ program, the element name, and both endpoints. A measurement row carries the
 value, unit, and tolerance; a relation row carries its `tolerance` and CAD graph
 evidence.
 
-`angle` is derived in `02c` from the stored geometry. `distance` is not: `02c`
-copies each `PairDistance` from the runtime extraction result to one
-`measurements.parquet` row with `evidence_kind = measured` and `evidence_rule`
-equal to the row's `kernel_call`
-([`runtime-schema.md`](runtime-schema.md#runtime_pair_distances)). A runtime pair
+`distance` is measured by the kernel for the residue: `02c` copies each
+`PairDistance` from the runtime extraction result to one `measurements.parquet`
+row with `evidence_kind = measured` and `evidence_rule` equal to the row's
+`kernel_call`
+([`runtime-schema.md`](runtime-schema.md#runtime_pair_distances)). `angle` and
+the vertex/straight-edge `distance` are not pair rows; `03b` evaluates their
+exact rules from the stored primitives (`DS-REQ-39`, `DS-REQ-41`). A runtime pair
 the emission rule does not draw is an orphan; a pair the rule draws that the
 runtime result lacks is a missing row, because `02b` captures the same rule over
 the same state. `02c` orders the two endpoints by `node_id` before it forms the

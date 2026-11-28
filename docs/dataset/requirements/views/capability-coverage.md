@@ -38,8 +38,8 @@ the graph has it.
 | Volume | `volume` | solid state, region |
 | Area | `area` | face, CadQuery profile, region |
 | Length | `length` | edge |
-| Distance | `distance` | the bound target and the nearest member of a clue's reference set |
-| Angle | `angle` | two faces, two edges, a face and an axis |
+| Distance | `distance`, or the derived distance predicate | the bound target and the nearest member of a clue's reference set |
+| Angle | the derived `angle` predicate | two faces, two straight edges, a face and a directed axis |
 | Count | `face_count`, `edge_count`, `vertex_count` | solid state, face |
 | Membership | `is_inside` with a point or point probe | solid state |
 | Position | `centroid` | face, edge, vertex, region, solid state |
@@ -73,7 +73,15 @@ the graph has it.
 | operation | `volume_change` | Material change |
 | operation | `topology_change` | Topology change |
 | pair | `distance` | Distance |
-| pair | `angle` | Angle, and the angle clue |
+
+`angle` is a derived predicate, not a measurement: it reads the face
+`outward_normal`, the vertex `centroid` rows of a straight edge, and the named
+axis (`DS-REQ-39`). Its P0 forms are two faces, two straight edges, and a face
+and a directed axis; the curved-edge and path-tangent forms are P1.
+
+`distance` is stored only for the measured residue: a pair with a face or a
+curved edge. A vertex–vertex, vertex–straight-edge, or
+straight-edge–straight-edge distance is a derived predicate (`DS-REQ-41`).
 
 P1 rows are not listed: `selected_count`, `workplane_frame`,
 `bounding_box_change`, `perimeter`, and the path measurements.
@@ -84,7 +92,8 @@ bounding box is the midpoint of `bounding_box`, an exact derivation and a
 different point; no answer meaning reads it, so a prompt that asks for a center
 names which one. `distance` on a pair is the shortest distance between the two
 entities' geometry, at their closest points, not the distance between their
-centroids.
+centroids. It is derived for two vertices or two straight edges and measured by
+the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 
 ## P0 relations
 
@@ -129,9 +138,10 @@ centroids.
   construction is `03b` work.
 - `distance_to_face_surface` is evidence, not an answer: membership reads its
   point, not its distance.
-- `distance` on a pair is the closest-point distance, over the face and edge
-  endpoint kinds `graph-content.md` section 4.1 declares; `02b` captures the dense
-  set and `02c` copies it (`EX-25`). A distance answer reads the reference set of
+- `distance` on a pair is the closest-point distance, over the endpoint kinds
+  `graph-content.md` section 4.1 declares; `02b` captures the dense residue (a
+  pair with a face or a curved edge) and `02c` copies it (`EX-25`), while the
+  vertex/straight-edge subset is derived in `03b` (`DS-REQ-41`). A distance answer reads the reference set of
   a task clue, so a task with no clue that names a reference cannot ask for one
   (`task-structure.md` section 2.2).
 - `derived_from`, `part_of`, `adds_material`, `removes_material`, and the

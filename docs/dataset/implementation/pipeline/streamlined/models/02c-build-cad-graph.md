@@ -66,7 +66,6 @@ const (
 	MeasureArea             MeasurementType = "area"
 	MeasureLength           MeasurementType = "length"
 	MeasureDistance         MeasurementType = "distance"
-	MeasureAngle            MeasurementType = "angle"
 	MeasureBoundingBox      MeasurementType = "bounding_box"
 	MeasureCentroid         MeasurementType = "centroid"
 	MeasureProbePoint       MeasurementType = "probe_point"

@@ -272,7 +272,8 @@ citation keys and never change meaning.
 
 ## DS-REQ-36 — Parallel and perpendicular are renderings of the angle
 
-- **Status:** accepted (2026-11-25).
+- **Status:** accepted (2026-11-25). The `angle` half of the pair emission
+  consequence is superseded by `DS-REQ-39`.
 - **Context:** `DS-REQ-30` made a face direction continuous: the graph stores an
   outward normal and a direction clue measures the angle to a named axis. Two
   relations survived that sweep, `parallel_to` and `perpendicular_to`, and they
@@ -303,7 +304,8 @@ citation keys and never change meaning.
 ## DS-REQ-37 — A pair is emitted for every member of a reference class, up to one bound
 
 - **Status:** accepted (2026-11-25). Closes `MC-50` and the pair-emission half of
-  `DS-REQ-29`.
+  `DS-REQ-29`. The `angle` half is superseded by `DS-REQ-39`; the `distance`
+  half is refined by `DS-REQ-41` for the derived vertex/straight-edge subset.
 - **Context:** `DS-REQ-29` makes a clue reference a set read existentially, but
   the pair emission rule still required one endpoint to resolve to exactly one
   entity. A reference set with two members could therefore read no pair
@@ -781,3 +783,81 @@ citation keys and never change meaning.
   defect. The P1 entity arrives with an expression representation that its
   CadQuery selector forms already need, so no sentinel is invented. Nullable
   `selector_expression` is a `graph_schema_version` change.
+
+---
+
+## DS-REQ-39 — An angle is derived from stored primitives, not stored as a pair row
+
+- **Status:** accepted (2026-11-28). Closes `MC-87`.
+- **Context:** `graph-content.md` §4 declares `Angle` P0 for two planar faces,
+  two edges, a path tangent, and a planar face and a program axis. The storage
+  catalog could carry none of the face–axis form: a program axis is not a graph
+  entity, a null object is reserved for the path tangent, and `measurement_id`
+  is `(program, subject, object or "", measurement_type)`, so every face–axis
+  angle for one face collides on one id. The two-edge form had the reverse gap:
+  the dense `angle` pair is emitted from a face reference class, so no edge–edge
+  row is produced, and an edge stores no direction. The answer semantics also
+  said "the graph angle for the pair", which presupposes a row. Storing the pair
+  product dominates the measurement rows, and the P0 inputs are already in the
+  artifact: a face carries `outward_normal`, and a straight edge's endpoints are
+  the vertex `centroid` rows reached through `has_vertex`.
+- **Decision:** An `Angle` is a **derived predicate**, not a stored measurement
+  row. The graph stores the primitives; an exact, versioned rule evaluates the
+  predicate when a task clue or answer reads it. In P0 the rule covers:
+  - two planar faces, from the two `outward_normal` attributes, 0–180°; or a
+    planar face and a directed program axis, from one `outward_normal` and the
+    axis the clue or answer names, 0–180°;
+  - two straight edges (curve kind `line`), from the two endpoint vertices'
+    `centroid` values reached through `has_vertex`, 0–90°.
+
+  "Two edges" in P0 means two straight edges. A curved-edge angle and the path
+  tangent are P1; each needs a stored direction or tangent primitive, because
+  only the kernel computes it exactly. `Angle` leaves the dense pair kinds and
+  the stored measurement catalog. The rule version is part of the `03b`
+  constructor identity, so a rule change makes a new task, not a reinterpretation
+  of an accepted one.
+- **Consequences:** `02c` emits no `angle` rows. The must-extract set replaces
+  `measurement:angle@pair` with derived-predicate cells; the completeness report
+  checks that the primitive rows and the rule are present, not a row count. A
+  filtered reference over an angle clue evaluates the rule over the reference
+  class and the candidate set instead of reading materialized pairs. The `Angle`
+  answer meaning declares the directed axis as its parameter for the face–axis
+  form and no parameter for a pair. The sampled OCP calibration compares the
+  derived value with the kernel per form; a Go unit test covers the arithmetic.
+
+---
+
+## DS-REQ-41 — A distance is derived for vertex and straight-edge pairs
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `graph-content.md` §4 declares `Distance` P0 over the declared
+  endpoint kinds, and §4.1 makes `distance` the stored dense pair kind over
+  faces and edges. A vertex is not an endpoint kind, so a vertex–vertex distance
+  is not a capability at all, and a straight edge–edge distance is not emitted
+  because no edge reference class exists. Every input the vertex and
+  straight-edge forms need is already in the artifact: a vertex `centroid` is
+  the point, a straight edge's endpoints are its two vertex `centroid` rows
+  reached through `has_vertex`, and `edge_curve_kind` says whether an edge is a
+  line. The face forms are different: the graph stores a face's area, centroid,
+  bounding box, and outward normal, not its boundary loop or its curve
+  parameters, so the closest points between two faces or a face and an edge are
+  not a function of the stored rows.
+- **Decision:** A `Distance` is a **derived predicate** when both endpoints are
+  a vertex or a straight edge (`edge_curve_kind == line`). The derived forms are
+  `vertex-vertex`, `vertex-edge`, and `edge-edge` (two straight edges), and they
+  emit no row. A distance with a face endpoint or a curved edge is **measured by
+  the kernel** and stored as a `distance` measurement row, as today. `vertex`
+  becomes an endpoint kind for the derived predicate, not for the stored
+  measurement. The rule version is part of the `03b` constructor identity.
+- **Consequences:** `measurement:distance@pair` stays for the measured residue;
+  the must-extract set gains `derived:distance@vertex-vertex`,
+  `derived:distance@vertex-edge`, and `derived:distance@edge-edge`. `02b` does
+  not capture vertex or straight-edge pair distances, and `02c` emits no such
+  row; `03b` evaluates them from the primitives. The face–face and face–edge
+  rows are unchanged: deriving them would need a stored face boundary loop and
+  curve parameters, which the graph does not have, so they remain measured. This
+  change adds a derived capability and prevents a vertex/edge pair table; it
+  does not shrink today's face table. No further stored value moves to read-time
+  derivation in this scope (`DS-ADR-22`).
+
+---

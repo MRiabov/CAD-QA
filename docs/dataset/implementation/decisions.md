@@ -605,3 +605,40 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   balance rules; when those land they add the mix constraint, not a second
   absence rule. A `01d` failure row keeps a non-null `program_id`, so the
   failure row's schema does not need a nullable program column.
+
+## DS-ADR-22 — The derivation boundary stops at angle and vertex/straight-edge distance
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `DS-REQ-39` and `DS-REQ-41` moved the P0 `angle` forms and the
+  vertex/straight-edge `distance` forms from stored rows to read-time derived
+  predicates, because each was an exact function of rows already in the artifact.
+  The remaining measurement rows were audited against the same test. The
+  candidates that are exact functions of stored rows are counts
+  (`face_count`, `edge_count`, `vertex_count`, `selected_count`), effect deltas
+  (`volume_change`, `topology_change`, `bounding_box_change`), straight-edge
+  `length`, face `position`, and the sparse `adjacent_to` and P1
+  `coplanar_with`/`coaxial_with` relations. Each is O(entities) or sparse, not
+  O(pairs), so the row saving is a few percent of a program's measurements while
+  the cost is a new versioned rule, evidence shape, completeness cell, and test.
+  The one large remaining family is the `distance` residue over pairs with a
+  face. A flat face's outward normal gives its plane, not its bounded region; the
+  closest points need the ordered boundary loop and, for non-line boundary edges,
+  the curve parameters, neither of which is stored.
+- **Decision:** Stop at the current derivation boundary. `angle` and the
+  vertex/straight-edge `distance` are derived predicates; the other stored
+  measurements and relations stay as they are, including the face-involving
+  `distance` residue. Do not add a face boundary-loop primitive, and do not move
+  the counts, effect deltas, or other small derivations to read time in this
+  scope. Storage is not a current constraint.
+- **Revisit:** Only if graph storage becomes genuinely runaway. Treat that as a
+  capacity decision, not a per-value purity rule: measure the row family that
+  dominates, and choose the cheapest mechanism for that family (columnar
+  compression and partitioning, a separate geometry store, or an on-demand
+  kernel service) rather than extending the derived-predicate boundary by
+  default. The answer may be a different design.
+- **Consequences:** The derived-predicate set is `angle` (face-face, face-axis,
+  edge-edge) and `distance` (vertex-vertex, vertex-edge, edge-edge). A later
+  proposal to derive another stored value reopens this decision only with a
+  measured storage trigger. The face-involving `distance` table remains the
+  dominant measurement family and is the first thing to measure if the trigger
+  is ever met.

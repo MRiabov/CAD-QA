@@ -101,11 +101,12 @@ prompt rendering, and release validation.
 
 ## Open questions
 
-- **Q1.** Is `angle` between two edges emitted at all? `graph-content.md` §4
-  declares the two-edge angle at P0 (the path-tangent angle is P1), but no
-  reference class names an edge: the three classes are face surface kind, face
-  position, and face provenance. A dense pair kind is emitted only from a
-  reference class, so no such row is produced. Either the P0 priority in that row
-  is wrong, or an edge reference class is missing and an edge needs a stored
-  direction, since `EdgeAttributes` carries only its curve kind and whether it is
-  closed.
+None.
+
+## Resolved questions
+
+- **Q1.** *Resolved 2026-11-28.* `angle` is a derived predicate, not a pair row
+  (`DS-REQ-39`). The two straight-edge form is derived from the endpoint
+  vertices' `centroid` rows reached through `has_vertex`; a curved-edge angle
+  and the path tangent are P1 and need a stored direction or tangent primitive.
+  `02c` emits no `angle` row, so no edge reference class is needed.

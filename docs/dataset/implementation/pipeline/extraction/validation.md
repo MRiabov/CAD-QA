@@ -185,9 +185,10 @@ declaration and the observation are one identity:
 | Entity | `entity:<node_type>` | `entity:point_probe` |
 | Relation | `relation:<relation_type>@<from_node_type>-><to_node_type>` | `relation:has_point_probe@solid_state->point_probe` |
 | Measurement | `measurement:<measurement_type>@<subject_node_type>` | `measurement:probe_point@point_probe` |
+| Derived predicate | `derived:<predicate>@<form>` | `derived:angle@face-face` |
 
 `MustExtractCapability` is this closed set. It is the P0 subset of the entity,
-relation, and measurement vocabularies in
+relation, measurement, and derived-predicate vocabularies in
 [`graph-completeness.md` §3](graph-completeness.md#3-cad-graph-entity-completeness),
 [§4](graph-completeness.md#4-relation-completeness), and
 [§5](graph-completeness.md#5-measurement-completeness), with the scope from
@@ -236,8 +237,24 @@ Measurement cells:
   `measurement:vertex_count@face`, `measurement:probe_point@point_probe`,
   `measurement:distance_to_face_surface@point_probe`,
   `measurement:volume_change@operation`,
-  `measurement:topology_change@operation`, `measurement:distance@pair`,
-  `measurement:angle@pair`.
+  `measurement:topology_change@operation`, `measurement:distance@pair`.
+
+Derived-predicate cells:
+
+- `derived:angle@face-face` — reads both faces' `outward_normal` attributes.
+- `derived:angle@face-axis` — reads the face's `outward_normal` and the axis the
+  clue or answer names.
+- `derived:angle@edge-edge` — reads each straight edge's endpoint vertex
+  `centroid` rows through `has_vertex`.
+- `derived:distance@vertex-vertex` — reads both vertices' `centroid` rows.
+- `derived:distance@vertex-edge` — reads the vertex `centroid` and the straight
+  edge's two endpoint vertex `centroid` rows through `has_vertex`.
+- `derived:distance@edge-edge` — reads the four endpoint vertex `centroid` rows
+  of two straight edges through `has_vertex`.
+
+A derived-predicate cell is not a stored row; its primitive references are the
+rows it reads (`DS-REQ-39`, `DS-REQ-41`). `measurement:distance@pair` above is
+the measured residue: a pair with a face or a curved edge.
 
 A P1 or P2 vocabulary row is not a cell. A release may still realize one, and a
 realized P1 cell is not an error: coverage compares the declared set with the
@@ -246,9 +263,12 @@ unexpected value.
 
 ### Coverage
 
-A declared cell is **covered** when at least one accepted program's
+A declared row cell is **covered** when at least one accepted program's
 `GraphCompletenessReport` carries that cell with `actual_count > 0`. A declared
-cell with no coverage over the accepted set is a miss of the
+derived-predicate cell is covered when at least one accepted report carries its
+`DerivedPredicateCompleteness` row with `present = true` and
+`disposition = complete`. A declared cell with no coverage over the accepted set
+is a miss of the
 `extraction_capability_coverage` release check
 ([`release-checks.md`](../05-validate-and-export-release/release-checks.md#extraction-capability-coverage)),
 which blocks the export until the gap is fixed or the owner accepts the miss.

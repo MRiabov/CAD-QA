@@ -199,8 +199,8 @@ must support at least these.
 | Area | Face, CadQuery profile, region | Face area and CadQuery profile area are different scopes. | P0 |
 | Perimeter | CadQuery profile | The length of the closed boundary. It describes a CadQuery profile of any outline, including one whose outline has no noun. | P1 |
 | Length | Edge, path segment | Straight or curve length. | P0 |
-| Distance | Two entities of the declared endpoint kinds, or one endpoint entity and a point | The shortest distance between the two entities' geometry, which is the distance between their closest points, or from the point to the nearest point of the entity. 0 when they touch or intersect. Not the distance between centroids. The endpoint kinds are declared in section 4.1. | P0 |
-| Angle | Two planar faces, two edges, a path tangent, or a planar face and a program axis | Two faces: between outward normals, 0–180°. Two edges: acute angle between the lines, 0–90°. A face and an axis: between the outward normal and the directed axis, 0–180°, because +z and -z are different labels. Path tangent: between consecutive tangents, 0–180° (P1). Degrees. | P0 |
+| Distance | Two entities of the declared endpoint kinds, or one endpoint entity and a point | The shortest distance between the two entities' geometry, which is the distance between their closest points, or from the point to the nearest point of the entity. 0 when they touch or intersect. Not the distance between centroids. It is a derived predicate for two vertices or two straight edges, and a kernel measurement when a face or a curved edge is an endpoint (`DS-REQ-41`). The endpoint kinds are declared in section 4.1. | P0 |
+| Angle | Two planar faces, two straight edges, or a planar face and a directed program axis; P1: a curved-edge pair, a path tangent | A derived predicate, not a stored measurement row. Two faces: between outward normals, 0–180°. Two straight edges: acute angle between the lines, 0–90°. A face and an axis: between the outward normal and the directed axis, 0–180°, because +z and -z are different labels. A curved-edge pair and a path tangent are P1 and need a stored direction or tangent primitive. Degrees. | P0 |
 | Outward normal | Planar face | The unit direction that points out of the solid, in the program frame. A direction, not a category and not a number. | P0 |
 | Bounding box | Solid state, face, edge, region | The axis-aligned minimum and maximum corners in the program frame. A point has no extent to report, so a vertex has none. | P0 |
 | Centroid | Solid state, face, edge, vertex, region | The measure-weighted center of the entity: the volume centroid of a solid state or region, which is its center of mass under uniform density; the area centroid of a face; the length centroid of an edge; and the point itself for a vertex. Not the center of the bounding box. | P0 |
@@ -214,9 +214,11 @@ must support at least these.
 | Topology change | Operation | Signed change in face, edge, or vertex counts; the task declares the category. | P0 |
 | CadQuery workplane frame | CadQuery workplane | Origin, x direction, and normal. | P1 |
 
-A pair angle between two faces or two edges is the measurement a pair-angle clue
-or an angle answer reads. "Parallel" and "perpendicular" are renderings of 0 or
-180 and 90 degrees, not separate measurements.
+A pair angle between two faces or two straight edges is the **derived predicate**
+a pair-angle clue or an angle answer reads (`DS-REQ-39`). It is not a stored
+measurement row; its exact rule and its primitive references are the evidence.
+"Parallel" and "perpendicular" are renderings of 0 or 180 and 90 degrees, not
+separate measurements.
 
 The center of a bounding box is the midpoint of its minimum and maximum corners.
 It is an exact derivation from `Bounding box`, so it is not stored as a
@@ -247,28 +249,35 @@ every edge has a length, every path segment has a length, every solid state has
 a volume and a bounding box. A missing row for a per-entity measurement is a
 graph defect, not a data condition.
 
-**Pair kinds are sparse or dense.** `distance`, `angle` between two entities,
-`coplanar_with`, and `coaxial_with` apply to pairs. A pair row relates two
-entities; each side is an **endpoint**. What bounds the rows depends on the pair kind.
+**Pair kinds are sparse or dense.** `distance`, `coplanar_with`, and
+`coaxial_with` are stored pair kinds; `angle` is a pair predicate but is derived,
+not stored (`DS-REQ-39`). A pair row relates two entities; each side is an
+**endpoint**. What bounds the rows depends on the pair kind.
 
 A **sparse pair kind** holds for some pairs only: `adjacent_to`, and the P1
 `coplanar_with` and `coaxial_with`. Its rows are bounded by the topology and by
 the coplanar and coaxial groups, not by the entity product, so every true pair is
 emitted and no reference restriction applies.
 
-A **dense pair kind** holds for every pair of its declared endpoint kinds:
-`distance`, and `angle` between two planar faces. Its rows are the product of the
-sets on its two sides, so it is emitted over a **reference class** under the
-bound below. The emitted pairs are not the full pair set.
+A **dense pair kind** holds for every pair of its declared endpoint kinds: the
+stored residue of `distance`, which is a pair with a face or a curved edge. Its
+rows are the product of the sets on its two sides, so it is emitted over a
+**reference class** under the bound below. The emitted pairs are not the full
+pair set.
 
-`angle` declares faces and edges as endpoint entity kinds. `distance` declares
-the same two: two faces, or a face and an edge. A reference class is always a
-face class, so the emitted `distance` rows are face–face and face–edge pairs;
-an edge–edge pair would need an edge reference class, which P0 does not have
-([`02c` Q1](../implementation/pipeline/02c-build-cad-graph.md#open-questions)).
-The point side a distance answer may name is a task parameter, not a graph
-entity, so no stored row has one; the reference form that would name it is
-recorded as missing in
+`angle` is not a dense pair kind. Its P0 forms are derived from stored
+primitives at read time (`DS-REQ-39`), so it emits no rows and needs no
+reference class.
+
+`distance` is stored only for the kernel-only residue: a pair with a face or a
+pair with a curved edge. Its stored endpoint entity kinds are `face` and `edge`.
+A reference class is always a face class, so the emitted `distance` rows are
+face–face and face–edge pairs; a curved edge–edge pair would need an edge
+reference class, which P0 does not have. A pair of two vertices or two straight
+edges is a derived predicate (`DS-REQ-41`), so it emits no row and declares no
+stored endpoint kind. `angle` is derived for all P0 forms. The point side a
+distance answer may name is a task parameter, not a graph entity, so no stored
+row has one; the reference form that would name it is recorded as missing in
 [`views/reference-forms.md`](views/reference-forms.md#a-point).
 
 **Pair emission is state-scoped** (`DS-REQ-10`). Pair rows are emitted only for
@@ -292,9 +301,9 @@ a class, and need no pair row.
 
 The other endpoint must be of an **endpoint entity kind** that the relation or
 measurement declares in section 3 or section 4. `coplanar_with` declares faces,
-`coaxial_with` declares edges and path segments, and `angle` declares faces or
-edges. An endpoint entity kind is a per-relation declaration, not the global
-entity category.
+and `coaxial_with` declares edges and path segments. An endpoint entity kind is
+a per-relation declaration, not the global entity category. `angle` declares no
+stored endpoint kind because it is a derived predicate.
 
 The emitted pairs for one dense kind in one solid state are then
 
@@ -309,8 +318,11 @@ keeps it there.
 The rule follows the clue grammar, so the enumeration is not a separate
 vocabulary:
 
-- a `filtered` reference needs the pair rows, because the clue names a class and
-  the search must know which candidates those rows select;
+- a `filtered` reference over a stored pair kind needs the pair rows, because
+  the clue names a class and the search must know which candidates those rows
+  select;
+- a `filtered` reference over a derived predicate evaluates the rule over the
+  reference class and the candidate set, so no pair row is needed;
 - a `selected_in_earlier_clue` or `aggregated` reference resolves both endpoints at search time,
   so the comparison is computed from the per-entity measurements and no pair
   row is needed;
@@ -366,8 +378,9 @@ what produced it.
 | `before`, `after`, `creates`, `uses`, `derived_from` | derived from the extraction records |
 | `has_face`, `has_edge`, `has_vertex` | derived from the topology records |
 | `adjacent_to` | derived from the topology records |
-| `coplanar_with`, `coaxial_with`, `angle` | derived from geometry, with the tolerance from section 4.2 |
-| `distance` | measured by the kernel |
+| `coplanar_with`, `coaxial_with` | derived from geometry, with the tolerance from section 4.2 |
+| `angle` | a derived predicate (`DS-REQ-39`): the exact rule and its primitive references, evaluated at read time |
+| `distance` | measured by the kernel for a pair with a face or a curved edge; a derived predicate for two vertices or two straight edges (`DS-REQ-41`) |
 | `adds_material`, `removes_material`, `part_of` | derived from the feature and region records |
 | `is_inside` | measured by the kernel, from the solid state and a point literal |
 
@@ -427,8 +440,11 @@ The graph is an index, not a copy of the geometry. It is complete for the
 task vocabulary — every entity, relation, and measurement a supported clue type
 or answer meaning can reference — and incomplete for the geometry itself, which
 stays in the kernel. Values are measured or derived once, at graph build time,
-and stored immutably in the artifact. A task is reproduced from the artifact,
-not by re-running the kernel.
+and stored immutably in the artifact. A **derived predicate** is the one
+exception: its primitive inputs are stored once at graph build time, and the
+predicate itself is evaluated from them at read time by a versioned exact rule.
+It is not a row because it is a function of rows already present. A task is
+reproduced from the artifact and the rule, not by re-running the kernel.
 
 ## 8. Coverage check
 
@@ -440,8 +456,10 @@ reasoning step count in `task-structure.md`, the graph must answer these checks:
 - Which task clue types does the task need?
 - Which relations does each task clue need?
 - Which measurements does the answer need?
+- Which derived predicates does a clue or answer need, and are their primitive
+  inputs present?
 - Which solid states does the task need?
-- Which of those graph elements are measured, and which are derived?
+- Which of those graph elements are measured, derived, or derived predicates?
 
 A task is not supported if any required graph element is missing. The coverage
 report lists the missing graph elements by task reasoning step count, task target
