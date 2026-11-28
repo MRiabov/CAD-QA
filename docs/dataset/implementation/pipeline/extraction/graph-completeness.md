@@ -79,7 +79,7 @@ does not claim capture completeness.
 | `cadquery_profile` | AST profile record | one per record |
 | `cadquery_path`, `cadquery_path_point`, `cadquery_path_segment` | AST path record | one per record |
 | `cadquery_workplane` | AST workplane record | one per record |
-| `cadquery_selector_result` | runtime selector result | one per result |
+| `cadquery_selector_result` (P1) | runtime selector result | one per result |
 | `region` | feature kind and captured state | `added` for `add_material` or `construction`, `removed` for `remove_material`, none for `modify` |
 
 An alias has no CAD graph entity. It is resolved when the target binding is read.
@@ -110,15 +110,15 @@ data or oracle that supplies the endpoints.
 | `coplanar_with` (P1) | face | face | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
 | `coaxial_with` (P1) | edge, cadquery_path_segment | same category | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
 | `endpoint_of` | edge_endpoint | edge | one per endpoint | `graph-construction.md` §Topology | runtime edge endpoint |
-| `selected_from` | cadquery_selector_result | solid_state | one | `graph-construction.md` §Selection | runtime selector result |
-| `selected_by` | face, edge, vertex | cadquery_selector_result | one per selected entity id | `graph-construction.md` §Selection | runtime selector result |
+| `selected_from` (P1) | cadquery_selector_result | solid_state | one | `graph-construction.md` §Selection | runtime selector result |
+| `selected_by` (P1) | face, edge, vertex | cadquery_selector_result | one per selected entity id | `graph-construction.md` §Selection | runtime selector result |
 | `adds_material` | feature | region | one when the feature kind is `add_material` or `construction` | `graph-construction.md` §Material change | AST classification |
 | `removes_material` | feature | region | one when the feature kind is `remove_material` | `graph-construction.md` §Material change | AST classification |
 | `part_of` | region | feature | one per region | `graph-construction.md` §Material change | region derivation |
 
 `adjacent_to` is emitted once per unordered face pair. The persisted direction is
-canonical; the checker compares the unordered set. Rows marked (P1) are reported
-but not enforced in a P0 release.
+canonical; the checker compares the unordered set. Rows marked (P1) anywhere in
+this document are reported but not enforced in a P0 release.
 
 Parallelism and perpendicularity are not relation kinds. The graph stores the
 `Angle` measurement, and the pair measurement row in section 5 covers it.
@@ -144,10 +144,10 @@ operation that produced it, and the measurement type catalog in
 [`graph-persistence.md`](graph-persistence.md) names `operation` as the
 subject.
 
-The P0 measurement set includes `distance` and `angle`. `workplane_frame` and
-`bounding_box_change` are P1, and `validity` is P2; a P0 report lists them but
-does not enforce them. A `region` and a `cadquery_profile` are P0 graph entities,
-so their measurements are enforced in P0.
+The P0 measurement set includes `distance` and `angle`. `selected_count`,
+`workplane_frame`, and `bounding_box_change` are P1, and `validity` is P2; a P0
+report lists them but does not enforce them. A `region` and a `cadquery_profile`
+are P0 graph entities, so their measurements are enforced in P0.
 
 A per-entity measurement is total over its scope. A missing row is a defect, not
 a data condition. A measurement value is compared with the runtime record; the

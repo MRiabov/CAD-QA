@@ -440,9 +440,11 @@ type RegionAttributes struct {
 }
 
 // CadQuerySelectorResultAttributes are the CadQuery selector result graph entity attributes.
+// The expression is null for an implicit selector or a NearestToPointSelector
+// (DS-REQ-40).
 type CadQuerySelectorResultAttributes struct {
 	CadQuerySelectorID         string               `parquet:"selector_id"`
-	CadQuerySelectorExpression string               `parquet:"selector_expression"`
+	CadQuerySelectorExpression *string              `parquet:"selector_expression,optional"`
 	CadQuerySelectorKind       CadQuerySelectorKind `parquet:"selector_kind"`
 	ProgramLine                int64                `parquet:"source_line"`
 }

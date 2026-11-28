@@ -406,7 +406,7 @@ count is a non-negative 64-bit integer.
 | `cadquery_path_point` | `CadQueryPathPointAttributes` | `index: int` |
 | `cadquery_path_segment` | `CadQueryPathSegmentAttributes` | `index: int`, `segment_kind: PathSegmentKind` |
 | `region` | `RegionAttributes` | `region_sign: RegionSign` |
-| `cadquery_selector_result` | `CadQuerySelectorResultAttributes` | `selector_id: str`, `selector_expression: str`, `selector_kind: SelectorKind`, `source_line: int` |
+| `cadquery_selector_result` | `CadQuerySelectorResultAttributes` | `selector_id: str`, `selector_expression: str \| None`, `selector_kind: SelectorKind`, `source_line: int` |
 
 ### Attribute enums
 
@@ -464,6 +464,11 @@ of an edge. These names are a graph schema change from an earlier `SurfaceKind`
 - `position` is a list: a face carries every bounding-box extreme plane it lies
   in, and several faces may carry the same extreme plane.
 - `result_var` is internal provenance. It is never rendered into a prompt.
+- `selector_expression` is the CadQuery selector expression, or null when the
+  CadQuery selector is implicit (`faces()` with no argument) or a
+  `NearestToPointSelector`. A null is the absence of an expression, not an
+  empty string and not a sentinel ([`selectors.md`](ast/features/selectors.md#ast-cadquery-selectors),
+  `DS-REQ-40`).
 - A null optional field means the measurement value is absent. Empty strings and sentinel
   values such as `-1` are invalid.
 
@@ -498,11 +503,12 @@ of an edge. These names are a graph schema change from an earlier `SurfaceKind`
   `(program_id, relation_type, from_node_id, to_node_id)` as defined in
   [Graph ID derivation](#graph-id-derivation).
 
-The graph includes a `cadquery_selector_result` CAD graph entity for each
+In P1, the graph includes a `cadquery_selector_result` CAD graph entity for each
 `CadQuerySelectorResult`. `selected_by` relations link a CAD graph entity to its
 CadQuery selector result; `selected_from` links the CadQuery selector result to
 its state. The CadQuery selector result carries a count measurement equal to the
-number of `selected_by` edges.
+number of `selected_by` edges. A P0 graph carries no CadQuery selector result
+entity, so its P0 completeness report expects none (`DS-REQ-40`).
 
 ## Behavior
 
@@ -512,7 +518,8 @@ The deterministic node, relation, and measurement mapping is in
 - Join operations to Shape snapshots by `operation_id`.
 - Create CAD graph entities for each shape snapshot and relation records for
   operation order, containment, adjacency, provenance, and measurements.
-- Map `selected_entity_ids` to CAD graph entities in the same shape snapshot.
+- Map `selected_entity_ids` to CAD graph entities in the same shape snapshot
+  (P1; a P0 graph carries no CadQuery selector result rows).
 - Attach CAD graph evidence at the same time as each measurement: derived or
   measured, the rule, and references.
 - Compute CAD feature solid state effect deltas from before/after shape snapshots.

@@ -120,8 +120,8 @@ func validateGoldenRecord(t *testing.T, record goldenRecord) {
 	if record.Construction.DefinitionSchemaVersion != TaskDefinitionSchemaVersion {
 		t.Fatalf("definition_schema_version = %q, want %q", record.Construction.DefinitionSchemaVersion, TaskDefinitionSchemaVersion)
 	}
-	if record.Construction.GraphSchemaVersion != "cadqa-graph-v1" {
-		t.Fatalf("graph_schema_version = %q, want cadqa-graph-v1", record.Construction.GraphSchemaVersion)
+	if record.Construction.GraphSchemaVersion != "cadqa-graph-v2" {
+		t.Fatalf("graph_schema_version = %q, want cadqa-graph-v2", record.Construction.GraphSchemaVersion)
 	}
 	if record.Task.StateScope != string(iocontracts.StateScopeFinal) {
 		t.Fatalf("state_scope = %q, want final", record.Task.StateScope)

@@ -678,7 +678,7 @@ func (e *environment) pipelineStage02c(ctx context.Context) (pipelineStageResult
 		if err := shared.WriteParquetPart(path, failures, shared.PartMetadata{
 			PipelineStage:          iocontracts.Stem02cBuildCADGraph,
 			ArtifactIdentitySHA256: identity,
-			SchemaVersion:          "cadqa-graph-v1",
+			SchemaVersion:          build_cad_graph.GraphSchemaVersion,
 			GeneratorVersion:       e.manifest.GeneratorVersion,
 			Complete:               true,
 		}); err != nil {

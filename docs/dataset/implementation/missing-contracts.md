@@ -18,12 +18,14 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Twenty-one entries are open: eleven (`MC-84`–`MC-94`) from the 2026-11-27 P0-W3
-documentation audit and ten more (`MC-95`–`MC-104`) from the 2026-11-28 P0-W4
-audit; `MC-105`–`MC-110` are its directly resolved minor items. `MC-82` (the
-clear-case margin's owning stage) closed in the 2026-11-27 clear-case-margin
-pass and `MC-83` (what the answer-freedom check covers) closed
+Twenty entries are open: ten (`MC-84`–`MC-87` and `MC-89`–`MC-94`) from the
+2026-11-27 P0-W3 documentation audit and ten more (`MC-95`–`MC-104`) from the
+2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved minor
+items. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
+clear-case-margin pass and `MC-83` (what the answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
+`MC-88` (the CadQuery selector result's priority and expression) closed on
+2026-11-28 with `DS-REQ-40`.
 `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass,
 `MC-80` closed in the 2026-11-27 failure-order pass, and `MC-81` closed in the
 2026-11-27 `02a`-conformance pass. `MC-75` closed in the 2026-11-27 row-identity pass, the
@@ -40,8 +42,6 @@ previously closed entries below are unchanged.
 
 - `MC-87` — how a face–axis angle and an edge–edge angle are represented. The
   graph cannot store either as its catalog is written.
-- `MC-88` — whether the CadQuery selector result and its count are P0 or P1, and
-  how an implicit selector stores its expression.
 - `MC-90` — whether a program missing from the pinned cache is an absence-ledger
   row or an integrity error, and how a completeness-derived absence carries a
   disposition.
@@ -116,36 +116,34 @@ Work order:
    failure row.
 4. `MC-87` — P0 `angle` has no representation for a face–axis angle and no
    emitter for an edge–edge pair.
-5. `MC-88` — the CadQuery selector result is P0 and P1 at once, and an implicit
-   CadQuery selector has no storable expression.
-6. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
+5. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
    produces no solid state is contradictory.
-7. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
+6. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
    measurements but stored as an attribute and a derivation.
-8. `MC-92` — the verified extraction-graph oracle set cannot prove a
+7. `MC-92` — the verified extraction-graph oracle set cannot prove a
    must-extract cell and no release gate reads it.
-9. `MC-90` — the absence ledger cannot account for unfetchable programs or
+8. `MC-90` — the absence ledger cannot account for unfetchable programs or
    completeness-derived capability rows.
-10. `MC-94` — the rejection contact sheet and per-program oracle render have no
-    artifact or tool.
-11. `MC-91` — the residual sample tool and ledger have no operational contract.
-12. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
+9. `MC-94` — the rejection contact sheet and per-program oracle render have no
+   artifact or tool.
+10. `MC-91` — the residual sample tool and ledger have no operational contract.
+11. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
     conditions, and renderability rules that `TG-13` names but does not write.
-13. `MC-97` — the multiple-choice pool: identity representation, the >7
+12. `MC-97` — the multiple-choice pool: identity representation, the >7
     selection, typed distinguishing facts, and the `04` description rule.
-14. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
+13. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
     `Angle` answer reads, and the failure reason when there is none.
-15. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
+14. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
     a graph entity ID that `04` cannot render.
-16. `MC-100` — the construction scope constants and the yield metric: where the
+15. `MC-100` — the construction scope constants and the yield metric: where the
     measured values live and what the yield report measures.
-17. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
+16. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
     definitions-only input and `03a` is a one-cell plan until `P0-W5`.
-18. `MC-102` — the M2 golden-record set: which records the milestone requires
+17. `MC-102` — the M2 golden-record set: which records the milestone requires
     and which exist.
-19. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
+18. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
     and projection tests are not implemented.
-20. `MC-104` — the Position answer parameter: `position_point` is in the oracle
+19. `MC-104` — the Position answer parameter: `position_point` is in the oracle
     schema but not in `AnswerParameter`.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
@@ -325,47 +323,6 @@ This avoids inventing an axis endpoint kind and an identity suffix, and lets
 `P0-W3b` claim the angle capability for the forms the graph carries while the
 face–axis form is recorded as a derivation. Owner decision; the doc change lands
 with `P0-W3b`.
-
-#### MC-88 — the CadQuery selector result is P0 and P1 at once, and an implicit selector has no storable expression
-
-[`graph-content.md` §2](../requirements/graph-content.md#2-graph-entities)
-marks the CadQuery selector result P1, and
-[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-measurements-by-subject)
-lists `selected_count` under "P1 rows are not listed." But the measurement table
-in [`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
-gives `Count` over "Solid state, face, CadQuery selector result" priority P0.
-[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
-does not mark `selected_count` P1 either, so a P0 report would enforce it, while
-`MustExtractCapability` omits it
-([`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)).
-The P0/P1 boundary of a CadQuery selector result is therefore three different
-answers in three docs.
-
-The attribute schema has a separate hole.
-[`selectors.md`](pipeline/extraction/ast/features/selectors.md#ast-cadquery-selectors)
-says `selector_expression` is string or null; an implicit `faces()` call has no
-expression. [`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)
-declares `CadQuerySelectorResultAttributes.selector_expression` as `str`, and
-the attribute rules forbid empty strings and sentinels
-([§Attribute rules](pipeline/extraction/graph-persistence.md#attribute-rules)).
-A P0 program using `faces()` without an argument therefore has no legal stored
-value for the attribute.
-
-The owner has to choose the priority of the CadQuery selector result and its
-count, and the schema needs a null expression or a canonical non-empty text for
-the implicit and `NearestToPointSelector` forms. If that result is P1, the
-P0 `Count` row must name only the P0 subjects. The `02c` completeness row and
-the must-extract set then agree.
-
-**Recommendation:** Make the CadQuery selector result P1 for the first release:
-keep `graph-content.md` §2 and `capability-coverage.md` as they are, drop the
-CadQuery selector result from the P0 `Count` row, and leave `selected_count` out
-of the P0 completeness and must-extract tables, so the three docs agree. In the
-same schema revision make
-`CadQuerySelectorResultAttributes.selector_expression` nullable, so an implicit
-`faces()` or a `NearestToPointSelector` stores null instead of a sentinel the
-attribute rules forbid. Owner decision; the schema change lands with the next
-`02b`/`02c` revision in `P0-W3a`.
 
 #### MC-89 — `feature_kind` and `solid_kind` presence on non-state-producing operations is contradictory
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 )
 
 // pipelineStageResult is one pipeline stage's aggregate result.
@@ -200,7 +201,7 @@ func pipelineStageSchemaVersion(pipelineStage iocontracts.PipelineStageStem) str
 	case iocontracts.Stem02bExecuteCadQuery:
 		return iocontracts.RuntimeSchemaVersion
 	case iocontracts.Stem02cBuildCADGraph:
-		return "cadqa-graph-v1"
+		return build_cad_graph.GraphSchemaVersion
 	case iocontracts.Stem03bConstructTaskDefinitions:
 		return "cadqa-task-v1"
 	case iocontracts.Stem05ValidateAndExportRelease:

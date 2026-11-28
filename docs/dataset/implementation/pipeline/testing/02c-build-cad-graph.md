@@ -91,6 +91,14 @@ equality, and the state-size rejection before `02c` exists.
 - `test_02c_unmeasured_predicate` — a relation or measurement with neither a rule
   nor a kernel call is not written; the graph is rejected.
 
+## Persistence test
+
+`TestCadQuerySelectorExpressionRoundTripsAsNull` — a P1 CadQuery selector result
+entity with a null `selector_expression` is written to `nodes.parquet` and reads
+back as null, not as an empty string. A P0 graph carries no such entity, so this
+test writes the row directly instead of going through the builder
+(`DS-REQ-40`).
+
 ## What this does not prove
 
 - That the box-with-hole report is the chain's report. The box-with-hole graph

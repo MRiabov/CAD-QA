@@ -37,7 +37,7 @@ rules in [`graph-persistence.md`](graph-persistence.md).
 | `cadquery_path_point` | `<path_local_id>:<ordinal>` | Path point in the AST extraction result. |
 | `cadquery_path_segment` | `<path_local_id>:<ordinal>` | Path segment in the AST extraction result. |
 | `region` | `<feature_local_id>:added` or `:removed` | Feature effect region. |
-| `cadquery_selector_result` | `selector_result_id` | CadQuery selector result from the runtime extraction result. |
+| `cadquery_selector_result` (P1) | `selector_result_id` | CadQuery selector result from the runtime extraction result. |
 | `point_probe` | `probe_id` | Runtime point probe. |
 
 An alias has no CAD graph entity. It is consumed when resolving the target binding.
@@ -54,8 +54,9 @@ An alias has no CAD graph entity. It is consumed when resolving the target bindi
    the last Shape snapshot in operation order.
 5. Create face, edge, vertex, and edge-endpoint CAD graph entities from every state entity
    table.
-6. Create CadQuery profile, CadQuery workplane, path, path-point, path-segment,
-   and CadQuery selector-result CAD graph entities from the AST and runtime records.
+6. Create CadQuery profile, CadQuery workplane, path, path-point, and path-segment
+   CAD graph entities from the AST and runtime records. In P1, also create a
+   CadQuery selector-result CAD graph entity for each runtime selector result.
 7. Create `region` CAD graph entities for solid state producing operations that
    have a state:
    - `added` for an operation whose `feature_kind` is `add_material` or
@@ -94,6 +95,9 @@ Create relations in this order; all endpoints must exist.
 - `endpoint_of` from each edge endpoint to its edge.
 
 ### Selection
+
+P1: a P0 graph carries no CadQuery selector result entity and no selection
+relation (`DS-REQ-40`).
 
 - `selected_from` from a CadQuery selector result to its state.
 - `selected_by` from every selected face, edge, or vertex to its CadQuery
@@ -234,7 +238,7 @@ From the CadQuery program runtime extraction result:
 - face `edge_count` and `vertex_count`: derived from the topology records, as the
   number of distinct `face_has_edge` edges and the number of distinct vertices
   reached by those edges;
-- CadQuery selector result: `selected_count`;
+- CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
 - CAD feature solid state effect delta: `volume_change`, `bounding_box_change`, `topology_change`.
@@ -247,6 +251,9 @@ A measurement `tolerance` is null unless the run policy or the record supplies
 an override. Do not write a per-program tolerance policy.
 
 ## CadQuery selector mapping
+
+P1: a P0 graph builds no CadQuery selector result entity, so a P0 `02c` pass
+consumes no runtime CadQuery selector result (`DS-REQ-40`).
 
 - Copy `selector_id`, `selected_entity_category`, `state_id`, and
   `selected_entity_ids` from the runtime result.
@@ -283,7 +290,7 @@ Reject before writing when:
 
 - an AST operation has no runtime recording;
 - a solid state producing operation has no state or effect;
-- a CadQuery selector result has no state or a selected ID outside that state;
+- a CadQuery selector result has no state or a selected ID outside that state (P1);
 - a point probe has no state, its probe index is not 0 or 1, or the state's two
   probes carry the same label;
 - a CadQuery workplane frame has no AST record;

@@ -14,6 +14,7 @@ import (
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 )
 
 // ErrNotImplemented marks a pipeline stage whose thin body has not landed yet.
@@ -239,7 +240,7 @@ func componentVersions() iocontracts.ComponentVersions {
 		DeficitController:                 "1",
 		Renderer:                          "1",
 		Exporter:                          "1",
-		GraphSchema:                       "cadqa-graph-v1",
+		GraphSchema:                       build_cad_graph.GraphSchemaVersion,
 		TaskDefinitionSchema:              "cadqa-task-v1",
 		ReleaseSchema:                     "cadqa-release-v1",
 		CadQuery:                          "2.8.0",

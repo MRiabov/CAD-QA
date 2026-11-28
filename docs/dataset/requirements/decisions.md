@@ -756,3 +756,28 @@ citation keys and never change meaning.
   hides.
 
 ---
+
+## DS-REQ-40 — A CadQuery selector result is P1, and its expression is nullable
+
+- **Status:** accepted (2026-11-28). Closes `MC-88`.
+- **Context:** `graph-content.md` §2 and §3.5 and `task-structure.md` §2.2 put
+  the CadQuery selector result at P1, but `graph-content.md` §4 gave `Count` over
+  "Solid state, face, CadQuery selector result" at P0 and
+  `graph-completeness.md` §5 carried `selected_count` without a priority, so a P0
+  completeness report would enforce a measurement the must-extract set omitted.
+  The storage catalog also declared `selector_expression` a non-empty string
+  while the `02a` CadQuery selector record is null for an implicit `faces()` and
+  a `NearestToPointSelector`, so a P0 program using one of those forms had no
+  legal stored value.
+- **Decision:** The CadQuery selector result and its `selected_count` measurement
+  are P1 for the first release. The P0 `Count` row names solid state and face
+  only; `selected_by`, `selected_from`, and `selected_count` are reported but not
+  enforced in a P0 release and are not must-extract cells.
+  `CadQuerySelectorResultAttributes.selector_expression` is nullable: it is the
+  CadQuery selector expression, or null for an implicit CadQuery selector or a
+  `NearestToPointSelector`, never an empty string and never a sentinel.
+- **Consequences:** `02c` emits no CadQuery selector result entity in a P0 graph,
+  and the completeness report expects zero rather than treating the absence as a
+  defect. The P1 entity arrives with an expression representation that its
+  CadQuery selector forms already need, so no sentinel is invented. Nullable
+  `selector_expression` is a `graph_schema_version` change.

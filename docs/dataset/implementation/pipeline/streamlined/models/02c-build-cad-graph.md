@@ -360,7 +360,7 @@ type RegionAttributes struct {
 
 type CadQuerySelectorResultAttributes struct {
 	SelectorID         string `parquet:"selector_id"`
-	SelectorExpression string `parquet:"selector_expression"`
+	SelectorExpression *string `parquet:"selector_expression"`
 	SelectorKind       SelectorKind `parquet:"selector_kind"`
 	SourceLine         int    `parquet:"source_line"`
 }

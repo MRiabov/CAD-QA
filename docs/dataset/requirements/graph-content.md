@@ -207,7 +207,7 @@ must support at least these.
 | Centroid coordinate | Solid state, entity, region | The X, Y, or Z component of the centroid in the program frame. | P0 |
 | Probe point | Point probe | The probe point in the program frame. | P0 |
 | Distance to a face surface | Point probe | Distance from the probe point to the nearest face surface. | P0 |
-| Count | Solid state, face, CadQuery selector result | Faces, edges, vertices, selected entities. | P0 |
+| Count | Solid state, face | Faces, edges, vertices. A count over a CadQuery selector result is P1 with that entity. | P0 |
 | Validity | Solid state | Whether the shape is a valid solid or compound. | P2 |
 | Volume change | Operation | Signed volume added or removed. | P0 |
 | Bounding-box change | Operation | Change caused by the operation. | P1 |
@@ -382,7 +382,7 @@ need.
 - the solid state before an operation;
 - the solid state after an operation;
 - the final solid state;
-- the CadQuery selector result at the point where the CadQuery selector runs.
+- the CadQuery selector result at the point where the CadQuery selector runs (P1).
 
 A task about an effect must refer to the solid state before and the solid state
 after the operation. A task about the final shape must refer to the final solid

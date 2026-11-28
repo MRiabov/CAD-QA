@@ -5,7 +5,7 @@
     "constructor_version": "03b-m2-v1",
     "construction_seed": 0,
     "definition_schema_version": "cadqa-task-v1",
-    "graph_schema_version": "cadqa-graph-v1"
+    "graph_schema_version": "cadqa-graph-v2"
   },
   "program": {
     "program_id": "cadqaprog:b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",

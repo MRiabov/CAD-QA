@@ -164,6 +164,7 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	nodes[iocontracts.CADGraphEntityCadQueryWorkplane] = int64(len(records.CadQueryWorkplanes))
 	nodes[iocontracts.CADGraphEntityCadQueryPath] = int64(len(records.Paths))
 	nodes[iocontracts.CADGraphEntityRegion] = adds + removes
+	// CadQuery selector results are P1, so a P0 graph carries none (DS-REQ-40).
 	nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] = 0
 	nodes[iocontracts.CADGraphEntityPointProbe] = int64(len(records.Probes))
 
