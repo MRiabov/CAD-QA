@@ -122,7 +122,10 @@ omit a check the skeleton skips.
   dataset release task review ledger requires a current `pass` per required
   sampling cell. The dataset release absence ledger is derived from the failure
   partitions, the `GraphCompletenessReport` set, and the deficit ledger, and
-  blocks on a missing key or an `extractor_gap` disposition. The dataset release
+  blocks on a missing key, on a capability row, or on an `extractor_gap`
+  disposition. A capability row blocks by its existence because it is this
+  ledger's copy of the miss `extraction_capability_coverage` reports, and it
+  carries no disposition for the review gate to read. The dataset release
   geometry residual ledger requires the `min(pool_size, 300)` draw and no
   mismatch. A gap, a `defect`, an `extractor_gap`, or a `mismatch` blocks the
   export.
@@ -230,8 +233,11 @@ matches the release row. A `defect` blocks until the task is re-reviewed.
 
 **Dataset release absence ledger.** `05` derives the expected absence key set
 from the failure partitions, the `GraphCompletenessReport` set, and the deficit
-ledger, and writes one derived row per key. A missing key blocks. A row whose
-upstream `disposition` is `extractor_gap` blocks. There is no human verdict on
+ledger, and writes one derived row per key. A missing key blocks. A capability
+row blocks by its existence, because it is the ledger's copy of the miss
+`extraction_capability_coverage` reports; it carries no disposition. A program
+or capacity row whose upstream `disposition` is `extractor_gap` blocks. There is
+no human verdict on
 this ledger: its disposition is copied from the upstream artifact, and a capacity
 deficit the owner accepts is recorded in `known_misses`, not as a review row.
 

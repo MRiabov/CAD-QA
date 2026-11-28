@@ -37,7 +37,9 @@ recorded in the plan.
 A selected ID that is missing from the pinned cache is a cache revision or
 integrity error, not a normal rejection.
 
-- Record the missing ID with the pinned cache revision.
+- Record the missing ID with the pinned cache revision. It gets no absence
+  ledger row: it is an integrity error, not a rejection
+  ([`failure-record.md`](../failure-record.md#what-is-a-rejection)).
 - Backfill the active slot from the reserve list in deterministic order.
 - If fewer than 1,000 active programs remain usable, fail the run. A run that
   drops below the floor later, after execution failures, is `03a` allocate task

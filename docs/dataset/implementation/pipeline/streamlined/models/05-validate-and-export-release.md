@@ -201,7 +201,8 @@ type ResidualLedgerRow struct { // Parquet: residual-ledger.parquet
 review key is `(task_id, definition_sha256, prompt_sha256)`; the latest row with
 that key wins and `pending` never satisfies the review gate. `AbsenceLedgerRow` and
 `ResidualLedgerRow` carry no human verdict. `AbsenceLedgerRow.Disposition` is
-copied from the upstream failure row and is null when no failure row defines one.
+copied from the upstream failure row and is null when no failure row defines
+one, which is every capability row; those rows block by their existence.
 
 ## CheckReport
 

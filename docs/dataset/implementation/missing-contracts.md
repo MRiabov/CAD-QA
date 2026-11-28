@@ -18,11 +18,13 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Twenty entries are open: ten (`MC-84`–`MC-87` and `MC-89`–`MC-94`) from the
-2026-11-27 P0-W3 documentation audit and ten more (`MC-95`–`MC-104`) from the
-2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved minor
-items. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
-clear-case-margin pass and `MC-83` (what the answer-freedom check covers) closed
+Nineteen entries are open: nine (`MC-84`–`MC-87`, `MC-89`, and `MC-91`–`MC-94`)
+from the 2026-11-27 P0-W3 documentation audit and ten more (`MC-95`–`MC-104`) from
+the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved minor
+items. `MC-90` (the absence ledger's subjects and its blocking rule) closed in the
+2026-11-28 absence-ledger pass. `MC-82` (the clear-case margin's owning stage)
+closed in the 2026-11-27 clear-case-margin pass and `MC-83` (what the
+answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
 `MC-88` (the CadQuery selector result's priority and expression) closed on
 2026-11-28 with `DS-REQ-40`.
@@ -42,9 +44,6 @@ previously closed entries below are unchanged.
 
 - `MC-87` — how a face–axis angle and an edge–edge angle are represented. The
   graph cannot store either as its catalog is written.
-- `MC-90` — whether a program missing from the pinned cache is an absence-ledger
-  row or an integrity error, and how a completeness-derived absence carries a
-  disposition.
 - `MC-92` — the release gate that proves every must-extract cell has a verified
   extraction-graph oracle.
 - `MC-94` — whether the rejection contact sheet is a generated artifact or the
@@ -122,28 +121,26 @@ Work order:
    measurements but stored as an attribute and a derivation.
 7. `MC-92` — the verified extraction-graph oracle set cannot prove a
    must-extract cell and no release gate reads it.
-8. `MC-90` — the absence ledger cannot account for unfetchable programs or
-   completeness-derived capability rows.
-9. `MC-94` — the rejection contact sheet and per-program oracle render have no
+8. `MC-94` — the rejection contact sheet and per-program oracle render have no
    artifact or tool.
-10. `MC-91` — the residual sample tool and ledger have no operational contract.
-11. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
+9. `MC-91` — the residual sample tool and ledger have no operational contract.
+10. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
     conditions, and renderability rules that `TG-13` names but does not write.
-12. `MC-97` — the multiple-choice pool: identity representation, the >7
+11. `MC-97` — the multiple-choice pool: identity representation, the >7
     selection, typed distinguishing facts, and the `04` description rule.
-13. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
+12. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
     `Angle` answer reads, and the failure reason when there is none.
-14. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
+13. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
     a graph entity ID that `04` cannot render.
-15. `MC-100` — the construction scope constants and the yield metric: where the
+14. `MC-100` — the construction scope constants and the yield metric: where the
     measured values live and what the yield report measures.
-16. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
+15. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
     definitions-only input and `03a` is a one-cell plan until `P0-W5`.
-17. `MC-102` — the M2 golden-record set: which records the milestone requires
+16. `MC-102` — the M2 golden-record set: which records the milestone requires
     and which exist.
-18. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
+17. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
     and projection tests are not implemented.
-19. `MC-104` — the Position answer parameter: `position_point` is in the oracle
+18. `MC-104` — the Position answer parameter: `position_point` is in the oracle
     schema but not in `AnswerParameter`.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
@@ -423,51 +420,6 @@ CadQuery selector records, and gate the release on a committed oracle index
 (cell → oracle id → verification state) that `05` reads and fails on, rather
 than a manual review step: an index is checkable and a review ledger is not.
 Owner decision; `P0-W3b` carries it.
-
-#### MC-90 — the absence ledger cannot account for unfetchable programs or completeness-derived capability rows
-
-[`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)
-says the ledger covers "a rejected or unfetchable program," keys a program row
-`program:<program_id>@<program_sha256>` with `program_sha256` "the failure
-row's `input_sha256`," and copies `disposition` from the upstream failure row.
-But [`failure-record.md`](failure-record.md#writers) lists no `01c` writer, and
-[`01c`](pipeline/01c-fetch-program-pool.md#missing-ids) says a selected ID
-missing from the pinned cache is a cache revision or integrity error, backfilled
-from reserve, not a rejection. Such a program has no failure row, no
-`program_sha256`, and no `input_sha256` to key on; `01c` records the missing ID
-and the cache revision instead. A `01d` rejection's `input_sha256` is the
-`raw_program_sha256`, not the normalized `program_sha256`, and it has no
-`program_id` at all because `program_id` is `cadqaprog:<program_sha256>` and
-normalization failed ([`01d-normalize-programs.md`](pipeline/01d-normalize-programs.md#identity-and-resume)),
-so the identity is not uniform across stages either.
-
-The completeness-derived row has a second gap. The ledger's `reason_code` and
-`disposition` are null "when the absence comes from the completeness report,"
-but the review gate blocks "a row whose upstream `disposition` is
-`extractor_gap`"
-([`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md#review-gate)).
-A completeness-derived row therefore has no disposition for that block to read,
-and no rule maps `extraction:<cell>` to a `pipeline_stage` value.
-
-Consequence: `05` cannot derive the expected key set or the blocking row for an
-unfetchable program or a completeness-derived capability, so `P0-W3c`'s "every
-absent subject has a row and a disposition" is not implementable.
-
-The owner needs to decide whether `01c`'s missing IDs are absence rows or
-integrity errors outside the ledger. For the rows that remain, the contract
-needs the identity for a program without a normalized hash and an explicit
-mapping from a `GraphCompletenessReport` disposition and cell to the ledger's
-`pipeline_stage`, `reason_code`, and `disposition`.
-
-**Recommendation:** Rule that `01c`'s missing IDs are integrity errors outside
-the ledger — a backfill from reserve is not a rejection — so every program row
-comes from a pipeline stage that rejected a program, keyed by the hash that
-pipeline stage records (`raw_program_sha256` for `01d`, with `program_id` null).
-For
-completeness-derived rows, add the explicit mapping from
-`(GraphCompletenessReport disposition, cell)` to the ledger's `pipeline_stage`,
-`reason_code`, and `disposition`, with a non-null disposition so the review gate
-can read it. Owner decision; `P0-W3c` carries it.
 
 #### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
 

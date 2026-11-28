@@ -65,7 +65,7 @@ reason list, so a new reason and its disposition are added in one place.
 |---|---|---|---|
 | `failure_id` | UUID v5 | no | Deterministic identity of the dedupe key. |
 | `pipeline_stage` | enum | no | Which pipeline stage rejected the input. |
-| `program_id` | string | no | The program the input belongs to. |
+| `program_id` | string | no | The program the input belongs to: `cadqaprog:<program_sha256>`, or `cadqaprog:<raw_program_sha256>` for a `01d` rejection, which precedes normalization. |
 | `task_id` | string | yes | The task, when the subject is a task. |
 | `input_sha256` | string | yes | The hash a pipeline stage uses for the input: `program_sha256`, `definition_sha256`, or `answer_sha256`. |
 | `reason_code` | string | no | One member of the rejecting pipeline stage's reason set. |
@@ -76,8 +76,11 @@ reason list, so a new reason and its disposition are added in one place.
 | `occurrence_count` | integer | no | How many times this exact rejection occurred. At least 1. |
 
 The subject is the task when `task_id` is set, and the program otherwise. Every
-task belongs to a program, so `program_id` is always present and the two cases
-are unambiguous without a discriminator column.
+task rejection belongs to a normalized program, so `program_id` is present
+whenever `task_id` is set. A `01d` rejection precedes normalization, so its
+`program_id` is `cadqaprog:<raw_program_sha256>` and its `input_sha256` is the
+same raw hash; the `pipeline_stage` column says which identity form it carries, so the two cases
+remain unambiguous without a discriminator column.
 
 `pipeline_stage` values are pipeline stage names in snake case:
 `01d_normalize_programs`, `02a_extract_cadquery_ast`, `02b_execute_cadquery`,

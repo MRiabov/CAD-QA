@@ -715,7 +715,9 @@ the CAD graph kernel-oracle differential.
 The exhaustive record of one derived row per subject absent from a dataset
 release — a program, capability, or capacity — keyed
 `(pipeline_stage, subject_kind, subject_identity)`, carrying the upstream
-`FailureDisposition` and its evidence. It has no human verdict. `In code:`
+evidence and, when a failure row defines one, its `FailureDisposition`. It has
+no human verdict; a capability row blocks the export by its existence. `In
+code:`
 `absence-ledger.parquet`. `Distinct from:` the **Dataset release task review
 ledger**, which is sampled from release rows and human-judged.
 

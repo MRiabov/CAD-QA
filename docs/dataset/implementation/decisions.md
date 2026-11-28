@@ -570,3 +570,38 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   grader version change; a changed LLM model loop is not. The PRD's accuracy by
   relation family and measurement scope remains unreported until the release
   carries those dimensions or a derivation exists.
+
+## DS-ADR-21 — The absence ledger's subjects are rejections and zero-count capability cells, and they block by their own rules
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `MC-90` found three incompatible statements. The release contract
+  covered "a rejected or unfetchable program" and keyed a program row
+  `program:<program_id>@<program_sha256>` from the failure row's `input_sha256`,
+  while `01c` and [`failure-record.md`](failure-record.md#what-is-a-rejection)
+  call a selected ID missing from the pinned cache an integrity error that is
+  backfilled, and a `01d` rejection carries no `program_id` because
+  normalization failed. The completeness-derived row was worse: the contract
+  said its `disposition` is null, but the review gate blocked a row whose
+  upstream `disposition` is `extractor_gap`, and no rule mapped an
+  `extraction:<cell>` row to a `pipeline_stage`.
+- **Decision:** The ledger has two blocking kinds and no third.
+  A program row exists only for a rejection, keyed
+  `program:<program_id>@<input_sha256>` by the identity and hash the rejecting
+  pipeline stage records; a `01d` rejection, which precedes normalization, carries
+  `program_id` `cadqaprog:<raw_program_sha256>`. A missing cache row is an
+  integrity error recorded in the run manifest with the cache revision, and gets
+  no ledger row. A capability row is `extraction:<cell>` with `pipeline_stage`
+  `02c_build_cad_graph` and null `deficit_class`, `reason_code`, and
+  `disposition`; it blocks by its existence, because it is the ledger's copy of
+  the miss that
+  [`extraction_capability_coverage`](pipeline/05-validate-and-export-release/release-checks.md#extraction-capability-coverage)
+  already reports as `enforced`. A program or capacity row whose upstream
+  `disposition` is `extractor_gap` blocks.
+- **Consequences:** The ledger stays derived and unjudged: no
+  `GraphCompletenessReport` disposition is mapped onto `FailureDisposition`, and
+  the two enums (`contract_gap`/`unclassified` have no `FailureDisposition`
+  value) never meet. A declared capability that no accepted graph realizes
+  blocks at P0 through the coverage check, so it does not wait for the P1
+  balance rules; when those land they add the mix constraint, not a second
+  absence rule. A `01d` failure row keeps a non-null `program_id`, so the
+  failure row's schema does not need a nullable program column.

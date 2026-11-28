@@ -93,7 +93,7 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3b` |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | In progress |
 | `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
-| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and disposition; residual sample meets the release bound | Open |
+| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Open |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Construction plumbing, clue search, and the first golden records (`03b-M2`) | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Golden records match; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quotas and deficits: `03a` and `03c` | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
@@ -160,7 +160,8 @@ Closed since the audit's contract close-out table:
   over every absent program, capability, or capacity, and a uniform dataset release
   geometry residual ledger of `min(pool_size, 300)` programs at `bound_p = 0.01`
   run through the CAD graph kernel-oracle differential. `05` derives the
-  expected absence key set and blocks on a gap or an `extractor_gap`; the
+  expected absence key set and blocks on a gap, a capability row, or an
+  `extractor_gap`; the
   manifest records the three ledger hashes. The ledger schemas are in
   [`release-dataset-contract.md`](../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-review-ledgers),
   the frontend is

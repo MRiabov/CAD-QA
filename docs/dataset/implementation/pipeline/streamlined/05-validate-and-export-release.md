@@ -93,7 +93,7 @@ TRANSFORM:
 - a review cell is `(clue type, answer meaning, answer format, task reasoning step count)`; a row with no clue contributes the `none` clue type and needs no clue-type support row; the cell is required when the support table supports its other values at that step count and the release contains it; the 6–10 tier target counts tasks, not cells
 - the sample covers every clue type, every answer meaning, every answer format, and every task reasoning step count in the release, up to 10; for 6–10, review at least 30 tasks per tier or every task if fewer
 - each sampled task carries the prompt, the final solid state with the target and every clue-bound entity in a distinct colour and labelled with its clue number in the dataset browser's 3D view, and the gold answer
-- dataset release absence ledger: derive it from the failure partitions, the `GraphCompletenessReport` set, and the deficit ledger, one row per expected key; a missing key or an upstream `disposition` of `extractor_gap` blocks; the ledger carries no human verdict
+- dataset release absence ledger: derive it from the failure partitions, the `GraphCompletenessReport` set, and the deficit ledger, one row per expected key; a missing key, a capability row, or an upstream `disposition` of `extractor_gap` blocks; the ledger carries no human verdict
 - dataset release geometry residual ledger: require it to name the run and the pinned dataset release program pool, meet `sample_size >= min(pool_size, 300)` at `bound_p = 0.01`, hold one row per drawn program, and carry no `mismatch`; a short sample, a missing row, or any mismatch blocks
 
 WRITE:

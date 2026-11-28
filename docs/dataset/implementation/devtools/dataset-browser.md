@@ -299,8 +299,9 @@ to check, record, and accept the record.
 - that the sample is representative beyond the matrix;
 - that the reviewer looked at the scene `scene_sha256` names; the hash proves
   which scene the browser served, not what the reviewer did with it;
-- that a derived absence disposition is right; the browser shows the row and its
-  evidence and cannot re-derive the upstream rejection;
+- that a derived absence row is the right absence; the browser shows the row and
+  its evidence and cannot re-derive the upstream rejection or completeness
+  report;
 - that the geometry residual bound covers a defect class the CAD graph
   kernel-oracle differential cannot detect.
 

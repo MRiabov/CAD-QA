@@ -117,8 +117,8 @@ manifest-last rule before `05` exists.
   blocks, and a `defect` verdict records its note and blocks.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
   zero-count capability cell with no row, and a remaining deficit entry with no
-  row each block; an `extractor_gap` disposition blocks, and the ledger carries
-  no human verdict column.
+  row each block; a capability row blocks by its existence, an `extractor_gap`
+  program or capacity row blocks, and the ledger carries no human verdict column.
 - `test_05_residual_sample_short` — a 299-program draw from a pool of 300 or
   more blocks; a full census passes; any `mismatch` blocks, and the ledger has no
   disposition column to waive it.

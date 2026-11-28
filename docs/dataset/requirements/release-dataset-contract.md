@@ -109,7 +109,10 @@ remains. It is exhaustive, not sampled: one row per absent subject, keyed
 The row is derived, not judged. `disposition` is the upstream failure row's
 `FailureDisposition`; a program row always carries one, and an extraction or
 capacity row carries null when no failure row defines one. The ledger has no
-verdict and no reviewer, and the browser shows it read-only.
+verdict and no reviewer, and the browser shows it read-only. A capability row
+blocks the export by its existence: it is this ledger's copy of the miss
+`extraction_capability_coverage` reports, so the review gate reads the row, not a
+disposition on it.
 
 | Column | Format | Null | Meaning |
 |---|---|---|---|
@@ -127,10 +130,16 @@ verdict and no reviewer, and the browser shows it read-only.
 
 The identity is canonical per subject kind:
 
-- `program:<program_id>@<program_sha256>` — one rejected or unfetchable program.
-  `program_sha256` is the failure row's `input_sha256`.
+- `program:<program_id>@<input_sha256>` — one rejected program. `input_sha256` is
+  the hash the rejecting pipeline stage records (`raw_program_sha256` for `01d`,
+  `program_sha256` for `02a`–`02c`), and `program_id` is that pipeline stage's
+  program identity, so a `01d` row reads `cadqaprog:<raw_program_sha256>`. A
+  pipeline stage rejects a program once, so a program has one row per
+  pipeline stage; two failure rows for one program at one pipeline stage block
+  the export instead of choosing a disposition.
 - `extraction:<cell>` — one must-extract capability cell whose
-  `actual_count` is zero across the report set.
+  `actual_count` is zero across the report set. Its `pipeline_stage` is
+  `02c_build_cad_graph`, taken from the report that carries the cell.
 - `capability:<quota_target>@<family>@<task_reasoning_step_count>@<deficit_class>`
   — one task-shape deficit from the deficit ledger. `<quota_target>` is the
   canonical `QuotaTargetRef` text (`<quota_dimension>=<dimension_value>`);
@@ -138,6 +147,11 @@ The identity is canonical per subject kind:
   `<deficit_class>` is `unclassified` when the entry's class is null.
 - `capacity:<quota_target>@<family>@<task_reasoning_step_count>` — one capacity
   deficit from the deficit ledger.
+
+A selected ID missing from the pinned cache is not a subject: it is an
+integrity error, recorded in the run manifest with the cache revision and
+backfilled from reserve, not a rejection ([`01c`](../implementation/pipeline/01c-fetch-program-pool.md#missing-ids)).
+It gets no absence row because it has no failure row and no input hash.
 
 `ledger_id` is `uuid5(namespace, key)` over the canonical JSON of
 `(pipeline_stage, subject_kind, subject_identity)`.
