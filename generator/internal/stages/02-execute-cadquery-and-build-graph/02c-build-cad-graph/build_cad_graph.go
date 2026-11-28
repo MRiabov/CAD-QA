@@ -2,9 +2,9 @@
 //
 // The builder emits the subset of the P0 rule table that the 02a/02b records
 // support: the program, operations, features, solid states, entities,
-// endpoints, profiles, workplanes, regions, and point probes, with the
-// relations and measurements those records make mandatory. Pair distances,
-// region metrics, and the P1 relations are later work; the rule set is named by
+// endpoints, profiles, workplanes, regions, pair distances, and point probes,
+// with the relations and measurements those records make mandatory. Region
+// metrics and the P1 relations are later work; the rule set is named by
 // GraphRuleSetVersion so extending it changes the graph identity instead of
 // silently reusing one.
 package build_cad_graph
@@ -63,6 +63,7 @@ type extraction struct {
 	Topology           []iocontracts.RuntimeTopologyRow
 	RuntimeWP          []iocontracts.RuntimeWorkplaneRow
 	Probes             []iocontracts.RuntimePointProbeRow
+	Pairs              []iocontracts.RuntimePairDistanceRow
 	Effects            []iocontracts.RuntimeEffectRow
 }
 
@@ -139,6 +140,9 @@ func readExtraction(input Input) (extraction, error) {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_point_probes.parquet"), input.ProgramID, func(row iocontracts.RuntimePointProbeRow) string { return row.ProgramID }, &records.Probes); err != nil {
+		return extraction{}, err
+	}
+	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_pair_distances.parquet"), input.ProgramID, func(row iocontracts.RuntimePairDistanceRow) string { return row.ProgramID }, &records.Pairs); err != nil {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_effects.parquet"), input.ProgramID, func(row iocontracts.RuntimeEffectRow) string { return row.ProgramID }, &records.Effects); err != nil {

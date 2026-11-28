@@ -8,12 +8,12 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// prismProgram is a program the committed 02a/02b/02c stages execute without
-// the CadQuery selector capture that P0-W3a adds. It draws a cylinder: three
-// faces with two distinct areas and three edges with two distinct lengths, so
-// the answer-equivalent set of a 2-step task holds two equal-answer entities.
-// The golden record's box-with-hole program needs the 02b CadQuery selector
-// capture that P0-W3a adds, so it cannot be built here yet.
+// prismProgram is a program the committed 02a/02b/02c stages execute. It draws
+// a cylinder: three faces with two distinct areas and three edges with two
+// distinct lengths, so the answer-equivalent set of a 2-step task holds two
+// equal-answer entities. The golden record's box-with-hole program also builds
+// a graph now that 02b captures CadQuery selectors, but its answer set does not
+// hold the equal-answer pair this test pins.
 const prismProgram = "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\")\nwp2 = wp1.circle(38)\nwp3 = wp2.extrude(200)\nwp4 = wp3.translate([-100, 0, 0])\nresult = wp4\n"
 
 // Test03bPropertyOverConstructedDefinitions checks the construction properties

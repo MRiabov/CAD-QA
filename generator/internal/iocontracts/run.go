@@ -86,12 +86,13 @@ type TolerancePolicyFileRef struct {
 	SHA256 Sha256 `json:"sha256"`
 }
 
-// PolicyFiles records the four policy inputs by version and file hash.
+// PolicyFiles records the five policy inputs by version and file hash.
 type PolicyFiles struct {
-	Balance   PolicyFileRef          `json:"balance"`
-	Checks    PolicyFileRef          `json:"checks"`
-	Prompts   PromptFileRef          `json:"prompts"`
-	Tolerance TolerancePolicyFileRef `json:"tolerance"`
+	Balance        PolicyFileRef          `json:"balance"`
+	Checks         PolicyFileRef          `json:"checks"`
+	Prompts        PromptFileRef          `json:"prompts"`
+	Tolerance      TolerancePolicyFileRef `json:"tolerance"`
+	ScopeConstants PolicyFileRef          `json:"scope_constants"`
 }
 
 // PromptFileRef carries the prompts.yaml reference. The prompt file declares a

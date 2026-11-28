@@ -150,6 +150,11 @@ class S02bExecuteCadqueryRequest(PipelineStageRequest):
     timeout_seconds: int = Field(default=30, gt=0)
     memory_limit_bytes: int = Field(default=2 * 1024 * 1024 * 1024, gt=0)
     implementation_scope: str = Field(default="p0", min_length=1)
+    max_anchor_class_size: int = Field(ge=1)
+    probe_grid_mm: float = Field(gt=0)
+    probe_sampling_tolerance_mm: float = Field(gt=0)
+    probe_offset_limit_mm: float = Field(gt=0)
+    probe_attempt_limit: int = Field(ge=1)
 
 
 class S02bExecuteCadqueryResult(BaseModel):

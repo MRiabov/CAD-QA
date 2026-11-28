@@ -68,6 +68,7 @@ type RunOptions struct {
 	Checks                    string
 	Prompts                   string
 	TolerancePolicy           string
+	ScopeConstants            string
 	ExternalBenchmark         string
 	ExternalBenchmarkID       string
 	ExternalBenchmarkRevision string
@@ -170,6 +171,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 		Checks:          "generator/config/release-checks.yaml",
 		Prompts:         "generator/config/prompts.yaml",
 		TolerancePolicy: "generator/config/tolerance.yaml",
+		ScopeConstants:  "generator/config/scope-constants.yaml",
 		Jobs:            runtime.NumCPU(),
 		ShardCount:      DefaultShardCount,
 		FlushInterval:   30 * time.Second,
@@ -191,6 +193,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.Checks, "checks", options.Checks, "check policy file")
 	flags.StringVar(&options.Prompts, "prompts", options.Prompts, "prompt template file")
 	flags.StringVar(&options.TolerancePolicy, "tolerance-policy", options.TolerancePolicy, "tolerance policy file")
+	flags.StringVar(&options.ScopeConstants, "scope-constants", options.ScopeConstants, "implementation-scope constants file")
 	flags.StringVar(&options.ExternalBenchmark, "external-benchmark", "", "pinned external benchmark program set")
 	flags.StringVar(&options.ExternalBenchmarkID, "external-benchmark-id", "", "benchmark name")
 	flags.StringVar(&options.ExternalBenchmarkRevision, "external-benchmark-revision", "", "benchmark revision")

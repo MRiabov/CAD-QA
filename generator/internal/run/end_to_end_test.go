@@ -121,6 +121,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		Checks:                  filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "release-checks-skeleton.yaml"),
 		Prompts:                 filepath.Join(root, "generator", "config", "prompts.yaml"),
 		TolerancePolicy:         filepath.Join(root, "generator", "config", "tolerance.yaml"),
+		ScopeConstants:          filepath.Join(root, "generator", "config", "scope-constants.yaml"),
 		Jobs:                    1,
 		ShardCount:              16,
 		FlushInterval:           time.Second,

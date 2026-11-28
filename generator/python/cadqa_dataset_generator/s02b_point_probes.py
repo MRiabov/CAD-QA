@@ -17,26 +17,26 @@ from typing import Any
 
 from cadqa_dataset_generator.canonicalization import point, round_double
 
-PROBE_GRID_MM = 0.1
-PROBE_OFFSET_LIMIT_MM = 1.0
-PROBE_ATTEMPT_LIMIT = 32
 GEOMETRIC_TOLERANCE = 1e-6
 CLEAR_CASE_MULTIPLIER = 100
-TESSELLATION_TOLERANCE_MM = 0.1
 
 
-def _probe_grid(value: float) -> float:
+def _probe_grid(value: float, grid_mm: float) -> float:
     """Round one coordinate onto the probe grid, in millimetres."""
 
-    return round_double(round(value / PROBE_GRID_MM) * PROBE_GRID_MM)
+    return round_double(round(value / grid_mm) * grid_mm)
 
 
-def _probe_point_from_coordinates(x: float, y: float, z: float) -> dict[str, float]:
-    return point(_probe_grid(x), _probe_grid(y), _probe_grid(z))
+def _probe_point_from_coordinates(
+    x: float, y: float, z: float, grid_mm: float
+) -> dict[str, float]:
+    return point(
+        _probe_grid(x, grid_mm), _probe_grid(y, grid_mm), _probe_grid(z, grid_mm)
+    )
 
 
-def _probe_point(vector: Any) -> dict[str, float]:
-    return _probe_point_from_coordinates(vector.x, vector.y, vector.z)
+def _probe_point(vector: Any, grid_mm: float) -> dict[str, float]:
+    return _probe_point_from_coordinates(vector.x, vector.y, vector.z, grid_mm)
 
 
 def bounding_box_diagonal(bbox: dict[str, dict[str, float]]) -> float:
@@ -81,11 +81,14 @@ def _probe_seed(
 
 
 def _draw_near_surface(
-    shape: Any, rng: random.Random
+    shape: Any,
+    rng: random.Random,
+    sampling_tolerance_mm: float,
+    offset_limit_mm: float,
 ) -> tuple[float, float, float] | None:
     """Draw one point from the tessellated surface plus a bounded offset."""
 
-    vertices, triangles = shape.tessellate(TESSELLATION_TOLERANCE_MM)
+    vertices, triangles = shape.tessellate(sampling_tolerance_mm)
     if not triangles:
         return None
     corners = [
@@ -119,9 +122,7 @@ def _draw_near_surface(
         + right * (third[axis] - first[axis])
         for axis in range(3)
     )
-    offset = tuple(
-        rng.uniform(-PROBE_OFFSET_LIMIT_MM, PROBE_OFFSET_LIMIT_MM) for _ in range(3)
-    )
+    offset = tuple(rng.uniform(-offset_limit_mm, offset_limit_mm) for _ in range(3))
     return tuple(triangle_point[axis] + offset[axis] for axis in range(3))
 
 
@@ -133,13 +134,17 @@ def capture_point_probes(
     shape: Any,
     bbox: dict[str, dict[str, float]],
     span: dict[str, int] | None,
+    grid_mm: float,
+    sampling_tolerance_mm: float,
+    offset_limit_mm: float,
+    attempt_limit: int,
     classify: Any = classify_probe,
     draw: Any = _draw_near_surface,
 ) -> list[dict[str, Any]]:
     """Return the surviving probes of one bindable solid state.
 
     Probe 0 is the state centroid on the probe grid. Probe 1 is drawn from the
-    tessellated face surfaces, redrawn up to `PROBE_ATTEMPT_LIMIT` times until it
+    tessellated face surfaces, redrawn up to `attempt_limit` times until it
     clears the margin
     and — when probe 0 survived — carries the opposite label. A state whose draws
     exhaust the attempts has no probe 1, and that is a probe deficit rather than
@@ -150,7 +155,7 @@ def capture_point_probes(
     margin = round_double(CLEAR_CASE_MULTIPLIER * GEOMETRIC_TOLERANCE * diagonal)
 
     rows: list[dict[str, Any]] = []
-    centroid = _probe_point(shape.Center())
+    centroid = _probe_point(shape.Center(), grid_mm)
     first = classify(shape, (centroid["x"], centroid["y"], centroid["z"]), diagonal)
     surviving_labels: set[bool] = set()
     if first[1] >= margin:
@@ -168,12 +173,12 @@ def capture_point_probes(
             )
         )
 
-    for attempt in range(PROBE_ATTEMPT_LIMIT):
+    for attempt in range(attempt_limit):
         rng = random.Random(_probe_seed(program_sha256, state_id, 1, attempt))
-        drawn = draw(shape, rng)
+        drawn = draw(shape, rng, sampling_tolerance_mm, offset_limit_mm)
         if drawn is None:
             break
-        coordinates = _probe_point_from_coordinates(*drawn)
+        coordinates = _probe_point_from_coordinates(*drawn, grid_mm=grid_mm)
         classification = classify(
             shape, (coordinates["x"], coordinates["y"], coordinates["z"]), diagonal
         )

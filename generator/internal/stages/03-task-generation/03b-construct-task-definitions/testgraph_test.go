@@ -56,14 +56,40 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 		t.Fatalf("02a accepted %d programs, want 1:\n%s", astResult.SuccessCount, detail)
 	}
 	runtimeDirectory := filepath.Join(work, "runtime")
+	scope := loadScopeConstantsForTest(t, root)
+	maxAnchor, err := scope.MaxAnchorClassSize()
+	if err != nil {
+		t.Fatalf("scope constants max_anchor_class_size: %v", err)
+	}
+	probeGrid, err := scope.ProbeGridMM()
+	if err != nil {
+		t.Fatalf("scope constants probe_grid_mm: %v", err)
+	}
+	probeSampling, err := scope.ProbeSamplingToleranceMM()
+	if err != nil {
+		t.Fatalf("scope constants probe_sampling_tolerance_mm: %v", err)
+	}
+	probeOffset, err := scope.ProbeOffsetLimitMM()
+	if err != nil {
+		t.Fatalf("scope constants probe_offset_limit_mm: %v", err)
+	}
+	probeAttempts, err := scope.ProbeAttemptLimit()
+	if err != nil {
+		t.Fatalf("scope constants probe_attempt_limit: %v", err)
+	}
 	var runtimeResult shared.S02bExecuteCadqueryResult
 	runWorker(t, ctx, root, "02b_execute_cadquery", shared.S02bExecuteCadqueryRequest{
-		NormalizedPartPath:  normalizedPath,
-		ASTPartDirectory:    astResult.ASTPartDirectory,
-		OutputDirectory:     runtimeDirectory,
-		TimeoutSeconds:      60,
-		MemoryLimitBytes:    1 << 30,
-		ImplementationScope: string(iocontracts.ScopeP0),
+		NormalizedPartPath:       normalizedPath,
+		ASTPartDirectory:         astResult.ASTPartDirectory,
+		OutputDirectory:          runtimeDirectory,
+		TimeoutSeconds:           60,
+		MemoryLimitBytes:         1 << 30,
+		ImplementationScope:      string(iocontracts.ScopeP0),
+		MaxAnchorClassSize:       maxAnchor,
+		ProbeGridMM:              probeGrid,
+		ProbeSamplingToleranceMM: probeSampling,
+		ProbeOffsetLimitMM:       probeOffset,
+		ProbeAttemptLimit:        probeAttempts,
 	}, &runtimeResult)
 	if runtimeResult.RuntimeStatus != "success" {
 		detail := ""
@@ -160,4 +186,15 @@ func pythonExecutable(t *testing.T, root string) string {
 func sha256Text(value string) string {
 	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:])
+}
+
+// loadScopeConstantsForTest loads the committed scope record, so the test
+// reads the same probe and reference-class constants a run reads.
+func loadScopeConstantsForTest(t *testing.T, root string) shared.ScopeConstants {
+	t.Helper()
+	scope, _, _, err := shared.LoadScopeConstants(filepath.Join(root, "generator", "config", "scope-constants.yaml"))
+	if err != nil {
+		t.Fatalf("load scope constants: %v", err)
+	}
+	return scope
 }

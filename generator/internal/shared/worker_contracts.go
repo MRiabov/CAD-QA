@@ -27,14 +27,19 @@ type S02aExtractCadqueryAstResult struct {
 
 // S02bExecuteCadqueryRequest is the 02b request.
 type S02bExecuteCadqueryRequest struct {
-	NormalizedPartPath     string `json:"normalized_part_path"`
-	ASTPartDirectory       string `json:"ast_part_directory"`
-	OutputDirectory        string `json:"output_directory"`
-	TimeoutSeconds         int64  `json:"timeout_seconds"`
-	MemoryLimitBytes       int64  `json:"memory_limit_bytes"`
-	ImplementationScope    string `json:"implementation_scope"`
-	ArtifactIdentitySHA256 string `json:"artifact_identity_sha256,omitempty"`
-	GeneratorVersion       string `json:"generator_version,omitempty"`
+	NormalizedPartPath       string  `json:"normalized_part_path"`
+	ASTPartDirectory         string  `json:"ast_part_directory"`
+	OutputDirectory          string  `json:"output_directory"`
+	TimeoutSeconds           int64   `json:"timeout_seconds"`
+	MemoryLimitBytes         int64   `json:"memory_limit_bytes"`
+	ImplementationScope      string  `json:"implementation_scope"`
+	MaxAnchorClassSize       int     `json:"max_anchor_class_size"`
+	ProbeGridMM              float64 `json:"probe_grid_mm"`
+	ProbeSamplingToleranceMM float64 `json:"probe_sampling_tolerance_mm"`
+	ProbeOffsetLimitMM       float64 `json:"probe_offset_limit_mm"`
+	ProbeAttemptLimit        int     `json:"probe_attempt_limit"`
+	ArtifactIdentitySHA256   string  `json:"artifact_identity_sha256,omitempty"`
+	GeneratorVersion         string  `json:"generator_version,omitempty"`
 }
 
 // S02bExecuteCadqueryResult is the 02b result.

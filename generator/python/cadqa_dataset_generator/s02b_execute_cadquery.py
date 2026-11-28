@@ -45,6 +45,7 @@ from cadqa_dataset_generator.parquet_writer import (
 from cadqa_dataset_generator.s02a_extract_cadquery_ast.extract import (
     AST_SCHEMA_VERSION,
 )
+from cadqa_dataset_generator.s02b_pair_distances import capture_pair_distances
 from cadqa_dataset_generator.s02b_point_probes import (
     bindable_state_ids,
     capture_point_probes,
@@ -143,6 +144,35 @@ def _edge_fingerprint_fields(edge: Any) -> dict[str, Any]:
     }
 
 
+def _face_fingerprint_fields(face: Any) -> dict[str, Any]:
+    """Return the canonical face fingerprint fields."""
+
+    return {
+        "centroid": _vector(face.Center()),
+        "area": round_double(face.Area()),
+        "normal": _vector(face.normalAt()) if face.geomType() == "PLANE" else None,
+        "bbox": _bbox(face),
+    }
+
+
+def _cad_entity_identity(
+    entity_category: str, value: Any
+) -> tuple[dict[str, Any], str]:
+    """Return the canonical fingerprint fields and hash for one kernel entity."""
+
+    if entity_category == "face":
+        fields = _face_fingerprint_fields(value)
+    elif entity_category == "edge":
+        fields = _edge_fingerprint_fields(value)
+    elif entity_category == "vertex":
+        fields = {"point": _vector(value.Center())}
+    else:
+        raise RuntimeFailure(
+            "unmapped_entity", f"unknown entity category {entity_category!r}"
+        )
+    return fields, fingerprint_sha256(entity_category, fields)
+
+
 def _version(package: str) -> str:
     try:
         return importlib.metadata.version(package)
@@ -189,24 +219,22 @@ def capture_entities(
     """Build the state entity table and its lookup maps."""
 
     rows: list[dict[str, Any]] = []
+    objects: dict[str, Any] = {}
     seen: set[tuple[str, str]] = set()
     for face in shape.Faces():
         value_kind = FACE_SURFACE_KIND.get(face.geomType(), "other")
-        fields: dict[str, Any] = {
-            "centroid": _vector(face.Center()),
-            "area": round_double(face.Area()),
-            "normal": _vector(face.normalAt()) if face.geomType() == "PLANE" else None,
-            "bbox": _bbox(face),
-        }
+        fields = _face_fingerprint_fields(face)
         fhash = fingerprint_sha256("face", fields)
         if ("face", fhash) in seen:
             raise RuntimeFailure(
                 "fingerprint_collision", "two faces share a fingerprint"
             )
         seen.add(("face", fhash))
+        face_entity_key = entity_key(state_id, "face", fhash)
+        objects[face_entity_key] = face
         rows.append(
             {
-                "entity_id": entity_key(state_id, "face", fhash),
+                "entity_id": face_entity_key,
                 "entity_category": "face",
                 "fingerprint": fields,
                 "fingerprint_sha256": fhash,
@@ -223,9 +251,11 @@ def capture_entities(
                 "fingerprint_collision", "two edges share a fingerprint"
             )
         seen.add(("edge", fhash))
+        edge_entity_key = entity_key(state_id, "edge", fhash)
+        objects[edge_entity_key] = edge
         rows.append(
             {
-                "entity_id": entity_key(state_id, "edge", fhash),
+                "entity_id": edge_entity_key,
                 "entity_category": "edge",
                 "fingerprint": fields,
                 "fingerprint_sha256": fhash,
@@ -242,9 +272,11 @@ def capture_entities(
                 "fingerprint_collision", "two vertices share a fingerprint"
             )
         seen.add(("vertex", fhash))
+        vertex_entity_key = entity_key(state_id, "vertex", fhash)
+        objects[vertex_entity_key] = vertex
         rows.append(
             {
-                "entity_id": entity_key(state_id, "vertex", fhash),
+                "entity_id": vertex_entity_key,
                 "entity_category": "vertex",
                 "fingerprint": fields,
                 "fingerprint_sha256": fhash,
@@ -266,6 +298,7 @@ def capture_entities(
             for row in rows
         },
         "by_category_point": {},
+        "by_entity_id": objects,
     }
     for row in rows:
         category = row["entity_category"]
@@ -320,13 +353,7 @@ def capture_topology(
 
     edge_to_faces: dict[str, list[str]] = {}
     for face in shape.Faces():
-        face_fields = {
-            "centroid": _vector(face.Center()),
-            "area": round_double(face.Area()),
-            "normal": _vector(face.normalAt()) if face.geomType() == "PLANE" else None,
-            "bbox": _bbox(face),
-        }
-        face_hash = fingerprint_sha256("face", face_fields)
+        face_hash = fingerprint_sha256("face", _face_fingerprint_fields(face))
         face_id = lookup["by_category_hash"][("face", face_hash)]
         for edge in face.Edges():
             edge_hash = fingerprint_sha256("edge", _edge_fingerprint_fields(edge))
@@ -367,6 +394,48 @@ def capture_topology(
     return rows
 
 
+def capture_selector_result(
+    program_id: str,
+    program_sha256: str,
+    cadquery_selector: dict[str, Any],
+    state_id: str,
+    selected_values: list[Any],
+    lookup: dict[str, Any],
+) -> dict[str, Any]:
+    """Map one evaluated CadQuery selector's membership to stable entity IDs."""
+
+    category = cadquery_selector["selected_entity_category"]
+    if category not in CATEGORY_RANK:
+        raise RuntimeFailure(
+            "unmapped_entity", f"a selector selected unsupported {category!r}"
+        )
+    selected_ids: list[str] = []
+    for value in selected_values:
+        _, value_hash = _cad_entity_identity(category, value)
+        selected_id = lookup["by_category_hash"].get((category, value_hash))
+        if selected_id is None:
+            raise RuntimeFailure(
+                "unmapped_entity",
+                "a selected value is missing from the state entity table",
+            )
+        selected_ids.append(selected_id)
+    ordered = sorted(
+        set(selected_ids),
+        key=lambda selected_id: (CATEGORY_RANK[category], selected_id),
+    )
+    return {
+        "program_id": program_id,
+        "program_sha256": program_sha256,
+        "selector_result_id": f"sres:{cadquery_selector['operation_id']}:0",
+        "selector_id": cadquery_selector["selector_id"],
+        "selected_entity_category": category,
+        "state_id": state_id,
+        "selected_entity_ids": ordered,
+        "count": len(ordered),
+        "source_span": cadquery_selector["source_span"],
+    }
+
+
 def _state_shape_snapshot(
     program_id: str,
     program_sha256: str,
@@ -374,7 +443,7 @@ def _state_shape_snapshot(
     operation_id: str,
     span: dict[str, int],
     shape: Any,
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
     entities, lookup = capture_entities(state_id, shape)
     topology = capture_topology(program_id, program_sha256, state_id, shape, lookup)
     bbox = _bbox(shape)
@@ -420,7 +489,7 @@ def _state_shape_snapshot(
         }
         for row in entities
     ]
-    return state_row, entity_rows, topology
+    return state_row, entity_rows, topology, lookup
 
 
 def failure_record(
@@ -535,10 +604,7 @@ def execute(
             cadquery_workplane["x_direction"]
         )
         cadquery_workplane["normal"] = _decode_point(cadquery_workplane["normal"])
-    if selectors:
-        raise RuntimeFailure(
-            "internal", "selector capture is not implemented in the walking skeleton"
-        )
+    cadquery_selector_by_operation = {row["operation_id"]: row for row in selectors}
 
     cache_key = sha256_canonical(
         {
@@ -560,6 +626,8 @@ def execute(
     # Probe capture needs the shape after the program finishes, so the state
     # shapes are kept until then. Only bindable states are probed.
     state_shapes: list[tuple[str, Any, dict[str, int] | None]] = []
+    state_lookups: dict[str, dict[str, Any]] = {}
+    state_entities: dict[str, list[dict[str, Any]]] = {}
     state_var: dict[str, str] = {}
     operation_by_var = {row["result_var"]: row for row in operations}
 
@@ -601,11 +669,11 @@ def execute(
         if operation is None:
             continue
         value = namespace[variable]
-        resolved = _shape_of(value)
-        result_kind = _classify(value, resolved)
+        result_kind = _classify(value)
         state_id = None
+        cadquery_selector_result_id = None
         if operation["is_state_producing"]:
-            shape = resolved
+            shape = _shape_of(value)
             if not _is_solid_state(shape):
                 raise RuntimeFailure(
                     "non_solid_result",
@@ -614,7 +682,7 @@ def execute(
                     line=statement.lineno,
                 )
             state_id = f"state:{operation['operation_id']}"
-            shape_snapshot, entity_rows, topology_rows = _state_shape_snapshot(
+            shape_snapshot, entity_rows, topology_rows, lookup = _state_shape_snapshot(
                 program_id,
                 program_sha256,
                 state_id,
@@ -622,6 +690,8 @@ def execute(
                 operation["source_span"],
                 shape,
             )
+            state_lookups[state_id] = lookup
+            state_entities[state_id] = entity_rows
             rows["runtime_states.parquet"].append(shape_snapshot)
             rows["runtime_entities.parquet"].extend(entity_rows)
             rows["runtime_topology.parquet"].extend(topology_rows)
@@ -670,6 +740,48 @@ def execute(
                             "source_span": cadquery_workplane["source_span"],
                         }
                     )
+        elif operation["operation_kind"] == "cadquery_selector":
+            cadquery_selector = cadquery_selector_by_operation.get(
+                operation["operation_id"]
+            )
+            if cadquery_selector is None:
+                raise RuntimeFailure(
+                    "internal",
+                    "02a recorded no CadQuery selector for the selector operation",
+                    operation_id=operation["operation_id"],
+                    line=statement.lineno,
+                )
+            receiver_state_id = (
+                state_var.get(operation["receiver_var"])
+                if operation["receiver_var"]
+                else None
+            )
+            if receiver_state_id is None:
+                raise RuntimeFailure(
+                    "missing_state",
+                    "a CadQuery selector has no receiver state",
+                    operation_id=operation["operation_id"],
+                    line=statement.lineno,
+                )
+            try:
+                selected_values = value.vals()
+            except Exception as exc:
+                raise RuntimeFailure(
+                    "cadquery_exception",
+                    f"{type(exc).__name__}: {exc}",
+                    operation_id=operation["operation_id"],
+                    line=statement.lineno,
+                ) from exc
+            cadquery_selector_row = capture_selector_result(
+                program_id,
+                program_sha256,
+                cadquery_selector,
+                receiver_state_id,
+                selected_values,
+                state_lookups[receiver_state_id],
+            )
+            rows["runtime_selectors.parquet"].append(cadquery_selector_row)
+            cadquery_selector_result_id = cadquery_selector_row["selector_result_id"]
         if operation["receiver_var"] and operation["receiver_var"] in state_var:
             state_var[variable] = state_var[operation["receiver_var"]]
         rows["runtime_recordings.parquet"].append(
@@ -680,7 +792,7 @@ def execute(
                 "result_var": variable,
                 "result_kind": result_kind,
                 "state_id": state_id,
-                "selector_result_id": None,
+                "selector_result_id": cadquery_selector_result_id,
                 "source_span": operation["source_span"],
             }
         )
@@ -694,6 +806,7 @@ def execute(
         )
 
     bindable = bindable_state_ids(request.implementation_scope, states)
+    state_bboxes = {state_id: _bbox(shape) for state_id, shape, _span in state_shapes}
     try:
         for state_id, shape, span in state_shapes:
             if state_id not in bindable:
@@ -704,13 +817,37 @@ def execute(
                     program_sha256=program_sha256,
                     state_id=state_id,
                     shape=shape,
-                    bbox=_bbox(shape),
+                    bbox=state_bboxes[state_id],
                     span=span,
+                    grid_mm=request.probe_grid_mm,
+                    sampling_tolerance_mm=request.probe_sampling_tolerance_mm,
+                    offset_limit_mm=request.probe_offset_limit_mm,
+                    attempt_limit=request.probe_attempt_limit,
                 )
             )
     except Exception as exc:
         raise RuntimeFailure(
             "geometry_capture", f"{type(exc).__name__}: {exc}"
+        ) from exc
+
+    try:
+        for state_id, _shape, _span in state_shapes:
+            if state_id not in bindable:
+                continue
+            rows["runtime_pair_distances.parquet"].extend(
+                capture_pair_distances(
+                    program_id=program_id,
+                    program_sha256=program_sha256,
+                    state_id=state_id,
+                    state_bbox=state_bboxes[state_id],
+                    entities=state_entities[state_id],
+                    lookup=state_lookups[state_id],
+                    max_anchor_class_size=request.max_anchor_class_size,
+                )
+            )
+    except Exception as exc:
+        raise RuntimeFailure(
+            "cadquery_exception", f"{type(exc).__name__}: {exc}"
         ) from exc
 
     program_row = _runtime_program_row(
@@ -750,15 +887,19 @@ def _volume_of(rows: dict[str, list[dict[str, Any]]], state_id: str | None) -> f
     return 0.0
 
 
-def _classify(value: Any, resolved: Any) -> str:
+def _classify(value: Any) -> str:
     """Classify a runtime result into its `ResultKind`.
 
-    `resolved` is that result with `val()` already applied, so the frame is
-    unwrapped once and not a second time.
+    A CadQuery workplane is classified from its own runtime value, never from
+    `val()`: a CadQuery workplane over several selected faces has no single
+    value, and reading one would both lose the classification and raise on a
+    multi-selection.
     """
 
-    inner = resolved
+    if hasattr(value, "val") and hasattr(value, "objects"):
+        return "workplane"
     if hasattr(value, "val"):
+        inner = value.val()
         if _is_shape_like(inner):
             return "shape"
         if inner is None:

@@ -287,9 +287,9 @@ slug ([`oracles/task-construction/box-volume.json`](../oracles/task-construction
 the program, target, answer, and evidence are the oracle's; the golden record adds
 the pinned construction input and the canonical clue sequence. The third is the
 original record below. Every record is discovered and validated by the shape
-test. `Test03bGoldenRecordContract` reconstructs `box-with-hole` field by field;
-it is red until `02b` CadQuery selector capture lands (`P0-W3a`). A new M2 pair
-adds a record to this set before the milestone claims it.
+test. `Test03bGoldenRecordContract` reconstructs `box-with-hole` field by field
+through the real `02a`/`02b`/`02c` chain. A new M2 pair adds a record to this set
+before the milestone claims it.
 
 ### 7.1 The first record: box with hole
 

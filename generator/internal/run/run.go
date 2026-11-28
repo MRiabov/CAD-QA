@@ -154,6 +154,16 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 	if err != nil {
 		return iocontracts.RunManifest{}, &UsageError{Message: err.Error()}
 	}
+	scopeConstants, scopeConstantsVersion, scopeConstantsHash, err := shared.LoadScopeConstants(options.ScopeConstants)
+	if err != nil {
+		return iocontracts.RunManifest{}, &UsageError{Message: err.Error()}
+	}
+	if scopeConstants.ImplementationScope != string(options.Scope) {
+		return iocontracts.RunManifest{}, &UsageError{Message: fmt.Sprintf(
+			"scope constants implementation_scope is %q, run scope is %q",
+			scopeConstants.ImplementationScope, options.Scope,
+		)}
+	}
 	balanceRef, err := shared.PolicyFileRefFrom(options.Balance, balance.Version)
 	if err != nil {
 		return iocontracts.RunManifest{}, err
@@ -208,10 +218,11 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 		TolerancePolicyVersion: toleranceVersion,
 		TolerancePolicySHA256:  tolerancePolicyHash,
 		PolicyFiles: iocontracts.PolicyFiles{
-			Balance:   balanceRef,
-			Checks:    checksRef,
-			Prompts:   promptsRef,
-			Tolerance: toleranceRef,
+			Balance:        balanceRef,
+			Checks:         checksRef,
+			Prompts:        promptsRef,
+			Tolerance:      toleranceRef,
+			ScopeConstants: iocontracts.PolicyFileRef{Version: scopeConstantsVersion, SHA256: scopeConstantsHash},
 		},
 	}
 	runID, err := shared.RunID(manifest.Identity())

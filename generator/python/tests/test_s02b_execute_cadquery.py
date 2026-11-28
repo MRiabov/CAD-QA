@@ -131,11 +131,29 @@ BOX_MARGIN = stage.round_double(
 )
 
 
-def draw_fixed(shape: object, rng: random.Random) -> tuple[float, float, float]:
+PROBE_CONSTANTS = {
+    "grid_mm": 0.1,
+    "sampling_tolerance_mm": 0.1,
+    "offset_limit_mm": 1.0,
+    "attempt_limit": 32,
+}
+
+
+def draw_fixed(
+    shape: object,
+    rng: random.Random,
+    sampling_tolerance_mm: float,
+    offset_limit_mm: float,
+) -> tuple[float, float, float]:
     return (1.0, 2.0, 3.0)
 
 
-def draw_random(shape: object, rng: random.Random) -> tuple[float, float, float]:
+def draw_random(
+    shape: object,
+    rng: random.Random,
+    sampling_tolerance_mm: float,
+    offset_limit_mm: float,
+) -> tuple[float, float, float]:
     return (rng.uniform(0.0, 10.0), rng.uniform(0.0, 10.0), rng.uniform(0.0, 10.0))
 
 
@@ -167,6 +185,7 @@ def capture(
         shape=BOX,
         bbox=BOX_BBOX,
         span=None,
+        **PROBE_CONSTANTS,
         classify=classify,
         draw=draw,
     )
@@ -247,3 +266,132 @@ def test_probe_points_sit_on_the_grid() -> None:
     for probe in probes:
         for axis in ("x", "y", "z"):
             assert probe["point"][axis] * 10 == int(probe["point"][axis] * 10)
+
+
+@dataclass
+class FakeFace:
+    x: float
+    area: float
+
+    def geomType(self) -> str:
+        return "PLANE"
+
+    def Center(self) -> FakeVector:
+        return FakeVector(self.x, 0.0, 0.0)
+
+    def Area(self) -> float:
+        return self.area
+
+    def normalAt(self) -> FakeVector:
+        return FakeVector(0.0, 0.0, 1.0)
+
+    def BoundingBox(self) -> object:
+        return type(
+            "FaceBox",
+            (),
+            {
+                "xmin": self.x,
+                "xmax": self.x,
+                "ymin": 0.0,
+                "ymax": 0.0,
+                "zmin": 0.0,
+                "zmax": 0.0,
+            },
+        )()
+
+
+class FakeSolid:
+    def __init__(self, faces: list[FakeFace]) -> None:
+        self._faces = faces
+
+    def Faces(self) -> list[FakeFace]:
+        return self._faces
+
+    def Edges(self) -> list[object]:
+        return []
+
+    def Vertices(self) -> list[object]:
+        return []
+
+
+def _cadquery_selector_row(category: str = "face") -> dict[str, Any]:
+    return {
+        "operation_id": "op:000002",
+        "selector_id": "sel:op:000002:0",
+        "selected_entity_category": category,
+        "source_span": {
+            "start_line": 5,
+            "start_column": 6,
+            "end_line": 5,
+            "end_column": 21,
+        },
+    }
+
+
+def test_selector_result_maps_values_to_sorted_entity_ids() -> None:
+    first = FakeFace(1.0, 2.0)
+    second = FakeFace(3.0, 4.0)
+    shape = FakeSolid([first, second])
+    _, lookup = stage.capture_entities("state:op:000001", shape)
+
+    row = stage.capture_selector_result(
+        "prog",
+        "sha",
+        _cadquery_selector_row(),
+        "state:op:000001",
+        [second, first, second],
+        lookup,
+    )
+
+    expected = sorted(
+        [
+            stage.entity_key(
+                "state:op:000001",
+                "face",
+                stage.fingerprint_sha256("face", stage._face_fingerprint_fields(first)),
+            ),
+            stage.entity_key(
+                "state:op:000001",
+                "face",
+                stage.fingerprint_sha256(
+                    "face", stage._face_fingerprint_fields(second)
+                ),
+            ),
+        ]
+    )
+    assert row["selected_entity_ids"] == expected
+    assert row["count"] == 2
+    assert row["selector_result_id"] == "sres:op:000002:0"
+    assert row["state_id"] == "state:op:000001"
+
+
+def test_selector_result_rejects_an_unmapped_value() -> None:
+    shape = FakeSolid([FakeFace(1.0, 2.0)])
+    _, lookup = stage.capture_entities("state:op:000001", shape)
+
+    try:
+        stage.capture_selector_result(
+            "prog",
+            "sha",
+            _cadquery_selector_row(),
+            "state:op:000001",
+            [FakeFace(9.0, 2.0)],
+            lookup,
+        )
+    except stage.RuntimeFailure as exc:
+        assert exc.error_kind == "unmapped_entity"
+    else:
+        raise AssertionError("an unmapped selected value must reject the program")
+
+
+class _CadQueryWorkplane:
+    """A CadQuery workplane whose `val()` the classifier must never read."""
+
+    objects: tuple[object, ...] = ()
+
+    def val(self) -> object:
+        raise AssertionError("classification must not read val() of a workplane")
+
+
+def test_cadquery_workplane_is_classified_from_its_runtime_value() -> None:
+    assert stage._classify(_CadQueryWorkplane()) == "workplane"

@@ -27,6 +27,11 @@
           "title": "Implementation Scope",
           "type": "string"
         },
+        "max_anchor_class_size": {
+          "minimum": 1,
+          "title": "Max Anchor Class Size",
+          "type": "integer"
+        },
         "memory_limit_bytes": {
           "default": 2147483648,
           "exclusiveMinimum": 0,
@@ -43,6 +48,26 @@
           "title": "Output Directory",
           "type": "string"
         },
+        "probe_attempt_limit": {
+          "minimum": 1,
+          "title": "Probe Attempt Limit",
+          "type": "integer"
+        },
+        "probe_grid_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Probe Grid Mm",
+          "type": "number"
+        },
+        "probe_offset_limit_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Probe Offset Limit Mm",
+          "type": "number"
+        },
+        "probe_sampling_tolerance_mm": {
+          "exclusiveMinimum": 0,
+          "title": "Probe Sampling Tolerance Mm",
+          "type": "number"
+        },
         "timeout_seconds": {
           "default": 30,
           "exclusiveMinimum": 0,
@@ -53,7 +78,12 @@
       "required": [
         "normalized_part_path",
         "ast_part_directory",
-        "output_directory"
+        "output_directory",
+        "max_anchor_class_size",
+        "probe_grid_mm",
+        "probe_sampling_tolerance_mm",
+        "probe_offset_limit_mm",
+        "probe_attempt_limit"
       ],
       "title": "S02bExecuteCadqueryRequest",
       "type": "object"

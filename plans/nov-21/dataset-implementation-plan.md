@@ -108,9 +108,15 @@ preceded `P0-W2` is documentation work recorded in the owner docs, not a work it
 this plan. The two extraction-graph oracles W2 named remain `proposed`
 calibration data; per-cell verification is `P2-W4`.
 `P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
-`P0-W3a` started with the 02a allowlist and call contract and the
-point-probe rule (`EX-26`); the fixture set, the 02b process model, and the
-02c pair emission remain. `P0-W6d` landed the prompt-only view and grader in
+`P0-W3a` started with the 02a allowlist and call contract, the
+point-probe rule (`EX-26`), and the fixture sets. CadQuery selector capture in
+`02b` now evaluates selectors at their call point and records the selected
+entity IDs, so the `box-with-hole` golden record builds its graph. The Go
+orchestrator reads `scope-constants.yaml` into the run manifest and supplies the
+probe constants and `max_anchor_class_size` to `02b`; `02b` captures the dense
+face-face and face-edge distance residue with the specialized extrema classes,
+and `02c` copies those rows as `distance` measurements. The `02b` process model,
+the timing table and import measurement, and regions and profile areas remain. `P0-W6d` landed the prompt-only view and grader in
 `generator/internal/evaluation/`, with the contract in
 [`evaluation.md`](../../docs/dataset/implementation/evaluation.md).
 
@@ -443,13 +449,16 @@ vocabulary cell.
 **Pass condition.** The M2 golden records match; the property tests hold for the
 M2 shapes; and the owner accepts the 15–30 constructed definitions.
 
-**Blocked on `02b` CadQuery selector capture.** `02a` now accepts the record's program
-and `02c` records face positions against the state bounding box, so the record's
-`max_z` reference resolves the way the contract says. `02b` still rejects the
-program with `selector capture is not implemented in the walking skeleton`, and
-the golden end-to-end test cannot build the graph. CadQuery selector capture and the
-face-edge mapping are `P0-W3a`'s `02b` scope, not here: this work item is
-otherwise complete and its end-to-end test is red only until that lands.
+**CadQuery selector capture landed.** `02a` accepts the record's program, `02b`
+now evaluates the CadQuery selector at its call point and records the selected
+entity IDs against the receiver state, and `02c` records face positions against
+the state bounding box, so the record's `max_z` reference resolves the way the
+contract says. The golden end-to-end test builds the graph and compares the
+definition. Two defects surfaced once the graph built and are fixed here: the
+answer tolerance was derived from the first candidate's text instead of the gold
+answer's, and `02b` classified a CadQuery workplane from its `val()` instead of
+from the runtime value. The remaining `P0-W3a` CadQuery selector scope is the
+`filter`/`transformed` expression projection, which the record does not use.
 
 ### P0-W4b — full P0 vocabulary and yield (`03b-M3`)
 

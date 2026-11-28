@@ -41,7 +41,7 @@ func (b *builder) entityMeasurements() error {
 	for _, entity := range b.records.Entities {
 		subject, ok := b.entityKeys[entity.EntityKey]
 		if !ok {
-			return fmt.Errorf("entity %q has no graph node", entity.EntityKey)
+			return fmt.Errorf("entity %q has no CAD graph entity", entity.EntityKey)
 		}
 		fingerprint := entity.Fingerprint
 		switch entity.EntityCategory {
@@ -197,12 +197,35 @@ func (b *builder) probeMeasurements() error {
 	for _, probe := range b.records.Probes {
 		subject, ok := b.entityKeys[probe.ProbeID]
 		if !ok {
-			return fmt.Errorf("point probe %q has no graph node", probe.ProbeID)
+			return fmt.Errorf("point probe %q has no CAD graph entity", probe.ProbeID)
 		}
 		if err := b.addMeasurement(subject, nil, iocontracts.MeasureProbePoint, pointValue(probe.Point), iocontracts.UnitMillimetre, "runtime_point_probe"); err != nil {
 			return err
 		}
 		if err := b.addMeasurement(subject, nil, iocontracts.MeasureDistanceToFaceSurface, scalarValue(probe.DistanceToFaceSurface), iocontracts.UnitMillimetre, "runtime_point_probe"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// pairMeasurements copies the dense residue distance rows. The stored identity
+// orders the two endpoints by CAD graph entity key, so the pair's stored order does not
+// depend on which side happened to be the reference-class member.
+func (b *builder) pairMeasurements() error {
+	for _, pair := range b.records.Pairs {
+		subject, ok := b.entityKeys[pair.SubjectEntityKey]
+		if !ok {
+			return fmt.Errorf("pair subject %q has no CAD graph entity", pair.SubjectEntityKey)
+		}
+		object, ok := b.entityKeys[pair.ObjectEntityKey]
+		if !ok {
+			return fmt.Errorf("pair object %q has no CAD graph entity", pair.ObjectEntityKey)
+		}
+		if subject.String() > object.String() {
+			subject, object = object, subject
+		}
+		if err := b.addMeasurement(subject, &object, iocontracts.MeasureDistance, scalarValue(pair.Distance), iocontracts.UnitMillimetre, "runtime_pair_distance"); err != nil {
 			return err
 		}
 	}

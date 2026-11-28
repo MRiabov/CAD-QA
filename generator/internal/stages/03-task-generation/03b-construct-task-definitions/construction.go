@@ -270,7 +270,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		NativeAnswerFormat:       native,
 		AnswerFormat:             projected.format,
 		GoldAnswer:               projected.answerValue(witness),
-		Tolerance:                &projected.tolerance,
+		Tolerance:                pointerTo(projected.tolerance(witness)),
 		ScoringRule:              projected.scoring,
 		AnswerSchemaVersion:      AnswerSchemaVersion,
 		AnswerEvidence:           evidence,

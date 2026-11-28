@@ -31,6 +31,10 @@ type environment struct {
 	options  RunOptions
 	logger   *slog.Logger
 	cache    shared.Cache
+	// scopeConstants is the typed record the graph limits and probe constants
+	// come from. It is loaded once per run from the policy file named in the
+	// manifest.
+	scopeConstants shared.ScopeConstants
 	// committedPartsDirectory and committedFailuresDirectory are set while a
 	// forced append-only pipeline stage runs: the live directories are moved
 	// aside, so that pipeline stage reads the committed rows and part layout from
@@ -42,6 +46,47 @@ type environment struct {
 // flushPolicy is the run's Parquet commit cadence for stages that hold rows.
 func (e *environment) flushPolicy() shared.FlushPolicy {
 	return shared.FlushPolicy{Interval: e.options.FlushInterval, Rows: e.options.FlushRows}
+}
+
+// cadqueryScopeConstants are the scope-record numbers 02b reads.
+type cadqueryScopeConstants struct {
+	maxAnchorClassSize       int
+	probeGridMM              float64
+	probeSamplingToleranceMM float64
+	probeOffsetLimitMM       float64
+	probeAttemptLimit        int
+}
+
+// cadqueryScopeConstants reads the four probe constants and the reference-class
+// bound from the run's scope record.
+func (e *environment) cadqueryScopeConstants() (cadqueryScopeConstants, error) {
+	maxAnchorClassSize, err := e.scopeConstants.MaxAnchorClassSize()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
+	probeGridMM, err := e.scopeConstants.ProbeGridMM()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
+	probeSamplingToleranceMM, err := e.scopeConstants.ProbeSamplingToleranceMM()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
+	probeOffsetLimitMM, err := e.scopeConstants.ProbeOffsetLimitMM()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
+	probeAttemptLimit, err := e.scopeConstants.ProbeAttemptLimit()
+	if err != nil {
+		return cadqueryScopeConstants{}, err
+	}
+	return cadqueryScopeConstants{
+		maxAnchorClassSize:       maxAnchorClassSize,
+		probeGridMM:              probeGridMM,
+		probeSamplingToleranceMM: probeSamplingToleranceMM,
+		probeOffsetLimitMM:       probeOffsetLimitMM,
+		probeAttemptLimit:        probeAttemptLimit,
+	}, nil
 }
 
 func (e *environment) flushIntervalMilliseconds() int {
@@ -62,12 +107,17 @@ func newEnvironment(
 	if cacheRoot == "" {
 		cacheRoot = filepath.Join(options.RunsRoot, "cache")
 	}
+	scopeConstants, _, _, err := shared.LoadScopeConstants(options.ScopeConstants)
+	if err != nil {
+		return nil, err
+	}
 	return &environment{
-		runDir:   runDir,
-		manifest: manifest,
-		options:  options,
-		logger:   logger,
-		cache:    shared.Cache{Root: cacheRoot, Disabled: options.NoCache},
+		runDir:         runDir,
+		manifest:       manifest,
+		options:        options,
+		logger:         logger,
+		cache:          shared.Cache{Root: cacheRoot, Disabled: options.NoCache},
+		scopeConstants: scopeConstants,
 	}, nil
 }
 

@@ -482,16 +482,25 @@ func (e *environment) executeCadqueryUnit(
 	if e.options.observeUnitExecution != nil {
 		e.options.observeUnitExecution(program)
 	}
+	scope, err := e.cadqueryScopeConstants()
+	if err != nil {
+		return "", false, err
+	}
 	var response shared.S02bExecuteCadqueryResult
 	if err := worker.Run(ctx, shared.S02bExecuteCadqueryRequest{
-		NormalizedPartPath:     inputPath,
-		ASTPartDirectory:       astDirectory,
-		OutputDirectory:        shared.PipelineStageDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery),
-		TimeoutSeconds:         int64(e.manifest.ExecutionEnvironment.TimeoutSeconds),
-		MemoryLimitBytes:       e.manifest.ExecutionEnvironment.MemoryLimitBytes,
-		ImplementationScope:    string(e.manifest.ImplementationScope),
-		ArtifactIdentitySHA256: string(e.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)),
-		GeneratorVersion:       e.manifest.GeneratorVersion,
+		NormalizedPartPath:       inputPath,
+		ASTPartDirectory:         astDirectory,
+		OutputDirectory:          shared.PipelineStageDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery),
+		TimeoutSeconds:           int64(e.manifest.ExecutionEnvironment.TimeoutSeconds),
+		MemoryLimitBytes:         e.manifest.ExecutionEnvironment.MemoryLimitBytes,
+		ImplementationScope:      string(e.manifest.ImplementationScope),
+		MaxAnchorClassSize:       scope.maxAnchorClassSize,
+		ProbeGridMM:              scope.probeGridMM,
+		ProbeSamplingToleranceMM: scope.probeSamplingToleranceMM,
+		ProbeOffsetLimitMM:       scope.probeOffsetLimitMM,
+		ProbeAttemptLimit:        scope.probeAttemptLimit,
+		ArtifactIdentitySHA256:   string(e.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)),
+		GeneratorVersion:         e.manifest.GeneratorVersion,
 	}, &response); err != nil {
 		return "", false, err
 	}

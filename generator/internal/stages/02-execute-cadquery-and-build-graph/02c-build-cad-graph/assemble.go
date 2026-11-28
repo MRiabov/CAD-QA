@@ -88,6 +88,9 @@ func assemble(records extraction, input Input) (graph, error) {
 	if err := b.probeMeasurements(); err != nil {
 		return graph{}, err
 	}
+	if err := b.pairMeasurements(); err != nil {
+		return graph{}, err
+	}
 	if err := b.finalize(); err != nil {
 		return graph{}, err
 	}

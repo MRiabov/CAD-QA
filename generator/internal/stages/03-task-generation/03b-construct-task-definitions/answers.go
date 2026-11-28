@@ -23,8 +23,8 @@ type projection struct {
 	category     iocontracts.TargetCategory
 	meaning      iocontracts.AnswerMeaning
 	format       iocontracts.AnswerFormat
+	unit         iocontracts.MeasurementUnit
 	rows         []candidateRow
-	tolerance    iocontracts.AnswerTolerance
 	scoring      iocontracts.ScoringRule
 	evidenceRule string
 }
@@ -81,6 +81,20 @@ func (p *projection) distinctAnswers(rows mask) int {
 func (p *projection) answerValue(index int) iocontracts.AnswerValue {
 	text := p.rows[index].text
 	return iocontracts.AnswerValue{ValueKind: "number", NumberText: &text}
+}
+
+// tolerance is the gold answer's grading tolerance: half a unit in its last
+// stated place. It belongs to the chosen answer, not to the projection: two
+// candidates with different precision have different last stated places
+// (decisions.md DS-REQ-14).
+func (p *projection) tolerance(index int) iocontracts.AnswerTolerance {
+	value := halfUnitText(p.rows[index].text)
+	unit := string(p.unit)
+	return iocontracts.AnswerTolerance{
+		ValueKind: iocontracts.ToleranceAbsolute,
+		ValueText: &value,
+		Unit:      &unit,
+	}
 }
 
 // nativeAnswerFormat is the answer meaning's native format (03b b-answer-semantics).
@@ -158,18 +172,12 @@ func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meani
 		}
 		rows = append(rows, candidateRow{entityKey: member, text: canonicalAnswerText(value)})
 	}
-	toleranceValue := halfUnitText(rows[0].text)
-	toleranceUnit := string(unit)
 	projection := &projection{
-		category: category,
-		meaning:  meaning,
-		format:   format,
-		rows:     rows,
-		tolerance: iocontracts.AnswerTolerance{
-			ValueKind: iocontracts.ToleranceAbsolute,
-			ValueText: &toleranceValue,
-			Unit:      &toleranceUnit,
-		},
+		category:     category,
+		meaning:      meaning,
+		format:       format,
+		unit:         unit,
+		rows:         rows,
 		scoring:      iocontracts.ScoringNumericTolerance,
 		evidenceRule: string(measurement),
 	}
