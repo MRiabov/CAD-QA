@@ -371,7 +371,7 @@ func ListPartPaths(directory string) ([]string, error) {
 		// A hidden entry is never a committed part: it is the temporary path a
 		// writer renames into place. A child killed by the wall-clock limit can
 		// leave one behind, so a leftover is swept by the next run rather than
-		// failing the pipeline stage that reads the directory.
+		// failing a pipeline stage that reads the directory.
 		if strings.HasPrefix(name, ".") {
 			continue
 		}

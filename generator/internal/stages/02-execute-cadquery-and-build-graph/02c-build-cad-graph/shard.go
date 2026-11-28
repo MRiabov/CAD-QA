@@ -2,6 +2,7 @@ package build_cad_graph
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -107,19 +108,19 @@ func WriteShard(
 
 func sortShard(shard *Shard) {
 	slices.SortFunc(shard.Nodes, func(left, right iocontracts.CADGraphEntity) int {
-		if order := bytes.Compare([]byte(left.ProgramID), []byte(right.ProgramID)); order != 0 {
+		if order := cmp.Compare(left.ProgramID, right.ProgramID); order != 0 {
 			return order
 		}
-		if order := bytes.Compare([]byte(left.EntityType), []byte(right.EntityType)); order != 0 {
+		if order := cmp.Compare(left.EntityType, right.EntityType); order != 0 {
 			return order
 		}
-		return bytes.Compare([]byte(left.LocalID), []byte(right.LocalID))
+		return cmp.Compare(left.LocalID, right.LocalID)
 	})
 	slices.SortFunc(shard.Relations, func(left, right iocontracts.GraphRelation) int {
-		if order := bytes.Compare([]byte(left.ProgramID), []byte(right.ProgramID)); order != 0 {
+		if order := cmp.Compare(left.ProgramID, right.ProgramID); order != 0 {
 			return order
 		}
-		if order := bytes.Compare([]byte(left.RelationType), []byte(right.RelationType)); order != 0 {
+		if order := cmp.Compare(left.RelationType, right.RelationType); order != 0 {
 			return order
 		}
 		if order := bytes.Compare(left.FromEntityKey[:], right.FromEntityKey[:]); order != 0 {
@@ -128,7 +129,7 @@ func sortShard(shard *Shard) {
 		return bytes.Compare(left.ToEntityKey[:], right.ToEntityKey[:])
 	})
 	slices.SortFunc(shard.Measurements, func(left, right iocontracts.GraphMeasurement) int {
-		if order := bytes.Compare([]byte(left.ProgramID), []byte(right.ProgramID)); order != 0 {
+		if order := cmp.Compare(left.ProgramID, right.ProgramID); order != 0 {
 			return order
 		}
 		if order := bytes.Compare(left.SubjectEntityKey[:], right.SubjectEntityKey[:]); order != 0 {
@@ -137,10 +138,10 @@ func sortShard(shard *Shard) {
 		if order := compareOptionalUUID(left.ObjectEntityKey, right.ObjectEntityKey); order != 0 {
 			return order
 		}
-		return bytes.Compare([]byte(left.MeasurementType), []byte(right.MeasurementType))
+		return cmp.Compare(left.MeasurementType, right.MeasurementType)
 	})
 	slices.SortFunc(shard.Reports, func(left, right iocontracts.GraphCompletenessReport) int {
-		return bytes.Compare([]byte(left.ProgramID), []byte(right.ProgramID))
+		return cmp.Compare(left.ProgramID, right.ProgramID)
 	})
 }
 

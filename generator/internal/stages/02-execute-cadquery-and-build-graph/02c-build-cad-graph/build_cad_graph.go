@@ -38,6 +38,51 @@ type Input struct {
 	MaxStateEntities       int
 	TolerancePolicyVersion int
 	TolerancePolicySHA256  iocontracts.Sha256
+	ScopeConstantsDigest   iocontracts.Sha256
+	ImplementationScope    iocontracts.ImplementationScope
+	GraphBuilderVersion    string
+}
+
+// IdentityInput is the content identity of one program's graph, per
+// run-contract.md#6: the program, the AST and runtime extraction results, the
+// graph schema and rule set, the tolerance policy, the scope constants the
+// graph construction reads, and the implementation scope. It names no
+// run-level seed.
+type IdentityInput struct {
+	ProgramSHA256                 string
+	ASTExtractionResultSHA256     string
+	RuntimeExtractionResultSHA256 string
+	TolerancePolicySHA256         iocontracts.Sha256
+	ScopeConstantsDigest          iocontracts.Sha256
+	ImplementationScope           iocontracts.ImplementationScope
+	GraphBuilderVersion           string
+}
+
+// GraphIdentity returns the program's graph identity. It is the program's unit
+// identity and cache key; a shard's key is the hash of its sorted unit
+// identities.
+func GraphIdentity(input IdentityInput) (iocontracts.Sha256, error) {
+	return shared.SHA256Canonical(struct {
+		Program          string `json:"program_sha256"`
+		ASTHash          string `json:"ast_extraction_result_sha256"`
+		RuntimeHash      string `json:"runtime_extraction_result_sha256"`
+		GraphSchema      string `json:"graph_schema_version"`
+		GraphRules       string `json:"graph_rule_set_version"`
+		GraphBuilder     string `json:"graph_builder_version"`
+		TolerancePolicy  string `json:"tolerance_policy_sha256"`
+		ScopeConstants   string `json:"scope_constants_digest"`
+		ImplementationSc string `json:"implementation_scope"`
+	}{
+		Program:          input.ProgramSHA256,
+		ASTHash:          input.ASTExtractionResultSHA256,
+		RuntimeHash:      input.RuntimeExtractionResultSHA256,
+		GraphSchema:      GraphSchemaVersion,
+		GraphRules:       GraphRuleSetVersion,
+		GraphBuilder:     input.GraphBuilderVersion,
+		TolerancePolicy:  string(input.TolerancePolicySHA256),
+		ScopeConstants:   string(input.ScopeConstantsDigest),
+		ImplementationSc: string(input.ImplementationScope),
+	})
 }
 
 // Output is the written graph part.
@@ -70,27 +115,42 @@ type extraction struct {
 	CadQueryProfileAreas []iocontracts.RuntimeProfileAreaRow
 }
 
-// Run builds one complete graph and its completeness report, or writes a
-// failure row.
-func Run(ctx context.Context, input Input) (Output, error) {
+// Build assembles one program's graph and completeness report in memory. It
+// writes nothing; Run persists the result.
+func Build(ctx context.Context, input Input) (Tables, iocontracts.Sha256, error) {
 	if err := ctx.Err(); err != nil {
-		return Output{}, err
+		return Tables{}, "", err
 	}
 	records, err := readExtraction(input)
 	if err != nil {
-		return Output{}, err
+		return Tables{}, "", err
 	}
 	if err := verifyPair(records, input); err != nil {
-		return Output{}, err
+		return Tables{}, "", err
 	}
 	if err := checkStateSize(records.States, input.MaxStateEntities); err != nil {
-		return Output{}, err
+		return Tables{}, "", err
 	}
 	graph, err := assemble(records, input)
 	if err != nil {
-		return Output{}, err
+		return Tables{}, "", err
 	}
 	report := buildReport(records, graph, input)
+	return Tables{
+		Nodes:        graph.Nodes,
+		Relations:    graph.Relations,
+		Measurements: graph.Measurements,
+		Report:       report,
+	}, graph.Identity, nil
+}
+
+// Run builds one complete graph and its completeness report, or writes a
+// failure row.
+func Run(ctx context.Context, input Input) (Output, error) {
+	tables, identity, err := Build(ctx, input)
+	if err != nil {
+		return Output{}, err
+	}
 	metadata := shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem02cBuildCADGraph,
 		UnitKey:                input.ProgramSHA256,
@@ -99,17 +159,17 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		GeneratorVersion:       input.GeneratorVersion,
 		Complete:               true,
 	}
-	if err := shared.WriteMultiFilePart(input.OutputDirectory, graphFiles(graph.Nodes, graph.Relations, graph.Measurements, []iocontracts.GraphCompletenessReport{report}, metadata)); err != nil {
+	if err := shared.WriteMultiFilePart(input.OutputDirectory, graphFiles(tables.Nodes, tables.Relations, tables.Measurements, []iocontracts.GraphCompletenessReport{tables.Report}, metadata)); err != nil {
 		return Output{}, fmt.Errorf("write graph part: %w", err)
 	}
 	return Output{
 		PartPath:            input.OutputDirectory,
-		EntityCount:         len(graph.Nodes),
-		RelationCount:       len(graph.Relations),
-		MeasurementCount:    len(graph.Measurements),
-		GraphIdentitySHA256: graph.Identity,
-		GraphArtifactSHA256: graph.ArtifactSHA256,
-		Disposition:         report.Disposition,
+		EntityCount:         len(tables.Nodes),
+		RelationCount:       len(tables.Relations),
+		MeasurementCount:    len(tables.Measurements),
+		GraphIdentitySHA256: identity,
+		GraphArtifactSHA256: iocontracts.Sha256(tables.Report.GraphArtifactSHA256),
+		Disposition:         tables.Report.Disposition,
 	}, nil
 }
 

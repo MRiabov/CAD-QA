@@ -1,6 +1,7 @@
 package build_cad_graph
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"sort"
@@ -104,22 +105,14 @@ func assemble(records extraction, input Input) (graph, error) {
 }
 
 func graphIdentity(records extraction, input Input) (iocontracts.Sha256, error) {
-	return shared.SHA256Canonical(struct {
-		ProgramSHA256    string `json:"program_sha256"`
-		ASTHash          string `json:"ast_extraction_result_sha256"`
-		RuntimeHash      string `json:"runtime_extraction_result_sha256"`
-		GraphSchema      string `json:"graph_schema_version"`
-		GraphRules       string `json:"graph_rule_set_version"`
-		Extractor        string `json:"extractor_version"`
-		Canonicalization string `json:"canonicalization_version"`
-	}{
-		ProgramSHA256:    input.ProgramSHA256,
-		ASTHash:          derefString(records.Program.ASTExtractionResultSHA256),
-		RuntimeHash:      derefString(records.Runtime.RuntimeExtractionResultSHA256),
-		GraphSchema:      GraphSchemaVersion,
-		GraphRules:       GraphRuleSetVersion,
-		Extractor:        records.Program.ExtractorVersion,
-		Canonicalization: records.Program.CanonicalizationVersion,
+	return GraphIdentity(IdentityInput{
+		ProgramSHA256:                 input.ProgramSHA256,
+		ASTExtractionResultSHA256:     derefString(records.Program.ASTExtractionResultSHA256),
+		RuntimeExtractionResultSHA256: derefString(records.Runtime.RuntimeExtractionResultSHA256),
+		TolerancePolicySHA256:         input.TolerancePolicySHA256,
+		ScopeConstantsDigest:          input.ScopeConstantsDigest,
+		ImplementationScope:           input.ImplementationScope,
+		GraphBuilderVersion:           input.GraphBuilderVersion,
 	})
 }
 
@@ -849,19 +842,19 @@ func (b *builder) finalize() error {
 		if left.RelationType != right.RelationType {
 			return compareStrings(string(left.RelationType), string(right.RelationType))
 		}
-		if order := compareStrings(left.FromEntityKey.String(), right.FromEntityKey.String()); order != 0 {
+		if order := bytes.Compare(left.FromEntityKey[:], right.FromEntityKey[:]); order != 0 {
 			return order
 		}
-		return compareStrings(left.ToEntityKey.String(), right.ToEntityKey.String())
+		return bytes.Compare(left.ToEntityKey[:], right.ToEntityKey[:])
 	})
 	slices.SortFunc(b.Measurements, func(left, right iocontracts.GraphMeasurement) int {
 		if left.MeasurementType != right.MeasurementType {
 			return compareStrings(string(left.MeasurementType), string(right.MeasurementType))
 		}
-		if order := compareStrings(left.SubjectEntityKey.String(), right.SubjectEntityKey.String()); order != 0 {
+		if order := bytes.Compare(left.SubjectEntityKey[:], right.SubjectEntityKey[:]); order != 0 {
 			return order
 		}
-		return compareStrings(left.MeasurementID.String(), right.MeasurementID.String())
+		return bytes.Compare(left.MeasurementID[:], right.MeasurementID[:])
 	})
 	hash, err := shared.SHA256Canonical(struct {
 		Nodes        []iocontracts.CADGraphEntity   `json:"nodes"`

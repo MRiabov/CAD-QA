@@ -478,6 +478,12 @@ cache key is its unit identity; its composition is in
 [`pipeline/extraction/cadquery/algorithm/runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#cadquery-program-runtime-extraction-result-identity)
 and is not repeated here.
 
+The **cache key is the unit identity**, never the identity of a pipeline stage. That
+identity is the completion marker and the run-level invalidation
+input; a run-level input that cannot change a unit's rows does not discard that
+unit's cached part. A sharded pipeline stage keys each part by its sorted shard identity —
+the hash of the shard's sorted unit identities — not by the identity of its pipeline stage.
+
 ### Content identity and assignment
 
 This section states [`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
@@ -514,8 +520,8 @@ downstream identity uses the unit's content identity, never the shard file hash.
 | `01d` | `raw_program_sha256` of the fetched text, `normalization` version. |
 | `01e` | `01a` part hash, `01c` pool part hash, `01d` shard hashes, `external_dataset_manifest_schema` version. |
 | `02a` | `program_sha256`, `ast_extractor` version, `ast_schema` version, `canonicalization` version. |
-| `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, execution environment identifier, and `scope_constants` hash. |
-| `02c` | `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_builder` version, tolerance policy hash, `scope_constants` hash, `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256`. |
+| `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, execution environment identifier, the runtime constants digest (the five scope constants `02b` reads), and the capture-plan digest. A construction or state-size constant `02b` does not read is not part of the unit identity. `[missing — the runtime digest and capture plan land with the next capture revision so the invalidation coincides with an unavoidable pass]` |
+| `02c` | The program's unit identity: program, `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_builder` version, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256` and is the program's cache key; a sharded part's cache key is its sorted shard identity. |
 | `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
 | `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`, `quota_target_key`. The `03a` plan part hash is a work-list input, not identity. |
 | `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
@@ -579,21 +585,28 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
   holding the same part files as the run. The directory name is the index; the
   Parquet metadata inside each file is the identity check. There is no JSON
   index.
-- Lookup order is the run part, then the cache. A cache hit copies or hardlinks
-  the files into the run directory and is logged. A hit must be byte-identical
-  to a fresh computation; the test asserts it.
+- Lookup order is the run part, then the cache. A cache hit hardlinks the files
+  into the run directory when the cache and the run directory are on the same
+  filesystem, and copies them otherwise; a hit is logged. Part files are
+  immutable and written through a temporary name and a rename, so a hardlinked
+  cache entry and its run part share bytes without either being rewritten in
+  place. A hit must be byte-identical to a fresh computation; the test asserts
+  it.
 - A part is written to the cache after its run part is committed. A cache write
   is a hardlink when the cache and run directory are on the same filesystem;
-  otherwise it is a copy performed off the writer's critical path. A cache write
-  failure is a warning, not a run failure.
+  otherwise it is a copy performed off the writer's critical path. A copy into
+  the cache does not fsync: the cache is disposable and a cache write failure is
+  a warning, so the run part is the only copy that must be durable.
 - A cache entry is immutable. A corrupt entry is removed and recomputed; the
   warning names the entry.
 - The cache is not part of `run_id` or `release_id`. It is an optimization, and
   a cache miss is not a failure.
 - A sharded stage caches at shard granularity. The key is the part's
   `artifact_identity_sha256`: the unit identity for a one-unit part, the sorted
-  shard identity for a sharded part. A hit requires the same complete shard
-  composition; a partial shard is not cached until it is complete.
+  shard identity for a sharded part. The sorted shard identity is the hash of
+  the shard's sorted unit identities; it names no run-level input that cannot
+  change the shard's rows. A hit requires the same complete shard composition; a
+  partial shard is not cached until it is complete.
 
 `02b` execute CadQuery caches a failure tombstone like a success result; a
 tombstone is a result for the same cache key.
@@ -723,8 +736,10 @@ release-definition defect exits 1.
 The binary logs with `log/slog` as JSON to standard error. It emits one line per
 pipeline stage start, skip, and finish; per unit start, skip, finish, and
 rejection; per flush; per cache hit and miss; and a final summary. Fields are
-`run_id`, `pipeline_stage`, `shard`, `unit_key`, `event`, `duration_ms`, and
-`row_count`.
+`run_id`, `pipeline_stage`, `shard`, `unit_key`, `event`, `duration_ms`,
+`row_count`, `flush_count`, `units_reused`, and `units_recomputed`. The last two
+are set on a pipeline stage finish: a reused unit is a cache hit, and a
+recomputed unit was built in this pass.
 There is no per-row log. The log is not an artifact.
 
 ## 10. Run lock and partial-run cleanup

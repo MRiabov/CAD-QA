@@ -660,9 +660,9 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("remove graph parts: %v", err)
 		}
 		original := buildGraph
-		buildGraph = func(ctx context.Context, input build_cad_graph.Input) (build_cad_graph.Output, error) {
+		buildGraph = func(ctx context.Context, input build_cad_graph.Input) (build_cad_graph.Tables, iocontracts.Sha256, error) {
 			if input.ProgramSHA256 == failed.ProgramSHA256 {
-				return build_cad_graph.Output{}, errors.New("test rejection")
+				return build_cad_graph.Tables{}, "", errors.New("test rejection")
 			}
 			return original(ctx, input)
 		}
@@ -685,6 +685,25 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 		if len(failures) != 1 || failures[0].InputSHA256 == nil || *failures[0].InputSHA256 != failed.ProgramSHA256 {
 			t.Fatalf("02c failure rows = %#v", failures)
+		}
+		parts, err := os.ReadDir(part)
+		if err != nil {
+			t.Fatalf("read 02c parts: %v", err)
+		}
+		for _, entry := range parts {
+			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "shard-") {
+				t.Fatalf("02c wrote a non-shard part %q", entry.Name())
+			}
+		}
+		resumed, err := environment.pipelineStage02c(context.Background())
+		if err != nil {
+			t.Fatalf("resume 02c: %v", err)
+		}
+		if resumed.UnitsRecomputed != 0 || resumed.UnitsReused == 0 {
+			t.Fatalf("02c resume recomputed %d units and reused %d, want 0 and >0", resumed.UnitsRecomputed, resumed.UnitsReused)
+		}
+		if resumed.FailureCount != 1 {
+			t.Fatalf("02c resume reports %d failures, want the shard's own row", resumed.FailureCount)
 		}
 		// The direct stage call wrote a partial 02c part set without a marker.
 		// Restore the committed graph so the later run-contract subtests start

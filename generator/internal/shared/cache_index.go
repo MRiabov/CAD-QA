@@ -38,7 +38,7 @@ func (c Cache) StoreFile(pipelineStage iocontracts.PipelineStageStem, identity i
 		return fmt.Errorf("create cache entry %s: %w", entry, err)
 	}
 	target := filepath.Join(entry, filepath.Base(partPath))
-	return linkOrCopy(partPath, target)
+	return linkOrCopy(partPath, target, false)
 }
 
 // StoreDirectory links or copies a multi-file part directory into the cache.
@@ -58,7 +58,7 @@ func (c Cache) StoreDirectory(pipelineStage iocontracts.PipelineStageStem, ident
 	if err != nil {
 		return fmt.Errorf("create cache temp: %w", err)
 	}
-	if err := copyDirectory(partDir, tmp); err != nil {
+	if err := linkOrCopyDirectory(partDir, tmp, false); err != nil {
 		_ = os.RemoveAll(tmp)
 		return err
 	}
@@ -94,7 +94,7 @@ func (c Cache) RestoreFile(pipelineStage iocontracts.PipelineStageStem, identity
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := linkOrCopy(cachedPart, target); err != nil {
+	if err := linkOrCopy(cachedPart, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -119,26 +119,32 @@ func (c Cache) RestoreDirectory(pipelineStage iocontracts.PipelineStageStem, ide
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := copyDirectory(entry, target); err != nil {
+	if err := linkOrCopyDirectory(entry, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func linkOrCopy(cacheKey, target string) error {
-	if err := os.Link(cacheKey, target); err == nil {
+// linkFile is a seam for the cross-filesystem fallback test.
+var linkFile = os.Link
+
+// linkOrCopy links one file into place and copies it when the link fails. A
+// cache write passes durable=false: the cache is disposable, so a copy into it
+// does not fsync. A restore into the run passes durable=true: the run part is
+// the copy that must survive a crash.
+func linkOrCopy(cacheKey, target string, durable bool) error {
+	if err := linkFile(cacheKey, target); err == nil {
 		return nil
-	} else if !errors.Is(err, os.ErrExist) {
-		// Cross-filesystem or permission failure: fall back to a copy.
-		if copyErr := copyFile(cacheKey, target); copyErr != nil {
-			return fmt.Errorf("cache %s -> %s: %w", cacheKey, target, copyErr)
-		}
+	} else if errors.Is(err, os.ErrExist) {
 		return nil
+	}
+	if copyErr := copyFile(cacheKey, target, durable); copyErr != nil {
+		return fmt.Errorf("cache %s -> %s: %w", cacheKey, target, copyErr)
 	}
 	return nil
 }
 
-func copyFile(cachePath, target string) (err error) {
+func copyFile(cachePath, target string, durable bool) (err error) {
 	in, err := os.Open(cachePath)
 	if err != nil {
 		return err
@@ -158,9 +164,11 @@ func copyFile(cachePath, target string) (err error) {
 		_ = tmp.Close()
 		return err
 	}
-	if err = tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
+	if durable {
+		if err = tmp.Sync(); err != nil {
+			_ = tmp.Close()
+			return err
+		}
 	}
 	if err = tmp.Close(); err != nil {
 		return err
@@ -168,7 +176,7 @@ func copyFile(cachePath, target string) (err error) {
 	return os.Rename(tmpPath, target)
 }
 
-func copyDirectory(cachePath, target string) error {
+func linkOrCopyDirectory(cachePath, target string, durable bool) error {
 	return filepath.WalkDir(cachePath, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -184,6 +192,6 @@ func copyDirectory(cachePath, target string) error {
 		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 			return err
 		}
-		return copyFile(path, destination)
+		return linkOrCopy(path, destination, durable)
 	})
 }

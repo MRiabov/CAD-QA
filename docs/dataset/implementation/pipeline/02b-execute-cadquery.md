@@ -264,9 +264,22 @@ A failed result is never passed to graph assembly as a measurable state.
 The cache key includes the normalized program hash, `ast_extraction_result_sha256`,
 extractor, `ast_schema_version`, `runtime_schema_version`, and canonicalization
 versions, CadQuery and OCP versions, the execution environment, timeout, memory
-limit, and the implementation scope. A failure tombstone is reusable for the same
-key. A change to the CadQuery program AST extraction result, either schema
-version, or canonicalization is a cache miss.
+limit, the implementation scope, the digest of the five scope constants `02b`
+reads, and the capture-plan digest. The five constants are
+`max_anchor_class_size`, `probe_grid_mm`, `probe_sampling_tolerance_mm`,
+`probe_offset_limit_mm`, and `probe_attempt_limit`; `max_state_entities` is a
+graph-construction constant and is not part of this identity
+([`scope-constants.md`](../scope-constants.md#1-what-this-record-is)). The
+capture plan is the capture families the program's AST and scope select — the
+captured state count and whether the program exercises a CadQuery selector,
+CadQuery workplane, or CadQuery profile — so a scope change invalidates only the programs whose
+plan changed. The current code still hashes the whole `scope_constants` file and
+the global implementation scope
+`[missing — the runtime digest and capture plan land with the next capture revision so the invalidation coincides with an unavoidable pass]`.
+
+A failure tombstone is reusable for the same key. A change to the CadQuery
+program AST extraction result, either schema version, or canonicalization is a
+cache miss.
 
 The cache location, lookup, and resume rule are in
 [`../run-contract.md`](../run-contract.md#8-cache). The run directory stores

@@ -17,11 +17,13 @@ import (
 
 // pipelineStageResult is one pipeline stage's aggregate result.
 type pipelineStageResult struct {
-	UnitCount    int
-	RowCount     int64
-	FailureCount int
-	FlushCount   int
-	Outputs      map[string]string
+	UnitCount       int
+	RowCount        int64
+	FailureCount    int
+	FlushCount      int
+	UnitsReused     int
+	UnitsRecomputed int
+	Outputs         map[string]string
 }
 
 // environment is the per-run orchestration state.
@@ -606,7 +608,7 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 		return err
 	}
 	// 02b writes one part per program and records that program's unit identity,
-	// not the pipeline stage identity: the unit is what the cache key names, and
+	// not the identity of its pipeline stage: the unit is what the cache key names, and
 	// an unrelated version bump must not delete a capture whose inputs are
 	// unchanged. Staleness is therefore checked against the unit identity.
 	astHashes := map[string]string{}
@@ -617,6 +619,12 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 		}
 	}
 	parts := append(append([]string{}, set.SuccessParts...), set.FailureParts...)
+	if pipelineStage == iocontracts.Stem02cBuildCADGraph {
+		// 02c success parts are keyed by the shard's sorted unit identities,
+		// which graph assembly computes; its failure parts still carry the
+		// run-level identity, because a rejection belongs to a pipeline stage.
+		parts = append([]string{}, set.FailureParts...)
+	}
 	for _, part := range parts {
 		metadata, err := shared.ReadPartMetadata(part)
 		if err != nil {

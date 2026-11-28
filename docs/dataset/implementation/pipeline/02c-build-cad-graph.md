@@ -14,9 +14,14 @@ construction algorithm and persistence schema live in the
 - Input: `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`,
   `NormalizedProgram`, the run-level `TolerancePolicy` with its version and hash,
   the release `implementation_scope`, and the `ImplementationScope` record from
-  [`scope-constants.md`](../scope-constants.md). The graph identity names the
-  tolerance policy, the scope, and the scope-constants hash, and the report
-  compares values under the policy.
+  [`scope-constants.md`](../scope-constants.md). The program's graph identity
+  names the program, the AST and runtime extraction result hashes, the graph
+  schema, rule-set, and graph builder versions, the tolerance policy hash, the
+  scope-constants digest `02c` reads, and the implementation scope, and the
+  report compares
+  values under the policy. The graph identity is the program's unit identity and
+  cache key; a shard's key is the hash of its sorted unit identities
+  ([`run-contract.md#6-pipeline-stage-identity`](../run-contract.md#6-pipeline-stage-identity)).
 - Output: `CadGraph` and one `GraphCompletenessReport` per program, persisted as
   `nodes.parquet`, `relations.parquet`, `measurements.parquet`, and
   `completeness.parquet` in the graph part.
@@ -52,9 +57,17 @@ graph builder failed to assemble an element the extraction contract supports.
 ## Language and parallelism
 
 - **Go:** graph assembly and persistence.
-- Programs are independent; graph assembly runs in parallel per program.
+- Programs are independent; graph assembly runs in parallel per program, and the
+  pipeline stage runs up to `min(--jobs, journal_shard_count)` shard passes at a
+  time (`DS-ADR-10`, [`run-contract.md#45-concurrency`](../run-contract.md#45-concurrency)).
+  One pass owns one shard and does not move to another.
 - Parallel outputs merge by `program_id`.
 - Graph assembly does not mutate shared state.
+- A program is assembled in memory and added to its shard; the shard part is
+  written once, when the pass has its complete composition. A per-program part is
+  not a step in the pass: it buys at most one shard rebuild on an interrupted
+  pass and costs a write, a cache copy, and a read on every program. A cache
+  entry is optional, never a release artifact.
 
 ## Failure boundary
 
@@ -90,8 +103,17 @@ Two constants bound the rows a program can produce: `max_state_entities` and
 neither is a memory bound. The per-program working set is measured once per
 implementation scope from the selected pool, recorded with its distribution, and
 read by planning the way those two constants are read.
-Until that measurement exists, `02c`'s memory requirement is
-`[unverified — needs a measured run]`.
+
+Measured 2026-11-28 on the `P0-W3b` pool at `9713e43`: one program's assembled
+tables are 0.6 MiB (p50), 2.6 MiB (p90), and 15 MiB (maximum across 1,311
+graphs). The graph artifact hash materializes the canonical JSON of those tables,
+which is 4.3 MiB (p50), 19.4 MiB (p90), and 123 MiB (maximum), so the hash path
+holds about three copies of the JSON at once. At the contract concurrency of
+four passes, the builder's working set stays under 2 GiB; a pass that
+materializes the JSON for four maximum programs at once is the peak to watch.
+The measured hash cost is 30 ms per MB of canonical JSON, 312 s serial across
+the pool, and it is the largest identified single term inside `02c`; replacing it
+is a separate change because it alters every recorded `graph_artifact_sha256`.
 
 ## Completeness
 

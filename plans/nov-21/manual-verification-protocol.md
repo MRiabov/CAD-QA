@@ -120,6 +120,16 @@ difference has a contract sentence behind it.
 
 ## Pass 3 — Batch tour
 
+**Iteration and certification.** The 100-program run is the
+[iteration pass](../../docs/glossary.md#iteration-pass); debug an extraction
+revision there, not at pool scale. The full active-pool run is the
+[certification pass](../../docs/glossary.md#certification-pass), recorded once
+per extraction revision in the work item's checkpoint. A second full-pool pass
+inside one work item needs a recorded pool-only defect — one the slice cannot
+reproduce — or an owner waiver, and the waiver is recorded with the verdict. An
+iteration pass runs `02c` on the slice; leaving it at `--to 02b` lets a
+graph-side defect reach certification untested.
+
 Run 100 programs, then the full active pool. Read one report, not rows. The
 report is the per-program timing table plus the distributions in
 [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) and

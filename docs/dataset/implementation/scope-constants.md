@@ -40,6 +40,17 @@ A reader takes the number from the record. It does not recompute the number, and
 does not carry a second default in code. A rerun reads the same file and
 produces the same decisions.
 
+A pipeline stage's unit identity names a **digest of the constants that pipeline stage
+reads**, not the file hash. `02b` reads `max_anchor_class_size` and the four
+probe constants; `02c` reads `max_state_entities` and
+`max_anchor_class_size`; `03b` reads the construction limits. A change to a
+constant that a pipeline stage's identity does not name is not an invalidation of that
+pipeline stage's units. The file hash stays in the run manifest and in `run_id`, so a
+changed file is still a new run; the digest only decides cache reuse. The
+`02b` digest is `[missing — its unit identity still hashes the whole file and
+lands with the next capture revision]`; the `02c` digest is named by its graph
+identity.
+
 ## 2. File shape
 
 The file is UTF-8 YAML. Unknown keys are rejected at every level. Numbers that

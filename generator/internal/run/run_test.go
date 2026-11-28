@@ -372,7 +372,7 @@ func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
 	}
 
 	// A capture is stale when its own inputs change. An unrelated component
-	// version, which the pipeline stage identity still names, must not delete it:
+	// version, which the identity of a pipeline stage still names, must not delete it:
 	// that would re-execute every CadQuery program after a metadata-reader bump.
 	environment.manifest.ComponentVersions.Selection = "99"
 	if err := environment.removeStaleParts(iocontracts.Stem02bExecuteCadQuery); err != nil {

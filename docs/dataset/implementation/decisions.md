@@ -426,6 +426,21 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   (`DS-ADR-11`), and the replan path. The admission rule's `available_memory`
   input is `[missing]` a definition and has no reserve for the orchestrator; that
   is a scheduling gap, not a reason to change the graph.
+- **Update 2026-11-28 — the `02c` estimate is measured.** The `P0-W3b` full pool
+  measured `02c` at 1,052,885 ms for 1,311 graphs, about 17.5 minutes on one
+  goroutine, not "about a minute". The `02c` pipeline stage is ~1.0 core: 312 s of that is the
+  whole-graph canonical JSON hash, measured at 30 ms per MB over 10.4 GB of
+  JSON, and the rest is assembly, shard sort, write, and cache store. That pipeline stage
+  also ran below the concurrency its own contract states
+  ([`02c-build-cad-graph.md#language-and-parallelism`](pipeline/02c-build-cad-graph.md#language-and-parallelism)
+  and [`run-contract.md#45-concurrency`](run-contract.md#45-concurrency), up to
+  `min(--jobs, journal_shard_count)` passes). Bringing `02c` to that stated
+  concurrency and removing the per-program scratch write, cache copy, and
+  read-back is a **conformance fix**, not a performance proposal under this
+  decision: it changes no graph row and no graph contract. The graph
+  representation, ID width, and schema remain out of scope for run wall time. The
+  artifact hash is measured and remains a separate change because replacing it
+  alters every recorded `graph_artifact_sha256`.
 
 ## DS-ADR-16 — The external benchmark program set is a pinned external input, not a pipeline stage
 

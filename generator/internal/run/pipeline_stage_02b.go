@@ -103,6 +103,11 @@ func (e *environment) pipelineStage02b(ctx context.Context) (pipelineStageResult
 			continue
 		}
 		timings = append(timings, unit.timing)
+		if unit.timing.CacheStatus == "cache_hit" {
+			result.UnitsReused++
+		} else {
+			result.UnitsRecomputed++
+		}
 		if !unit.success {
 			result.FailureCount++
 			continue
@@ -222,9 +227,22 @@ func (e *environment) executeCadqueryUnit(
 	if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, partDirectory); cacheErr != nil {
 		e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", cacheErr)
 	} else if hit {
-		timing.Status = string(iocontracts.RuntimeStatusSuccess)
+		// A cached tombstone is a result for the same key: restore the part and
+		// the rejection row, and report the failure it recorded.
+		succeeded, statusErr := runtimeSucceeded(partDirectory)
+		if statusErr != nil {
+			return "", false, timing, statusErr
+		}
 		timing.CacheStatus = "cache_hit"
-		return partDirectory, true, timing, nil
+		if succeeded {
+			timing.Status = string(iocontracts.RuntimeStatusSuccess)
+			return partDirectory, true, timing, nil
+		}
+		if restoreErr := e.restoreRuntimeFailure(program, unitIdentity); restoreErr != nil {
+			return "", false, timing, restoreErr
+		}
+		timing.Status = string(iocontracts.RuntimeStatusFailure)
+		return partDirectory, false, timing, nil
 	}
 	inputPath := filepath.Join(inputDirectory, program.ProgramSHA256+".parquet")
 	if err := shared.WriteParquetPart(inputPath, []iocontracts.NormalizedProgram{program}, shared.PartMetadata{
@@ -274,10 +292,56 @@ func (e *environment) executeCadqueryUnit(
 	timing.CPUMs = response.CPUMs
 	timing.PeakRSSBytes = response.PeakRSSBytes
 	if response.RuntimeStatus != string(iocontracts.RuntimeStatusSuccess) {
+		// A rejection is a result for the same unit key. Cache the tombstone and
+		// its rejection row so a later pass does not pay the execution again.
+		tombstone := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), program.ProgramSHA256)
+		if err := e.storeRuntimeFailure(program, unitIdentity, tombstone, response.FailurePartPath); err != nil {
+			e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+		}
 		return "", false, timing, nil
 	}
 	if err := e.cache.StoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, response.RuntimePartDirectory); err != nil {
 		e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
 	}
 	return response.RuntimePartDirectory, true, timing, nil
+}
+
+// runtimeFailureCacheIdentity keys a rejection row under the unit that produced
+// it. The tombstone part and the rejection row are separate files, so they need
+// separate cache entries; both are results for the same unit identity.
+func runtimeFailureCacheIdentity(unit iocontracts.Sha256) iocontracts.Sha256 {
+	return shared.SHA256Bytes([]byte(string(unit) + "\x00failure"))
+}
+
+// storeRuntimeFailure caches a tombstone part and, when the worker wrote one,
+// the rejection row. The tombstone and the row are separate files, so they need
+// separate cache entries; both are results for the same unit identity.
+func (e *environment) storeRuntimeFailure(program iocontracts.NormalizedProgram, unitIdentity iocontracts.Sha256, tombstone, failurePartPath string) error {
+	if err := e.cache.StoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, tombstone); err != nil {
+		return err
+	}
+	if failurePartPath == "" {
+		return nil
+	}
+	if err := e.cache.StoreFile(iocontracts.Stem02bExecuteCadQuery, runtimeFailureCacheIdentity(unitIdentity), failurePartPath); err != nil {
+		return err
+	}
+	e.logger.Info("cached runtime failure", "unit", program.ProgramSHA256)
+	return nil
+}
+
+// restoreRuntimeFailure materializes the rejection row of a cached tombstone.
+func (e *environment) restoreRuntimeFailure(program iocontracts.NormalizedProgram, unitIdentity iocontracts.Sha256) error {
+	target := filepath.Join(shared.PipelineStageFailuresDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), program.ProgramSHA256+".parquet")
+	hit, err := e.cache.RestoreFile(iocontracts.Stem02bExecuteCadQuery, runtimeFailureCacheIdentity(unitIdentity), target)
+	if err != nil {
+		return err
+	}
+	if !hit {
+		// An older cache entry stored the tombstone before the rejection row was
+		// cached. The next execution stores it; the run still reports the
+		// rejection from the tombstone in the timing row.
+		e.logger.Warn("cached runtime failure has no rejection row", "unit", program.ProgramSHA256)
+	}
+	return nil
 }

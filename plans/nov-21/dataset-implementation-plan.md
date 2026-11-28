@@ -463,6 +463,14 @@ measurements (677,937 CAD graph entities and 20,135,608 CAD graph relations for
 unclassified row; and every declared must-extract cell is realized by at least
 one accepted graph. The blocking coverage check lands in `P0-W6b`.
 
+**Iteration and certification.** The 100-program slice is the iteration pass
+for an extraction revision; debug the revision there. The full active pool is
+the certification pass, recorded once per revision in the work item. A second
+full-pool pass inside one work item needs a recorded pool-only defect — one the
+slice cannot reproduce — or an owner waiver, and the waiver is recorded with
+the verdict. The pass condition above is evaluated on the certification pass,
+at the pinned revision.
+
 ### P0-W3c — absence, rejection, and residual accounting
 
 - The absence review: every absent program, capability, or capacity gets a row

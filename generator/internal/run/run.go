@@ -108,6 +108,8 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			"duration_ms", time.Since(start).Milliseconds(),
 			"row_count", result.RowCount,
 			"flush_count", result.FlushCount,
+			"units_reused", result.UnitsReused,
+			"units_recomputed", result.UnitsRecomputed,
 		)
 	}
 	return nil
@@ -244,7 +246,7 @@ func componentVersions() iocontracts.ComponentVersions {
 		ASTExtractor:                      "2",
 		RuntimeExtractor:                  "5",
 		Canonicalization:                  iocontracts.CanonicalizationVersion,
-		GraphBuilder:                      "4",
+		GraphBuilder:                      "5",
 		Planner:                           "1",
 		Constructor:                       "1",
 		SupportDerivation:                 "1",

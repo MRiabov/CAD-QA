@@ -445,6 +445,36 @@ advancement gate. Qualify it — a bare "stage" means a pipeline stage. `In code
 
 ---
 
+### Iteration pass
+
+A run of the 100-program extraction slice used to test one extraction revision
+before certification. It is fast by construction and is not evidence that the
+pool is complete; a slice pass that misses a pool-only defect does not move the
+work item's checkpoint. `Distinct from:` **Certification pass**.
+
+---
+
+### Certification pass
+
+A full active-pool run at the pinned extraction revision, recorded once per
+revision in the work item. Its reconciliation, failure histogram, and graph
+census are the checkpoint evidence; the pass is the record, not the run itself.
+A second certification pass in one work item needs a recorded pool-only defect
+or an owner waiver. `Distinct from:` **Iteration pass**.
+
+---
+
+### Capture plan
+
+The part of a program that the `02b` runtime capture consumes: the number of
+solid states captured and the capture families the program's AST and scope
+select — whether it exercises a CadQuery selector, workplane, or profile. The
+capture plan is a digest in the `02b` unit identity, so a scope change
+invalidates only the programs whose plan changed. `In code:` `capture_plan`
+(proposed).
+
+---
+
 ## Enums
 
 ### Answer format
