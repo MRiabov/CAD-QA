@@ -105,47 +105,44 @@ produce must not be classified as `no_valid_construction` without an owner
 decision; the support table needs a distinction between “not implemented” and
 “grammar forbids it,” or the matrix review gate is what carries it.
 
-#### MC-92 — the verified extraction-graph oracle set cannot prove a must-extract cell and no release gate reads it
+#### MC-92 — a must-extract cell without a verified oracle does not fail the release
 
-The `P0-W3b` pass condition is "every must-extract capability has a verified
-oracle," and the plan says the set is "one program per must-extract capability
-cell"
+`P0-W3b` requires one verified oracle per must-extract cell
 ([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3b--completeness-and-oracle-calibration)).
-The oracle contract has no cell unit: `expected` carries entities, relations,
-measurements, and task-shape `capabilities`; `covers` names CAD graph entities,
-relations, and measurements, not the
-`relation:<kind>@<subject>-><object>` / `measurement:<kind>@<subject>` cell
-identity ([`oracles/extraction-graph/README.md`](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
-Schema version 1 also declares that it pins no provenance, pair rows, derived
-predicates, effects, selectors, or point probes
-([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
-which include P0 must-extract cells (`measurement:distance@pair`,
-`derived:angle@face-face`, `derived:angle@face-axis`,
-`derived:angle@edge-edge`, `derived:distance@vertex-vertex`,
-`derived:distance@vertex-edge`, `derived:distance@edge-edge`,
-`entity:point_probe`, `measurement:probe_point@point_probe`).
+Nothing enforces it:
 
-The oracle is explicitly not a pipeline artifact, the generator never reads it,
-and `05` has no oracle check
-([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
-[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md)).
-Consequence: a verified record can leave a P0 cell uncovered, and no check or
-named review step fails the release.
+- **The oracle cannot name a cell.** `covers` lists entity, relation, and
+  measurement kinds separately, so it cannot distinguish
+  `relation:creates@operation->feature` from
+  `relation:creates@operation->solid_state`
+  ([§4.5](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
+  Schema version 1 also pins none of the pair, derived-predicate, probe,
+  effect, or selector cells
+  ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
+  and those include P0 cells.
+- **No check reads the oracle set.** The generator never reads it, and `05` has
+  no oracle check
+  ([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
+  [`05`](pipeline/05-validate-and-export-release.md)), so a verified set that
+  misses a cell still releases.
 
-The contract needs a coverage unit equal to the must-extract cell (a `cells`
-list or a `covers` shape that includes subject and object), a schema extension
-for pair, probe, effect, and selector records, and a named gate that proves
-every cell has a `verified` record — either a committed oracle index read by
-`05`, or a manual review step recorded in the manifest or review ledger. This is
-the owner's release-gate decision.
+The contract needs a coverage unit equal to the must-extract cell — the typed
+identity [`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)
+already defines — the schema extension for the missing cells, and a gate over
+the committed oracle set.
 
-**Recommendation:** Make the must-extract cell the coverage unit — a `cells` list
-on the oracle, using `relation:<kind>@<subject>-><object>` and
-`measurement:<kind>@<subject>` — extend the schema to pair, probe, effect, and
-CadQuery selector records, and gate the release on a committed oracle index
-(cell → oracle id → verification state) that `05` reads and fails on, rather
-than a manual review step: an index is checkable and a review ledger is not.
-Owner decision; `P0-W3b` carries it.
+**Decision needed:** is the gate a committed oracle index that `05` reads and
+fails on, or a manual review recorded in the manifest?
+
+**Recommendation:** Use that cell identity as the coverage unit:
+`entity:<node_type>`, `relation:<relation_type>@<from>-><to>`,
+`measurement:<measurement_type>@<subject>`, `derived:<predicate>@<form>`. A cell
+is a capability kind, not a graph row, so it has no UUID; the string is its
+rendering. Replace `covers`' three flat lists with a `cells` list (schema
+version 2), extend it to the pair, derived-predicate, probe, effect, and
+selector cells, and commit an index from cell to oracle slug and verification
+state that `05` reads and fails on. An index is checkable; a review ledger is
+not. `P0-W3b` carries it.
 
 #### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
 
