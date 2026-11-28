@@ -6,9 +6,12 @@ This is not a source of truth. Each entry names an absent or contradictory
 contract. When the contract is written into its owner doc, delete the entry.
 Open questions remain in [`open-questions.md`](open-questions.md).
 
-The **Product** sections are the decisions only the owner can make; they are
-collected as questions at the top. The **Technical** sections are contracts a
-coding agent can close from the decisions already recorded.
+The **Product** sections are the decisions only the owner can make: they change
+what the release claims or ships, what a task may ask, or what evidence the owner
+accepts. They are collected as questions at the top. The **Technical** sections
+are contracts a coding agent can close from the decisions already recorded: when
+the docs disagree but one resolution is already implied, the agent takes it,
+records it at its narrowest scope, and reports it instead of filing a question.
 
 Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
@@ -103,6 +106,133 @@ produce must not be classified as `no_valid_construction` without an owner
 decision; the support table needs a distinction between “not implemented” and
 “grammar forbids it,” or the matrix review gate is what carries it.
 
+#### MC-92 — the verified extraction-graph oracle set cannot prove a must-extract cell and no release gate reads it
+
+The `P0-W3b` pass condition is "every must-extract capability has a verified
+oracle," and the plan says the set is "one program per must-extract capability
+cell"
+([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3b--completeness-and-oracle-calibration)).
+The oracle contract has no cell unit: `expected` carries entities, relations,
+measurements, and task-shape `capabilities`; `covers` names CAD graph entities,
+relations, and measurements, not the
+`relation:<kind>@<subject>-><object>` / `measurement:<kind>@<subject>` cell
+identity ([`oracles/extraction-graph/README.md`](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
+Schema version 1 also declares that it pins no provenance, pair rows, effects,
+selectors, or point probes ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
+which include P0 must-extract cells (`measurement:distance@pair`,
+`measurement:angle@pair`, `entity:point_probe`,
+`measurement:probe_point@point_probe`).
+
+The oracle is explicitly not a pipeline artifact, the generator never reads it,
+and `05` has no oracle check
+([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
+[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md)).
+Consequence: a verified record can leave a P0 cell uncovered, and no check or
+named review step fails the release.
+
+The contract needs a coverage unit equal to the must-extract cell (a `cells`
+list or a `covers` shape that includes subject and object), a schema extension
+for pair, probe, effect, and selector records, and a named gate that proves
+every cell has a `verified` record — either a committed oracle index read by
+`05`, or a manual review step recorded in the manifest or review ledger. This is
+the owner's release-gate decision.
+
+**Recommendation:** Make the must-extract cell the coverage unit — a `cells` list
+on the oracle, using `relation:<kind>@<subject>-><object>` and
+`measurement:<kind>@<subject>` — extend the schema to pair, probe, effect, and
+CadQuery selector records, and gate the release on a committed oracle index
+(cell → oracle id → verification state) that `05` reads and fails on, rather
+than a manual review step: an index is checkable and a review ledger is not.
+Owner decision; `P0-W3b` carries it.
+
+#### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
+
+`P0-W3c` requires "the rejection contact sheet and the absence review"; every
+absent program row "also gets an oracle render, its failure reason, and a
+disposition"
+([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3c--absence-rejection-and-residual-accounting)),
+and the manual-verification protocol schedules "Pass 3 on the absence ledger,
+rejection contact sheet, and residual sample"
+([`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#additions-to-the-owner-verification-table)).
+
+No such artifact or tool is contracted. The absence ledger has no render column
+([`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)),
+the dataset browser's ledger views are read-only text, and the browser doc says
+"There is no separate batch renderer, contact sheet, or per-task PNG"
+([`dataset-browser.md`](devtools/dataset-browser.md)). The devtools README has
+no contact-sheet or rejection-render tool ([`devtools/README.md`](devtools/README.md#tools)).
+A program that was never fetched has no state to render, and `01c` records only
+the missing ID and the cache revision
+([`01c`](pipeline/01c-fetch-program-pool.md#missing-ids)).
+
+The owner has to decide whether the contact sheet is a generated devtool
+artifact (with a format, inputs, output path, and test contract) or whether the
+browser's rendered task view is the oracle render (in which case the plan and
+protocol drop the contact-sheet wording and the absence ledger states how a
+program row is opened). As written, `P0-W3c` cannot be reviewed.
+
+**Recommendation:** Make the contact sheet a generated devtool artifact:
+`rejection_sheet.py` writes one page per absent program — its oracle render when
+the program was fetched, its missing-ID and cache-revision record when it was not
+— plus the failure reason and disposition, under
+`runs/manual_verification/rejection-sheet/`, with a stated input set and a test
+that every ledger row appears once. The browser keeps the read-only view. Owner
+decision; `P0-W3c` carries it.
+
+#### MC-87 — P0 `angle` cannot represent a face–axis angle and cannot emit an edge–edge pair
+
+[`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
+declares `Angle` P0 for "two planar faces, two edges, a path tangent, or a
+planar face and a program axis." [`task-structure.md`](../requirements/task-structure.md#24-answer-meaning)
+repeats the face–axis case as a P0 answer meaning, and
+[`clue-list.md`](../requirements/views/clue-list.md#p0) carries "angle between
+the outward normal of the target and `<axis>`" as a P0 clue.
+
+The storage catalog cannot carry the face–axis form:
+[`graph-persistence.md`](pipeline/extraction/graph-persistence.md) declares
+`angle` subject `face`, `edge`, or `cadquery_path_segment`, object
+"same category, or null for a path tangent." A program axis is not a graph
+entity, so there is no object. A null object is already reserved for the path
+tangent, and
+[`measurement_id`](pipeline/extraction/graph-persistence.md#graph-id-derivation)
+includes only `(program, subject, object or "", measurement_type)`, so every
+face–axis angle
+for one face would collide on one id. The answer resolver says "the graph angle
+for the pair" ([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
+and `Angle` declares no answer parameter, so the axis has no place in the
+definition either.
+
+The edge–edge form is the reverse problem: `02c` Q1 records that the reference
+classes are face classes, so a dense `angle` pair is emitted only from a face
+class and no edge–edge row is produced
+([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#open-questions)).
+An edge also stores no direction, only its curve kind and closed flag
+([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)).
+
+The contract needs one of two shapes. Either a face–axis angle (and a two-edge
+angle) is a clue-time predicate derived from the face normal or edge geometry,
+in which case it is not a stored `Angle` measurement and the answer meaning and
+parameter must say so; or it is a stored measurement, with an endpoint kind for
+the axis, an edge reference class, and an edge direction, and the measurement
+identity must distinguish the axis. `P0-W3b` cannot claim the P0 `angle`
+capability until this is settled.
+
+**Recommendation:** Keep a stored `angle` measurement only for the forms the
+catalog can carry — face–face, and edge–edge once an edge stores a direction and
+the reference class includes an edge — and make the face–axis angle a clue-time
+derivation from `FaceAttributes.outward_normal` and the program axis, declared
+as such in
+[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning) and
+in the answer resolver's parameter. The path tangent stays the null-object
+case.
+This avoids inventing an axis endpoint kind and an identity suffix, and lets
+`P0-W3b` claim the angle capability for the forms the graph carries while the
+face–axis form is recorded as a derivation. Owner decision; the doc change lands
+with `P0-W3b`.
+
+**Pending resolution:** `DS-REQ-39` on the `derived-angle` branch decides this;
+merging that branch closes the entry.
+
 ### Technical (P0)
 
 Work order:
@@ -113,34 +243,28 @@ Work order:
    enforced but have no producer.
 3. `MC-86` — `02c` has no closed failure reason set, so it cannot write a valid
    failure row.
-4. `MC-87` — P0 `angle` has no representation for a face–axis angle and no
-   emitter for an edge–edge pair.
-5. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
+4. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
    produces no solid state is contradictory.
-6. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
+5. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
    measurements but stored as an attribute and a derivation.
-7. `MC-92` — the verified extraction-graph oracle set cannot prove a
-   must-extract cell and no release gate reads it.
-8. `MC-94` — the rejection contact sheet and per-program oracle render have no
-   artifact or tool.
-9. `MC-91` — the residual sample tool and ledger have no operational contract.
-10. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
-    conditions, and renderability rules that `TG-13` names but does not write.
-11. `MC-97` — the multiple-choice pool: identity representation, the >7
-    selection, typed distinguishing facts, and the `04` description rule.
-12. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
-    `Angle` answer reads, and the failure reason when there is none.
-13. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
+6. `MC-91` — the residual sample tool and ledger have no operational contract.
+7. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
+   conditions, and renderability rules that `TG-13` names but does not write.
+8. `MC-97` — the multiple-choice pool: identity representation, the >7
+   selection, typed distinguishing facts, and the `04` description rule.
+9. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
+   `Angle` answer reads, and the failure reason when there is none.
+10. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
     a graph entity ID that `04` cannot render.
-14. `MC-100` — the construction scope constants and the yield metric: where the
+11. `MC-100` — the construction scope constants and the yield metric: where the
     measured values live and what the yield report measures.
-15. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
+12. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
     definitions-only input and `03a` is a one-cell plan until `P0-W5`.
-16. `MC-102` — the M2 golden-record set: which records the milestone requires
+13. `MC-102` — the M2 golden-record set: which records the milestone requires
     and which exist.
-17. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
+14. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
     and projection tests are not implemented.
-18. `MC-104` — the Position answer parameter: `position_point` is in the oracle
+15. `MC-104` — the Position answer parameter: `position_point` is in the oracle
     schema but not in `AnswerParameter`.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
@@ -258,8 +382,9 @@ The contract needs a closed table in `validation.md` with one reason per
 rejection condition and the disposition each carries, including the state-size
 limit as `by_design`, hash/schema/reference/determinism/duplicate failures as
 `extractor_gap`, and `internal`. The names are then fixed for the Go
-implementation and every test. This is a technical contract; no product choice
-is needed beyond confirming that the state-size bound stays `by_design`.
+implementation and every test. This is a technical contract: the state-size
+bound is a scope exclusion, and `graph-content.md` already gives a scope
+exclusion the `by_design` disposition, so the table follows the recorded rule.
 
 **Recommendation:** Add the closed reason table to
 [`validation.md`](pipeline/extraction/validation.md): one `reason_code` per
@@ -267,59 +392,7 @@ rejection condition, each with its disposition, `max_state_entities` as
 `by_design`, the hash, schema, reference, determinism, and duplicate failures as
 `extractor_gap`, and `internal` for a panic. `02c` then writes `FailureRecord`
 rows and the W3 tests assert the codes and dispositions. The contract is
-technical; the one owner confirmation is that the state-size bound stays
-`by_design`. `P0-W3a` carries it.
-
-#### MC-87 — P0 `angle` cannot represent a face–axis angle and cannot emit an edge–edge pair
-
-[`graph-content.md` §4](../requirements/graph-content.md#4-measurements)
-declares `Angle` P0 for "two planar faces, two edges, a path tangent, or a
-planar face and a program axis." [`task-structure.md`](../requirements/task-structure.md#24-answer-meaning)
-repeats the face–axis case as a P0 answer meaning, and
-[`clue-list.md`](../requirements/views/clue-list.md#p0) carries "angle between
-the outward normal of the target and `<axis>`" as a P0 clue.
-
-The storage catalog cannot carry the face–axis form:
-[`graph-persistence.md`](pipeline/extraction/graph-persistence.md) declares
-`angle` subject `face`, `edge`, or `cadquery_path_segment`, object
-"same category, or null for a path tangent." A program axis is not a graph
-entity, so there is no object. A null object is already reserved for the path
-tangent, and
-[`measurement_id`](pipeline/extraction/graph-persistence.md#graph-id-derivation)
-includes only `(program, subject, object or "", measurement_type)`, so every
-face–axis angle
-for one face would collide on one id. The answer resolver says "the graph angle
-for the pair" ([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
-and `Angle` declares no answer parameter, so the axis has no place in the
-definition either.
-
-The edge–edge form is the reverse problem: `02c` Q1 records that the reference
-classes are face classes, so a dense `angle` pair is emitted only from a face
-class and no edge–edge row is produced
-([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#open-questions)).
-An edge also stores no direction, only its curve kind and closed flag
-([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)).
-
-The contract needs one of two shapes. Either a face–axis angle (and a two-edge
-angle) is a clue-time predicate derived from the face normal or edge geometry,
-in which case it is not a stored `Angle` measurement and the answer meaning and
-parameter must say so; or it is a stored measurement, with an endpoint kind for
-the axis, an edge reference class, and an edge direction, and the measurement
-identity must distinguish the axis. `P0-W3b` cannot claim the P0 `angle`
-capability until this is settled.
-
-**Recommendation:** Keep a stored `angle` measurement only for the forms the
-catalog can carry — face–face, and edge–edge once an edge stores a direction and
-the reference class includes an edge — and make the face–axis angle a clue-time
-derivation from `FaceAttributes.outward_normal` and the program axis, declared
-as such in
-[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning) and
-in the answer resolver's parameter. The path tangent stays the null-object
-case.
-This avoids inventing an axis endpoint kind and an identity suffix, and lets
-`P0-W3b` claim the angle capability for the forms the graph carries while the
-face–axis form is recorded as a derivation. Owner decision; the doc change lands
-with `P0-W3b`.
+technical and follows the recorded disposition rule. `P0-W3a` carries it.
 
 #### MC-89 — `feature_kind` and `solid_kind` presence on non-state-producing operations is contradictory
 
@@ -382,79 +455,6 @@ the way the bounding-box center is already treated, and keep them out of the
 measurement coverage expectations. `03b` and `05` then read one vocabulary.
 Technical; the doc change lands before `P0-W3b` claims the cells.
 
-#### MC-92 — the verified extraction-graph oracle set cannot prove a must-extract cell and no release gate reads it
-
-The `P0-W3b` pass condition is "every must-extract capability has a verified
-oracle," and the plan says the set is "one program per must-extract capability
-cell"
-([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3b--completeness-and-oracle-calibration)).
-The oracle contract has no cell unit: `expected` carries entities, relations,
-measurements, and task-shape `capabilities`; `covers` names CAD graph entities,
-relations, and measurements, not the
-`relation:<kind>@<subject>-><object>` / `measurement:<kind>@<subject>` cell
-identity ([`oracles/extraction-graph/README.md`](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
-Schema version 1 also declares that it pins no provenance, pair rows, effects,
-selectors, or point probes ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
-which include P0 must-extract cells (`measurement:distance@pair`,
-`measurement:angle@pair`, `entity:point_probe`,
-`measurement:probe_point@point_probe`).
-
-The oracle is explicitly not a pipeline artifact, the generator never reads it,
-and `05` has no oracle check
-([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
-[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md)).
-Consequence: a verified record can leave a P0 cell uncovered, and no check or
-named review step fails the release.
-
-The contract needs a coverage unit equal to the must-extract cell (a `cells`
-list or a `covers` shape that includes subject and object), a schema extension
-for pair, probe, effect, and selector records, and a named gate that proves
-every cell has a `verified` record — either a committed oracle index read by
-`05`, or a manual review step recorded in the manifest or review ledger. This is
-the owner's release-gate decision.
-
-**Recommendation:** Make the must-extract cell the coverage unit — a `cells` list
-on the oracle, using `relation:<kind>@<subject>-><object>` and
-`measurement:<kind>@<subject>` — extend the schema to pair, probe, effect, and
-CadQuery selector records, and gate the release on a committed oracle index
-(cell → oracle id → verification state) that `05` reads and fails on, rather
-than a manual review step: an index is checkable and a review ledger is not.
-Owner decision; `P0-W3b` carries it.
-
-#### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
-
-`P0-W3c` requires "the rejection contact sheet and the absence review"; every
-absent program row "also gets an oracle render, its failure reason, and a
-disposition"
-([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3c--absence-rejection-and-residual-accounting)),
-and the manual-verification protocol schedules "Pass 3 on the absence ledger,
-rejection contact sheet, and residual sample"
-([`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#additions-to-the-owner-verification-table)).
-
-No such artifact or tool is contracted. The absence ledger has no render column
-([`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)),
-the dataset browser's ledger views are read-only text, and the browser doc says
-"There is no separate batch renderer, contact sheet, or per-task PNG"
-([`dataset-browser.md`](devtools/dataset-browser.md)). The devtools README has
-no contact-sheet or rejection-render tool ([`devtools/README.md`](devtools/README.md#tools)).
-A program that was never fetched has no state to render, and `01c` records only
-the missing ID and the cache revision
-([`01c`](pipeline/01c-fetch-program-pool.md#missing-ids)).
-
-The owner has to decide whether the contact sheet is a generated devtool
-artifact (with a format, inputs, output path, and test contract) or whether the
-browser's rendered task view is the oracle render (in which case the plan and
-protocol drop the contact-sheet wording and the absence ledger states how a
-program row is opened). As written, `P0-W3c` cannot be reviewed.
-
-**Recommendation:** Make the contact sheet a generated devtool artifact:
-`rejection_sheet.py` writes one page per absent program — its oracle render when
-the program was fetched, its missing-ID and cache-revision record when it was not
-— plus the failure reason and disposition, under
-`runs/manual_verification/rejection-sheet/`, with a stated input set and a test
-that every ledger row appears once. The browser keeps the read-only view. Owner
-decision; `P0-W3c` carries it.
-
 #### MC-91 — the residual sample tool and ledger have no operational contract
 
 [`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)
@@ -483,8 +483,9 @@ implemented or tested from the docs.
 The contract needs a `devtools/residual-sample.md` (or a step doc) with the CLI,
 inputs, seed derivation, output path, differential definition and version, and
 the release-identity helper it shares with `05`, plus a test doc for the
-sampling and differential. The seed and the release-id derivation are the
-owner's decision; the rest is technical.
+sampling and differential. The seed derivation is a deterministic mechanism the
+tool records, and the `release_id` helper is shared code; neither is a product
+choice.
 
 **Recommendation:** Write `devtools/residual-sample.md` with the CLI, the inputs
 (run directory, `01c` pool, graph parts, release table), the deterministic
@@ -492,8 +493,7 @@ owner's decision; the rest is technical.
 differential definition and the rule that names `differential_version`, and the
 `release_id` helper it shares with `05`; add its test doc for the draw, the seed
 cycle, the differential, and the id agreement. The seed derivation and the
-helper's placement are the owner's decision; the rest is technical. `P0-W3c`
-carries it.
+helper's placement are technical. `P0-W3c` carries it.
 
 #### MC-96 — The P0-W4b fact vocabulary is named but not written
 
