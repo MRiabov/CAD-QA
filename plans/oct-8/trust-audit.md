@@ -2,17 +2,20 @@
 
 **Status:** active, 2026-10-08. Implements **Phase 0 — Trust audit** of
 `docs/development-plan.md`. The owner-facing checklist is
-`docs/_audit/owner-audit-todo.md` (group C); this plan is the program that closes it.
+`docs/_audit/owner-audit-todo.md` (group C); this plan is the program that
+closes it.
 
 ## Goal
 
-Prove what the code actually does, so that every number produced later — baseline, training,
-serving — is trustworthy, without spending GPU budget. Concretely: give every load-bearing
-component a status (`verified`, `stale`, `missing`, `blocked`) backed by a recorded command
-and a preserved artifact, and leave one runnable verification command per pipeline stage.
+Prove what the code actually does, so that every number produced later —
+baseline, training, serving — is trustworthy, without spending GPU budget.
+Concretely: give every load-bearing component a status (`verified`, `stale`,
+`missing`, `blocked`) backed by a recorded command and a preserved artifact, and
+leave one runnable verification command per pipeline stage.
 
-**Pass condition** (from `docs/development-plan.md`): every load-bearing component is `verified` or
-explicitly `blocked`; no GPU budget is spent before the offline ledger is green.
+**Pass condition** (from `docs/development-plan.md`): every load-bearing
+component is `verified` or explicitly `blocked`; no GPU budget is spent before
+the offline ledger is green.
 
 ## What "verified" means
 
@@ -22,39 +25,46 @@ A component is `verified` only when all of these hold:
 2. It ran against a **immutable fixture or a named dataset revision**.
 3. The **exact command** is recorded in the owning doc's `## Verification`.
 4. The **artifact** (metrics, test output, report) is preserved and cited.
-5. The status tag in the owning doc is promoted; a passing check is the only way up.
+5. The status tag in the owning doc is promoted; a passing check is the only way
+   up.
 
-Anything else stays `exists` / `stale` / `missing` / `[blocked — needs <env>]`. Status tags are
-defined in `docs/docs-conventions.md`.
+Anything else stays `exists` / `stale` / `missing` / `[blocked — needs <env>]`.
+Status tags are defined in `docs/docs-conventions.md`.
 
 ## Scope and non-goals
 
-**In scope:** the load-bearing claims under **Audit units** — grading and reward, the
-`run_code` sandbox, serving parity, the training chain, environment and dataset
-reproducibility, the dataset pipeline stages (A1–A7), and benchmark validity (prompt
-clarity).
+**In scope:** the load-bearing claims under **Audit units** — grading and
+reward, the `run_code` sandbox, serving parity, the training chain, environment
+and dataset reproducibility, the dataset pipeline stages (A1–A7), and benchmark
+validity (prompt clarity).
 
-**Out of scope:** redesign and new capability. The audit **measures and records**; fixing a
-defect it finds is a Phase 1/3 task or a decision taken in this plan. The audit does not
-re-litigate decisions already recorded in `dataset/decisions.md`,
-`train-and-eval/fine-tuning/decisions.md`, or the restructure plan.
+**Out of scope:** redesign and new capability. The audit
+**measures and records**; fixing a defect it finds is a Phase 1/3 task or a
+decision taken in this plan. The audit does not re-litigate decisions already
+recorded in `dataset/decisions.md`, `train-and-eval/fine-tuning/decisions.md`,
+or the restructure plan.
 
 ## Method
 
-- **Unit per claim.** One row per load-bearing claim: the claim, its code/artifact, the
-  check, the evidence, the status. Not one row per file.
-- **Offline first.** Every check that can run without a GPU runs first and is committed as a
-  test or a `tools/` command. `uv run` locally; the run book's `rtk uv run` wrapper on the box.
-- **Fixture first.** Checks assert on a small immutable fixture (a handful of rows covering every
-  answer format) rather than the live dataset, so they are fast and deterministic.
-- **GPU-gated checks are scripted, not skipped.** Parity and the SFT re-run are written now,
-  marked `[blocked — needs GPU]`, and skip cleanly without CUDA. Running them is the **first
-  authorized GPU spend**, after the offline ledger is green.
+- **Unit per claim.** One row per load-bearing claim: the claim, its
+  code/artifact, the check, the evidence, the status. Not one row per file.
+- **Offline first.** Every check that can run without a GPU runs first and is
+  committed as a test or a `tools/` command. `uv run` locally; the run book's
+  `rtk uv run` wrapper on the box.
+- **Fixture first.** Checks assert on a small immutable fixture (a handful of
+  rows covering every answer format) rather than the live dataset, so they are
+  fast and deterministic.
+- **GPU-gated checks are scripted, not skipped.** Parity and the SFT re-run are
+  written now, marked `[blocked — needs GPU]`, and skip cleanly without CUDA.
+  Running them is the **first authorized GPU spend**, after the offline ledger
+  is green.
 - **Evidence ledger.** Statuses, commands, and artifacts live in one ledger,
-  `docs/_audit/trust-audit-ledger.md`, promoted to the thesis validation appendix at Phase 5.
-  Each expensive run also gets a dated `docs/experiments/` record.
-- **Findings become fixes.** A doc/code or check/code conflict is a finding: record it, fix one
-  side, note it in the progress log. Never silently edit a doc to match a bug.
+  `docs/_audit/trust-audit-ledger.md`, promoted to the thesis validation
+  appendix at Phase 5. Each expensive run also gets a dated `docs/experiments/`
+  record.
+- **Findings become fixes.** A doc/code or check/code conflict is a finding:
+  record it, fix one side, note it in the progress log. Never silently edit a
+  doc to match a bug.
 
 ## Audit units
 
@@ -124,71 +134,81 @@ re-litigate decisions already recorded in `dataset/decisions.md`,
 
 ## Deliverables
 
-1. `docs/_audit/trust-audit-ledger.md` — the status ledger: one row per unit above (claim,
-   command, evidence, status).
-2. `tests/audit/` — the offline checks: grading/reward agreement, sandbox no-network,
-   conversion assertion, and GPU parity tests that skip without CUDA.
-3. `train_and_eval/requirements/` — tracked pins plus a dataset-revision file; a run-manifest
-   generator.
-4. `train_and_eval/setup/merge_adapter.py` — the missing merge step, or a recorded gap.
-5. Updated `## Verification` and `## Current status` in every pipeline step doc, carrying the
-   command that was actually run.
-6. A findings list feeding Phase 1/3 (grader unification, prompt masking, config/hop
-   reconciliation, prompt clarity).
+1. `docs/_audit/trust-audit-ledger.md` — the status ledger: one row per unit
+   above (claim, command, evidence, status).
+2. `tests/audit/` — the offline checks: grading/reward agreement, sandbox
+   no-network, conversion assertion, and GPU parity tests that skip without
+   CUDA.
+3. `train_and_eval/requirements/` — tracked pins plus a dataset-revision file; a
+   run-manifest generator.
+4. `train_and_eval/setup/merge_adapter.py` — the missing merge step, or a
+   recorded gap.
+5. Updated `## Verification` and `## Current status` in every pipeline step doc,
+   carrying the command that was actually run.
+6. A findings list feeding Phase 1/3 (grader unification, prompt masking,
+   config/hop reconciliation, prompt clarity).
 
 ## Ordering and parallelism
 
-- **Wave 1 (offline, parallel):** A, B, C2, D1–D5, E1, E3, F0–F9, G1. Units are independent;
-  fan out to subagents where a unit is self-contained.
+- **Wave 1 (offline, parallel):** A, B, C2, D1–D5, E1, E3, F0–F9, G1. Units are
+  independent; fan out to subagents where a unit is self-contained.
 - **Wave 2 (network, small):** E2 (HF revision pin).
-- **Wave 3 (GPU — the first authorized spend, after Wave 1 is green):** C1, C3, and the SFT
-  re-run; each becomes a dated `docs/experiments/` record.
-- A unit's status is updated only with its evidence; the ledger is committed as units land.
+- **Wave 3 (GPU — the first authorized spend, after Wave 1 is green):** C1, C3,
+  and the SFT re-run; each becomes a dated `docs/experiments/` record.
+- A unit's status is updated only with its evidence; the ledger is committed as
+  units land.
 
 ## Acceptance criteria (the pass condition)
 
-1. Every unit above has a status in the ledger: `verified`, or `blocked` with an explicit
-   reason (for example `[blocked — needs GPU]`).
-2. Every pipeline stage has a real `## Verification` command that reproduces its status.
-3. Grading is trustworthy: oracle identity passes, the grader is correct off the oracle path,
-   and eval / reward / Harbor agree on the fixture — or the divergence is a recorded,
-   scheduled fix.
-4. `run_code` isolation is either proven for the stated threat assumptions or explicitly accepted as
-   out of scope by decision.
-5. The environment is reproducible from tracked files; every dataset revision is a hash.
+1. Every unit above has a status in the ledger: `verified`, or `blocked` with an
+   explicit reason (for example `[blocked — needs GPU]`).
+2. Every pipeline stage has a real `## Verification` command that reproduces its
+   status.
+3. Grading is trustworthy: oracle identity passes, the grader is correct off the
+   oracle path, and eval / reward / Harbor agree on the fixture — or the
+   divergence is a recorded, scheduled fix.
+4. `run_code` isolation is either proven for the stated threat assumptions or
+   explicitly accepted as out of scope by decision.
+5. The environment is reproducible from tracked files; every dataset revision is
+   a hash.
 6. The `tests/` and `train_and_eval/` suites are green.
 7. No GPU budget was spent before the offline ledger was green.
 
 ## Decisions
 
-- **D-TA1 — Evidence lives in a throwaway ledger, promoted later.** Statuses, commands, and
-  artifacts go in `docs/_audit/trust-audit-ledger.md`; the canonical version becomes the
-  thesis validation appendix (Phase 5). Rationale: the ledger churns; `_audit/` is excluded
-  from lint.
-- **D-TA2 — GPU-gated checks are scripted and `blocked`, not skipped.** Rationale: the Phase 0
-  rule forbids unscheduled GPU spend, so a written, skipping test is the deliverable and
-  running it is the first authorized spend.
-- **D-TA3 — The audit measures grader divergence; unifying grading is a separate decision.**
-  Rationale: `grade_public_private`, `tool_call_matches`, and `reward_cadqa` are three
-  implementations by design (D-E2); the audit quantifies disagreement, then we decide.
-- **D-TA4 — Fixtures are immutable and format-complete.** One small fixture covering every answer
-  format is the unit of grading trust and is committed with the checks.
-- **D-TA5 — The audit writes no behaviour change to the immutable `cad_qa/`.** Findings against
-  the generation package are recorded for Phase 1; only tests, commands, and docs are added
-  now.
+- **D-TA1 — Evidence lives in a throwaway ledger, promoted later.** Statuses,
+  commands, and artifacts go in `docs/_audit/trust-audit-ledger.md`; the
+  canonical version becomes the thesis validation appendix (Phase 5). Rationale:
+  the ledger churns; `_audit/` is excluded from lint.
+- **D-TA2 — GPU-gated checks are scripted and `blocked`, not skipped.**
+  Rationale: the Phase 0 rule forbids unscheduled GPU spend, so a written,
+  skipping test is the deliverable and running it is the first authorized spend.
+- **D-TA3 — The audit measures grader divergence; unifying grading is a separate
+  decision.** Rationale: `grade_public_private`, `tool_call_matches`, and
+  `reward_cadqa` are three implementations by design (D-E2); the audit
+  quantifies disagreement, then we decide.
+- **D-TA4 — Fixtures are immutable and format-complete.** One small fixture
+  covering every answer format is the unit of grading trust and is committed
+  with the checks.
+- **D-TA5 — The audit writes no behaviour change to the immutable `cad_qa/`.**
+  Findings against the generation package are recorded for Phase 1; only tests,
+  commands, and docs are added now.
 
 ## Open questions
 
-- **Q1.** Is "no network, no files, timeout" a sufficient sandbox claim, or is kernel isolation
-  required before any external claim (TA-B2)?
-- **Q2.** Parity precision: argmax token ids, or logprobs within a tolerance (TA-C1)?
-- **Q3.** Serving is a separate **inference runtime** by design (merged weights only, no optimizer or
-  updating weights; FT-D20). Liquid documents the runtimes (`docs.liquid.ai/deployment/*`); pick vLLM
-  vs SGLang for batched evaluation/rollouts.
-- **Q4.** Does the GPU parity + SFT re-run happen in Phase 0 (the first spend) or at the top of
-  Phase 1?
+- **Q1.** Is "no network, no files, timeout" a sufficient sandbox claim, or is
+  kernel isolation required before any external claim (TA-B2)?
+- **Q2.** Parity precision: argmax token ids, or logprobs within a tolerance
+  (TA-C1)?
+- **Q3.** Serving is a separate **inference runtime** by design (merged weights
+  only, no optimizer or updating weights; FT-D20). Liquid documents the runtimes
+  (`docs.liquid.ai/deployment/*`); pick vLLM vs SGLang for batched
+  evaluation/rollouts.
+- **Q4.** Does the GPU parity + SFT re-run happen in Phase 0 (the first spend)
+  or at the top of Phase 1?
 
 ## Progress log
 
-- **2026-10-08** — plan authored. Nothing run yet; the ledger is empty. Baseline:
-  `train_and_eval` 36 passed; `tests/test_graph_first_pipeline.py` 5 failed.
+- **2026-10-08** — plan authored. Nothing run yet; the ledger is empty.
+  Baseline: `train_and_eval` 36 passed; `tests/test_graph_first_pipeline.py` 5
+  failed.

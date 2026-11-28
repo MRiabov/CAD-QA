@@ -102,17 +102,18 @@ Reject the whole program when:
 - an argument contains an unsupported expression;
 - a required graph mapping is absent.
 
-`combineSolids` is observed in CADEvolve-C but is not a CadQuery 2.7 method. It is
-not in the allowlist and is not rewritten as `combine`; a program that calls it is
-rejected at AST extraction. This affected 701 CADEvolve-C-core, 41 ABC-C, and
-3 ShapeNet-C programs in the local cache.
+`combineSolids` is observed in CADEvolve-C but is not a CadQuery 2.7 method. It
+is not in the allowlist and is not rewritten as `combine`; a program that calls
+it is rejected at AST extraction. This affected 701 CADEvolve-C-core, 41 ABC-C,
+and 3 ShapeNet-C programs in the local cache.
 
 `wires` and `solids` are observed but rejected as P0/P1 selectors because `02c`
 has no wire or solid entity category. The unique affected set is 1,208 of 60,896
-CADEvolve-C-core, 5,248 of 763,062 ABC-C, and 423 of 105,200 ShapeNet-C programs:
-6,879 of the 929,158 C programs (0.74%). They are not recorded as partial
-CadQuery selector results. `wire`, `Edges`, and `Solids` are allowed only in the
-forms in [`method-signatures.md`](method-signatures.md).
+CADEvolve-C-core, 5,248 of 763,062 ABC-C, and 423 of 105,200 ShapeNet-C
+programs: 6,879 of the 929,158 C programs (0.74%). They are not recorded as
+partial CadQuery selector results. `wire`, `Edges`, and `Solids` are allowed
+only in the forms in
+[`method-signatures.md`](method-signatures.md).
 
 The deterministic assignment, receiver, expression, and classification rules are
 in [`pipeline.md`](pipeline.md). The closed

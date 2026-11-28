@@ -9,8 +9,8 @@ and what it must not accept.
 ## The rule
 
 Every pipeline stage has one adversarial integration test on its happy path, and
-its failure-mode tests. The whole chain has one end-to-end test. No pipeline stage
-is accepted without both.
+its failure-mode tests. The whole chain has one end-to-end test. No pipeline
+stage is accepted without both.
 
 The tests are integration-level, not unit tests. Everything except the external
 inputs is real: CadQuery and OCP, the Parquet files, the Go and Python code, the
@@ -38,9 +38,9 @@ CadQuery or OCP starts the Python worker or tool and asserts on its output.
 
 ## Assert from the artifact
 
-Every test reads its result back the way the next pipeline stage reads it: the Parquet
-table through the same reader, not the in-memory struct. A test that checks the
-in-memory value can pass while the production read path is broken.
+Every test reads its result back the way the next pipeline stage reads it: the
+Parquet table through the same reader, not the in-memory struct. A test that
+checks the in-memory value can pass while the production read path is broken.
 
 - The in-memory value may be checked **in addition**, never instead.
 - Counts, dedupe rules, and coverage are asserted on persisted rows.
@@ -99,8 +99,8 @@ rather than a changed test:
   contract doc. `decisions.md`, `algorithm/`, and `extraction/` are exempt. It
   runs in the `quality-and-plan` CI job and as a pre-commit hook.
 - **Typed model declarations.** Every typed model is declared once in
-  [`../streamlined/models/`](../streamlined/models/README.md). The declaration is
-  hand-checked against pipeline stage docs and the streamlined READ/WRITE
+  [`../streamlined/models/`](../streamlined/models/README.md). The declaration
+  is hand-checked against pipeline stage docs and the streamlined READ/WRITE
   blocks; the result is in
   [`../streamlined/models/README.md#audit-result`](../streamlined/models/README.md#audit-result).
   The mechanical check is [the declaration test](00-declaration-audit.md),
@@ -121,8 +121,8 @@ not a test problem.
   repository and no cache is keyed.
 
 Fixtures unlock parallel debugging: any pipeline stage can start from its typed
-input fixture instead of running every earlier one. The end-to-end test still runs
-the real chain.
+input fixture instead of running every earlier one. The end-to-end test still
+runs the real chain.
 
 ## What a test doc contains
 
@@ -140,15 +140,15 @@ cd generator && go test -count=1 ./...
 uv run pytest -q
 ```
 
-`go test -count=1` disables the Go test cache because tests read the policy files
-in `generator/config/` by path. A pipeline stage is accepted only when its contract test and the
-end-to-end test pass; both are Go tests.
+`go test -count=1` disables the Go test cache because tests read the policy
+files in `generator/config/` by path. A pipeline stage is accepted only when its
+contract test and the end-to-end test pass; both are Go tests.
 
 `uv run pytest -q` discovers the two Python roots through `testpaths`: root
 `tests/` for the repo tooling suites and `generator/python/tests/` for the
-worker. Root policy data is checked where its loader lives, so `release-checks.yaml`,
-`balance.yaml`, `tolerance.yaml`, and `prompts.yaml` are Go tests; the golden
-records are a `03b` Go test.
+worker. Root policy data is checked where its loader lives, so
+`release-checks.yaml`, `balance.yaml`, `tolerance.yaml`, and `prompts.yaml` are
+Go tests; the golden records are a `03b` Go test.
 
 ## What this does not prove
 

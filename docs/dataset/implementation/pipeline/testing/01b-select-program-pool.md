@@ -2,16 +2,17 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../01b-select-program-pool.md`](../01b-select-program-pool.md).
+**Contract under test:**
+[`../01b-select-program-pool.md`](../01b-select-program-pool.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
-`test_01b_selection_happy_path_adversarial` — selects from a metadata fixture and
-asserts the persisted selection artifact read back through the reader `01c` fetch
-program pool uses.
+`test_01b_selection_happy_path_adversarial` — selects from a metadata fixture
+and asserts the persisted selection artifact read back through the reader `01c`
+fetch program pool uses.
 
-**Given** a `ProgramMetadata` fixture and a `SelectionPolicy` with small numbers,
-so the fixture stays readable: active count 6, reserve 2, family cap 2,
+**Given** a `ProgramMetadata` fixture and a `SelectionPolicy` with small
+numbers, so the fixture stays readable: active count 6, reserve 2, family cap 2,
 collection minimum 3, feature-tag minimum 1, in-scope tier `C`. The rows are:
 
 - `ABC-C`: `a1` and `a2` with `void_cut`, `a3` with `void_cut` and `path_curve`,
@@ -33,9 +34,9 @@ collection minimum 3, feature-tag minimum 1, in-scope tier `C`. The rows are:
   shortfall is recorded against that collection;
 - active has 6 programs and reserve has 2, they are disjoint, and their union is
   the eligible set: `a1`, `a2`, `a3`, `a5`, `c1`, `c2`, `s1`, `s2`;
-- within each collection, the reserve programs are the next ones after the active
-  allocation under `sha256(seed || source_id)`, recomputed by the test, not read
-  from the artifact;
+- within each collection, the reserve programs are the next ones after the
+  active allocation under `sha256(seed || source_id)`, recomputed by the test,
+  not read from the artifact;
 - the rows reconcile: 11 cache rows equal 6 active, plus 2 reserve, plus 3
   exclusions;
 - every selected row carries `tier` and `cadevolve_program_family_id`, and the
@@ -59,19 +60,20 @@ them and records the shortfall, and it does not push active past the hard cap. A
 `kernel_vertex_selector` row is selected only by hash order: the tag is
 diagnostic and carries no minimum.
 
-`test_01b_tier_and_family_derivation` — one table drives both derivations. `tier`
-comes from `source_subtree` and from nothing else: a CADEvolve-C row whose
-collection name says otherwise still derives `C`. `cadevolve_program_family_id`
-comes from `path_family` for the four naming rules and the empty-component
-fallback `unknown:<source_id>`; two rows whose `path_family` differs only in the
-`_<digits>` sample suffix derive the same family, and so do a P and a C row of
-one generator.
+`test_01b_tier_and_family_derivation` — one table drives both derivations.
+`tier` comes from `source_subtree` and from nothing else: a CADEvolve-C row
+whose collection name says otherwise still derives `C`.
+`cadevolve_program_family_id` comes from `path_family` for the four naming rules
+and the empty-component fallback `unknown:<source_id>`; two rows whose
+`path_family` differs only in the `_<digits>` sample suffix derive the same
+family, and so do a P and a C row of one generator.
 
-`test_01b_supplemental_delta` — an extend request continues the hash order beyond
-the reserve set; a target request selects by missing feature tag. The delta
-records the request ID, the policy version, the added IDs, and the reason. The
-original selection is unchanged after both. A program whose family is already
-assigned inherits its split, and the delta adds no split for a new family.
+`test_01b_supplemental_delta` — an extend request continues the hash order
+beyond the reserve set; a target request selects by missing feature tag. The
+delta records the request ID, the policy version, the added IDs, and the reason.
+The original selection is unchanged after both. A program whose family is
+already assigned inherits its split, and the delta adds no split for a new
+family.
 
 **TDD pin:** pins the four exclusion reasons and the reconciliation, the
 within-collection deduplication scope, the family cap, the tag and collection
@@ -87,11 +89,11 @@ before `01b` exists.
   count selects everything, records the shortfall, and writes no failure record.
   Failing the run below 1,000 usable programs is `01c`'s decision.
 - `test_01b_targets_never_exceed_the_cap` — collection minima that sum above the
-  active count leave active at the cap and record each shortfall; the hard cap is
-  never exceeded to satisfy a lower-priority target.
+  active count leave active at the cap and record each shortfall; the hard cap
+  is never exceeded to satisfy a lower-priority target.
 - `test_01b_policy_and_seed_change_the_result` — a changed seed changes the
-  reserve position but not the eligible set; a changed policy version changes the
-  artifact identity and the recorded policy.
+  reserve position but not the eligible set; a changed policy version changes
+  the artifact identity and the recorded policy.
 
 ## What this does not prove
 

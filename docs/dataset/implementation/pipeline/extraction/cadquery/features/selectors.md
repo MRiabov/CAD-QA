@@ -2,8 +2,9 @@
 
 **Parent:** [`../algorithm/runtime.md`](../algorithm/runtime.md).
 
-A CadQuery selector result is the membership produced by one evaluated CadQuery selector in the AST extraction result.
-It is not a solid state. The capture algorithm is in [`../algorithm/runtime.md`](../algorithm/runtime.md).
+A CadQuery selector result is the membership produced by one evaluated CadQuery
+selector in the AST extraction result. It is not a solid state. The capture
+algorithm is in [`../algorithm/runtime.md`](../algorithm/runtime.md).
 
 | Field | Field type | Origin | Required | Meaning | Consumer |
 |---|---|---|---|---|---|

@@ -92,7 +92,8 @@ found here that recurs across programs promotes the per-cell verified gate; a
 one-off failure is fixed as a defect.
 
 Pick a program that has a CadQuery profile, a CadQuery workplane, a cut, a
-transform, and more than one solid state. Read the program first, then the graph.
+transform, and more than one solid state. Read the program first, then the
+graph.
 
 1. Write the expected operation, feature, and state list by hand.
 2. Compare the graph's CAD graph entity counts and `before`/`after` chain with
@@ -197,10 +198,10 @@ per reason:
 | more than 5% | a defect to patch; the checkpoint is not ready |
 | 5% or less | a miss the owner may accept, named at the checkpoint |
 
-`share = units rejected with the reason / units entering that pipeline stage`.
-A pipeline stage that rejects more than 5% of its input in total is also a
-defect, even when no single reason is over the line. The budget is measured over the slice or pool the work item
-runs, not over the release.
+`share = units rejected with the reason / units entering that pipeline stage`. A
+pipeline stage that rejects more than 5% of its input in total is also a defect,
+even when no single reason is over the line. The budget is measured over the
+slice or pool the work item runs, not over the release.
 
 The budget decides sequencing: an agent that is over budget patches before it
 presents the checkpoint, and it does not report the rejection as an accepted
@@ -255,9 +256,9 @@ them in the owner documents before the corresponding pass is evidence.
 | 5 | The failure budget and the absence review gate disagree on extractor gaps | `05` blocks every `extractor_gap` row; this protocol accepts a miss of 5% or less. The W3b pool leaves 36 such rows in three classes: `fingerprint_collision` 23, `missing_state` 12, `internal` 1; the W3c pool run leaves the same 36 | The absence ledger will block a release on rows the budget says the owner may accept. Either the three classes are fixed, or the review gate needs an owner-recorded waiver rule; the budget cannot waive it today |
 | 7 | The `02b` rejection count depends on the cache selected and on execution load | The same pool produced 157 `02b` rejections on W3b (31 `timeout`) and 196 on the W3c run (71 `timeout`); the W3c run used `runs/cache`, not W3b's warm `runs/manual_verification/p0-w3b-full-pool/runs/cache`, so it re-executed 1,304 byte-identical units and 38 formerly successful programs timed out; 28 programs W3b rejected at `02a` now normalize | A cold cache plus a 30-second wall-clock limit turns machine load into a corpus-defect verdict. A new run must select the warm cache or carry forward unit-identical parts; the certification pass must also pin `--jobs` |
 
-Seam 8 closed on 2026-11-28: the owner ruled an invalid final solid is degenerate
-corpus input, so `02c` rejects it as `invalid_final_state` (`corpus_defect`)
-instead of the residual differential comparing `is_valid`
+Seam 8 closed on 2026-11-28: the owner ruled an invalid final solid is
+degenerate corpus input, so `02c` rejects it as `invalid_final_state`
+(`corpus_defect`) instead of the residual differential comparing `is_valid`
 ([`EX-32`](../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
 The accepted-graph and residual pools contain only valid final states, and the
 owner waived the 5% failure budget for this reason in the `P0-W3c` checkpoint.

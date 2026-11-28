@@ -11,14 +11,14 @@
 and asserts the persisted `TaskQuotaPlan` read back through the reader `03b`
 construct task definitions uses.
 
-**Given** four CADEvolve program families with 40, 30, 30, and 20 programs, and a
-balance policy fixture that is deliberately small and readable: 1,000 tasks,
+**Given** four CADEvolve program families with 40, 30, 30, and 20 programs, and
+a balance policy fixture that is deliberately small and readable: 1,000 tasks,
 step shares 0.25, 0.25, and 0.50, split shares 0.70, 0.15, and 0.15, answer
 meaning shares 0.20 for identity, 0.50 for length, and 0.30 for area, and caps
 wide enough to be feasible. The support-table derivation over the fixture marks
 two task target categories, two answer formats, three answer meanings, and three
-clue types at step count 3, and one clue reduction form at step count 1 and three
-at step count 3. The graphs support every value the fixture marks.
+clue types at step count 3, and one clue reduction form at step count 1 and
+three at step count 3. The graphs support every value the fixture marks.
 
 **When** `03a` plans with a fixed seed.
 
@@ -27,14 +27,16 @@ at step count 3. The graphs support every value the fixture marks.
 - `task_reasoning_step_quotas` is 250, 250, and 500, and sums to 1,000;
 - the step count 3 target counts are 250 for each of the two task target
   categories, 100 for identity, 250 for length, and 150 for area;
-- the identity count is the adjusted one: `planned_clue_occurrences` at step count
-  3 is 1,100, which is 500 tasks times two clue steps plus 100 identity tasks;
+- the identity count is the adjusted one: `planned_clue_occurrences` at step
+  count 3 is 1,100, which is 500 tasks times two clue steps plus 100 identity
+  tasks;
 - the two answer formats share 500 tasks equally;
-- the three clue types share 1,100 clue occurrences, and the split is the one the
-  test recomputes with its own `largest_remainder`, not one read back from the
-  plan;
-- each clue reduction form has a target count of 1 at every step count where it is
-  marked, and no share is computed for it: reduction form is coverage-only in P0;
+- the three clue types share 1,100 clue occurrences, and the split is the one
+  the test recomputes with its own `largest_remainder`, not one read back from
+  the plan;
+- each clue reduction form has a target count of 1 at every step count where it
+  is marked, and no share is computed for it: reduction form is coverage-only in
+  P0;
 - a value the support fixture does not mark at a step count has no quota target
   at that step count;
 - every quota target's `minimum` and `maximum` follow the documented rounding: a
@@ -56,10 +58,10 @@ The test carries its own `largest_remainder`. A plan that agrees with itself
 through a shared helper proves nothing about the equation.
 
 `test_03a_one_percent_cap_binds` — 80 programs and 10,000 tasks give
-`per_program_task_quota` 100 from the first term, so the families can carry 8,000
-tasks, and `split_capacity_short` and `family_quota_short` are recorded. This is
-the reason `programs_min` is 1,000: below 100 programs the 1% cap alone makes the
-release size unreachable.
+`per_program_task_quota` 100 from the first term, so the families can carry
+8,000 tasks, and `split_capacity_short` and `family_quota_short` are recorded.
+This is the reason `programs_min` is 1,000: below 100 programs the 1% cap alone
+makes the release size unreachable.
 
 `test_03a_deterministic` — the same seed and policy produce a byte-identical
 plan; a changed seed changes the tie-breaks and therefore the plan.

@@ -15,7 +15,8 @@ A capability is read three ways:
 
 - **answer** — an answer meaning reads it
   ([`task-structure.md`](../task-structure.md#241-answer-meaning-and-the-graph));
-- **clue** — a clue string names or compares it ([`clue-list.md`](clue-list.md));
+- **clue** — a clue string names or compares it
+  ([`clue-list.md`](clue-list.md));
 - **reference** — a phrase names the category
   ([`reference-forms.md`](reference-forms.md)).
 
@@ -25,7 +26,8 @@ greater than 10". The table below names the answer meaning, which is the reader
 the requirement fixes.
 
 A capability with no reader is still required. The extraction contract declares
-it as a [`MustExtractCapability`](../../implementation/pipeline/extraction/validation.md#the-must-extract-capability-set)
+it as a
+[`MustExtractCapability`](../../implementation/pipeline/extraction/validation.md#the-must-extract-capability-set)
 cell, and `extraction_capability_coverage` fails the release when no accepted
 graph carries it. This view is the other half: whether a task can reach it once
 the graph has it.
@@ -136,17 +138,17 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
   created a face or edge. A region and a feature can only be a target; a vertex
   is reached by containment or by its own centroid.
 - Vertex, CadQuery profile, region, and feature are P0 and have no constructed
-  task yet; the target questions are written, the construction is `03b` work, and
-  the [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. A
+  task yet; the target questions are written, the construction is `03b` work,
+  and the [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. A
   CadQuery workplane is P1 (`DS-REQ-42`).
 - `distance_to_face_surface` is evidence, not an answer: membership reads its
   point, not its distance.
 - `distance` on a pair is the closest-point distance, over the endpoint kinds
   `graph-content.md` section 4.1 declares; `02b` captures the dense residue (a
   pair with a face or a curved edge) and `02c` copies it (`EX-25`), while the
-  vertex/straight-edge subset is derived in `03b` (`DS-REQ-41`). A distance answer reads the reference set of
-  a task clue, so a task with no clue that names a reference cannot ask for one
-  (`task-structure.md` section 2.2).
+  vertex/straight-edge subset is derived in `03b` (`DS-REQ-41`). A distance
+  answer reads the reference set of a task clue, so a task with no clue that
+  names a reference cannot ask for one (`task-structure.md` section 2.2).
 - `derived_from`, `part_of`, `adds_material`, `removes_material`, and the
-  CadQuery workplane `uses` have no clue. Material change reads the operation's volume
-  change, so the region relations stay graph facts for now.
+  CadQuery workplane `uses` have no clue. Material change reads the operation's
+  volume change, so the region relations stay graph facts for now.

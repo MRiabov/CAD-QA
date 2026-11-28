@@ -26,14 +26,14 @@ case because they are shape subclasses.
 
 ## Solid state
 
-A solid state producing result is a `Workplane` whose `val()` returns a shape, or a
-shape returned directly by a shape constructor.
+A solid state producing result is a `Workplane` whose `val()` returns a shape,
+or a shape returned directly by a shape constructor.
 
 - `is_solid = len(shape.Solids()) >= 1`.
 - `is_valid = shape.isValid()`.
 - A `Compound` is valid as a state when it contains at least one solid.
-- A `Shell`, `Face`, `Edge`, `Wire`, or empty `Compound` is not a solid state producing
-  result.
+- A `Shell`, `Face`, `Edge`, `Wire`, or empty `Compound` is not a solid state
+  producing result.
 
 Use the returned shape once. Do not call `val()` a second time.
 
@@ -58,8 +58,8 @@ For an entity row:
 | `edge` | `edge.Center()` | none (`DS-ADR-24`) | `edge.Length()`, `edge.startPoint()`, `edge.endPoint()` |
 | `vertex` | `vertex.toTuple()` | none | none |
 
-`face.normalAt()` is called with its default center. A null or zero-length normal
-is a `geometry_capture` failure.
+`face.normalAt()` is called with its default center. A null or zero-length
+normal is a `geometry_capture` failure.
 
 ## Face surface classification
 
@@ -116,11 +116,12 @@ For a captured CadQuery workplane:
 - `x_direction = workplane.plane.xDir`;
 - `normal = workplane.plane.zDir`.
 
-The frame is measured after the CadQuery workplane operation returns. It is not derived
-from the CadQuery program AST extraction result.
+The frame is measured after the CadQuery workplane operation returns. It is not
+derived from the CadQuery program AST extraction result.
 
 ## Failure behavior
 
 Any exception from a required kernel call is a `geometry_capture` failure with
 the operation ID and program span. Do not substitute zero, null, or a guessed
-category. The failure kinds are listed in [`../../validation.md`](../../validation.md).
+category. The failure kinds are listed in
+[`../../validation.md`](../../validation.md).

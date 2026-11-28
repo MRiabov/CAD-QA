@@ -52,17 +52,17 @@ to their classes: `coverage_infeasible` and `answer_meaning_infeasible` to
 and `quota_target_family_unassigned` to `capability_deficit` or
 `capacity_deficit` depending on the family profiles.
 
-`test_03c_capability_lookup` — the same detail maps to two different classes: with
-one family profile carrying the capability the class is `capacity_deficit`, and
-with none carrying it the class is `capability_deficit`. The request names the
-capability and the plan version, and the lookup reads `family_profiles` rather
-than the graphs.
+`test_03c_capability_lookup` — the same detail maps to two different classes:
+with one family profile carrying the capability the class is `capacity_deficit`,
+and with none carrying it the class is `capability_deficit`. The request names
+the capability and the plan version, and the lookup reads `family_profiles`
+rather than the graphs.
 
 `test_03c_census_is_a_filter_not_an_oracle` — a family profile reports `area`
 and construction still yields zero accepted definitions. The class is
 `construction_deficit`, the response raises the attempt budget, and no
-`ProgramRequest` is emitted: a capability that is present but produces nothing is
-a constructor or validity problem, not a data-supply problem.
+`ProgramRequest` is emitted: a capability that is present but produces nothing
+is a constructor or validity problem, not a data-supply problem.
 
 `test_03c_escalation_order` — a deficit that a reassignment fixes produces no
 fetch. A deficit whose split has no capable family at all produces a
@@ -74,8 +74,8 @@ growth cap stops after one round and requests up to half the pool. The same
 ledger against the default plan takes three rounds. A constant in `03c` fails
 both.
 
-**TDD pin:** pins the seven-class mapping, the capability lookup, the local probe
-rule, the escalation order, and the round budget before `03c` exists.
+**TDD pin:** pins the seven-class mapping, the capability lookup, the local
+probe rule, the escalation order, and the round budget before `03c` exists.
 
 ## Failure-mode tests
 
@@ -87,8 +87,8 @@ rule, the escalation order, and the round budget before `03c` exists.
   inherits its split, and a new family is assigned in `03a` before generation.
 - `test_03c_owner_accepts_the_miss` — an accepted miss stops the loop before the
   budget is spent and records the owner.
-- `test_03c_no_render_no_export` — `03c` writes no release row and no prompt; the
-  release artifacts are absent after every loop.
+- `test_03c_no_render_no_export` — `03c` writes no release row and no prompt;
+  the release artifacts are absent after every loop.
 
 ## What this does not prove
 

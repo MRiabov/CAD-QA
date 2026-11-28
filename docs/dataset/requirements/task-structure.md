@@ -70,10 +70,10 @@ taken from an entity, the entity is the task target and the measurement is the
 answer. The task target category is not the answer format.
 
 In P0 a value answer records the entity as the target. The answer-equivalent set
-may hold several entities that share that answer value (`DS-REQ-15`), and the kept
-definition binds the first witness in stable candidate order (`DS-REQ-35`). The
-scalar value row is defined but deferred to P1: a scalar target enters when a
-question names a measurement whose subject is not an entity category
+may hold several entities that share that answer value (`DS-REQ-15`), and the
+kept definition binds the first witness in stable candidate order (`DS-REQ-35`).
+The scalar value row is defined but deferred to P1: a scalar target enters when
+a question names a measurement whose subject is not an entity category
 (`DS-REQ-42`).
 
 A state that an earlier operation produced is not a candidate. The candidate set
@@ -82,11 +82,11 @@ fixes that scope: the final state in P0, one named intermediate state in P1, the
 pair in P2. A task never chooses among the states the program passed through.
 
 A scalar target is a measurement instance: a subject, a measurement, and a
-value. The subject may be an entity or a solid state. The candidate set is
-every instance of the declared measurement in the state scope. A task clue
-narrows the instances by constraining the subject or the measurement value. The answer is
-the measurement value, and instances that share it are answer-equivalent, so
-the subject need not resolve to one entity.
+value. The subject may be an entity or a solid state. The candidate set is every
+instance of the declared measurement in the state scope. A task clue narrows the
+instances by constraining the subject or the measurement value. The answer is
+the measurement value, and instances that share it are answer-equivalent, so the
+subject need not resolve to one entity.
 
 A count is a stored measurement such as `face_count`, `edge_count`, or
 `vertex_count` on a solid state. A count over an arbitrary set that is not a
@@ -95,8 +95,8 @@ stored measurement is not a scalar target in P0.
 ### 2.2 Task clue
 
 A task clue is one numbered list item in the prompt that states a condition the
-answer must satisfy. A task clue is not a hint and not an example. It is a condition that
-can be checked against the graph.
+answer must satisfy. A task clue is not a hint and not an example. It is a
+condition that can be checked against the graph.
 
 Every task clue has one of these clue types:
 
@@ -134,11 +134,11 @@ A relation clue has one of two shapes:
 A measured-angle relation is one condition, not a relation combined with a
 property.
 
-A task clue narrows through geometry or through an earlier task clue. It does not
-resolve its target by a pre-registered unique name whose result is independent of
-the candidate set; that is a lookup, not a reasoning step. A computed selection,
-such as the third from the left or the largest, may leave one entity because the
-one is derived from the set.
+A task clue narrows through geometry or through an earlier task clue. It does
+not resolve its target by a pre-registered unique name whose result is
+independent of the candidate set; that is a lookup, not a reasoning step. A
+computed selection, such as the third from the left or the largest, may leave
+one entity because the one is derived from the set.
 
 A task clue with a reference is also described by its **clue reduction form**:
 how the reference set is reduced from the entities of the graph. A clue with no
@@ -180,18 +180,19 @@ sequence of relation task clues: each relation is one task clue and one task
 clue step.
 
 A task clue narrows the set of possible answers: it leaves fewer candidates than
-it found. A condition that does not narrow is not a task clue. The canonical term
-for the condition is **task clue**.
+it found. A condition that does not narrow is not a task clue. The canonical
+term for the condition is **task clue**.
 
-Narrowing is local to the clue's position in the chain and does not make the clue
-necessary. Every task clue must also be **necessary**: removing it and running the
-remaining clues in order must leave at least two distinct answers, or change the
-answer (`DS-REQ-34`). Distinct answers are compared with `same_answer` at the
-task's precision (`DS-REQ-15`), so an answer-equivalent set is one answer and not
-two. A clue that passes neither test is redundant: the task is shortened by
-dropping it, never kept at its length to reach a task reasoning step count.
-Removing a clue that a later clue refers to by `selected_in_earlier_clue` changes
-that reference set, which is the case the "or change the answer" half covers.
+Narrowing is local to the clue's position in the chain and does not make the
+clue necessary. Every task clue must also be **necessary**: removing it and
+running the remaining clues in order must leave at least two distinct answers,
+or change the answer (`DS-REQ-34`). Distinct answers are compared with
+`same_answer` at the task's precision (`DS-REQ-15`), so an answer-equivalent set
+is one answer and not two. A clue that passes neither test is redundant: the
+task is shortened by dropping it, never kept at its length to reach a task
+reasoning step count. Removing a clue that a later clue refers to by
+`selected_in_earlier_clue` changes that reference set, which is the case the "or
+change the answer" half covers.
 
 A necessary clue needs a wrong answer that survives every other clue; otherwise
 removing the clue already leaves one answer. In a chain whose references are
@@ -235,8 +236,8 @@ The answer format is what the LLM model must return.
 | Bounding box | One minimum corner and one maximum corner. | P0 |
 | Structured object | One small object with named fields. | P1 |
 
-The answer format is independent of the task target and the task clue. A task about a
-face can have a multiple-choice answer, a coordinate answer, or a
+The answer format is independent of the task target and the task clue. A task
+about a face can have a multiple-choice answer, a coordinate answer, or a
 bounding-box answer.
 
 ### 2.4 Answer meaning
@@ -313,12 +314,13 @@ generated until the graph stores that midpoint.
 Task reasoning step count is the number of task reasoning steps a task requires
 (`DS-REQ-16`):
 
-- **Task clue step**: applies one task clue and reduces the set of possible answers.
+- **Task clue step**: applies one task clue and reduces the set of possible
+  answers.
 - **Task answer step**: produces the answer once the task target is identified.
 - **Task reasoning step**: either a task clue step or a task answer step.
 
-The step count is the number of task clue steps plus one if the task needs a task
-answer step. For example:
+The step count is the number of task clue steps plus one if the task needs a
+task answer step. For example:
 
 - A task that names the target and asks for its volume has one task answer
   step, so step count 1.
@@ -330,9 +332,9 @@ label. The lowest step count in the release is 1; there are no 0-step tasks
 (`DS-REQ-11`).
 
 The thesis release targets step counts 1 through 10 (`DS-REQ-26`). Steps 1
-through 5 are P0; steps 6 through 10 are P1 and enter the release only when the 6–10 release gate in the
-dataset PRD section 6.1 passes. If the release gate fails, the release is 1 through 5
-and every result names that range.
+through 5 are P0; steps 6 through 10 are P1 and enter the release only when the
+6–10 release gate in the dataset PRD section 6.1 passes. If the release gate
+fails, the release is 1 through 5 and every result names that range.
 
 ## 3. There are no task types or task patterns
 
@@ -342,9 +344,9 @@ choosing a task target, a set of task clues, and an answer format from the CAD
 graph.
 
 Enumerating every combination of target, clue type, answer meaning, answer
-format, and task reasoning step count would be limiting and useless: it would ask an engineer to
-write logic for each possible combination. The generator composes these
-dimensions instead (`DS-REQ-03`).
+format, and task reasoning step count would be limiting and useless: it would
+ask an engineer to write logic for each possible combination. The generator
+composes these dimensions instead (`DS-REQ-03`).
 
 The task's properties are recorded for different reasons:
 
@@ -362,11 +364,11 @@ The task's properties are recorded for different reasons:
 Those properties do not create separate generation paths. A new combination of
 properties does not require a new code path.
 
-Coverage and balance are checked **at each task reasoning step count** (`DS-REQ-17`),
-not only over the whole release. A global target may not be met by concentrating
-a value at one task reasoning step count. The technical specification records a **task
-reasoning step support table** that states which values can occur at each step
-count.
+Coverage and balance are checked **at each task reasoning step count**
+(`DS-REQ-17`), not only over the whole release. A global target may not be met
+by concentrating a value at one task reasoning step count. The technical
+specification records a **task reasoning step support table** that states which
+values can occur at each step count.
 
 ## 4. Describing a task
 
@@ -410,8 +412,8 @@ and P2 values. For each step count in the release, the dataset must contain:
 
 - every task target category supported at that task reasoning step count;
 - every task clue type supported at that task reasoning step count;
-- every clue reduction form supported at that task reasoning step count, for task
-  clues that carry a reference;
+- every clue reduction form supported at that task reasoning step count, for
+  task clues that carry a reference;
 - every answer meaning supported at that task reasoning step count;
 - every answer format supported at that task reasoning step count;
 
@@ -420,8 +422,8 @@ produced at least one valid definition for at each step count, and a reason when
 it produced none. The table is derived from the constructor over the coverage
 fixture set; it is not authored as an independent input, and it is not a
 description of what the task grammar permits. It is a run artifact, versioned
-with the generator; the checked-in expected table is the reviewed oracle, and the
-release records the produced table's schema version and hash.
+with the generator; the checked-in expected table is the reviewed oracle, and
+the release records the produced table's schema version and hash.
 
 Support is an observation. A value the constructor can produce but no fixture
 shows is not required by a release, and that is the cost of having one
@@ -430,9 +432,9 @@ follows the vocabulary: a new value adds a fixture, or a row that names the
 missing capability.
 
 Support is separate from implementation priority. A value deferred to P1 or P2
-has no row in the P0 table, and that is not a gap in the current release. A value
-in the release implementation scope that a fixture supports and the release omits
-is a gap.
+has no row in the P0 table, and that is not a gap in the current release. A
+value in the release implementation scope that a fixture supports and the
+release omits is a gap.
 
 Coverage is reported at each task reasoning step count and per dimension. Global
 coverage is the union of the task reasoning step count reports; it does not
@@ -460,18 +462,18 @@ over task clues, because one task can contain several task clues.
 The numbers in this table are the defaults. The release instance is the root
 `balance.yaml`, which records the policy that produced a release.
 
-Clue reduction form is coverage-only in P0. Its P1 balance target is an equal share
-among the supported forms, and the row is in the table above. Coverage-only is a
-concession, not a good property: coverage guarantees that each supported form
-appears, not that the forms are usefully mixed, so a release can concentrate one
-form and still pass.
+Clue reduction form is coverage-only in P0. Its P1 balance target is an equal
+share among the supported forms, and the row is in the table above.
+Coverage-only is a concession, not a good property: coverage guarantees that
+each supported form appears, not that the forms are usefully mixed, so a release
+can concentrate one form and still pass.
 
 The balance check for clue reduction form is still computed in P0 and reported
 without blocking. If a supported form falls below a quarter or above four times
 its conditional release share, the imbalance is severe and balancing is promoted
-into P0 for that release: the release is rebalanced, or the miss is recorded with
-its reason. The quarter and four-times bounds are provisional and tuned with the
-first release.
+into P0 for that release: the release is rebalanced, or the miss is recorded
+with its reason. The quarter and four-times bounds are provisional and tuned
+with the first release.
 
 The **conditional release share** of a value at a task reasoning step count is
 its share among the values supported at that step count, not its share of the
@@ -488,34 +490,38 @@ A step count with zero or one supported value for a dimension is coverage-only
 for that dimension; there is no mix to balance. If half of a value's conditional
 release share is less than one task, one task satisfies the lower bound.
 
-Task target categories are not percentage-balanced at each task reasoning step count
-because their availability differs by step count. The release-level 25% cap
-prevents one task target category from dominating the whole dataset.
+Task target categories are not percentage-balanced at each task reasoning step
+count because their availability differs by step count. The release-level 25%
+cap prevents one task target category from dominating the whole dataset.
 
 Coverage and balance at each task reasoning step count can conflict, for example
-when an answer format can express only a few answer meanings. A conflict is reported with the
-affected values; it is not resolved by silently dropping coverage.
+when an answer format can express only a few answer meanings. A conflict is
+reported with the affected values; it is not resolved by silently dropping
+coverage.
 
 ## 7. What a task is not
 
 - An answer format alone, such as "coordinate task".
 - A measurement alone, such as "volume task".
 - A task target alone, such as "face task".
-- A task reasoning step count alone, such as "task with a task reasoning step count of 3".
+- A task reasoning step count alone, such as "task with a task reasoning step
+  count of 3".
 
 Those are properties of a task. A task must state the task target, task clues,
-answer format, answer meaning, and task reasoning step count that tie them together.
+answer format, answer meaning, and task reasoning step count that tie them
+together.
 
 ## 8. Open questions
 
-- **Is a count a clue?** A count removes no candidate on its own, so it may be an
-  answer meaning rather than a clue. Until the question is resolved, a count is
-  an answer step and not a task clue, and `clue-list.md` has no count row.
+- **Is a count a clue?** A count removes no candidate on its own, so it may be
+  an answer meaning rather than a clue. Until the question is resolved, a count
+  is an answer step and not a task clue, and `clue-list.md` has no count row.
 - **Which direction words may a rank clue use?** A rank needs a stated order.
   The ordering measurement and the direction words are not yet defined. Until
   they are, a P1 rank task is not generated.
 - **May a provenance clue point at a second set?** A provenance clue names one
-  operation or one CadQuery profile. Whether it may name a reference set is open.
+  operation or one CadQuery profile. Whether it may name a reference set is
+  open.
 
 ## 9. Resolved questions
 
@@ -552,27 +558,28 @@ answer format, answer meaning, and task reasoning step count that tie them toget
   target and no later clue narrows it, so the task keeps one target. `Distance`
   and `Angle` read the bound set existentially, taking the nearest member, so a
   reference with several members still yields one number. The two-set join the
-  previous generator used (`parameterized_<target>_reference_<...>_distance`
-  and `..._spatial_relation_chain_extreme` in
+  previous generator used (`parameterized_<target>_reference_<...>_distance` and
+  `..._spatial_relation_chain_extreme` in
   [`../../_archive/implementation_status.md`](../../_archive/implementation_status.md))
-  stays P1 or P2: it needs a step that narrows a set which is not the target, and
-  that step is still undecided. The question names the bound reference; it cites
-  the clue by category only when that category identifies one set, and otherwise
-  names the reference phrase
+  stays P1 or P2: it needs a step that narrows a set which is not the target,
+  and that step is still undecided. The question names the bound reference; it
+  cites the clue by category only when that category identifies one set, and
+  otherwise names the reference phrase
   ([`prompt-content.md`](prompt-content.md#3-question)).
 
 - **Q4.** *Is a CadQuery workplane a task target category in the first release?*
-  *Resolved 2026-11-28: P1.* As a target it supports an identity answer, which is
-  a multiple-choice label, or the `CadQuery workplane state` answer at P1: an
+  *Resolved 2026-11-28: P1.* As a target it supports an identity answer, which
+  is a multiple-choice label, or the `CadQuery workplane state` answer at P1: an
   origin, an x direction, and a normal that the program already states. Neither
   one reads the built shape, so the task is close to reading comprehension and
   counts against `R-4`. A frame derived from a face could carry a shape
-  condition, but no phrase names one, and a named frame is the program's frame in
-  almost every case, so naming it selects everything. The fair answers are about
-  the frame — where its origin lies, how its normal is oriented, and how far it
-  sits from another frame — and none is expressible today. `CadQuery workplane
-  state` carries the origin and the normal but has no question template.
-  `Position` has no CadQuery workplane origin parameter, and `Angle` covers two
-  faces, two edges, a path tangent, or a planar face and a program axis, with no
-  CadQuery workplane scope. The row therefore leaves P0 until an answer meaning
-  reads the frame and a question template names it (`DS-REQ-42`).
+  condition, but no phrase names one, and a named frame is the program's frame
+  in almost every case, so naming it selects everything. The fair answers are
+  about the frame — where its origin lies, how its normal is oriented, and how
+  far it sits from another frame — and none is expressible today.
+  `CadQuery workplane state` carries the origin and the normal but has no
+  question template. `Position` has no CadQuery workplane origin parameter, and
+  `Angle` covers two faces, two edges, a path tangent, or a planar face and a
+  program axis, with no CadQuery workplane scope. The row therefore leaves P0
+  until an answer meaning reads the frame and a question template names it
+  (`DS-REQ-42`).

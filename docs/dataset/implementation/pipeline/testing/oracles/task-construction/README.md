@@ -6,11 +6,11 @@
 hand-authored gold task format, the first thirteen records, and the coverage
 gaps. The gold queries pass. Every record was rebuilt against the 2026-11-24
 requirement revisions — categorical features and the measured direction,
-one-condition references, the clue reduction form rename, the provenance workplane
-removal, and the pair-angle relation — and validates against
+one-condition references, the clue reduction form rename, the provenance
+workplane removal, and the pair-angle relation — and validates against
 `schema_version` 3. The owner reviewed and accepted the set on 2026-11-25 and
-accepted the three re-verified records on 2026-11-27. The later center-naming and
-distance-copy change altered two questions, and the 2026-11-27 pair-answer
+accepted the three re-verified records on 2026-11-27. The later center-naming
+and distance-copy change altered two questions, and the 2026-11-27 pair-answer
 rebuild moved `box-top-bottom-distance` and `box-top-front-angle` onto a
 clue-bound reference (the angle record now runs on the box-with-hole program so
 both of its clues are necessary). All thirteen records are `verified`; a record
@@ -26,8 +26,8 @@ reproduces the answer with plain CadQuery. It is the independent expectation for
 It is not a pipeline artifact. The generator never reads it, and the release
 never contains it. It is test data with a reviewed diff.
 
-It is not a golden record. A [golden record](../../golden/README.md) pins what the
-constructor *did* produce, so a change is visible. An oracle pins what the
+It is not a golden record. A [golden record](../../golden/README.md) pins what
+the constructor *did* produce, so a change is visible. An oracle pins what the
 constructor *should* produce, written from the program and the task contract,
 with a second code path that proves the answer. A golden record catches
 regression; an oracle catches a shared mistake between the graph and the
@@ -181,9 +181,10 @@ A comparison check carries `measurement`, `comparator`, and `reference`; a
 provenance check carries exactly one of `operation` or `cadquery_profile`.
 
 The first clue starts at `possible_answer_count`; each clue ends where the next
-one starts; every clue strictly narrows and is necessary, so dropping it from the
-chain leaves at least two distinct answers or changes the answer (`DS-REQ-34`);
-the last `after` count equals the size of the answer-equivalent set.
+one starts; every clue strictly narrows and is necessary, so dropping it from
+the chain leaves at least two distinct answers or changes the answer
+(`DS-REQ-34`); the last `after` count equals the size of the answer-equivalent
+set.
 
 ### 3.6 `answer`
 
@@ -215,8 +216,9 @@ answer-equivalent set is non-empty, and every entry gives the answer value under
 | `expected_stdout` | The one line the query prints. |
 | `sha256` | SHA-256 over the UTF-8 bytes of `code`. |
 
-The gold-query verifier builds one script: the prelude, the program text, then the query
-fragment. The prelude imports `json`, `math`, and `cadquery as cq`, and defines:
+The gold-query verifier builds one script: the prelude, the program text, then
+the query fragment. The prelude imports `json`, `math`, and `cadquery as cq`,
+and defines:
 
 ```python
 def canon(value: float) -> str:
@@ -261,7 +263,8 @@ name the answer entity.
 ## 4. Answer parameters
 
 The oracle schema's `answer_parameter` has three variants. They are the record's
-answer to a gap in [`03b/b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver):
+answer to a gap in
+[`03b/b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver):
 `answer_parameter` carries "the point for a position or a membership, and the
 category for a topology change", and is null otherwise.
 
@@ -272,24 +275,25 @@ category for a topology change", and is null otherwise.
 | `topology_category` | `face`, `edge`, or `vertex`. | The question declares which count changes. |
 | `angle_axis` | The directed program axis (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`). | The axis is the question parameter for a face–axis angle and is not the answer. |
 
-The membership and topology-category rows are already in `03b`. The position
-row is now a typed model variant too: `AnswerParameter.kind = position_point` with a
+The membership and topology-category rows are already in `03b`. The position row
+is now a typed model variant too: `AnswerParameter.kind = position_point` with a
 `point_kind`, not coordinates, and it is part of `definition_sha256` (`MC-104`).
 
 A `Distance` or pair `Angle` answer has no parameter and no row in the table. A
 face–axis `Angle` answer carries the directed axis in `angle_axis`
 (`DS-REQ-39`). A pair answer names the clue it reads in
 `TaskDefinition.reference_clue_id`, and that clue's bound set is the reference
-set ([`task-structure.md` §2.2](../../../../../requirements/task-structure.md#22-task-clue),
+set
+([`task-structure.md` §2.2](../../../../../requirements/task-structure.md#22-task-clue),
 [`b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)).
 The question names the reference
 ([`prompt-content.md` §3](../../../../../requirements/prompt-content.md#3-question)):
 it cites the clue by category only when the clue names one set of that category,
 and otherwise names the reference phrase. The answer takes the nearest member,
-so a multi-member set still yields one value. The earlier
-`distance_reference` and `angle_reference` variants were removed on 2026-11-27 when
-`MC-67` resolved the pair endpoint this way. A record that stores the second
-entity in `answer_parameter` is now invalid, and a pair answer without a
+so a multi-member set still yields one value. The earlier `distance_reference`
+and `angle_reference` variants were removed on 2026-11-27 when `MC-67` resolved
+the pair endpoint this way. A record that stores the second entity in
+`answer_parameter` is now invalid, and a pair answer without a
 `reference_clue_id` is rejected with `answer_reference_missing` (`MC-98`).
 
 ## 5. Units and canonical text
@@ -334,9 +338,9 @@ unit = 1 mm, areas mm², volumes mm³, angles degrees. Display spellings such as
    changes the answer; a query that prints something else is a failure.
 6. Read the record as a reviewer: is the task unambiguous, is the clue chain
    true, is the answer the one a careful human would give? The
-   [dataset browser](../../../../devtools/dataset-browser.md#gold-oracles) opens every
-   record with its program render, answer, clue chain, gold query, coverage, and
-   exclusions. Accept the record when the answer is yes:
+   [dataset browser](../../../../devtools/dataset-browser.md#gold-oracles) opens
+   every record with its program render, answer, clue chain, gold query,
+   coverage, and exclusions. Accept the record when the answer is yes:
 
    ```bash
    uv run python tools/manual-verification/verify_task_oracles.py --record <slug> \
@@ -345,16 +349,17 @@ unit = 1 mm, areas mm², volumes mm³, angles degrees. Display spellings such as
 
    `--accept` writes `verified`, `verified_by`, and `verified_at` and runs no
    gold query, so acceptance costs one kernel import for the version stamp
-   rather than one per record. It refuses a record whose
-   gold-query check is not `passed`, whose recorded stdout differs from
-   `expected_stdout`, or whose recorded environment differs from the current one;
-   those need a `--write` first. It does not rewrite `rationale`: that sentence
-   is the reviewer's argument for the record, not a restatement of the audit
-   fields. Edit it in the same commit when it still says the review is pending.
+   rather than one per record. It refuses a record whose gold-query check is not
+   `passed`, whose recorded stdout differs from `expected_stdout`, or whose
+   recorded environment differs from the current one; those need a `--write`
+   first. It does not rewrite `rationale`: that sentence is the reviewer's
+   argument for the record, not a restatement of the audit fields. Edit it in
+   the same commit when it still says the review is pending.
 
 ## 7. What the test proves
 
-**Status:** `missing`. The `03b` Go test (`generator/internal/stages/03-task-generation/03b-construct-task-definitions/03b_construct_task_definitions_test.go`)
+**Status:** `missing`. The `03b` Go test
+(`generator/internal/stages/03-task-generation/03b-construct-task-definitions/03b_construct_task_definitions_test.go`)
 lands with the constructor and proves:
 
 - every record is discoverable and its slug matches the file stem;

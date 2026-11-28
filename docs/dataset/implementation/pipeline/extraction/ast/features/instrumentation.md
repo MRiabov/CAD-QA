@@ -4,7 +4,8 @@
 
 Instrumentation turns the normalized program into an equivalent program that
 records runtime values by `operation_id`. It does not change CadQuery semantics.
-The runtime side of this ABI is [`../../cadquery/algorithm/runtime.md`](../../cadquery/algorithm/runtime.md).
+The runtime side of this ABI is
+[`../../cadquery/algorithm/runtime.md`](../../cadquery/algorithm/runtime.md).
 
 ## Rewrite
 
@@ -64,12 +65,14 @@ result = __cadqa_alias(
 ## Recorder ABI
 
 `__cadqa_record` takes the operation ID, result variable, receiver variable,
-CadQuery selector category, capture class, and a zero-argument `evaluate` callable. It calls the `evaluate` callable
-exactly once, classifies the result, and returns the result unchanged.
+CadQuery selector category, capture class, and a zero-argument `evaluate`
+callable. It calls the `evaluate` callable exactly once, classifies the result,
+and returns the result unchanged.
 
 `__cadqa_alias` takes the alias ID, result variable, optional target variable,
-and an `evaluate` callable. It calls the `evaluate` callable exactly once, copies the target binding's runtime
-state, CadQuery workplane, and selected category, and returns the result unchanged.
+and an `evaluate` callable. It calls the `evaluate` callable exactly once,
+copies the target binding's runtime state, CadQuery workplane, and selected
+category, and returns the result unchanged.
 
 The rewrite does not pass receiver values or argument values to the recorder.
 The runtime uses `receiver_var` to look up the current binding and does not
@@ -93,9 +96,10 @@ evaluate the receiver or arguments a second time.
 
 ## Rules
 
-- The `evaluate` callable is called once (`EX-8`). The original expression is not
-  evaluated twice.
-- Nested constructor, filter, and `list` expressions stay inside the `evaluate` callable.
+- The `evaluate` callable is called once (`EX-8`). The original expression is
+  not evaluated twice.
+- Nested constructor, filter, and `list` expressions stay inside the `evaluate`
+  callable.
 - The recorder must preserve object identity and shape-list order.
 - A recorder failure rejects the program with the operation ID and assignment
   span.

@@ -39,8 +39,9 @@ extract CadQuery AST uses.
 - `normalization_version` carries the Python version, the Ruff version, the Ruff
   configuration hash, and the algorithm version;
 - `cadevolve_program_family_id` and the collection survive the step;
-- `messy`, `messy_reformatted`, and `canonical` share one `program_id`, all three
-  rows are written, and one of the duplicates is recorded against the other;
+- `messy`, `messy_reformatted`, and `canonical` share one `program_id`, all
+  three rows are written, and one of the duplicates is recorded against the
+  other;
 - `broken` and `binary` have no normalized row, and each has one failure record
   naming `syntax_error` with a `program_line` and `invalid_utf8` without one;
   both rows carry disposition `corpus_defect`.
@@ -64,8 +65,8 @@ variants, and the two failure reasons before `01d` exists.
 ## Failure-mode tests
 
 - `test_01d_version_pin` — a changed Ruff version changes
-  `normalization_version` and the artifact identity, and a cached result from the
-  old version is not read. A re-run at the same version is byte-identical.
+  `normalization_version` and the artifact identity, and a cached result from
+  the old version is not read. A re-run at the same version is byte-identical.
 - `test_01d_no_partial_program` — a program that fails formatting writes no
   normalized row and no half-written text; the failure record is the only record
   of the attempt.

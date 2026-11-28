@@ -50,9 +50,9 @@ pipeline/testing/oracles/extraction-graph/<slug>.json
 The top-level mapping has ten required keys, plus an optional `notes` list.
 Unknown keys are rejected at every level. The executable form of this section is
 the Pydantic schema in `tools/manual-verification/extraction_oracle_schema.py`;
-the `02c` Go test parses every record with it
-(`oracle_records_test.go`; the former Python validator
-`tests/test_extraction_oracles.py` was removed because `02c` is a Go pipeline stage).
+the `02c` Go test parses every record with it (`oracle_records_test.go`; the
+former Python validator `tests/test_extraction_oracles.py` was removed because
+`02c` is a Go pipeline stage).
 
 | Key | Value shape | Meaning |
 |---|---|---|
@@ -100,7 +100,8 @@ fails.
 
 ## 4. Expected content
 
-`expected` has four keys: `entities`, `relations`, `measurements`, `capabilities`.
+`expected` has four keys: `entities`, `relations`, `measurements`,
+`capabilities`.
 
 ### 4.1 Entities
 
@@ -166,8 +167,8 @@ partial:
 | `measurement_kinds` | Measurement kinds the record pins. |
 
 A CAD graph entity type outside the list is outside the record's scope. It is
-not an orphan. The record must name the missing capability in `excluded`, so the scope
-cannot shrink silently. `covers` lists categories, not cells, at P0; a
+not an orphan. The record must name the missing capability in `excluded`, so the
+scope cannot shrink silently. `covers` lists categories, not cells, at P0; a
 cell-level list is deferred to `P2-W4` (§10.1).
 
 ## 5. Descriptors
@@ -239,7 +240,8 @@ The checker:
 
 A descriptor that does not resolve, a missing relation, an orphan relation, or a
 value outside tolerance is a pipeline stage defect. The report carries the
-disposition from [`graph-completeness.md`](../../../extraction/graph-completeness.md).
+disposition from
+[`graph-completeness.md`](../../../extraction/graph-completeness.md).
 
 ## 8. How to build a record
 
@@ -252,10 +254,10 @@ uv run python tools/manual-verification/build_extraction_oracle.py \
   --out docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/rotated-box.json
 ```
 
-The tool executes the program with plain CadQuery, derives the final-state entities,
-incidence relations, and measurements, and writes a `proposed` record. A human
-reviews it against the program text and a render, then sets `verified` and names
-the reviewer.
+The tool executes the program with plain CadQuery, derives the final-state
+entities, incidence relations, and measurements, and writes a `proposed` record.
+A human reviews it against the program text and a render, then sets `verified`
+and names the reviewer.
 
 The tool is a different code path from the Go graph builder on purpose. A shared
 helper would inherit the builder's blind spots.
@@ -284,8 +286,8 @@ not pin the rest of the P0 vocabulary:
 | membership (point probes) | no | builder support for runtime point probes |
 
 Each record's `covers` list is the machine-readable form of this table. A record
-that adds a capability adds the entity kinds to `covers` and removes the matching
-`excluded` entry.
+that adds a capability adds the entity kinds to `covers` and removes the
+matching `excluded` entry.
 
 ### 10.1 Per-cell verification is P2
 
@@ -296,8 +298,8 @@ realized cells is `extraction_capability_coverage` in
 
 Per-cell coverage is `P2-W4` in the
 [implementation plan](../../../../../../../plans/nov-21/dataset-implementation-plan.md#p2-work-list).
-When it is promoted, a record gains a `cells` list carrying the must-extract cell
-identity from
+When it is promoted, a record gains a `cells` list carrying the must-extract
+cell identity from
 [`validation.md`](../../../extraction/validation.md#the-must-extract-capability-set),
 and `verified` means the emission rule, the count identities, and the named
 witnesses were checked — not that every row of a graph with tens of thousands of

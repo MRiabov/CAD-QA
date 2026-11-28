@@ -75,8 +75,8 @@ writes the report.
 - `generator/config/scope-constants.yaml` for the five runtime constants and the
   version in the manifest.
 
-The tool does not read the `02b` parts: it compares the re-projection against the
-execution it performs in the same process, so a stale or mixed-vintage part
+The tool does not read the `02b` parts: it compares the re-projection against
+the execution it performs in the same process, so a stale or mixed-vintage part
 cannot make the check pass or fail.
 
 ## 4. What is re-projected
@@ -97,8 +97,8 @@ re-derives, in the same order `02b` emits them:
 the sketch, not on the solid shape. The report lists them as `execution_bound`
 and does not compare them.
 
-The report recomputes the `02b` `runtime_hash` over the re-projected material and
-compares it with the executed row's hash. That is the same hash the release
+The report recomputes the `02b` `runtime_hash` over the re-projected material
+and compares it with the executed row's hash. That is the same hash the release
 identity uses, so a matching hash plus per-table equality is the determinism
 claim; a matching hash alone is not, because it would hide two compensating
 differences.
@@ -108,7 +108,8 @@ differences.
 The tool writes `report.json` at the output path, atomically:
 
 - `run_id`, `run_number`, `implementation_scope`, `generator_versions`;
-- `programs_attempted`, `programs_compared`, `programs_failed`, `programs_skipped`;
+- `programs_attempted`, `programs_compared`, `programs_failed`,
+  `programs_skipped`;
 - `tables`: one entry per runtime table with `status` (`identical`, `differs`,
   or `execution_bound`) and `rows`;
 - `brep`: total raw bytes, total zstd-19 bytes when `zstandard` is importable,
@@ -129,8 +130,8 @@ The tool's tests live in `tests/manual_verification/`:
 - `test_brep_projection_reports_a_difference` — a deliberately perturbed BREP
   (or a stubbed read-back shape) produces `status: differs` with the first
   differing row and field, and the tool still exits zero;
-- `test_brep_projection_skips_rejections` — an AST-rejected or execution-rejected
-  program is counted in `programs_skipped`, not compared;
+- `test_brep_projection_skips_rejections` — an AST-rejected or
+  execution-rejected program is counted in `programs_skipped`, not compared;
 - `test_brep_projection_output_schema` — the report has every field in §5 and
   writes atomically.
 

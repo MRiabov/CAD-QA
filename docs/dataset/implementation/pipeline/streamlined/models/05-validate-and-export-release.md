@@ -1,9 +1,11 @@
 # 05 validate and export release — typed models
 
-> Owning pipeline stage: `05` (Go).
-> Contract: [`../../../05-validate-and-export-release.md`](../../05-validate-and-export-release.md).
-> Checks: [`../../../05-validate-and-export-release/release-checks.md`](../../05-validate-and-export-release/release-checks.md).
-> Manifest: [`../../../../requirements/release-dataset-contract.md`](../../../../requirements/release-dataset-contract.md).
+> Owning pipeline stage: `05` (Go). Contract:
+> [`../../../05-validate-and-export-release.md`](../../05-validate-and-export-release.md).
+> Checks:
+> [`../../../05-validate-and-export-release/release-checks.md`](../../05-validate-and-export-release/release-checks.md).
+> Manifest:
+> [`../../../../requirements/release-dataset-contract.md`](../../../../requirements/release-dataset-contract.md).
 
 ## ReleaseArtifacts
 
@@ -64,13 +66,13 @@ type ReleaseManifest struct { // JSON: manifest.json
 ```
 
 `release_id` is `cadqarel:<sha256>` over the canonical JSON of
-`generator_version`, `implementation_scope`,
-`external_dataset_manifest_sha256`, `balance_policy_sha256`,
-`prompt_template_version`, `prompts_yaml_sha256`, and `release_seed`.
-`created_at` is not an input. The review gate records the hashes of the
-`dataset release task review ledger`, the `dataset release absence ledger`, and
-the `dataset release geometry residual ledger`, and excludes them from the identity. The
-external benchmark fields are validation provenance and are excluded for the
+`generator_version`, `implementation_scope`, `external_dataset_manifest_sha256`,
+`balance_policy_sha256`, `prompt_template_version`, `prompts_yaml_sha256`, and
+`release_seed`. `created_at` is not an input. The review gate records the hashes
+of the `dataset release task review ledger`, the
+`dataset release absence ledger`, and the
+`dataset release geometry residual ledger`, and excludes them from the identity.
+The external benchmark fields are validation provenance and are excluded for the
 same reason. `support_schema_version` and `support_table_sha256` are also
 validation provenance: the table is a run input that `05` verifies, not a
 release artifact, so it is excluded from `release_id`.
@@ -272,8 +274,8 @@ type KnownMiss struct {
 }
 ```
 
-A report row whose check is not listed in `release-checks.yaml` is a defect. The rows
-are sorted by check name, scope, and value before the manifest is written.
+A report row whose check is not listed in `release-checks.yaml` is a defect. The
+rows are sorted by check name, scope, and value before the manifest is written.
 
 ## TaskReasoningStepSupportRow (Parquet)
 

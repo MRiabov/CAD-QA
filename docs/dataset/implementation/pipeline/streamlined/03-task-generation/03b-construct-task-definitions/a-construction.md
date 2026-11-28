@@ -1,6 +1,7 @@
 # 03b/a construction — binding, clues, validity, sampling
 
-> Authoritative: `../../../03-task-generation/03b-construct-task-definitions/a-construction.md`
+> Authoritative:
+> `../../../03-task-generation/03b-construct-task-definitions/a-construction.md`
 > Models: `../../models/03-task-generation.md`
 
 ## 1 — Possible answers, facts, and the cover
@@ -8,22 +9,53 @@
 READ:
 
 - `CadGraph` from `02c` → nodes, relations, measurements, point probes
-- one `QuotaTarget` from `TaskQuotaPlan` → `task_reasoning_step_count`, `quota_dimension`, `dimension_value`, `minimum`, `quota_target_count`, `maximum`, `priority`
+- one `QuotaTarget` from `TaskQuotaPlan` → `task_reasoning_step_count`,
+  `quota_dimension`, `dimension_value`, `minimum`, `quota_target_count`,
+  `maximum`, `priority`
 - `ProgramCapabilityCensus` from `TaskQuotaPlan.program_census` for the program
 
 TRANSFORM:
 
-- for one quota target, `possible_answers` = all entities of the target category in `state_scope`; `state_scope = final` in P0; a scalar target is deferred and no P0 task uses one
-- project candidate rows once per pass: stable row order, fact bitsets, and the canonical answer plus its `same_answer` group for each answer meaning in the plan; never recompute `answer(candidate)` inside the witness or cover loop (`TG-11`)
-- `facts(candidate)` = the true facts of the graph, each with the candidate set it selects; a fact exists only when the graph asserts it and its measurement is present, so an unsupported predicate is never attempted
-- the fact vocabulary is closed (`TG-13`): a categorical feature equality (face surface kind, face position, edge curve kind), a measurement threshold or range, or a named relation to a filtered reference set; a reference set is one category plus at most one condition, enumerated in both directions and only when non-empty
-- a measurement threshold is the canonical midpoint between two adjacent distinct candidate values and is emitted only when it is at least the clear-case margin from both; a fact is kept only when it is true of the witness and its extension is a proper, non-empty subset of the possible set; facts are ordered by extension size ascending, then stable hash, so `max_construction_facts` drops the least discriminating first (`TG-13`)
-- for each candidate as witness, `wrong` = the rows outside the witness's answer group; `chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step)`; the search returns a chain of exactly the requested length, because every clue narrows and is necessary, and a bounded search never enumerates the space
-- order the chain by dependency first, then narrowed-set size descending, tie-break by stable hash; this canonical order is identity-bearing and validity is checked against it
-- no cover at the target step count writes one `no_cover` failure row and leaves the target as a deficit for `03a`/`03c`; never accept a longer or shorter task
-- construction is deterministic for the graph, plan version, definition-schema version, and seed; candidate order, fact order, tie-breaks, and the cover search are fixed by `constructor_version`
-- skip a clue reduction form the census does not support before any construction attempt
-- the search is bounded by `max_construction_candidates`, `max_construction_facts`, `max_cover_expansions`, and `max_validity_rechecks`; exhausting a budget records `construction_deficit` with detail `construction_budget`, not a failure row
+- for one quota target, `possible_answers` = all entities of the target category
+  in `state_scope`; `state_scope = final` in P0; a scalar target is deferred and
+  no P0 task uses one
+- project candidate rows once per pass: stable row order, fact bitsets, and the
+  canonical answer plus its `same_answer` group for each answer meaning in the
+  plan; never recompute `answer(candidate)` inside the witness or cover loop
+  (`TG-11`)
+- `facts(candidate)` = the true facts of the graph, each with the candidate set
+  it selects; a fact exists only when the graph asserts it and its measurement
+  is present, so an unsupported predicate is never attempted
+- the fact vocabulary is closed (`TG-13`): a categorical feature equality (face
+  surface kind, face position, edge curve kind), a measurement threshold or
+  range, or a named relation to a filtered reference set; a reference set is one
+  category plus at most one condition, enumerated in both directions and only
+  when non-empty
+- a measurement threshold is the canonical midpoint between two adjacent
+  distinct candidate values and is emitted only when it is at least the
+  clear-case margin from both; a fact is kept only when it is true of the
+  witness and its extension is a proper, non-empty subset of the possible set;
+  facts are ordered by extension size ascending, then stable hash, so
+  `max_construction_facts` drops the least discriminating first (`TG-13`)
+- for each candidate as witness, `wrong` = the rows outside the witness's answer
+  group;
+  `chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step)`;
+  the search returns a chain of exactly the requested length, because every clue
+  narrows and is necessary, and a bounded search never enumerates the space
+- order the chain by dependency first, then narrowed-set size descending,
+  tie-break by stable hash; this canonical order is identity-bearing and
+  validity is checked against it
+- no cover at the target step count writes one `no_cover` failure row and leaves
+  the target as a deficit for `03a`/`03c`; never accept a longer or shorter task
+- construction is deterministic for the graph, plan version, definition-schema
+  version, and seed; candidate order, fact order, tie-breaks, and the cover
+  search are fixed by `constructor_version`
+- skip a clue reduction form the census does not support before any construction
+  attempt
+- the search is bounded by `max_construction_candidates`,
+  `max_construction_facts`, `max_cover_expansions`, and `max_validity_rechecks`;
+  exhausting a budget records `construction_deficit` with detail
+  `construction_budget`, not a failure row
 - every limit is a count; no wall-clock deadline
 
 WRITE:
@@ -34,21 +66,54 @@ WRITE:
 
 TRANSFORM:
 
-- bind the target directly when the category has exactly one instance, otherwise by the ordered clues; the binding resolves to exactly one entity
-- a value answer binds the entity the clues end on; the answer-equivalent set may hold several equal-answer entities, and the kept definition binds the first witness in stable candidate order (`DS-REQ-15`, `DS-REQ-35`); a scalar target is deferred
-- build each clue as one typed predicate: `clue_id, order, clue_type, subject, check, result`; clue types are `property, relation, comparison, aggregation, provenance`
-- check fields by clue type: property is either a measurement (`measurement, comparator, threshold | range`) or a categorical feature (`feature, value` from face surface kind or position); a direction is the derived `angle` predicate against a program axis; relation `relation_type, direction, object` or `angle, comparator, threshold, object` (derived predicate); comparison `measurement, comparator, reference`; aggregation `scope, aggregation_kind, measurement, rank | extreme`; provenance `operation_id | profile_id`
-- position is set-valued: every face touching a bounding-box extreme, and several faces may share one
-- a clue kind needs a capability witness: set-narrowing (a case leaving at least two), computed selection (input at least two, selection one), or it is a global identity name and inadmissible; a pre-registered unique name is not a clue
-- a clue with a reference binding other than the task target carries `clue_reduction_form`: `filtered, selected_in_earlier_clue, aggregated, or cross_state`; a clue with no reference has no form
-- no task uses these combinations: property with any reduction form; aggregation with `aggregated`; `selected_in_earlier_clue` at step count 1; `cross_state` in P0 and P1
-- a list item that states two conditions is two clues; a property clue that refers to another entity is two clues
-- every clue narrows the possible answers: `after < before`; a clue that does not narrow rejects the definition
-- derive `clue_reduction_form_profile` as the ordered `(clue_type, clue_reduction_form)` pair for every clue; never author it separately
-- every target, clue reference, answer value, and answer evidence resolves to a graph entity, relation, or measurement; a missing element rejects the definition
-- `possible_answer_count` = the size of `possible_answers` for the target category and `state_scope`, before any clue narrows it
-- `task_clue_step_count` = number of clues; `task_reasoning_step_count = task_clue_step_count + 1` when an answer step exists, otherwise `task_clue_step_count`; the minimum is 1 and the maximum is 10 (value answer: at most 9 clues; identity answer: at most 10)
-- `subset = warmup` when `task_reasoning_step_count = 1`, else `main`; `subset_matches_step_count` rechecks it
+- bind the target directly when the category has exactly one instance, otherwise
+  by the ordered clues; the binding resolves to exactly one entity
+- a value answer binds the entity the clues end on; the answer-equivalent set
+  may hold several equal-answer entities, and the kept definition binds the
+  first witness in stable candidate order (`DS-REQ-15`, `DS-REQ-35`); a scalar
+  target is deferred
+- build each clue as one typed predicate:
+  `clue_id, order, clue_type, subject, check, result`; clue types are
+  `property, relation, comparison, aggregation, provenance`
+- check fields by clue type: property is either a measurement
+  (`measurement, comparator, threshold | range`) or a categorical feature
+  (`feature, value` from face surface kind or position); a direction is the
+  derived `angle` predicate against a program axis; relation
+  `relation_type, direction, object` or `angle, comparator, threshold, object`
+  (derived predicate); comparison `measurement, comparator, reference`;
+  aggregation `scope, aggregation_kind, measurement, rank | extreme`; provenance
+  `operation_id | profile_id`
+- position is set-valued: every face touching a bounding-box extreme, and
+  several faces may share one
+- a clue kind needs a capability witness: set-narrowing (a case leaving at least
+  two), computed selection (input at least two, selection one), or it is a
+  global identity name and inadmissible; a pre-registered unique name is not a
+  clue
+- a clue with a reference binding other than the task target carries
+  `clue_reduction_form`:
+  `filtered, selected_in_earlier_clue, aggregated, or cross_state`; a clue with
+  no reference has no form
+- no task uses these combinations: property with any reduction form; aggregation
+  with `aggregated`; `selected_in_earlier_clue` at step count 1; `cross_state`
+  in P0 and P1
+- a list item that states two conditions is two clues; a property clue that
+  refers to another entity is two clues
+- every clue narrows the possible answers: `after < before`; a clue that does
+  not narrow rejects the definition
+- derive `clue_reduction_form_profile` as the ordered
+  `(clue_type, clue_reduction_form)` pair for every clue; never author it
+  separately
+- every target, clue reference, answer value, and answer evidence resolves to a
+  graph entity, relation, or measurement; a missing element rejects the
+  definition
+- `possible_answer_count` = the size of `possible_answers` for the target
+  category and `state_scope`, before any clue narrows it
+- `task_clue_step_count` = number of clues;
+  `task_reasoning_step_count = task_clue_step_count + 1` when an answer step
+  exists, otherwise `task_clue_step_count`; the minimum is 1 and the maximum is
+  10 (value answer: at most 9 clues; identity answer: at most 10)
+- `subset = warmup` when `task_reasoning_step_count = 1`, else `main`;
+  `subset_matches_step_count` rechecks it
 
 WRITE:
 
@@ -58,16 +123,49 @@ WRITE:
 
 TRANSFORM:
 
-- valid only when these named checks pass: `clue_satisfied, clue_narrows, clue_necessary` (removing any clue leaves at least two distinct answers or changes the answer; `DS-REQ-34`, `TG-1`), `predicate_margin, answer_equivalence` (every candidate agrees under `same_answer`; identity is a singleton), `scalar_target_agrees` (every remaining instance has the same value), `single_gold_answer, target_binding_unambiguous, family_and_split_present, split_matches_assignment, subset_matches_step_count, answer_evidence_present, choice_pool_valid, geometry_required_recorded, definition_unique`; P1 adds `shortcut_resistance`; P2 adds `near_miss_valid`
-- `geometry_required` is computed from the solution sequence and stored as its own field, not a checks entry: true when at least one clue step or the answer step reads the built shape; an answer step reads it for every meaning except `Identity` and `CadQuery workplane state`, and a clue step reads it for every clue type except `provenance`
-- P1: `shortcut_resistance` calls `evaluate_shortcut_resistance(definition, graph, policy)` in `shortcut_resistance.go`; it resolves the answer dependency chain from the graph's operation provenance, records the operation count and topology flag, and rejects a shape-required definition whose verdict is `fail` or `unknown`; it stores no chain and does not execute CadQuery (`TG-12`). The rule, the verdicts, and the threshold are in [`../../../../../requirements/shortcut-resistance.md`](../../../../../requirements/shortcut-resistance.md).
-- a P0 run does not evaluate `shortcut_resistance` and records no entry; a P1 run carries it as a normal check with the count, topology flag, and reason in its detail
-- `validity_record` = `checks` (one entry per named check: name, outcome, detail), `answer_equivalent_size` (entries in `answer_equivalent_set`), and `same_answer_holds` (whether every entry's answer equals the answer value)
-- an accepted definition's `validity_record.checks` carries every named check except `geometry_required_recorded`, each with outcome `pass`; a missing check is a defect; a P0 run has no `shortcut_resistance` entry
-- an invalid definition writes a failure row naming the failed check, or `no_cover` when the cover search found no chain; the definition does not consume quota and does not reach `04`
-- a definition whose prompt identity (program, target category, canonical clue sequence, answer meaning, answer format, choice pool) is already accepted is a `prompt_unique` duplicate and is not accepted; a prompt identity whose gold answers disagree is `prompt_ambiguous` and none of its definitions is accepted (`DS-REQ-35`)
-- a state without a surviving probe is a `probe_deficit` in the deficit ledger, not a failure row
-- the failure reason set is closed: a check name from this section, `no_cover`, `prompt_ambiguous`, or `internal`; a check name, `no_cover`, or `prompt_ambiguous` is `by_design`, and `internal` is `extractor_gap`
+- valid only when these named checks pass:
+  `clue_satisfied, clue_narrows, clue_necessary` (removing any clue leaves at
+  least two distinct answers or changes the answer; `DS-REQ-34`, `TG-1`),
+  `predicate_margin, answer_equivalence` (every candidate agrees under
+  `same_answer`; identity is a singleton), `scalar_target_agrees` (every
+  remaining instance has the same value),
+  `single_gold_answer, target_binding_unambiguous, family_and_split_present, split_matches_assignment, subset_matches_step_count, answer_evidence_present, choice_pool_valid, geometry_required_recorded, definition_unique`;
+  P1 adds `shortcut_resistance`; P2 adds `near_miss_valid`
+- `geometry_required` is computed from the solution sequence and stored as its
+  own field, not a checks entry: true when at least one clue step or the answer
+  step reads the built shape; an answer step reads it for every meaning except
+  `Identity` and `CadQuery workplane state`, and a clue step reads it for every
+  clue type except `provenance`
+- P1: `shortcut_resistance` calls
+  `evaluate_shortcut_resistance(definition, graph, policy)` in
+  `shortcut_resistance.go`; it resolves the answer dependency chain from the
+  graph's operation provenance, records the operation count and topology flag,
+  and rejects a shape-required definition whose verdict is `fail` or `unknown`;
+  it stores no chain and does not execute CadQuery (`TG-12`). The rule, the
+  verdicts, and the threshold are in
+  [`../../../../../requirements/shortcut-resistance.md`](../../../../../requirements/shortcut-resistance.md).
+- a P0 run does not evaluate `shortcut_resistance` and records no entry; a P1
+  run carries it as a normal check with the count, topology flag, and reason in
+  its detail
+- `validity_record` = `checks` (one entry per named check: name, outcome,
+  detail), `answer_equivalent_size` (entries in `answer_equivalent_set`), and
+  `same_answer_holds` (whether every entry's answer equals the answer value)
+- an accepted definition's `validity_record.checks` carries every named check
+  except `geometry_required_recorded`, each with outcome `pass`; a missing check
+  is a defect; a P0 run has no `shortcut_resistance` entry
+- an invalid definition writes a failure row naming the failed check, or
+  `no_cover` when the cover search found no chain; the definition does not
+  consume quota and does not reach `04`
+- a definition whose prompt identity (program, target category, canonical clue
+  sequence, answer meaning, answer format, choice pool) is already accepted is a
+  `prompt_unique` duplicate and is not accepted; a prompt identity whose gold
+  answers disagree is `prompt_ambiguous` and none of its definitions is accepted
+  (`DS-REQ-35`)
+- a state without a surviving probe is a `probe_deficit` in the deficit ledger,
+  not a failure row
+- the failure reason set is closed: a check name from this section, `no_cover`,
+  `prompt_ambiguous`, or `internal`; a check name, `no_cover`, or
+  `prompt_ambiguous` is `by_design`, and `internal` is `extractor_gap`
 
 WRITE:
 
@@ -77,12 +175,25 @@ WRITE:
 
 TRANSFORM:
 
-- fill targets in the plan's priority order (coverage, then balance, then volume); within a tier, scarcest first, where scarcity is the number of active programs whose graph supports the target
-- accept a definition only when it fills an unfilled target and pushes no cell past its maximum; record an acceptance that would overfill
-- construct one batch per plan revision from `construction_attempt_budgets` (`TG-10`); accepted definitions are capped at the target; do not top up a target inside the revision
-- a batch is one program pass at one task reasoning step count: the graph and census are loaded once and every target assigned to the program at that step count is filled from the same pass
-- on resume, reconcile accepted counts from the committed `TaskDefinition` parts, then construct only the remaining target count
-- a `task_id` already present in the parts or the failure partition is skipped when its `definition_sha256` agrees; a later revision supersedes a row whose content hash changed; a later revision appends a part instead of rewriting an accepted one, and the plan version is not part of the row identity (`DS-ADR-07`, `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
+- fill targets in the plan's priority order (coverage, then balance, then
+  volume); within a tier, scarcest first, where scarcity is the number of active
+  programs whose graph supports the target
+- accept a definition only when it fills an unfilled target and pushes no cell
+  past its maximum; record an acceptance that would overfill
+- construct one batch per plan revision from `construction_attempt_budgets`
+  (`TG-10`); accepted definitions are capped at the target; do not top up a
+  target inside the revision
+- a batch is one program pass at one task reasoning step count: the graph and
+  census are loaded once and every target assigned to the program at that step
+  count is filled from the same pass
+- on resume, reconcile accepted counts from the committed `TaskDefinition`
+  parts, then construct only the remaining target count
+- a `task_id` already present in the parts or the failure partition is skipped
+  when its `definition_sha256` agrees; a later revision supersedes a row whose
+  content hash changed; a later revision appends a part instead of rewriting an
+  accepted one, and the plan version is not part of the row identity
+  (`DS-ADR-07`,
+  `../../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - extra accepted definitions become reserve; they are not release rows
 - an underfilled target is a deficit for `03c`; do not loop inside `03b`
 

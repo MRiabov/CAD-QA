@@ -40,23 +40,27 @@ rules in [`graph-persistence.md`](graph-persistence.md).
 | `cadquery_selector_result` (P1) | `selector_result_id` | CadQuery selector result from the runtime extraction result. |
 | `point_probe` | `probe_id` | Runtime point probe. |
 
-An alias has no CAD graph entity. It is consumed when resolving the target binding.
+An alias has no CAD graph entity. It is consumed when resolving the target
+binding.
 
 ## CAD graph entity construction
 
-1. Create one `cadquery_program` CAD graph entity with the program hashes, normalization
-   version, extractor version, and CadQuery program runtime extraction result hash.
-2. Create one `operation` CAD graph entity for every AST call operation. Use the AST extraction result's
-   `operation_kind`, `method`, `order`, `source_line`, and `result_var`.
-3. Create one `feature` CAD graph entity for every solid state producing operation. Use the
-   `feature_kind` from the AST extraction result.
-4. Create one `solid_state` CAD graph entity for every Shape snapshot. Set `is_final` on
-   the last Shape snapshot in operation order.
-5. Create face, edge, vertex, and edge-endpoint CAD graph entities from every state entity
-   table.
-6. Create CadQuery profile, CadQuery workplane, path, path-point, and path-segment
-   CAD graph entities from the AST and runtime records. In P1, also create a
-   CadQuery selector-result CAD graph entity for each runtime selector result.
+1. Create one `cadquery_program` CAD graph entity with the program hashes,
+   normalization version, extractor version, and CadQuery program runtime
+   extraction result hash.
+2. Create one `operation` CAD graph entity for every AST call operation. Use the
+   AST extraction result's `operation_kind`, `method`, `order`, `source_line`,
+   and `result_var`.
+3. Create one `feature` CAD graph entity for every solid state producing
+   operation. Use the `feature_kind` from the AST extraction result.
+4. Create one `solid_state` CAD graph entity for every Shape snapshot. Set
+   `is_final` on the last Shape snapshot in operation order.
+5. Create face, edge, vertex, and edge-endpoint CAD graph entities from every
+   state entity table.
+6. Create CadQuery profile, CadQuery workplane, path, path-point, and
+   path-segment CAD graph entities from the AST and runtime records. In P1, also
+   create a CadQuery selector-result CAD graph entity for each runtime selector
+   result.
 7. Create `region` CAD graph entities for solid state producing operations that
    have a state:
    - `added` for an operation whose `feature_kind` is `add_material` or
@@ -127,9 +131,10 @@ Per-entity measurements are emitted for every entity in their scope. A missing
 row rejects the graph.
 
 Pair relations and pair measurements are emitted only when the pair matches the
-pair emission rule in [`graph-content.md` §4.1](../../../requirements/graph-content.md#41-emission-rules).
-A pair that is not emitted produces no row. It is not recorded as missing, and it
-must not be guessed.
+pair emission rule in
+[`graph-content.md` §4.1](../../../requirements/graph-content.md#41-emission-rules).
+A pair that is not emitted produces no row. It is not recorded as missing, and
+it must not be guessed.
 
 ### Reference classes
 
@@ -157,10 +162,10 @@ names. It is a clue condition, not a pair endpoint. A pair angle between two
 faces or two straight edges is a derived predicate (`DS-REQ-39`), not a relation
 and not a pair row.
 
-A face can carry several labels, and a label may select no face or several faces.
-A label is not a relation and creates no row. Pair emission emits a reference
-class whole when its member count is within `max_anchor_class_size`; clue
-evaluation reads the set in every case.
+A face can carry several labels, and a label may select no face or several
+faces. A label is not a relation and creates no row. Pair emission emits a
+reference class whole when its member count is within `max_anchor_class_size`;
+clue evaluation reads the set in every case.
 
 ### Pair rows
 
@@ -175,20 +180,20 @@ pair kind is not emitted.
 
 A sparse pair kind is emitted for every true pair of the declared endpoint
 entity kinds in a bindable state, with the endpoints in canonical id order. A
-dense pair kind is emitted for each reference class in a bindable state whose member count is at
-most `max_anchor_class_size`, times the candidate endpoints of the declared
-endpoint entity kind in the same state; then:
+dense pair kind is emitted for each reference class in a bindable state whose
+member count is at most `max_anchor_class_size`, times the candidate endpoints
+of the declared endpoint entity kind in the same state; then:
 
 1. drop a pair whose two endpoints are the same entity;
 2. reduce to unordered pairs, so a pair of two class members appears once;
 3. emit one row per remaining pair, with the endpoints in canonical id order.
 
-A reference class over `max_anchor_class_size` emits no rows of a dense kind. The
-class is not reduced: a partial class would make a clue's truth depend on which
-members were dropped, because an absent pair row is indistinguishable from a pair
-that does not hold. The omission is not written as a row, because the member
-count and the constant reproduce it; a task clue that needs the class is rejected
-at `03b` with that reason.
+A reference class over `max_anchor_class_size` emits no rows of a dense kind.
+The class is not reduced: a partial class would make a clue's truth depend on
+which members were dropped, because an absent pair row is indistinguishable from
+a pair that does not hold. The omission is not written as a row, because the
+member count and the constant reproduce it; a task clue that needs the class is
+rejected at `03b` with that reason.
 
 The row uses the relation or measurement id from
 [`graph-persistence.md`](graph-persistence.md), which already includes the
@@ -199,16 +204,15 @@ evidence.
 `distance` is measured by the kernel for the residue: `02c` copies each
 `PairDistance` from the runtime extraction result to one `measurements.parquet`
 row with `evidence_kind = measured` and `evidence_rule` equal to the row's
-`kernel_call`
-([`runtime-schema.md`](runtime-schema.md#runtime_pair_distances)). `angle` and
-the vertex/straight-edge `distance` are not pair rows; `03b` evaluates their
-exact rules from the stored primitives (`DS-REQ-39`, `DS-REQ-41`). A runtime pair
-the emission rule does not draw is an orphan; a pair the rule draws that the
-runtime result lacks is a missing row, because `02b` captures the same rule over
-the same state. `02c` orders the two endpoints by `node_id` before it forms the
-measurement identity, so a pair two classes both draw, or a pair copied from a
-class whose member was the second side, still gets one id. The relation
-`tolerance` is null unless the relation is
+`kernel_call` ([`runtime-schema.md`](runtime-schema.md#runtime_pair_distances)).
+`angle` and the vertex/straight-edge `distance` are not pair rows; `03b`
+evaluates their exact rules from the stored primitives (`DS-REQ-39`,
+`DS-REQ-41`). A runtime pair the emission rule does not draw is an orphan; a
+pair the rule draws that the runtime result lacks is a missing row, because
+`02b` captures the same rule over the same state. `02c` orders the two endpoints
+by `node_id` before it forms the measurement identity, so a pair two classes
+both draw, or a pair copied from a class whose member was the second side, still
+gets one id. The relation `tolerance` is null unless the relation is
 `coplanar_with` or `coaxial_with`, as
 [`graph-persistence.md`](graph-persistence.md) defines.
 
@@ -245,9 +249,9 @@ From the CadQuery program runtime extraction result:
 - face: `area`, `centroid`;
 - edge: `length`, `centroid`; an edge has no `bounding_box` (`DS-ADR-24`);
 - vertex: `centroid`;
-- face `edge_count` and `vertex_count`: derived from the topology records, as the
-  number of distinct `face_has_edge` edges and the number of distinct vertices
-  reached by those edges;
+- face `edge_count` and `vertex_count`: derived from the topology records, as
+  the number of distinct `face_has_edge` edges and the number of distinct
+  vertices reached by those edges;
 - region: `volume`, `area`, `centroid`, copied from the
   `runtime_regions` row for the same producing operation and sign. The region
   value is measured by `02b`'s boolean difference; `02c` does not derive it from
@@ -257,13 +261,14 @@ From the CadQuery program runtime extraction result:
 - CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
-- CAD feature solid state effect delta: `volume_change`, `bounding_box_change`, `topology_change`.
+- CAD feature solid state effect delta: `volume_change`, `bounding_box_change`,
+  `topology_change`.
 
-From the CadQuery program AST extraction result, create only exact derived measurements for operation
-counts or literal facts that the catalog allows. Do not derive geometry from
-method names. A region, or a closed CadQuery profile, with no matching runtime
-row is a missing required measurement and rejects the graph; it is not filled
-from an AST formula.
+From the CadQuery program AST extraction result, create only exact derived
+measurements for operation counts or literal facts that the catalog allows. Do
+not derive geometry from method names. A region, or a closed CadQuery profile,
+with no matching runtime row is a missing required measurement and rejects the
+graph; it is not filled from an AST formula.
 
 A measurement `tolerance` is null unless the run policy or the record supplies
 an override. Do not write a per-program tolerance policy.
@@ -282,15 +287,17 @@ consumes no runtime CadQuery selector result (`DS-REQ-40`).
 
 ## CadQuery workplane mapping
 
-- Create one `cadquery_workplane` CAD graph entity for every CadQuery workplane in the AST extraction result.
+- Create one `cadquery_workplane` CAD graph entity for every CadQuery workplane
+  in the AST extraction result.
 - Attach the measured `workplane_frame` when the runtime result provides it.
 - An AST frame that is `unknown` is not a measurement; do not invent one.
-- A runtime frame without a CadQuery workplane in the AST extraction result rejects the graph.
+- A runtime frame without a CadQuery workplane in the AST extraction result
+  rejects the graph.
 
 ## CAD feature solid state effect deltas
 
-- Create one effect measurement set for every solid state producing operation with a
-  captured effect.
+- Create one effect measurement set for every solid state producing operation
+  with a captured effect.
 - A solid state producing operation without an effect rejects the graph.
 - A non-solid state producing operation has no effect measurements.
 
@@ -308,7 +315,8 @@ Reject before writing when:
 
 - an AST operation has no runtime recording;
 - a solid state producing operation has no state or effect;
-- a CadQuery selector result has no state or a selected ID outside that state (P1);
+- a CadQuery selector result has no state or a selected ID outside that state
+  (P1);
 - a point probe has no state, its probe index is not 0 or 1, or the state's two
   probes carry the same label;
 - a CadQuery workplane frame has no AST record;

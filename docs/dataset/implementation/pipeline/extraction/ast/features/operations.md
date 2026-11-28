@@ -24,9 +24,9 @@ in [`pipeline.md`](../algorithm/pipeline.md).
 | `feature_kind` | FeatureKind or null | AST | no | Present exactly when `is_state_producing` is true; null otherwise. | 02c |
 | `solid_kind` | SolidKind or null | AST | no | Present exactly when `is_state_producing` is true; null otherwise. | 02c |
 
-`operation_id` is derived only from `order`; it does not encode method or result.
-`cadevolve_program_family_id` and `split` are not AST operation fields; they
-belong to the program record.
+`operation_id` is derived only from `order`; it does not encode method or
+result. `cadevolve_program_family_id` and `split` are not AST operation fields;
+they belong to the program record.
 
 ## Aliases
 
@@ -43,9 +43,10 @@ A top-level assignment without a CadQuery call records a `AstAlias`:
 | `target_expression` | AstExpression or null | AST | no | Target expression for `alias_kind = subscript`. |
 | `source_span` | SourceSpan | AST | yes | Assignment span; end exclusive. |
 
-An alias copies the target binding's kind, CadQuery workplane ID, selected category, and
-frame status. It creates no state, CadQuery selector result, effect, or graph operation.
-The last assignment must be `result`; it may be a call or an alias.
+An alias copies the target binding's kind, CadQuery workplane ID, selected
+category, and frame status. It creates no state, CadQuery selector result,
+effect, or graph operation. The last assignment must be `result`; it may be a
+call or an alias.
 
 ## Rules
 

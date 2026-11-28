@@ -27,8 +27,9 @@ These fields specialize a `AstOperation` for solid-producing calls.
 - Transforms: `translate`, `rotate`, `mirror`.
 
 `feature_kind` and `solid_kind` are AST classifications. The complete method
-table is in [`pipeline.md`](../algorithm/pipeline.md). Runtime material change and topology
-change are measured in [`cadquery/features/effects.md`](../../cadquery/features/effects.md).
+table is in [`pipeline.md`](../algorithm/pipeline.md). Runtime material change
+and topology change are measured in
+[`cadquery/features/effects.md`](../../cadquery/features/effects.md).
 
 `feature_kind` and `solid_kind` are present exactly when
 `is_state_producing` is true. Every operation that produces no solid state

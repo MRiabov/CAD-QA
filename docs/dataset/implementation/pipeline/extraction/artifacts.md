@@ -53,7 +53,8 @@ An AST rejection writes one `ast_program` row with `ast_status = failure`, no
 | `runtime_profile_areas` | `(program_id, profile_id)` | Sketch face area per CadQuery profile, with the kernel call. |
 | `runtime_failures` | `(program_id)` | Runtime tombstone: error category, message, operation, program span, cache key. |
 
-Exact runtime columns and nested models are in [`runtime-schema.md`](runtime-schema.md).
+Exact runtime columns and nested models are in
+[`runtime-schema.md`](runtime-schema.md).
 
 The `02b` run also writes `timings.parquet` next to the parts. It is a
 measurement report, not a runtime result table, and is outside the runtime hash
@@ -66,28 +67,29 @@ CadQuery selector row for the failed operation.
 
 ## Identity
 
-- `ast_extraction_result_sha256` is the canonical hash of the AST program envelope
-  and its document (`ast-schema.md#ast-extraction-result-hash`). The `02a` unit
-  identity is `(program_sha256, extractor_version, ast_schema_version,
-  canonicalization_version)`.
-- `runtime_extraction_result_sha256` is the canonical hash of the complete runtime extraction
-  result, including sorted recordings, states, entities, topology, frames,
-  selectors, point probes, pair distances, effects, and final state.
+- `ast_extraction_result_sha256` is the canonical hash of the AST program
+  envelope and its document (`ast-schema.md#ast-extraction-result-hash`). The
+  `02a` unit identity is
+  `(program_sha256, extractor_version, ast_schema_version, canonicalization_version)`.
+- `runtime_extraction_result_sha256` is the canonical hash of the complete
+  runtime extraction result, including sorted recordings, states, entities,
+  topology, frames, selectors, point probes, pair distances, effects, and final
+  state.
 - `cache_key` is defined in
   [`cadquery/algorithm/runtime.md`](cadquery/algorithm/runtime.md).
 - `entity_table_ref` is `entity:<state_id>`. The `runtime_entities` rows for
   that state are the table.
 
-A reader must reject a missing table, mismatched hash, unknown schema version, or
-row whose `program_id` does not match the artifact.
+A reader must reject a missing table, mismatched hash, unknown schema version,
+or row whose `program_id` does not match the artifact.
 
 ## Physical shape policy
 
 - AST extraction is one Parquet table with a JSON document column; runtime
   tables are Parquet.
 - Large tables may be partitioned by `program_id`.
-- One program's rows are merged by `program_id`; parallel writers never append to
-  a shared file.
+- One program's rows are merged by `program_id`; parallel writers never append
+  to a shared file.
 - Raw BRep geometry and kernel objects are not persisted (`EX-9`).
 - `runtime_states` and `runtime_entities` are sufficient for `02c` and for
   inspection. If a debugging export of a shape is needed, it is a separate,

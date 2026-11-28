@@ -109,8 +109,8 @@ choice, which is a presentation wrapper valid for every answer meaning.
 ### 3.4 `clues`
 
 One entry per clue, in canonical order. The record does not carry a separate
-`clue_reduction_form_profile`: the ordered `clue_reduction_form` values define it,
-so the two cannot disagree.
+`clue_reduction_form_profile`: the ordered `clue_reduction_form` values define
+it, so the two cannot disagree.
 
 | Key | Field type | Meaning |
 |---|---|---|
@@ -177,12 +177,13 @@ an entity, because a graph entity ID is an implementation detail: `kind` is
 `measurement`, `node`, `operation`, `source_line`, or `runtime_artifact`; a
 `measurement` carries `subject` (an entity descriptor), an optional `object`
 descriptor, and the `measurement` name; a `node` carries `subject`; the other
-reference kinds carry their own identifier. The end-to-end test resolves the descriptors
-against the graph and compares the resolved rows.
+reference kinds carry their own identifier. The end-to-end test resolves the
+descriptors against the graph and compares the resolved rows.
 
 ## 4. Entity descriptors
 
-The record never stores a CAD graph entity ID. A graph entity is written as a descriptor:
+The record never stores a CAD graph entity ID. A graph entity is written as a
+descriptor:
 
 ```json
 {
@@ -214,9 +215,9 @@ matches or several matches is a record defect, not a reason to pick one. The
 end-to-end test resolves the descriptor and compares the resolved entity, so a
 change to an entity ID does not change the record.
 
-Descriptors are used because a CAD graph entity ID is an implementation detail. A record
-that stored one would fail on a harmless ID change and would not explain which
-entity it meant.
+Descriptors are used because a CAD graph entity ID is an implementation detail.
+A record that stored one would fail on a harmless ID change and would not
+explain which entity it meant.
 
 ## 5. Versioning and change rules
 
@@ -240,18 +241,20 @@ revision, not an in-place edit.
 
 ## 6. Comparison
 
-The construction end-to-end test in [`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md)
-constructs a definition from the record's program and task description, using the
-pinned construction input, and compares it field by field:
+The construction end-to-end test in
+[`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md)
+constructs a definition from the record's program and task description, using
+the pinned construction input, and compares it field by field:
 
 - the task description fields in `task`;
-- each clue's `order`, `clue_type`, `clue_reduction_form`, `subject`, `check`, and
-  `narrows`;
+- each clue's `order`, `clue_type`, `clue_reduction_form`, `subject`, `check`,
+  and `narrows`;
 - the answer's `gold_answer`, `tolerance`, `scoring_rule`,
   `answer_schema_version`, and `answer_evidence`.
 
 The test compares a descriptor by resolving it against the graph and comparing
-the resolved entity's canonical identity. It does not compare a CAD graph entity ID.
+the resolved entity's canonical identity. It does not compare a CAD graph entity
+ID.
 
 The test ignores fields that are not construction content:
 
@@ -272,8 +275,9 @@ does not reorder clues.
 when the answer meaning is defined for the target category in
 [`graph-content.md`](../../../../requirements/graph-content.md#4-measurements):
 a solid state has a volume, a face has an area, and an edge has a length. The
-other cross pairs are not valid — a face has no volume, an edge has no area, and a
-solid state has no length answer — so they get no record and are not a scope cut.
+other cross pairs are not valid — a face has no volume, an edge has no area, and
+a solid state has no length answer — so they get no record and are not a scope
+cut.
 
 | `golden_id` | Program | Target | Answer | Clues | Status |
 |---|---|---|---|---|---|
@@ -282,14 +286,15 @@ solid state has no length answer — so they get no record and are not a scope c
 | `box-with-hole` | box with hole | `edge` | `length` | two relation clues, 3 steps | exists |
 
 The first two are built from the verified task-construction oracles of the same
-slug ([`oracles/task-construction/box-volume.json`](../oracles/task-construction/box-volume.json),
+slug
+([`oracles/task-construction/box-volume.json`](../oracles/task-construction/box-volume.json),
 [`box-with-hole-top-face-area.json`](../oracles/task-construction/box-with-hole-top-face-area.json)):
-the program, target, answer, and evidence are the oracle's; the golden record adds
-the pinned construction input and the canonical clue sequence. The third is the
-original record below. Every record is discovered and validated by the shape
+the program, target, answer, and evidence are the oracle's; the golden record
+adds the pinned construction input and the canonical clue sequence. The third is
+the original record below. Every record is discovered and validated by the shape
 test. `Test03bGoldenRecordContract` reconstructs `box-with-hole` field by field
-through the real `02a`/`02b`/`02c` chain. A new M2 pair adds a record to this set
-before the milestone claims it.
+through the real `02a`/`02b`/`02c` chain. A new M2 pair adds a record to this
+set before the milestone claims it.
 
 ### 7.1 The first record: box with hole
 
@@ -332,8 +337,8 @@ circular edges. That count is wrong for the BRep. The plan's third clue is also
 redundant. After clue 2 only one edge remains, so the comparison cannot narrow.
 Even in the plan's idealized two-circle set, both circles have the same length,
 so selecting the top one would not change the answer. The valid P0 length task
-is three steps, not four. `DS-REQ-15` still holds: the answer-equivalent set is a
-singleton here, and the general rule is tested by the construction property
+is three steps, not four. `DS-REQ-15` still holds: the answer-equivalent set is
+a singleton here, and the general rule is tested by the construction property
 tests.
 
 ## 8. What the test proves
@@ -370,6 +375,7 @@ check cannot.
   [`../03-task-generation/03b-construct-task-definitions/a-construction.md`](../../03-task-generation/03b-construct-task-definitions/a-construction.md).
 - The definition schema and validity rules:
   [`../03-task-generation/03b-construct-task-definitions/README.md`](../../03-task-generation/03b-construct-task-definitions/README.md).
-- The construction test contract: [`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md).
+- The construction test contract:
+  [`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md).
 - Release validation:
   [`../05-validate-and-export-release.md`](../../05-validate-and-export-release.md).

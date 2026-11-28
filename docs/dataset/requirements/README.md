@@ -44,9 +44,10 @@ change; a rule no view projects is unreviewed.
 A vocabulary is defined once, in the layer that contains it. The other layers
 project it; they do not copy it.
 
-- A graph value, such as a face surface kind or a measurement name, is defined in
-  `graph-content.md`. `task-structure.md` says whether a task may use it and what
-  an answer meaning reads from it. `prompt-content.md` says how it is worded.
+- A graph value, such as a face surface kind or a measurement name, is defined
+  in `graph-content.md`. `task-structure.md` says whether a task may use it and
+  what an answer meaning reads from it. `prompt-content.md` says how it is
+  worded.
 - A task dimension, such as a clue type or an answer format, is defined in
   `task-structure.md`. `prompt-content.md` gives its wording and links back.
 - A dataset prompt part, such as the choices, is defined in

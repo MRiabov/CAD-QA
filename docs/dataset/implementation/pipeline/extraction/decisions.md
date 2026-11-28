@@ -12,7 +12,8 @@ marks the old one superseded.
 ## EX-1 — Extraction is a module, not a standalone service
 
 **Decision:** Extraction is a deterministic module inside pipeline stage `02`.
-It has no network API, service database, independent trigger, or deployment unit.
+It has no network API, service database, independent trigger, or deployment
+unit.
 
 **Why:** The standalone feature-extraction service precedent applied to a
 separate product with multiple consumers and its own lifecycle. Here the only
@@ -58,21 +59,22 @@ contract. It must not weaken P0/P1.
 validation failure rejects the whole CadQuery program. There is no best-effort
 or partial extraction.
 
-**Why:** A partial CadQuery program AST extraction result or partial CadQuery program runtime extraction result is worse than a
-failure record because downstream stages cannot tell which fields are missing by
-design and which are missing by accident.
+**Why:** A partial CadQuery program AST extraction result or partial CadQuery
+program runtime extraction result is worse than a failure record because
+downstream stages cannot tell which fields are missing by design and which are
+missing by accident.
 
 **Consequence:** A failure emits no operations, aliases, CadQuery workplanes,
-CadQuery profiles, paths, CadQuery selectors, states, or entities that a consumer
-could mistake for a CadQuery program AST extraction result.
+CadQuery profiles, paths, CadQuery selectors, states, or entities that a
+consumer could mistake for a CadQuery program AST extraction result.
 
 ## EX-5 — Reject `combineSolids`
 
 **Decision:** `combineSolids` is not in the P0/P1 allowlist and is not rewritten
 as `combine`.
 
-**Why:** It is observed in CADEvolve-C programs but is not a CadQuery 2.7 method.
-Silently rewriting it would change the CadQuery program.
+**Why:** It is observed in CADEvolve-C programs but is not a CadQuery 2.7
+method. Silently rewriting it would change the CadQuery program.
 
 **Consequence:** Programs that call `combineSolids` fail AST extraction. The
 local cache contains 701 CADEvolve-C-core, 41 ABC-C, and 3 ShapeNet-C affected
@@ -91,8 +93,8 @@ break the graph invariant that selected membership maps to entity nodes.
 **Consequence:** The unique affected set is 1,208 of 60,896 CADEvolve-C-core,
 5,248 of 763,062 ABC-C, and 423 of 105,200 ShapeNet-C programs: 6,879 of the
 929,158 C programs (0.74%). The P pool is unaffected because P0/P1 uses
-CADEvolve-C only. Supporting wire/solid selection later requires new graph entity
-categories, fingerprints, topology records, and task bindings.
+CADEvolve-C only. Supporting wire/solid selection later requires new graph
+entity categories, fingerprints, topology records, and task bindings.
 
 ## EX-7 — AST workplane frames are intent; runtime frames are measurements
 
@@ -104,22 +106,25 @@ can derive it from the CadQuery program. Otherwise `frame_status = unknown`.
 runtime state. Guessing their frame in AST extraction would contaminate
 intent with an unverified measurement.
 
-**Consequence:** `origin`, `x_direction`, and `normal` are nullable in the AST extraction result
-record. `02c` uses the measured workplane frame for graph measurements.
+**Consequence:** `origin`, `x_direction`, and `normal` are nullable in the AST
+extraction result record. `02c` uses the measured workplane frame for graph
+measurements.
 
 ## EX-8 — Capture the result, not the arguments
 
 **Decision:** Instrumentation passes the operation ID, result variable, receiver
-variable, CadQuery selector category, capture class, and an `evaluate` callable. It does not
-pass evaluated receiver or argument values.
+variable, CadQuery selector category, capture class, and an `evaluate` callable.
+It does not pass evaluated receiver or argument values.
 
-**Why:** The graph needs the produced state, CadQuery selector membership, and before/after
-effect. Argument values are not required, and evaluating them separately would
-risk double evaluation or require rewriting every argument expression.
+**Why:** The graph needs the produced state, CadQuery selector membership, and
+before/after effect. Argument values are not required, and evaluating them
+separately would risk double evaluation or require rewriting every argument
+expression.
 
-**Consequence:** The `evaluate` callable is evaluated exactly once. The recorder uses the AST extraction result's
-`receiver_var` to look up the current runtime state. A `RecordedAssignment` has no
-`receiver_value` or `argument_values` field.
+**Consequence:** The `evaluate` callable is evaluated exactly once. The recorder
+uses the AST extraction result's `receiver_var` to look up the current runtime
+state. A `RecordedAssignment` has no `receiver_value` or `argument_values`
+field.
 
 ## EX-9 — Do not persist kernel handles or raw BRep
 
@@ -154,9 +159,9 @@ edges, and vertices.
 **Why:** Those are the entity categories in the CAD graph. A selected wire or
 solid has no CAD graph entity to receive a `selected_by` relation.
 
-**Consequence:** The runtime rejects a CadQuery selector category outside this set during
-AST extraction, before execution. A selected value that has no matching
-entity row is an `unmapped_entity` failure.
+**Consequence:** The runtime rejects a CadQuery selector category outside this
+set during AST extraction, before execution. A selected value that has no
+matching entity row is an `unmapped_entity` failure.
 
 ## EX-12 — Canonicalization is explicit and versioned
 
@@ -174,11 +179,13 @@ invalidates extraction caches and graph artifacts.
 ## EX-13 — Failure is data; no partial artifacts
 
 **Decision:** AST rejection produces an AST rejection record. Runtime failure
-produces a failure tombstone. Neither produces a partial CadQuery program AST extraction result, partial
-CadQuery program runtime extraction result, or partial graph.
+produces a failure tombstone. Neither produces a partial CadQuery program AST
+extraction result, partial CadQuery program runtime extraction result, or
+partial graph.
 
 **Why:** Downstream stages must distinguish rejected CadQuery programs from
-successful ones without guessing. Failure reuse also needs an explicit cache key.
+successful ones without guessing. Failure reuse also needs an explicit cache
+key.
 
 **Consequence:** `02c` never receives a failed execution as a measurable state.
 The release-level failures table copies these records; it does not reconstruct
@@ -186,12 +193,12 @@ them.
 
 ## EX-14 — Child process is for isolation and limits, not security
 
-**Decision:** `02b` runs one CadQuery program per child process with a timeout and
-address-space limit. It is not a security sandbox.
+**Decision:** `02b` runs one CadQuery program per child process with a timeout
+and address-space limit. It is not a security sandbox.
 
 **Why:** CADEvolve programs are trusted build input. The child process protects
-the dataset pipeline from crashes, runaway memory, and CadQuery global state; it does not
-pretend to contain hostile code.
+the dataset pipeline from crashes, runaway memory, and CadQuery global state; it
+does not pretend to contain hostile code.
 
 **Consequence:** No network or filesystem sandbox is part of the extraction
 contract. Changing the timeout, memory limit, or environment changes the cache
@@ -205,15 +212,18 @@ choices, and P-tier expansion are not P0/P1 extraction features.
 **Why:** Each changes AST identity, runtime capture, or task construction in a
 way that would weaken the P0/P1 invariants if added implicitly.
 
-**Consequence:** P2 must add its own decisions and algorithms. The P0/P1 contract
-does not reserve partial P2 fields or accept P2 programs as best effort.
+**Consequence:** P2 must add its own decisions and algorithms. The P0/P1
+contract does not reserve partial P2 fields or accept P2 programs as best
+effort.
 
 ## EX-16 — Method names are not enough
 
 **Decision:** Every allowlisted call has a receiver, argument, result, and state
-contract in [`ast/algorithm/method-signatures.md`](ast/algorithm/method-signatures.md). `fuse` is a
-qualified shape method, `Edges` and `Solids` are shape accessors, `wire` returns
-a CadQuery workplane, and `newObject`/`add` are not solid state producing.
+contract in
+[`ast/algorithm/method-signatures.md`](ast/algorithm/method-signatures.md).
+`fuse` is a qualified shape method, `Edges` and `Solids` are shape accessors,
+`wire` returns a CadQuery workplane, and `newObject`/`add` are not solid state
+producing.
 
 **Why:** CadQuery exposes the same method name on different receivers, and the
 CADEvolve-C programs use shape-level accessors after `val()`. Method-name-only
@@ -227,11 +237,12 @@ state; `combine` does.
 ## EX-17 — Kernel classification is explicit
 
 **Decision:** Face surface and edge curve categories, face bounding boxes,
-centroids, lengths, counts, validity, and solid detection use the exact calls and closed mappings in
+centroids, lengths, counts, validity, and solid detection use the exact calls
+and closed mappings in
 [`cadquery/algorithm/geometry-classification.md`](cadquery/algorithm/geometry-classification.md).
 
-**Why:** CadQuery and OCP expose several plausible calls. A guessed mapping would
-make extraction artifacts depend on an implementation choice rather than a
+**Why:** CadQuery and OCP expose several plausible calls. A guessed mapping
+would make extraction artifacts depend on an implementation choice rather than a
 contract.
 
 **Consequence:** A failed required kernel call is a `geometry_capture` failure.
@@ -251,21 +262,23 @@ dropped or repaired.
 
 ## EX-19 — Extraction-to-graph mapping is a separate algorithm
 
-**Decision:** `02c` uses the CAD graph entity, relation, and measurement mapping in
+**Decision:** `02c` uses the CAD graph entity, relation, and measurement mapping
+in
 [`graph-construction.md`](graph-construction.md).
 
 **Why:** The extraction contract owns extraction IDs and records. The graph
-contract owns UUIDs, CAD graph entity types, relation categories, and measurements.
-Keeping the mapping separate prevents either contract from silently redefining
-the other.
+contract owns UUIDs, CAD graph entity types, relation categories, and
+measurements. Keeping the mapping separate prevents either contract from
+silently redefining the other.
 
 **Consequence:** Every extraction record has a defined graph destination, and a
 missing endpoint or measurement rejects the graph.
 
 ## EX-20 — AST extraction artifacts are typed
 
-**Decision:** The CadQuery program AST extraction result uses the table columns and nested models in
-[`ast-schema.md`](ast-schema.md), not JSON strings on the bulk data path.
+**Decision:** The CadQuery program AST extraction result uses the table columns
+and nested models in [`ast-schema.md`](ast-schema.md), not JSON strings on the
+bulk data path.
 
 **Why:** Go and Python exchange Parquet tables. A typed schema makes joins,
 validation, and hash inputs unambiguous.
@@ -273,7 +286,8 @@ validation, and hash inputs unambiguous.
 **Consequence:** Expression trees are nested structs, and a schema change bumps
 `ast_schema_version`.
 
-**Superseded by:** [`EX-27`](#ex-27--the-ast-extraction-result-is-one-program-row-with-a-canonical-json-document)
+**Superseded by:**
+[`EX-27`](#ex-27--the-ast-extraction-result-is-one-program-row-with-a-canonical-json-document)
 (2026-11-27). The expression tree is part of the AST document, not a nested
 Parquet struct.
 
@@ -291,33 +305,35 @@ change bumps `runtime_schema_version`.
 ## EX-22 — CadQuery execution amortizes the library import
 
 - **Status:** accepted (2026-11-21).
-- **Context:** `runtime.md` required a fresh child Python process per program, and
-  the worker protocol started a Python process per request. Measured on the
+- **Context:** `runtime.md` required a fresh child Python process per program,
+  and the worker protocol started a Python process per request. Measured on the
   reference host, `import cadquery` costs 2.1–2.8 s and 451 MiB of resident
   memory. At 1,500 active programs that is 50–70 minutes of CPU spent before any
-  geometry is evaluated, 7–9% of every 30-second execution budget, and a resident
-  set that caps `--jobs` on a memory-limited host. Process isolation is the
-  requirement; a fresh interpreter is not.
+  geometry is evaluated, 7–9% of every 30-second execution budget, and a
+  resident set that caps `--jobs` on a memory-limited host. Process isolation is
+  the requirement; a fresh interpreter is not.
 - **Decision:** `02b` execute CadQuery runs in a long-lived worker that imports
   CadQuery and OCP once, and forks a fresh child process per program. The child
   is a fresh address space, so no CadQuery or OCP state crosses programs. The
   30-second limit starts at the child's ready signal, not at process creation.
   The Go orchestrator runs a bounded worker pool per pipeline stage, not one
-  process per request. `execution_environment` records only the environment class
-  (`os_arch`, limits, preload setting, worker request limit), never host identity.
+  process per request. `execution_environment` records only the environment
+  class (`os_arch`, limits, preload setting, worker request limit), never host
+  identity.
 - **Consequences:** `02b` pays the import once per worker instead of once per
   program. A worker is replaced after a crash or after its request limit, so a
   leak is bounded. A cross-machine resume is a cache hit when the environment
-  class matches. The import cost and the preloaded resident set are measured once
-  per implementation scope and recorded with the run, not recomputed per program.
+  class matches. The import cost and the preloaded resident set are measured
+  once per implementation scope and recorded with the run, not recomputed per
+  program.
 
 ## EX-23 — 02b emits the extraction hashes; 02c copies them
 
 - **Status:** accepted (2026-11-21).
 - **Context:** `graph-persistence.md` let `02c` recompute `fingerprint_sha256`
-  from the canonical entity table and `runtime_extraction_result_sha256` over the
-  whole runtime result. `02b` had already derived both: `entity_id` is a hash of
-  the fingerprint, and the success result carries
+  from the canonical entity table and `runtime_extraction_result_sha256` over
+  the whole runtime result. `02b` had already derived both: `entity_id` is a
+  hash of the fingerprint, and the success result carries
   `runtime_extraction_result_sha256`. Recomputing put a second implementation of
   the same canonical hash in Go, and the contract made a mismatch a graph
   rejection.
@@ -357,46 +373,50 @@ change bumps `runtime_schema_version`.
 
 - **Status:** accepted (2026-11-27). Covers the measured residue over faces and
   edges; the vertex/straight-edge subset is a derived predicate (`DS-REQ-41`).
-- **Context:** [`graph-content.md` §4.1](../../../requirements/graph-content.md#41-emission-rules)
+- **Context:**
+  [`graph-content.md` §4.1](../../../requirements/graph-content.md#41-emission-rules)
   declares `distance` over face and edge endpoint kinds, and the distance is a
-  kernel measurement. The generic OCC dispatcher,
-  `BRepExtrema_DistShapeShape`, rebuilds a triangle set and shape maps on every
-  call: measured on the reference host, 395 µs for two planar box faces,
-  42,454 µs for a cylinder's two end caps, and 1,095 µs for a curved pair. The
-  specialized extrema classes — `BRepExtrema_ExtFF`, `_ExtCF`, `_ExtCC` —
-  take the same face and edge sub-shapes directly and are exact: 18 µs, 13 µs,
-  and 553 µs on those pairs, agreeing with the generic path at zero relative
-  error on all 15 box face pairs. Reusing one dispatcher object
-  (`LoadS1`/`LoadS2`/`Perform`) changes nothing, 420 µs against 430 µs, so the
-  cost is the computation and not the setup.
+  kernel measurement. The generic OCC dispatcher, `BRepExtrema_DistShapeShape`,
+  rebuilds a triangle set and shape maps on every call: measured on the
+  reference host, 395 µs for two planar box faces, 42,454 µs for a cylinder's
+  two end caps, and 1,095 µs for a curved pair. The specialized extrema classes
+  — `BRepExtrema_ExtFF`, `_ExtCF`, `_ExtCC` — take the same face and edge
+  sub-shapes directly and are exact: 18 µs, 13 µs, and 553 µs on those pairs,
+  agreeing with the generic path at zero relative error on all 15 box face
+  pairs. Reusing one dispatcher object (`LoadS1`/`LoadS2`/`Perform`) changes
+  nothing, 420 µs against 430 µs, so the cost is the computation and not the
+  setup.
 - **Decision:** `02b` captures the dense residue of `distance` (a pair with a
   face or a curved edge) with the specialized extrema classes, one call per
-  emitted pair, in the state that is already built. It does not use the generic dispatcher, and it needs neither
-  a meshed shape nor a structure reused across calls.
+  emitted pair, in the state that is already built. It does not use the generic
+  dispatcher, and it needs neither a meshed shape nor a structure reused across
+  calls.
 - **Consequences:** on 40 programs sampled from the program pool, the full
   emitted set costs 38.5 ms at the median, 185 ms at p90, and 811 ms at the
   worst program, which is 0.13 % to 2.7 % of the 30-second child limit and about
   135 s of added CPU across 1,500 programs, spread over shards. `DS-ADR-15`'s
   bound does not move, because the work sits inside the child that already owns
-  it. A residue distance row is measured, not derived, so `02c` copies it and the
-  kernel name rather than recomputing the distance. A vertex or straight-edge
-  distance is derived in `03b` and is not captured here. A call that returns no extremum means
-  the two entities touch and is `0.0`; a call that does not complete is a
-  `cadquery_exception` failure, never a sentinel or a guess.
+  it. A residue distance row is measured, not derived, so `02c` copies it and
+  the kernel name rather than recomputing the distance. A vertex or
+  straight-edge distance is derived in `03b` and is not captured here. A call
+  that returns no extremum means the two entities touch and is `0.0`; a call
+  that does not complete is a `cadquery_exception` failure, never a sentinel or
+  a guess.
 
 ## EX-26 — Point probes are captured for bindable states only
 
 - **Status:** accepted (2026-11-27).
-- **Context:** [`graph-content.md` §2.2](../../../requirements/graph-content.md#22-point-probes)
+- **Context:**
+  [`graph-content.md` §2.2](../../../requirements/graph-content.md#22-point-probes)
   says one or two probes per solid state, and `DS-REQ-10` scopes pair rows to
-  the states the release implementation scope can bind. The two rules
-  disagreed on probes: `02b` would have probed every state, while a task binds
-  exactly one state in P0 and two in P1/P2 (`DS-REQ-08`), so a probe of an
-  unbindable state is read by no task. `DS-REQ-10` keeps per-entity
-  measurements, containment relations, and effect measurements total over every
-  state because topology-change answers read them; a probe is none of those. It
-  exists to carry the point literal and classifier for a membership answer about
-  one bound state.
+  the states the release implementation scope can bind. The two rules disagreed
+  on probes: `02b` would have probed every state, while a task binds exactly one
+  state in P0 and two in P1/P2 (`DS-REQ-08`), so a probe of an unbindable state
+  is read by no task. `DS-REQ-10` keeps per-entity measurements, containment
+  relations, and effect measurements total over every state because
+  topology-change answers read them; a probe is none of those. It exists to
+  carry the point literal and classifier for a membership answer about one bound
+  state.
 - **Decision:** `02b` samples point probes only for the solid states the
   implementation scope can bind: the final state in P0, the final state and the
   one named intermediate state in P1, both states of a declared pair in P2. A
@@ -445,11 +465,11 @@ change bumps `runtime_schema_version`.
   other recursive or document-shaped artifact needs its own decision.
 - **Consequences:** `ast_json` is canonical JSON with the encoding and ordering
   in [`ast-schema.md`](ast-schema.md); the column carries the Parquet JSON
-  logical annotation. `ast_extraction_result_sha256` hashes the program envelope without the
-  hash field plus the document, so `extractor_version` bumps with the hash-input
-  change. `02b` and `02c` read `ast_program.parquet` and decode the document;
-  the CAD graph remains typed Parquet. `EX-20` is superseded. The one document
-  is the single physical copy of the AST result; the declared
+  logical annotation. `ast_extraction_result_sha256` hashes the program envelope
+  without the hash field plus the document, so `extractor_version` bumps with
+  the hash-input change. `02b` and `02c` read `ast_program.parquet` and decode
+  the document; the CAD graph remains typed Parquet. `EX-20` is superseded. The
+  one document is the single physical copy of the AST result; the declared
   `AstWorkplane.args` and `AstProfile.dimensions` members stay in it rather than
   becoming separate tables. `MC-77` and `MC-79` close, and `import_alias` is the
   only import field, so `MC-78` closes.
@@ -457,36 +477,37 @@ change bumps `runtime_schema_version`.
 ## EX-28 — Construction sketches are operations, not CadQuery profiles
 
 - **Status:** accepted (2026-11-28).
-- **Context:** `02c` creates a `cadquery_profile` entity per AST profile record and
-  requires its area measurement, while the graph contract says a construction
-  CadQuery profile (`forConstruction`) is not a `cadquery_profile` entity and has no area
-  row. The AST profile record carried no construction flag, so the two rules
-  could not both hold. CadQuery implements `forConstruction` by keeping the
-  drawn wire out of the CadQuery workplane's pending wire set.
+- **Context:** `02c` creates a `cadquery_profile` entity per AST profile record
+  and requires its area measurement, while the graph contract says a
+  construction CadQuery profile (`forConstruction`) is not a `cadquery_profile`
+  entity and has no area row. The AST profile record carried no construction
+  flag, so the two rules could not both hold. CadQuery implements
+  `forConstruction` by keeping the drawn wire out of the CadQuery workplane's
+  pending wire set.
 - **Decision:** `02a` records no `AstProfile` member for a sketch call whose
   `forConstruction` argument is the literal `True`; the call stays an operation.
-  `02b` measures a closed CadQuery profile from the returned wire that is still in the
-  pending wire set, and treats a closed CadQuery profile with no pending wire as
-  `geometry_capture`. An open point set (`pushPoints`) draws no face and has no
-  area row.
+  `02b` measures a closed CadQuery profile from the returned wire that is still
+  in the pending wire set, and treats a closed CadQuery profile with no pending
+  wire as `geometry_capture`. An open point set (`pushPoints`) draws no face and
+  has no area row.
 - **Why:** The graph contract and the runtime contract agree without a new AST
-  field or schema version: a construction sketch never reaches the CadQuery profile set,
-  and an open point set is the only CadQuery profile kind that is legitimately
-  unmeasured. A non-literal `forConstruction` value stays a CadQuery profile, so `02b`
-  rejects it visibly instead of dropping it silently.
-- **Consequences:** `02a` CadQuery profile count can differ from its sketch-operation
-  count, which is the rule, not a gap. `02c` requires an area row for every
-  closed CadQuery profile and none for an open point set. The kernel calls are recorded as
-  the area evidence (`BRepGProp.SurfaceProperties`) and the region evidence
-  (`runtime_region_measurement`).
+  field or schema version: a construction sketch never reaches the CadQuery
+  profile set, and an open point set is the only CadQuery profile kind that is
+  legitimately unmeasured. A non-literal `forConstruction` value stays a
+  CadQuery profile, so `02b` rejects it visibly instead of dropping it silently.
+- **Consequences:** `02a` CadQuery profile count can differ from its
+  sketch-operation count, which is the rule, not a gap. `02c` requires an area
+  row for every closed CadQuery profile and none for an open point set. The
+  kernel calls are recorded as the area evidence (`BRepGProp.SurfaceProperties`)
+  and the region evidence (`runtime_region_measurement`).
 
 ## EX-29 — A region with no solid is a capture failure
 
 - **Status:** superseded by `EX-31` (2026-11-28).
-- **Context:** A region is the material one operation changes. The runtime schema
-  requires a non-null volume, bounding box, and centroid, so an empty difference
-  has no representable row. The step doc already made a failed boolean a
-  `geometry_capture` failure.
+- **Context:** A region is the material one operation changes. The runtime
+  schema requires a non-null volume, bounding box, and centroid, so an empty
+  difference has no representable row. The step doc already made a failed
+  boolean a `geometry_capture` failure.
 - **Decision:** A region boolean difference that completes with no solid is the
   same `geometry_capture` failure as one that does not complete.
 - **Why:** A zero-volume row with no bounding box would either lie or require a
@@ -499,25 +520,26 @@ change bumps `runtime_schema_version`.
 ## EX-30 — A forked child reports through a status document and the parent commits
 
 - **Status:** accepted (2026-11-28).
-- **Context:** The runtime contract requires one fresh child per program, a ready
-  signal, a 30-second clock from that signal, a 2 GiB address-space budget above
-  the preloaded baseline, and a parent that validates and commits the part. The
-  child must not use stdout as a result channel, so a handled rejection and a
-  crash need different reports.
+- **Context:** The runtime contract requires one fresh child per program, a
+  ready signal, a 30-second clock from that signal, a 2 GiB address-space budget
+  above the preloaded baseline, and a parent that validates and commits the
+  part. The child must not use stdout as a result channel, so a handled
+  rejection and a crash need different reports.
 - **Decision:** `02b` forks. The child raises `RLIMIT_AS` to its current address
   space plus the request's budget, writes one byte on a pipe as ready, executes,
   writes its tables to a temporary part, and writes a small JSON status document
-  that names the temporary part or the failure. The parent enforces the 10-second
-  ready bound and the 30-second wall clock with `wait4`, records CPU and peak
-  resident set from the child's usage, maps a memory signal to `memory`, validates
-  the temporary part, and performs the rename and directory fsync. A timeout, a
-  signal, or a status-less child becomes a tombstone written by the parent.
+  that names the temporary part or the failure. The parent enforces the
+  10-second ready bound and the 30-second wall clock with `wait4`, records CPU
+  and peak resident set from the child's usage, maps a memory signal to
+  `memory`, validates the temporary part, and performs the rename and directory
+  fsync. A timeout, a signal, or a status-less child becomes a tombstone written
+  by the parent.
 - **Why:** A status document separates a failed program from a failed process
-  without parsing stderr. `wait4` returns the child's accounting in the same call
-  that reaps it, so no `/proc` read races the reap.
+  without parsing stderr. `wait4` returns the child's accounting in the same
+  call that reaps it, so no `/proc` read races the reap.
 - **Consequences:** A child never commits a part; a partially written temporary
-  directory is never visible. The timing values are per program and are written to
-  `timings.parquet`, not the runtime result.
+  directory is never visible. The timing values are per program and are written
+  to `timings.parquet`, not the runtime result.
 
 ## EX-31 — A volume-neutral operation has no region
 

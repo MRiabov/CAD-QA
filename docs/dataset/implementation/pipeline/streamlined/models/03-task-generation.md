@@ -582,9 +582,10 @@ The validity check names are the closed set in
 [`../../../03-task-generation/03b-construct-task-definitions/a-construction.md`](../../03-task-generation/03b-construct-task-definitions/a-construction.md#validity):
 `clue_satisfied`, `clue_narrows`, `clue_necessary`, `predicate_margin`,
 `answer_equivalence`, `scalar_target_agrees`, `single_gold_answer`,
-`target_binding_unambiguous`, `family_and_split_present`, `split_matches_assignment`,
-`subset_matches_step_count`, `answer_evidence_present`, `choice_pool_valid`,
-`geometry_required_recorded`, `definition_unique`, and the P2 `near_miss_valid`.
+`target_binding_unambiguous`, `family_and_split_present`,
+`split_matches_assignment`, `subset_matches_step_count`,
+`answer_evidence_present`, `choice_pool_valid`, `geometry_required_recorded`,
+`definition_unique`, and the P2 `near_miss_valid`.
 
 ## 03c — control records
 

@@ -2,8 +2,9 @@
 
 **Status:** derived view, 2026-11-25. Every thing a prompt can mention, and the
 phrases that name it. The rules are [`prompt-content.md`](../prompt-content.md)
-sections 3 and 4 and [`task-structure.md`](../task-structure.md) sections 2.1 and
-2.2; the copy is `generator/config/prompts.yaml`. This document owns no rule.
+sections 3 and 4 and [`task-structure.md`](../task-structure.md) sections 2.1
+and 2.2; the copy is `generator/config/prompts.yaml`. This document owns no
+rule.
 
 Every placeholder that names a thing — `<target>`, `<category>`, `<operation>`,
 `<CadQuery profile>`, `<reference>` — is filled from these tables.
@@ -12,15 +13,15 @@ A CadQuery workplane is the exception, and
 [A CadQuery workplane](#a-cadquery-workplane) says why.
 
 None of them is a bare name: each is a set reduced by the condition the phrase
-states (`DS-REQ-29`), so "the cutBlind operation with depth 3" and "a face whose area is greater
-than 10" are the same sort of expression.
+states (`DS-REQ-29`), so "the cutBlind operation with depth 3" and "a face whose
+area is greater than 10" are the same sort of expression.
 
 A form appears under the release scope that defines it. P0 is the first release;
-P1 and P2 are defined but have not shipped. `missing: …` means no phrase exists at
-that scope, and the entry names what is absent.
+P1 and P2 are defined but have not shipped. `missing: …` means no phrase exists
+at that scope, and the entry names what is absent.
 
-**Reading the phrase column.** The article is chosen at render time from what the
-description selects in the program: `the` for exactly one element, `a` for a
+**Reading the phrase column.** The article is chosen at render time from what
+the description selects in the program: `the` for exactly one element, `a` for a
 condition that selects several. The examples use `a` because they are forms, not
 program text. A set bound by an earlier clue is plural.
 
@@ -50,10 +51,10 @@ An identity answer is a multiple-choice label, so an operation target is
 answered by choosing a label; a CadQuery workplane target, when it ships at P1,
 is too. The LLM model never writes a variable name.
 
-A scalar target is a measurement instance, not a phrase. The question still names
-the subject's category ("What is the area of the target face?"), never "the
-target measured value". In P0 a measurement of an entity records the entity as
-the target, and no P0 task uses a scalar target (`task-structure.md` section
+A scalar target is a measurement instance, not a phrase. The question still
+names the subject's category ("What is the area of the target face?"), never
+"the target measured value". In P0 a measurement of an entity records the entity
+as the target, and no P0 task uses a scalar target (`task-structure.md` section
 2.1).
 
 A CadQuery workplane target can be answered by identity at P1. Its other answer,
@@ -95,8 +96,8 @@ point.
 
 In P0 the final solid state is the only one, so a solid state target carries no
 clue: the task is one step and the question asks for a measurement of the final
-state. A measurement threshold cannot narrow it, because there is nothing else to
-narrow it to.
+state. A measurement threshold cannot narrow it, because there is nothing else
+to narrow it to.
 
 ### An operation
 
@@ -108,22 +109,22 @@ narrow it to.
 | Place in the program | the `<method>` operation that appears last in the program | the box operation that appears last in the program | the program has a clear order |
 | Feature it creates | — | — | `missing`: no reference phrase names a CAD feature |
 
-The CadQuery workplane an operation runs on is not a discriminator. A program has
-one named CadQuery workplane in almost every case, so the phrase would describe
-the whole program rather than select an operation.
+The CadQuery workplane an operation runs on is not a discriminator. A program
+has one named CadQuery workplane in almost every case, so the phrase would
+describe the whole program rather than select an operation.
 
 A phrase in this table refers to an operation; it does not assert one. No
-predicate states the method, so a clue narrows an operation target by its effects
-only: `volume change` and `topology change`.
+predicate states the method, so a clue narrows an operation target by its
+effects only: `volume change` and `topology change`.
 
 ### A CadQuery workplane
 
 No reference form names a CadQuery workplane (`DS-REQ-32`). A program builds on
-one named CadQuery workplane in almost every case, so "the XY CadQuery workplane" selects
-the whole program rather than a set of candidates; a face-derived or custom frame
-has no phrase at all. A CadQuery workplane is still a graph entity, is named by
-the `uses` and `derived_from` relations, and carries the `CadQuery workplane
-state` answer at P1.
+one named CadQuery workplane in almost every case, so "the XY CadQuery
+workplane" selects the whole program rather than a set of candidates; a
+face-derived or custom frame has no phrase at all. A CadQuery workplane is still
+a graph entity, is named by the `uses` and `derived_from` relations, and carries
+the `CadQuery workplane state` answer at P1.
 
 Whether a CadQuery workplane ships as a task target in the first release is open
 in [`task-structure.md`](../task-structure.md) section 8. It is a task target
@@ -144,8 +145,8 @@ category in section 2.1; if it ships, its target phrase is
 |---|---|---|---|
 | Region | — | — | `missing`: no reference phrase, so a clue cannot name one |
 
-A region is a target only. A question can ask for its volume, area, bounding box,
-or centroid, and no P0 clue can narrow it.
+A region is a target only. A question can ask for its volume, area, bounding
+box, or centroid, and no P0 clue can narrow it.
 
 ### A point
 
@@ -177,8 +178,9 @@ same: the target and the reference are the two endpoints of the derived `Angle`
 predicate, and "parallel" and "perpendicular" are renderings of 0 or 180 and 90
 degrees, not relation values.
 
-`parallel_to` and `perpendicular_to` are not relations (`DS-REQ-36`). Three facts
-about the relation table in [`graph-content.md`](../graph-content.md) section 3.2 follow:
+`parallel_to` and `perpendicular_to` are not relations (`DS-REQ-36`). Three
+facts about the relation table in [`graph-content.md`](../graph-content.md)
+section 3.2 follow:
 
 - `adjacent_to` connects a face to a face only. A face and an edge are never
   adjacent in the graph, so "a face adjacent to an edge" does not exist.

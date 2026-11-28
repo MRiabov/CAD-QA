@@ -119,11 +119,11 @@ repeat that with a cleaner schema.
   `contains`; `intersects`; `distance_to`; `region` volume, area, bounding
   box, and centroid; `cadquery_profile` area; `path_segment` length; a point
   operand for membership and point-to-entity distance.
-- **Evidence:** `graph-content.md` §3.3 (P0 relations) and §4 (P0
-  measurements); `graph-persistence.md` catalog lines 92–114; the construction
-  lists in `graph-construction.md` lines 66–128 contain none of the spatial
-  relations and only solid-state, face, edge, vertex, CadQuery selector,
-  CadQuery workplane, and effect measurements. `region` is created at lines 57–64 with a sign only.
+- **Evidence:** `graph-content.md` §3.3 (P0 relations) and §4 (P0 measurements);
+  `graph-persistence.md` catalog lines 92–114; the construction lists in
+  `graph-construction.md` lines 66–128 contain none of the spatial relations and
+  only solid-state, face, edge, vertex, CadQuery selector, CadQuery workplane,
+  and effect measurements. `region` is created at lines 57–64 with a sign only.
 - **Why it kills the engine:** `03a` plans quotas from support tables derived
   from task rules, so it will plan distance, angle, and relation-clue tasks.
   `03b` cannot fill them because the graph has no such measurements. `05`
@@ -145,12 +145,12 @@ repeat that with a cleaner schema.
   measurement and relation comparisons (`graph-persistence.md` 116–138); and
   4 significant figures with half-a-unit-in-the-last-place for gold answers
   (DS-REQ-14, release contract 126–128). No rule connects them.
-- **Missing:** the definition of a tie and a near-tie; the margin used to
-  reject a near-tie; how a threshold clue is evaluated when the measurement is
-  within tolerance of the threshold; per-component tolerance for a 3D coordinate or
+- **Missing:** the definition of a tie and a near-tie; the margin used to reject
+  a near-tie; how a threshold clue is evaluated when the measurement is within
+  tolerance of the threshold; per-component tolerance for a 3D coordinate or
   bounding box; the default values of `TolerancePolicy` (the structure is
-  defined, the values are never stated); a `scoring_rule` value for a
-  structured answer with numeric tolerance; the canonical JSON rules for
+  defined, the values are never stated); a `scoring_rule` value for a structured
+  answer with numeric tolerance; the canonical JSON rules for
   `gold_answer_json`, `tolerance_json`, and `answer_evidence_json`.
 - **Evidence:** `graph-persistence.md` 116–138; `release-dataset-contract.md`
   98 and 126–128. The old kernel used `GEOMETRY_MARGIN_EPSILON = 1e-6`
@@ -302,16 +302,15 @@ repeat that with a cleaner schema.
 - **Severity:** Medium
 - **Owner:** `04`, `05`, release contract
 - **Status:** open
-- **Symptom:** `gold_answer_json`, `tolerance_json`, and `answer_evidence_json` are
-  “canonical JSON,” but the canonicalization rules live in
+- **Symptom:** `gold_answer_json`, `tolerance_json`, and `answer_evidence_json`
+  are “canonical JSON,” but the canonicalization rules live in
   `extraction/canonicalization.md` and are scoped to extraction. The release
   contract has no equivalent. `scoring_rule` offers `exact`,
-  `numeric_tolerance`, and `structured_exact` (line 98); there is no
-  structured numeric tolerance for a bounding box or workplane state.
-  The release tolerance's `unit` is a string while the graph declares an enum.
-  The release has no `answer_unit` column; CadQuery is unitless.
-  No document defines how an LLM model’s free-form output is parsed before
-  scoring.
+  `numeric_tolerance`, and `structured_exact` (line 98); there is no structured
+  numeric tolerance for a bounding box or workplane state. The release
+  tolerance's `unit` is a string while the graph declares an enum. The release
+  has no `answer_unit` column; CadQuery is unitless. No document defines how an
+  LLM model’s free-form output is parsed before scoring.
 - **Why it kills the engine:** two implementations can hash the same answer
   differently, and a bounding box cannot be scored with the declared rules.
   The evaluation harness is a P0 deliverable with no owner
@@ -420,21 +419,21 @@ This tracker does not duplicate the existing backlog. The mapping is:
 
 ## Suggested order
 
-**Batch A — unblock construction.** KI-DS-REQ-01, KI-DS-REQ-02, KI-DS-REQ-03. These three
-decide whether a task can be constructed at all and whether its answer is
-well-defined. Nothing else is testable until they are written.
+**Batch A — unblock construction.** KI-DS-REQ-01, KI-DS-REQ-02, KI-DS-REQ-03.
+These three decide whether a task can be constructed at all and whether its
+answer is well-defined. Nothing else is testable until they are written.
 
-**Batch B — stop silent corruption.** KI-DS-REQ-17, KI-DS-REQ-16, KI-TERM-1. These are
-small, local fixes with high value: they prevent wrong golds and unreproducible
-runs.
+**Batch B — stop silent corruption.** KI-DS-REQ-17, KI-DS-REQ-16, KI-TERM-1.
+These are small, local fixes with high value: they prevent wrong golds and
+unreproducible runs.
 
-**Batch C — make the plan honest.** KI-DS-REQ-12, KI-DS-REQ-13, KI-DS-REQ-27, KI-DS-REQ-14.
-These decide whether the engine can hit its targets and whether the split is
-real.
+**Batch C — make the plan honest.** KI-DS-REQ-12, KI-DS-REQ-13, KI-DS-REQ-27,
+KI-DS-REQ-14. These decide whether the engine can hit its targets and whether
+the split is real.
 
-**Batch D — close the release contracts.** KI-DS-REQ-28, KI-DS-REQ-11, KI-DS-REQ-21,
-KI-DS-REQ-22. These are needed before a consumer can score, reproduce, or audit the
-release.
+**Batch D — close the release contracts.** KI-DS-REQ-28, KI-DS-REQ-11,
+KI-DS-REQ-21, KI-DS-REQ-22. These are needed before a consumer can score,
+reproduce, or audit the release.
 
 ## What is not an issue
 

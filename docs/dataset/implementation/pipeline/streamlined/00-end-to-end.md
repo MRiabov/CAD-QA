@@ -35,8 +35,16 @@ authoritative end-to-end document; a pipeline stage's own doc owns its contract.
 
 ## Rules
 
-- A run is incremental. The run manifest, Parquet parts, flush rule, cache, and resume rule are in `../../run-contract.md`; a sub-step's WRITE block names its durable part, and a rerun reads the committed parts before computing.
-- A pipeline stage reads only the artifacts its doc lists. It does not reach into another pipeline stage's private intermediate state.
-- A rejection is data: it becomes a failure row or a deficit entry, never an exception across a pipeline stage boundary.
-- The same inputs, versions, and `journal_shard_count` produce byte-identical parts and the same `run_id`.
-- The task reasoning step support table is derived outside this folder. `03a` derives it, writes it as a run artifact, and records its hash in the plan; `05` reads that table, verifies the hash, and does not copy it into the release.
+- A run is incremental. The run manifest, Parquet parts, flush rule, cache, and
+  resume rule are in `../../run-contract.md`; a sub-step's WRITE block names its
+  durable part, and a rerun reads the committed parts before computing.
+- A pipeline stage reads only the artifacts its doc lists. It does not reach
+  into another pipeline stage's private intermediate state.
+- A rejection is data: it becomes a failure row or a deficit entry, never an
+  exception across a pipeline stage boundary.
+- The same inputs, versions, and `journal_shard_count` produce byte-identical
+  parts and the same `run_id`.
+- The task reasoning step support table is derived outside this folder. `03a`
+  derives it, writes it as a run artifact, and records its hash in the plan;
+  `05` reads that table, verifies the hash, and does not copy it into the
+  release.

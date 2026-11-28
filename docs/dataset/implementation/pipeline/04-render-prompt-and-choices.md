@@ -23,10 +23,9 @@ and, for multiple choice, the rendered choice set.
 
 ## Release projection
 
-`04` owns the `TaskDefinition` to release-table projection. The column mapping is
-in the
-[release contract](../../requirements/release-dataset-contract.md), one row per
-column, so it is written once.
+`04` owns the `TaskDefinition` to release-table projection. The column mapping
+is in the [release contract](../../requirements/release-dataset-contract.md),
+one row per column, so it is written once.
 
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.
@@ -42,14 +41,14 @@ column, so it is written once.
   provenance clue. A fact with no template stops the render; `04` does not fall
   back to an identifier.
 - Render a provenance clue's operation or CadQuery profile label from the typed
-  expression with `dataset.provenance.operation_label` or `.profile_label`. `03b`
-  stores no prose and no operation or profile graph ID.
+  expression with `dataset.provenance.operation_label` or `.profile_label`.
+  `03b` stores no prose and no operation or profile graph ID.
 - Copy the typed answer value, tolerance, and answer evidence. `03b` construct
   task definitions already produced them, and `04` never re-serializes or
   recomputes an answer value.
 - Compute `prompt_sha256` over the `prompt` UTF-8 bytes after rendering.
-- Derive `clue_types` from `clue_reduction_form_profile`, so the two columns cannot
-  disagree.
+- Derive `clue_types` from `clue_reduction_form_profile`, so the two columns
+  cannot disagree.
 - Copy `answer_sha256`. Do not recompute it: it covers a fixed set of answer
   fields in a canonical form, and a second implementation would make a mismatch
   ambiguous between a changed answer column and two serializers that drifted.
@@ -83,12 +82,13 @@ seed plus `task_id` reproduces the task seed.
 ## Prompt copy comes from YAML
 
 LLM-facing wording is data, not Go code. Pipeline stage `04` renders from the
-`generator/config/prompts.yaml`; it does not contain hardcoded question, clue, or
-choice strings. The file's schema, template IDs, placeholder forms, label tables,
-and validation rules are in [`../prompt-templates.md`](../prompt-templates.md).
+`generator/config/prompts.yaml`; it does not contain hardcoded question, clue,
+or choice strings. The file's schema, template IDs, placeholder forms, label
+tables, and validation rules are in
+[`../prompt-templates.md`](../prompt-templates.md).
 
-- `04` reads the `dataset` namespace. The evaluation harness owns its own prompts
-  and does not read this file.
+- `04` reads the `dataset` namespace. The evaluation harness owns its own
+  prompts and does not read this file.
 - Templates cover the question, each clue type, choice descriptions and their
   typed fact phrases, and the operation and CadQuery profile provenance labels.
 - Each template has a stable ID and typed placeholders. `04` validates the file
@@ -116,41 +116,42 @@ harness adds its own system prompt, answer instruction, and submission format;
 ## Language and parallelism
 
 - **Go:** prompt and choice rendering.
-- Rendering is parallel per shard. A pass processes the programs of its shard one
-  at a time in stable `program_sha256` order; a task definition is immutable and
-  rendering has no shared mutable state.
+- Rendering is parallel per shard. A pass processes the programs of its shard
+  one at a time in stable `program_sha256` order; a task definition is immutable
+  and rendering has no shared mutable state.
 - The release table has one deterministic writer. The writer merges rows by
   `task_id`.
-- The release table is committed as deterministic shard parts. A `04` unit is one
-  task; its identity is the definition content and render inputs, not the `03b`
-  part hash ([`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
+- The release table is committed as deterministic shard parts. A `04` unit is
+  one task; its identity is the definition content and render inputs, not the
+  `03b` part hash
+  ([`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
   A shard is flushed at most every 30 seconds or every `--flush-rows` rows,
   whichever comes first. Resume reads the committed parts and skips a `task_id`
   that is already present with the same content hash. A `task_id` whose content
-  hash changed is superseded by the later render revision. A later render revision
-  appends a part instead of rewriting an accepted one. The flush, persistence,
-  and resume rules are in
+  hash changed is superseded by the later render revision. A later render
+  revision appends a part instead of rewriting an accepted one. The flush,
+  persistence, and resume rules are in
   [`../run-contract.md`](../run-contract.md#4-incremental-parquet-persistence).
 
 ## No rejection
 
 Rendering must not reject a task definition. Choice availability, choice
 validity, target ambiguity, answer evidence, and uniqueness are decided in `03`.
-Task quota planning is decided in `03a`. A rejection here is a defect in an earlier
-pipeline stage. A missing template ID or an invalid placeholder is a defect in
-`prompts.yaml`, not a reason to reject a task; `04` stops before writing the
-release.
+Task quota planning is decided in `03a`. A rejection here is a defect in an
+earlier pipeline stage. A missing template ID or an invalid placeholder is a
+defect in `prompts.yaml`, not a reason to reject a task; `04` stops before
+writing the release.
 
 A panic or an unreadable template is a defect in this pipeline stage, not a task
-rejection: `04` stops before writing the release, because continuing would write a
-partial release under a valid identity.
+rejection: `04` stops before writing the release, because continuing would write
+a partial release under a valid identity.
 
 A rendered choice block must have one line per pool entry, in the pool's order,
 with the pool's labels. A block that does not is a defect in the template or the
-renderer, and `04` stops before writing the release. It does not reorder, relabel,
-or drop an entry to make the block fit.
+renderer, and `04` stops before writing the release. It does not reorder,
+relabel, or drop an entry to make the block fit.
 
 ## Not here
 
-Gold-answer correctness and task validity (`03b`), task quota planning (`03a`), and
-release export (`05`).
+Gold-answer correctness and task validity (`03b`), task quota planning (`03a`),
+and release export (`05`).

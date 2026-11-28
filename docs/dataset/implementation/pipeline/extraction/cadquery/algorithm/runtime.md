@@ -2,9 +2,9 @@
 
 **Parent:** [`extraction/README.md`](../../README.md).
 
-This document defines how `02b` turns an accepted `CadQueryAstExtractionResult` into a
-`CadQueryRuntimeExtractionResult`. It specifies the instrumentation ABI, runtime recorder,
-capture rules, and failure boundary.
+This document defines how `02b` turns an accepted `CadQueryAstExtractionResult`
+into a `CadQueryRuntimeExtractionResult`. It specifies the instrumentation ABI,
+runtime recorder, capture rules, and failure boundary.
 
 ## Execution boundary
 
@@ -13,15 +13,16 @@ capture rules, and failure boundary.
   interpreter start and the library import are amortized across programs. Never
   execute two programs in one child.
 - The worker preloads CadQuery and OCP once, with `PYTHONHASHSEED=0` set before
-  the preload. A forked child inherits the preloaded modules, and a program still
-  cannot observe another program's CadQuery or OCP state.
+  the preload. A forked child inherits the preloaded modules, and a program
+  still cannot observe another program's CadQuery or OCP state.
 - Apply 30 seconds wall clock and a 2 GiB address-space budget above the child's
   inherited preload address space by default
   ([`EX-30`](../../decisions.md#ex-30--a-forked-child-reports-through-a-status-document-and-the-parent-commits)).
   The wall clock starts when the child signals that the program is about to
   execute, not when the process is created; import time is worker startup, not
   execution time.
-- Pin CadQuery, OCP, Python, and the extractor version in the environment record.
+- Pin CadQuery, OCP, Python, and the extractor version in the environment
+  record.
 - Kill the child on timeout and record `timeout`.
 - Record `memory` when the address-space limit is reached.
 - Do not persist kernel handles, BRep objects, or raw shape files.
@@ -35,21 +36,21 @@ libraries is a pipeline stage failure, not a per-program rejection.
 The parent creates the per-program part directory as `<target>.tmp-<uuid>` and
 passes its path to the child. The child writes the runtime tables from
 [`../../artifacts.md`](../../artifacts.md) there and exits zero only after all
-tables are closed. The parent reads nothing until the child exits, then validates
-the status, schema, row counts, and hashes, and commits the directory with the
-rename and directory fsync in
+tables are closed. The parent reads nothing until the child exits, then
+validates the status, schema, row counts, and hashes, and commits the directory
+with the rename and directory fsync in
 [`../../../../run-contract.md`](../../../../run-contract.md#41-write-rule). It
-does not re-encode the tables. A non-zero exit without a failure table becomes an
-`internal` failure; the parent keeps only the last 4 KiB of stderr for diagnosis
-and never trusts it as a result.
+does not re-encode the tables. A non-zero exit without a failure table becomes
+an `internal` failure; the parent keeps only the last 4 KiB of stderr for
+diagnosis and never trusts it as a result.
 
 The child must not write to stdout as a result channel. Diagnostic prints are
 not part of the extraction contract and may be discarded.
 
 ## Instrumentation ABI
 
-The CadQuery program AST extraction result supplies one rewrite descriptor per assignment. `02a` rewrites
-each assignment without changing evaluation order.
+The CadQuery program AST extraction result supplies one rewrite descriptor per
+assignment. `02a` rewrites each assignment without changing evaluation order.
 
 A call assignment:
 
@@ -91,18 +92,20 @@ result = __cadqa_alias(
 The rewrite obeys these rules:
 
 - `<rhs>` appears exactly once and is evaluated exactly once.
-- The receiver and arguments are not separately evaluated. The recorder uses
-  the `receiver_var` from the AST extraction result to look up the current runtime state; it does not
-  capture argument values.
+- The receiver and arguments are not separately evaluated. The recorder uses the
+  `receiver_var` from the AST extraction result to look up the current runtime
+  state; it does not capture argument values.
 - Nested `cq.Plane`, `cq.Vector`, `cq.Edge`, `cq.Wire`, filter, and `list`
   expressions stay inside the `evaluate` callable.
 - The instrumented text is generated with the pinned Python AST and is not a
   string substitution.
-- A name used by an `evaluate` callable is the runtime value at the call point. The CadQuery program AST extraction result forbids
-  rebinding, so closure timing is unambiguous.
+- A name used by an `evaluate` callable is the runtime value at the call point.
+  The CadQuery program AST extraction result forbids rebinding, so closure
+  timing is unambiguous.
 
-`__cadqa_alias` propagates the target binding's state, CadQuery workplane, and selected
-category. It creates no operation, state, CadQuery selector result, or effect.
+`__cadqa_alias` propagates the target binding's state, CadQuery workplane, and
+selected category. It creates no operation, state, CadQuery selector result, or
+effect.
 
 ## Capture classes
 
@@ -117,7 +120,8 @@ category. It creates no operation, state, CadQuery selector result, or effect.
 | `none` | sketch, path, `tag`, `toPending` | `Workplane` or path constructor | Binding propagation only. |
 
 A solid state producing operation that returns no solid is a `non_solid_result`
-failure. A failed kernel classification call is a `geometry_capture` failure. A CadQuery selector operation whose receiver has no current state is a
+failure. A failed kernel classification call is a `geometry_capture` failure. A
+CadQuery selector operation whose receiver has no current state is a
 `missing_state` failure.
 
 ## Recorder state
@@ -181,8 +185,8 @@ For `capture = state`:
 6. Capture the shape snapshot.
 
 The Shape snapshot carries the fields in
-[`../features/states.md`](../features/states.md), including `is_solid = true`, `is_valid`, volume,
-bounding box, centroid, counts, and `entity_table_ref`.
+[`../features/states.md`](../features/states.md), including `is_solid = true`,
+`is_valid`, volume, bounding box, centroid, counts, and `entity_table_ref`.
 
 The state is recorded after the assignment returns, using the returned value.
 The recorder never re-executes the operation.
@@ -198,11 +202,11 @@ For `capture = workplane`:
 - Read `frame = result.plane`.
 - Record `origin = frame.origin`, `x_direction = frame.xDir`,
   `normal = frame.zDir`.
-- Record the `workplane_id` from the AST extraction result, operation ID, CadQuery workplane kind, named plane,
-  and program span.
+- Record the `workplane_id` from the AST extraction result, operation ID,
+  CadQuery workplane kind, named plane, and program span.
 
-This is a measured frame, not a derivation from the CadQuery program. It is the frame used by
-`02c` for `workplane_frame` measurements.
+This is a measured frame, not a derivation from the CadQuery program. It is the
+frame used by `02c` for `workplane_frame` measurements.
 
 ## CadQuery selector capture
 
@@ -212,18 +216,19 @@ For `capture = selector`:
 2. Read `selected_values = result.vals()` once.
 3. Require `state_id = bindings[receiver_var].state_id`; null is
    `missing_state`.
-4. Require the CadQuery selector in the AST extraction result category to be `face`, `edge`, or `vertex`.
+4. Require the CadQuery selector in the AST extraction result category to be
+   `face`, `edge`, or `vertex`.
 5. For each selected value, compute its canonical fingerprint and look up the
    entity ID in that state's entity table. A value with no matching entity is an
    `unmapped_entity` failure.
 6. Record the selected entity IDs in canonical order.
 7. Set `count = len(selected_entity_ids)`.
 
-The CadQuery selector result carries `selector_id`, `selector_result_id`, `state_id`,
-`selected_entity_ids`, and `source_span`. It is not a new state.
+The CadQuery selector result carries `selector_id`, `selector_result_id`,
+`state_id`, `selected_entity_ids`, and `source_span`. It is not a new state.
 
-The result binding inherits the receiver's state and CadQuery workplane, and gains the
-CadQuery selector category. A later `filter` uses that category.
+The result binding inherits the receiver's state and CadQuery workplane, and
+gains the CadQuery selector category. A later `filter` uses that category.
 
 ## Accessor and value capture
 
@@ -234,8 +239,8 @@ selected category, so an accessor does not lose the state it reads from. A
 `list` produced by `list(vals())` is a Python list of shapes; it is not a shape
 list.
 
-`val` may return null; that is a successful `none` result. A later solid state producing
-operation on that binding fails with `missing_shape`.
+`val` may return null; that is a successful `none` result. A later solid state
+producing operation on that binding fails with `missing_shape`.
 
 ## Effects
 
@@ -266,27 +271,29 @@ For every solid state producing operation with a state:
   `add_material`, and `before - after` for `remove_material`. A boolean failure
   is a `geometry_capture` failure.
 - The row carries the region solid's `volume`, `area` (total surface area),
-  `bounding_box`, and `centroid`, and `region_id = region:<operation_id>:<sign>`.
+  `bounding_box`, and `centroid`, and
+  `region_id = region:<operation_id>:<sign>`.
 
 For every sketch operation that draws a `cadquery_profile`:
 
 - `area` is the sum of the areas of the planar faces the sketch draws on its
-  CadQuery workplane, measured before the solid-producing operation consumes the CadQuery profile.
+  CadQuery workplane, measured before the solid-producing operation consumes the
+  CadQuery profile.
 - `profile_id` is the AST profile ID and `kernel_call` names the area call.
 - A non-construction sketch that draws no face is a `geometry_capture` failure;
   a construction CadQuery profile has no row.
 
 ## Point probes
 
-For every bindable solid state, emit at most one probe per index, `0` then `1`. Both are
-classified with `shape.isInside(point, geometric_tolerance × d)` on the recorded
-point; `distance_to_face_surface` is the kernel distance from that point to the
-nearest face. A probe whose `distance_to_face_surface` is below the clear-case margin
-is not emitted.
+For every bindable solid state, emit at most one probe per index, `0` then `1`.
+Both are classified with `shape.isInside(point, geometric_tolerance × d)` on the
+recorded point; `distance_to_face_surface` is the kernel distance from that
+point to the nearest face. A probe whose `distance_to_face_surface` is below the
+clear-case margin is not emitted.
 
 - `margin = 100 × geometric_tolerance × d`, with `geometric_tolerance` the
-  default `1e-6` and `d` the length of the state's bounding-box diagonal. A point
-  has no size, so the state supplies the scale.
+  default `1e-6` and `d` the length of the state's bounding-box diagonal. A
+  point has no size, so the state supplies the scale.
 - Probe 0 is the state centroid, rounded to the probe grid.
 - Probe 1 is drawn from the state surface: tessellate the shape at the sampling
   tolerance `0.1` mm, choose one triangle with probability proportional to its
@@ -316,8 +323,8 @@ For each state:
   [`../../canonicalization.md`](../../canonicalization.md).
 
 Entity fields and fingerprint inputs are defined in
-[`../features/entities.md`](../features/entities.md). The entity table is the only basis for CadQuery selector
-membership and CAD graph entities.
+[`../features/entities.md`](../features/entities.md). The entity table is the
+only basis for CadQuery selector membership and CAD graph entities.
 
 ## Topology
 
@@ -354,9 +361,10 @@ execution as a graph input.
 
 ## CadQuery program runtime extraction result identity
 
-`runtime_extraction_result_sha256` is the canonical hash of the complete successful
-result or failure tombstone, using
-[`../../canonicalization.md`](../../canonicalization.md). The cache key includes:
+`runtime_extraction_result_sha256` is the canonical hash of the complete
+successful result or failure tombstone, using
+[`../../canonicalization.md`](../../canonicalization.md). The cache key
+includes:
 
 - `program_sha256`;
 - `ast_extraction_result_sha256`;
@@ -380,8 +388,10 @@ After execution, `02b` validates:
 - every AST operation has exactly one recording;
 - every recording has the expected operation ID, result variable, and method;
 - no extra operation or alias was recorded;
-- every solid state producing operation has a state, unless the failure is terminal;
-- every CadQuery selector result references a state and an existing CadQuery selector in the AST extraction result;
+- every solid state producing operation has a state, unless the failure is
+  terminal;
+- every CadQuery selector result references a state and an existing CadQuery
+  selector in the AST extraction result;
 - every selected entity ID exists in the state entity table;
 - every effect references existing before/after states;
 - the final state is the last state in operation order.

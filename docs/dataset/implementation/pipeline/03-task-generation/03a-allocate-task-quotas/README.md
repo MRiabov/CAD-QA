@@ -12,8 +12,8 @@ definitions are generated.
 
 - Input: CAD graphs for the selected program pool, `ProgramMetadata` from `01a`
   and `ProgramSelection` from `01b`, the support-table derivation, the balance
-  policy (`balance.yaml`), the current `DeficitLedger` (empty on the first plan),
-  and `ProgramReassignmentRequest` records from `03c`.
+  policy (`balance.yaml`), the current `DeficitLedger` (empty on the first
+  plan), and `ProgramReassignmentRequest` records from `03c`.
 - Output: `TaskQuotaPlan` and the derived task reasoning step support table at
   `support/support.parquet`.
 

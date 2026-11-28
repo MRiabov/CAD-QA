@@ -49,8 +49,8 @@ than the changed lines, and it computes the plan.
 4. **Don't-say checker tests.** `tests/ci_cd/test_check_dont_say.py` through
    `pytest`, so the policy and the ratchet behaviour are tested.
 5. **Doc mirror.** `tools/ci_cd/check_doc_mirror.py` requires the same relative
-   path under `streamlined/` and `testing/` for every pipeline stage and sub-step
-   contract doc.
+   path under `streamlined/` and `testing/` for every pipeline stage and
+   sub-step contract doc.
 6. **Directory fanout.** `tools/ci_cd/check_fanout.py` requires every tracked
    directory to have at most 10 immediate subdirectories; the repository root
    has 15. The rule and its exception list are in
@@ -60,8 +60,8 @@ than the changed lines, and it computes the plan.
    `tests/manual_verification/`, and a Go test only beside a non-test `.go`
    file. The rule is in
    [`python-and-golang.md#tests`](../dataset/implementation/python-and-golang.md#tests).
-8. **Plan.** `tools/ci_cd/ci_plan.py` reads the diff and writes the `go` and `python`
-   outputs.
+8. **Plan.** `tools/ci_cd/ci_plan.py` reads the diff and writes the `go` and
+   `python` outputs.
 
 The job does not install the project environment. `rumdl` runs through `uvx`,
 the Don't-say check runs through the Go toolchain, and the remaining Python
@@ -75,8 +75,8 @@ is deliberate.
 
 ## The plan
 
-`tools/ci_cd/ci_plan.py` classifies the changed paths into the test suites they can
-reach. The script is the executable plan; the table explains the intent.
+`tools/ci_cd/ci_plan.py` classifies the changed paths into the test suites they
+can reach. The script is the executable plan; the table explains the intent.
 
 | Changed path | Go | Python | Why |
 |---|---|---|---|
@@ -100,9 +100,9 @@ that cannot be read wakes every suite. Skipping a suite that should have run is
 the expensive mistake; running one that need not have is the cheap one. A new
 top-level path therefore costs a full run until the table learns about it.
 
-The classifier is tested in `tests/ci_cd/test_ci_plan.py`, including the unknown-path
-and empty-diff cases. That is the part a glob filter cannot express: an
-unmatched path would silently skip every suite.
+The classifier is tested in `tests/ci_cd/test_ci_plan.py`, including the
+unknown-path and empty-diff cases. That is the part a glob filter cannot
+express: an unmatched path would silently skip every suite.
 
 ## Test suites
 
@@ -121,14 +121,14 @@ go vet ./...
 go test -count=1 ./...
 ```
 
-`-count=1` is deliberate. The policy tests read `balance.yaml`, `release-checks.yaml`,
-and `tolerance.yaml` from `generator/config/`, and Go's test cache does not
-track those reads. The build cache still works.
+`-count=1` is deliberate. The policy tests read `balance.yaml`,
+`release-checks.yaml`, and `tolerance.yaml` from `generator/config/`, and Go's
+test cache does not track those reads. The build cache still works.
 
 The Go job installs the `worker-bridge` dependency group, not the full
 environment. `generator/internal/shared/python_worker_test.go` starts
-`cadqa_dataset_generator.worker` as a child process, and that worker imports only
-`orjson` and `pydantic`. The group is 8 MB; the full environment is 2.3 GB.
+`cadqa_dataset_generator.worker` as a child process, and that worker imports
+only `orjson` and `pydantic`. The group is 8 MB; the full environment is 2.3 GB.
 
 ### Python
 
@@ -156,14 +156,14 @@ drivers (`hf`, `vastai`, `kaggle`); the suite needs pytest and the worker's
 runtime, nothing else. The result is about 359 MB; the full `dev` environment is
 about 644 MB, and the kernel extra takes it to about 2.3 GB.
 
-The CAD kernel is the `cadquery` extra, not a base dependency. The current
-tests do not import it, and CI does not install it. Only pipeline stage `02b`
-imports it. When the `02b` integration test lands, the `pipeline` suite installs
+The CAD kernel is the `cadquery` extra, not a base dependency. The current tests
+do not import it, and CI does not install it. Only pipeline stage `02b` imports
+it. When the `02b` integration test lands, the `pipeline` suite installs
 `--extra cadquery`; the current suite stays the lean `contract` suite. The
 `pipeline` suite runs the committed pipeline fixture pool and the hand-authored
-golden and oracle programs. It fails rather than skips when the kernel is absent,
-and it fails when it collects zero kernel tests; a marked-skip kernel job that
-passes is the failure mode this rule prevents.
+golden and oracle programs. It fails rather than skips when the kernel is
+absent, and it fails when it collects zero kernel tests; a marked-skip kernel
+job that passes is the failure mode this rule prevents.
 
 The base dependencies still include pyarrow and polars (about 335 MB of the
 359 MB) because the Python worker's pipeline stages read and write Parquet. That
@@ -318,9 +318,9 @@ of checks plus setup, and it buys the single status and the plan.
 filter silently selects no suite. A new top-level directory would then pass CI
 without either suite running.
 
-**Decision.** `tools/ci_cd/ci_plan.py` classifies paths with a typed `JobPlan` and a
-`match` table. An unknown path, an empty diff, or an unreadable diff returns the
-all-true plan.
+**Decision.** `tools/ci_cd/ci_plan.py` classifies paths with a typed `JobPlan`
+and a `match` table. An unknown path, an empty diff, or an unreadable diff
+returns the all-true plan.
 
 **Consequences.** The classifier is unit-tested and the fail-open rule is
 explicit. A new top-level path costs a full run until the table learns about it.

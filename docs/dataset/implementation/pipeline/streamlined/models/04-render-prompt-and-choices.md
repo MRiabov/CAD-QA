@@ -1,9 +1,11 @@
 # 04 render prompt and choices — typed models
 
-> Owning pipeline stage: `04` (Go).
-> Contract: [`../../../04-render-prompt-and-choices.md`](../../04-render-prompt-and-choices.md).
-> Template schema: [`../../../prompt-templates.md`](../../../prompt-templates.md).
-> Release columns: [`../../../../requirements/release-dataset-contract.md`](../../../../requirements/release-dataset-contract.md).
+> Owning pipeline stage: `04` (Go). Contract:
+> [`../../../04-render-prompt-and-choices.md`](../../04-render-prompt-and-choices.md).
+> Template schema:
+> [`../../../prompt-templates.md`](../../../prompt-templates.md). Release
+> columns:
+> [`../../../../requirements/release-dataset-contract.md`](../../../../requirements/release-dataset-contract.md).
 
 ## Input — RenderConfig
 

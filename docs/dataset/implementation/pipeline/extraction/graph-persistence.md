@@ -12,22 +12,25 @@ extraction records is in [`graph-construction.md`](graph-construction.md).
 `relations.parquet`, and `measurements.parquet`. The graph for one program is
 the subset of rows whose `program_id` matches; the tables are one logical table
 each, stored as Parquet shard parts. A program's rows are a partition within a
-shard, not a separate table. Every row carries `program_id` and `graph_schema_version`.
-`graph_schema_version` is constant across the artifact. Physical partitioning and
-file paths are artifact concerns in [`../../artifacts.md`](../../artifacts.md);
-the part layout and resume rule are in
+shard, not a separate table. Every row carries `program_id` and
+`graph_schema_version`. `graph_schema_version` is constant across the artifact.
+Physical partitioning and file paths are artifact concerns in
+[`../../artifacts.md`](../../artifacts.md); the part layout and resume rule are
+in
 [`../../run-contract.md`](../../run-contract.md#3-run-directory).
 
 Parquet and Arrow types are used, not a SQL dialect. `UUID` is
-`FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type. `STRING` is UTF-8. `LIST<T>`
-and `STRUCT<...>` are the standard three-level list and nested group encodings.
+`FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type. `STRING` is UTF-8.
+`LIST<T>` and `STRUCT<...>` are the standard three-level list and nested group
+encodings.
 
-Parquet has no `LowCardinality` logical type. The equivalent is dictionary encoding
-(`RLE_DICTIONARY`), which is an encoding rather than a logical type. Parquet's
-`ENUM` logical annotation is still a string and carries neither the enum value set nor
-a compact code. Closed enum columns here are `STRING` with a closed value set and
-must use dictionary encoding. This maps to `LowCardinality(String)` in a
-columnar store that supports the column type. Join keys are UUID, never enum strings.
+Parquet has no `LowCardinality` logical type. The equivalent is dictionary
+encoding (`RLE_DICTIONARY`), which is an encoding rather than a logical type.
+Parquet's `ENUM` logical annotation is still a string and carries neither the
+enum value set nor a compact code. Closed enum columns here are `STRING` with a
+closed value set and must use dictionary encoding. This maps to
+`LowCardinality(String)` in a columnar store that supports the column type. Join
+keys are UUID, never enum strings.
 
 ### `nodes.parquet`
 
@@ -137,8 +140,8 @@ The catalog is the stored measurement vocabulary. `angle` is not in it: it is a
 derived predicate evaluated at read time from the attributes and measurements
 already listed (`DS-REQ-39`). A curved-edge angle and the path tangent are P1
 and need a stored direction or tangent primitive; that is P1 schema work, not a
-P0 row. Removing `angle` predates the first artifact that could carry the measurement type
-and changes no column or value group, so it does not change
+P0 row. Removing `angle` predates the first artifact that could carry the
+measurement type and changes no column or value group, so it does not change
 `graph_schema_version`.
 
 `distance` is in the catalog only for the measured residue: a pair with a face
@@ -172,8 +175,8 @@ A measurement `tolerance` of null inherits the policy entry for its
 `unit`; a non-null value overrides it. Counts and validity are exact by default
 through the `unitless` policy. A literal length may carry an `exact` override.
 
-Answer-scoring tolerance is not this tolerance type. It belongs to the task definition and
-the release `tolerance` field.
+Answer-scoring tolerance is not this tolerance type. It belongs to the task
+definition and the release `tolerance` field.
 
 #### CAD graph evidence references
 
@@ -191,9 +194,9 @@ the release `tolerance` field.
 
 ### Parquet struct declarations
 
-The schema tables above are the field lists. The nested Parquet groups are written
-out here so the physical schema is unambiguous. `TolerancePolicy` is not a
-Parquet column; it is a run-manifest model listed with the tolerance types.
+The schema tables above are the field lists. The nested Parquet groups are
+written out here so the physical schema is unambiguous. `TolerancePolicy` is not
+a Parquet column; it is a run-manifest model listed with the tolerance types.
 
 ```text
 NodeAttributes = STRUCT<
@@ -275,10 +278,11 @@ chosen; adopting one needs its own decision ([`DS-ADR-04`](../../decisions.md)).
 ### Row order
 
 A complete part is written in a stable sort order, as
-[`run-contract.md`](../../run-contract.md#3-run-directory) requires. The order is
-`(program_id, relation_type, from_node_id, to_node_id)` for `relations.parquet`
-and `(program_id, state_id, subject_node_id, object_node_id, measurement_type)`
-for `measurements.parquet`, comparing the id bytes rather than a derived index.
+[`run-contract.md`](../../run-contract.md#3-run-directory) requires. The order
+is `(program_id, relation_type, from_node_id, to_node_id)` for
+`relations.parquet` and
+`(program_id, state_id, subject_node_id, object_node_id, measurement_type)` for
+`measurements.parquet`, comparing the id bytes rather than a derived index.
 
 The leading endpoint therefore repeats across a run of rows, so its dictionary
 index is a run and the trailing endpoint delta-encodes within it. A reader that
@@ -289,12 +293,12 @@ not part of the row contract.
 
 `TolerancePolicy` is resolved once per run. It is not derived per program and is
 not stored on each measurement. The run manifest carries the policy,
-`tolerance_policy_version`, and `tolerance_policy_sha256`; every graph artifact in
-the run references the same policy. The manifest and the policy file are in
+`tolerance_policy_version`, and `tolerance_policy_sha256`; every graph artifact
+in the run references the same policy. The manifest and the policy file are in
 [`../../run-contract.md`](../../run-contract.md#11-tolerance-policy).
 
-The policy is part of the graph artifact identity. A change to any tolerance is a
-new policy version and a new graph artifact; it never edits an existing graph.
+The policy is part of the graph artifact identity. A change to any tolerance is
+a new policy version and a new graph artifact; it never edits an existing graph.
 Measurement `tolerance` null inherits the policy; a non-null value overrides it.
 
 This policy covers measurement precision only. A relation row carries its own
@@ -311,8 +315,9 @@ release `tolerance` field.
 - `measurements.parquet` stores measurements. A measurement is a graph element,
   not a graph entity: it has a `measurement_id` and never a `node_id`.
 - A graph entity never appears as a measurement row, and a measurement never
-  appears as a CAD graph entity row. `graph-content.md` lists Measurement as an entity
-  category; in storage it is a `measurements.parquet` row, not a CAD graph entity.
+  appears as a CAD graph entity row. `graph-content.md` lists Measurement as an
+  entity category; in storage it is a `measurements.parquet` row, not a CAD
+  graph entity.
 - `state_id` and `operation_id` are scope columns, not attributes. Their
   nullability is defined per node type below.
 - `attributes` is one Parquet struct with one nullable group per node type.
@@ -353,9 +358,9 @@ null optional component is encoded as the empty component.
 `from_node_id`, `to_node_id`, `subject_node_id`, and `object_node_id` are
 canonical lowercase hyphenated UUID strings when they are used as UUIDv5 name
 components. Measurement identity follows `graph-content.md`: the subject or pair
-plus the measurement name. The measurement value, unit, tolerance, and CAD graph evidence do
-not participate in `measurement_id`. The relation tolerance and CAD graph
-evidence do not participate in `relation_id` either.
+plus the measurement name. The measurement value, unit, tolerance, and CAD graph
+evidence do not participate in `measurement_id`. The relation tolerance and CAD
+graph evidence do not participate in `relation_id` either.
 
 `node_id` is not parsed. `node_type` and `local_id` are separate columns, so the
 readable identity components remain available for debugging and filtering.
@@ -369,10 +374,11 @@ only when forming a UUIDv5 name component or writing inspection output.
 
 ## CAD graph entity types and local identity
 
-`local_id` is defined as follows. `node_id` is derived from it, `program_id`, and
-`node_type` as specified in [Graph ID derivation](#graph-id-derivation).
+`local_id` is defined as follows. `node_id` is derived from it, `program_id`,
+and `node_type` as specified in [Graph ID derivation](#graph-id-derivation).
 `ordinal` is a zero-based position in the AST extraction list for the creating
-operation. `index` and `sequence_index` are zero-based. `source_line` is one-based.
+operation. `index` and `sequence_index` are zero-based. `source_line` is
+one-based.
 
 | `node_type` | `local_id` | `state_id` | `operation_id` |
 |---|---|---|---|
@@ -446,31 +452,29 @@ of an edge. These names are a graph schema change from an earlier `SurfaceKind`
 
 ### Attribute rules
 
-- The attribute groups are closed structs. An unknown field rejects the graph; it
-  is not ignored.
+- The attribute groups are closed structs. An unknown field rejects the graph;
+  it is not ignored.
 - Attributes carry identity, classification, and scope only. Numeric geometry,
   counts, distances, angles, bounding boxes, validity, and volume changes are
   measurements, not attributes.
-- `fingerprint_sha256` is the SHA-256 of the canonical geometric fingerprint that
-  `02b` uses to derive `entity_id`. `02b` emits it with `entity_id`; `02c` copies
-  it. It is an audit value, not a measurement. `02c` recomputes it only under
-  `--force`, and a mismatch between the attribute hash, the entity table, and
-  `entity_id` rejects the graph.
+- `fingerprint_sha256` is the SHA-256 of the canonical geometric fingerprint
+  that `02b` uses to derive `entity_id`. `02b` emits it with `entity_id`; `02c`
+  copies it. It is an audit value, not a measurement. `02c` recomputes it only
+  under `--force`, and a mismatch between the attribute hash, the entity table,
+  and `entity_id` rejects the graph.
 - `runtime_extraction_result_sha256` is produced by `02b` and copied by `02c`.
   `02c` verifies it under `--force`; it does not recompute it on the normal
   path.
 - `graph_identity_sha256` is the `02c` unit identity for the program:
-  `(ast_extraction_result_sha256, runtime_extraction_result_sha256,
-  graph_schema_version, graph_builder version, graph_rule_set_version,
-  tolerance policy hash, scope_constants_sha256, implementation_scope)`. It is
-  the per-program identity downstream stages use,
-  so a shard file hash never leaks into `03b`'s identity. It is not a hash of the
-  graph rows and never hashes a float.
+  `(ast_extraction_result_sha256, runtime_extraction_result_sha256, graph_schema_version, graph_builder version, graph_rule_set_version, tolerance policy hash, scope_constants_sha256, implementation_scope)`.
+  It is the per-program identity downstream stages use, so a shard file hash
+  never leaks into `03b`'s identity. It is not a hash of the graph rows and
+  never hashes a float.
 - `shape_hash` is the shape identity hash from `02b`. It is not a measurement.
-- `is_final` is true for exactly one solid-state CAD graph entity when the graph has at
-  least one solid state.
-- `is_closed` is the closed flag reported by the origin graph entity. `02c` does not
-  recompute it from geometry.
+- `is_final` is true for exactly one solid-state CAD graph entity when the graph
+  has at least one solid state.
+- `is_closed` is the closed flag reported by the origin graph entity. `02c` does
+  not recompute it from geometry.
 - `outward_normal` is null when the face is not planar; otherwise it is the unit
   direction that points out of the solid. It is a continuous vector, not one of
   six axes; a prompt renders the axis wording from it.
@@ -479,36 +483,39 @@ of an edge. These names are a graph schema change from an earlier `SurfaceKind`
 - `result_var` is internal provenance. It is never rendered into a prompt.
 - `selector_expression` is the CadQuery selector expression, or null when the
   CadQuery selector is implicit (`faces()` with no argument) or a
-  `NearestToPointSelector`. A null is the absence of an expression, not an
-  empty string and not a sentinel ([`selectors.md`](ast/features/selectors.md#ast-cadquery-selectors),
+  `NearestToPointSelector`. A null is the absence of an expression, not an empty
+  string and not a sentinel
+  ([`selectors.md`](ast/features/selectors.md#ast-cadquery-selectors),
   `DS-REQ-40`).
-- A null optional field means the measurement value is absent. Empty strings and sentinel
-  values such as `-1` are invalid.
+- A null optional field means the measurement value is absent. Empty strings and
+  sentinel values such as `-1` are invalid.
 
 ### Validation invariants
 
-- `node_type` matches the one non-null `attributes` group, and `node_id` uses the
-  `local_id` from the table above.
+- `node_type` matches the one non-null `attributes` group, and `node_id` uses
+  the `local_id` from the table above.
 - `state_id` and `operation_id` follow the table above exactly.
 - `sequence_index` is unique and strictly increases with operation order.
-- Every relation endpoint is an existing `node_id`; every measurement subject and
-  every non-null object is an existing `node_id`; a missing reference rejects the
-  graph.
-- Every P0 CAD graph entity category has a row when the AST extraction result or CadQuery program runtime extraction result has
-  an instance. P1 categories may be absent in a P0 graph.
+- Every relation endpoint is an existing `node_id`; every measurement subject
+  and every non-null object is an existing `node_id`; a missing reference
+  rejects the graph.
+- Every P0 CAD graph entity category has a row when the AST extraction result or
+  CadQuery program runtime extraction result has an instance. P1 categories may
+  be absent in a P0 graph.
 - `MeasurementValue`, `Tolerance`, and `EvidenceRef` each have exactly one
   non-null group matching their `kind`.
-- `measurement_type` determines the measurement value kind and `unit` through the catalog;
-  a mismatch rejects the graph.
+- `measurement_type` determines the measurement value kind and `unit` through
+  the catalog; a mismatch rejects the graph.
 - Every `cadquery_program` CAD graph entity carries `graph_identity_sha256`, and
   it equals the `02c` unit identity recomputed from the program's inputs.
-- `TolerancePolicy`, `tolerance_policy_version`, and `tolerance_policy_sha256` are present in the run manifest, as
+- `TolerancePolicy`, `tolerance_policy_version`, and `tolerance_policy_sha256`
+  are present in the run manifest, as
   [`../../run-contract.md`](../../run-contract.md#2-run-identity-and-the-run-manifest)
   requires.
 - `Tolerance` obeys its `exact`, `absolute`, and `relative` field rules.
-- A change to a CAD graph entity type, attribute field, measurement type, enum value, or
-  measurement value field is a `graph_schema_version` change. Readers reject an unknown
-  version.
+- A change to a CAD graph entity type, attribute field, measurement type, enum
+  value, or measurement value field is a `graph_schema_version` change. Readers
+  reject an unknown version.
 
 ## Relation identity
 
@@ -535,7 +542,8 @@ The deterministic node, relation, and measurement mapping is in
   (P1; a P0 graph carries no CadQuery selector result rows).
 - Attach CAD graph evidence at the same time as each measurement: derived or
   measured, the rule, and references.
-- Compute CAD feature solid state effect deltas from before/after shape snapshots.
+- Compute CAD feature solid state effect deltas from before/after shape
+  snapshots.
 - Skip failure tombstones; tasks that need the failed output are rejected.
 - Reject ambiguous topology rather than guessing.
 
@@ -549,17 +557,18 @@ The deterministic node, relation, and measurement mapping is in
   membership edges.
 
 - **Q3.** *Resolved 2026-10-21.* Option C. Derive a measurement only when the
-  program text fixes it and no later operation can change it: literals, operation
-  counts, and similar syntax facts. Measure geometry and topology from CadQuery
-  execution, including selector membership. CAD graph evidence records whether a
-  measurement was derived or measured, the exact rule, and the references.
+  program text fixes it and no later operation can change it: literals,
+  operation counts, and similar syntax facts. Measure geometry and topology from
+  CadQuery execution, including selector membership. CAD graph evidence records
+  whether a measurement was derived or measured, the exact rule, and the
+  references.
 
-- **CAD topology identity.** *Resolved 2026-10-21.* CAD topology entities use the stable
-  geometric `entity_id` from `02b`. Kernel handles are not persisted.
+- **CAD topology identity.** *Resolved 2026-10-21.* CAD topology entities use
+  the stable geometric `entity_id` from `02b`. Kernel handles are not persisted.
 
-- **CadQuery selector mapping.** *Resolved 2026-10-21.* A selected entity ID that
-  cannot be mapped to a CAD graph entity rejects the graph. The CadQuery selector
-  count invariant must hold; do not drop a partial selector result.
+- **CadQuery selector mapping.** *Resolved 2026-10-21.* A selected entity ID
+  that cannot be mapped to a CAD graph entity rejects the graph. The CadQuery
+  selector count invariant must hold; do not drop a partial selector result.
 
 - **Graph ID type.** *Resolved 2026-10-22.* Graph-local IDs use deterministic
   UUIDv5 stored as native Parquet UUID values. `node_id`, `relation_id`, and
@@ -569,23 +578,25 @@ The deterministic node, relation, and measurement mapping is in
 
 - **Measurement value and type catalog.** *Resolved 2026-10-22.* Measurement
   values are a tagged union of scalar, integer, boolean, point, bounding box,
-  bounding-box change, topology delta, and workplane frame. Measurement types are
-  the closed catalog above. Tolerances are a run-level `TolerancePolicy` stored
-  once in the run manifest, with per-measurement overrides. CAD graph evidence
-  references are a tagged union of CAD graph entity, measurement, operation, program line, and
-  runtime extraction artifact. Answer-scoring tolerance remains separate.
+  bounding-box change, topology delta, and workplane frame. Measurement types
+  are the closed catalog above. Tolerances are a run-level `TolerancePolicy`
+  stored once in the run manifest, with per-measurement overrides. CAD graph
+  evidence references are a tagged union of CAD graph entity, measurement,
+  operation, program line, and runtime extraction artifact. Answer-scoring
+  tolerance remains separate.
 
 - **Extraction input contract.** *Resolved 2026-10-22.* `02c` consumes the
-  complete `CadQueryAstExtractionResult` and `CadQueryRuntimeExtractionResult` from
-  [`README.md`](README.md). The AST and runtime
-  algorithms, canonical ordering, and cross-boundary validation are owned by that
-  contract. P0/P1 CadQuery selectors are limited to face, edge, and vertex membership.
+  complete `CadQueryAstExtractionResult` and `CadQueryRuntimeExtractionResult`
+  from [`README.md`](README.md). The AST and runtime algorithms, canonical
+  ordering, and cross-boundary validation are owned by that contract. P0/P1
+  CadQuery selectors are limited to face, edge, and vertex membership.
 
 - **Typed graph attributes and table scope.** *Resolved 2026-10-22.* Option A.
-  Keep the three-table layout. Store all graph entities in `nodes.parquet`, with a
-  closed `node_type` discriminator and a tagged `NodeAttributes` union whose one
-  non-null group matches the discriminator. Define `local_id`, scope columns, and
-  one typed attribute struct for every entity category in `graph-content.md`.
-  Attributes carry identity, classification, and scope; geometry values remain in
-  `measurements.parquet` with CAD graph evidence. This makes the schema typed,
-  keeps one entity identity per row, and prevents an untyped property bag.
+  Keep the three-table layout. Store all graph entities in `nodes.parquet`, with
+  a closed `node_type` discriminator and a tagged `NodeAttributes` union whose
+  one non-null group matches the discriminator. Define `local_id`, scope
+  columns, and one typed attribute struct for every entity category in
+  `graph-content.md`. Attributes carry identity, classification, and scope;
+  geometry values remain in `measurements.parquet` with CAD graph evidence. This
+  makes the schema typed, keeps one entity identity per row, and prevents an
+  untyped property bag.

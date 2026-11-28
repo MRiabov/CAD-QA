@@ -16,7 +16,8 @@ release never contains it. It is test data with a reviewed diff.
 
 ## Why there are many
 
-Different pipeline stages answer different questions, so each has its own oracle kind:
+Different pipeline stages answer different questions, so each has its own oracle
+kind:
 
 | Oracle kind | Pins | Independent expectation | Owner |
 |---|---|---|---|
@@ -36,18 +37,19 @@ verified gate is `P2-W4`
 pipeline/testing/oracles/<oracle-kind>/<slug>.json
 ```
 
-`<oracle-kind>` names a pipeline stage and a fact kind, lower-case and hyphenated.
-`<slug>` is a stable lower-case slug that matches the file stem. The file is
-UTF-8 JSON with a trailing newline.
+`<oracle-kind>` names a pipeline stage and a fact kind, lower-case and
+hyphenated. `<slug>` is a stable lower-case slug that matches the file stem. The
+file is UTF-8 JSON with a trailing newline.
 
 A new oracle kind gets its own `README.md` with its schema. The schema is
 versioned by `schema_version` in each file.
 
 ## Rules
 
-- **Reviewed like code.** A diff that adds, removes, or changes an expectation is
-  a claim. The reviewer asks which upstream record establishes it. Do not edit an
-  oracle to make a failing pipeline stage pass without a contract change.
+- **Reviewed like code.** A diff that adds, removes, or changes an expectation
+  is a claim. The reviewer asks which upstream record establishes it. Do not
+  edit an oracle to make a failing pipeline stage pass without a contract
+  change.
 - **Environment-pinned.** An oracle records the versions that produced it. A
   version change makes it `stale`, and it is re-derived and re-verified, not
   silently reused.

@@ -24,8 +24,9 @@ testing/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md
 
 `tools/ci_cd/check-doc-mirror` enforces the rule for both `testing/` and
 `streamlined/`. `decisions.md`, `algorithm/`, and `extraction/` are excluded:
-they own rationale and field mechanics, not a pipeline stage contract. `fixtures/`,
-`golden/`, and `oracles/` are additions; the test docs own their paths.
+they own rationale and field mechanics, not a pipeline stage contract.
+`fixtures/`, `golden/`, and `oracles/` are additions; the test docs own their
+paths.
 
 ## Contracts
 

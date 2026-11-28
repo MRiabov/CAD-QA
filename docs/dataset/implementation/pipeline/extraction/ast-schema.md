@@ -44,7 +44,8 @@ following the same rule as the UUID logical type in `DS-ADR-05`.
 
 - `operations`: `AstOperation` records, ascending `order`;
 - `aliases`: `AstAlias` records, ascending `order`;
-- `workplanes`: `AstWorkplane` records in creating-operation order, then ordinal;
+- `workplanes`: `AstWorkplane` records in creating-operation order, then
+  ordinal;
 - `profiles`: `AstProfile` records in the same order;
 - `paths`: `AstPath` records in the same order;
 - `selectors`: `AstSelector` records in the same order.

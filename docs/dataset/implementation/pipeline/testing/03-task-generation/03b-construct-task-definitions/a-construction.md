@@ -50,9 +50,9 @@ than `before`), and every clue is true of every member of the final
 answer-equivalent set. This is the property test; the golden record pins one
 chain, and this test checks the search's accepted output.
 
-Two failures are distinguished. A constructor that skips `clue_narrows` fails the
-first assertion. A constructor that records a pass for a clue whose `after` count
-equals its `before` count fails the second.
+Two failures are distinguished. A constructor that skips `clue_narrows` fails
+the first assertion. A constructor that records a pass for a clue whose `after`
+count equals its `before` count fails the second.
 
 `test_03b_predicate_margin` — every accepted definition's `predicate_margin`
 detail names the predicate, its operand, the two bands, and the side it was
@@ -90,8 +90,8 @@ is false. A stored value that disagrees fails `geometry_required_recorded`.
   definition is rejected.
 
 The test recomputes the dependency count from the fixture graph and asserts the
-validity detail. It also asserts that no dependency chain or operation-id list is
-stored. A P0 run records no `shortcut_resistance` entry.
+validity detail. It also asserts that no dependency chain or operation-id list
+is stored. A P0 run records no `shortcut_resistance` entry.
 
 `test_03b_redundant_clue_rejected` — two assertions on the same program:
 
@@ -100,41 +100,41 @@ stored. A P0 run records no `shortcut_resistance` entry.
    and `after` are both 1 and the definition fails `clue_narrows`. The failure
    names that check, not a generic rejection.
 2. Ask for a four-step length task. Construction yields no accepted definition,
-   one `no_cover` failure row, and a deficit for the unfilled target. It does not
-   add a clue to reach the count.
+   one `no_cover` failure row, and a deficit for the unfilled target. It does
+   not add a clue to reach the count.
 
 **TDD pin:** pins the golden record, the validity record's closed set, the
 redundant-clue rejection, and the no-cover deficit before `03b` exists.
 
 `test_03b_clue_capability` — one parametric test over the clue kinds. For every
-set-narrowing kind, a witness graph where the clue leaves at least two candidates.
-A computed selection (rank, extreme) is aggregation, which is P1 and not a fact
-in the closed vocabulary, so the `P0-W4a` test asserts that the aggregation check
-is not evaluated and the fact vocabulary emits none; its two-candidate witness
-lands with the P1 aggregation work. A global identity name has no witness and is rejected. The
-witness fixtures are a work item; the test names the capability each one must
-provide.
+set-narrowing kind, a witness graph where the clue leaves at least two
+candidates. A computed selection (rank, extreme) is aggregation, which is P1 and
+not a fact in the closed vocabulary, so the `P0-W4a` test asserts that the
+aggregation check is not evaluated and the fact vocabulary emits none; its
+two-candidate witness lands with the P1 aggregation work. A global identity name
+has no witness and is rejected. The witness fixtures are a work item; the test
+names the capability each one must provide.
 
-`test_03b_answer_group` — the box face-area program has two 100 mm² faces. A clue
-chain that leaves both produces one accepted definition whose
+`test_03b_answer_group` — the box face-area program has two 100 mm² faces. A
+clue chain that leaves both produces one accepted definition whose
 `answer_equivalent_set` holds both faces with distinct subjects, and whose
 `target_binding` is one face. The other witness with the same canonical clue
-sequence is a `prompt_unique` duplicate and is not accepted; it writes no failure
-row. A witness with a different clue sequence is a separate definition.
+sequence is a `prompt_unique` duplicate and is not accepted; it writes no
+failure row. A witness with a different clue sequence is a separate definition.
 
 `test_03b_prompt_ambiguous` — two definitions with the same prompt identity but
-different gold answers are rejected as `prompt_ambiguous`, write no accepted row,
-and leave the target as a deficit.
+different gold answers are rejected as `prompt_ambiguous`, write no accepted
+row, and leave the target as a deficit.
 
 `test_03b_necessary_clue_bound` — a candidate set with `m` distinct answers
 accepts at most `m - 1` clue steps. A quota target that asks for `m` clue steps
 produces no accepted definition, and the rejection is `no_cover` or a census
 exclusion, never a redundant clue.
 
-`test_03b_answer_projection_once` — a counting graph reader asserts that one pass
-reads each candidate's answer once per answer meaning, not once per witness or
-comparison. The count is at most candidates times meanings, independent of the
-number of witnesses.
+`test_03b_answer_projection_once` — a counting graph reader asserts that one
+pass reads each candidate's answer once per answer meaning, not once per witness
+or comparison. The count is at most candidates times meanings, independent of
+the number of witnesses.
 
 ## Failure-mode tests
 
@@ -172,8 +172,8 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
 | `test_03b_construction_budget_exhausted` | `TestCoverSearchReportsBudgetExhaustion`. |
 
-`P0-W4a` closes only when every `missing` row in this table has a passing test or
-a recorded contract rename. The table has one remaining `missing` row,
+`P0-W4a` closes only when every `missing` row in this table has a passing test
+or a recorded contract rename. The table has one remaining `missing` row,
 `test_03b_shortcut_resistance`, which is a P1 rule and is not part of this
 milestone. The five tests the milestone closed — validity record completeness,
 geometry requirement, clue capability, answer projection once, and probe deficit
@@ -183,6 +183,7 @@ partial.
 
 ## What this does not prove
 
-- That the answer value is right. That is [`b-answer-semantics.md`](b-answer-semantics.md).
+- That the answer value is right. That is
+  [`b-answer-semantics.md`](b-answer-semantics.md).
 - That the definition is unique. That is
   [`c-definition-identity.md`](c-definition-identity.md).

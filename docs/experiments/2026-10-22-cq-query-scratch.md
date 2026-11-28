@@ -1,19 +1,20 @@
 # CadQuery-query scratch: one-shot and agentic query accuracy by step count
 
-Date: 2026-10-22 · Status: completed for one LLM model, partial coverage. The run graded
-198 of 300 planned tasks: steps 1, 3, and 9 are complete, step 5 has 18 of 60,
-and step 7 was not run.
+Date: 2026-10-22 · Status: completed for one LLM model, partial coverage. The
+run graded 198 of 300 planned tasks: steps 1, 3, and 9 are complete, step 5 has
+18 of 60, and step 7 was not run.
 
 ## Purpose
 
 Test the kernel-query pivot (`docs/dataset/requirements/PRD.md`, KI1): given the
-program text and a task, can an LLM model write a CadQuery query that returns the
-gold answer? And how does accuracy change with the task reasoning step count?
+program text and a task, can an LLM model write a CadQuery query that returns
+the gold answer? And how does accuracy change with the task reasoning step
+count?
 
 ## Setup
 
-- LLM model: `deepseek/deepseek-v4.1-flash-1017` through Merge Gateway, reasoning
-  effort `high`, temperature 0, one sample per task.
+- LLM model: `deepseek/deepseek-v4.1-flash-1017` through Merge Gateway,
+  reasoning effort `high`, temperature 0, one sample per task.
 - Tasks: 300 planned at step counts 1, 3, 5, 7, and 9 (60 each). The run graded
   60 at step 1, 60 at step 3, 18 at step 5, and 60 at step 9.
 - One-shot arm: no execution feedback; the LLM model makes one tool call and is
@@ -26,8 +27,8 @@ gold answer? And how does accuracy change with the task reasoning step count?
   seed `cadqa-cq-scratch-20261022`; 80-program pool; `prompts.yaml` sha256
   `712c1bafde7732a2a124618a53f40ab7e78f26b5d65b988c3199f4230e4dfd9d`.
 - Commands: `uv run python -m experiments.old.cq_query_scratch.cli pool`,
-  `... generate --step-counts 1 3 5 7 9 --quota 60`, `... eval --step-counts ...`,
-  `... report`.
+  `... generate --step-counts 1 3 5 7 9 --quota 60`,
+  `... eval --step-counts ...`, `... report`.
 
 ## Results, one-shot arm
 
@@ -49,12 +50,12 @@ With up to 8 execution turns, step 9 reached 56/60 (93.3%): 2 `wrong` and
 
 ## Interpretation
 
-- **Steps 1, 3, and 5 saturate in the one-shot setting.** All 138 graded tasks at
-  these levels were correct.
+- **Steps 1, 3, and 5 saturate in the one-shot setting.** All 138 graded tasks
+  at these levels were correct.
 - **The one-shot step-9 drop is mostly submission discipline, not query
-  writing.** 19 of the 22 failures at step 9 are `no_tool_call`: the LLM model did
-  not emit a parseable tool call in one turn. The agentic rerun removed every
-  one of those failures.
+  writing.** 19 of the 22 failures at step 9 are `no_tool_call`: the LLM model
+  did not emit a parseable tool call in one turn. The agentic rerun removed
+  every one of those failures.
 - **The remaining agentic failures are entity-selection errors.** Two wrong
   answers and two execution errors out of 60.
 - This supports the view that the query task is easy for this LLM model at the
@@ -63,8 +64,8 @@ With up to 8 execution turns, step 9 reached 56/60 (93.3%): 2 `wrong` and
 
 ## Limitations
 
-- One LLM model, one sample per task, and a partial run: step 7 was not run and step
-  5 has 18 of 60 tasks.
+- One LLM model, one sample per task, and a partial run: step 7 was not run and
+  step 5 has 18 of 60 tasks.
 - The 80-program pool was selected with the old-graph final-face filter for
   comparability with the earlier experiment, so it over-represents flat,
   multi-face programs. The accuracy is not a random CADEvolve-C sample.
@@ -80,8 +81,9 @@ With up to 8 execution turns, step 9 reached 56/60 (93.3%): 2 `wrong` and
 - One-shot: `runs/cq_query_scratch_20261022/` (`calls.jsonl`, `grades.jsonl`,
   `generation_stats.json`, `manifest.json`, `review.html`).
 - Agentic step-9: `runs/cq_query_scratch_20261022/agentic_high/`.
-- Abandoned OpenRouter partial: `runs/cq_query_scratch_20261022/archive_openrouter_partial/`
-  (65 calls, 33 `api_error`; not used).
+- Abandoned OpenRouter partial:
+  `runs/cq_query_scratch_20261022/archive_openrouter_partial/` (65 calls, 33
+  `api_error`; not used).
 - Code: `experiments/old/cq_query_scratch/`.
 - Plan: `plans/oct-22/cq-query-scratch-experiment.md`.
 

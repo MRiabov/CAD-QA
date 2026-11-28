@@ -7,8 +7,8 @@
 with the balance policy in `generator/config/balance.yaml` and the census in
 [`../../../03-task-generation/algorithm/program-capability-census.md`](../../../03-task-generation/algorithm/program-capability-census.md).
 
-This folder mirrors the authoritative `03a` folder. The test contract for this pipeline stage is here; the
-phase tests are the lettered sub-documents.
+This folder mirrors the authoritative `03a` folder. The test contract for this
+pipeline stage is here; the phase tests are the lettered sub-documents.
 
 ## Test inventory
 

@@ -3,16 +3,16 @@
 **Status:** active, 2026-11-21.
 
 Requirements-level decisions for the CAD-QA dataset, in ADR format
-([`../../docs-conventions.md`](../../docs-conventions.md)). A decision here states a
-property of the dataset or of the task unit, without reference to which pipeline stage
-computes it. Implementation decisions that span pipeline stages are in
-[`../implementation/decisions.md`](../implementation/decisions.md); decisions scoped to
-one pipeline stage or module are in that step doc's `## Local decisions` or module `decisions.md`.
-The decision prefix is `DS-REQ-`.
+([`../../docs-conventions.md`](../../docs-conventions.md)). A decision here
+states a property of the dataset or of the task unit, without reference to which
+pipeline stage computes it. Implementation decisions that span pipeline stages
+are in [`../implementation/decisions.md`](../implementation/decisions.md);
+decisions scoped to one pipeline stage or module are in that step doc's
+`## Local decisions` or module `decisions.md`. The decision prefix is `DS-REQ-`.
 
-The entries are grouped: the charter, the task unit, the answer, coverage and balance,
-the release, and the specification. The grouping is editorial; the numbers are the
-citation keys and never change meaning.
+The entries are grouped: the charter, the task unit, the answer, coverage and
+balance, the release, and the specification. The grouping is editorial; the
+numbers are the citation keys and never change meaning.
 
 ---
 
@@ -46,13 +46,14 @@ citation keys and never change meaning.
 ## DS-REQ-03 — Compose tasks; do not enumerate task families, task types, or task patterns
 
 - **Status:** accepted (2026-10-21).
-- **Context:** A flat list of task labels mixed the target, the task reasoning step count,
-  the answer format, and the measurement. Enumerating every combination would be
-  limiting and would force an engineer to write logic for each combination.
-- **Decision:** A task is composed from separate dimensions: the task target, the
-  ordered task clues, the task answer step, the answer format, and the answer
-  meaning. The generator composes these dimensions from the CAD graph. There are
-  no task families, task types, or task patterns.
+- **Context:** A flat list of task labels mixed the target, the task reasoning
+  step count, the answer format, and the measurement. Enumerating every
+  combination would be limiting and would force an engineer to write logic for
+  each combination.
+- **Decision:** A task is composed from separate dimensions: the task target,
+  the ordered task clues, the task answer step, the answer format, and the
+  answer meaning. The generator composes these dimensions from the CAD graph.
+  There are no task families, task types, or task patterns.
 - **Consequences:** Coverage and balance are reported by the dimensions, not by
   a flat label list. A new combination of dimensions does not require a new code
   path.
@@ -69,20 +70,20 @@ citation keys and never change meaning.
 - **Decision:** A clue is one narrowing statement and one task clue step. It is
   described by its clue type — property, relation, comparison, aggregation, or
   provenance — and, when it has a reference, by the clue reduction form of that
-  reference: `filtered`, `selected_in_earlier_clue`, `aggregated`, or `cross_state`. A clue with no
-  reference has no clue reduction form. The 2026-11-24 revision is `DS-REQ-29`:
-  the term is `clue reduction form`, the values are `filtered`,
-  `selected_in_earlier_clue`, `aggregated`, and `cross_state`, and a reference is
-  a set. The answer step is described by `answer_meaning`
-  and has no separate ladder. Task reasoning step count stays the number of clues
-  plus the answer step.
-- **Consequences:** `clue_reduction_form` belongs to the clue's reference binding,
-  not to the clue, so the property clue type carries none. Coverage is checked per
-  clue reduction form for clues that carry a reference; the clue type stays in the
-  per-task profile, so a pair breakdown is derivable. The support table is
-  `clue-reduction-form-by-step`. "Stratified sampling" stays reserved for
-  dataset-level composition; the frequency target for a clue type is a clue quota
-  or clue share.
+  reference: `filtered`, `selected_in_earlier_clue`, `aggregated`, or
+  `cross_state`. A clue with no reference has no clue reduction form. The
+  2026-11-24 revision is `DS-REQ-29`: the term is `clue reduction form`, the
+  values are `filtered`, `selected_in_earlier_clue`, `aggregated`, and
+  `cross_state`, and a reference is a set. The answer step is described by
+  `answer_meaning` and has no separate ladder. Task reasoning step count stays
+  the number of clues plus the answer step.
+- **Consequences:** `clue_reduction_form` belongs to the clue's reference
+  binding, not to the clue, so the property clue type carries none. Coverage is
+  checked per clue reduction form for clues that carry a reference; the clue
+  type stays in the per-task profile, so a pair breakdown is derivable. The
+  support table is `clue-reduction-form-by-step`. "Stratified sampling" stays
+  reserved for dataset-level composition; the frequency target for a clue type
+  is a clue quota or clue share.
 
 ## DS-REQ-05 — Task text does not use variable names
 
@@ -117,10 +118,10 @@ citation keys and never change meaning.
 ## DS-REQ-07 — Comparison clues may name an entity or reuse one selected earlier
 
 - **Status:** accepted (2026-10-21); revised 2026-11-24.
-- **Context:** `requirements/task-structure.md` Q1 asked whether a comparison task clue must
-  name both entities. BrowseComp-style composition lets a later step use a
-  result from an earlier step, and the dataset needs the same freedom without
-  ambiguous references.
+- **Context:** `requirements/task-structure.md` Q1 asked whether a comparison
+  task clue must name both entities. BrowseComp-style composition lets a later
+  step use a result from an earlier step, and the dataset needs the same freedom
+  without ambiguous references.
 - **Decision:** A comparison task clue may name both entities or refer to one
   entity selected by an earlier task clue. Every reference is either filtered
   from the graph or selected earlier. The rule that a reference must resolve to
@@ -136,8 +137,8 @@ citation keys and never change meaning.
 
 ## DS-REQ-29 — A clue reference is a set, reduced from the graph
 
-- **Status:** accepted (2026-11-24). Supersedes the uniqueness rule of `DS-REQ-07`
-  and the enum labels of `DS-REQ-04`.
+- **Status:** accepted (2026-11-24). Supersedes the uniqueness rule of
+  `DS-REQ-07` and the enum labels of `DS-REQ-04`.
 - **Context:** A clue reference was a named graph element that had to resolve to
   exactly one entity. That made the vocabulary a list of names ("the cylindrical
   face") and made every condition ambiguous once it held for more than one
@@ -149,11 +150,11 @@ citation keys and never change meaning.
   reduced to one member by an extreme or rank), or `cross_state` (the
   before/after state pair, P2). All four reduce a set; none creates one. A
   relation or comparison is true when at least one member of the reference set
-  satisfies it; "every" is stated and never implied. Only the task target binding
-  resolves to exactly one entity. The field is `clue_reduction_form`; "clue
-  operand form" is retired.
-- **Consequences:** The article follows the set: `a` for a condition, `the` plus a
-  plural for an earlier clue, and `the` for a description only when it selects
+  satisfies it; "every" is stated and never implied. Only the task target
+  binding resolves to exactly one entity. The field is `clue_reduction_form`;
+  "clue operand form" is retired.
+- **Consequences:** The article follows the set: `a` for a condition, `the` plus
+  a plural for an earlier clue, and `the` for a description only when it selects
   exactly one element of its category in the program. The typed binding carries
   the set expression, not a resolved entity (`MC-50`). Pair emission emits every
   member of a reference class up to one bound, so a set-valued reference reads a
@@ -162,9 +163,10 @@ citation keys and never change meaning.
 ## DS-REQ-30 — A face direction is continuous; the graph stores the outward normal
 
 - **Status:** accepted (2026-11-24).
-- **Context:** Orientation was a six-value categorical feature. A face normal is a
-  direction, so the label needed a tolerance and a rule for a normal that follows
-  no axis, and neither was written: a face at 45 degrees had no defined value.
+- **Context:** Orientation was a six-value categorical feature. A face normal is
+  a direction, so the label needed a tolerance and a rule for a normal that
+  follows no axis, and neither was written: a face at 45 degrees had no defined
+  value.
 - **Decision:** A planar face carries its outward normal as a unit vector in the
   program frame. There is no orientation category and no closed set of axes. A
   clue about direction measures the angle between that vector and the axis it
@@ -180,9 +182,9 @@ citation keys and never change meaning.
 ## DS-REQ-31 — A clue reference states one condition
 
 - **Status:** accepted (2026-11-24).
-- **Context:** A reference is a set reduced from the graph (`DS-REQ-29`), and the
-  prompt has to name that set in one noun phrase. The previous generator narrowed
-  a reference through two steps of its own, as in the
+- **Context:** A reference is a set reduced from the graph (`DS-REQ-29`), and
+  the prompt has to name that set in one noun phrase. The previous generator
+  narrowed a reference through two steps of its own, as in the
   `parameterized_<target>_reference_<kind>_distance` families, which needs a
   second bound set and a wrapper around it.
 - **Decision:** A reference phrase states exactly one condition, chosen from the
@@ -202,9 +204,9 @@ citation keys and never change meaning.
 - **Status:** accepted (2026-11-24).
 - **Context:** The provenance clue could say the task target is built on a named
   CadQuery workplane. A program has one CadQuery workplane in practice, so the
-  clue selected the whole body and narrowed nothing. A frame derived from a face,
-  which is the common interesting case, has no phrase, and a custom frame has
-  none either. The same reasoning applies to a reference and to an operation
+  clue selected the whole body and narrowed nothing. A frame derived from a
+  face, which is the common interesting case, has no phrase, and a custom frame
+  has none either. The same reasoning applies to a reference and to an operation
   description: "the cutBlind operation on the XY CadQuery workplane" does not
   select an operation when the program has one frame.
 - **Decision:** No prompt text names a CadQuery workplane: not a clue, not a
@@ -225,18 +227,18 @@ citation keys and never change meaning.
   box" (`graph-content.md` §2.2). That names a region, not a procedure: it does
   not say how the point is drawn, what seed it uses, or what the clear-case
   margin is relative to. It also hides `false` for a convex state, because every
-  point in the bounding box is inside or on the face surface. A membership answer
-  whose second label cannot occur is not covered.
-- **Decision:** A probe is a point next to the solid state's face surface, on either
-  side, not a point in its bounding box. Probe 0 is the state centroid; probe 1
-  is drawn from the tessellated surface and offset by up to 1 mm on each axis.
-  Both are quantised to a 0.1 mm grid before classification, so the point the
-  prompt shows is the point the kernel classified. When probe 0 survives, probe 1
-  is redrawn until its label differs from probe 0's, so a state supplies one
-  `inside` and one `outside` probe. The clear-case margin for a probe is
-  `100 × geometric_tolerance × d`, `d` the state's bounding-box diagonal, because
-  a point has no size of its own. The draw is seeded from `program_sha256`,
-  `state_id`, and `probe_index`, so a rerun is byte-identical.
+  point in the bounding box is inside or on the face surface. A membership
+  answer whose second label cannot occur is not covered.
+- **Decision:** A probe is a point next to the solid state's face surface, on
+  either side, not a point in its bounding box. Probe 0 is the state centroid;
+  probe 1 is drawn from the tessellated surface and offset by up to 1 mm on each
+  axis. Both are quantised to a 0.1 mm grid before classification, so the point
+  the prompt shows is the point the kernel classified. When probe 0 survives,
+  probe 1 is redrawn until its label differs from probe 0's, so a state supplies
+  one `inside` and one `outside` probe. The clear-case margin for a probe is
+  `100 × geometric_tolerance × d`, `d` the state's bounding-box diagonal,
+  because a point has no size of its own. The draw is seeded from
+  `program_sha256`, `state_id`, and `probe_index`, so a rerun is byte-identical.
 - **Consequences:** A state with positive volume supports both membership
   answers, so the membership cell is reachable on a plain box and no void is
   needed. `runtime_point_probes` carries the margin each probe was tested
@@ -248,27 +250,28 @@ citation keys and never change meaning.
 
 - **Status:** accepted (2026-11-25).
 - **Context:** "A clue narrows" is a local condition: the set after the clue is
-  smaller than the set before it. A chain of locally narrowing clues can still be
-  longer than the reasoning it encodes, because a later clue can imply an earlier
-  one. On a box, "the area of the target face is less than the area of the face
-  touching the bottom" (6 → 4) followed by "the target face touches the left of
-  the bounding box" (4 → 1) leaves the same answer as the position clue alone, so
-  the comparison costs a reasoning step and removes nothing. A rule that only
-  constrains the final clue, "every non-final clue leaves at least two answers",
-  passes that chain.
+  smaller than the set before it. A chain of locally narrowing clues can still
+  be longer than the reasoning it encodes, because a later clue can imply an
+  earlier one. On a box, "the area of the target face is less than the area of
+  the face touching the bottom" (6 → 4) followed by "the target face touches the
+  left of the bounding box" (4 → 1) leaves the same answer as the position clue
+  alone, so the comparison costs a reasoning step and removes nothing. A rule
+  that only constrains the final clue, "every non-final clue leaves at least two
+  answers", passes that chain.
 - **Decision:** Every task clue must be necessary. Removing it and running the
-  remaining clues in order must leave at least two distinct answers, or change the
-  answer, compared with `same_answer` at the task's precision (`DS-REQ-15`). A clue
-  that passes neither test is redundant: it is dropped and the task shortened, or
-  the chain is rejected; it is never kept to reach a task reasoning step count. The
-  achievable step count of a chain is its number of necessary clues plus the
-  answer step.
+  remaining clues in order must leave at least two distinct answers, or change
+  the answer, compared with `same_answer` at the task's precision (`DS-REQ-15`).
+  A clue that passes neither test is redundant: it is dropped and the task
+  shortened, or the chain is rejected; it is never kept to reach a task
+  reasoning step count. The achievable step count of a chain is its number of
+  necessary clues plus the answer step.
 - **Consequences:** The validity record carries the check as `clue_necessary`
-  beside `clue_narrows` (`TG-1`), and a definition that fails either is a failure
-  row. A clue chain over a continuous answer needs a candidate set that shrinks
-  gradually, so those chains are shorter on average than identity chains. A gold
-  record and a prompt example are checked the same way: an example whose clue can
-  be dropped is a defect in the example, not a shape of task.
+  beside `clue_narrows` (`TG-1`), and a definition that fails either is a
+  failure row. A clue chain over a continuous answer needs a candidate set that
+  shrinks gradually, so those chains are shorter on average than identity
+  chains. A gold record and a prompt example are checked the same way: an
+  example whose clue can be dropped is a defect in the example, not a shape of
+  task.
 
 ## DS-REQ-36 — Parallel and perpendicular are renderings of the angle
 
@@ -291,10 +294,10 @@ citation keys and never change meaning.
   stays expressible without a discrete relation. The face–face convention stays
   the angle between outward normals, 0–180 degrees.
 - **Consequences:** `parallel_to` and `perpendicular_to` leave
-  `graph-content.md` §3.3 and the P0 pair kinds; the P0 pair kinds are `distance`
-  and `angle`. `coplanar_with` and `coaxial_with` stay P1 relations because
-  neither reduces to one angle. `RelationType` loses both values in the graph,
-  the prompt label table, and the oracle schemas. The prompt template
+  `graph-content.md` §3.3 and the P0 pair kinds; the P0 pair kinds are
+  `distance` and `angle`. `coplanar_with` and `coaxial_with` stay P1 relations
+  because neither reduces to one angle. `RelationType` loses both values in the
+  graph, the prompt label table, and the oracle schemas. The prompt template
   `dataset.clue.relation.angle` renders the pair-angle clue, and `prompts.yaml`
   moves to `cadqa_prompt_v10`. A renderer may still say "parallel" or
   "perpendicular" for 0/180 or 90, but the clue and the answer carry the number.
@@ -303,8 +306,8 @@ citation keys and never change meaning.
 
 ## DS-REQ-37 — A pair is emitted for every member of a reference class, up to one bound
 
-- **Status:** accepted (2026-11-25). Closes `MC-50` and the pair-emission half of
-  `DS-REQ-29`. The `angle` half is superseded by `DS-REQ-39`; the `distance`
+- **Status:** accepted (2026-11-25). Closes `MC-50` and the pair-emission half
+  of `DS-REQ-29`. The `angle` half is superseded by `DS-REQ-39`; the `distance`
   half is refined by `DS-REQ-41` for the derived vertex/straight-edge subset.
 - **Context:** `DS-REQ-29` makes a clue reference a set read existentially, but
   the pair emission rule still required one endpoint to resolve to exactly one
@@ -347,16 +350,16 @@ citation keys and never change meaning.
   that does not bind a state has no well-defined possible-answer set and its
   answer can differ between snapshots.
 - **Decision:** P0 tasks refer to the final solid state only. P1 adds one named
-  intermediate state, identified by its producing operation. P2 adds before/after
-  pairs for material-change and topology-change answers. The state is bound
-  before the clue chain starts and is named in the user prompt; a clue never
-  introduces it.
+  intermediate state, identified by its producing operation. P2 adds
+  before/after pairs for material-change and topology-change answers. The state
+  is bound before the clue chain starts and is named in the user prompt; a clue
+  never introduces it.
 - **Consequences:** `TaskDefinition` carries `state_scope`, which is `final` in
   P0. The possible-answer set is defined per state scope. A clue that needs
   another state is rejected rather than resolved by convention. An effect answer
   that reads the bound operation's recorded delta needs no second state, so
-  material-change and topology-change answers are P0. Only an answer that compares
-  two states waits for P2.
+  material-change and topology-change answers are P0. Only an answer that
+  compares two states waits for P2.
 
 ## DS-REQ-09 — Cross-state `same_as` is P2
 
@@ -381,17 +384,16 @@ citation keys and never change meaning.
 - **Status:** accepted (2026-11-21).
 - **Context:** The pair emission rule made pair rows a product of one endpoint
   set and the entity count, but it applied to every solid state. `DS-REQ-08`
-  binds a P0
-  task to the final state and a P1 task to one named intermediate state, so pair
-  rows for the other states were written, sorted, hashed, read by `03`, and never
-  used. In the measured 1,000-program artifact, 82% of 20.1M relations were
-  pairwise comparisons and there were 2,310 solid states, so the unused share is
-  large.
+  binds a P0 task to the final state and a P1 task to one named intermediate
+  state, so pair rows for the other states were written, sorted, hashed, read by
+  `03`, and never used. In the measured 1,000-program artifact, 82% of 20.1M
+  relations were pairwise comparisons and there were 2,310 solid states, so the
+  unused share is large.
 - **Decision:** Pair relations and pair measurements are emitted only for the
   solid states the release implementation scope can bind: the final state in P0,
-  the final and one named intermediate state in P1, and both states of a declared
-  pair in P2. Per-entity measurements, containment relations, and effect
-  measurements stay total over every state.
+  the final and one named intermediate state in P1, and both states of a
+  declared pair in P2. Per-entity measurements, containment relations, and
+  effect measurements stay total over every state.
 - **Consequences:** The dominant relation mass drops by roughly the number of
   unbindable states per program, and `02c` writes and `03` reads less.
   `implementation_scope` enters the `02c` identity so a cached graph cannot be
@@ -439,11 +441,11 @@ citation keys and never change meaning.
 - **Status:** accepted (2026-10-21).
 - **Context:** The dataset must be objectively checkable, and an LLM in the
   trusted path would make the correct answer unauditable.
-- **Decision:** Every answer is produced by running the CadQuery program or by an
-  exact derivation from the program and its geometry, and is recorded with
+- **Decision:** Every answer is produced by running the CadQuery program or by
+  an exact derivation from the program and its geometry, and is recorded with
   answer evidence. No LLM writes or judges an answer.
-- **Consequences:** A guessed or approximate value is not answer evidence. A task
-  whose answer cannot be produced with answer evidence is rejected.
+- **Consequences:** A guessed or approximate value is not answer evidence. A
+  task whose answer cannot be produced with answer evidence is rejected.
 
 ## DS-REQ-14 — Numeric answers use 4 significant figures
 
@@ -465,19 +467,20 @@ citation keys and never change meaning.
 - **Context:** Entity uniqueness and answer uniqueness conflict. A measurement
   answer can have several entities that all produce the same number, which is
   answerable; an identity answer cannot, because two entities are two labels.
-  Choosing one rule globally either rejects symmetric measurement tasks or admits
-  ambiguous identity tasks.
+  Choosing one rule globally either rejects symmetric measurement tasks or
+  admits ambiguous identity tasks.
 - **Decision:** Answer uniqueness compares every entity in the answer-equivalent
   set using `same_answer`, a relation supplied by the answer meaning and the
   answer format. Identity answers compare entities; numeric answers compare
   canonical strings at the stated precision; label answers compare labels. The
   chain search terminates on answer uniqueness, never on a set size of one.
-- **Consequences:** The answer-equivalent set is recorded in the answer evidence.
-  `same_answer` is the comparison the release grader performs, so a task cannot
-  pass build-time uniqueness and fail scoring. A comparison clue uses the same
-  precision to decide whether a measured difference is real. An identity answer
-  in multiple-choice format requires a singleton set. `position`, `extent`, and
-  the change answer meanings need their own equality rule before they ship.
+- **Consequences:** The answer-equivalent set is recorded in the answer
+  evidence. `same_answer` is the comparison the release grader performs, so a
+  task cannot pass build-time uniqueness and fail scoring. A comparison clue
+  uses the same precision to decide whether a measured difference is real. An
+  identity answer in multiple-choice format requires a singleton set.
+  `position`, `extent`, and the change answer meanings need their own equality
+  rule before they ship.
 
 ## DS-REQ-35 — One task per prompt identity
 
@@ -490,10 +493,10 @@ citation keys and never change meaning.
 - **Decision:** Two definitions share a **prompt identity** when they agree on
   `program_sha256`, target category, canonical task clue sequence, answer
   meaning, answer format, and choice pool. Construction groups definitions by
-  prompt identity before acceptance. A group that agrees on the gold answer keeps
-  one definition, chosen by stable candidate order, and records the others as
-  `prompt_unique` duplicates; a duplicate is not accepted and does not consume
-  quota. A group whose definitions disagree on the gold answer is a
+  prompt identity before acceptance. A group that agrees on the gold answer
+  keeps one definition, chosen by stable candidate order, and records the others
+  as `prompt_unique` duplicates; a duplicate is not accepted and does not
+  consume quota. A group whose definitions disagree on the gold answer is a
   `prompt_ambiguous` defect, and the pass accepts none of them. The kept
   definition's answer-equivalent set still holds every equal-answer candidate.
 - **Consequences:** A release row has a distinct prompt identity, so the release
@@ -541,44 +544,46 @@ citation keys and never change meaning.
 - **Context:** Coverage requires a supported value to appear at all; balance
   requires its share at a task reasoning step count to stay within half to twice
   the conditional release share. Clue reduction forms are unevenly available:
-  `selected_in_earlier_clue` needs an earlier clue, `cross_state` waits for P2, a property clue
-  has no reduction form, and an aggregation with an `aggregated` reference is two
-  clues. A balance range at a step count where a form cannot exist would be
-  vacuous or would force invalid tasks.
-- **Decision:** In P0, clue reduction form is a coverage dimension: every supported
-  form appears at each step count where the support table says it is supported.
-  Balance over clue reduction form is P1, once the support grid is dense enough for
-  a proportional target.
-- **Consequences:** `03a` adds clue reduction form as a coverage dimension with a
-  minimum and no balance range in P0. The support table's `clue_reduction_form`
-  rows decide which forms are required at each step count. A missing form at a step
-  count is a coverage gap, not a balance problem. Coverage-only is a concession,
-  not a good property: it guarantees that each form appears, not that the forms
-  are usefully mixed, so a P0 release can concentrate one clue reduction form. P1
-  balance is the correction, and until it exists the clue reduction form distribution is
-  reported but not enforced. Severe imbalance promotes the balance target into P0
-  for that release: the P1 balance check is computed and reported without
-  blocking, and a form below a quarter or above four times its conditional share
-  is severe. The release is then rebalanced or the miss is recorded with its
-  reason. The quarter and four-times bounds are provisional.
+  `selected_in_earlier_clue` needs an earlier clue, `cross_state` waits for P2,
+  a property clue has no reduction form, and an aggregation with an `aggregated`
+  reference is two clues. A balance range at a step count where a form cannot
+  exist would be vacuous or would force invalid tasks.
+- **Decision:** In P0, clue reduction form is a coverage dimension: every
+  supported form appears at each step count where the support table says it is
+  supported. Balance over clue reduction form is P1, once the support grid is
+  dense enough for a proportional target.
+- **Consequences:** `03a` adds clue reduction form as a coverage dimension with
+  a minimum and no balance range in P0. The support table's
+  `clue_reduction_form` rows decide which forms are required at each step count.
+  A missing form at a step count is a coverage gap, not a balance problem.
+  Coverage-only is a concession, not a good property: it guarantees that each
+  form appears, not that the forms are usefully mixed, so a P0 release can
+  concentrate one clue reduction form. P1 balance is the correction, and until
+  it exists the clue reduction form distribution is reported but not enforced.
+  Severe imbalance promotes the balance target into P0 for that release: the P1
+  balance check is computed and reported without blocking, and a form below a
+  quarter or above four times its conditional share is severe. The release is
+  then rebalanced or the miss is recorded with its reason. The quarter and
+  four-times bounds are provisional.
 
 ## DS-REQ-19 — Clue reduction form is reported as a descriptive breakdown, not a difficulty axis
 
 - **Status:** accepted (2026-11-20).
-- **Context:** `DS-REQ-16` makes task reasoning step count the only measure of task
-  difficulty, and `DS-REQ-18` makes clue reduction form a P0 coverage dimension.
-  Coverage alone does not show how the forms combine inside one task, and the
-  per-task clue reduction form profile is already part of the definition.
+- **Context:** `DS-REQ-16` makes task reasoning step count the only measure of
+  task difficulty, and `DS-REQ-18` makes clue reduction form a P0 coverage
+  dimension. Coverage alone does not show how the forms combine inside one task,
+  and the per-task clue reduction form profile is already part of the
+  definition.
 - **Decision:** Every task definition records `clue_reduction_form_profile`, the
   ordered clue type and clue reduction form of each clue. The release reports
   aggregate coverage per task reasoning step count, and the per-task clue
-  reduction form profile stays available. Clue reduction form is descriptive; it is
-  not a difficulty label, and `DS-REQ-16` is unchanged.
-- **Consequences:** The release table carries `clue_reduction_form_profile`, and `05`
-  checks coverage per clue reduction form. The recorded entry keeps the clue type, so a
-  `(clue_type, clue_reduction_form)` breakdown is derivable without a second support
-  table. Benchmark results may name the step counts and clue reduction forms they
-  cover, without ranking tasks by clue reduction form.
+  reduction form profile stays available. Clue reduction form is descriptive; it
+  is not a difficulty label, and `DS-REQ-16` is unchanged.
+- **Consequences:** The release table carries `clue_reduction_form_profile`, and
+  `05` checks coverage per clue reduction form. The recorded entry keeps the
+  clue type, so a `(clue_type, clue_reduction_form)` breakdown is derivable
+  without a second support table. Benchmark results may name the step counts and
+  clue reduction forms they cover, without ranking tasks by clue reduction form.
 
 ## DS-REQ-20 — A release dataset is one table
 
@@ -603,9 +608,9 @@ citation keys and never change meaning.
 
 - **Status:** accepted (2026-10-21).
 - **Context:** "Answer key" is an assessment-artifact term. It entered the PRD
-  as a file-layout concept before the dataset data model existed, which implied a
-  separate container that the product does not need. The release still contains
-  answers for training and scoring; the prompt does not.
+  as a file-layout concept before the dataset data model existed, which implied
+  a separate container that the product does not need. The release still
+  contains answers for training and scoring; the prompt does not.
 - **Decision:** The release dataset has tasks and their correct answers. The
   prompt contains no answer. There is no separate answer-key object. The
   technical specification chooses how answer columns are represented.
@@ -634,41 +639,41 @@ citation keys and never change meaning.
 - **Status:** accepted (2026-11-21).
 - **Context:** The release stored `gold_answer_json`, `tolerance_json`, and
   `answer_evidence_json` as canonical JSON text, and `05` parsed them per row.
-  `DS-ADR-03` bans per-row JSON on bulk paths, and `DS-ADR-04` measured JSON text at 41x
-  the Parquet size and 57x the read time. `answer_evidence` also carried the full
-  answer-equivalent set, which can hold one entry per candidate (up to
-  `max_state_entities`), so "small enough to keep with the task" was an
+  `DS-ADR-03` bans per-row JSON on bulk paths, and `DS-ADR-04` measured JSON
+  text at 41x the Parquet size and 57x the read time. `answer_evidence` also
+  carried the full answer-equivalent set, which can hold one entry per candidate
+  (up to `max_state_entities`), so "small enough to keep with the task" was an
   assumption, not a bound.
 - **Decision:** The answer columns are typed Parquet structs: `AnswerValue` (a
   tagged union with canonical decimal text for numbers), `Tolerance`, and
   `AnswerEvidence`. The release carries the answer-equivalent count and the
   shared answer, not the full set; the full set stays in the task definition.
-  `structured` is the only JSON text, for the CadQuery workplane-state answer, and
-  `answer_schema_version` versions its shape.
+  `structured` is the only JSON text, for the CadQuery workplane-state answer,
+  and `answer_schema_version` versions its shape.
 - **Consequences:** `05` validates typed fields instead of parsing JSON, and a
   release row cannot grow with the candidate count. `04` copies typed values and
   never serializes an answer. The canonical text for numbers is unchanged, so Go
-  and Python still agree byte for byte. A consumer that read the old JSON columns
-  is unaffected because no release has been published.
+  and Python still agree byte for byte. A consumer that read the old JSON
+  columns is unaffected because no release has been published.
 
 ## DS-REQ-24 — The dataset prompt is the user message
 
 - **Status:** accepted (2026-11-20).
 - **Context:** The prompt could be delivered as a system prompt. Many training
-  stacks strip or special-case the system role, and a dataset that ships its task
-  as a system prompt trains an LLM model to treat a CAD-QA question as a standing
-  instruction rather than a request. The dataset also should not own harness
-  policy: retry rules, tool access, answer extraction, and the answer instruction
-  and submission format belong to whoever runs the LLM model.
+  stacks strip or special-case the system role, and a dataset that ships its
+  task as a system prompt trains an LLM model to treat a CAD-QA question as a
+  standing instruction rather than a request. The dataset also should not own
+  harness policy: retry rules, tool access, answer extraction, and the answer
+  instruction and submission format belong to whoever runs the LLM model.
 - **Decision:** The release `prompt` column is the user message. The dataset
-  supplies no system prompt. A harness may add its own, and the dataset card says
-  that the dataset does not.
+  supplies no system prompt. A harness may add its own, and the dataset card
+  says that the dataset does not.
 - **Consequences:** Training blindly on the prompt column uses the normal
-  user-turn shape. A harness that adds a system prompt does not change the release
-  row, so `prompt_sha256` still identifies the dataset content. The frame
-  convention stays inside the user message because it is task context; the answer
-  instruction and submission format do not, because a consumer must be free to
-  change them without rewriting the dataset prompt.
+  user-turn shape. A harness that adds a system prompt does not change the
+  release row, so `prompt_sha256` still identifies the dataset content. The
+  frame convention stays inside the user message because it is task context; the
+  answer instruction and submission format do not, because a consumer must be
+  free to change them without rewriting the dataset prompt.
 
 ## DS-REQ-25 — Plausible near-miss distractors are P2
 
@@ -683,21 +688,23 @@ citation keys and never change meaning.
   generated, the task is rejected.
 - **Consequences:** P0 and P1 can ship without the near-miss audit. P2 adds the
   error-mode catalog, choice audit, and review. The open question is Q6 in
-  `implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md` until P2 is implemented.
+  `implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md`
+  until P2 is implemented.
 
 ## DS-REQ-26 — The thesis release ladder is 1–10; 6–10 is P1 and gated
 
 - **Status:** accepted (2026-11-21).
-- **Context:** The pre-rebuild ladder was `{2,3,4,5}` because synthesis floored at
+- **Context:** The pre-rebuild ladder was `{2,3,4,5}` because synthesis floored
+  at
   2. The paper promises up to ten hops, and the owner wants the thesis release
   to reach ten. The dataset PRD already makes 1-step the warmup and drops
   0-step. A flat P2 for 6–10 would make the paper's 1–10 claim false.
 - **Decision:** The thesis release targets task reasoning step counts 1 through
   10. Steps 1–5 are P0. Steps 6–10 are P1, not P2: they are part of the thesis
-  release only when a synthesis pilot and a manual review pass the 6–10 release gate in
-  `requirements/PRD.md` section 6.1. If the release gate fails, the release is 1–5 and
-  every result names that range; the paper must not claim 1–10. There is no
-  0-step task.
+  release only when a synthesis pilot and a manual review pass the 6–10
+  release gate in `requirements/PRD.md` section 6.1. If the release gate
+  fails, the release is 1–5 and every result names that range; the paper
+  must not claim 1–10. There is no 0-step task.
 - **Consequences:** `balance.yaml` carries a 1–10 mix with a 6–10 tail and a
   P0-only fallback mix. The training docs' floor at hop 2 and the `{2,3,4,5}`
   references are superseded. The test split must report per-tier counts at
@@ -715,9 +722,9 @@ citation keys and never change meaning.
   the same program pool and labeled inside the dataset.
   Training, validation, and test are split by CADEvolve program family at
   approximately 70/15/15; the same family never appears in more than one part.
-- **Consequences:** Warmup tasks may be used for training. The test part is never
-  trained on, tuned on, or used to choose an LLM model. `ETL-3` defines the
-  program-family identity.
+- **Consequences:** Warmup tasks may be used for training. The test part is
+  never trained on, tuned on, or used to choose an LLM model. `ETL-3` defines
+  the program-family identity.
 
 ## DS-REQ-28 — Task definitions and task quota planning are specified together
 
@@ -725,11 +732,11 @@ citation keys and never change meaning.
 - **Context:** The dimensions and balance rules do not define the set of tasks.
   "Enumerate all tasks" is ambiguous until the task identity, the valid-task
   set, and the task quota plan are defined.
-- **Decision:** The task-definition contract defines the task tuple and canonical
-  identity, the valid-task set, the validity oracle, exact task reasoning step
-  count accounting, the typed clue predicate schema, the answer meaning to
-  answer format map, the task quota planning and sampling algorithm, deterministic
-  ordering, deduplication, serialization, and split assignment.
+- **Decision:** The task-definition contract defines the task tuple and
+  canonical identity, the valid-task set, the validity oracle, exact task
+  reasoning step count accounting, the typed clue predicate schema, the answer
+  meaning to answer format map, the task quota planning and sampling algorithm,
+  deterministic ordering, deduplication, serialization, and split assignment.
 - **Consequences:** Implementation starts from the `03` contract.
   `requirements/task-structure.md` and this file define the target; `03a`
   defines planning and `03b` defines construction.
@@ -738,24 +745,26 @@ citation keys and never change meaning.
 
 - **Status:** accepted (2026-11-25).
 - **Context:** R-5 was P0 but was phrased as LLM-model behaviour, and neither a
-  construction rule nor a release check measured it. A per-task quality gate over the
-  text-only derivability of an answer would need closed forms for booleans,
-  CadQuery selectors, and topology, which is a symbolic CAD kernel. The CAD graph already
-  records the operation that produced each entity and the state chain, so the
-  answer's dependency depth is available without a second geometry engine.
+  construction rule nor a release check measured it. A per-task quality gate
+  over the text-only derivability of an answer would need closed forms for
+  booleans, CadQuery selectors, and topology, which is a symbolic CAD kernel.
+  The CAD graph already records the operation that produced each entity and the
+  state chain, so the answer's dependency depth is available without a second
+  geometry engine.
 - **Decision:** R-5 is P1. `03b` runs a `shortcut_resistance` quality gate on a
-  shape-required definition. The quality gate resolves the answer dependency chain from
-  the graph, records its operation count and topology dependency, and rejects a
-  definition whose chain is below `dependency_operation_min` with no topology
-  dependency. An unresolved chain is `unknown` and rejects. The check is one
-  small validity detail per definition; it does not store the chain. The P0
-  release does not run the quality gate and makes no R-5 claim. The Phase 2 baseline
-  measures the LLM-model consequence.
+  shape-required definition. The quality gate resolves the answer dependency
+  chain from the graph, records its operation count and topology dependency, and
+  rejects a definition whose chain is below `dependency_operation_min` with no
+  topology dependency. An unresolved chain is `unknown` and rejects. The check
+  is one small validity detail per definition; it does not store the chain. The
+  P0 release does not run the quality gate and makes no R-5 claim. The Phase 2
+  baseline measures the LLM-model consequence.
 - **Consequences:** A task that fails the quality gate is a failure row, not a
-  `TaskDefinition`; the constructor does not persist it. The release schema and the release-check policy are unchanged. The P1 release report counts the rejections and
-  records the threshold and topology list. The quality gate is a conservative floor: a
-  multi-operation closed form can pass, which the report states rather than
-  hides.
+  `TaskDefinition`; the constructor does not persist it. The release schema and
+  the release-check policy are unchanged. The P1 release report counts the
+  rejections and records the threshold and topology list. The quality gate is a
+  conservative floor: a multi-operation closed form can pass, which the report
+  states rather than hides.
 
 ---
 
@@ -763,26 +772,26 @@ citation keys and never change meaning.
 
 - **Status:** accepted (2026-11-28). Closes `MC-88`.
 - **Context:** `graph-content.md` §2 and §3.5 and `task-structure.md` §2.2 put
-  the CadQuery selector result at P1, but `graph-content.md` §4 gave `Count` over
-  "Solid state, face, CadQuery selector result" at P0 and
-  `graph-completeness.md` §5 carried `selected_count` without a priority, so a P0
-  completeness report would enforce a measurement the must-extract set omitted.
-  The storage catalog also declared `selector_expression` a non-empty string
-  while the `02a` CadQuery selector record is null for an implicit `faces()` and
-  a `NearestToPointSelector`, so a P0 program using one of those forms had no
-  legal stored value.
-- **Decision:** The CadQuery selector result and its `selected_count` measurement
-  are P1 for the first release. The P0 `Count` row names solid state and face
-  only; `selected_by`, `selected_from`, and `selected_count` are reported but not
-  enforced in a P0 release and are not must-extract cells.
+  the CadQuery selector result at P1, but `graph-content.md` §4 gave `Count`
+  over "Solid state, face, CadQuery selector result" at P0 and
+  `graph-completeness.md` §5 carried `selected_count` without a priority, so a
+  P0 completeness report would enforce a measurement the must-extract set
+  omitted. The storage catalog also declared `selector_expression` a non-empty
+  string while the `02a` CadQuery selector record is null for an implicit
+  `faces()` and a `NearestToPointSelector`, so a P0 program using one of those
+  forms had no legal stored value.
+- **Decision:** The CadQuery selector result and its `selected_count`
+  measurement are P1 for the first release. The P0 `Count` row names solid state
+  and face only; `selected_by`, `selected_from`, and `selected_count` are
+  reported but not enforced in a P0 release and are not must-extract cells.
   `CadQuerySelectorResultAttributes.selector_expression` is nullable: it is the
   CadQuery selector expression, or null for an implicit CadQuery selector or a
   `NearestToPointSelector`, never an empty string and never a sentinel.
-- **Consequences:** `02c` emits no CadQuery selector result entity in a P0 graph,
-  and the completeness report expects zero rather than treating the absence as a
-  defect. The P1 entity arrives with an expression representation that its
-  CadQuery selector forms already need, so no sentinel is invented. Nullable
-  `selector_expression` is a `graph_schema_version` change.
+- **Consequences:** `02c` emits no CadQuery selector result entity in a P0
+  graph, and the completeness report expects zero rather than treating the
+  absence as a defect. The P1 entity arrives with an expression representation
+  that its CadQuery selector forms already need, so no sentinel is invented.
+  Nullable `selector_expression` is a `graph_schema_version` change.
 
 ---
 
@@ -814,8 +823,8 @@ citation keys and never change meaning.
   tangent are P1; each needs a stored direction or tangent primitive, because
   only the kernel computes it exactly. `Angle` leaves the dense pair kinds and
   the stored measurement catalog. The rule version is part of the `03b`
-  constructor identity, so a rule change makes a new task, not a reinterpretation
-  of an accepted one.
+  constructor identity, so a rule change makes a new task, not a
+  reinterpretation of an accepted one.
 - **Consequences:** `02c` emits no `angle` rows. The must-extract set replaces
   `measurement:angle@pair` with derived-predicate cells; the completeness report
   checks that the primitive rows and the rule are present, not a row count. A
@@ -888,14 +897,14 @@ citation keys and never change meaning.
   [P0 vocabulary matrix](views/p0-vocabulary.md), which the owner reviews. Each
   row carries either a verified task-construction oracle, which is the
   expectation the constructor must reproduce, or a recorded deferral naming the
-  release that adds that vocabulary value. A golden record does not carry a row: it pins
-  what the constructor did, so it cannot witness what the vocabulary requires.
-  The matrix is not a Cartesian product, because `DS-REQ-03` rejects enumerated
-  combinations as generation paths and `task-structure.md` forbids some
-  combinations outright. A record covers one task cell and may carry several
-  rows. The `P0-W4b` pass condition names the matrix and fails on an uncovered
-  row. An uncovered row is a missing P0 capability, not a `known_miss`, and not
-  a reason to shrink the vocabulary.
+  release that adds that vocabulary value. A golden record does not carry a row:
+  it pins what the constructor did, so it cannot witness what the vocabulary
+  requires. The matrix is not a Cartesian product, because `DS-REQ-03` rejects
+  enumerated combinations as generation paths and `task-structure.md` forbids
+  some combinations outright. A record covers one task cell and may carry
+  several rows. The `P0-W4b` pass condition names the matrix and fails on an
+  uncovered row. An uncovered row is a missing P0 capability, not a
+  `known_miss`, and not a reason to shrink the vocabulary.
 - **Consequences:** `P0-W4b` gains the uncovered records: identity with a
   multiple-choice answer, provenance, `selected_in_earlier_clue`, the feature,
   vertex, CadQuery profile, and region targets, and task reasoning step counts 4

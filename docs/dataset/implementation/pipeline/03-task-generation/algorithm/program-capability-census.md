@@ -9,12 +9,13 @@
 
 The census is one summary per program of the task shapes its graph can support.
 It lets `03a` send quota targets to programs that can fill them, and lets `03b`
-skip clue reduction forms this graph cannot build, before any construction attempt.
+skip clue reduction forms this graph cannot build, before any construction
+attempt.
 
 It is not a release artifact and not a pipeline artifact. The release
 feasibility tables ([`task-step-support.md`](../../../task-step-support.md))
-answer what the task grammar permits at a step count. The census answers what one
-graph offers.
+answer what the task grammar permits at a step count. The census answers what
+one graph offers.
 
 ## Contents
 
@@ -31,8 +32,8 @@ graph offers.
 
 ## Derivation
 
-- Per-entity measurements are total over their scope, so a measurement capability
-  is present when the entity kind is present.
+- Per-entity measurements are total over their scope, so a measurement
+  capability is present when the entity kind is present.
 - `max_task_reasoning_step_count[target_category][answer_meaning]` follows the
   necessary-clue bound in `task-structure.md` section 2.2. A value answer with
   `m` distinct answers supports at most `m` task reasoning steps; an identity
@@ -40,9 +41,10 @@ graph offers.
   of 10.
 - Pair elements exist only for the pairs the pair emission rule allows
   (`graph-content.md` section 4.1).
-- Structural rules: the property clue type has no clue reduction form; `selected_in_earlier_clue` needs
-  an earlier clue, so it is absent at step count 1; `aggregation` with an
-  `aggregated` reference is degenerate; `cross_state` is P2.
+- Structural rules: the property clue type has no clue reduction form;
+  `selected_in_earlier_clue` needs an earlier clue, so it is absent at step
+  count 1; `aggregation` with an `aggregated` reference is degenerate;
+  `cross_state` is P2.
 - A capability is present only when the graph asserts the relation or
   measurement, and its evidence is present.
 
@@ -63,12 +65,12 @@ and never written as a Parquet table.
   definition of what a graph can support.
 - `03a` derives it for all active programs in one pass and stores two
   projections in the plan: the per-program census in `program_census`, keyed by
-  `program_sha256` and `graph_identity_sha256`, and the union per family — capabilities
-  and summed entity counts — in `TaskQuotaPlan.family_profiles`. That family
-  projection is what `03c` reads.
+  `program_sha256` and `graph_identity_sha256`, and the union per family —
+  capabilities and summed entity counts — in `TaskQuotaPlan.family_profiles`.
+  That family projection is what `03c` reads.
 - `03b` reads its program's entry from `program_census` instead of deriving it a
-  second time. It re-derives only when the entry is absent or its `graph_identity_sha256` does
-  not match the graph it is reading.
+  second time. It re-derives only when the entry is absent or its
+  `graph_identity_sha256` does not match the graph it is reading.
 - Nothing is versioned separately. The census is a function of the graph, so a
   changed graph produces a changed census by construction; the plan entry is
   keyed by `graph_identity_sha256`, so a stale copy cannot be used.

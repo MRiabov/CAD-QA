@@ -7,8 +7,10 @@ constants, import cost, timings, and yield named in several docs with no
 artifact that carried them (`MC-84`, `MC-100`).
 
 **Related:** [`run-contract.md`](run-contract.md) stores the record in the run
-manifest and owns the run directory. [`graph-content.md`](../requirements/graph-content.md#41-emission-rules)
-requires the graph limits. [`a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)
+manifest and owns the run directory.
+[`graph-content.md`](../requirements/graph-content.md#41-emission-rules)
+requires the graph limits.
+[`a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)
 requires the construction limits. The decision is
 [`DS-ADR-23`](decisions.md#ds-adr-23--implementation-scope-constants-are-one-versioned-policy-file).
 
@@ -36,20 +38,20 @@ The rule is one home for each number and one reader per number:
 | `max_construction_candidates`, `max_construction_facts`, `max_cover_expansions`, `max_validity_rechecks` | `03b` construction |
 | `import_measurement` (`import_seconds`, `preloaded_rss_bytes`) | `02b` worker startup and the W3a report; `preloaded_rss_bytes` is reported, not the address-space limit |
 
-A reader takes the number from the record. It does not recompute the number, and it
-does not carry a second default in code. A rerun reads the same file and
+A reader takes the number from the record. It does not recompute the number, and
+it does not carry a second default in code. A rerun reads the same file and
 produces the same decisions.
 
-A pipeline stage's unit identity names a **digest of the constants that pipeline stage
-reads**, not the file hash. `02b` reads `max_anchor_class_size` and the four
-probe constants; `02c` reads `max_state_entities` and
-`max_anchor_class_size`; `03b` reads the construction limits. A change to a
-constant that a pipeline stage's identity does not name is not an invalidation of that
-pipeline stage's units. The file hash stays in the run manifest and in `run_id`, so a
-changed file is still a new run; the digest only decides cache reuse. The
-`02b` digest is `[missing — its unit identity still hashes the whole file and
-lands with the next capture revision]`; the `02c` digest is named by its graph
-identity.
+A pipeline stage's unit identity names a
+**digest of the constants that pipeline stage reads**, not the file hash. `02b`
+reads `max_anchor_class_size` and the four probe constants; `02c` reads
+`max_state_entities` and `max_anchor_class_size`; `03b` reads the construction
+limits. A change to a constant that a pipeline stage's identity does not name is
+not an invalidation of that pipeline stage's units. The file hash stays in the
+run manifest and in `run_id`, so a changed file is still a new run; the digest
+only decides cache reuse. The `02b` digest is
+`[missing — its unit identity still hashes the whole file and lands with the next capture revision]`;
+the `02c` digest is named by its graph identity.
 
 ## 2. File shape
 
@@ -182,15 +184,15 @@ The preload measurement is one record per scope, not one per run.
 
 The 02b memory limit is the preloaded worker's measured address space plus the
 declared 2 GiB execution budget. `preloaded_rss_bytes` is the resident set the
-W3a pass reports; it is not the address-space figure used for the limit. When the
-measurement is null, `02b`'s memory requirement is
+W3a pass reports; it is not the address-space figure used for the limit. When
+the measurement is null, `02b`'s memory requirement is
 `[unverified — needs a measured run]` and the W3a pass condition is not met.
 
 ## 3. The run manifest entry
 
 The run manifest adds `policy_files.scope_constants`, a `{version, sha256}` pair
-in the same form as `balance` and `checks`. The file hash is the hash of the file
-bytes; the version is the file's declared `version`.
+in the same form as `balance` and `checks`. The file hash is the hash of the
+file bytes; the version is the file's declared `version`.
 
 The manifest does not copy the constants. It already has
 `implementation_scope`, and the file's copy must agree with it. A change to any
@@ -198,10 +200,10 @@ constant is a new file hash and therefore a new `run_id`; a run directory is not
 edited in place. The `scope_constants` entry is part of `RunIdentity`.
 
 `03a` records the file's SHA-256 in `TaskQuotaPlan.scope_constants_sha256` so a
-plan names the record it was computed under. `05` records the version and hash in
-the release manifest as validation provenance, excluded from `release_id` in the
-same way as the review-ledger hashes: the record is a declared run input, so it
-already changes `run_id`, and it changes no release row by itself.
+plan names the record it was computed under. `05` records the version and hash
+in the release manifest as validation provenance, excluded from `release_id` in
+the same way as the review-ledger hashes: the record is a declared run input, so
+it already changes `run_id`, and it changes no release row by itself.
 
 ## 4. Per-program execution timing table
 
@@ -217,9 +219,9 @@ hashed into a graph or a definition. It records real elapsed time, so it cannot
 be part of the byte-identical rerun guarantee of
 [`run-contract.md` §1](run-contract.md#1-principle-a-run-is-incremental). The
 orchestrator writes it atomically after the pass, one row per program, sorted by
-`program_sha256`; a later pass replaces a row for the same program. It is a small
-run-level report, so Parquet is used for the row set and the file itself is not
-a release artifact.
+`program_sha256`; a later pass replaces a row for the same program. It is a
+small run-level report, so Parquet is used for the row set and the file itself
+is not a release artifact.
 
 | Column | Parquet value category | Null | Meaning |
 |---|---|---|---|
@@ -238,21 +240,21 @@ a release artifact.
 | `environment_id` | `STRING` | not null | The canonical `ExecutionEnvironment` identity. |
 
 `execution_wall_ms` is the number compared with the `DS-ADR-15` budget. Import
-time is separate: `import_ms` and `worker_ready_ms` are startup, and they are not
-charged to a program. A cache hit is a real row with `cache_status: cache_hit`
-and null timings; it is not a missing row. A failure row carries the time it
-took to fail, because the wall-clock and memory bounds are part of the execution
-contract.
+time is separate: `import_ms` and `worker_ready_ms` are startup, and they are
+not charged to a program. A cache hit is a real row with
+`cache_status: cache_hit` and null timings; it is not a missing row. A failure
+row carries the time it took to fail, because the wall-clock and memory bounds
+are part of the execution contract.
 
 The W3a report reads this table and the `import_measurement` record. It reports,
-for the sampled programs, the wall-clock, CPU, and peak-RSS distributions and the
-share above the `DS-ADR-15` budget, with the import time named separately.
+for the sampled programs, the wall-clock, CPU, and peak-RSS distributions and
+the share above the `DS-ADR-15` budget, with the import time named separately.
 
 ## 5. Construction yield report
 
 The yield report answers one question: how many accepted task definitions does
-one construction pass over one real program produce? It is a measurement pass for
-`P0-W4b`, not a release gate and not a pipeline stage.
+one construction pass over one real program produce? It is a measurement pass
+for `P0-W4b`, not a release gate and not a pipeline stage.
 
 A **yield sample** is 50–100 accepted graphs from the run's accepted graph set,
 chosen by the deterministic draw

@@ -1,36 +1,36 @@
 # Prompt templates
 
-**Status:** draft, 2026-11-20. This document defines `generator/config/prompts.yaml`
-artifact and the schema that `04` render prompt and choices validates. It is the
-contract for prompt authors and `04`. The evaluation harness owns its own prompts
-and does not read this file.
+**Status:** draft, 2026-11-20. This document defines
+`generator/config/prompts.yaml` artifact and the schema that `04` render prompt
+and choices validates. It is the contract for prompt authors and `04`. The
+evaluation harness owns its own prompts and does not read this file.
 
 ## 1. What the file is
 
 `prompts.yaml` is the only place for dataset prompt copy. It holds the prompt
-shell, question templates, clue templates, choice descriptions, and label tables.
-In the generator this document specifies, Go and Python code select a template ID
-and fill typed placeholders; they do not contain question, clue, or choice
-strings.
+shell, question templates, clue templates, choice descriptions, and label
+tables. In the generator this document specifies, Go and Python code select a
+template ID and fill typed placeholders; they do not contain question, clue, or
+choice strings.
 
-The file has one namespace, `dataset`: read by `04` render prompt and choices when
-it renders a `TaskDefinition` into a release row. `03b` construct task definitions
-does not read it: the definition carries typed facts, not sentences.
+The file has one namespace, `dataset`: read by `04` render prompt and choices
+when it renders a `TaskDefinition` into a release row. `03b` construct task
+definitions does not read it: the definition carries typed facts, not sentences.
 
 The system prompt, the answer instruction, and the submission format are harness
-policy and are not dataset content (`DS-REQ-24`). The evaluation harness owns its
-own prompts and submit-tool schema.
+policy and are not dataset content (`DS-REQ-24`). The evaluation harness owns
+its own prompts and submit-tool schema.
 
 The file is answer-free. It contains no gold answer, answer value, hidden
-identifier, variable name, or task reasoning step count. `05` validate and export
-release checks the rendered prompt against the same rule.
+identifier, variable name, or task reasoning step count. `05` validate and
+export release checks the rendered prompt against the same rule.
 
 The file is data, not code. A wording change edits this file and bumps its
 `version`; it does not edit Go or Python.
 
-The relevant decisions are `DS-REQ-05` (no variable names), `TG-7` (canonical clue
-order and presentation order), and `DS-REQ-24` (the prompt is the user message), in
-[`../requirements/decisions.md`](../requirements/decisions.md) and
+The relevant decisions are `DS-REQ-05` (no variable names), `TG-7` (canonical
+clue order and presentation order), and `DS-REQ-24` (the prompt is the user
+message), in [`../requirements/decisions.md`](../requirements/decisions.md) and
 [`pipeline/03-task-generation/decisions.md`](pipeline/03-task-generation/decisions.md).
 
 The legacy root `prompt-templates.yaml` belonged to the pre-rebuild pipeline and
@@ -122,8 +122,8 @@ A placeholder is written `{{name}}`. A single `{` or `}` is literal text. The
 double-brace form keeps JSON examples in templates readable: the rendered prompt
 has single braces, and the template does not escape them.
 
-Every placeholder used in a variant must be declared in `placeholders`, and every
-declared placeholder must be used in every variant. The validator rejects:
+Every placeholder used in a variant must be declared in `placeholders`, and
+every declared placeholder must be used in every variant. The validator rejects:
 
 - a placeholder used in a variant but not declared (missing declaration);
 - a placeholder declared but not used in a variant (extra declaration);
@@ -153,15 +153,15 @@ makes the placeholders typed: the template names the placeholder form, and the
 renderer refuses an entry that does not fit.
 
 `text` is for a description or a sentence that another part of `04` has already
-rendered. `label.<table>` is for a closed display table. A choice description, an
-operation description, and a CadQuery profile description are `text`; a metric
-name, a relation name, a comparator, and a target category are
+rendered. `label.<table>` is for a closed display table. A choice description,
+an operation description, and a CadQuery profile description are `text`; a
+metric name, a relation name, a comparator, and a target category are
 `label.<table>`.
 
 `03b` stores typed facts, not prose. `04` renders an operation or CadQuery
 CadQuery profile description from the typed provenance expression and the
-`dataset.provenance.operation_label` or `.profile_label` template, and it renders
-a choice description from the entry's typed `ChoiceFact` list and the
+`dataset.provenance.operation_label` or `.profile_label` template, and it
+renders a choice description from the entry's typed `ChoiceFact` list and the
 `dataset.choice.fact.<kind>` templates. A typed fact with no template is a
 render-time task defect; `04` does not fall back to an identifier.
 
@@ -170,20 +170,20 @@ determiner, for example `the box operation` or `the circular CadQuery profile`.
 For a provenance label, `04` renders the noun phrase from the typed expression;
 it does not invent one.
 
-The determiner follows what the description selects. It is definite only when the
-description selects exactly one element of that category in the program, as one
-`box` call makes `the box operation` unique. A description that can select
+The determiner follows what the description selects. It is definite only when
+the description selects exactly one element of that category in the program, as
+one `box` call makes `the box operation` unique. A description that can select
 several is indefinite, as two `cutBlind` calls make `a cutBlind operation`; a
 description that selects several and must mean all of them is plural.
 
 A `reference` value is a full noun phrase with the determiner the rule chose, so
 a template never adds an article before `{{subject}}` or `{{reference}}`. The
-renderer builds it from the `BindingRef` and the clue reduction form (`filtered`,
-`selected_in_earlier_clue`, `aggregated`, or `cross_state`). It chooses `the`
-when the condition selects exactly one element of the category in the program, and
-`a` when it selects several; a set bound by an earlier clue is plural. A clue
-sentence begins with its subject, so the renderer capitalizes the first character
-of the rendered sentence. The allowed forms are:
+renderer builds it from the `BindingRef` and the clue reduction form
+(`filtered`, `selected_in_earlier_clue`, `aggregated`, or `cross_state`). It
+chooses `the` when the condition selects exactly one element of the category in
+the program, and `a` when it selects several; a set bound by an earlier clue is
+plural. A clue sentence begins with its subject, so the renderer capitalizes the
+first character of the rendered sentence. The allowed forms are:
 
 - `target <category>` for the task target;
 - `<face surface kind> <category>`, such as `cylindrical face`;
@@ -244,15 +244,15 @@ that vocabulary. The table is the display layer: a value with no row is a
 validation error at render time, so a new measurement or relation cannot
 silently fall back to an underscore-replaced identifier.
 
-The label tables are a closed set. Schema version 2 added
-`face_surface_kind`, `axis`, and `frame_position`, and `prompts.yaml` declares
-them. One value has no label on purpose: `face_surface_kind` has no `other`,
-because the face surface kind has no adjective, and a task that would name an
-`other` face is a render-time task defect. A new table is a schema change: bump
-`schema_version` and `version`, and add the renderer support. Schema version 4
-removed the `unit` table: CadQuery is unitless, the release has no unit column,
-and no template renders a unit. Schema version 5 added
-`cadquery_profile_kind`, so a provenance clue can name the CadQuery profile it reads.
+The label tables are a closed set. Schema version 2 added `face_surface_kind`,
+`axis`, and `frame_position`, and `prompts.yaml` declares them. One value has no
+label on purpose: `face_surface_kind` has no `other`, because the face surface
+kind has no adjective, and a task that would name an `other` face is a
+render-time task defect. A new table is a schema change: bump `schema_version`
+and `version`, and add the renderer support. Schema version 4 removed the `unit`
+table: CadQuery is unitless, the release has no unit column, and no template
+renders a unit. Schema version 5 added `cadquery_profile_kind`, so a provenance
+clue can name the CadQuery profile it reads.
 
 ## 6. Templates and selection
 
@@ -296,25 +296,25 @@ question open; it gets a clue template only if the question resolves in its
 favour. The schema does not change; only the template set and `version` do.
 
 The prompt shell is the only template that contains `code`, `list`, and
-`numbered_list` placeholders for the whole prompt. It places the frame convention,
-the program text, the question, the numbered clue list, and the choice list in
-that order. The frame convention is the first line and
-matches `prompt-content.md` section 1.1. The shell has one variant in P0; a
-layout change is a version change, not a seed-selected wording variant.
+`numbered_list` placeholders for the whole prompt. It places the frame
+convention, the program text, the question, the numbered clue list, and the
+choice list in that order. The frame convention is the first line and matches
+`prompt-content.md` section 1.1. The shell has one variant in P0; a layout
+change is a version change, not a seed-selected wording variant.
 
-The `target_label` value is the prompt-safe description of the bound subject. For
-a scalar target it is the subject's category, not the enum key `scalar_value`;
-the release `target_category` remains `scalar_value`.
+The `target_label` value is the prompt-safe description of the bound subject.
+For a scalar target it is the subject's category, not the enum key
+`scalar_value`; the release `target_category` remains `scalar_value`.
 
 ## 7. Variants
 
 A template has one or more variants. Variants are alternate wording for the same
 template ID and the same placeholders. `04` selects one variant
 deterministically from the template ID and the task render seed, for example
-`variant_index = hash(template_id, task_render_seed) mod len(variants)`. The task
-render seed is derived from the release render seed and `task_id`. The exact
-hash belongs to `04`; the contract is that the same task and release seed always
-select the same variant.
+`variant_index = hash(template_id, task_render_seed) mod len(variants)`. The
+task render seed is derived from the release render seed and `task_id`. The
+exact hash belongs to `04`; the contract is that the same task and release seed
+always select the same variant.
 
 Every variant must use exactly the declared placeholders. A variant that drops a
 placeholder is rejected even if another variant uses it: the release must not
@@ -350,9 +350,9 @@ A malformed file is a release defect, not a task defect. `04` stops before it
 writes a release row and names the file, the template ID, and the placeholder.
 It does not fall back to a hardcoded string.
 
-`05` validate and export release rechecks the rendered prompt: it is answer-free,
-it contains no hidden identifier, and the manifest records the prompt template
-version and `prompts.yaml` hash. A mismatch blocks the export.
+`05` validate and export release rechecks the rendered prompt: it is
+answer-free, it contains no hidden identifier, and the manifest records the
+prompt template version and `prompts.yaml` hash. A mismatch blocks the export.
 
 ## 9. Versioning and the release
 
@@ -372,12 +372,12 @@ three values together make a prompt reproducible.
 
 ## 10. Evaluation harness
 
-The evaluation harness owns its system prompt, answer instruction, and submit-tool
-schema; they are not in `prompts.yaml` and not in the dataset release. The
-harness builds them from a row's `answer_format` and `answer_meaning`. A change to a
-harness prompt or tool does not change a dataset release row: the dataset prompt
-and `prompt_sha256` stay the same (`DS-REQ-24`). The dataset supplies no system
-prompt.
+The evaluation harness owns its system prompt, answer instruction, and
+submit-tool schema; they are not in `prompts.yaml` and not in the dataset
+release. The harness builds them from a row's `answer_format` and
+`answer_meaning`. A change to a harness prompt or tool does not change a dataset
+release row: the dataset prompt and `prompt_sha256` stay the same (`DS-REQ-24`).
+The dataset supplies no system prompt.
 
 ## 11. Adding or changing a template
 

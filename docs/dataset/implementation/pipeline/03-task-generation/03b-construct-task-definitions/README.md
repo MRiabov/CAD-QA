@@ -14,13 +14,13 @@ canonical identity.
   (empty on the first run).
 - Output: `TaskDefinition` records and the updated `DeficitLedger`.
 
-The records are Parquet shard parts. A `03b` unit is one task and its identity is
-content, not the plan or the `03a` part hash: resume reads the committed parts and
-skips a `task_id` already present with the same `definition_sha256`; a rejected
-`task_id` is in the failure partition and is also skipped. A `task_id` whose
-`definition_sha256` changed is superseded by the later revision, not rewritten in
-place. A later revision appends a part instead of rewriting an accepted
-definition. The decision is
+The records are Parquet shard parts. A `03b` unit is one task and its identity
+is content, not the plan or the `03a` part hash: resume reads the committed
+parts and skips a `task_id` already present with the same `definition_sha256`; a
+rejected `task_id` is in the failure partition and is also skipped. A `task_id`
+whose `definition_sha256` changed is superseded by the later revision, not
+rewritten in place. A later revision appends a part instead of rewriting an
+accepted definition. The decision is
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list);
 the persistence and resume rules are in
 [`../../../run-contract.md`](../../../run-contract.md#4-incremental-parquet-persistence).
@@ -65,8 +65,8 @@ its requirement is
 A P0 run records no `shortcut_resistance` entry.
 
 The definition must be sufficient to reproduce the task without re-running task
-construction. `04` may render text, but it must not reorder or relabel the choice
-pool, bind a new target, compute the answer, or decide validity.
+construction. `04` may render text, but it must not reorder or relabel the
+choice pool, bind a new target, compute the answer, or decide validity.
 
 ## Documents
 
@@ -83,10 +83,10 @@ pool, bind a new target, compute the answer, or decide validity.
   - **Recommendation:** start from the correct task solution and apply one
     controlled error: an adjacent entity, the wrong solid state, the wrong
     operation, a swapped comparison, a different measurement, or an off-by-one
-    count. Validate against the graph, then add each near miss to the pool before
-    the pool is ordered. For a multi-step task, a near miss should satisfy most
-    task clues and fail at least one. Record its `error_mode`. P0 and P1 do not
-    require this audit.
+    count. Validate against the graph, then add each near miss to the pool
+    before the pool is ordered. For a multi-step task, a near miss should
+    satisfy most task clues and fail at least one. Record its `error_mode`. P0
+    and P1 do not require this audit.
 
 ## Resolved questions
 
@@ -110,5 +110,6 @@ pool, bind a new target, compute the answer, or decide validity.
 
 Task quota planning, data expansion, prompt rendering, choice rendering, and
 export. The construction test contract is in
-[`../../testing/03-task-generation/03b-construct-task-definitions/README.md`](../../testing/03-task-generation/03b-construct-task-definitions/README.md), and the
-golden record format is in [`../../testing/golden/README.md`](../../testing/golden/README.md).
+[`../../testing/03-task-generation/03b-construct-task-definitions/README.md`](../../testing/03-task-generation/03b-construct-task-definitions/README.md),
+and the golden record format is in
+[`../../testing/golden/README.md`](../../testing/golden/README.md).

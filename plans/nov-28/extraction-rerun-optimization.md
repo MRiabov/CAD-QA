@@ -35,14 +35,14 @@ were byte-identical to the serial implementation. `O3a` then moves
 `graph_builder` 4 → 5, a declared graph revision, because the stored
 `graph_identity_sha256` changes.
 
-`O8` narrows the `01a`–`02a` identities to the inputs their rows read: a
-release seed, a plan seed, the implementation scope, the external-dataset URI,
-and an unrelated component version no longer re-run them. The `01d` and `02a`
-identities keep `journal_shard_count` because their shard cache key is the identity
-plus the shard index; without it, two shard counts would collide on `shard-00`
-until a shard is keyed by its sorted unit identities. The
-2.5-minute release-seed term should disappear on the next seed; that pass is not
-measured yet.
+`O8` narrows the `01a`–`02a` identities to the inputs their rows read: a release
+seed, a plan seed, the implementation scope, the external-dataset URI, and an
+unrelated component version no longer re-run them. The `01d` and `02a`
+identities keep `journal_shard_count` because their shard cache key is the
+identity plus the shard index; without it, two shard counts would collide on
+`shard-00` until a shard is keyed by its sorted unit identities. The 2.5-minute
+release-seed term should disappear on the next seed; that pass is not measured
+yet.
 
 `O4` is a no-go. On the full `P0-W3a` slice, 99 programs passed the AST
 extractor and 95 executed and re-projected; 85 of the 95 produced at least one
@@ -56,7 +56,8 @@ the 1e-9 rounding quantum, and a seeded point-probe draw can land on a different
 face because the read-back reorders them. The cost measurements in §8 stand;
 they are not a determinism result. The decision is
 [`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture),
-and the reproduction is [`devtools/brep-projection.md`](../../docs/dataset/implementation/devtools/brep-projection.md).
+and the reproduction is
+[`devtools/brep-projection.md`](../../docs/dataset/implementation/devtools/brep-projection.md).
 
 Measured after the revision, on the same 1,500-program pool:
 
@@ -96,7 +97,8 @@ The `02c` artifact is far larger than the earlier estimate of 163 KB per
 program: 3.5 GiB for 1,311 accepted graphs, about 2.9 MiB per program, dominated
 by `measurements.parquet` (about 102 MB per shard). Its cache is 7.8 GB — 3.5 GB
 of shard entries and 4.3 GB of per-program entries — and each is stored and
-restored through the same directory copy path as a `02b` unit. The `02c` pipeline stage is
+restored through the same directory copy path as a `02b` unit. The `02c`
+pipeline stage is
 **17.5 minutes on the first pass after a graph-identity change**, against the
 `DS-ADR-15` estimate of about a minute. A genuinely warm pass restores the shard
 entries in seconds: a 282 MB shard copies in 0.26 s. So the 24.5-minute figure
@@ -104,11 +106,12 @@ in the earlier draft was a `02b` restore plus a cold `02c` build, not a warm
 pass; a warm pass was about 7.1 minutes before `O1` and is tens of seconds after
 it.
 
-The canonical JSON hash is 312 s serial, 30% of the `02c` pipeline stage, over 10.4 GB of
-generated JSON at 30 ms per MB. At eight concurrent workers the same work took
-957 s of summed hash CPU, so the `02c` pipeline stage is allocation- and memory-bound; more
-workers do not scale linearly. That is why the hash is worth its own change,
-and why the concurrency fix is not expected to give a clean 4x.
+The canonical JSON hash is 312 s serial, 30% of the `02c` pipeline stage, over
+10.4 GB of generated JSON at 30 ms per MB. At eight concurrent workers the same
+work took 957 s of summed hash CPU, so the `02c` pipeline stage is allocation-
+and memory-bound; more workers do not scale linearly. That is why the hash is
+worth its own change, and why the concurrency fix is not expected to give a
+clean 4x.
 
 The time is not a Go-versus-Python cost; `02c` is Go-only. It is
 pipeline stage mechanics, and it contradicts the step's own Memory section and
@@ -216,12 +219,12 @@ it.
 
 ## 5. Order and dependencies
 
-1. **`O1` and `O7a`–`O7c`** first, in parallel. `O1` is a small code change and it
-   removes the 7-minute `02b` restore and the cache-store `fsync`. `O7a`–`O7c`
-   fix the `02c` pipeline stage mechanics: concurrency, the per-program
-   write/cache/read-back, the mid-shard partial part, and the allocating
-   comparators. `O7a` and `O7b` are the largest measured win. `O7d` (the hash)
-   is measured and deferred to its own decision.
+1. **`O1` and `O7a`–`O7c`** first, in parallel. `O1` is a small code change and
+   it removes the 7-minute `02b` restore and the cache-store `fsync`.
+   `O7a`–`O7c` fix the `02c` pipeline stage mechanics: concurrency, the
+   per-program write/cache/read-back, the mid-shard partial part, and the
+   allocating comparators. `O7a` and `O7b` are the largest measured win. `O7d`
+   (the hash) is measured and deferred to its own decision.
 2. **`O2`** next. It is documentation only, and it changes which pass the next
    fix is tested against.
 3. **`O3a`** before the next graph revision: it is the release-seed trigger, and
@@ -262,29 +265,29 @@ two pool-only defect passes, one pre-release certification, and one P1 scope
 pass. Pool growth from `03c` requests is a delta and is not a full pass.
 
 A new release seed reuses every graph but still re-runs `01a`–`02a`, because
-their pipeline stage identities name the seed and every component version. That is about
-2.5 minutes of setup, and it is the next lever if the release loop needs to be
-faster.
+their pipeline stage identities name the seed and every component version. That
+is about 2.5 minutes of setup, and it is the next lever if the release loop
+needs to be faster.
 
 ## 7. What is not the lever
 
 - **A smaller `P0-W3b` sample.** The full pool is what `P0-W3b` certifies.
   The cost is the number of certification passes, not the size of one.
-- **`--jobs`.** The host admits 3–4 `02b` children under the memory rule (a 2 GiB
-  per-child limit against ~0.55 GB measured peak RSS) on 8 cores. The cold `02b`
-  pass held a flat 30–50 completions per minute for 35 minutes, with one
+- **`--jobs`.** The host admits 3–4 `02b` children under the memory rule (a 2
+  GiB per-child limit against ~0.55 GB measured peak RSS) on 8 cores. The cold
+  `02b` pass held a flat 30–50 completions per minute for 35 minutes, with one
   completion in the final 10%; it was bound by the admitted child count, not by
   a tail. So `memory_limit_bytes` is the lever, but changing it is a new
-  execution environment and a full `02b` pass (`DS-ADR-15`), not a free win.
-  The `02c` term was ~1.0 core and is now concurrency-bound; `O7a` owns it.
-- **The canonical hash on its own.** It is 30% of the serial `02c` pipeline stage, but it
-  alters every recorded `graph_artifact_sha256`; `O7d` keeps it a separate,
-  versioned change instead of riding the `02c` fix.
+  execution environment and a full `02b` pass (`DS-ADR-15`), not a free win. The
+  `02c` term was ~1.0 core and is now concurrency-bound; `O7a` owns it.
+- **The canonical hash on its own.** It is 30% of the serial `02c` pipeline
+  stage, but it alters every recorded `graph_artifact_sha256`; `O7d` keeps it a
+  separate, versioned change instead of riding the `02c` fix.
 - **A hand-written rerun list.** It duplicates the recorded vector and rots on
   the next `01b` delta. The list is derived; the ledger is the record.
 - **STEP instead of BREP.** STEP is 3–5 times larger for no benefit here.
 - **Graph representation, ID width, or a compact in-process graph.** `DS-ADR-15`
-  excludes them as run-wall-time levers. `O7` fixes the
+  excludes them as run-wall-time levers. `O7` fixes
   pipeline stage mechanics around the graph; it does not reopen the graph
   design.
 - **Changing the release artifact set.** The shape cache and the rerun ledger
@@ -335,9 +338,9 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
 
 ## 10. Risks
 
-- **BREP round-trip determinism.** Realized 2026-11-28: OCP changes the shape
-  on read, so the re-projected tables are not byte-identical and the approach
-  stops ([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
+- **BREP round-trip determinism.** Realized 2026-11-28: OCP changes the shape on
+  read, so the re-projected tables are not byte-identical and the approach stops
+  ([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 - **OCP version.** A BREP is kernel-version-bound. The execution key must
   include the OCP version, and a kernel bump is a full execution pass anyway.
 - **Hardlink and cache immutability.** The parts are immutable and written
@@ -346,9 +349,9 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
 - **Mixed-vintage parts.** A shape revision (new table or column) is a full
   pass. A rule revision (a value or derivation in an existing column) is the
   scoped case. The release gate requires every part at the pinned schema.
-- **The certification pass is skipped under pressure.** The `P0-W3b` condition must
-  say "at the pinned revision", and the work-item note must record the pass. A
-  second pool pass without a pool-only defect is the signal that the
+- **The certification pass is skipped under pressure.** The `P0-W3b` condition
+  must say "at the pinned revision", and the work-item note must record the
+  pass. A second pool pass without a pool-only defect is the signal that the
   certification pass was bypassed.
 
 ## 11. Open questions

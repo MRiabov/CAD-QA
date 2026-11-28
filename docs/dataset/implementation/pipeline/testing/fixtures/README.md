@@ -8,12 +8,12 @@ fixture pool, coverage fixtures, and rejection fixtures.
 **Status:** `exists` — `pipeline-pool.json`, read by
 `generator/internal/run/end_to_end_test.go`.
 
-The end-to-end and stage tests read a committed copy of a few CADEvolve rows, not
-the downloaded cache. `pipeline-pool.json` carries, per row, the `01a` metadata
-fields, the program text `01c` would fetch, and the typed packet that replaces
-the fetch. The test writes a three-row `cadevolve_sources.parquet` from the file
-into a temporary directory and passes it as `--external-dataset`, so the
-production Parquet reader is real and the 507 MB cache is not required.
+The end-to-end and stage tests read a committed copy of a few CADEvolve rows,
+not the downloaded cache. `pipeline-pool.json` carries, per row, the `01a`
+metadata fields, the program text `01c` would fetch, and the typed packet that
+replaces the fetch. The test writes a three-row `cadevolve_sources.parquet` from
+the file into a temporary directory and passes it as `--external-dataset`, so
+the production Parquet reader is real and the 507 MB cache is not required.
 
 The rows are copied from the pinned cache once, not invented: `source_id`,
 `source_collection`, `path_family`, `source_feature_tags`, `generator_id`, and
@@ -31,8 +31,9 @@ The pool is input for the end-to-end and stage seams. It is not a golden record
 and not the coverage fixture set below. It does not enter `run_id`.
 
 `release-checks-skeleton.yaml` is the P0-W2 check policy fixture: `version: 1`,
-`validation_mode: skeleton`, and an empty `checks` list. The end-to-end test passes it as
-`--checks`. It is not a production policy; it exercises the skeleton checks in
+`validation_mode: skeleton`, and an empty `checks` list. The end-to-end test
+passes it as `--checks`. It is not a production policy; it exercises the
+skeleton checks in
 [`../../05-validate-and-export-release.md`](../../05-validate-and-export-release.md#validation-modes).
 
 ## Coverage fixtures
@@ -42,9 +43,9 @@ and not the coverage fixture set below. It does not enter `run_id`.
 Programs that define what the support table means by "supported". See
 [`../00-support-tables.md`](../00-support-tables.md) for the test contract.
 
-A fixture is one CadQuery program and its `program_sha256`. It is chosen from the
-pinned pool for a capability it exercises, and it is representative rather than
-degenerate.
+A fixture is one CadQuery program and its `program_sha256`. It is chosen from
+the pinned pool for a capability it exercises, and it is representative rather
+than degenerate.
 
 Each fixture covers at least one of:
 
@@ -55,8 +56,8 @@ Each fixture covers at least one of:
 - a CadQuery workplane;
 - a feature-added region.
 
-The graphs are derived by `02a` extract CadQuery AST, `02b` execute CadQuery, and
-`02c` build CAD graph, and written to a temporary directory. No Parquet is
+The graphs are derived by `02a` extract CadQuery AST, `02b` execute CadQuery,
+and `02c` build CAD graph, and written to a temporary directory. No Parquet is
 committed here, and no cache is involved.
 
 ### File format
@@ -87,13 +88,14 @@ without a second copy of the cache. It carries five fields of its own:
 
 `program_sha256` is checked, so an edited fixture fails: `01d` defines it as the
 hash of the normalized bytes, and the fixture stores those bytes.
-`generator/internal/run/fixtures_test.go` recomputes it, requires the file to end
-with exactly one newline, and keeps `fixture_id`, `source_id`, and the hash
+`generator/internal/run/fixtures_test.go` recomputes it, requires the file to
+end with exactly one newline, and keeps `fixture_id`, `source_id`, and the hash
 unique.
 
-A capability no fixture declares is listed with the extraction gap that blocks it:
-`pair_relation` waits on `02b` writing `runtime_pair_distances`. The test fails
-when the closed list grows and a capability is neither declared nor recorded.
+A capability no fixture declares is listed with the extraction gap that blocks
+it: `pair_relation` waits on `02b` writing `runtime_pair_distances`. The test
+fails when the closed list grows and a capability is neither declared nor
+recorded.
 
 ### Coverage
 
@@ -125,8 +127,8 @@ produce:
 | `program_text` | The program, in `01d` normalized form. |
 | `program_sha256` | SHA-256 over `program_text`, as in the coverage set. |
 
-`program_text` is a pool-shaped program rather than a pool row: the rejection set
-exists to test the extractor, and a degenerate program is authored for that,
+`program_text` is a pool-shaped program rather than a pool row: the rejection
+set exists to test the extractor, and a degenerate program is authored for that,
 not copied from the pool.
 
 The set starts with one program, `no-solid-state`: a sketch that never becomes a
@@ -137,11 +139,10 @@ because a program with no solid state cannot carry a task
 ### The margin is not a program fixture
 
 The clear-case margin is a definition rule — `predicate_margin` in
-[`03b`](../../03-task-generation/03b-construct-task-definitions/a-construction.md#clear-case-margin) —
-not a pipeline stage that rejects a program. This file used to place a
-tangent-cut program
-here with an assertion in [`02c`](../02c-build-cad-graph.md). Two facts retire
-that fixture (`MC-82`):
+[`03b`](../../03-task-generation/03b-construct-task-definitions/a-construction.md#clear-case-margin)
+— not a pipeline stage that rejects a program. This file used to place a
+tangent-cut program here with an assertion in
+[`02c`](../02c-build-cad-graph.md). Two facts retire that fixture (`MC-82`):
 
 - **`02c` has no margin filter.** It emits every pair its reference classes
   produce and records the tolerance on the row, so a below-margin pair is a
@@ -149,11 +150,11 @@ that fixture (`MC-82`):
 - **A tangent cut produces no below-margin predicate.** Four tangent-cut
   programs — a cylinder tangent to a face, a bore whose wall is tangent to a
   face, a sphere tangent to a face, and a cylinder unioned tangent to a face —
-  pass `01d` to `05` unchanged. The tangent bore is numerically wrong rather than
-  undecided: cutting an `r = 2` bore at `x = 3` from a 10 mm box removes half the
-  cylinder's volume and leaves a spurious mid-plane face, while every pair
-  in the resulting graph is exactly decided. The margin has nothing to reject
-  there, so no pipeline stage can be contracted to reject the program.
+  pass `01d` to `05` unchanged. The tangent bore is numerically wrong rather
+  than undecided: cutting an `r = 2` bore at `x = 3` from a 10 mm box removes
+  half the cylinder's volume and leaves a spurious mid-plane face, while every
+  pair in the resulting graph is exactly decided. The margin has nothing to
+  reject there, so no pipeline stage can be contracted to reject the program.
 
 The margin is therefore tested at definition level with constructed relation
 rows below, at, and above the bands, the way the point-probe filter is tested

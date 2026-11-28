@@ -6,10 +6,9 @@ dataset, LLM reasoning-output datasets, training artifacts, or evaluation
 responses.
 
 A release dataset is the tasks and answers produced by one implementation scope,
-validated and versioned for release. It is one table with task and answer columns
-(`DS-REQ-20`). The
-LLM model sees the prompt column only; the answer columns are for training,
-scoring, and audit (`DS-REQ-22`).
+validated and versioned for release. It is one table with task and answer
+columns (`DS-REQ-20`). The LLM model sees the prompt column only; the answer
+columns are for training, scoring, and audit (`DS-REQ-22`).
 
 ## 1. Scope
 
@@ -48,13 +47,14 @@ artifacts: `review-ledger.parquet`, `absence-ledger.parquet`, and
 The task reasoning step support table is not a release file. It is a derived run
 artifact read by `03a` and `05`; the manifest records its schema version and
 hash, and every coverage and balance row in `checks` records the cell's
-`supported_cell` and `reason_code`. Shipping the matrix would duplicate an input and
-would not add task data.
+`supported_cell` and `reason_code`. Shipping the matrix would duplicate an input
+and would not add task data.
 
 A P0-W2 `skeleton` export is an internal walking-skeleton artifact, not a
 consumer release: it has no support table, no review ledgers, and no benchmark
-fields, and its manifest records those hashes as null. The `full` validation mode makes
-them required. R-16 and the external benchmark program set are P1 (`DS-ADR-19`).
+fields, and its manifest records those hashes as null. The `full` validation
+mode makes them required. R-16 and the external benchmark program set are P1
+(`DS-ADR-19`).
 
 ### Dataset release review ledgers
 
@@ -115,8 +115,8 @@ The row is derived, not judged. `disposition` is the upstream failure row's
 capacity row carries null when no failure row defines one. The ledger has no
 verdict and no reviewer, and the browser shows it read-only. A capability row
 blocks the export by its existence: it is this ledger's copy of the miss
-`extraction_capability_coverage` reports, so the review gate reads the row, not a
-disposition on it.
+`extraction_capability_coverage` reports, so the review gate reads the row, not
+a disposition on it.
 
 | Column | Format | Null | Meaning |
 |---|---|---|---|
@@ -134,13 +134,13 @@ disposition on it.
 
 The identity is canonical per subject kind:
 
-- `program:<program_id>@<input_sha256>` — one rejected program. `input_sha256` is
-  the hash the rejecting pipeline stage records (`raw_program_sha256` for `01d`,
-  `program_sha256` for `02a`–`02c`), and `program_id` is that pipeline stage's
-  program identity, so a `01d` row reads `cadqaprog:<raw_program_sha256>`. A
-  pipeline stage rejects a program once, so a program has one row per
-  pipeline stage; two failure rows for one program at one pipeline stage block
-  the export instead of choosing a disposition.
+- `program:<program_id>@<input_sha256>` — one rejected program. `input_sha256`
+  is the hash the rejecting pipeline stage records (`raw_program_sha256` for
+  `01d`, `program_sha256` for `02a`–`02c`), and `program_id` is that pipeline
+  stage's program identity, so a `01d` row reads
+  `cadqaprog:<raw_program_sha256>`. A pipeline stage rejects a program once, so
+  a program has one row per pipeline stage; two failure rows for one program at
+  one pipeline stage block the export instead of choosing a disposition.
 - `extraction:<cell>` — one must-extract capability cell whose
   `actual_count` is zero across the report set. Its `pipeline_stage` is
   `02c_build_cad_graph`, taken from the report that carries the cell.
@@ -152,10 +152,11 @@ The identity is canonical per subject kind:
 - `capacity:<quota_target>@<family>@<task_reasoning_step_count>` — one capacity
   deficit from the deficit ledger.
 
-A selected ID missing from the pinned cache is not a subject: it is an
-integrity error, recorded in the run manifest with the cache revision and
-backfilled from reserve, not a rejection ([`01c`](../implementation/pipeline/01c-fetch-program-pool.md#missing-ids)).
-It gets no absence row because it has no failure row and no input hash.
+A selected ID missing from the pinned cache is not a subject: it is an integrity
+error, recorded in the run manifest with the cache revision and backfilled from
+reserve, not a rejection
+([`01c`](../implementation/pipeline/01c-fetch-program-pool.md#missing-ids)). It
+gets no absence row because it has no failure row and no input hash.
 
 `ledger_id` is `uuid5(namespace, key)` over the canonical JSON of
 `(pipeline_stage, subject_kind, subject_identity)`.
@@ -170,8 +171,9 @@ the CAD graph kernel-oracle differential, so the release carries a stated bound
 on the share of the pool with a detectable defect.
 
 `residual_sample.py` writes one row per drawn program, in draw order. A mismatch
-is not dispositioned: the review gate blocks every mismatch, so a legitimate mismatch is
-fixed in the differential contract or the generator, not waived in the ledger.
+is not dispositioned: the review gate blocks every mismatch, so a legitimate
+mismatch is fixed in the differential contract or the generator, not waived in
+the ledger.
 
 | Column | Format | Null | Meaning |
 |---|---|---|---|
@@ -231,10 +233,10 @@ programs. The bound is on defects the kernel differential can detect. A defect
 class the differential cannot see is outside the claim, which is why the absence
 review is exhaustive and the task review is stratified rather than random.
 
-`release.parquet` is the release dataset. It contains the gold answer because the
-release is used for training, scoring, and audit. The `prompt` column is the only
-LLM-facing column; the evaluation harness selects that column and does not pass
-the answer columns to the LLM model.
+`release.parquet` is the release dataset. It contains the gold answer because
+the release is used for training, scoring, and audit. The `prompt` column is the
+only LLM-facing column; the evaluation harness selects that column and does not
+pass the answer columns to the LLM model.
 
 `prompt` is the user message. The dataset supplies no system prompt; a harness
 may add one (`DS-REQ-24`).
@@ -259,10 +261,10 @@ For the first release (P0 implementation scope):
 | One task reasoning step | 5% target |
 | Three or more task reasoning steps | At least 80% |
 
-The release table has one row per task, and every row has exactly one answer set.
-`task_id` is unique within a release. One CAD program may produce many tasks, so
-`program_id` repeats. One CADEvolve program family may contain many programs, so
-`cadevolve_program_family_id` also repeats.
+The release table has one row per task, and every row has exactly one answer
+set. `task_id` is unique within a release. One CAD program may produce many
+tasks, so `program_id` repeats. One CADEvolve program family may contain many
+programs, so `cadevolve_program_family_id` also repeats.
 
 Later releases add P1 and P2 values and are cumulative. Their exact counts are
 recorded in `manifest.json`. Warmup is 5% of the release, with no absolute cap
@@ -328,9 +330,9 @@ AnswerEvidence = STRUCT<
   binary float, so Go and Python cannot disagree on formatting.
 - `integer` carries `integer`; `boolean` carries `boolean`.
 - `point` carries `point`; `bounding_box` carries `bounding_box`.
-- `entity` carries an identity answer: the CAD graph entity ID, its entity type, and
-  its canonical descriptor text. The descriptor is the consumer-facing value; the
-  entity ID is audit data and is never rendered into the prompt.
+- `entity` carries an identity answer: the CAD graph entity ID, its entity type,
+  and its canonical descriptor text. The descriptor is the consumer-facing
+  value; the entity ID is audit data and is never rendered into the prompt.
 - `structured` carries `structured`, canonical JSON text for the
   CadQuery workplane-state answer. It is the only JSON text in the answer
   columns, and its shape is versioned by `answer_schema_version`.
@@ -382,8 +384,8 @@ differently. `04` has no serializer for an answer value.
 
 `clue_types` is the clue type sequence of `clue_reduction_form_profile`, not a
 second derivation from `task_clues`. The two columns then cannot disagree, and
-`05` validate and export release still checks them, because a release file can be
-corrupted after it is written.
+`05` validate and export release still checks them, because a release file can
+be corrupted after it is written.
 
 `prompt_sha256` is SHA-256 over the UTF-8 bytes of the `prompt` string, with no
 normalization and no added trailing newline. A consumer that normalizes the
@@ -397,37 +399,36 @@ LLM-facing column; every other column stays out of the LLM model input.
 `answer_sha256` is computed by
 [`03b` construct task definitions](../implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md)
 from the definition's answer and scoring fields, and copied by `04` render
-prompt and choices. Export does not recompute it. The hash covers a fixed set of answer
-fields in a canonical form, so recomputing it in `04` would be a second
+prompt and choices. Export does not recompute it. The hash covers a fixed set of
+answer fields in a canonical form, so recomputing it in `04` would be a second
 implementation of that canonical form, and a mismatch would be ambiguous between
 a changed answer column and two serializers that drifted. `release_table_sha256`
 protects the exported bytes, and `answer_sha256` identifies the answer across
 releases.
 
-Question text, task clues, and choice descriptions are not duplicated as separate
-columns. They are part of `prompt`, which is the dataset user message. A harness
-adds its system prompt, answer instruction, and submission tool from the answer
-metadata without changing the row, so `prompt_sha256` still identifies the
-dataset content. A structured prompt record can be regenerated for audit if
-needed. The `choices` column is not a copy of the rendered choices: it holds the
-label and the answer value, which the prompt does not state.
+Question text, task clues, and choice descriptions are not duplicated as
+separate columns. They are part of `prompt`, which is the dataset user message.
+A harness adds its system prompt, answer instruction, and submission tool from
+the answer metadata without changing the row, so `prompt_sha256` still
+identifies the dataset content. A structured prompt record can be regenerated
+for audit if needed. The `choices` column is not a copy of the rendered choices:
+it holds the label and the answer value, which the prompt does not state.
 
 A label is a position, not an answer. For a multiple-choice row,
 `gold_answer.label` is the label the LLM model must return, and `choices` maps
-every label to the answer value it denotes, so the answer value stays recoverable
-from the release.
-The distinguishing facts a description is rendered from stay in the task
-definition, because the release does not need them.
+every label to the answer value it denotes, so the answer value stays
+recoverable from the release. The distinguishing facts a description is rendered
+from stay in the task definition, because the release does not need them.
 
-The `prompt` column is answer-free. It must not contain the answer value the label
-denotes, content derived from that answer value, hidden entity identifiers, or
-scoring data. A multiple-choice label is not answer data: the prompt lists every
-label, and which one is correct is not stated.
+The `prompt` column is answer-free. It must not contain the answer value the
+label denotes, content derived from that answer value, hidden entity
+identifiers, or scoring data. A multiple-choice label is not answer data: the
+prompt lists every label, and which one is correct is not stated.
 
 `gold_answer` is checked against `answer_format`:
 
-- multiple choice: `kind` is `label`, and `label` is the chosen label. The label's
-  answer value is in `choices`;
+- multiple choice: `kind` is `label`, and `label` is the chosen label. The
+  label's answer value is in `choices`;
 - number: `kind` is `number`, and `number_text` is canonical decimal text;
 - integer: `kind` is `integer`;
 - yes or no: `kind` is `boolean`;
@@ -437,11 +438,10 @@ label, and which one is correct is not stated.
 
 Tolerance is explicit for every non-exact answer. This avoids relying on a
 reader to infer the last stated place. For a numeric answer, a typical tolerance
-is `{kind: absolute, value_text: "0.005"}`.
-P2 choice audit: P2 implementation adds `choice_audit_json` for
-multiple-choice tasks. It records the correct label, each distractor's error
-mode, and which task clue or answer step it fails. The P0 and P1 scopes do not require this
-column.
+is `{kind: absolute, value_text: "0.005"}`. P2 choice audit: P2 implementation
+adds `choice_audit_json` for multiple-choice tasks. It records the correct
+label, each distractor's error mode, and which task clue or answer step it
+fails. The P0 and P1 scopes do not require this column.
 
 Answer evidence is nested in the answer columns because the first release has
 10,000 tasks. The release carries the set's size and shared answer, not the full
@@ -469,11 +469,12 @@ dataset. The shipped view, the harness response interface, and the grader are
 ## 6. One table is enough
 
 One Parquet table is enough. Parquet supports nested lists and structs, so
-prompt metadata, clue types, choices, and answer evidence do not need extra tables.
+prompt metadata, clue types, choices, and answer evidence do not need extra
+tables.
 
 The task reasoning step support table is a different artifact at a different
-grain: one row per dimension value and task reasoning step count, not one row per
-task. It stays a run input and is not part of this table.
+grain: one row per dimension value and task reasoning step count, not one row
+per task. It stays a run input and is not part of this table.
 
 A separate answer table is not required (`DS-REQ-21`). The release must contain
 answers for
@@ -537,19 +538,21 @@ inputs:
 | `prompt_template_version`, `prompts_yaml_sha256` | The LLM-facing copy. |
 | `release_seed` | The wording and order choices. |
 
-The same inputs give the same id, so two runs of the same generation are the same
-release. `created_at` is not an input, so re-exporting a generation keeps its id.
+The same inputs give the same id, so two runs of the same generation are the
+same release. `created_at` is not an input, so re-exporting a generation keeps
+its id.
 
 The external benchmark fields are not identity inputs. They are P1 validation
 provenance: the benchmark set changes no release row, only whether the transfer
-overlap check passes. `05` records them in the P1 manifest and excludes them from
-`release_id`, as it does the three dataset release review ledger hashes. The run manifest pins
-them because they are declared run inputs, so they are part of `run_id`
+overlap check passes. `05` records them in the P1 manifest and excludes them
+from `release_id`, as it does the three dataset release review ledger hashes.
+The run manifest pins them because they are declared run inputs, so they are
+part of `run_id`
 ([`run-contract.md`](../implementation/run-contract.md#2-run-identity-and-the-run-manifest)).
 
 The id names the generation, not the bytes. A table that differs while every
-input matches is a generator defect: the fix is a `generator_version` bump, not a
-new id. Byte integrity is `release_table_sha256`, which is a file hash and is
+input matches is a generator defect: the fix is a `generator_version` bump, not
+a new id. Byte integrity is `release_table_sha256`, which is a file hash and is
 deliberately not the identity, because two Parquet writers emit different bytes
 for the same rows.
 
@@ -584,9 +587,10 @@ encoded as the canonical JSON array of those three values, with `gold_answer` in
 its canonical text form. The count and the
 digest therefore describe the same set.
 
-It is not a summary of the per-row `answer_sha256` column. That column covers the
-answer and the scoring fields per task; `answer_set_sha256` answers "did the set of
-distinct answers change between two releases" without shipping either table.
+It is not a summary of the per-row `answer_sha256` column. That column covers
+the answer and the scoring fields per task; `answer_set_sha256` answers "did the
+set of distinct answers change between two releases" without shipping either
+table.
 
 ## 8. Dataset card
 

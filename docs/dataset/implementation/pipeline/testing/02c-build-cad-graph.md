@@ -2,16 +2,18 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../02c-build-cad-graph.md`](../02c-build-cad-graph.md),
-with the emission rules in
+**Contract under test:**
+[`../02c-build-cad-graph.md`](../02c-build-cad-graph.md), with the emission
+rules in
 [`../../../requirements/graph-content.md`](../../../requirements/graph-content.md)
-and the derivation in [`../extraction/graph-construction.md`](../extraction/graph-construction.md).
+and the derivation in
+[`../extraction/graph-construction.md`](../extraction/graph-construction.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
-`test_02c_graph_happy_path_adversarial` — builds the box-with-hole graph from the
-real `02b` result and asserts the persisted tables read back through the reader
-`03b` construct task definitions uses.
+`test_02c_graph_happy_path_adversarial` — builds the box-with-hole graph from
+the real `02b` result and asserts the persisted tables read back through the
+reader `03b` construct task definitions uses.
 
 **Given** the box-with-hole runtime result.
 
@@ -26,19 +28,20 @@ real `02b` result and asserts the persisted tables read back through the reader
   `outward_normal`, which is null exactly when the face is not planar. The top
   face carries `max_z` and not `min_z`; the bottom face carries `min_z` and not
   `max_z`; a side face that reaches the top but spans z carries neither;
-- `has_face`, `has_edge`, and `has_vertex` derived from the topology records, and
-  `adjacent_to` derived from shared topology;
+- `has_face`, `has_edge`, and `has_vertex` derived from the topology records,
+  and `adjacent_to` derived from shared topology;
 - per-entity measurements total over their scope: every face has an area, every
   edge a length, every path segment a length, every vertex a centroid (a vertex
-  has no bounding box), every CadQuery profile an area, every region a volume, an area, a
-  bounding box, and a centroid, and every solid state a volume and a bounding box;
+  has no bounding box), every CadQuery profile an area, every region a volume,
+  an area, a bounding box, and a centroid, and every solid state a volume and a
+  bounding box;
 - the final state's 15 edges are all present, including the seam edge;
 - every relation and measurement row carries CAD graph evidence: `derived` with
   its rule and references, or `measured` with the kernel call.
 
 `test_02c_pair_emission_completeness` — for every stored pair measurement
-(`distance`) and every P1 pair relation in the state, recompute the expected pair
-set from the entity tables:
+(`distance`) and every P1 pair relation in the state, recompute the expected
+pair set from the entity tables:
 
 1. derive the reference classes of the state — face surface kind, position, and
    provenance — and the candidate endpoints of the declared endpoint entity
@@ -50,33 +53,33 @@ set from the entity tables:
 4. compare with the emitted rows as a set, with the endpoints in canonical id
    order.
 
-A missing pair fails. So does an extra pair: it is a predicate the graph does not
-support, and a clue built from it would be a fact about nothing.
+A missing pair fails. So does an extra pair: it is a predicate the graph does
+not support, and a clue built from it would be a fact about nothing.
 
-Three edge cases are asserted separately. A class with no member emits no pair. A
-class with several members within the bound emits its whole cross product: that
-is the case the single-endpoint rule used to drop, and it is why the bound
+Three edge cases are asserted separately. A class with no member emits no pair.
+A class with several members within the bound emits its whole cross product:
+that is the case the single-endpoint rule used to drop, and it is why the bound
 exists. A class over the bound emits no pair row for a dense kind and does not
 reject the program; the test reads the recorded constant, asserts the absence,
 and asserts that the clue which needs the class fails at `03b` with the bound as
 its reason.
 
 `test_02c_derived_predicate_completeness` — for each derived-predicate cell, the
-report carries a `DerivedPredicateCompleteness` row with the rule version and the
-primitive references; every primitive exists; the angle or distance recomputed
-from the primitives equals the constructor's angle or distance under the form's
-convention. A missing normal, a missing vertex centroid, or a straight edge
-without exactly two vertices is `extractor_gap`. A curved edge is not a P0
-`angle` or derived `distance` endpoint (`DS-REQ-39`, `DS-REQ-41`).
+report carries a `DerivedPredicateCompleteness` row with the rule version and
+the primitive references; every primitive exists; the angle or distance
+recomputed from the primitives equals the constructor's angle or distance under
+the form's convention. A missing normal, a missing vertex centroid, or a
+straight edge without exactly two vertices is `extractor_gap`. A curved edge is
+not a P0 `angle` or derived `distance` endpoint (`DS-REQ-39`, `DS-REQ-41`).
 
 `test_02c_state_size_rejection` — a program whose state exceeds
 `max_state_entities` is rejected with reason `state_size_limit`, the state, the
 count, the limit, and disposition `by_design`; no partial graph is written. The
 limit is read from the recorded scope constant, not recomputed.
 
-`TestFinalStateRejectsAnInvalidLastState` — a program whose final solid state has
-`is_valid = false` is rejected with reason `invalid_final_state`, the state and
-operation, and disposition `corpus_defect` (`EX-32`); no partial graph is
+`TestFinalStateRejectsAnInvalidLastState` — a program whose final solid state
+has `is_valid = false` is rejected with reason `invalid_final_state`, the state
+and operation, and disposition `corpus_defect` (`EX-32`); no partial graph is
 written. A valid final state with an invalid intermediate state is accepted, and
 the final state is chosen by operation order, not row order.
 
@@ -91,22 +94,22 @@ declared set is reported with its own identity rather than folded into another
 row. A row kind the set cannot name is a contract gap, so the test fails rather
 than recording an unclassified row.
 
-**TDD pin:** pins the seam edge as a graph entity, the pair emission rule as a set
-equality, and the state-size rejection before `02c` exists.
+**TDD pin:** pins the seam edge as a graph entity, the pair emission rule as a
+set equality, and the state-size rejection before `02c` exists.
 
 ## Failure-mode tests
 
-- `test_02c_missing_per_entity_measurement` — a missing area or length rejects the
-  graph. It is a graph defect, not a data condition.
+- `test_02c_missing_per_entity_measurement` — a missing area or length rejects
+  the graph. It is a graph defect, not a data condition.
 - `TestEdgeCentroidIsTheRuntimeCurveCentroid` — an arc's centroid measurement is
   the runtime fingerprint centroid, the curve's center of mass, not the midpoint
   of its chord endpoints.
 - `test_02c_over_bound_reference_class` — covered by the pair test above, and
   asserted on the row count, not on a warning.
-- `test_02c_tolerance_override_recorded` — a relation with an overridden tolerance
-  carries the tolerance and the reason on its row.
-- `test_02c_unmeasured_predicate` — a relation or measurement with neither a rule
-  nor a kernel call is not written; the graph is rejected.
+- `test_02c_tolerance_override_recorded` — a relation with an overridden
+  tolerance carries the tolerance and the reason on its row.
+- `test_02c_unmeasured_predicate` — a relation or measurement with neither a
+  rule nor a kernel call is not written; the graph is rejected.
 
 ## Persistence test
 

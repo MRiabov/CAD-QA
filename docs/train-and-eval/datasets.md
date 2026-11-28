@@ -1,43 +1,50 @@
 # Datasets and dataset roles
 
-**Status:** active, 2026-10-09. New. Assigns each dataset to its **DatasetRole** (`../glossary.md`).
+**Status:** active, 2026-10-09. New. Assigns each dataset to its **DatasetRole**
+(`../glossary.md`).
 
-**What this doc owns — the dataset → DatasetRole assignment** for training and evaluation. The mix
-recipe (dataset role → weight) and the candidate evidence (sizes, licenses, adopt/reject) are in
-`fine-tuning/data.md` §2–§3. The assignment here is canonical; change it
-here, then propagate.
+**What this doc owns — the dataset → DatasetRole assignment** for training and
+evaluation. The mix recipe (dataset role → weight) and the candidate evidence
+(sizes, licenses, adopt/reject) are in `fine-tuning/data.md` §2–§3. The
+assignment here is canonical; change it here, then propagate.
 
-**Related docs.** `../glossary.md` (**DatasetRole**, **External dataset**, **Mixed training
-dataset**, **Training stage**); `./fine-tuning/decisions.md` (FT-D1–D24);
-`./evaluation/harness.md` and `./evaluation/baselines.md`; `fine-tuning/data.md`.
+**Related docs.** `../glossary.md` (**DatasetRole**, **External dataset**,
+**Mixed training dataset**, **Training stage**); `./fine-tuning/decisions.md`
+(FT-D1–D24); `./evaluation/harness.md` and `./evaluation/baselines.md`;
+`fine-tuning/data.md`.
 
 ## Rules
 
-- Every **External dataset** has exactly one **DatasetRole**; a **Mixed training dataset** is a
-  blend of roles at fixed weights.
-- Two forms: an **External dataset** (published outside CAD-QA) and a **Mixed training dataset**
-  (a blend at fixed weights).
-- A dataset enters only with a pinned revision hash and a recorded license (data plan §5). Sizes
-  and licenses are survey-time and must be re-verified.
-- `learn_the_cadqa_task` is generated internally (dataset rows in `../../dataset/`; agent training trace distillation in
+- Every **External dataset** has exactly one **DatasetRole**; a
+  **Mixed training dataset** is a blend of roles at fixed weights.
+- Two forms: an **External dataset** (published outside CAD-QA) and a
+  **Mixed training dataset** (a blend at fixed weights).
+- A dataset enters only with a pinned revision hash and a recorded license (data
+  plan §5). Sizes and licenses are survey-time and must be re-verified.
+- `learn_the_cadqa_task` is generated internally (dataset rows in
+  `../../dataset/`; agent training trace distillation in
   `fine-tuning/pipeline/02-teacher-sampling.md`); it is not an external dataset.
-- Held-out and evaluation-dataset rows are hard-excluded from every training dataset (data plan §5).
-- **DatasetRole is not a data pool.** The SFT/RL/eval pool assignment (`sft_train` / `rl_train` /
-  `eval`, target ~70/15/15) is owned by `fine-tuning/data.md` §5 and recorded in the split manifest;
-  `sft_train` is the only pool that enters an SFT mix, and `rl_train` is the RL-readiness gate/RL pool.
-  External **training** datasets are SFT-only support and are assigned `pool=sft_train`; they never enter
-  `rl_train` or `eval`. External evaluation datasets are separate `eval` rows.
+- Held-out and evaluation-dataset rows are hard-excluded from every training
+  dataset (data plan §5).
+- **DatasetRole is not a data pool.** The SFT/RL/eval pool assignment
+  (`sft_train` / `rl_train` / `eval`, target ~70/15/15) is owned by
+  `fine-tuning/data.md` §5 and recorded in the split manifest; `sft_train` is
+  the only pool that enters an SFT mix, and `rl_train` is the RL-readiness
+  gate/RL pool. External **training** datasets are SFT-only support and are
+  assigned `pool=sft_train`; they never enter `rl_train` or `eval`. External
+  evaluation datasets are separate `eval` rows.
 
 ## Training datasets by dataset role
 
 ### Supervision and verification
 
-Only `learn_the_cadqa_task` is **teacher-generated** (pipeline `02`); every other role is a **native
-corpus** that already carries its supervision (an agent training trace and/or a tool call), normalized in `03`.
-Under FT-D17 a corpus enters a mix only if **execution-verified** or **teacher rejection-sampled**.
-Verification **adopts the upstream project's environment** — a Docker image, a reproducible harness, or a
-shipped baseline LLM model we inference over — rather than building an executor. We do **not** build a CAD
-kernel.
+Only `learn_the_cadqa_task` is **teacher-generated** (pipeline `02`); every
+other role is a **native corpus** that already carries its supervision (an agent
+training trace and/or a tool call), normalized in `03`. Under FT-D17 a corpus
+enters a mix only if **execution-verified** or **teacher rejection-sampled**.
+Verification **adopts the upstream project's environment** — a Docker image, a
+reproducible harness, or a shipped baseline LLM model we inference over — rather
+than building an executor. We do **not** build a CAD kernel.
 
 | DatasetRole | Supervision | Verification | Environment (adopted, not built) |
 |---|---|---|---|
@@ -48,21 +55,25 @@ kernel.
 | `expose_cadquery_programs` | native (code/label pairs; no CoT) | `BenchCAD code_gen` is verified at origin; text2CAD/edit tasks | **the external benchmark's environment** (Docker/harness/baseline LLM model) — no kernel of ours |
 | `learn_the_cadqa_task` | **teacher-generated (`02`)** | the Query verifier accepts the call | our CAD-QA task environment (Query verifier) |
 
-The **text2CAD + edits** third and the H3 transfer targets (`Text2CAD-Bench`, `Text-to-CadQuery`,
-`CAD-Editor`, BenchCAD `edit_code`; `../evaluation/plan.md` §5.1) are served by the **same adopted upstream
-environments**, so one setup covers both verification and transfer evaluation. Wiring these environments is
-itself high-effort (Docker/harness or rebuild — both a pain), so stand up the minimum and prefer
-verified-at-origin corpora; the external roles are support, not the lever (FT-D15).
+The **text2CAD + edits** third and the H3 transfer targets (`Text2CAD-Bench`,
+`Text-to-CadQuery`, `CAD-Editor`, BenchCAD `edit_code`; `../evaluation/plan.md`
+§5.1) are served by the **same adopted upstream environments**, so one setup
+covers both verification and transfer evaluation. Wiring these environments is
+itself high-effort (Docker/harness or rebuild — both a pain), so stand up the
+minimum and prefer verified-at-origin corpora; the external roles are support,
+not the lever (FT-D15).
 
-**Do not start there.** Wiring these environments is a known time sink: beginning with it can consume the
-budget before any CAD-QA result exists. Run the cookbook and the first mix on **verified-at-origin**
-corpora, and stand up an external environment only when a specific role's corpus demands it and the
+**Do not start there.** Wiring these environments is a known time sink:
+beginning with it can consume the budget before any CAD-QA result exists. Run
+the cookbook and the first mix on **verified-at-origin** corpora, and stand up
+an external environment only when a specific role's corpus demands it and the
 evaluation shows that role matters.
 
 ### `emit_our_tool_call_format`
 
-Teaching a small LLM model to emit our `submit_*` tool calls. The base is an instruct LLM model
-with native tool calling, so the gap is our schema, not tool calling itself.
+Teaching a small LLM model to emit our `submit_*` tool calls. The base is an
+instruct LLM model with native tool calling, so the gap is our schema, not tool
+calling itself.
 
 | Dataset | Status |
 |---|---|
@@ -88,8 +99,9 @@ Multi-turn call → result → call → answer, including the `run_code` round-t
 
 ### `preserve_general_math_and_code_reasoning`
 
-General (not CAD) software / math / engineering reasoning tasks, replayed to prevent reasoning
-collapse. Support data; FT-D15 does not treat external reasoning as the lever.
+General (not CAD) software / math / engineering reasoning tasks, replayed to
+prevent reasoning collapse. Support data; FT-D15 does not treat external
+reasoning as the lever.
 
 | Dataset | Status |
 |---|---|
@@ -104,7 +116,8 @@ collapse. Support data; FT-D15 does not treat external reasoning as the lever.
 
 ### `expose_general_python_code`
 
-General Python/code exposure, because the base LLM model is not recommended for programming.
+General Python/code exposure, because the base LLM model is not recommended for
+programming.
 
 | Dataset | Status |
 |---|---|
@@ -115,8 +128,9 @@ General Python/code exposure, because the base LLM model is not recommended for 
 
 ### `expose_cadquery_programs`
 
-CadQuery/3D representation exposure so the base LLM model is not blind to CAD — representation
-priming, not a generation capability. Must not leak the CAD-QA held-out programs.
+CadQuery/3D representation exposure so the base LLM model is not blind to CAD —
+representation priming, not a generation capability. Must not leak the CAD-QA
+held-out programs.
 
 | Dataset | Status |
 |---|---|
@@ -131,13 +145,15 @@ priming, not a generation capability. Must not leak the CAD-QA held-out programs
 
 ### `learn_the_cadqa_task`
 
-The CAD-QA task itself: a CAD-QA dataset row → a rule-rendered prompt plus a typed `submit_*`
-answer with hop reasoning. This is the comprehension corpus and the dataset contribution; there is
-no external equivalent. Its rows carry a **hop tier** (release hops `{1..10}`; 1-step is the warmup,
-2–5 are main, and 6–10 are P1 gated); the first run uses the low-hop end only, and later tiers are
-added through the measured advancement gate in `fine-tuning/data.md` §4.1 and the 6–10 pilot, not by
-ordering a static dataset. Row generation is
-planned and owned in `../../dataset/`; the agent training trace distillation is `fine-tuning/pipeline/02-teacher-sampling.md`.
+The CAD-QA task itself: a CAD-QA dataset row → a rule-rendered prompt plus a
+typed `submit_*` answer with hop reasoning. This is the comprehension corpus and
+the dataset contribution; there is no external equivalent. Its rows carry a
+**hop tier** (release hops `{1..10}`; 1-step is the warmup, 2–5 are main, and
+6–10 are P1 gated); the first run uses the low-hop end only, and later tiers are
+added through the measured advancement gate in `fine-tuning/data.md` §4.1 and
+the 6–10 pilot, not by ordering a static dataset. Row generation is planned and
+owned in `../../dataset/`; the agent training trace distillation is
+`fine-tuning/pipeline/02-teacher-sampling.md`.
 
 | Dataset | Status |
 |---|---|
@@ -145,17 +161,19 @@ planned and owned in `../../dataset/`; the agent training trace distillation is 
 
 ## Mixed training datasets
 
-A **Mixed training dataset** is `{dataset role → weight}`. Its recipe and weights are owned by
-`fine-tuning/data.md` §3; the two (provisional) names are `mixed_dataset_general_and_easy_cadqa`
-(first run: 70% general / 30% low-hop `learn_the_cadqa_task`) and `mixed_dataset_full_cadqa_training`
-(primary: 50/50, the task share covering the release hop tiers `{1..10}`; 6–10 are added only after
-the 6–10 release gate).
+A **Mixed training dataset** is `{dataset role → weight}`. Its recipe and
+weights are owned by `fine-tuning/data.md` §3; the two (provisional) names are
+`mixed_dataset_general_and_easy_cadqa` (first run: 70% general / 30% low-hop
+`learn_the_cadqa_task`) and `mixed_dataset_full_cadqa_training` (primary: 50/50,
+the task share covering the release hop tiers `{1..10}`; 6–10 are added only
+after the 6–10 release gate).
 
 ## Evaluation datasets
 
-Evaluation is the set of datasets that serve H1–H4; each is composed across Difficulty tiers and run
-at four points in the training pipeline (baseline, periodic subset, phase-end, final). Each evaluation
-dataset is the held-out split that mirrors a training DatasetRole; evaluation dataset roles themselves
+Evaluation is the set of datasets that serve H1–H4; each is composed across
+Difficulty tiers and run at four points in the training pipeline (baseline,
+periodic subset, phase-end, final). Each evaluation dataset is the held-out
+split that mirrors a training DatasetRole; evaluation dataset roles themselves
 are not yet named (`plan.md` §6).
 
 | Serves | Evaluation dataset | Tier |
@@ -172,12 +190,13 @@ are not yet named (`plan.md` §6).
 
 ## Open questions
 
-- **Q2.** What are the two Mixed training dataset names? (Provisional names are used in
-  `fine-tuning/data.md` §3 and FT-D19.)
+- **Q2.** What are the two Mixed training dataset names? (Provisional names are
+  used in `fine-tuning/data.md` §3 and FT-D19.)
 - **Q3.** Do evaluation dataset roles split into `target` / `guard`?
 
 ## Resolved questions
 
-- **Q1.** *(2026-10-09)* Which dataset provides `preserve_prior_capabilities`? Answered by FT-D18:
-  the role was dropped; there is no dedicated replay role, and the diverse general-task mix anchors
-  prior ability (FT-D18 in `fine-tuning/decisions.md`).
+- **Q1.** *(2026-10-09)* Which dataset provides `preserve_prior_capabilities`?
+  Answered by FT-D18: the role was dropped; there is no dedicated replay role,
+  and the diverse general-task mix anchors prior ability (FT-D18 in
+  `fine-tuning/decisions.md`).

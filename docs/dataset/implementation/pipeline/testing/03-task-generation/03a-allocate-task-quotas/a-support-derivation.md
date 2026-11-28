@@ -15,15 +15,15 @@ and `program_census` keep their first values, because the graph batch did not
 change. A slow round that adds one program to one new family adds only that
 family's profile and leaves the others byte-identical.
 
-`test_03a_census_entry_is_keyed_by_graph_hash` — a program whose `graph_identity_sha256`
-changes gets a new census entry; a program whose hash is unchanged keeps its
-entry. `03b` reads the entry instead of deriving the census again, and a stale
-entry is not used.
+`test_03a_census_entry_is_keyed_by_graph_hash` — a program whose
+`graph_identity_sha256` changes gets a new census entry; a program whose hash is
+unchanged keeps its entry. `03b` reads the entry instead of deriving the census
+again, and a stale entry is not used.
 
 `test_03a_support_values_come_from_the_derivation` — the plan uses the
 `supported_values` the support-table derivation returns for the implementation
-scope, not a scope file or a second grammar typed model. A value above the release
-scope has no quota target.
+scope, not a scope file or a second grammar typed model. A value above the
+release scope has no quota target.
 
 `test_03a_support_table_identity` — `03a` writes the support table before the
 quota plan part, the plan records its SHA-256, and a plan or table whose hash

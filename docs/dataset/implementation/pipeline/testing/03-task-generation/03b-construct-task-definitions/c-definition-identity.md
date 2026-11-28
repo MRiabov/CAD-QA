@@ -37,6 +37,7 @@ serialization before `03b` exists.
 
 ## What this does not prove
 
-- That the answer is right. That is [`b-answer-semantics.md`](b-answer-semantics.md).
+- That the answer is right. That is
+  [`b-answer-semantics.md`](b-answer-semantics.md).
 - That `04` copies the hash instead of recomputing it. That is
   [`../../04-render-prompt-and-choices.md`](../../04-render-prompt-and-choices.md).

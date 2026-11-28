@@ -40,8 +40,8 @@ and nesting rules are defined in [`pipeline.md`](../algorithm/pipeline.md).
 - A call keeps the callee expression; it does not evaluate it.
 - `cq.Plane` and `cq.Vector` remain calls inside the tree.
 - A lambda is accepted only as the narrow `filter` predicate:
-  `lambda e: e.Length() < number` or `<=`. Its comparison is not an
-  expression kind: `AstSelector.filter_predicate` carries the attribute, comparator, and
+  `lambda e: e.Length() < number` or `<=`. Its comparison is not an expression
+  kind: `AstSelector.filter_predicate` carries the attribute, comparator, and
   threshold, and a `filter` operation's `args` is empty (`MC-111`).
 - `list(vals())` is special-cased by the operation classification; it is not a
   general call form.

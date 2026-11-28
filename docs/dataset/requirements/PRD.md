@@ -7,9 +7,10 @@ CAD-QA dataset. It describes what a user gets from training and evaluating on
 the dataset. It does not describe how the dataset is produced; that belongs in
 the technical specification.
 
-**Relation to the project PRD.** [`../../PRD.md`](../../PRD.md) remains the authority
-for the research questions, hypotheses, and evaluation goals. This document
-defines the dataset those goals need. It does not change the research goals.
+**Relation to the project PRD.** [`../../PRD.md`](../../PRD.md) remains the
+authority for the research questions, hypotheses, and evaluation goals. This
+document defines the dataset those goals need. It does not change the research
+goals.
 
 **Supersedes.** All previous dataset-generation specifications. The old
 dataset documentation, answer-format notes, decisions, and issue register are
@@ -27,7 +28,8 @@ programs produce.
 Training on the dataset should make an LLM model better at:
 
 - reading a CadQuery program and predicting what shape it builds;
-- finding the feature, face, edge, vertex, CadQuery profile, CadQuery workplane, path, or region a task asks about;
+- finding the feature, face, edge, vertex, CadQuery profile, CadQuery workplane,
+  path, or region a task asks about;
 - answering quantitative questions about volume, area, length, distance,
   angle, bounding box, centroid, and counts;
 - reasoning about relationships such as adjacent, contained, parallel,
@@ -61,11 +63,11 @@ The project uses three priorities:
 Requirements below are P0 unless the requirement ID is followed by a
 priority.
 
-Priority also applies to these generation inputs: task target categories,
-clue types, answer meanings, answer formats, graph entities, relations, and
+Priority also applies to these generation inputs: task target categories, clue
+types, answer meanings, answer formats, graph entities, relations, and
 measurements. It records the order in which those inputs are implemented. It is
-not a task label: a task is never P0, P1, or P2, and no release column records an
-implementation priority. The authoritative tables are in
+not a task label: a task is never P0, P1, or P2, and no release column records
+an implementation priority. The authoritative tables are in
 [`task-structure.md`](task-structure.md) and
 [`graph-content.md`](graph-content.md).
 
@@ -109,14 +111,16 @@ A **task** is one dataset instance: a CadQuery program, a task target, a set of
 task clues, and one answer. A **question** is only the interrogative sentence in
 the prompt; it is not the whole task.
 
-A task is built from task clues: conditions the answer must satisfy. Task clues are
-written in plain language, and their variety is a requirement in its own right.
+A task is built from task clues: conditions the answer must satisfy. Task clues
+are written in plain language, and their variety is a requirement in its own
+right.
 
 The structure of a task is defined in [`task-structure.md`](task-structure.md).
-The content of the prompt is defined in [`prompt-content.md`](prompt-content.md).
-The CAD graph the tasks rely on is defined in [`graph-content.md`](graph-content.md).
-The proposed vocabulary is in [`terminology.md`](terminology.md).
-The consumer contract for the release dataset is in
+The content of the prompt is defined in
+[`prompt-content.md`](prompt-content.md). The CAD graph the tasks rely on is
+defined in [`graph-content.md`](graph-content.md). The proposed vocabulary is in
+[`terminology.md`](terminology.md). The consumer contract for the release
+dataset is in
 [`release-dataset-contract.md`](release-dataset-contract.md).
 
 ---
@@ -133,11 +137,13 @@ separate dimensions:
 - the **task reasoning step count** the task requires.
 
 The previous flat list mixed these dimensions. For example, "direct lookup"
-described a low task reasoning step count, "give a coordinate" described an answer format, and "measure a
-distance" described a measurement. Those are not peers.
+described a low task reasoning step count, "give a coordinate" described an
+answer format, and "measure a distance" described a measurement. Those are not
+peers.
 
 The full structure, including task target categories, task clue types, answer
-meanings, answer formats, task reasoning step count rules, and the precise description of a task, is in
+meanings, answer formats, task reasoning step count rules, and the precise
+description of a task, is in
 [`task-structure.md`](task-structure.md).
 
 A task is described by its task target, task clues, answer format, answer
@@ -147,18 +153,20 @@ reduction form is a coverage dimension in P0 and gains a balance target in P1.
 Clue type, answer meaning, and answer format are coverage and balance
 dimensions. Task reasoning step count has a coverage and target-mix requirement.
 
-Coverage and balance are checked at each task reasoning step count, not only over the
-whole release. A value that appears only at one task reasoning step count does not
-cover the other task reasoning step counts, and a global target may not be met
-by concentrating a value at one task reasoning step count. Target category has no percentage target at
-each task reasoning step count; it has coverage at each task reasoning step count and a release-level
-diversity cap. Clue reduction form is coverage-only in P0: it has no percentage
-target at each task reasoning step count, and its P1 balance target is set from
-the first release distribution.
+Coverage and balance are checked at each task reasoning step count, not only
+over the whole release. A value that appears only at one task reasoning step
+count does not cover the other task reasoning step counts, and a global target
+may not be met by concentrating a value at one task reasoning step count. Target
+category has no percentage target at each task reasoning step count; it has
+coverage at each task reasoning step count and a release-level diversity cap.
+Clue reduction form is coverage-only in P0: it has no percentage target at each
+task reasoning step count, and its P1 balance target is set from the first
+release distribution.
 
 The dataset is not a list of predefined task types. Enumerating every
-combination of clue type, answer meaning, and task reasoning step count would be limiting and would
-force per-combination logic. The generator composes these dimensions instead.
+combination of clue type, answer meaning, and task reasoning step count would be
+limiting and would force per-combination logic. The generator composes these
+dimensions instead.
 
 New combinations of task target, task clues, answer format, and answer meaning
 may be added if they follow the structure and meet the same quality rules.
@@ -167,9 +175,10 @@ may be added if they follow the structure and meet the same quality rules.
 
 ## 5. Answer formats
 
-The dataset must support all of the following answer formats at the priority shown.
-The answer-format definition is in [`task-structure.md`](task-structure.md)
-section 2.3; the choices, the wording, and the answer-instruction syntax are in
+The dataset must support all of the following answer formats at the priority
+shown. The answer-format definition is in
+[`task-structure.md`](task-structure.md) section 2.3; the choices, the wording,
+and the answer-instruction syntax are in
 [`prompt-content.md`](prompt-content.md) sections 5 and 6. This table states the
 product requirement.
 
@@ -209,7 +218,8 @@ is a count of the task solution sequence, not a score or a label.
   task clues about geometry, relationships, measurements, or operations.
 - **6 to 10 steps**: the hard benchmark range (P1). These tasks use the same
   task structure and validity rules as the main range, with a longer clue chain.
-  They enter the thesis release only when the 6–10 release gate in section 6.1 passes.
+  They enter the thesis release only when the 6–10 release gate in section 6.1
+  passes.
 
 There is no 0-step task. A direct lookup is a 1-step task with an answer step,
 not a task with no reasoning step.
@@ -219,11 +229,12 @@ The task reasoning step count comes from the task solution sequence defined in
 the prompt. A task that looks long but can be answered from a variable name or
 an operation order does not have a high step count.
 
-The thesis release targets steps 1 through 10. Steps 1 through 5 are P0; steps
-6 through 10 are P1. Step 1 forms the labeled warmup subset and is also useful
+The thesis release targets steps 1 through 10. Steps 1 through 5 are P0; steps 6
+through 10 are P1. Step 1 forms the labeled warmup subset and is also useful
 training material. Steps 2 through 5 carry the main P0 benchmark claim; steps 6
-through 10 carry the hard-slice P1 claim. If the 6–10 release gate fails, the release is
-1 through 5 and every result names that range; the paper must not claim 1–10.
+through 10 carry the hard-slice P1 claim. If the 6–10 release gate fails, the
+release is 1 through 5 and every result names that range; the paper must not
+claim 1–10.
 
 ### 6.1 Release gate for 6–10 steps
 
@@ -241,8 +252,8 @@ A 6–10 tier enters the release only when all of the following hold:
   report states the per-tier test count. A tier with no test row is not a
   benchmark cell.
 
-If a tier fails the release gate, the release reports the highest contiguous tier that
-passed and does not claim the failed tier. The fallback is 1–5.
+If a tier fails the release gate, the release reports the highest contiguous
+tier that passed and does not claim the failed tier. The fallback is 1–5.
 
 ---
 
@@ -259,7 +270,8 @@ passed and does not claim the failed tier. The fallback is 1–5.
 | **R-5** (P1) | Trivial shortcuts do not win on shape-required tasks. | For a task that requires the built shape, the gold answer does not rest on a single operation's stated value or on operation order. The P1 R-5 quality gate rejects a definition that fails this condition, and the P1 release report states the rejection count. |
 | **R-6** | Answers are not leaked. | The prompt never contains the answer or hidden identifiers. |
 
-R-5 is P1. The P0 release makes no shortcut-resistance claim. The P1 quality gate in `03b` rejects a shape-required definition whose answer dependency chain
+R-5 is P1. The P0 release makes no shortcut-resistance claim. The P1 quality
+gate in `03b` rejects a shape-required definition whose answer dependency chain
 is too short. See [`shortcut-resistance.md`](shortcut-resistance.md) for the
 check and [`views/shortcut-resistance.md`](views/shortcut-resistance.md) for
 worked examples. The LLM-model consequence is in
@@ -306,9 +318,9 @@ to a later implementation scope is not a coverage gap in the current release.
 ## 8. Size and mix of the benchmark dataset release
 
 The first benchmark dataset release implements the P0 requirements and, when the
-6–10 release gate passes, the P1 6–10 tiers. It must contain at least ten thousand tasks
-and meet the following targets at their stated priorities. Priority in this
-table is implementation order, not a task label.
+6–10 release gate passes, the P1 6–10 tiers. It must contain at least ten
+thousand tasks and meet the following targets at their stated priorities.
+Priority in this table is implementation order, not a task label.
 
 | Property | Target | Priority |
 |---|---|---|
@@ -332,8 +344,9 @@ table is implementation order, not a task label.
 | Answer dominance | No correct answer above 1% of tasks | P1 |
 | Answer evidence | Available for every task | P0 |
 
-The task reasoning step count mix is a target, not a hard quota. A miss is documented and accepted
-by the owner; it is not hidden by changing the definition of a task reasoning step count.
+The task reasoning step count mix is a target, not a hard quota. A miss is
+documented and accepted by the owner; it is not hidden by changing the
+definition of a task reasoning step count.
 
 These are product targets. The technical specification will define how they are
 measured and what happens when a requirement cannot be met.
@@ -343,8 +356,8 @@ measured and what happens when a requirement cannot be met.
 ## 9. Warmup subset
 
 A small LLM model needs a lower-step introduction before the higher-step tasks.
-The dataset therefore labels its lowest-step tasks as the warmup subset. The warmup
-subset is P0 for the first training cycle.
+The dataset therefore labels its lowest-step tasks as the warmup subset. The
+warmup subset is P0 for the first training cycle.
 
 - 5% of tasks, drawn from the same CadQuery programs and the same dataset as the
   benchmark;
@@ -373,10 +386,11 @@ introduced it.
 - **Validation**: tasks used to tune training decisions;
 - **Test**: tasks used only for the final result.
 
-The same CADEvolve program family must not appear in more than one part. A CADEvolve
-program family is a CADEvolve generator family or a CADEvolve-predicted
-ABC/ShapeNet mesh family; P and C versions of the same family share a family ID. The
-test part must never be used for training, tuning, or choosing an LLM model.
+The same CADEvolve program family must not appear in more than one part. A
+CADEvolve program family is a CADEvolve generator family or a
+CADEvolve-predicted ABC/ShapeNet mesh family; P and C versions of the same
+family share a family ID. The test part must never be used for training, tuning,
+or choosing an LLM model.
 
 The no-overlap rule is P0. The intended proportions are approximately 70%
 training, 15% validation, and 15% test (P1). The exact proportions may change if
@@ -417,9 +431,9 @@ The dataset is done when:
 4. a labeled warmup subset exists;
 5. training, validation, and test sets do not share a CAD model;
 6. a reviewer can read sampled tasks covering every task reasoning step count,
-   task target category, clue type, clue reduction form, answer meaning, and answer
-   format supported in the released dataset and understand them without asking
-   what they mean;
+   task target category, clue type, clue reduction form, answer meaning, and
+   answer format supported in the released dataset and understand them without
+   asking what they mean;
 7. the answers can be checked without an LLM in the loop;
 8. the dataset release can be regenerated and the result matches what is
    documented;
@@ -461,8 +475,9 @@ The dataset is done when:
 
 ## 15. Resolved questions
 
-- **Q1** (P0). *Resolved 2026-10-21.* The first benchmark dataset release targets
-  ten thousand tasks. Scale is not a constraint if generation is efficient.
+- **Q1** (P0). *Resolved 2026-10-21.* The first benchmark dataset release
+  targets ten thousand tasks. Scale is not a constraint if generation is
+  efficient.
 - **Q2** (P0). *Resolved 2026-10-21.* At least five choices; seven is the goal.
 - **Q3** (P0). *Resolved 2026-10-21.* The same CAD model means the same CadQuery
   program. Tasks that come from the same program stay in one part of
@@ -473,12 +488,12 @@ The dataset is done when:
 - **Q5** (P1). *Resolved 2026-10-21.* Yes. Every answer format must reach five
   percent; a balanced and diverse dataset is the default.
 - **Q6** (P1). *Resolved 2026-10-21.* Coverage is at each task reasoning step
-  count for target categories, clue types, clue reduction forms, answer meanings,
-  and answer formats. Balance is at each task reasoning step count and over the
-  release for clue types, answer meanings, and answer formats. Clue reduction form
-  is coverage-only in P0 and gains a balance target in P1. Target category is
-  coverage-only at each task reasoning step count, with a release cap. Task
-  reasoning step count uses the target mix in section 8.
+  count for target categories, clue types, clue reduction forms, answer
+  meanings, and answer formats. Balance is at each task reasoning step count and
+  over the release for clue types, answer meanings, and answer formats. Clue
+  reduction form is coverage-only in P0 and gains a balance target in P1. Target
+  category is coverage-only at each task reasoning step count, with a release
+  cap. Task reasoning step count uses the target mix in section 8.
 - **Q7** (P0/P1). *Resolved 2026-10-21.* P0 uses Option A: compare normalized
   CadQuery program text. This is a hash/text check and does not run CadQuery or
   parse an AST. P1 uses Option B: normalize variable names and formatting with
@@ -523,5 +538,5 @@ The dataset is done when:
     geometry in NumPy.
   - *Not resolved.* The project is considering a pivot to a kernel-query task:
     given a question, generate the CadQuery query whose execution produces the
-    answer, scored by execution. That task removes this objection but changes the
-    P0 setting and the non-goals in section 13.
+    answer, scored by execution. That task removes this objection but changes
+    the P0 setting and the non-goals in section 13.

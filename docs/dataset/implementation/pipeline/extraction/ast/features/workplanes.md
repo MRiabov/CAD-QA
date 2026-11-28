@@ -2,8 +2,8 @@
 
 **Parent:** [`../algorithm/pipeline.md`](../algorithm/pipeline.md).
 
-The CadQuery workplane in the AST extraction result record describes the program's intended frame (`EX-7`). The
-measured frame is captured by
+The CadQuery workplane in the AST extraction result record describes the
+program's intended frame (`EX-7`). The measured frame is captured by
 [`../../cadquery/algorithm/runtime.md`](../../cadquery/algorithm/runtime.md).
 
 | Field | Field type | Origin | Required | Meaning | Consumer |
@@ -37,14 +37,17 @@ measured frame is captured by
   are unchanged.
 - `workplaneFromTagged(tag)` is unknown and carries `tag`.
 - `transformed(...)` is unknown and carries its arguments.
-- A CadQuery workplane derived from a face CadQuery selector is `workplane_kind = face` and
-  unknown until runtime; it carries `source_selector_id`.
+- A CadQuery workplane derived from a face CadQuery selector is
+  `workplane_kind = face` and unknown until runtime; it carries
+  `source_selector_id`.
 
-`frame_status = unknown` is valid. It means the CadQuery program AST extraction result does not claim a
-frame, not that the program is invalid. `02b` always measures the executed frame.
+`frame_status = unknown` is valid. It means the CadQuery program AST extraction
+result does not claim a frame, not that the program is invalid. `02b` always
+measures the executed frame.
 
 ## CadQuery workplane IDs
 
 `workplane_id` uses the same local identity as `02c`:
-`<operation_id>:<ordinal>`. P0/P1 has one CadQuery workplane per operation, so the ordinal
-is zero. A future operation with several workplanes numbers them in program order.
+`<operation_id>:<ordinal>`. P0/P1 has one CadQuery workplane per operation, so
+the ordinal is zero. A future operation with several workplanes numbers them in
+program order.

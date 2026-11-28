@@ -12,7 +12,8 @@
 
 ## Mirror rule
 
-This folder mirrors the authoritative `../` folder structure exactly. A pipeline stage that is a folder there is a folder here, and its lettered sub-documents
+This folder mirrors the authoritative `../` folder structure exactly. A pipeline
+stage that is a folder there is a folder here, and its lettered sub-documents
 have the same names:
 
 ```text
@@ -24,9 +25,9 @@ streamlined/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md
 
 `tools/ci_cd/check-doc-mirror` enforces the rule for both `streamlined/` and
 [`../testing/`](../testing/). `decisions.md`, `algorithm/`, and `extraction/`
-are excluded: they own rationale and field mechanics, not a pipeline stage contract.
-`models/` is an addition, not a mirror: it owns the typed model declarations
-that pipeline stage docs reference.
+are excluded: they own rationale and field mechanics, not a pipeline stage
+contract. `models/` is an addition, not a mirror: it owns the typed model
+declarations that pipeline stage docs reference.
 
 ## Execution order
 
@@ -45,30 +46,31 @@ that pipeline stage docs reference.
 ```
 
 The DAG of pipeline stages is owned by
-[`../io-contracts.md`](../io-contracts.md); [`00-end-to-end.md`](00-end-to-end.md)
-is its executable form. A run is incremental; the run manifest, Parquet parts,
-flush rule, cache, and resume rule are in
+[`../io-contracts.md`](../io-contracts.md);
+[`00-end-to-end.md`](00-end-to-end.md) is its executable form. A run is
+incremental; the run manifest, Parquet parts, flush rule, cache, and resume rule
+are in
 [`../../run-contract.md`](../../run-contract.md).
 
 ## Models
 
-Every typed model in the DAG is declared once under [`models/`](models/README.md),
-in the language that owns it: Go structs for Go pipeline stages and Pydantic classes for
-the Python worker pipeline stages. The declaration carries the field set, the owner, the
-producer, and the consumers. A pipeline stage doc names a typed model and its fields; it never
-redefines them.
+Every typed model in the DAG is declared once under
+[`models/`](models/README.md), in the language that owns it: Go structs for Go
+pipeline stages and Pydantic classes for the Python worker pipeline stages. The
+declaration carries the field set, the owner, the producer, and the consumers. A
+pipeline stage doc names a typed model and its fields; it never redefines them.
 
-The typed model files are the hand-checked boundary audit: a READ that names a field
-must find it on the typed model the producer writes, and a WRITE must name a field the
-typed model declares. A field or typed model that no declaration carries is a missing
-contract, not a free choice.
+The typed model files are the hand-checked boundary audit: a READ that names a
+field must find it on the typed model the producer writes, and a WRITE must name
+a field the typed model declares. A field or typed model that no declaration
+carries is a missing contract, not a free choice.
 
 ## Canonical per-doc template
 
 Every file uses exactly this shape: one heading per phase, each phase with
 exactly three labelled blocks. A single-phase step uses the blocks at top level.
-A folder's `README.md` states the boundary for its pipeline stage and links its sub-documents;
-the sub-documents carry the phases. Nothing else.
+A folder's `README.md` states the boundary for its pipeline stage and links its
+sub-documents; the sub-documents carry the phases. Nothing else.
 
 ```markdown
 # <sub-step> <name> — <subtitle>
@@ -100,8 +102,8 @@ WRITE:
    the executable rule lives there, and the typed model file. Nothing else is a
    cross-reference: no decision IDs, no status tags, no open or resolved
    questions.
-3. **Names and declared typed models.** READ and WRITE name artifacts and typed models
-   exactly as [`../io-contracts.md`](../io-contracts.md) and
+3. **Names and declared typed models.** READ and WRITE name artifacts and typed
+   models exactly as [`../io-contracts.md`](../io-contracts.md) and
    [`models/`](models/README.md) name them. Field names are used, never defined.
 4. **One file per sub-document.** `04` has no sub-documents and is one file.
    `03a`, `03b`, and `05` are folders whose sub-documents match the

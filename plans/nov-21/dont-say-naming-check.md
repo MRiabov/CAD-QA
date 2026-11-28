@@ -30,8 +30,8 @@ replace it with a regex scanner either.
 - **Python**: the standard `ast` module walks the module once and records
   classes, functions and methods, parameters, assignment targets (including
   `self.field`), loop and comprehension targets, `with`/`except`/`match`
-  captures, declared type aliases, and declared type parameters. Comments and docstrings are
-  matched as prose, as before.
+  captures, declared type aliases, and declared type parameters. Comments and
+  docstrings are matched as prose, as before.
 - **Go**: `tools/dont-say-go` is its own module and prints one JSON record per
   declared name and per comment line, using `go/parser` and `go/ast`. The
   checker runs it once per invocation over every `.go` file. A file the parser
@@ -63,5 +63,5 @@ replace it with a regex scanner either.
 
 ## Deferred
 
-- The naming sweep itself: the capability is in place, and the name baseline is at
-  zero. `development-plan.md` Phase 6 owns keeping it there.
+- The naming sweep itself: the capability is in place, and the name baseline is
+  at zero. `development-plan.md` Phase 6 owns keeping it there.

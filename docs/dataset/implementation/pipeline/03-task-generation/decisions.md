@@ -29,8 +29,8 @@ that owns them.
   answers are compared with `same_answer` at the stated precision. A redundant
   clue is dropped and the task shortened, or the chain is rejected.
 - **Consequences:** The achievable step count is the number of necessary clues
-  plus the answer step, so a quota target above it is a deficit. Long chains over
-  continuous answers need a candidate set that shrinks gradually, so
+  plus the answer step, so a quota target above it is a deficit. Long chains
+  over continuous answers need a candidate set that shrinks gradually, so
   continuous-answer tasks are shorter on average than identity tasks.
 
 ## TG-2 — Fill targets by priority, then scarcity, and reject overfill
@@ -92,10 +92,10 @@ that owns them.
 - **Consequences:** `03` does not read the task reasoning step support table as
   data. `03a` calls the derivation that writes it, so the plan and the QA
   projection cannot disagree; `05` reads the persisted table and verifies its
-  hash. The table is not copied into the release; coverage and balance rows carry
-  its per-cell support status. A supported value
-  missing from the dataset is a coverage gap; a released value the table marks
-  unsupported is a specification or generator defect. Dataset quantity remains a separate
+  hash. The table is not copied into the release; coverage and balance rows
+  carry its per-cell support status. A supported value missing from the dataset
+  is a coverage gap; a released value the table marks unsupported is a
+  specification or generator defect. Dataset quantity remains a separate
   coverage question.
 
 ## TG-5 — Plan quotas before constructing task definitions
@@ -105,33 +105,34 @@ that owns them.
   selecting afterward wastes work and can exceed any practical budget.
 - **Decision:** Plan task quotas first with independent quota targets, family
   profiles, split assignment, and attempt budgets. Construct and sample task
-  definitions into that plan. Use `03c` to replan or expand the program data when quotas
-  cannot be filled.
+  definitions into that plan. Use `03c` to replan or expand the program data
+  when quotas cannot be filled.
 - **Consequences:** There is no separate post-construction release-selection
-  pipeline stage. `03c` is a bounded loop back through supplemental `01b` selection,
-  `01c`/`01d` delta processing, `02` graph building, and an updated plan.
-  Deficits are recorded and either filled or accepted.
+  pipeline stage. `03c` is a bounded loop back through supplemental `01b`
+  selection, `01c`/`01d` delta processing, `02` graph building, and an updated
+  plan. Deficits are recorded and either filled or accepted.
 
 ## TG-6 — Task generation is supply-driven with capability-aware deficits
 
 - **Status:** accepted (2026-11-20).
 - **Revised by:** `TG-9`; the census is derived from the graph, not emitted by
   `02c`.
-- **Context:** A full demand-driven planner would specify a task cell up front and
-  query a capability index for programs that can support it. The capability
+- **Context:** A full demand-driven planner would specify a task cell up front
+  and query a capability index for programs that can support it. The capability
   census needs the graph, but `01b` selects the program pool before `02` builds
   graphs, so the planner either reverses pipeline stage order or forces a larger
   execution pass. A capability in the pool is also not a constructed task.
-- **Decision:** `03b` constructs tasks supply-driven by default, from the facts a
-  graph actually has. The census is derived from the graph; `TG-9` supersedes
-  the earlier sentence that had `02c` emit it as a by-product. `03a` and `03c` use
-  that census only for deficits: when a
-  quota target is underfilled, they query it for capable programs and request
-  supplemental programs through the existing slow loop. A cell-level demand query
-  is a last resort and carries a `forced` flag and a naturalness check.
+- **Decision:** `03b` constructs tasks supply-driven by default, from the facts
+  a graph actually has. The census is derived from the graph; `TG-9` supersedes
+  the earlier sentence that had `02c` emit it as a by-product. `03a` and `03c`
+  use that census only for deficits: when a quota target is underfilled, they
+  query it for capable programs and request supplemental programs through the
+  existing slow loop. A cell-level demand query is a last resort and carries a
+  `forced` flag and a naturalness check.
 - **Consequences:** `01b` stays metadata-based. `capability_deficit` becomes a
-  deficit reason. Forced tasks are confined to the deficit path, where review can
-  see them, and a miss is recorded rather than filled with an unnatural task.
+  deficit reason. Forced tasks are confined to the deficit path, where review
+  can see them, and a miss is recorded rather than filled with an unnatural
+  task.
 
 ## TG-7 — Canonical clue order is identity-bearing; prompt order is a permutation
 
@@ -144,10 +145,10 @@ that owns them.
   discriminator, or makes identity depend on rendering.
 - **Decision:** The task definition stores a canonical clue order: dependency
   order first, then broad-to-narrow by the size of the narrowed set, descending,
-  with a stable hash as the tie-break. Validity checks, the narrowing record, and
-  `task_id` use this order. The prompt may render a permutation that respects
-  reference dependencies. P0 renders the canonical order; P1 may render a seeded
-  permutation recorded as the render seed.
+  with a stable hash as the tie-break. Validity checks, the narrowing record,
+  and `task_id` use this order. The prompt may render a permutation that
+  respects reference dependencies. P0 renders the canonical order; P1 may render
+  a seeded permutation recorded as the render seed.
 - **Consequences:** The render seed and the presentation order belong to
   provenance, not to `task_id`. Clue wording uses presentation positions ("the
   face from clue 2"), never canonical positions. Strict narrowing is checked in
@@ -161,11 +162,11 @@ that owns them.
 - **Status:** accepted (2026-11-20).
 - **Context:** `prompt-content.md` fixes the count (at least five, seven as the
   goal), the labels, uniqueness, leakage, and ordering. It does not say which
-  candidates become options, so a renderer could draw from anywhere in the graph,
-  including entities the last clue already excluded.
+  candidates become options, so a renderer could draw from anywhere in the
+  graph, including entities the last clue already excluded.
 - **Decision:** Identity answers draw options from the penultimate answer
-  candidate set, the entities the last clue discriminated between. Numeric answers
-  draw options from the distinct answers of that set, so the options are
+  candidate set, the entities the last clue discriminated between. Numeric
+  answers draw options from the distinct answers of that set, so the options are
   comparable numbers. If fewer than five real options exist, the task is
   rejected; options are never padded.
 - **Consequences:** The choice pool is a construction output, not a rendering
@@ -179,40 +180,43 @@ that owns them.
 - **Status:** accepted (2026-11-20).
 - **Context:** `TG-6` said `02c` emits a capability census as a by-product of
   graph construction. That implied an artifact, and left open whether it was a
-  fourth graph table or a sidecar. The census is a pure function of the graph, so
-  a stored copy can only be stale or redundant. The graph tables are per-entity
-  and the census is per-program, so it also has no existing row to extend.
-- **Decision:** The census is a typed function of the graph, derived on demand. It
-  is not an artifact and has no schema version of its own. `03a` derives it for
-  all active programs and stores the per-program census in
+  fourth graph table or a sidecar. The census is a pure function of the graph,
+  so a stored copy can only be stale or redundant. The graph tables are
+  per-entity and the census is per-program, so it also has no existing row to
+  extend.
+- **Decision:** The census is a typed function of the graph, derived on demand.
+  It is not an artifact and has no schema version of its own. `03a` derives it
+  for all active programs and stores the per-program census in
   `TaskQuotaPlan.program_census` and the union per family in
   `TaskQuotaPlan.family_profiles`; `03b` reads its program's entry from
   `program_census`; `03c` reads `family_profiles`.
-- **Consequences:** One fewer artifact, schema, and staleness rule, and no change
-  to `io-contracts.md` or `artifacts.md`. The cost is one pass per graph batch plus a
-  pass over the programs a slow-loop round adds. A replan derives nothing, because
-  the graph batch has not changed and `family_profiles` is already in the plan.
+- **Consequences:** One fewer artifact, schema, and staleness rule, and no
+  change to `io-contracts.md` or `artifacts.md`. The cost is one pass per graph
+  batch plus a pass over the programs a slow-loop round adds. A replan derives
+  nothing, because the graph batch has not changed and `family_profiles` is
+  already in the plan.
 
 ## TG-10 — One construction pass per program, budgeted per family and step
 
 - **Status:** accepted (2026-11-21).
-- **Context:** `03a` budgeted `ceil(target_count * 1.5)` construction attempts for
-  every quota target, while one accepted definition fills several targets. The
-  budgets therefore summed to roughly 1.2–1.5 × 10^5 attempts for a 10^4-task
-  release. `03-task-generation.md` also made construction parallel per quota
-  target, which invites a graph re-read per target, and `03a` and `03b` each
-  derived the capability census. The cover search had no bound beyond
+- **Context:** `03a` budgeted `ceil(target_count * 1.5)` construction attempts
+  for every quota target, while one accepted definition fills several targets.
+  The budgets therefore summed to roughly 1.2–1.5 × 10^5 attempts for a
+  10^4-task release. `03-task-generation.md` also made construction parallel per
+  quota target, which invites a graph re-read per target, and `03a` and `03b`
+  each derived the capability census. The cover search had no bound beyond
   `max_state_entities`, which bounds one input, not the search.
 - **Decision:** Construction is one pass per program and plan revision: load the
   graph and census once and fill every target assigned to the program at that
-  step count. The attempt budget is per `(family, task reasoning step count)` and
-  is `ceil(family_task_reasoning_step_quota * construction_attempt_multiplier)`;
+  step count. The attempt budget is per `(family, task reasoning step count)`
+  and is
+  `ceil(family_task_reasoning_step_quota * construction_attempt_multiplier)`;
   one acceptance decrements every target it fills. The plan carries the
-  per-program census (`program_census`) and `03b` reads it. The cover search runs
-  under count-based scope constants (`max_construction_candidates`,
-  `max_construction_facts`, `max_cover_expansions`, `max_validity_rechecks`), and
-  exhaustion is a `construction_deficit` with detail `construction_budget`. The
-  constants are part of `constructor_version`.
+  per-program census (`program_census`) and `03b` reads it. The cover search
+  runs under count-based scope constants (`max_construction_candidates`,
+  `max_construction_facts`, `max_cover_expansions`, `max_validity_rechecks`),
+  and exhaustion is a `construction_deficit` with detail `construction_budget`.
+  The constants are part of `constructor_version`.
 - **Consequences:** A 10,000-task release budgets on the order of 20,000–30,000
   attempts instead of 1.2 × 10^5. Each program graph is read once per revision.
   The census is derived once per graph version. The search has a deterministic
@@ -229,38 +233,38 @@ that owns them.
   the comparison is needed for every candidate. `DS-REQ-35` also needs one
   definition per prompt identity.
 - **Decision:** A pass projects the candidate rows once: stable row order, fact
-  bitsets, and, for each answer meaning in the plan, the canonical answer and its
-  `same_answer` group. The witness loop and the cover search read masks over the
-  same rows; answer uniqueness and clue necessity are group counts over the
+  bitsets, and, for each answer meaning in the plan, the canonical answer and
+  its `same_answer` group. The witness loop and the cover search read masks over
+  the same rows; answer uniqueness and clue necessity are group counts over the
   surviving mask. The pass dedups accepted definitions by prompt identity.
-- **Consequences:** Answer resolution is linear in candidates per answer meaning;
-  `max_cover_expansions` remains the only super-linear bound. Candidate row order
-  is the stable hash order, so the projection is deterministic and part of
-  `constructor_version`.
+- **Consequences:** Answer resolution is linear in candidates per answer
+  meaning; `max_cover_expansions` remains the only super-linear bound. Candidate
+  row order is the stable hash order, so the projection is deterministic and
+  part of `constructor_version`.
 
 ## TG-12 — R-5 is a P1 quality gate, not a symbolic engine
 
 - **Status:** accepted (2026-11-25).
-- **Context:** R-5 was P0 and phrased as LLM-model behaviour. A per-task check of
-  whether an answer is text-derivable would need closed forms for booleans,
-  CadQuery selectors, and topology, which is a symbolic CAD kernel. The CAD graph already
-  records the operation that produced each entity and the state chain, so the
-  answer's dependency depth is available without a second geometry engine. The
-  check must reject before the definition is persisted; an audit after `03b`
-  would persist a task it already knows is shortcut-prone.
-- **Decision:** `03b` runs a P1 `shortcut_resistance` validity rule. It calls the
-  standalone `evaluate_shortcut_resistance(definition, graph, policy)` function
-  in `shortcut_resistance.go`. The function resolves the answer dependency chain
-  from the graph, records the operation count and topology flag, and returns
-  `pass`, `fail`, `not_applicable`, or `unknown`. `fail` and `unknown` reject a
-  shape-required definition; the failure row names the check and carries the
-  count, the topology flag, and the reason. No chain is stored and CadQuery is
-  not executed. A P0 run does not evaluate the rule.
+- **Context:** R-5 was P0 and phrased as LLM-model behaviour. A per-task check
+  of whether an answer is text-derivable would need closed forms for booleans,
+  CadQuery selectors, and topology, which is a symbolic CAD kernel. The CAD
+  graph already records the operation that produced each entity and the state
+  chain, so the answer's dependency depth is available without a second geometry
+  engine. The check must reject before the definition is persisted; an audit
+  after `03b` would persist a task it already knows is shortcut-prone.
+- **Decision:** `03b` runs a P1 `shortcut_resistance` validity rule. It calls
+  the standalone `evaluate_shortcut_resistance(definition, graph, policy)`
+  function in `shortcut_resistance.go`. The function resolves the answer
+  dependency chain from the graph, records the operation count and topology
+  flag, and returns `pass`, `fail`, `not_applicable`, or `unknown`. `fail` and
+  `unknown` reject a shape-required definition; the failure row names the check
+  and carries the count, the topology flag, and the reason. No chain is stored
+  and CadQuery is not executed. A P0 run does not evaluate the rule.
 - **Consequences:** A shortcut-prone definition is a failure row, not a
-  `TaskDefinition`. The release schema and the release-check policy are unchanged. The P1
-  release report counts the rejections and records the threshold and topology
-  list. The function stays in `03b` until a second consumer appears; only then
-  does it move to a shared package.
+  `TaskDefinition`. The release schema and the release-check policy are
+  unchanged. The P1 release report counts the rejections and records the
+  threshold and topology list. The function stays in `03b` until a second
+  consumer appears; only then does it move to a shared package.
 
 ## TG-13 — The M2 fact vocabulary is closed and its thresholds are midpoints
 
@@ -274,19 +278,20 @@ that owns them.
   from each") but the constructor applies the same rule to the target's own
   measurement, and that application was unwritten.
 - **Decision:** The fact vocabulary is closed per `constructor_version` and
-  listed in [`a-construction.md`](03b-construct-task-definitions/a-construction.md#fact-vocabulary):
+  listed in
+  [`a-construction.md`](03b-construct-task-definitions/a-construction.md#fact-vocabulary):
   a categorical feature equality, a measurement threshold or range, and a named
   relation to a filtered reference set. A categorical value is emitted only when
   `prompts.yaml` has a label for it. A relation fact is emitted only for a
   relation whose phrase is in the P0 clue vocabulary and only in the direction
-  that phrase reads: `P0-W4a` uses `adjacent_to` between faces and `has_edge` with
-  the target edge on the contained side. A measurement threshold is the canonical
-  midpoint between two adjacent distinct candidate values and is emitted only
-  when it is at least the clear-case margin from both. A fact is kept only when
-  it is true of the witness and its extension is a proper, non-empty subset of
-  the possible set. Facts are ordered by extension size ascending, then by the
-  stable hash of the typed check, so the truncation keeps the most discriminating
-  facts.
+  that phrase reads: `P0-W4a` uses `adjacent_to` between faces and `has_edge`
+  with the target edge on the contained side. A measurement threshold is the
+  canonical midpoint between two adjacent distinct candidate values and is
+  emitted only when it is at least the clear-case margin from both. A fact is
+  kept only when it is true of the witness and its extension is a proper,
+  non-empty subset of the possible set. Facts are ordered by extension size
+  ascending, then by the stable hash of the typed check, so the truncation keeps
+  the most discriminating facts.
 - **Consequences:** A graph with `n` distinct values of one measurement supplies
   at most `n - 1` one-sided threshold facts per witness, so the fact count is
   linear in the candidate set and the cover bound stays meaningful. The
@@ -311,17 +316,18 @@ that owns them.
   reproducible: two implementations disagree about what a fact means and which
   facts are renderable.
 - **Decision:** The `P0-W4b` fact vocabulary is the `P0-W4a` base plus seven
-  fact kinds: direction property, measured-angle relation, comparison, provenance,
-  face-direction reference, measured-value reference, and earlier-clue
-  reference. The full table, with clue type, predicate, reference condition,
-  threshold rule, and template ID per kind, is
+  fact kinds: direction property, measured-angle relation, comparison,
+  provenance, face-direction reference, measured-value reference, and
+  earlier-clue reference. The full table, with clue type, predicate, reference
+  condition, threshold rule, and template ID per kind, is
   [`a-construction.md`](03b-construct-task-definitions/a-construction.md#fact-vocabulary).
   A measured reference and an angle use the `TG-13` midpoint rule over their own
   distinct value pool, at least the clear-case margin from every value; a
   comparison has no cut because it compares two measured values and the
   difference must clear the margin. A provenance fact carries a typed operation
   or CadQuery profile expression, not a graph entity ID (`MC-99`). A fact whose
-  template ID is absent from `prompts.yaml` is not emitted. Aggregation stays P1.
+  template ID is absent from `prompts.yaml` is not emitted. Aggregation stays
+  P1.
 - **Consequences:** The vocabulary is closed at `constructor_version`, and a
   later kind is a new decision and a new version. The constructor, the
   support-table derivation, and `04` read the same table: a fact that cannot be

@@ -19,8 +19,8 @@ directory. See
 
 ## Selection policy
 
-`SelectionPolicy` carries every number the selection uses, so a test or a smaller
-run can inject its own:
+`SelectionPolicy` carries every number the selection uses, so a test or a
+smaller run can inject its own:
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -41,16 +41,16 @@ each tier pool, not across a combined C+P total.
 Within the in-scope pool:
 
 1. Deduplicate by `normalized_source_code_hash` within each collection. Do not
-   deduplicate across collections or across P and C. Within each duplicate group,
-   keep the record with the lexicographically smallest `source_id`; record the
-   discarded IDs and any family conflict. The survivor's family is used.
-   Collections are processed in `policy.scope.collections` order, and a
+   deduplicate across collections or across P and C. Within each duplicate
+   group, keep the record with the lexicographically smallest `source_id`;
+   record the discarded IDs and any family conflict. The survivor's family is
+   used. Collections are processed in `policy.scope.collections` order, and a
    collection's duplicate exclusions are emitted as one block, so the artifact's
    row order is a function of the policy and the input and a rerun writes the
    same bytes.
 2. Apply the hard family cap: at most two active programs per
-   `cadevolve_program_family_id`. The cap counts active programs; a family at the
-   cap can still supply reserve rows.
+   `cadevolve_program_family_id`. The cap counts active programs; a family at
+   the cap can still supply reserve rows.
 3. Reserve at least 50 active seats for each required feature tag:
    `void_cut`, `kernel_face_selector`, `kernel_edge_selector`,
    `profile_polyline`, and `path_curve`. A program may satisfy several tags.
@@ -83,13 +83,13 @@ The order is:
 
 A program may count toward a tag minimum and a collection minimum at the same
 time. If a tag has fewer than 50 eligible programs after the family cap, select
-all eligible and record the shortfall. If a collection cannot reach 300 after the
-family cap, tag reservations, and the hard cap, record the shortfall. Never
+all eligible and record the shortfall. If a collection cannot reach 300 after
+the family cap, tag reservations, and the hard cap, record the shortfall. Never
 exceed the hard cap to satisfy a lower-priority target.
 
-The three C collections need 900 programs at their minimum, within the 1,500 cap.
-P2 does not combine six collections under one 1,500 cap; its P pool is sized
-separately.
+The three C collections need 900 programs at their minimum, within the 1,500
+cap. P2 does not combine six collections under one 1,500 cap; its P pool is
+sized separately.
 
 The policy is deterministic for a given cache revision, seed, and metadata
 schema. It records unmet quotas instead of silently under-filling.
@@ -110,8 +110,8 @@ reason. The set is closed:
 | `out_of_scope_tier` | The program's tier is not in the selection policy. |
 | `not_selected` | The program is eligible but outside the active and reserve sets. |
 
-The counts reconcile: cache rows equal active, plus reserve, plus exclusions.
-An exclusion is not a failure record; [`failure-record.md`](../failure-record.md)
+The counts reconcile: cache rows equal active, plus reserve, plus exclusions. An
+exclusion is not a failure record; [`failure-record.md`](../failure-record.md)
 says so.
 
 ## Tier derivation
@@ -159,11 +159,11 @@ family and records the conflict.
 - Start from a larger metadata shortlist when review needs it; the active and
   reserve sets are the safety pool, not every fetched program.
 - Use only metadata columns; do not download program text.
-- Assign `cadevolve_program_family_id`: for CADEvolve core, the generator family;
-  for CADEvolve-predicted ABC/ShapeNet, the mesh family. P and C versions of one
-  family share the group.
-- Record the policy, seed, collection counts, CADEvolve program family counts, and
-  excluded counts.
+- Assign `cadevolve_program_family_id`: for CADEvolve core, the generator
+  family; for CADEvolve-predicted ABC/ShapeNet, the mesh family. P and C
+  versions of one family share the group.
+- Record the policy, seed, collection counts, CADEvolve program family counts,
+  and excluded counts.
 - Do not normalize or execute CadQuery.
 
 ## Tier decision
@@ -171,9 +171,9 @@ family and records the conflict.
 P0 and P1 use C only. C is canonical, centered, scaled, and binarized; it keeps
 normalization, graph build, and prompt review simpler.
 
-P2 adds P. C scales the longest bounding-box side to 200 units, so absolute scale
-does not vary. P preserves the original pose and scale. Adding P at P2 gives the
-release scale variation and arbitrary code style.
+P2 adds P. C scales the longest bounding-box side to 200 units, so absolute
+scale does not vary. P preserves the original pose and scale. Adding P at P2
+gives the release scale variation and arbitrary code style.
 
 P and C versions of one generator or mesh family share a program family ID;
 P2 must not put one version in train and the other in test.
@@ -192,14 +192,15 @@ A targeted request is deterministic for the request, policy version, and seed.
 Record the request ID, policy version, added IDs, and reason. The original
 selection remains immutable.
 
-The delta must preserve family split assignment: a program in an already assigned
-family inherits its split. A new family is assigned in `03a` before generation.
+The delta must preserve family split assignment: a program in an already
+assigned family inherits its split. A new family is assigned in `03a` before
+generation.
 
 ## Resolved questions
 
-- **Program count.** *Resolved 2026-10-21.* Select 1,500 active C programs for P0
-  and P1, with 1,000 usable programs as the release floor, plus 300–450 reserve
-  IDs. P2 adds a separately sized P pool.
+- **Program count.** *Resolved 2026-10-21.* Select 1,500 active C programs for
+  P0 and P1, with 1,000 usable programs as the release floor, plus 300–450
+  reserve IDs. P2 adds a separately sized P pool.
 - **Code-rewrite augmentation.** *Resolved 2026-10-21.* Skip it for the first
   release. The release samples a bounded set of families; the 744,780 rewrites
   add code-style variants, not new families, geometry, or task capabilities.

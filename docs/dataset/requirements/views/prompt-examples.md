@@ -1,16 +1,17 @@
 # Prompt examples
 
 **Status:** derived view, 2026-11-25. Eight prompts, as `04` renders them from
-`generator/config/prompts.yaml`, each with the program it builds on and the answer
-it asks for. The rules are [`prompt-content.md`](../prompt-content.md) and
-[`task-structure.md`](../task-structure.md); the copy is `prompts.yaml`. This
-document owns no rule.
+`generator/config/prompts.yaml`, each with the program it builds on and the
+answer it asks for. The rules are [`prompt-content.md`](../prompt-content.md)
+and [`task-structure.md`](../task-structure.md); the copy is `prompts.yaml`.
+This document owns no rule.
 
-A prompt example is not a gold record. A [gold record](../../implementation/pipeline/testing/oracles/task-construction/README.md)
-carries the clue chain, narrowing counts, answer-equivalent set, and a gold query.
-A prompt example exists to make the dataset prompt inspectable end to end: the
-shell, the program, the question, and the numbered clues, with real numbers. The
-harness adds its own answer instruction and submission format.
+A prompt example is not a gold record. A
+[gold record](../../implementation/pipeline/testing/oracles/task-construction/README.md)
+carries the clue chain, narrowing counts, answer-equivalent set, and a gold
+query. A prompt example exists to make the dataset prompt inspectable end to
+end: the shell, the program, the question, and the numbered clues, with real
+numbers. The harness adds its own answer instruction and submission format.
 
 Each block below is the prompt exactly as it renders, so it can be pasted as it
 stands without editing. The outer fence is `text` only so the reader sees the
@@ -18,16 +19,19 @@ prompt as text; the inner `python` fence is part of the prompt.
 
 **Rendering conventions.** Every block uses variant 0 of its template. Articles
 follow the renderer rule: `the` when the description selects one element of its
-category in the program, `a` when it selects several, plural for a set bound by an
-earlier clue. A non-multiple-choice answer has no choice block, and a task with no
-clue has an empty clue list; both leave a blank line at the end of the prompt.
+category in the program, `a` when it selects several, plural for a set bound by
+an earlier clue. A non-multiple-choice answer has no choice block, and a task
+with no clue has an empty clue list; both leave a blank line at the end of the
+prompt.
 
 Every clue is necessary (`task-structure.md` §2.2): each **Counts** line records
-what dropping the clue leaves, so the chain can be checked without rebuilding it.
+what dropping the clue leaves, so the chain can be checked without rebuilding
+it.
 
-Two programs appear, each inside the prompt's own `python` fence: a 10 by 20 by 5
-box, and the same box with a blind hole of radius 2 and depth 2 cut into its top
-face. Both are the program text the [gold records](../../implementation/pipeline/testing/oracles/task-construction/README.md)
+Two programs appear, each inside the prompt's own `python` fence: a 10 by 20 by
+5 box, and the same box with a blind hole of radius 2 and depth 2 cut into its
+top face. Both are the program text the
+[gold records](../../implementation/pipeline/testing/oracles/task-construction/README.md)
 carry, so an example and the record for the same shape cannot drift apart.
 Numbers are the graph values, computed with CadQuery 2.8.0; the script in
 [Checking the numbers](#checking-the-numbers) prints them.
@@ -71,8 +75,8 @@ Is the point (0, 0, 0) inside the target solid state?
 
 ````
 
-**Answer:** `true`. **Counts:** 1 possible answer, no clues. The point is a probe
-the graph classifies, not a reference.
+**Answer:** `true`. **Counts:** 1 possible answer, no clues. The point is a
+probe the graph classifies, not a reference.
 
 ### 3. Area of a face, one measurement range
 
@@ -98,8 +102,8 @@ What is the area of the target face?
 
 **Answer:** `187.4` mm^2, the top annular face. **Counts:** 8 possible answers
 (the faces of the final state), 1 clue: 8 → 1. Each bound sits between two
-adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and 200.
-Dropping the clue leaves all 8 faces, so it is necessary.
+adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and
+200. Dropping the clue leaves all 8 faces, so it is necessary.
 
 ### 4. Length of an edge, two containment clues
 
@@ -155,14 +159,14 @@ What is the area centroid of the target face?
 
 ````
 
-**Answer:** `(0, -10, 0)`, the front face. **Counts:** 8 possible answers, 1 clue:
-8 → 1. Dropping the clue leaves all 8 faces, so it is necessary.
+**Answer:** `(0, -10, 0)`, the front face. **Counts:** 8 possible answers, 1
+clue: 8 → 1. Dropping the clue leaves all 8 faces, so it is necessary.
 
-The position clue says "front", from the frame table: `min_y` is front. The graph
-stores `min_y`, and `04` renders the word. On both example programs every
-bounding-box extreme plane holds one face, so a position clue leaves one answer on
-its own; a second clue would make it redundant, so it stands alone here
-(the P0 gaps table).
+The position clue says "front", from the frame table: `min_y` is front. The
+graph stores `min_y`, and `04` renders the word. On both example programs every
+bounding-box extreme plane holds one face, so a position clue leaves one answer
+on its own; a second clue would make it redundant, so it stands alone here (the
+P0 gaps table).
 
 ### 6. Angle between two faces, a direction clue
 
@@ -186,9 +190,9 @@ What is the angle between the target face and the face touching the front of the
 faces, so it is necessary.
 
 The clue is a measured direction, not a categorical value. One degree selects
-the face whose outward normal is along +z; a side face is 90 degrees away and the
-bottom face is 180 degrees away, because the angle is measured to the directed
-axis.
+the face whose outward normal is along +z; a side face is 90 degrees away and
+the bottom face is 180 degrees away, because the angle is measured to the
+directed axis.
 
 ### 7. Area of a face, a comparison clue
 
@@ -208,11 +212,11 @@ What is the area of the target face?
 
 ````
 
-**Answer:** `100` mm^2, the left and right faces. **Counts:** 6 possible answers,
-clue 1: 6 → 4 (both 100 mm^2 sides and both 50 mm^2 sides are smaller than the 200
-mm^2 bottom), clue 2: 4 → 2 (the two 100 mm^2 sides, which share one answer).
-Necessity: dropping clue 1 leaves 4 faces with 100 and 200 mm^2; dropping clue 2
-leaves 4 with 100 and 50 mm^2.
+**Answer:** `100` mm^2, the left and right faces. **Counts:** 6 possible
+answers, clue 1: 6 → 4 (both 100 mm^2 sides and both 50 mm^2 sides are smaller
+than the 200 mm^2 bottom), clue 2: 4 → 2 (the two 100 mm^2 sides, which share
+one answer). Necessity: dropping clue 1 leaves 4 faces with 100 and 200 mm^2;
+dropping clue 2 leaves 4 with 100 and 50 mm^2.
 
 The comparison clue names its reference by a condition, not by a part name. "The
 bottom face" is not available; "the face touching the bottom of the
@@ -246,16 +250,16 @@ What is the area of the target face?
 
 ````
 
-**Answer:** `12.57` mm^2, the hole floor. **Counts:** 8 possible answers, clue 1:
-8 → 2 (the hole wall and the hole floor are the faces the cut created), clue 2:
-2 → 1. Necessity: dropping clue 1 leaves 7 planar faces with 200, 187.4, 100, 100,
-50, 50, and 12.57 mm^2; dropping clue 2 leaves the two cut faces with 25.13 and
-12.57 mm^2.
+**Answer:** `12.57` mm^2, the hole floor. **Counts:** 8 possible answers, clue
+1: 8 → 2 (the hole wall and the hole floor are the faces the cut created), clue
+2: 2 → 1. Necessity: dropping clue 1 leaves 7 planar faces with 200, 187.4, 100,
+100, 50, 50, and 12.57 mm^2; dropping clue 2 leaves the two cut faces with 25.13
+and 12.57 mm^2.
 
 The provenance clue names an operation by its method: the program calls
 `cutBlind` once, so `the cutBlind operation` selects it. The second clue then
-separates the two faces the cut created: the wall is cylindrical and the floor is
-planar.
+separates the two faces the cut created: the wall is cylindrical and the floor
+is planar.
 
 ### What the P0 examples do not show
 

@@ -7,17 +7,27 @@
 READ:
 
 - `TaskDefinition` from `03b`
-- `NormalizedProgram` selected by the definition's `program_sha256`; do not re-normalize or reformat
-- `RenderConfig` → validated `PromptTemplateSet` (template version, file hash) and release `RenderSeed`
+- `NormalizedProgram` selected by the definition's `program_sha256`; do not
+  re-normalize or reformat
+- `RenderConfig` → validated `PromptTemplateSet` (template version, file hash)
+  and release `RenderSeed`
 
 ## 1 — Validate the template set
 
 TRANSFORM:
 
-- validate `prompts.yaml` per the template sub-document: exactly the known top-level, namespace, and template keys; namespaces exactly `dataset` and `evaluation`; a template ID starts with its namespace; no duplicate ID; at least one non-empty string variant; every placeholder used, declared, and typed; every `label.<table>` table present; every required P0 dataset ID present
-- the first line of `dataset.prompt_shell` is the frame convention from the prompt-content sub-document and is the same for every task
-- the file is answer-free and contains no gold answer, hidden identifier, variable name, or step count
-- a missing template ID or an invalid placeholder stops the render before any row is written; it is a release defect, not a task rejection
+- validate `prompts.yaml` per the template sub-document: exactly the known
+  top-level, namespace, and template keys; namespaces exactly `dataset` and
+  `evaluation`; a template ID starts with its namespace; no duplicate ID; at
+  least one non-empty string variant; every placeholder used, declared, and
+  typed; every `label.<table>` table present; every required P0 dataset ID
+  present
+- the first line of `dataset.prompt_shell` is the frame convention from the
+  prompt-content sub-document and is the same for every task
+- the file is answer-free and contains no gold answer, hidden identifier,
+  variable name, or step count
+- a missing template ID or an invalid placeholder stops the render before any
+  row is written; it is a release defect, not a task rejection
 - never fall back to a hardcoded string
 
 WRITE:
@@ -28,22 +38,36 @@ WRITE:
 
 TRANSFORM:
 
-- `task_render_seed = derive(release_seed, task_id)`; deterministic and part of the `04` version
+- `task_render_seed = derive(release_seed, task_id)`; deterministic and part of
+  the `04` version
 - `variant_index = hash(template_id, task_render_seed) mod len(variants)`
 - select templates by part and definition field:
   - prompt layout: `dataset.prompt_shell`
   - question: `dataset.question.<answer_meaning>`
-  - property clue: `dataset.clue.property.threshold` when the check has `threshold`, `dataset.clue.property.range` when it has `range`
-  - relation clue: `dataset.clue.relation`; comparison clue: `dataset.clue.comparison`
-  - provenance clue: `dataset.clue.provenance.operation | profile` by the check field
+  - property clue: `dataset.clue.property.threshold` when the check has
+    `threshold`, `dataset.clue.property.range` when it has `range`
+  - relation clue: `dataset.clue.relation`; comparison clue:
+    `dataset.clue.comparison`
+  - provenance clue: `dataset.clue.provenance.operation | profile` by the check
+    field
   - choice description: `dataset.choice.description`, once per choice
-- render the question, the numbered clue list, and the choice list first; fill `dataset.prompt_shell` in this order: frame line, program text, question, clue list, choice list
-- render clues in canonical order in P0; P1 applies a seeded permutation that respects reference dependencies, and clue wording uses presentation positions
-- the frame line is the fixed first line of `dataset.prompt_shell`; it is not a per-task variant
-- multiple choice: render `choice_pool` in its recorded order with its recorded labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an answer
-- the rendered choice block has one line per pool entry, in pool order, with pool labels; a mismatch stops the render before any row is written; never reorder, relabel, or drop an entry to make it fit
-- collapse a run of three or more newlines to two, so an empty choice list leaves one blank line at the end of the prompt
-- the prompt is answer-free and uses no variable name; a multiple-choice label is not answer data, because every label appears in the list
+- render the question, the numbered clue list, and the choice list first; fill
+  `dataset.prompt_shell` in this order: frame line, program text, question, clue
+  list, choice list
+- render clues in canonical order in P0; P1 applies a seeded permutation that
+  respects reference dependencies, and clue wording uses presentation positions
+- the frame line is the fixed first line of `dataset.prompt_shell`; it is not a
+  per-task variant
+- multiple choice: render `choice_pool` in its recorded order with its recorded
+  labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
+  answer
+- the rendered choice block has one line per pool entry, in pool order, with
+  pool labels; a mismatch stops the render before any row is written; never
+  reorder, relabel, or drop an entry to make it fit
+- collapse a run of three or more newlines to two, so an empty choice list
+  leaves one blank line at the end of the prompt
+- the prompt is answer-free and uses no variable name; a multiple-choice label
+  is not answer data, because every label appears in the list
 
 WRITE:
 
@@ -53,17 +77,26 @@ WRITE:
 
 TRANSFORM:
 
-- copy definition fields unchanged, including `clue_reduction_form_profile` and `answer_schema_version`
-- copy `gold_answer`, `tolerance`, and `answer_evidence` as typed values; never re-serialize or recompute an answer value
+- copy definition fields unchanged, including `clue_reduction_form_profile` and
+  `answer_schema_version`
+- copy `gold_answer`, `tolerance`, and `answer_evidence` as typed values; never
+  re-serialize or recompute an answer value
 - copy `answer_sha256`; never recompute it
-- copy the label and the answer value of every choice-pool entry into `choices`; the descriptions stay in the prompt and `distinguishing_facts` stay in the definition
+- copy the label and the answer value of every choice-pool entry into `choices`;
+  the descriptions stay in the prompt and `distinguishing_facts` stay in the
+  definition
 - `choices` is empty for every answer format other than multiple choice
 - derive `clue_types` from `clue_reduction_form_profile`, in the same order
 - `prompt_sha256 = SHA-256(prompt UTF-8 bytes)` after rendering
 - one row per `task_id`; rendering does not reject a definition
-- a `04` unit is one task; row identity is the definition content and render inputs, not the `03b` part hash; resume skips a `task_id` with the same content hash and a later revision appends a part; a changed content hash is superseded by the later revision (`DS-ADR-07`, `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
+- a `04` unit is one task; row identity is the definition content and render
+  inputs, not the `03b` part hash; resume skips a `task_id` with the same
+  content hash and a later revision appends a part; a changed content hash is
+  superseded by the later revision (`DS-ADR-07`,
+  `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - a projection that needs a field the definition lacks is a `03b` defect
 
 WRITE:
 
-- `ReleaseTable` → one row per task, in the release contract column order: `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`
+- `ReleaseTable` → one row per task, in the release contract column order:
+  `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`

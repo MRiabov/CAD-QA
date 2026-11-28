@@ -26,7 +26,8 @@ generator.
 A run is incremental. Each pipeline stage commits immutable Parquet parts as
 units complete or at the flush interval, and a rerun resumes from them. Unit
 identity is content, so a replan changes the work list rather than invalidating
-accepted rows ([`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
+accepted rows
+([`DS-ADR-07`](../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
 The run manifest fixes the inputs, component versions, policy hashes, and the
 run-level tolerance policy; a changed input or version is a new run directory.
 The run contract is [`../run-contract.md`](../run-contract.md).
@@ -62,10 +63,13 @@ CADEvolve Parquet cache
 
 ## What is not here
 
-- Product requirements: [`../../requirements/PRD.md`](../../requirements/PRD.md).
+- Product requirements:
+  [`../../requirements/PRD.md`](../../requirements/PRD.md).
 - Consumer columns and row counts:
   [`../../requirements/release-dataset-contract.md`](../../requirements/release-dataset-contract.md).
-- Requirements-level decisions: [`../../requirements/decisions.md`](../../requirements/decisions.md).
-- Implementation decisions that span pipeline stages: [`../decisions.md`](../decisions.md).
+- Requirements-level decisions:
+  [`../../requirements/decisions.md`](../../requirements/decisions.md).
+- Implementation decisions that span pipeline stages:
+  [`../decisions.md`](../decisions.md).
 - The archived generator:
   `docs/_archive/dataset-pre-rebuild-2026-10-21/`.

@@ -5,8 +5,9 @@
 > Templates: `../../prompt-templates.md`
 > Run contract: `../../run-contract.md`
 
-This pipeline stage mirrors the authoritative `05` file and folder. The flow for this pipeline stage is here; the
-coverage and balance arithmetic is in [`release-checks.md`](05-validate-and-export-release/release-checks.md).
+This pipeline stage mirrors the authoritative `05` file and folder. The flow for
+this pipeline stage is here; the coverage and balance arithmetic is in
+[`release-checks.md`](05-validate-and-export-release/release-checks.md).
 
 `05` reads `validation_mode` from `release-checks.yaml`. `skeleton` is the P0-W2
 walking skeleton: it validates the table, reconciles failures, and enforces
@@ -18,20 +19,28 @@ READ:
 
 - `ReleaseTable` from `04`
 - `RenderConfig` passed to `04` and `05` → `PromptTemplateSet`, `release_seed`
-- under the `full` validation mode, the task reasoning step support table from `03a`, and the `TaskQuotaPlan` field that records its hash
+- under the `full` validation mode, the task reasoning step support table from
+  `03a`, and the `TaskQuotaPlan` field that records its hash
 - `balance.yaml` and `release-checks.yaml`
 - `ExternalDatasetManifest` from `01e`
-- `GraphCompletenessReport` per program from `02c` → `disposition`, missing, orphan, and unclassified counts
-- `ExternalBenchmarkProgramSet` from the release author (P1; `DS-ADR-16`): benchmark name, revision, declared split, normalization version, file hash, and one row per benchmark program with `normalized_program_text`, `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
+- `GraphCompletenessReport` per program from `02c` → `disposition`, missing,
+  orphan, and unclassified counts
+- `ExternalBenchmarkProgramSet` from the release author (P1; `DS-ADR-16`):
+  benchmark name, revision, declared split, normalization version, file hash,
+  and one row per benchmark program with `normalized_program_text`,
+  `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
 - failure partitions for each pipeline stage
 - the deficit ledger from `03b`
-- the run manifest; under the `full` validation mode, the dataset release task review ledger and the dataset release geometry residual ledger, at `--review-ledger` and `--residual-ledger`
+- the run manifest; under the `full` validation mode, the dataset release task
+  review ledger and the dataset release geometry residual ledger, at
+  `--review-ledger` and `--residual-ledger`
 
 WRITE:
 
 - `release.parquet`, `failures.parquet`, `manifest.json`, `dataset-card.md`
 - `ReleaseArtifacts` `(release_id)`
-- write the release into `release/.tmp-<release_id>/` and rename it to `release/<release_id>/`; replace `release/current` by an atomic symlink rename
+- write the release into `release/.tmp-<release_id>/` and rename it to
+  `release/<release_id>/`; replace `release/current` by an atomic symlink rename
 - failure partition `05_validate_and_export_release`
 
 ## 1 — Validate the release table
@@ -39,13 +48,21 @@ WRITE:
 TRANSFORM:
 
 - validate the release table schema and row counts
-- the prompt is answer-free; a multiple-choice label is not answer data, because the prompt lists every label
+- the prompt is answer-free; a multiple-choice label is not answer data, because
+  the prompt lists every label
 - `task_id` is unique; exactly one answer set per row
 - recompute `prompt_sha256` from the `prompt` bytes
-- `clue_types` has one entry per `clue_reduction_form_profile` entry, same order and same clue type
-- check `gold_answer` against `answer_format`; require `tolerance` for every non-exact answer
-- for a multiple-choice row, recheck `choices`: at least five entries, labels contiguous from `A` with no repeat, answer values distinct under `same_answer`, `gold_answer.label` one of the labels, and that label's answer value equal to `answer_evidence.answer_equivalent_answer`; every other row has an empty `choices` pool
-- do not recompute `answer_sha256`; `release_table_sha256` covers the answer columns
+- `clue_types` has one entry per `clue_reduction_form_profile` entry, same order
+  and same clue type
+- check `gold_answer` against `answer_format`; require `tolerance` for every
+  non-exact answer
+- for a multiple-choice row, recheck `choices`: at least five entries, labels
+  contiguous from `A` with no repeat, answer values distinct under
+  `same_answer`, `gold_answer.label` one of the labels, and that label's answer
+  value equal to `answer_evidence.answer_equivalent_answer`; every other row has
+  an empty `choices` pool
+- do not recompute `answer_sha256`; `release_table_sha256` covers the answer
+  columns
 - recheck split isolation by `cadevolve_program_family_id` on the final table
 
 WRITE:
@@ -57,11 +74,20 @@ WRITE:
 TRANSFORM:
 
 - run every check the policy lists; under `skeleton` the list may be empty
-- validate `balance.yaml` with the `03a` rules; `release.share_tolerance` is in `[0, 1)`
-- `release.distinct_answer_min` is read only here, for the P1 distinct-answer check
-- validate `release-checks.yaml`: an unknown field, an unknown `arithmetic`, a duplicate `id`, or a bound reference that does not resolve in `balance.yaml` stops the export before any check runs
-- aggregate the `GraphCompletenessReport` set into one `graph_completeness` check row; a non-zero missing, orphan, or unclassified count is an enforced miss
-- run every check listed in `release-checks.yaml` with the arithmetic semantics in [`release-checks.md`](05-validate-and-export-release/release-checks.md); a check not in the file is not run, and a report row whose check is not in the file is a defect
+- validate `balance.yaml` with the `03a` rules; `release.share_tolerance` is in
+  `[0, 1)`
+- `release.distinct_answer_min` is read only here, for the P1 distinct-answer
+  check
+- validate `release-checks.yaml`: an unknown field, an unknown `arithmetic`, a
+  duplicate `id`, or a bound reference that does not resolve in `balance.yaml`
+  stops the export before any check runs
+- aggregate the `GraphCompletenessReport` set into one `graph_completeness`
+  check row; a non-zero missing, orphan, or unclassified count is an enforced
+  miss
+- run every check listed in `release-checks.yaml` with the arithmetic semantics
+  in [`release-checks.md`](05-validate-and-export-release/release-checks.md); a
+  check not in the file is not run, and a report row whose check is not in the
+  file is a defect
 - `05` holds no share of its own
 - never drop a task to make a share fit
 
@@ -73,12 +99,19 @@ WRITE:
 
 TRANSFORM:
 
-- merge failure partitions: group by `failure_id`, sum `occurrence_count`, require every other column including `disposition` to agree, sort by `pipeline_stage`, `program_id`, `task_id` (nulls first), `reason_code`
+- merge failure partitions: group by `failure_id`, sum `occurrence_count`,
+  require every other column including `disposition` to agree, sort by
+  `pipeline_stage`, `program_id`, `task_id` (nulls first), `reason_code`
 - a disagreement on a non-key column blocks the export
-- reconcile each chain: entering count = leaving count + failures at that step, counted by `disposition`; programs = selected, fetched, normalized, AST accepted, runtime accepted, graphed; tasks = attempted, constructed, rendered, exported
+- reconcile each chain: entering count = leaving count + failures at that step,
+  counted by `disposition`; programs = selected, fetched, normalized, AST
+  accepted, runtime accepted, graphed; tasks = attempted, constructed, rendered,
+  exported
 - a mismatch blocks the export and names the step and counts
-- aggregate rejection counts from `failures.parquet` by pipeline stage, reason, and disposition, separately for programs and tasks
-- `05`'s own reason set is the validation rule that rejected the row, plus `internal`; a rule rejection is `by_design` and `internal` is `extractor_gap`
+- aggregate rejection counts from `failures.parquet` by pipeline stage, reason,
+  and disposition, separately for programs and tasks
+- `05`'s own reason set is the validation rule that rejected the row, plus
+  `internal`; a rule rejection is `by_design` and `internal` is `extractor_gap`
 
 WRITE:
 
@@ -89,12 +122,28 @@ WRITE:
 TRANSFORM:
 
 - this step runs under the `full` validation mode; `skeleton` reads no ledger
-- dataset release task review ledger: require a current `pass` for every required sampling cell; a `defect` or a missing cell blocks the export
-- a review cell is `(clue type, answer meaning, answer format, task reasoning step count)`; a row with no clue contributes the `none` clue type and needs no clue-type support row; the cell is required when the support table supports its other values at that step count and the release contains it; the 6–10 tier target counts tasks, not cells
-- the sample covers every clue type, every answer meaning, every answer format, and every task reasoning step count in the release, up to 10; for 6–10, review at least 30 tasks per tier or every task if fewer
-- each sampled task carries the prompt, the final solid state with the target and every clue-bound entity in a distinct colour and labelled with its clue number in the dataset browser's 3D view, and the gold answer
-- dataset release absence ledger: derive it from the failure partitions, the `GraphCompletenessReport` set, and the deficit ledger, one row per expected key; a missing key, a capability row, or an upstream `disposition` of `extractor_gap` blocks; the ledger carries no human verdict
-- dataset release geometry residual ledger: require it to name the run and the pinned dataset release program pool, meet `sample_size >= min(pool_size, 300)` at `bound_p = 0.01`, hold one row per drawn program, and carry no `mismatch`; a short sample, a missing row, or any mismatch blocks
+- dataset release task review ledger: require a current `pass` for every
+  required sampling cell; a `defect` or a missing cell blocks the export
+- a review cell is
+  `(clue type, answer meaning, answer format, task reasoning step count)`; a row
+  with no clue contributes the `none` clue type and needs no clue-type support
+  row; the cell is required when the support table supports its other values at
+  that step count and the release contains it; the 6–10 tier target counts
+  tasks, not cells
+- the sample covers every clue type, every answer meaning, every answer format,
+  and every task reasoning step count in the release, up to 10; for 6–10, review
+  at least 30 tasks per tier or every task if fewer
+- each sampled task carries the prompt, the final solid state with the target
+  and every clue-bound entity in a distinct colour and labelled with its clue
+  number in the dataset browser's 3D view, and the gold answer
+- dataset release absence ledger: derive it from the failure partitions, the
+  `GraphCompletenessReport` set, and the deficit ledger, one row per expected
+  key; a missing key, a capability row, or an upstream `disposition` of
+  `extractor_gap` blocks; the ledger carries no human verdict
+- dataset release geometry residual ledger: require it to name the run and the
+  pinned dataset release program pool, meet `sample_size >= min(pool_size, 300)`
+  at `bound_p = 0.01`, hold one row per drawn program, and carry no `mismatch`;
+  a short sample, a missing row, or any mismatch blocks
 
 WRITE:
 
@@ -104,25 +153,61 @@ WRITE:
 
 TRANSFORM:
 
-- re-validate `prompts.yaml` against the template sub-document; a missing, extra, or untyped placeholder blocks the export before any file is written
-- `release_id = cadqarel:<sha256>` over the canonical JSON of `generator_version, implementation_scope, external_dataset_manifest_sha256, balance_policy_sha256, prompt_template_version, prompts_yaml_sha256, release_seed`; computed once, never patched, and `created_at` is not an input
+- re-validate `prompts.yaml` against the template sub-document; a missing,
+  extra, or untyped placeholder blocks the export before any file is written
+- `release_id = cadqarel:<sha256>` over the canonical JSON of
+  `generator_version, implementation_scope, external_dataset_manifest_sha256, balance_policy_sha256, prompt_template_version, prompts_yaml_sha256, release_seed`;
+  computed once, never patched, and `created_at` is not an input
 - `release_table_sha256` from the finished `release.parquet`
 - `generator_version` from the declared version constant; not derived from git
-- copy `upstream_dataset_version` and `external_dataset_manifest_sha256` from the external dataset manifest
-- record `balance_policy_version`, `balance_policy_sha256`, `checks_policy_version`, and `checks_policy_sha256`
-- record prompt template version, `prompts.yaml` SHA-256, and `RenderConfig.release_seed`
-- under the `full` validation mode, require the support table schema version and hash to equal the plan's, and record both in the manifest; never copy the table into the release. `skeleton` records both as null
-- at P1, validate the benchmark set against the run manifest: file hash equals `external_benchmark.program_set_sha256`, the schema version equals `component_versions.external_benchmark_program_set_schema`, every row names the declared split, and every row carries `component_versions.normalization`; a mismatch is an input error
-- at P1, transfer overlap (R-16): a release row whose `program_sha256` is in the set blocks; name the benchmark program and the release tasks; never accept a miss into `known_misses`. The P1 same-CAD-model comparison is a graph-reading audit, not part of `05`; the set carries `ast_normalized_sha256` and `final_shape_hash` for it. P0 runs no overlap check
-- at P1, record the benchmark identity, revision, split, and program-set hash as validation provenance, excluded from `release_id`; at P0 they are null
-- under the `full` validation mode, record `review_ledger_sha256`, `absence_ledger_sha256`, and `residual_ledger_sha256`; they are review provenance and are excluded from `release_id`. `skeleton` records all three as null
-- under the `full` validation mode, copy the three ledgers into the release as internal control documents
+- copy `upstream_dataset_version` and `external_dataset_manifest_sha256` from
+  the external dataset manifest
+- record `balance_policy_version`, `balance_policy_sha256`,
+  `checks_policy_version`, and `checks_policy_sha256`
+- record prompt template version, `prompts.yaml` SHA-256, and
+  `RenderConfig.release_seed`
+- under the `full` validation mode, require the support table schema version and
+  hash to equal the plan's, and record both in the manifest; never copy the
+  table into the release. `skeleton` records both as null
+- at P1, validate the benchmark set against the run manifest: file hash equals
+  `external_benchmark.program_set_sha256`, the schema version equals
+  `component_versions.external_benchmark_program_set_schema`, every row names
+  the declared split, and every row carries `component_versions.normalization`;
+  a mismatch is an input error
+- at P1, transfer overlap (R-16): a release row whose `program_sha256` is in the
+  set blocks; name the benchmark program and the release tasks; never accept a
+  miss into `known_misses`. The P1 same-CAD-model comparison is a graph-reading
+  audit, not part of `05`; the set carries `ast_normalized_sha256` and
+  `final_shape_hash` for it. P0 runs no overlap check
+- at P1, record the benchmark identity, revision, split, and program-set hash as
+  validation provenance, excluded from `release_id`; at P0 they are null
+- under the `full` validation mode, record `review_ledger_sha256`,
+  `absence_ledger_sha256`, and `residual_ledger_sha256`; they are review
+  provenance and are excluded from `release_id`. `skeleton` records all three as
+  null
+- under the `full` validation mode, copy the three ledgers into the release as
+  internal control documents
 - write the dataset card from the manifest; every number is copied
 - write `manifest.json` last, after the checks and the review gate pass
-- `manifest.json` fields, per the release contract section 7: `release_id`, `schema_version`, `created_at`, `implementation_scope`, `generator_version`, `upstream_dataset_version`, `external_dataset_manifest_sha256`, `release_table_sha256`, `external_benchmark_id`, `external_benchmark_revision`, `external_benchmark_split`, `external_benchmark_program_set_sha256`, `task_count`, `split_counts`, `program_family_count`, `program_family_split_counts`, `task_reasoning_step_counts`, `warmup_task_count`, `distinct_cad_model_count`, `answer_set_sha256`, `prompt_template_version`, `prompts_yaml_sha256`, `release_seed`, `balance_policy_version`, `balance_policy_sha256`, `checks_policy_version`, `checks_policy_sha256`, `review_ledger_sha256`, `absence_ledger_sha256`, `residual_ledger_sha256`, `support_schema_version`, `support_table_sha256`, `checks`, `known_misses`, `failure_count`
+- `manifest.json` fields, per the release contract section 7: `release_id`,
+  `schema_version`, `created_at`, `implementation_scope`, `generator_version`,
+  `upstream_dataset_version`, `external_dataset_manifest_sha256`,
+  `release_table_sha256`, `external_benchmark_id`,
+  `external_benchmark_revision`, `external_benchmark_split`,
+  `external_benchmark_program_set_sha256`, `task_count`, `split_counts`,
+  `program_family_count`, `program_family_split_counts`,
+  `task_reasoning_step_counts`, `warmup_task_count`, `distinct_cad_model_count`,
+  `answer_set_sha256`, `prompt_template_version`, `prompts_yaml_sha256`,
+  `release_seed`, `balance_policy_version`, `balance_policy_sha256`,
+  `checks_policy_version`, `checks_policy_sha256`, `review_ledger_sha256`,
+  `absence_ledger_sha256`, `residual_ledger_sha256`, `support_schema_version`,
+  `support_table_sha256`, `checks`, `known_misses`, `failure_count`
 
 WRITE:
 
-- `ReleaseArtifacts` `(release_id)` → `release.parquet`, `failures.parquet`, `manifest.json`, `dataset-card.md`; under the `full` validation mode also `review-ledger.parquet`, `absence-ledger.parquet`, `residual-ledger.parquet`
+- `ReleaseArtifacts` `(release_id)` → `release.parquet`, `failures.parquet`,
+  `manifest.json`, `dataset-card.md`; under the `full` validation mode also
+  `review-ledger.parquet`, `absence-ledger.parquet`, `residual-ledger.parquet`
 - `ReleaseManifest` → the fields above
-- the release directory is staged and renamed; `release/current` is replaced atomically
+- the release directory is staged and renamed; `release/current` is replaced
+  atomically

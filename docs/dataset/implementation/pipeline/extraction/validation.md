@@ -49,16 +49,18 @@ sets `program_line` and `program_span` when known.
 | `internal` | `extractor_gap` | The extractor raised or failed unexpectedly. |
 
 `syntax`, `unresolved_name`, and `unknown_method` reject a program that is not
-valid Python or not valid CadQuery. `unsupported_expression`, `unsupported_call`,
-and `chained_call` are the declared-scope exclusions: the input is valid at a
-wider scope and the contract intends the rejection. The remaining program-shape
-reasons reject a valid Python program that does not follow the contract's module
-or assignment shape, which the contract also intends at the declared scope. The
-last three reject the extractor's own output or behavior. A known CadQuery method
-excluded by scope is `unsupported_call`, not `unknown_method`.
+valid Python or not valid CadQuery. `unsupported_expression`,
+`unsupported_call`, and `chained_call` are the declared-scope exclusions: the
+input is valid at a wider scope and the contract intends the rejection. The
+remaining program-shape reasons reject a valid Python program that does not
+follow the contract's module or assignment shape, which the contract also
+intends at the declared scope. The last three reject the extractor's own output
+or behavior. A known CadQuery method excluded by scope is `unsupported_call`,
+not `unknown_method`.
 
 An AST rejection emits no operations, aliases, workplanes, profiles, paths,
-selectors, or diagnostics that consumers could mistake for a CadQuery program AST extraction result.
+selectors, or diagnostics that consumers could mistake for a CadQuery program
+AST extraction result.
 
 ## Runtime validation
 
@@ -90,39 +92,41 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 - an AST operation has no recording;
 - a recording has no AST operation;
 - a state ID does not match its producing operation ID;
-- a CadQuery selector result's `selector_id` does not match a CadQuery selector in the AST extraction result;
+- a CadQuery selector result's `selector_id` does not match a CadQuery selector
+  in the AST extraction result;
 - a selected entity ID does not exist in the state entity table;
 - a solid state producing operation's effect is missing;
 - the final state differs from the last state in operation order;
 - the final state's `is_valid` is false;
-- the CadQuery program AST extraction result hash or CadQuery program runtime extraction result hash does not match the artifact;
+- the CadQuery program AST extraction result hash or CadQuery program runtime
+  extraction result hash does not match the artifact;
 - a CAD topology entity ID hash does not match its fingerprint fields.
 
 Every cross-check reason is `extractor_gap`: both inputs already passed their
 own validation, so a failed cross-check or graph assembly invariant is a
 generator defect, not a property of the corpus. Two reasons are not
-`extractor_gap`. The declared state-size bound is `by_design` because the program
-is valid at a wider scope. An invalid final state is `corpus_defect` because the
-program's own geometry is degenerate.
+`extractor_gap`. The declared state-size bound is `by_design` because the
+program is valid at a wider scope. An invalid final state is `corpus_defect`
+because the program's own geometry is degenerate.
 
 This is a rejection, not a partial graph. `02c` does not repair, interpolate, or
 drop a subset of the records.
 
 ### Invalid final state
 
-`02b` records a solid whose `isValid()` is false with `is_valid = false`; it does
-not reject it, because the state is a faithful capture and an intermediate state
-may be invalid while the final state is valid. `02c` rejects a program whose
-final state has `is_valid = false` with reason `invalid_final_state` and
+`02b` records a solid whose `isValid()` is false with `is_valid = false`; it
+does not reject it, because the state is a faithful capture and an intermediate
+state may be invalid while the final state is valid. `02c` rejects a program
+whose final state has `is_valid = false` with reason `invalid_final_state` and
 disposition `corpus_defect` (`EX-32`,
 [`decisions.md`](decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
 
 The final state is the last state in operation order, the state the graph marks
 final and the only state a P0 task can bind (`DS-REQ-08`). The check runs before
-the state-size bound and before graph assembly, so a program that is both invalid
-and above the bound is `invalid_final_state`, and a rejected program produces no
-graph. The accepted-graph set, and therefore the residual sample pool, contains
-no invalid final state.
+the state-size bound and before graph assembly, so a program that is both
+invalid and above the bound is `invalid_final_state`, and a rejected program
+produces no graph. The accepted-graph set, and therefore the residual sample
+pool, contains no invalid final state.
 
 The P0-W3c pool run measured 82 of 1,273 accepted graphs with an invalid final
 state: 82 of the 1,276 programs entering `02c` (6.4%). One of them,
@@ -175,8 +179,8 @@ in the same change. `validation.md` is the `02c` reason-set owner
 
 `state_size_limit` is the only `by_design` reason: the program is valid at a
 wider scope and the contract intends the rejection. `invalid_final_state` is the
-only `corpus_defect` reason: the final solid is the program's own geometry, so no
-extractor change can make it valid, and the absence ledger accounts for it
+only `corpus_defect` reason: the final solid is the program's own geometry, so
+no extractor change can make it valid, and the absence ledger accounts for it
 without blocking the export. Every other reason is a graph assembly defect or an
 extractor contract failure, so a correct extractor reproduces the same pair and
 does not hit it. The reason names, not the disposition, are what the failure
@@ -204,9 +208,9 @@ from this closed set. The row carries the error kind's disposition.
 | `geometry_capture` | `corpus_defect` | A required kernel classification or measurement call failed. |
 | `internal` | `extractor_gap` | An extractor bug or unexpected process failure. |
 
-A kernel failure is a property of the program's geometry, so `cadquery_exception`
-and `geometry_capture` are `corpus_defect`. A capture, bookkeeping, or identity
-failure is `extractor_gap`.
+A kernel failure is a property of the program's geometry, so
+`cadquery_exception` and `geometry_capture` are `corpus_defect`. A capture,
+bookkeeping, or identity failure is `extractor_gap`.
 
 ## Failure precedence
 
@@ -227,7 +231,8 @@ The reason tables above give each reason's disposition, not its rank.
 
 ## No partial outputs
 
-- A failed `02a` writes a failure record, not a partial CadQuery program AST extraction result (`EX-13`).
+- A failed `02a` writes a failure record, not a partial CadQuery program AST
+  extraction result (`EX-13`).
 - A failed `02b` writes a failure tombstone, not partial states.
 - A failed `02c` writes a failure record, not a partial graph.
 - A failure is reusable as a cache result for the same key.
@@ -354,13 +359,13 @@ is a miss of the
 which blocks the export until the gap is fixed or the owner accepts the miss.
 
 Coverage is a release gate, not a rejection rule. It rejects no program and
-writes no failure row. It also does not read the capability census: the census is
-a function of the graphs a run accepted, so a capability missing from every graph
-is missing from the census too, and a quota plan or support table built on it
-reads the capability as absent rather than as a miss. The contract list is the
-independent side.
+writes no failure row. It also does not read the capability census: the census
+is a function of the graphs a run accepted, so a capability missing from every
+graph is missing from the census too, and a quota plan or support table built on
+it reads the capability as absent rather than as a miss. The contract list is
+the independent side.
 
-The set is written above and implemented as data, not parsed from these tables at
-run time. A change to a P0 row of the completeness tables changes this list in
-the same change; an unlisted P0 capability is a contract gap, not a silent
+The set is written above and implemented as data, not parsed from these tables
+at run time. A change to a P0 row of the completeness tables changes this list
+in the same change; an unlisted P0 capability is a contract gap, not a silent
 absence.

@@ -16,8 +16,8 @@ the partitions into `failures.parquet`.
 
 A rejection is data, not an exception across a pipeline stage boundary. A
 pipeline stage that cannot process an input records the rejection and continues.
-A rejection never fails its shard or the other units in it: the writer commits the
-units that succeeded and the failure partition records the rest.
+A rejection never fails its shard or the other units in it: the writer commits
+the units that succeeded and the failure partition records the rest.
 
 Every row carries a `disposition` that says why the rejection is legitimate: the
 contract intended it at the declared scope, the input is a corpus defect, or a
@@ -79,8 +79,8 @@ The subject is the task when `task_id` is set, and the program otherwise. Every
 task rejection belongs to a normalized program, so `program_id` is present
 whenever `task_id` is set. A `01d` rejection precedes normalization, so its
 `program_id` is `cadqaprog:<raw_program_sha256>` and its `input_sha256` is the
-same raw hash; the `pipeline_stage` column says which identity form it carries, so the two cases
-remain unambiguous without a discriminator column.
+same raw hash; the `pipeline_stage` column says which identity form it carries,
+so the two cases remain unambiguous without a discriminator column.
 
 `pipeline_stage` values are pipeline stage names in snake case:
 `01d_normalize_programs`, `02a_extract_cadquery_ast`, `02b_execute_cadquery`,
@@ -118,18 +118,18 @@ both languages compute the same ID without sharing a constant.
 (pipeline_stage, program_id, task_id, input_sha256, reason_code)
 ```
 
-Two rejections with the same key are the same rejection. `detail`, `disposition`,
-`program_line`, and `program_span` are not in the key because they are a
-function of the key: the same input rejected for the same reason in the same
-pipeline stage produces the same message and the same disposition. A merge that
-finds two different details or dispositions for one key is a defect, not a new
-row.
+Two rejections with the same key are the same rejection. `detail`,
+`disposition`, `program_line`, and `program_span` are not in the key because
+they are a function of the key: the same input rejected for the same reason in
+the same pipeline stage produces the same message and the same disposition. A
+merge that finds two different details or dispositions for one key is a defect,
+not a new row.
 
 ## No run state in a row
 
-A row carries no timestamp, host, attempt index, or pipeline stage version. Those make the
-export non-reproducible and the dedupe unstable. The run manifest records the
-versions for the whole run; see
+A row carries no timestamp, host, attempt index, or pipeline stage version.
+Those make the export non-reproducible and the dedupe unstable. The run manifest
+records the versions for the whole run; see
 [`run-contract.md`](run-contract.md#2-run-identity-and-the-run-manifest).
 `occurrence_count` carries the repetition.
 

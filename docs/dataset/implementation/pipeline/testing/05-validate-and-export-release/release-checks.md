@@ -4,7 +4,8 @@
 
 **Contract under test:**
 [`../../05-validate-and-export-release/release-checks.md`](../../05-validate-and-export-release/release-checks.md),
-with the policy in `generator/config/release-checks.yaml` and `generator/config/balance.yaml`.
+with the policy in `generator/config/release-checks.yaml` and
+`generator/config/balance.yaml`.
 
 ## Tests
 
@@ -24,18 +25,18 @@ A declared derived-predicate cell is covered only by a
 `disposition = complete`; a row with a missing primitive is `extractor_gap` and
 does not cover, and a rule that cannot name its primitives is `contract_gap` and
 does not cover. The test asserts the evaluator's declared set is the typed
-`MustExtractCapability` slice, not a parse of the doc, and that a removed cell is
-a contract change rather than a silent pass.
+`MustExtractCapability` slice, not a parse of the doc, and that a removed cell
+is a contract change rather than a silent pass.
 
-`test_05_known_miss` — an enforced miss listed in `known_misses` proceeds and the
-manifest carries the accepted reason. The same release without the entry blocks
-and names the check.
+`test_05_known_miss` — an enforced miss listed in `known_misses` proceeds and
+the manifest carries the accepted reason. The same release without the entry
+blocks and names the check.
 
 `test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, an
-unknown `validation_mode`, a duplicate `id`, or a bound reference that does not resolve
-in `balance.yaml` stops the export before any check runs, and no check report
-row is written. A `skeleton` policy with no checks loads; a `full` policy with
-no checks does not.
+unknown `validation_mode`, a duplicate `id`, or a bound reference that does not
+resolve in `balance.yaml` stops the export before any check runs, and no check
+report row is written. A `skeleton` policy with no checks loads; a `full` policy
+with no checks does not.
 
 `test_05_bound_conversion` — each arithmetic converts its bound to an integer
 count with the documented rounding: `share_range` rounds the lower bound up and
@@ -64,6 +65,7 @@ bound conversion, and report ordering before `05` exists.
 
 ## What this does not prove
 
-- That the release table is well formed. That is [`README.md`](../05-validate-and-export-release.md).
+- That the release table is well formed. That is
+  [`README.md`](../05-validate-and-export-release.md).
 - That the plan is feasible. That is
   [`../03-task-generation/03a-allocate-task-quotas/README.md`](../03-task-generation/03a-allocate-task-quotas/README.md).

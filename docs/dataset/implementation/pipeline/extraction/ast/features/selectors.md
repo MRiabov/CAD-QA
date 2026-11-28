@@ -34,8 +34,8 @@ selectors have no graph entity category and reject the program.
   a face, edge, or vertex category; the result inherits it.
 - `wires`, `solids`, and their accessors are rejected in P0/P1.
 
-The CadQuery selector ID ordinal is zero for every P0/P1 operation. A later operation
-with more than one CadQuery selector numbers them in program order.
+The CadQuery selector ID ordinal is zero for every P0/P1 operation. A later
+operation with more than one CadQuery selector numbers them in program order.
 
 AST extraction records the expression and category. `02b` evaluates at the
 call point. Zero matches is a valid result. An exception rejects the program.

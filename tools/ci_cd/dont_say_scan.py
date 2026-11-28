@@ -13,7 +13,7 @@ import re
 import tokenize
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from tools.ci_cd.dont_say_names import (
     Declaration,
@@ -27,7 +27,14 @@ from tools.ci_cd.dont_say_names import (
     name_segments,
     python_declarations,
 )
-from tools.ci_cd.dont_say_rules import Hit, Rule, RuleIndex, matched_line, name_match
+from tools.ci_cd.dont_say_rules import (
+    Hit,
+    Rule,
+    RuleIndex,
+    match_start,
+    matched_line,
+    name_match,
+)
 
 logger = logging.getLogger("cadqa.dont_say_scan")
 
@@ -100,6 +107,17 @@ LATEX_VERB = re.compile(r"\\verb(.)(.*?)\1")
 # Fields that hold statements. A docstring owner (module, class, def) can only be
 # reached through these, so the docstring walk never has to visit expressions.
 STATEMENT_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
+# A Markdown prose block is what a reader sees as one paragraph, even when the
+# file soft-wraps it over several physical lines. These patterns mark the
+# lines that open a different block, so prose is joined within a block and never
+# across one.
+ATX_HEADING = re.compile(r"^\s{0,3}#{1,6}(?:\s|$)")
+LIST_ITEM = re.compile(r"^\s{0,3}(?:[-*+]|\d{1,9}[.)])\s+")
+TABLE_ROW = re.compile(r"^\s{0,3}\|")
+HTML_LINE = re.compile(r"^\s{0,3}<")
+THEMATIC_BREAK = re.compile(r"^\s{0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
+BLOCKQUOTE_PREFIX = re.compile(r"^\s{0,3}(?:>\s?)+")
+INDENTED_CODE = re.compile(r"^(?: {4,}|\t)")
 
 
 class Fence(BaseModel):
@@ -132,6 +150,151 @@ def opening_fence(line: str) -> Fence | None:
         # inline code at the start of a line.
         return None
     return Fence(char=delimiter[0], length=len(delimiter))
+
+
+class ProseLine(BaseModel):
+    """One physical Markdown line of a prose block."""
+
+    model_config = ConfigDict(frozen=True)
+
+    line: int = Field(ge=1)
+    text: str
+
+
+class ProseBlock(BaseModel):
+    """The logical paragraph a reader sees, joined across its soft wraps.
+
+    ``text`` is the block's prose with its lines joined by one space, and
+    ``starts`` holds the offset in ``text`` where each ``ProseLine`` begins.
+    Matching against the joined text keeps a qualified phrase qualified when a
+    formatter moves the line break inside it.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    lines: tuple[ProseLine, ...] = Field(min_length=1)
+    text: str = Field(min_length=1)
+    spans: tuple[tuple[int, int], ...] = Field(default=())
+    starts: tuple[int, ...] = Field(min_length=1)
+
+    def line_at(self, offset: int) -> int:
+        """Return the physical line that holds ``offset`` in ``text``."""
+
+        found = self.lines[0].line
+        for start, entry in zip(self.starts, self.lines):
+            if start > offset:
+                break
+            found = entry.line
+        return found
+
+    def text_at(self, line: int) -> str:
+        """Return the text of ``line``; the line is always a block member."""
+
+        for entry in self.lines:
+            if entry.line == line:
+                return entry.text
+        raise ValueError(f"line {line} is not in this prose block")
+
+
+def build_prose_block(lines: list[ProseLine]) -> ProseBlock:
+    """Join ``lines`` into one block, recording line offsets and code spans."""
+
+    pieces: list[str] = []
+    starts: list[int] = []
+    spans: list[tuple[int, int]] = []
+    position = 0
+    for entry in lines:
+        text = entry.text.strip()
+        if pieces:
+            position += 1
+        starts.append(position)
+        for match in INLINE_CODE.finditer(text):
+            spans.append((position + match.start(), position + match.end()))
+        pieces.append(text)
+        position += len(text)
+    return ProseBlock(
+        lines=tuple(lines),
+        text=" ".join(pieces),
+        spans=tuple(spans),
+        starts=tuple(starts),
+    )
+
+
+def prose_blocks(lines: list[str]) -> list[ProseBlock]:
+    """Split Markdown into the prose blocks a reader sees.
+
+    A block is broken by a blank line, a fence, a heading, a table row, an HTML
+    line, a thematic break, a list item, or an indented code line after a blank
+    line. Blockquote continuations join within their quote, with the ``>``
+    markers removed so a wrapped phrase still matches across them.
+    """
+
+    blocks: list[ProseBlock] = []
+    current: list[ProseLine] = []
+    fence: Fence | None = None
+    after_blank = True
+    quoted = False
+
+    def flush() -> None:
+        nonlocal current
+        if current:
+            blocks.append(build_prose_block(current))
+            current = []
+
+    for line_no, line in enumerate(lines, start=1):
+        if fence is not None:
+            if fence.closes(line):
+                fence = None
+            continue
+        opened = opening_fence(line)
+        if opened is not None:
+            flush()
+            fence = opened
+            after_blank = False
+            quoted = False
+            continue
+        if not line.strip():
+            flush()
+            after_blank = True
+            quoted = False
+            continue
+        if BLOCKQUOTE_PREFIX.match(line) is not None:
+            text = BLOCKQUOTE_PREFIX.sub("", line).strip()
+            if not text:
+                flush()
+                after_blank = True
+                quoted = False
+                continue
+            if not quoted:
+                flush()
+            quoted = True
+            current.append(ProseLine(line=line_no, text=text))
+            after_blank = False
+            continue
+        if quoted:
+            flush()
+            quoted = False
+        if (
+            ATX_HEADING.match(line)
+            or TABLE_ROW.match(line)
+            or HTML_LINE.match(line)
+            or THEMATIC_BREAK.match(line)
+        ):
+            flush()
+            blocks.append(build_prose_block([ProseLine(line=line_no, text=line)]))
+            after_blank = False
+            continue
+        if after_blank and INDENTED_CODE.match(line):
+            flush()
+            blocks.append(build_prose_block([ProseLine(line=line_no, text=line)]))
+            after_blank = False
+            continue
+        if LIST_ITEM.match(line):
+            flush()
+        current.append(ProseLine(line=line_no, text=line))
+        after_blank = False
+    flush()
+    return blocks
 
 
 def code_prose_lines(text: str) -> list[tuple[int, str]]:
@@ -328,40 +491,56 @@ def scan_names(
 
 
 def _scan_markdown(path: Path, text: str, rules: list[Rule]) -> list[Hit]:
-    latex = path.suffix == ".tex"
+    if path.suffix == ".tex":
+        return _scan_latex(path, text, rules)
     index = RuleIndex.build(rules, path)
     hits: list[Hit] = []
-    fence: Fence | None = None
+    for block in prose_blocks(text.splitlines()):
+        if any(
+            ALLOW_MARKER.search(entry.text) or ALLOW_LINE.search(entry.text)
+            for entry in block.lines
+        ):
+            continue
+        lower = block.text.lower()
+        for rule in index.candidates(lower):
+            start = match_start(
+                (rule.pattern,),
+                block.text,
+                lower,
+                list(block.spans),
+                rule.allowed,
+                bare=rule.bare,
+            )
+            if start is None:
+                continue
+            line = block.line_at(start)
+            hits.append(
+                Hit(path=path, line=line, rule=rule, text=block.text_at(line).strip())
+            )
+    return hits
+
+
+def _scan_latex(path: Path, text: str, rules: list[Rule]) -> list[Hit]:
+    index = RuleIndex.build(rules, path)
+    hits: list[Hit] = []
     in_verbatim = False
     for line_no, line in enumerate(text.splitlines(), start=1):
-        if latex:
-            if LATEX_VERBATIM.search(line):
-                in_verbatim = not in_verbatim
-                continue
-            if in_verbatim:
-                continue
-            probe = LATEX_COMMENT.split(line, 1)[0]
-        else:
-            if fence is not None:
-                if fence.closes(line):
-                    fence = None
-                continue
-            opened = opening_fence(line)
-            if opened is not None:
-                fence = opened
-                continue
-            probe = line
+        if LATEX_VERBATIM.search(line):
+            in_verbatim = not in_verbatim
+            continue
+        if in_verbatim:
+            continue
         if ALLOW_MARKER.search(line) or ALLOW_LINE.search(line):
             continue
+        probe = LATEX_COMMENT.split(line, 1)[0]
         lower = probe.lower()
         spans = (
             [(m.start(), m.end()) for m in INLINE_CODE.finditer(probe)]
             if "`" in probe
             else []
         )
-        if latex:
-            spans += [(m.start(), m.end()) for m in LATEX_TEXT_TT.finditer(probe)]
-            spans += [(m.start(), m.end()) for m in LATEX_VERB.finditer(probe)]
+        spans += [(m.start(), m.end()) for m in LATEX_TEXT_TT.finditer(probe)]
+        spans += [(m.start(), m.end()) for m in LATEX_VERB.finditer(probe)]
         for rule in index.candidates(lower):
             if matched_line(
                 (rule.pattern,),

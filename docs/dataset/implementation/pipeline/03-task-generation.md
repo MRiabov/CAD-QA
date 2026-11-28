@@ -54,9 +54,9 @@ is accepted and recorded.
 ## No full enumeration
 
 The valid-task set is not materialized. `03` samples task definitions into a
-task quota plan, with deterministic ordering, deduplication, and backfill. A quota
-quota target that cannot be filled is a deficit, not a reason to enumerate the whole
-space.
+task quota plan, with deterministic ordering, deduplication, and backfill. A
+quota quota target that cannot be filled is a deficit, not a reason to enumerate
+the whole space.
 
 ## Task definition
 

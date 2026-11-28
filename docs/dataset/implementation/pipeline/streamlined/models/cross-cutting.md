@@ -1,8 +1,8 @@
 # Cross-cutting typed models
 
-> Owners: the orchestrator (`run-contract.md`) and every rejecting pipeline stage
-> (`failure-record.md`).
-> Contracts: [`../../../run-contract.md`](../../../run-contract.md),
+> Owners: the orchestrator (`run-contract.md`) and every rejecting pipeline
+> stage (`failure-record.md`). Contracts:
+> [`../../../run-contract.md`](../../../run-contract.md),
 > [`../../../failure-record.md`](../../../failure-record.md).
 
 ## Shared scalars
@@ -34,8 +34,9 @@ const (
 )
 ```
 
-`PipelineStage` is the set of pipeline stages that write a failure partition. `03a` and
-`03c` write control records and a plan, not failures; `04` must not reject.
+`PipelineStage` is the set of pipeline stages that write a failure partition.
+`03a` and `03c` write control records and a plan, not failures; `04` must not
+reject.
 
 ## FailureRecord (Parquet)
 
@@ -68,15 +69,15 @@ type FailureRecord struct {
 }
 ```
 
-The dedupe key is `(pipeline_stage, program_id, task_id, input_sha256,
-reason_code)`. `failure_id` is `uuid5(namespace, canonical JSON of the key)`; the
-namespace is the UUIDv5 of `https://github.com/MRiabov/CAD-QA/failure-record`
-under the URL namespace. A row carries no timestamp, host, attempt index, or
-pipeline stage version.
+The dedupe key is
+`(pipeline_stage, program_id, task_id, input_sha256, reason_code)`. `failure_id`
+is `uuid5(namespace, canonical JSON of the key)`; the namespace is the UUIDv5 of
+`https://github.com/MRiabov/CAD-QA/failure-record` under the URL namespace. A
+row carries no timestamp, host, attempt index, or pipeline stage version.
 
-`disposition` is a function of `(pipeline_stage, reason_code)`, so it is not part
-of the dedupe key. The rejecting stage's closed reason set names the disposition
-each reason carries; the closed set and the merge rule are in
+`disposition` is a function of `(pipeline_stage, reason_code)`, so it is not
+part of the dedupe key. The rejecting stage's closed reason set names the
+disposition each reason carries; the closed set and the merge rule are in
 [`failure-record.md`](../../../failure-record.md#failure-disposition).
 
 ## RunManifest (JSON)
@@ -231,9 +232,9 @@ policy entry for its `unit`; a non-null value overrides it.
 
 - `FailureRecord` is written by `01d`, `02a`, `02b`, `02c`, `03b`, and `05`.
   `04` does not write one.
-- `RunManifest` is written by the orchestrator before the first pipeline stage; no pipeline stage
-  edits it.
-- `StageCompletionMarker` is written by the orchestrator after each pipeline stage that
-  writes an artifact; `03c` has no marker.
+- `RunManifest` is written by the orchestrator before the first pipeline stage;
+  no pipeline stage edits it.
+- `StageCompletionMarker` is written by the orchestrator after each pipeline
+  stage that writes an artifact; `03c` has no marker.
 - `TolerancePolicy` is read by `02c`; answer-scoring `AnswerTolerance` is a
   different typed model owned by `03b`.

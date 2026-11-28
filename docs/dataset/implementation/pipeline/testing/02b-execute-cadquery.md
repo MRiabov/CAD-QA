@@ -2,7 +2,8 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../02b-execute-cadquery.md`](../02b-execute-cadquery.md).
+**Contract under test:**
+[`../02b-execute-cadquery.md`](../02b-execute-cadquery.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
@@ -35,17 +36,16 @@ the reader `02c` build CAD graph uses.
   of the sketch face.
 - `final_state_id` names the last solid-producing state.
 
-`test_02b_point_probes_are_reproducible` — for every `point_probes` row, recompute
-`is_inside(state, point)` and compare the classification, and recompute
-`distance_to_face_surface` within kernel noise. The first probe of each bindable
-state is the Shape snapshot centroid on the 0.1 mm grid. The second probe is at most
-`sqrt(3) × 1`
-mm plus one grid step from the nearest face and may lie outside the bounding box.
-When both probes survive they carry opposite labels. Running the same program
-twice produces the same two points, because the draw is seeded from
-`program_sha256`, `state_id`, and `probe_index`. A state outside the
-implementation scope carries no probe row even though it has a Shape snapshot
-(`EX-26`).
+`test_02b_point_probes_are_reproducible` — for every `point_probes` row,
+recompute `is_inside(state, point)` and compare the classification, and
+recompute `distance_to_face_surface` within kernel noise. The first probe of
+each bindable state is the Shape snapshot centroid on the 0.1 mm grid. The
+second probe is at most `sqrt(3) × 1` mm plus one grid step from the nearest
+face and may lie outside the bounding box. When both probes survive they carry
+opposite labels. Running the same program twice produces the same two points,
+because the draw is seeded from `program_sha256`, `state_id`, and `probe_index`.
+A state outside the implementation scope carries no probe row even though it has
+a Shape snapshot (`EX-26`).
 
 A probe within the clear-case margin is absent. The test feeds the probe filter
 constructed rows below, at, and above `100 × 1e-6 × d`, `d` the bounding-box
@@ -61,23 +61,23 @@ tombstone.
 `test_02b_timing_table` — the run writes one row per program in
 `timings.parquet`, sorted by `program_sha256`, with `execution_wall_ms` separate
 from `worker_ready_ms` and `import_ms`, CPU and peak RSS present when the
-platform reports them, a cache hit with null timings, and a failure with the time
-it took to fail. The table is not part of the runtime result hash: changing a
-timing byte does not change `runtime_extraction_result_sha256` or the unit
+platform reports them, a cache hit with null timings, and a failure with the
+time it took to fail. The table is not part of the runtime result hash: changing
+a timing byte does not change `runtime_extraction_result_sha256` or the unit
 identity.
 
 `test_02b_pair_distances` — on the box-with-hole fixture, the `pair_distances`
 set equals the emission rule for the measured residue recomputed from the entity
 table: a pair with a face or a curved edge, so a vertex or straight-edge pair is
-not expected. The classes are the face surface kind
-and bounding-box extreme plane classes, every face and edge as candidates, no
-class over `max_anchor_class_size`, no self-pair, and each unordered pair once
-even when two classes draw it. Every value equals a kernel distance oracle within
-kernel noise, and a pair that shares an edge has `distance = 0.0`, not an absent
-row. A class rendered wider than `max_anchor_class_size` contributes no row and
-does not fail the program. A state outside the implementation scope carries no
-pair rows even though it has faces and edges, and a run with a different scope
-is a cache miss.
+not expected. The classes are the face surface kind and bounding-box extreme
+plane classes, every face and edge as candidates, no class over
+`max_anchor_class_size`, no self-pair, and each unordered pair once even when
+two classes draw it. Every value equals a kernel distance oracle within kernel
+noise, and a pair that shares an edge has `distance = 0.0`, not an absent row. A
+class rendered wider than `max_anchor_class_size` contributes no row and does
+not fail the program. A state outside the implementation scope carries no pair
+rows even though it has faces and edges, and a run with a different scope is a
+cache miss.
 
 **TDD pin:** pins the emitted pair set, the class composition, the dedupe across
 classes, and the zero-on-touch rule before `02b` emits the table.

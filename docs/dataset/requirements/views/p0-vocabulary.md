@@ -16,11 +16,11 @@ is right.
 ## How to read a row
 
 - **Value** — one P0 value of one dimension, as the requirement marks it.
-- **Carrier** — a verified [task-construction
-  oracle](../../implementation/pipeline/testing/oracles/task-construction/README.md),
-  or a recorded deferral that names the release adding that vocabulary value. The
-  carrier is the evidence that the vocabulary value is constructible, and it is
-  what the `P0-W4b` pass condition counts.
+- **Carrier** — a verified
+  [task-construction oracle](../../implementation/pipeline/testing/oracles/task-construction/README.md),
+  or a recorded deferral that names the release adding that vocabulary value.
+  The carrier is the evidence that the vocabulary value is constructible, and it
+  is what the `P0-W4b` pass condition counts.
 - **Work item** — no carrier yet. A work item is not a scope decision: the
   vocabulary value stays in P0 and `P0-W4b` fails until a record lands.
 
@@ -144,6 +144,6 @@ This is enforced by the `P0-W4b` pass condition, not by a runtime release check:
 read an oracle. The matrix is reviewed before the milestone is called complete,
 and a row that loses its carrier reopens the milestone.
 
-A new P0 value, or a new value inside the P0 scope of an existing dimension, adds
-a row here in the same change that adds it to `task-structure.md`. A value moved
-out of P0 changes its row to a deferral and records why.
+A new P0 value, or a new value inside the P0 scope of an existing dimension,
+adds a row here in the same change that adds it to `task-structure.md`. A value
+moved out of P0 changes its row to a deferral and records why.

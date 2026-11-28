@@ -1,10 +1,10 @@
 # Evaluation material and grader
 
 **Status:** `exists` — the prompt-only view and the grader are implemented in
-`generator/internal/evaluation/` and exposed as `generator eval`; `grade_test.go`
-scores a gold answer and a near miss, and `prompt_only_test.go` checks that the
-view omits every answer column. The LLM model-invocation harness and evaluation
-prompts are still external
+`generator/internal/evaluation/` and exposed as `generator eval`;
+`grade_test.go` scores a gold answer and a near miss, and `prompt_only_test.go`
+checks that the view omits every answer column. The LLM model-invocation harness
+and evaluation prompts are still external
 ([`DS-ADR-20`](decisions.md#ds-adr-20--the-repository-ships-the-prompt-only-view-and-the-grader-not-the-llm-model-invocation-harness)).
 2026-11-27.
 
@@ -25,12 +25,12 @@ The P0 deliverable is the evaluation material:
 - the **submission contract**, the envelope and per-format parse rules a
   harness must follow.
 
-The repository does not ship an LLM model-invocation harness or evaluation prompts.
-A harness is external: it reads the prompt-only view, runs its own LLM model loop
-with its own system prompt, answer instruction, and submit tool, and writes a
-responses file. That split is `DS-ADR-20`; it keeps LLM model selection and compute
-tools out of the dataset pipeline and leaves one scoring predicate in the
-repository.
+The repository does not ship an LLM model-invocation harness or evaluation
+prompts. A harness is external: it reads the prompt-only view, runs its own LLM
+model loop with its own system prompt, answer instruction, and submit tool, and
+writes a responses file. That split is `DS-ADR-20`; it keeps LLM model selection
+and compute tools out of the dataset pipeline and leaves one scoring predicate
+in the repository.
 
 ## 2. Prompt-only view
 
@@ -59,7 +59,8 @@ it is not copied into the release directory and it is not part of `release_id`
 
 The view never carries `gold_answer`, `tolerance`, `scoring_rule`,
 `answer_sha256`, `answer_evidence`, or `choices`. `answer_format` is not answer
-data: it names the representation the harness must ask for, not the answer value.
+data: it names the representation the harness must ask for, not the answer
+value.
 
 The artifact identity is `release_table_sha256`, the prompt-only schema version,
 and the grader version. The file is written atomically and is immutable for that
@@ -107,9 +108,9 @@ other format must be JSON.
 | `structured` | JSON value | Componentwise: object keys unordered, arrays ordered, numbers under the tolerance. |
 
 A value that does not parse under its format is graded `unparseable`, not
-`incorrect`. The distinction matters: an LLM model that answers in the wrong shape
-did not answer the task, and a report that merges the two hides a harness or
-prompt defect.
+`incorrect`. The distinction matters: an LLM model that answers in the wrong
+shape did not answer the task, and a report that merges the two hides a harness
+or prompt defect.
 
 ## 5. Tolerance and scoring
 

@@ -1,6 +1,7 @@
 # Release coverage and balance checks
 
-**Parent:** [`../05-validate-and-export-release.md`](../05-validate-and-export-release.md).
+**Parent:**
+[`../05-validate-and-export-release.md`](../05-validate-and-export-release.md).
 
 **Status:** draft, 2026-11-20.
 
@@ -22,14 +23,14 @@ reference_share(scope, quota_dimension, dimension_value)
     / sum(policy_share(v) for v in supported_values(scope, quota_dimension))
 ```
 
-`policy_share` comes from `balance.yaml`. `supported_values` is the support-table
-derivation's output: `03a` allocate task quotas calls the derivation in-process,
-and `05` reads the tables it writes. One derivation, two readers, and `05` holds
-no share of its own.
+`policy_share` comes from `balance.yaml`. `supported_values` is the
+support-table derivation's output: `03a` allocate task quotas calls the
+derivation in-process, and `05` reads the tables it writes. One derivation, two
+readers, and `05` holds no share of its own.
 
-At a task reasoning step count the scope is that step count. At release scope the
-supported values are all supported values of the dimension, so a dimension whose
-policy target is `equal` gives one over the number of supported values.
+At a task reasoning step count the scope is that step count. At release scope
+the supported values are all supported values of the dimension, so a dimension
+whose policy target is `equal` gives one over the number of supported values.
 
 A second definition would let the plan and the release check disagree about what
 the plan was aiming at, and the release check would then be measuring a target
@@ -62,15 +63,15 @@ extraction contract declares. Its declared set, cell identity, and coverage rule
 are in
 [`extraction/validation.md`](../extraction/validation.md#the-must-extract-capability-set).
 
-**A CAD model is a `program_id`.** One CadQuery program builds one shape, and the
-release contract and `03a` both count distinct programs, so the two numbers are
-the same number.
+**A CAD model is a `program_id`.** One CadQuery program builds one shape, and
+the release contract and `03a` both count distinct programs, so the two numbers
+are the same number.
 
 **A correct answer is `(answer_format, answer_meaning, gold_answer)`, with
-`gold_answer` in its canonical text form, except for multiple choice.** It is deliberately coarser than `answer_sha256`, which also
-covers the scoring fields. Two tasks that ask for the same number with different
-tolerances have the same correct answer, and R-11 is about the answer, not about
-the tolerance.
+`gold_answer` in its canonical text form, except for multiple choice.** It is
+deliberately coarser than `answer_sha256`, which also covers the scoring fields.
+Two tasks that ask for the same number with different tolerances have the same
+correct answer, and R-11 is about the answer, not about the tolerance.
 
 **A multiple-choice answer is counted by its answer value.** A label is a
 position, not an answer: counting labels would collapse thousands of tasks into
@@ -78,33 +79,35 @@ seven values. The counted answer of a multiple-choice task is the `candidate` of
 the entry whose label is `gold_answer.label`, read from `choices`. Every other
 answer format counts `gold_answer` directly.
 
-**A clue reduction form is counted only on clues that carry a reference.** A clue
-with no reference has no form (`03b` construct task definitions), so it is not in
-the denominator. `05` checks first that `clue_reduction_form_profile` has one entry
-per `clue_types` entry, in the same order with the same clue type. That is part
-of release table schema validation, so the two columns cannot disagree.
+**A clue reduction form is counted only on clues that carry a reference.** A
+clue with no reference has no form (`03b` construct task definitions), so it is
+not in the denominator. `05` checks first that `clue_reduction_form_profile` has
+one entry per `clue_types` entry, in the same order with the same clue type.
+That is part of release table schema validation, so the two columns cannot
+disagree.
 
-**Release task count is a dimension with one value.** It exists so the size floor
-is a check like any other, not a special case in the export code.
+**Release task count is a dimension with one value.** It exists so the size
+floor is a check like any other, not a special case in the export code.
 
 ## The check policy file
 
 The check list is data in
-[`generator/config/release-checks.yaml`](../../../../../generator/config/release-checks.yaml). `05` reads it, runs every check it
-lists, and records one or more report rows per check. `manifest.json` records the
-file version and hash, so a release names the check list it was measured against.
+[`generator/config/release-checks.yaml`](../../../../../generator/config/release-checks.yaml).
+`05` reads it, runs every check it lists, and records one or more report rows
+per check. `manifest.json` records the file version and hash, so a release names
+the check list it was measured against.
 
-`validation_mode` is `full` (the default) or `skeleton`. A `full` check policy requires at
-least one check; `skeleton` is the P0-W2 walking-skeleton validation mode, so its check
-list may be empty and `05` runs only the checks in the
+`validation_mode` is `full` (the default) or `skeleton`. A `full` check policy
+requires at least one check; `skeleton` is the P0-W2 walking-skeleton validation
+mode, so its check list may be empty and `05` runs only the checks in the
 [`05` validation mode table](../05-validate-and-export-release.md#validation-modes).
-The validation mode is release-validation provenance: it changes which checks run, not
-which release rows are written, and it is identified by the policy file's
-version and hash.
+The validation mode is release-validation provenance: it changes which checks
+run, not which release rows are written, and it is identified by the policy
+file's version and hash.
 
 A check that is not in the file is not run. A report row whose check is not in
-the file is a defect. That is what makes a missing check visible: the list is one
-artifact, not a table in this document and a second table in code.
+the file is a defect. That is what makes a missing check visible: the list is
+one artifact, not a table in this document and a second table in code.
 
 ```yaml
 validation_mode: full
@@ -131,13 +134,13 @@ checks:
 | `disposition` | `enforced`, `reported`, or `deferred`. |
 | bounds | The fields the `arithmetic` needs. |
 
-The root document carries `version`, optional `validation_mode`, and `checks`. `05`
-rejects an unknown field, an unknown `arithmetic`, an unknown `validation_mode`, a
-duplicate `id`, and a bound reference that does not resolve in `balance.yaml`. A
-policy that fails validation stops the export before any check runs. A `target`
-or `values` entry that names a cell the support table marks unsupported is a
-policy error, like an unknown key: an unsupported cell has no target and no
-share.
+The root document carries `version`, optional `validation_mode`, and `checks`.
+`05` rejects an unknown field, an unknown `arithmetic`, an unknown
+`validation_mode`, a duplicate `id`, and a bound reference that does not resolve
+in `balance.yaml`. A policy that fails validation stops the export before any
+check runs. A `target` or `values` entry that names a cell the support table
+marks unsupported is a policy error, like an unknown key: an unsupported cell
+has no target and no share.
 
 The requirement sources are `R-4`, `R-7`, `R-8`, `R-9`, `R-10`, `R-11`, `R-12`,
 `R-15`, `R-19` for extraction capability coverage, `PRD-8` for the PRD section 8
@@ -150,9 +153,9 @@ A bound field is a number, or a dotted path into `balance.yaml`. A path that
 names a mapping is indexed by the dimension value: `task_reasoning_step_share`
 resolves per task reasoning step count and `release.splits` per split.
 
-`release-checks.yaml` holds no number that `balance.yaml` already owns. The multiples
-`0.5` and `2` are the per-step balance rule, and they stay in the check file
-because they are the rule, not a policy setting.
+`release-checks.yaml` holds no number that `balance.yaml` already owns. The
+multiples `0.5` and `2` are the per-step balance rule, and they stay in the
+check file because they are the rule, not a policy setting.
 
 ### Arithmetic
 
@@ -166,10 +169,11 @@ because they are the rule, not a policy setting.
 | `set_equal` | `values` or `to` | The observed value set equals the listed values, or the named derived set. |
 
 `to` names a derived set. `to: one_step_tasks` compares the warmup set with the
-tasks that have one task reasoning step. `to: must_extract_capabilities` compares
-the declared capability set with the declared cells at least one accepted graph
-realizes; [extraction capability coverage](#extraction-capability-coverage)
-defines both sides.
+tasks that have one task reasoning step. `to: must_extract_capabilities`
+compares the declared capability set with the declared cells at least one
+accepted graph realizes;
+[extraction capability coverage](#extraction-capability-coverage) defines both
+sides.
 
 ### Selecting the measured value
 
@@ -195,17 +199,17 @@ defect, and a supported cell with a capacity shortfall is a deficit.
 tables record it. A value deferred to P1 has no row at that step count, and its
 absence is not a gap in a P0 release.
 
-A missing value makes the row a miss. A released value the support table does not
-support at that step count is also a miss: it means the release contains a task
-the specification says cannot exist, which is a defect in the constructor rather
-than a coverage gap. A step count with no supported value for a dimension has
-nothing to cover, and its row is `not_applicable`.
+A missing value makes the row a miss. A released value the support table does
+not support at that step count is also a miss: it means the release contains a
+task the specification says cannot exist, which is a defect in the constructor
+rather than a coverage gap. A step count with no supported value for a dimension
+has nothing to cover, and its row is `not_applicable`.
 
 There is no whole-release coverage row for a dimension. Global coverage is the
-union of the per-step rows, and a union row would let a value pass globally while
-missing at the step count where it was required. The release-scope `set_equal`
-checks are the exception, because they are about the release as a whole rather
-than about a dimension's values.
+union of the per-step rows, and a union row would let a value pass globally
+while missing at the step count where it was required. The release-scope
+`set_equal` checks are the exception, because they are about the release as a
+whole rather than about a dimension's values.
 
 ## Extraction capability coverage
 
@@ -214,16 +218,16 @@ contract's P0 capability list is realized. Its two sides are:
 
 - **declared** — `MustExtractCapability`, the closed set in
   [`extraction/validation.md`](../extraction/validation.md#the-must-extract-capability-set).
-  It comes from the P0 marks of the entity, relation, and measurement vocabulary,
-  not from a graph, the census, or an earlier release.
+  It comes from the P0 marks of the entity, relation, and measurement
+  vocabulary, not from a graph, the census, or an earlier release.
 - **observed** — the declared cells that at least one accepted program's
   `GraphCompletenessReport` carries with `actual_count > 0`
   ([`extraction/graph-completeness.md`](../extraction/graph-completeness.md#8-report)).
   `05` already reads that report set for `graph_completeness`.
 
 Both sides are drawn from the declared set, so `set_equal` is exactly the
-coverage requirement: a cell present in `declared` and absent from `observed` is a
-miss. A realized P1 cell is outside both sides and is never an `unexpected`
+coverage requirement: a cell present in `declared` and absent from `observed` is
+a miss. A realized P1 cell is outside both sides and is never an `unexpected`
 value. The report row is the coverage/set_equal row, with `supported` carrying
 the declared cells and `unexpected` empty.
 
@@ -236,8 +240,9 @@ over the same graphs and cannot substitute: they read the capability as absent,
 not as a miss.
 
 A miss is `enforced` and blocks the export. The one acceptance path is
-`known_misses`, with the reason naming whether the capability is an extractor gap
-or a corpus gap. Removing the cell from the declared set is a contract change to
+`known_misses`, with the reason naming whether the capability is an extractor
+gap or a corpus gap. Removing the cell from the declared set is a contract
+change to
 [`extraction/validation.md`](../extraction/validation.md#the-must-extract-capability-set),
 not a release decision.
 
@@ -299,10 +304,11 @@ A row whose `actual_count` is zero does not cover its cell, even when the report
 carries the row: the row proves the expectation exists, not that the graph
 realizes it. A derived row covers its cell only when `present = true` and
 `disposition = complete`; a missing primitive is `extractor_gap` and a rule that
-cannot name its primitives is `contract_gap`, and neither covers. An `unexpected`
-cell is a policy defect: the declared set is closed, so a realized cell outside
-it is a P1 realization and is not compared, or a cell the declared set forgot. A
-realized P1 cell is not an error and is never added to `unexpected`.
+cannot name its primitives is `contract_gap`, and neither covers. An
+`unexpected` cell is a policy defect: the declared set is closed, so a realized
+cell outside it is a P1 realization and is not compared, or a cell the declared
+set forgot. A realized P1 cell is not an error and is never added to
+`unexpected`.
 
 The missing cells are named in `detail` and in the absence ledger's capability
 rows. A release with a missing cell blocks until the owner accepts it as a
@@ -329,15 +335,15 @@ costs:
 | `deferred` | Does not occur; the row's outcome is `deferred`. |
 
 `reported` exists for the rows `DS-REQ-18` makes non-blocking: the narrow clue
-reduction form mix is computed and reported in P0 so the imbalance is visible, and
-only the wide range can block. A `reported` miss is not a known miss, because
-there is nothing to accept.
+reduction form mix is computed and reported in P0 so the imbalance is visible,
+and only the wide range can block. A `reported` miss is not a known miss,
+because there is nothing to accept.
 
 Every `enforced` miss blocks until the owner accepts it. The PRD calls the step
-mix a target rather than a hard quota, and a target miss still goes to the owner:
-section 8 says a miss is documented and accepted, not hidden. A requirement is
-never quietly downgraded to a warning; if a check should not block, that is
-written in its disposition.
+mix a target rather than a hard quota, and a target miss still goes to the
+owner: section 8 says a miss is documented and accepted, not hidden. A
+requirement is never quietly downgraded to a warning; if a check should not
+block, that is written in its disposition.
 
 An accepted miss is recorded in `known_misses` in `manifest.json`, one entry per
 accepted row:
@@ -369,9 +375,9 @@ target tolerance: minimum_count = ceil((target - tolerance) * denominator)
 ```
 
 A lower bound rounds up and an upper bound rounds down, so a count inside the
-range is also inside the range in shares. The other rounding is too loose: with a
-reference share of one third and ten tasks, `floor` would accept one task at 0.3
-times the share, and `ceil` would accept seven at 2.1 times it.
+range is also inside the range in shares. The other rounding is too loose: with
+a reference share of one third and ten tasks, `floor` would accept one task at
+0.3 times the share, and `ceil` would accept seven at 2.1 times it.
 
 The `max(1, ...)` is the same rule [`task-structure.md`
 section 6](../../../requirements/task-structure.md) states: when half of a
@@ -382,8 +388,8 @@ so the plan and the check convert a share the same way.
 The report stores counts, not shares. A share is a ratio of two integers and its
 decimal expansion can be infinite: three supported values at a step count have a
 reference share of one third, and half of one third has no canonical decimal
-text. Counts are exact, and every comparison is integer arithmetic. A 5% bound on
-10,000 tasks is exactly 500.
+text. Counts are exact, and every comparison is integer arithmetic. A 5% bound
+on 10,000 tasks is exactly 500.
 
 A step count with zero or one supported value for a dimension has no mix to
 balance. Its per-step rows are `not_applicable`.
@@ -450,8 +456,8 @@ A `deferred` row carries the check, the scope, and the outcome, and measures
 nothing, because the requirement is outside the release implementation scope.
 
 A dimension with a small value set reports every value: task target category,
-answer format, answer meaning, clue type, clue reduction form, task reasoning step
-count, split, and subset. A cap on a high-cardinality quantity reports the
+answer format, answer meaning, clue type, clue reduction form, task reasoning
+step count, split, and subset. A cap on a high-cardinality quantity reports the
 extreme count, the program or answer that holds it, and the programs or answers
 over the bound. A program and a correct answer each have at least a thousand
 values, so a row per value would bury the answer in the manifest, and the cap
@@ -462,9 +468,9 @@ release produce the same report.
 
 ## Not here
 
-- Multiple-choice fairness: the construction checks are in [`03b` construct task
-  definitions](../03-task-generation/03b-construct-task-definitions/README.md), and
-  the released pool recheck is in `05` validate and export release.
+- Multiple-choice fairness: the construction checks are in
+  [`03b` construct task definitions](../03-task-generation/03b-construct-task-definitions/README.md),
+  and the released pool recheck is in `05` validate and export release.
 - Release table schema, prompt answer-freedom, `task_id` uniqueness, and split
   isolation: `05` validate and export release.
 - The transfer overlap check (R-16): `05` validate and export release at P1. It
@@ -473,4 +479,5 @@ release produce the same report.
 - Failure record reconciliation and the review gate: `05` validate and export
   release.
 - The allocation equations: `03a` allocate task quotas.
-- The support-table derivation: [`../../task-step-support.md`](../../task-step-support.md).
+- The support-table derivation:
+  [`../../task-step-support.md`](../../task-step-support.md).

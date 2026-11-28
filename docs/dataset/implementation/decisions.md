@@ -2,16 +2,18 @@
 
 **Status:** active, 2026-11-21.
 
-Implementation decisions that span pipeline stages of the dataset generator, in ADR format
-([`../../docs-conventions.md`](../../docs-conventions.md)). A decision here shapes more
-than one pipeline stage: the implementation language, artifact storage, the run model,
-unit identity, sharding, concurrency, and process lifetime. Requirements-level decisions
-are in [`../requirements/decisions.md`](../requirements/decisions.md); decisions scoped
-to one pipeline stage or module are in that step doc's `## Local decisions` or module
-`decisions.md`. The decision prefix is `DS-ADR-`.
+Implementation decisions that span pipeline stages of the dataset generator, in
+ADR format ([`../../docs-conventions.md`](../../docs-conventions.md)). A
+decision here shapes more than one pipeline stage: the implementation language,
+artifact storage, the run model, unit identity, sharding, concurrency, and
+process lifetime. Requirements-level decisions are in
+[`../requirements/decisions.md`](../requirements/decisions.md); decisions scoped
+to one pipeline stage or module are in that step doc's `## Local decisions` or
+module `decisions.md`. The decision prefix is `DS-ADR-`.
 
-The entries are grouped: project scope, language and storage, and the run model. The
-grouping is editorial; the numbers are the citation keys and never change meaning.
+The entries are grouped: project scope, language and storage, and the run model.
+The grouping is editorial; the numbers are the citation keys and never change
+meaning.
 
 ---
 
@@ -62,15 +64,15 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Decision:** Parquet is the default for artifacts with many rows. Use typed
   nested structs and lists for schemas that are known. Do not store bulk
   artifacts as JSONL or as one JSON string per row. JSON is limited to small
-  control documents and opaque versioned payloads that cannot be typed. JSONL
-  is an optional inspection export, never part of a pipeline stage or release
-  contract.
-  Rejections use `failures.parquet`; the release table remains `release.parquet`.
+  control documents and opaque versioned payloads that cannot be typed. JSONL is
+  an optional inspection export, never part of a pipeline stage or release
+  contract. Rejections use `failures.parquet`; the release table remains
+  `release.parquet`.
 - **Consequences:** Pipeline stages exchange columnar tables, not JSON rows.
-  Large tables are partitioned by program family or release where useful. The release
-  artifacts are `release.parquet`, `failures.parquet`, `manifest.json`,
-  `dataset-card.md`, and the review ledgers. Schema versions are recorded in Parquet
-  metadata and the manifest.
+  Large tables are partitioned by program family or release where useful. The
+  release artifacts are `release.parquet`, `failures.parquet`, `manifest.json`,
+  `dataset-card.md`, and the review ledgers. Schema versions are recorded in
+  Parquet metadata and the manifest.
 
 ## DS-ADR-04 — The CAD graph is an immutable Parquet artifact, not a relational table
 
@@ -84,28 +86,29 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   traversals over one program's edges rather than joins across programs. A
   relational store would therefore add a server, a DDL copy of the schema, and a
   second writer without removing the cost that dominates a read: hydrating rows
-  into program objects. Measured on `runs/current_cadevolve1000_10k_regen_20260613`,
-  1,000 programs produce 677,937 nodes, 20,135,608 relations, and 10,205,884
-  measurements. The Parquet holding them is 163 MB; the same graph as JSON text
-  is 6.7 GB, a 41× ratio driven by repeated relation keys. Reading the heaviest
-  100-program shard through the current JSON-in-Parquet path takes 21.0 s wall
-  and 5.8 GB peak RSS, almost all of it in `json.loads`; the same rows as three
-  typed tables scan in 0.37 s at 562 MB, a 57× difference.
-  `tools/bench_graph_columnar.py` reproduces both numbers. **Stale (2026-11-25):**
-  these figures predate the UUID endpoint columns of `DS-ADR-05`. Twenty million
-  relation rows carry 48 bytes of UUID each, so the declared schema cannot
-  produce 163 MB of tables; the measurement was taken on a layout with compact
-  integer node ids. The figures are not a size budget for the current artifact,
-  and are re-measured before they are quoted.
+  into program objects. Measured on
+  `runs/current_cadevolve1000_10k_regen_20260613`, 1,000 programs produce
+  677,937 nodes, 20,135,608 relations, and 10,205,884 measurements. The Parquet
+  holding them is 163 MB; the same graph as JSON text is 6.7 GB, a 41× ratio
+  driven by repeated relation keys. Reading the heaviest 100-program shard
+  through the current JSON-in-Parquet path takes 21.0 s wall and 5.8 GB peak
+  RSS, almost all of it in `json.loads`; the same rows as three typed tables
+  scan in 0.37 s at 562 MB, a 57× difference. `tools/bench_graph_columnar.py`
+  reproduces both numbers. **Stale (2026-11-25):** these figures predate the
+  UUID endpoint columns of `DS-ADR-05`. Twenty million relation rows carry 48
+  bytes of UUID each, so the declared schema cannot produce 163 MB of tables;
+  the measurement was taken on a layout with compact integer node ids. The
+  figures are not a size budget for the current artifact, and are re-measured
+  before they are quoted.
 - **Decision:** The CAD graph is stored only as the Parquet tables in
-  `graph-persistence.md`. No relational database is the graph store, and Postgres
-  is rejected for it. Referential integrity stays a builder invariant and a
-  validation gate, not a database constraint. If a relational database is added,
-  it owns control-plane state only: the run registry, manifests, tolerance
-  policy, deficit ledger, failures, and job queue. This decision does not choose
-  an analytics store. DuckDB over the Parquet files is the default for ad-hoc
-  SQL because it adds no service. ClickHouse is not adopted, and would need its
-  own decision backed by a measured scan workload.
+  `graph-persistence.md`. No relational database is the graph store, and
+  Postgres is rejected for it. Referential integrity stays a builder invariant
+  and a validation gate, not a database constraint. If a relational database is
+  added, it owns control-plane state only: the run registry, manifests,
+  tolerance policy, deficit ledger, failures, and job queue. This decision does
+  not choose an analytics store. DuckDB over the Parquet files is the default
+  for ad-hoc SQL because it adds no service. ClickHouse is not adopted, and
+  would need its own decision backed by a measured scan workload.
 - **Consequences:** `03` reads one program's graph by `program_id`, and the
   physical partition layout stays an artifact concern in `artifacts.md`. The
   graph artifact remains the single source of truth, so no schema is duplicated
@@ -118,44 +121,44 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 
 - **Status:** accepted (2026-11-20), corrected (2026-11-20).
 - **Context:** The graph artifact stores graph-local IDs as the native UUID
-  logical type, and Python also reads these tables. The two Python readers behave
-  differently. Polars has no UUID data type at all: `pola-rs/polars#7175` has been
-  open since February 2023 and is labelled `needs decision` as of August 2026,
-  and Polars 2.1.0 has no UUID type. Verified on Polars 1.41.0: a UUID column
-  reads as `Binary`, and writing it back produces `optional binary` in the
-  Parquet schema, so the write drops both the `FIXED_LEN_BYTE_ARRAY(16)` physical
-  column type and the UUID logical type, with no error and no change to the values.
-  PyArrow does not have this problem. `pq.read_table` returns
-  `extension<arrow.uuid>` from a `parquet-go` file that carries no `ARROW:schema`
-  metadata, so the Parquet logical type is sufficient. `pq.read_schema` dropped
-  extension types on PyArrow 24.0.0 and earlier (`apache/arrow#48254`), which the
-  project no longer runs: `pyproject.toml` requires `pyarrow>=25.0`, the release
-  that fixed it.
+  logical type, and Python also reads these tables. The two Python readers
+  behave differently. Polars has no UUID data type at all: `pola-rs/polars#7175`
+  has been open since February 2023 and is labelled `needs decision` as of
+  August 2026, and Polars 2.1.0 has no UUID type. Verified on Polars 1.41.0: a
+  UUID column reads as `Binary`, and writing it back produces `optional binary`
+  in the Parquet schema, so the write drops both the `FIXED_LEN_BYTE_ARRAY(16)`
+  physical column type and the UUID logical type, with no error and no change to
+  the values. PyArrow does not have this problem. `pq.read_table` returns
+  `extension<arrow.uuid>` from a `parquet-go` file that carries no
+  `ARROW:schema` metadata, so the Parquet logical type is sufficient.
+  `pq.read_schema` dropped extension types on PyArrow 24.0.0 and earlier
+  (`apache/arrow#48254`), which the project no longer runs: `pyproject.toml`
+  requires `pyarrow>=25.0`, the release that fixed it.
 - **Decision:** UUID columns are written by Go and read by Go. A Python stage
   reads them with PyArrow and gets `pa.uuid()`, from the schema or the table. No
   Python stage rewrites a graph table, and no Polars job is on the graph path.
-- **Consequences:** `02b` may emit UUID columns from PyArrow and `02c` reads them
-  unchanged. A Polars round-trip of a graph table is a defect even when the
+- **Consequences:** `02b` may emit UUID columns from PyArrow and `02c` reads
+  them unchanged. A Polars round-trip of a graph table is a defect even when the
   values are correct, because both the physical type and the logical type are
-  lost. A test that compares values will not catch it; the check must compare the
-  Parquet schema. The Polars limitation is upstream and tracked, not something
-  the graph contract works around.
+  lost. A test that compares values will not catch it; the check must compare
+  the Parquet schema. The Polars limitation is upstream and tracked, not
+  something the graph contract works around.
 
 ## DS-ADR-06 — A run is incremental and resumable per unit
 
 - **Status:** accepted (2026-11-21).
-- **Context:** `05` validate and export release said atomic directory replacement
-  was the run-level execution contract, but no such document existed.
-  `graph-persistence.md` required the tolerance policy to live in the run
-  manifest, and `failure-record.md` said the run manifest records versions, but
-  `artifacts.md` had no run-manifest row. `02b` execute CadQuery defined a cache
-  key without a cache location, a lookup rule, or a resume rule. The cost is not
-  theoretical: with 1,500 active programs, 30 seconds per execution, and about
-  20,000 relations per program, an interrupted run without resume recomputes
-  hours of work. The alternative was a per-unit JSON checkpoint, but `DS-ADR-04`
-  measured JSON text at 41x the Parquet size and 57x the read time for the CAD
-  graph. A JSON progress file per unit would repeat that mistake at a smaller
-  scale.
+- **Context:** `05` validate and export release said atomic directory
+  replacement was the run-level execution contract, but no such document
+  existed. `graph-persistence.md` required the tolerance policy to live in the
+  run manifest, and `failure-record.md` said the run manifest records versions,
+  but `artifacts.md` had no run-manifest row. `02b` execute CadQuery defined a
+  cache key without a cache location, a lookup rule, or a resume rule. The cost
+  is not theoretical: with 1,500 active programs, 30 seconds per execution, and
+  about 20,000 relations per program, an interrupted run without resume
+  recomputes hours of work. The alternative was a per-unit JSON checkpoint, but
+  `DS-ADR-04` measured JSON text at 41x the Parquet size and 57x the read time
+  for the CAD graph. A JSON progress file per unit would repeat that mistake at
+  a smaller scale.
 - **Decision:** A run is one durable directory with a `run.json` manifest that
   records `run_id`, generator and component versions, policy file hashes, and
   the run-level `TolerancePolicy`. New runs are allocated as
@@ -166,44 +169,44 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   marker, and resume reads the committed parts and skips completed units. A unit
   is flushed when it completes, or at most every 30 seconds, asynchronously
   through one writer per pipeline stage; a sharded stage flushes its shard at
-  the interval or `--flush-rows`, not per unit (`DS-ADR-10`). A completed unit is
-  not recomputed unless it is forced. A forced recompute must be byte-identical;
-  a difference
-  is a defect. Bulk state is Parquet; JSON is limited to the run manifest,
-  pipeline stage completion markers, the deficit ledger, and other small or rare
-  control documents. The contract also owns the shared cache, the run lock, the
-  command-line interface, the exit codes, and partial-run cleanup.
+  the interval or `--flush-rows`, not per unit (`DS-ADR-10`). A completed unit
+  is not recomputed unless it is forced. A forced recompute must be
+  byte-identical; a difference is a defect. Bulk state is Parquet; JSON is
+  limited to the run manifest, pipeline stage completion markers, the deficit
+  ledger, and other small or rare control documents. The contract also owns the
+  shared cache, the run lock, the command-line interface, the exit codes, and
+  partial-run cleanup.
 - **Consequences:** A partial run is readable and resumable; a crash loses only
   the units still in the writer queue. A changed input, component version, or
   policy is a new run directory, not an edit. A corrupt part is an integrity
   error with an explicit `--force` recovery, not a silent recompute. Downstream
   identity includes the upstream part hashes, so a changed program invalidates
-  only that program's downstream units. The run manifest and pipeline stage completion
-  markers are artifacts in `artifacts.md`; the full contract is
+  only that program's downstream units. The run manifest and pipeline stage
+  completion markers are artifacts in `artifacts.md`; the full contract is
   `implementation/run-contract.md`.
 
 ## DS-ADR-07 — Unit identity is content; the plan is a work list
 
 - **Status:** accepted (2026-11-21).
-- **Context:** `run-contract.md` put the `03a` plan part hash in every `03b` unit
-  identity and the `03b` part hash in every `04` unit identity. A plan revision
-  therefore changed every identity, while `03a`/`03b` promised that accepted
-  definitions survive a replan and `03b` skipped their `task_id`s. The two rules
-  contradicted each other: one rebuilt all 10,000 definitions and prompts on
-  every fast-loop replan, the other appended rows under a stale identity. The
-  same mistake appeared at smaller scale in `01c`/`01d`, where a batch part hash
-  named a per-program identity, and in one-row Parquet parts for cheap
-  per-program units.
+- **Context:** `run-contract.md` put the `03a` plan part hash in every `03b`
+  unit identity and the `03b` part hash in every `04` unit identity. A plan
+  revision therefore changed every identity, while `03a`/`03b` promised that
+  accepted definitions survive a replan and `03b` skipped their `task_id`s. The
+  two rules contradicted each other: one rebuilt all 10,000 definitions and
+  prompts on every fast-loop replan, the other appended rows under a stale
+  identity. The same mistake appeared at smaller scale in `01c`/`01d`, where a
+  batch part hash named a per-program identity, and in one-row Parquet parts for
+  cheap per-program units.
 - **Decision:** A unit identity covers the inputs that determine its rows.
   Scheduling inputs — plan targets, plan version, deficit ledger, family
   assignment — are not identity. For `03b` and `04` the unit is a task and
   identity is row-level; a later revision appends a shard part with a sequence
   suffix (`shard-<nn>-<sequence>-<sha256>.parquet`) and resume deduplicates by
-  `task_id` with a matching content hash. `01d` is keyed by `raw_program_sha256`,
-  `02a` by `program_sha256`, and neither by a batch part hash. `01d` and `02a`
-  batch many programs per part because a unit is milliseconds; `02b` writes one
-  part per program because a unit is an execution, and `02c` shards its graph
-  tables (`DS-ADR-08`).
+  `task_id` with a matching content hash. `01d` is keyed by
+  `raw_program_sha256`, `02a` by `program_sha256`, and neither by a batch part
+  hash. `01d` and `02a` batch many programs per part because a unit is
+  milliseconds; `02b` writes one part per program because a unit is an
+  execution, and `02c` shards its graph tables (`DS-ADR-08`).
 - **Consequences:** A replan changes the work list and nothing else, so the fast
   loop is actually cheap. An appended row never rewrites an accepted one. A
   changed graph invalidates that program's downstream units, not every unit of
@@ -220,54 +223,57 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   overhead. The graph is 163 KB per program, so a per-program part is mostly
   metadata. One file per stage is not an option either: Parquet is immutable, a
   run is 12.5 hours of execution, and rewriting a 245 MB graph file on every
-  flush is O(n²). Batching by flush time is also wrong: the part boundaries would
-  depend on machine speed, which contradicts the byte-identical rerun rule.
+  flush is O(n²). Batching by flush time is also wrong: the part boundaries
+  would depend on machine speed, which contradicts the byte-identical rerun
+  rule.
 - **Decision:** A part is a fixed shard: a unit belongs to
   `sha256(pass_key) mod journal_shard_count` (default 16), so membership is a
   function of the key and the run-level count. A shard is written as an
-  incomplete part at the flush interval and replaced by the complete shard. `02b`
-  keeps one unit per part because a unit is 30 seconds. `01d`, `02a`, `02c`,
-  `03b`, and `04` shard. A shard's rows carry the unit key and content identity,
-  and downstream identity uses the unit identity, never the shard hash.
-- **Consequences:** A 1,500-program run writes about 16 parts per stage instead of
-  1,500, and the graph writes 16 directories instead of 4,500 files. A crash
+  incomplete part at the flush interval and replaced by the complete shard.
+  `02b` keeps one unit per part because a unit is 30 seconds. `01d`, `02a`,
+  `02c`, `03b`, and `04` shard. A shard's rows carry the unit key and content
+  identity, and downstream identity uses the unit identity, never the shard
+  hash.
+- **Consequences:** A 1,500-program run writes about 16 parts per stage instead
+  of 1,500, and the graph writes 16 directories instead of 4,500 files. A crash
   loses at most the unflushed rows of a shard; `02b` still loses at most one
-  execution. A shard rewrite on recompute is 16 MB for the graph, not 245 MB. The
-  shard count is part of `run_id`, so a different layout is a new run.
+  execution. A shard rewrite on recompute is 16 MB for the graph, not 245 MB.
+  The shard count is part of `run_id`, so a different layout is a new run.
 
 ## DS-ADR-09 — A unit failure never fails its shard
 
 - **Status:** accepted (2026-11-21).
 - **Context:** Sharding introduced a container that holds many units. If the
   writer treated the shard as a transaction, one rejected program or task would
-  discard the successful units in the shard, and a single bad program could block
-  a hundred others. The failure record already makes a rejection data, but the
-  persistence rule did not say what happens to the siblings.
-- **Decision:** A shard is a container, not a transaction. A rejected unit writes
-  a failure row and no success row; the writer continues and commits the shard. A
-  unit that crashes a worker becomes a failure tombstone; the worker is replaced.
-  A shard with no successful rows is not written, and its failure rows are the
-  completion marker. Resume reads success and failure parts together, so a failed
-  unit is not retried and a successful sibling is not recomputed. A corrupt shard
-  is the only failure that spans units, and its blast radius is that shard.
-- **Consequences:** One program cannot fail its shard, its batch, or the run. The
-  failure partition is the only per-unit negative state, and it is already the
-  R-19 record. A corrupt shard is an integrity error with `--force` recovery, not
-  a data condition.
+  discard the successful units in the shard, and a single bad program could
+  block a hundred others. The failure record already makes a rejection data, but
+  the persistence rule did not say what happens to the siblings.
+- **Decision:** A shard is a container, not a transaction. A rejected unit
+  writes a failure row and no success row; the writer continues and commits the
+  shard. A unit that crashes a worker becomes a failure tombstone; the worker is
+  replaced. A shard with no successful rows is not written, and its failure rows
+  are the completion marker. Resume reads success and failure parts together, so
+  a failed unit is not retried and a successful sibling is not recomputed. A
+  corrupt shard is the only failure that spans units, and its blast radius is
+  that shard.
+- **Consequences:** One program cannot fail its shard, its batch, or the run.
+  The failure partition is the only per-unit negative state, and it is already
+  the R-19 record. A corrupt shard is an integrity error with `--force`
+  recovery, not a data condition.
 
 ## DS-ADR-10 — Concurrency is a bound per pipeline stage, not one global worker count
 
 - **Status:** accepted (2026-11-21).
 - **Context:** Concurrency rules were spread across `python-and-golang.md`,
-  `run-contract.md#43-async-writer`, and `EX-22`/`DS-ADR-08`/`DS-ADR-09`. `--jobs`
-  defaulted to `02b`'s memory formula and applied it to every pipeline stage, so
-  a memory-limited host throttled cheap CPU pipeline stages to the number of
-  CadQuery children it could hold. `run-contract.md#43-async-writer` also said
-  the writer flushes on the unit boundary, while
+  `run-contract.md#43-async-writer`, and `EX-22`/`DS-ADR-08`/`DS-ADR-09`.
+  `--jobs` defaulted to `02b`'s memory formula and applied it to every pipeline
+  stage, so a memory-limited host throttled cheap CPU pipeline stages to the
+  number of CadQuery children it could hold. `run-contract.md#43-async-writer`
+  also said the writer flushes on the unit boundary, while
   `run-contract.md#42-flush-rule` and `DS-ADR-08` flush a sharded part at the
   interval; per-unit flushes would rewrite a 16 MB shard for every program and
-  reintroduce the cost `DS-ADR-08` removed. The pass was a program, but the shard
-  is the persistence container, and the two were not tied together.
+  reintroduce the cost `DS-ADR-08` removed. The pass was a program, but the
+  shard is the persistence container, and the two were not tied together.
 - **Decision:** A pass is the scheduling group; for a sharded pipeline stage
   (`01d`, `02a`–`02c`, `03b`, `04`) it is one shard. The orchestrator runs at
   most `--jobs` passes, `--jobs` defaults to the host's logical CPU count, a
@@ -321,9 +327,9 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Decision:** On `SIGINT`, the orchestrator stops scheduling new passes, lets
   each in-flight unit finish up to the flush interval (30 seconds), or the
   unit's execution timeout for `02b`, then kills any remaining child or worker.
-  It closes the queue, drains it, commits the last parts, writes that
-  pipeline stage's completion marker only when every unit is done, releases
-  the run lock, and exits 130. A second `SIGINT` cancels the wait and exits 130 after
+  It closes the queue, drains it, commits the last parts, writes that pipeline
+  stage's completion marker only when every unit is done, releases the run lock,
+  and exits 130. A second `SIGINT` cancels the wait and exits 130 after
   committing what is already queued.
 - **Consequences:** Ctrl-C can take up to 30 seconds but loses no completed
   work. A second Ctrl-C is immediate. A crash still loses only the units in the
@@ -340,15 +346,15 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   transport the worker does not use.
 - **Decision:** The JSON Schema files under `contracts/worker/v1/` are the
   language-neutral contract for the worker protocol. Pydantic classes in
-  `generator/python/cadqa_dataset_generator/contracts.py` are the executable authoring form, and
-  `tools/contracts/export_worker_schemas.py` exports the schemas
-  deterministically. Go structs are generated from the schema by
+  `generator/python/cadqa_dataset_generator/contracts.py` are the executable
+  authoring form, and `tools/contracts/export_worker_schemas.py` exports the
+  schemas deterministically. Go structs are generated from the schema by
   `go-jsonschema`, pinned in `generator/internal/shared/generate.go`, and
   checked in. The envelope stays hand-written on both sides; the
-  per-pipeline-stage payloads are generated. `WORKER_PROTOCOL_VERSION` in
-  Python and `WorkerProtocolVersion` in Go are checked on the ready document,
-  every response, and `--list-stages`. `tools/ci_cd/check-worker-contracts`
-  runs in pre-commit when the contract files change; it exports with `--check`,
+  per-pipeline-stage payloads are generated. `WORKER_PROTOCOL_VERSION` in Python
+  and `WorkerProtocolVersion` in Go are checked on the ready document, every
+  response, and `--list-stages`. `tools/ci_cd/check-worker-contracts` runs in
+  pre-commit when the contract files change; it exports with `--check`,
   regenerates the Go structs, and fails on a diff. A breaking wire change is a
   new `contracts/worker/v2/` directory and a protocol version bump; additive
   fields stay in `v1`.
@@ -367,22 +373,22 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   programs, and `03b` reads one program's rows to evaluate clues. Both
   materialize the same three tables. A hydrated row object holds two or three
   `uuid.UUID` endpoints at 16 bytes each, repeated once per reference, plus a
-  string header and a slice header for each evidence field. The distinct identity
-  set of one program is a few hundred values, so most of those bytes are repeated
-  identity and per-row headers rather than information. None of it is visible
-  outside the process.
+  string header and a slice header for each evidence field. The distinct
+  identity set of one program is a few hundred values, so most of those bytes
+  are repeated identity and per-row headers rather than information. None of it
+  is visible outside the process.
 - **Decision:** A pipeline stage that assembles or traverses one program's graph
-  works on columns, not on a slice of row objects. It keeps one handle table per program
-  (`node_id` to a dense index), stores adjacency as CSR (`offsets` plus
+  works on columns, not on a slice of row objects. It keeps one handle table per
+  program (`node_id` to a dense index), stores adjacency as CSR (`offsets` plus
   `neighbours`), and produces `uuid.UUID` only when writing Parquet or when a
   boundary type requires an id. The representation is internal: it changes no
   artifact, no schema, and no `graph_schema_version`. `uuid.UUID` remains the
   persisted identity (`DS-ADR-05`).
 - **Consequences:** The per-program working set is a few dense arrays instead of
   tens of thousands of row objects, and a traversal is an offset lookup instead
-  of a map hash over 16 bytes. No compact integer identity enters the artifact: a
-  per-state integer key would need a deterministic assignment, a lookup table in
-  every reader, and would compete with the identity `DS-ADR-05` defines, in
+  of a map hash over 16 bytes. No compact integer identity enters the artifact:
+  a per-state integer key would need a deterministic assignment, a lookup table
+  in every reader, and would compete with the identity `DS-ADR-05` defines, in
   exchange for about one byte per row over Parquet's native dictionary encoding.
 
 ## DS-ADR-15 — Run wall time is CadQuery execution, not graph work
@@ -391,65 +397,67 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Context:** A run computes one CadQuery execution per program in `02b`, under
   a 30-second timeout and one child per active shard
   ([`02b-execute-cadquery.md#execution-boundary`](pipeline/02b-execute-cadquery.md#execution-boundary)).
-  Concurrency is `min(--jobs, journal_shard_count, floor(available_memory /
-  (memory_limit_bytes + worker_resident_bytes)))`
-  ([`run-contract.md#45-concurrency`](run-contract.md#45-concurrency)). For 1,000
-  programs at the 30-second timeout and 16 active children the bound is about 31
-  minutes; 1,500 programs is about 47 minutes; a host that admits 6 children
-  takes about 83 minutes for 1,000 programs and 2.1 hours for 1,500. `02c` build
-  CAD graph, `03b` construct task definitions, `04` render prompt and choices,
-  and `05` validate and export release are estimated at about a minute together
-  `[unverified — needs a measured run]`. `02b` executes the selected CadQuery
-  programs, so no generator change can shorten an execution; the only levers are
-  concurrency, the per-child limit, and the cache. The typed graph, the UUID
-  logical type, dictionary encoding, and the column handles of `DS-ADR-14` serve
-  correctness, determinism, artifact size, and scan cost. They do not move run
-  wall time materially.
-- **Decision:** Run wall time is bounded by `N_programs × (t_02a + t_02b + t_02c)
-  / concurrency`, where concurrency is the bound above, and `02b` owns it. A
-  change to `02c`, `03b`, `04`, `05`, the graph schema, an ID width, or an
-  in-process graph representation is not justified by run wall time. Once `02b`
-  is cached, `03a`–`05` are the whole cost of a replan; that is the only place
-  where pipeline work is a performance concern, and a change there must cite a
-  measured improvement. A performance proposal names the bound it moves, the
-  unit, and the measured or derived number. A proposal that does not is moot:
-  raise it to the owner as a question; do not implement it. Optimizing `02b` is
-  scheduling only — concurrency, `journal_shard_count`, the per-child limit, and
-  the cache hit rate — and a changed per-child limit is a new execution
-  environment and a new `02b` cache key.
-- **Consequences:** Agents cite this decision and raise a graph-representation or
-  ID-width performance concern to the owner instead of implementing it. Capacity
-  planning reads the documented constants; the bound above is arithmetic from the
-  timeout and the admission rule, not a benchmark. The dataset generator's
-  optimization work is the cache and resume rule (`DS-ADR-06`, `DS-ADR-08`), the
-  concurrency bound per pipeline stage (`DS-ADR-10`), the fused `02a`–`02c` pass
-  (`DS-ADR-11`), and the replan path. The admission rule's `available_memory`
-  input is `[missing]` a definition and has no reserve for the orchestrator; that
-  is a scheduling gap, not a reason to change the graph.
+  Concurrency is
+  `min(--jobs, journal_shard_count, floor(available_memory / (memory_limit_bytes + worker_resident_bytes)))`
+  ([`run-contract.md#45-concurrency`](run-contract.md#45-concurrency)). For
+  1,000 programs at the 30-second timeout and 16 active children the bound is
+  about 31 minutes; 1,500 programs is about 47 minutes; a host that admits 6
+  children takes about 83 minutes for 1,000 programs and 2.1 hours for 1,500.
+  `02c` build CAD graph, `03b` construct task definitions, `04` render prompt
+  and choices, and `05` validate and export release are estimated at about a
+  minute together `[unverified — needs a measured run]`. `02b` executes the
+  selected CadQuery programs, so no generator change can shorten an execution;
+  the only levers are concurrency, the per-child limit, and the cache. The typed
+  graph, the UUID logical type, dictionary encoding, and the column handles of
+  `DS-ADR-14` serve correctness, determinism, artifact size, and scan cost. They
+  do not move run wall time materially.
+- **Decision:** Run wall time is bounded by
+  `N_programs × (t_02a + t_02b + t_02c) / concurrency`, where concurrency is the
+  bound above, and `02b` owns it. A change to `02c`, `03b`, `04`, `05`, the
+  graph schema, an ID width, or an in-process graph representation is not
+  justified by run wall time. Once `02b` is cached, `03a`–`05` are the whole
+  cost of a replan; that is the only place where pipeline work is a performance
+  concern, and a change there must cite a measured improvement. A performance
+  proposal names the bound it moves, the unit, and the measured or derived
+  number. A proposal that does not is moot: raise it to the owner as a question;
+  do not implement it. Optimizing `02b` is scheduling only — concurrency,
+  `journal_shard_count`, the per-child limit, and the cache hit rate — and a
+  changed per-child limit is a new execution environment and a new `02b` cache
+  key.
+- **Consequences:** Agents cite this decision and raise a graph-representation
+  or ID-width performance concern to the owner instead of implementing it.
+  Capacity planning reads the documented constants; the bound above is
+  arithmetic from the timeout and the admission rule, not a benchmark. The
+  dataset generator's optimization work is the cache and resume rule
+  (`DS-ADR-06`, `DS-ADR-08`), the concurrency bound per pipeline stage
+  (`DS-ADR-10`), the fused `02a`–`02c` pass (`DS-ADR-11`), and the replan path.
+  The admission rule's `available_memory` input is `[missing]` a definition and
+  has no reserve for the orchestrator; that is a scheduling gap, not a reason to
+  change the graph.
 - **Update 2026-11-28 — the `02c` estimate is measured.** The `P0-W3b` full pool
   measured `02c` at 1,052,885 ms for 1,311 graphs, about 17.5 minutes on one
-  goroutine, not "about a minute". The `02c` pipeline stage is ~1.0 core: 312 s of that is the
-  whole-graph canonical JSON hash, measured at 30 ms per MB over 10.4 GB of
-  JSON, and the rest is assembly, shard sort, write, and cache store. That pipeline stage
-  also ran below the concurrency its own contract states
+  goroutine, not "about a minute". The `02c` pipeline stage is ~1.0 core: 312 s
+  of that is the whole-graph canonical JSON hash, measured at 30 ms per MB over
+  10.4 GB of JSON, and the rest is assembly, shard sort, write, and cache store.
+  That pipeline stage also ran below the concurrency its own contract states
   ([`02c-build-cad-graph.md#language-and-parallelism`](pipeline/02c-build-cad-graph.md#language-and-parallelism)
   and [`run-contract.md#45-concurrency`](run-contract.md#45-concurrency), up to
   `min(--jobs, journal_shard_count)` passes). Bringing `02c` to that stated
   concurrency and removing the per-program scratch write, cache copy, and
   read-back is a **conformance fix**, not a performance proposal under this
   decision: it changes no graph row and no graph contract. The graph
-  representation, ID width, and schema remain out of scope for run wall time. The
-  artifact hash is measured and remains a separate change because replacing it
-  alters every recorded `graph_artifact_sha256`.
+  representation, ID width, and schema remain out of scope for run wall time.
+  The artifact hash is measured and remains a separate change because replacing
+  it alters every recorded `graph_artifact_sha256`.
 
 ## DS-ADR-16 — The external benchmark program set is a pinned external input, not a pipeline stage
 
 - **Status:** accepted (2026-11-25); the P0 check and blocking rule are
   superseded by `DS-ADR-19` (2026-11-27), which moves the overlap check to P1.
-- **Context:** `05` checks that no transfer-benchmark program appears in training
-  or evaluation (R-16) and records the benchmark identity, but no artifact or
-  pipeline stage supplied the program set. The set cannot come from `01`
-  external dataset ETL: it is an evaluation target, not a training support
+- **Context:** `05` checks that no transfer-benchmark program appears in
+  training or evaluation (R-16) and records the benchmark identity, but no
+  artifact or pipeline stage supplied the program set. The set cannot come from
+  `01` external dataset ETL: it is an evaluation target, not a training support
   dataset, and its normalization must match the release's `01d` output or the
   exact-text comparison is meaningless. The P1 same-CAD-model check needs AST
   normalization and a CadQuery shape hash, which `05` (Go) cannot compute.
@@ -511,30 +519,29 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Context:** `MC-70` found five support files with no producer and two row
   schemas: [`task-step-support.md`](task-step-support.md#the-produced-table)
   carried `supported`, `implementation_scope`, and `reason_code`, while the `05`
-  typed model carried only `{Dimension, Value}`. The release contract listed `support/` as a
-  required artifact, yet the table is derived over coverage fixtures and exists
-  to judge the release, not to be shipped with it. The five files encoded the
-  dimension in the filename, which is why they had five schemas and five
-  hashes. The release table is one row per task; the support table is one row
-  per dimension value and task reasoning step count, so the two cannot share a
-  Parquet schema.
+  typed model carried only `{Dimension, Value}`. The release contract listed
+  `support/` as a required artifact, yet the table is derived over coverage
+  fixtures and exists to judge the release, not to be shipped with it. The five
+  files encoded the dimension in the filename, which is why they had five
+  schemas and five hashes. The release table is one row per task; the support
+  table is one row per dimension value and task reasoning step count, so the two
+  cannot share a Parquet schema.
 - **Decision:** One Parquet table at
   `<run>/03a-allocate-task-quotas/support/support.parquet`, one row per
   `(dimension, dimension_value, task_reasoning_step_count)`, carrying
   `supported`, `implementation_scope`, `reason_code`, and
-  `witness_program_sha256`. `03a` writes it and records
-  `support_table_sha256` in the plan; `05` reads it, requires the hash and schema
-  version to match the plan, and records them in the manifest. It is not copied
-  into the release. Every coverage and balance row carries `supported_cell` and
-  `reason_code`, so the per-cell result, not the matrix, is what the release
-  publishes. The reviewed expected table stays
-  `pipeline/testing/support-table.json`. The table carries no target, quota, or
-  task count.
+  `witness_program_sha256`. `03a` writes it and records `support_table_sha256`
+  in the plan; `05` reads it, requires the hash and schema version to match the
+  plan, and records them in the manifest. It is not copied into the release.
+  Every coverage and balance row carries `supported_cell` and `reason_code`, so
+  the per-cell result, not the matrix, is what the release publishes. The
+  reviewed expected table stays `pipeline/testing/support-table.json`. The table
+  carries no target, quota, or task count.
 - **Consequences:** `MC-70` is resolved by deleting the five-file release copy,
   not by defining five files. The row schema in `task-step-support.md` is the
-  one schema; the `{Dimension, Value}` schema is removed. A changed support table
-  changes the plan hash, so a stale plan cannot be checked against a new table.
-  A `balance.yaml` target naming an unsupported cell is a policy error. A
+  one schema; the `{Dimension, Value}` schema is removed. A changed support
+  table changes the plan hash, so a stale plan cannot be checked against a new
+  table. A `balance.yaml` target naming an unsupported cell is a policy error. A
   fixture without an accepted graph fails `03a` rather than reading as
   unsupported. The P0-W2 end-to-end support assertion moves to P0-W5, where the
   derivation and fixtures exist.
@@ -545,39 +552,40 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Context:** PRD R-16 is P1, and the plan defers the
   `ExternalBenchmarkProgramSet` to `P1-W2`, but `DS-ADR-16` made the exact-text
   overlap a blocking P0 check and the run contract required
-  `--external-benchmark` whenever `05` ran. Every P0 export therefore needed a P1
-  artifact, and the P0-W2 skeleton could not run `05` at all.
+  `--external-benchmark` whenever `05` ran. Every P0 export therefore needed a
+  P1 artifact, and the P0-W2 skeleton could not run `05` at all.
 - **Decision:** P0 runs no transfer overlap check and reads no benchmark set.
-  The benchmark set, the exact-text overlap, and the same-CAD-model audit are one
-  P1 deliverable. `external_benchmark` is nullable in `run.json`, and the
+  The benchmark set, the exact-text overlap, and the same-CAD-model audit are
+  one P1 deliverable. `external_benchmark` is nullable in `run.json`, and the
   `--external-benchmark*` flags are required only at P1 when `--to` includes
   `05`. The release manifest's four benchmark fields are null at P0. `DS-ADR-16`
-  still defines the artifact's shape, pinning, and identity, but its P0 check and
-  its P0 blocking rule are superseded.
+  still defines the artifact's shape, pinning, and identity, but its P0 check
+  and its P0 blocking rule are superseded.
 - **Consequences:** A P0 export blocks on no benchmark input, so the P0-W2
-  skeleton and the first P0 release can run without a P1 artifact. The P0 release
-  makes no R-16 claim; R-16 is measured in the P1 release. The benchmark fields
-  remain excluded from `release_id` and included in `run_id` at P1.
+  skeleton and the first P0 release can run without a P1 artifact. The P0
+  release makes no R-16 claim; R-16 is measured in the P1 release. The benchmark
+  fields remain excluded from `release_id` and included in `run_id` at P1.
 
 ## DS-ADR-20 — The repository ships the prompt-only view and the grader, not the LLM model-invocation harness
 
 - **Status:** accepted (2026-11-27).
-- **Context:** `DA-2` found the P0 evaluation material, its prompt-only view, and
-  the shipped scoring predicate unowned. The release contract says the harness
-  passes only `prompt` and the scorer reads the answer columns, `DS-REQ-24` says
-  the harness owns the system prompt and answer instruction, and the
-  pre-rebuild harness was deleted with `train_and_eval/`. Leaving the grader to
-  an external stack makes R-1 and R-2 claims rest on an unspecified comparison,
-  while shipping the harness would put LLM model selection and compute modes in the
-  dataset tree.
-- **Decision:** The repository ships two evaluation artifacts and one
-  interface. `generator eval prompt-only` projects the answer-free prompt columns
-  into `prompt-only.parquet`. `generator eval grade` parses a harness response
-  file and writes `grades.parquet` using `same_answer` as the comparison. The
-  harness remains external: it owns LLM model invocation, prompts, submit tools,
-  and the responses file in the shape defined by
-  [`evaluation.md`](evaluation.md#3-harness-interface). LLM model-invocation modes,
-  including the three harness compute modes, stay outside the dataset pipeline.
+- **Context:** `DA-2` found the P0 evaluation material, its prompt-only view,
+  and the shipped scoring predicate unowned. The release contract says the
+  harness passes only `prompt` and the scorer reads the answer columns,
+  `DS-REQ-24` says the harness owns the system prompt and answer instruction,
+  and the pre-rebuild harness was deleted with `train_and_eval/`. Leaving the
+  grader to an external stack makes R-1 and R-2 claims rest on an unspecified
+  comparison, while shipping the harness would put LLM model selection and
+  compute modes in the dataset tree.
+- **Decision:** The repository ships two evaluation artifacts and one interface.
+  `generator eval prompt-only` projects the answer-free prompt columns into
+  `prompt-only.parquet`. `generator eval grade` parses a harness response file
+  and writes `grades.parquet` using `same_answer` as the comparison. The harness
+  remains external: it owns LLM model invocation, prompts, submit tools, and the
+  responses file in the shape defined by
+  [`evaluation.md`](evaluation.md#3-harness-interface). LLM model-invocation
+  modes, including the three harness compute modes, stay outside the dataset
+  pipeline.
 - **Consequences:** R-1 and R-2 get one repository-owned scoring predicate that
   construction and scoring share, and the P0 deliverable has an owner and a
   test. The prompt-only view is a serving artifact, not a release file, and it
@@ -599,13 +607,13 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   said its `disposition` is null, but the review gate blocked a row whose
   upstream `disposition` is `extractor_gap`, and no rule mapped an
   `extraction:<cell>` row to a `pipeline_stage`.
-- **Decision:** The ledger has two blocking kinds and no third.
-  A program row exists only for a rejection, keyed
-  `program:<program_id>@<input_sha256>` by the identity and hash the rejecting
-  pipeline stage records; a `01d` rejection, which precedes normalization, carries
-  `program_id` `cadqaprog:<raw_program_sha256>`. A missing cache row is an
-  integrity error recorded in the run manifest with the cache revision, and gets
-  no ledger row. A capability row is `extraction:<cell>` with `pipeline_stage`
+- **Decision:** The ledger has two blocking kinds and no third. A program row
+  exists only for a rejection, keyed `program:<program_id>@<input_sha256>` by
+  the identity and hash the rejecting pipeline stage records; a `01d` rejection,
+  which precedes normalization, carries `program_id`
+  `cadqaprog:<raw_program_sha256>`. A missing cache row is an integrity error
+  recorded in the run manifest with the cache revision, and gets no ledger row.
+  A capability row is `extraction:<cell>` with `pipeline_stage`
   `02c_build_cad_graph` and null `deficit_class`, `reason_code`, and
   `disposition`; it blocks by its existence, because it is the ledger's copy of
   the miss that
@@ -626,9 +634,9 @@ grouping is editorial; the numbers are the citation keys and never change meanin
 - **Status:** accepted (2026-11-28).
 - **Context:** `DS-REQ-39` and `DS-REQ-41` moved the P0 `angle` forms and the
   vertex/straight-edge `distance` forms from stored rows to read-time derived
-  predicates, because each was an exact function of rows already in the artifact.
-  The remaining measurement rows were audited against the same test. The
-  candidates that are exact functions of stored rows are counts
+  predicates, because each was an exact function of rows already in the
+  artifact. The remaining measurement rows were audited against the same test.
+  The candidates that are exact functions of stored rows are counts
   (`face_count`, `edge_count`, `vertex_count`, `selected_count`), effect deltas
   (`volume_change`, `topology_change`, `bounding_box_change`), straight-edge
   `length`, face `position`, and the sparse `adjacent_to` and P1
@@ -636,9 +644,9 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   O(pairs), so the row saving is a few percent of a program's measurements while
   the cost is a new versioned rule, evidence shape, completeness cell, and test.
   The one large remaining family is the `distance` residue over pairs with a
-  face. A flat face's outward normal gives its plane, not its bounded region; the
-  closest points need the ordered boundary loop and, for non-line boundary edges,
-  the curve parameters, neither of which is stored.
+  face. A flat face's outward normal gives its plane, not its bounded region;
+  the closest points need the ordered boundary loop and, for non-line boundary
+  edges, the curve parameters, neither of which is stored.
 - **Decision:** Stop at the current derivation boundary. `angle` and the
   vertex/straight-edge `distance` are derived predicates; the other stored
   measurements and relations stay as they are, including the face-involving
@@ -674,17 +682,17 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   and the distribution and pool that produced each measured number. The run
   manifest records its version and SHA-256 in `policy_files.scope_constants` and
   includes that entry in `run_id`. The file's `implementation_scope` must equal
-  the manifest's. `02c`, `02b`, `03a`, and `03b` read the file; none recomputes a
-  value. The per-program execution timings are a separate `02b` report that is
+  the manifest's. `02c`, `02b`, `03a`, and `03b` read the file; none recomputes
+  a value. The per-program execution timings are a separate `02b` report that is
   excluded from the deterministic runtime hash, and construction yield is a
   devtool report on a 50–100-program draw. The full contract is
   [`scope-constants.md`](scope-constants.md).
 - **Consequences:** A limit change is a policy revision and a new run, not a
-  quiet code change. The distribution makes a measured limit auditable and
-  keeps a provisional default visibly provisional. Timing and yield are
-  measurements, not pipeline state, so they do not weaken the byte-identical
-  rerun rule. A new constant is added to this file and the reader table before a
-  pipeline stage reads it; a constant read from a code default is a contract defect.
+  quiet code change. The distribution makes a measured limit auditable and keeps
+  a provisional default visibly provisional. Timing and yield are measurements,
+  not pipeline state, so they do not weaken the byte-identical rerun rule. A new
+  constant is added to this file and the reader table before a pipeline stage
+  reads it; a constant read from a code default is a contract defect.
 
 ## DS-ADR-24 — Only the solid state has a bounding box
 
@@ -695,13 +703,13 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   synthesized it from the chord endpoints, which is wrong for an arc and
   degenerate for a closed circular edge. The residual differential reported
   `edge_bounding_box` on every sampled program with an arc.
-- **Decision:** `bounding_box` is a solid-state measurement only. Remove the face
-  and region measurement rows and the edge row. The cells leave the must-extract
-  capability set and the `02c` completeness rule table, the graph rule set moves
-  to `cadqa-graph-rules-w8`, and the residual differential moves to
-  `cadqa-graph-differential-v2` because its compared set changed. A construction
-  predicate about a non-solid entity uses its containing solid state's diagonal
-  as the scale.
+- **Decision:** `bounding_box` is a solid-state measurement only. Remove the
+  face and region measurement rows and the edge row. The cells leave the
+  must-extract capability set and the `02c` completeness rule table, the graph
+  rule set moves to `cadqa-graph-rules-w8`, and the residual differential moves
+  to `cadqa-graph-differential-v2` because its compared set changed. A
+  construction predicate about a non-solid entity uses its containing solid
+  state's diagonal as the scale.
 - **Consequences:** The next `02c` pass rebuilds every graph; `02b` is unchanged
   because the face box is still in its fingerprint and the edge box was never
   captured. The residual sample can meet its bound without inventing a
@@ -714,23 +722,24 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   [`extraction-rerun-optimization.md`](../../../plans/nov-28/extraction-rerun-optimization.md)
   is a no-go.
 - **Context:** `02b` derives a state's rows from the live OCC shape and discards
-  the shape when the child exits. The plan proposed persisting each state's BREP,
-  compressed, under an execution key that excludes the extractor version, and
-  re-deriving the shape-derived tables without executing the program. The cost
-  side was measured: a final state is 29-577 KB raw, 3.8-51.8 KB at zstd-19, with
-  5-29 ms write and 1.2-13 ms read. The determinism check was byte equality of
-  the shape-derived tables on the `P0-W3a` slice.
+  the shape when the child exits. The plan proposed persisting each state's
+  BREP, compressed, under an execution key that excludes the extractor version,
+  and re-deriving the shape-derived tables without executing the program. The
+  cost side was measured: a final state is 29-577 KB raw, 3.8-51.8 KB at
+  zstd-19, with 5-29 ms write and 1.2-13 ms read. The determinism check was byte
+  equality of the shape-derived tables on the `P0-W3a` slice.
 - **Decision:** Do not persist a per-state shape as a `02b` capture input and do
   not add a BREP re-projection path. The measured round-trip is not
   byte-identical. On the full 100-program slice, 99 programs passed the AST
   extractor and 95 executed and re-projected; 85 of the 95 produced at least one
   different table, and only 10 matched the executed capture. Per table,
   `runtime_pair_distances` differed in 72 programs, `runtime_states` in 52,
-  `runtime_effects` in 45, `runtime_regions` in 39, `runtime_point_probes` in 22,
-  and `runtime_entities` and `runtime_topology` in 18 each. One further program
-  failed re-projection outright: the boolean difference that produces its region
-  solid produced no solid from the read-back shapes. The reproduction is the
-  devtool in [`devtools/brep-projection.md`](devtools/brep-projection.md).
+  `runtime_effects` in 45, `runtime_regions` in 39, `runtime_point_probes` in
+  22, and `runtime_entities` and `runtime_topology` in 18 each. One further
+  program failed re-projection outright: the boolean difference that produces
+  its region solid produced no solid from the read-back shapes. The reproduction
+  is the devtool in
+  [`devtools/brep-projection.md`](devtools/brep-projection.md).
 - **Why:** The read-back is not the same shape to the capture. `Volume()` and
   `Center()` drift at the 1e-9 rounding quantum; a point-probe draw can move by
   tens of millimetres because the read-back reorders faces and the seeded draw

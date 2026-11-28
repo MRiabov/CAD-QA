@@ -2,9 +2,9 @@
 
 **Parent:** [`README.md`](README.md).
 
-This document fixes the runtime artifact schema produced by `02b` (`EX-21`). Field
-meanings are in the `cadquery/` documents; exact tables and nested models are
-here.
+This document fixes the runtime artifact schema produced by `02b` (`EX-21`).
+Field meanings are in the `cadquery/` documents; exact tables and nested models
+are here.
 
 `runtime_schema_version = "cadqa-runtime-v3"`.
 
@@ -152,12 +152,12 @@ deficit, not a missing row.
 | `kernel_call` | `STRING` | not null | Kernel operation that produced the distance. |
 
 One row per emitted measured-residue `distance` pair per state, after dropping
-self-pairs and reducing to unordered pairs. A vertex or straight-edge pair has no
-row; `03b` derives it (`DS-REQ-41`). A pair that two reference classes both draw is one
-row, because the measurement identity is the pair and the measurement type, not the class.
-The rows are in every bindable state of the implementation scope, which is the
-final state in P0. A pair the emission rule does not draw has no row; that is
-not a missing row.
+self-pairs and reducing to unordered pairs. A vertex or straight-edge pair has
+no row; `03b` derives it (`DS-REQ-41`). A pair that two reference classes both
+draw is one row, because the measurement identity is the pair and the
+measurement type, not the class. The rows are in every bindable state of the
+implementation scope, which is the final state in P0. A pair the emission rule
+does not draw has no row; that is not a missing row.
 
 ## `runtime_effects`
 
@@ -202,9 +202,9 @@ after state; it has no `before_state_id` when the operation starts the program.
 | `area` | `DOUBLE` | not null | Sum of the sketch faces' areas, before the solid operation. |
 | `kernel_call` | `STRING` | not null | Kernel operation that produced the area. |
 
-One row per CadQuery profile that draws a sketch face. A construction profile has
-no row, and neither does an open point set (`pushPoints`), which draws no face by
-design. A closed CadQuery profile sketch that produces no face is a
+One row per CadQuery profile that draws a sketch face. A construction profile
+has no row, and neither does an open point set (`pushPoints`), which draws no
+face by design. A closed CadQuery profile sketch that produces no face is a
 `geometry_capture` failure.
 
 ## `runtime_failures`
@@ -218,8 +218,8 @@ design. A closed CadQuery profile sketch that produces no face is a
 | `source_span` | `SourceSpan` | null | Program span. |
 | `cache_key` | `STRING` | not null | Cache identity. |
 
-A failure row contains no state, entity, topology, CadQuery workplane, CadQuery selector,
-or effect rows for the failed operation.
+A failure row contains no state, entity, topology, CadQuery workplane, CadQuery
+selector, or effect rows for the failed operation.
 
 ## Nested models
 
@@ -286,7 +286,7 @@ vertex uses `point`; edge uses `start`, `end`, and `length`; face uses
 
 ## Runtime model hash
 
-`runtime_extraction_result_sha256` is the SHA-256 of the canonical JSON of all runtime
-rows for one program (`EX-23`), using [`canonicalization.md`](canonicalization.md). Rows
-are sorted by their table key. A failure tombstone hashes only
-`runtime_program` and `runtime_failures`.
+`runtime_extraction_result_sha256` is the SHA-256 of the canonical JSON of all
+runtime rows for one program (`EX-23`), using
+[`canonicalization.md`](canonicalization.md). Rows are sorted by their table
+key. A failure tombstone hashes only `runtime_program` and `runtime_failures`.

@@ -5,16 +5,16 @@ must contain for a task to be answerable. It does not define storage or
 code.
 
 This document owns the graph vocabulary: the entity, relation, and measurement
-categories, and the closed value sets they use. [`task-structure.md`](task-structure.md)
-owns which of them a task may use and how an answer meaning reads them;
-[`prompt-content.md`](prompt-content.md) owns the words. Neither document repeats
-these tables.
+categories, and the closed value sets they use.
+[`task-structure.md`](task-structure.md) owns which of them a task may use and
+how an answer meaning reads them; [`prompt-content.md`](prompt-content.md) owns
+the words. Neither document repeats these tables.
 
 ## 1. Purpose
 
-The graph is the answerable representation of a CadQuery program. Every task clue in a prompt
-must be checkable against the graph. Every answer must be produced from the
-graph.
+The graph is the answerable representation of a CadQuery program. Every task
+clue in a prompt must be checkable against the graph. Every answer must be
+produced from the graph.
 
 If a task clue cannot be checked against the graph, the task is not generated.
 If an answer cannot be produced from the graph, the task is not generated.
@@ -70,10 +70,10 @@ A face carries two categorical attributes beyond its identity:
 
 A face also carries an **outward normal**: for a planar face, the unit direction
 pointing out of the solid, in the program frame. It is a continuous direction,
-stored as a vector. There is no orientation category and no closed set of axes: a
-prompt that says "faces +z" and a prompt that says "30 degrees from +z" read the
-same vector, and the wording is a choice at render time. A curved face has no
-single normal and carries no value (`DS-REQ-30`).
+stored as a vector. There is no orientation category and no closed set of axes:
+a prompt that says "faces +z" and a prompt that says "30 degrees from +z" read
+the same vector, and the wording is a choice at render time. A curved face has
+no single normal and carries no value (`DS-REQ-30`).
 
 The position is a set, not a unique name. A face may touch several extremes, and
 several faces may touch the same extreme; coplanar faces are the common case.
@@ -84,8 +84,8 @@ wording.
 ### 2.2 Point probes
 
 A point probe is a point with a classification, produced where the shape is
-available (`DS-REQ-33`). It exists because a membership answer needs a point that
-the task generator cannot classify without a kernel.
+available (`DS-REQ-33`). It exists because a membership answer needs a point
+that the task generator cannot classify without a kernel.
 
 - One or two probes per bindable solid state (`DS-REQ-10`, `EX-26`). An
   unbindable state has no probe, because no task can bind it and read one.
@@ -96,21 +96,22 @@ the task generator cannot classify without a kernel.
   probe the margin is relative to the state, not to an entity: it is
   `100 × geometric_tolerance × d`, with `d` the bounding-box diagonal, because a
   point has no size of its own.
-- Each probe records the point, `inside` or `outside`, the distance to the nearest
-  face surface, the classifier, and the margin it was tested against.
+- Each probe records the point, `inside` or `outside`, the distance to the
+  nearest face surface, the classifier, and the margin it was tested against.
 - The first and second probes carry opposite labels when both survive, so a
   state supports both membership answers. The sampler in
   `extraction/cadquery/algorithm/runtime.md#point-probes` states the draw.
-- A state with no surviving probe supports no membership task. That is a deficit,
-  not a guess.
+- A state with no surviving probe supports no membership task. That is a
+  deficit, not a guess.
 
 A point probe is not a task target category in P0. It supplies the point literal
 for a membership answer about the state it belongs to.
 
 Persisted, a probe is a `point_probe` graph entity with a `has_point_probe`
 relation from its solid state. Its point and distance are the `probe_point` and
-`distance_to_face_surface` measurements; `is_inside` and `classifier` are attributes.
-Storage and table names belong to the `02c` build CAD graph contract, not here.
+`distance_to_face_surface` measurements; `is_inside` and `classifier` are
+attributes. Storage and table names belong to the `02c` build CAD graph
+contract, not here.
 
 ## 3. Relations
 
@@ -156,10 +157,11 @@ program; it does not need the geometry.
 
 Parallelism and perpendicularity are not relations (`DS-REQ-36`). The graph
 stores the `Angle` measurement: parallel is 0 degrees, or 180 degrees for two
-faces whose outward normals point opposite ways, and perpendicular is 90 degrees.
-"Parallel" and "perpendicular" are render-time wording for those values. `coplanar_with` and
-`coaxial_with` stay relations because neither reduces to one angle: coplanar is a
-parallel pair at zero plane distance, and coaxial is two collinear axes.
+faces whose outward normals point opposite ways, and perpendicular is 90
+degrees. "Parallel" and "perpendicular" are render-time wording for those
+values. `coplanar_with` and `coaxial_with` stay relations because neither
+reduces to one angle: coplanar is a parallel pair at zero plane distance, and
+coaxial is two collinear axes.
 
 Point membership is not a relation. It is computed by `is_inside` from a point
 literal and a solid state; see `03b`. Entity containment stays with `has_face`,
@@ -214,11 +216,11 @@ must support at least these.
 | Topology change | Operation | Signed change in face, edge, or vertex counts; the task declares the category. | P0 |
 | CadQuery workplane frame | CadQuery workplane | Origin, x direction, and normal. | P1 |
 
-A pair angle between two faces or two straight edges is the **derived predicate**
-a pair-angle clue or an angle answer reads (`DS-REQ-39`). It is not a stored
-measurement row; its exact rule and its primitive references are the evidence.
-"Parallel" and "perpendicular" are renderings of 0 or 180 and 90 degrees, not
-separate measurements.
+A pair angle between two faces or two straight edges is the
+**derived predicate** a pair-angle clue or an angle answer reads (`DS-REQ-39`).
+It is not a stored measurement row; its exact rule and its primitive references
+are the evidence. "Parallel" and "perpendicular" are renderings of 0 or 180 and
+90 degrees, not separate measurements.
 
 `Outward normal` and `Centroid coordinate` are listed here because a clue or an
 answer reads them, not because they are stored rows. The first is a face
@@ -244,8 +246,8 @@ Every **stored measurement** has:
 
 The record of how it was obtained is the **CAD graph evidence**. CAD graph
 evidence is either **measured** by running CadQuery, or **derived** from the
-program text and geometry by an exact rule. A guessed or approximate value is not
-CAD graph evidence and cannot support a benchmark answer.
+program text and geometry by an exact rule. A guessed or approximate value is
+not CAD graph evidence and cannot support a benchmark answer.
 
 ### 4.1 Emission rules
 
@@ -258,14 +260,14 @@ a volume and a bounding box. A missing row for a per-entity measurement is a
 graph defect, not a data condition.
 
 **Pair kinds are sparse or dense.** `distance`, `coplanar_with`, and
-`coaxial_with` are stored pair kinds; `angle` is a pair predicate but is derived,
-not stored (`DS-REQ-39`). A pair row relates two entities; each side is an
-**endpoint**. What bounds the rows depends on the pair kind.
+`coaxial_with` are stored pair kinds; `angle` is a pair predicate but is
+derived, not stored (`DS-REQ-39`). A pair row relates two entities; each side is
+an **endpoint**. What bounds the rows depends on the pair kind.
 
 A **sparse pair kind** holds for some pairs only: `adjacent_to`, and the P1
 `coplanar_with` and `coaxial_with`. Its rows are bounded by the topology and by
-the coplanar and coaxial groups, not by the entity product, so every true pair is
-emitted and no reference restriction applies.
+the coplanar and coaxial groups, not by the entity product, so every true pair
+is emitted and no reference restriction applies.
 
 A **dense pair kind** holds for every pair of its declared endpoint kinds: the
 stored residue of `distance`, which is a pair with a face or a curved edge. Its
@@ -289,23 +291,24 @@ row has one; the reference form that would name it is recorded as missing in
 [`views/reference-forms.md`](views/reference-forms.md#a-point).
 
 **Pair emission is state-scoped** (`DS-REQ-10`). Pair rows are emitted only for
-the solid states a task can bind in the release implementation scope: the final state in
-P0; the final state and the one named intermediate state in P1; both states of a
-declared pair in P2 (`DS-REQ-08`). Per-entity measurements, containment relations,
-and effect measurements stay total over every state, because the topology-change
-answers read them. A pair row for a state the scope cannot bind is not emitted;
-it is not a missing measurement.
+the solid states a task can bind in the release implementation scope: the final
+state in P0; the final state and the one named intermediate state in P1; both
+states of a declared pair in P2 (`DS-REQ-08`). Per-entity measurements,
+containment relations, and effect measurements stay total over every state,
+because the topology-change answers read them. A pair row for a state the scope
+cannot bind is not emitted; it is not a missing measurement.
 
 A **reference class** is the set of entities a `filtered` clue reference names:
 all faces of one face surface kind, all faces lying in one bounding-box extreme
-plane, or all faces one operation created. A reference phrase names one condition
-(`DS-REQ-31`), so a class is drawn by one attribute, and the class is derived
-from the face attributes of section 2.1 rather than chosen. The operation class
-is a graph label: the clue grammar has no reference phrase for a face created by
-an operation ([`reference-forms.md`](views/reference-forms.md#a-face) section A
-face). A class may hold no entity, one, or several; a task clue reads it
-existentially (`DS-REQ-29`). The other reduction forms produce their set without
-a class, and need no pair row.
+plane, or all faces one operation created. A reference phrase names one
+condition (`DS-REQ-31`), so a class is drawn by one attribute, and the class is
+derived from the face attributes of section 2.1 rather than chosen. The
+operation class is a graph label: the clue grammar has no reference phrase for a
+face created by an operation
+([`reference-forms.md`](views/reference-forms.md#a-face) section A face). A
+class may hold no entity, one, or several; a task clue reads it existentially
+(`DS-REQ-29`). The other reduction forms produce their set without a class, and
+need no pair row.
 
 The other endpoint must be of an **endpoint entity kind** that the relation or
 measurement declares in section 3 or section 4. `coplanar_with` declares faces,
@@ -331,20 +334,20 @@ vocabulary:
   select;
 - a `filtered` reference over a derived predicate evaluates the rule over the
   reference class and the candidate set, so no pair row is needed;
-- a `selected_in_earlier_clue` or `aggregated` reference resolves both endpoints at search time,
-  so the comparison is computed from the per-entity measurements and no pair
-  row is needed;
+- a `selected_in_earlier_clue` or `aggregated` reference resolves both endpoints
+  at search time, so the comparison is computed from the per-entity measurements
+  and no pair row is needed;
 - a `cross_state` reference needs the per-entity values in both states.
 
 A class is emitted whole or not at all. Truncating a class would make a clue's
 truth depend on which members were dropped, because an absent pair row is
-indistinguishable from a pair that does not hold. A class over the bound emits no
-rows of a dense kind; the omission is a graph data condition, not a defect, and a
-task clue that needs it is rejected with that reason.
+indistinguishable from a pair that does not hold. A class over the bound emits
+no rows of a dense kind; the omission is a graph data condition, not a defect,
+and a task clue that needs it is rejected with that reason.
 
-`max_anchor_class_size` is provisional at 8. Both it and `max_state_entities` are
-implementation-scope constants. Each is measured once, offline, from the selected
-program pool when an implementation scope starts, and recorded with the
+`max_anchor_class_size` is provisional at 8. Both it and `max_state_entities`
+are implementation-scope constants. Each is measured once, offline, from the
+selected program pool when an implementation scope starts, and recorded with the
 distribution that produced it in the
 [`scope-constants`](../implementation/scope-constants.md) record. Graph
 construction and planning read the recorded numbers and never recompute them, so
@@ -361,21 +364,21 @@ A pair that is not emitted is not a missing measurement; it is not a candidate.
 
 ### 4.2 Tolerance
 
-Geometric tolerance classifies a predicate. It is relative to the entity size, and
-the default is `1e-6`.
+Geometric tolerance classifies a predicate. It is relative to the entity size,
+and the default is `1e-6`.
 
 - It absorbs kernel noise, which is around `1e-9` relative for the geometry this
   dataset builds, so a zero angle between exact-parallel faces passes.
-- A relation or pair measurement may override it. The override is recorded on the
-  row with the tolerance and the reason.
+- A relation or pair measurement may override it. The override is recorded on
+  the row with the tolerance and the reason.
 - It is not the answer precision. A numeric answer is scored at the stated
   precision, four significant figures by default (`DS-REQ-14`), which is roughly
   `1e-4` relative.
 
 **Clear-case margin.** A predicate used by a task must be decided by at least
 `100 × geometric_tolerance`, default `1e-4` relative. Below that the task is
-rejected. The margin rarely binds here, because program dimensions are coarse and
-near-parallel geometry is rare; it exists to catch numerically degenerate
+rejected. The margin rarely binds here, because program dimensions are coarse
+and near-parallel geometry is rare; it exists to catch numerically degenerate
 programs, such as a cut tangent to a face.
 
 ### 4.3 Measured and derived evidence
@@ -399,13 +402,14 @@ names the kernel call. A value with neither is not CAD graph evidence.
 
 ## 5. States and timing
 
-A program builds a shape over time. The graph must keep the solid states the tasks
-need.
+A program builds a shape over time. The graph must keep the solid states the
+tasks need.
 
 - the solid state before an operation;
 - the solid state after an operation;
 - the final solid state;
-- the CadQuery selector result at the point where the CadQuery selector runs (P1).
+- the CadQuery selector result at the point where the CadQuery selector runs
+  (P1).
 
 A task about an effect must refer to the solid state before and the solid state
 after the operation. A task about the final shape must refer to the final solid
@@ -433,7 +437,8 @@ depends on the failed output is rejected.
    outside the emission rules. A gap is what the emission rules require minus
    the rows present, computed by the coverage check; the graph stores no
    missing-value record.
-8. The graph can answer every task target category, clue type, and answer meaning the dataset claims to support at each task reasoning step count.
+8. The graph can answer every task target category, clue type, and answer
+   meaning the dataset claims to support at each task reasoning step count.
 9. A task that needs a graph element outside the emission rules is rejected,
    not softened.
 
@@ -458,8 +463,8 @@ reproduced from the artifact and the rule, not by re-running the kernel.
 
 ## 8. Coverage check
 
-For every task reasoning step count, every release implementation scope, and every
-task target category, clue type, and answer meaning supported at that task
+For every task reasoning step count, every release implementation scope, and
+every task target category, clue type, and answer meaning supported at that task
 reasoning step count in `task-structure.md`, the graph must answer these checks:
 
 - Which task target entities can the task use?
@@ -472,8 +477,8 @@ reasoning step count in `task-structure.md`, the graph must answer these checks:
 - Which of those graph elements are measured, derived, or derived predicates?
 
 A task is not supported if any required graph element is missing. The coverage
-report lists the missing graph elements by task reasoning step count, task target
-category, clue type, and answer meaning.
+report lists the missing graph elements by task reasoning step count, task
+target category, clue type, and answer meaning.
 
 ## 9. Implementation questions
 
@@ -485,14 +490,15 @@ Q1 and Q4 are resolved below.
 
 ## 10. Resolved questions
 
-- **Q1.** *Resolved 2026-10-21.* P0 and P1 implementation use independent topology per solid
-  state (Option C). A face, edge, or vertex in one solid state is not the same
-  entity as one in another solid state. `same_as` is P2 only (`DS-REQ-09`), for
-  explicit persistence tasks. When P2 persistence uses it, record the CAD graph evidence (kernel
-  identity or a geometric fingerprint) and reject ambiguous matches. Example: a
-  face keeps its area and normal after a fillet but gets a new kernel ID; a
-  confident fingerprint may support a P2 `same_as` link. P0 and P1 work that
-  needs cross-state identity is not generated.
+- **Q1.** *Resolved 2026-10-21.* P0 and P1 implementation use independent
+  topology per solid state (Option C). A face, edge, or vertex in one solid
+  state is not the same entity as one in another solid state. `same_as` is P2
+  only (`DS-REQ-09`), for explicit persistence tasks. When P2 persistence uses
+  it, record the CAD graph evidence (kernel identity or a geometric fingerprint)
+  and reject ambiguous matches. Example: a face keeps its area and normal after
+  a fillet but gets a new kernel ID; a confident fingerprint may support a P2
+  `same_as` link. P0 and P1 work that needs cross-state identity is not
+  generated.
 
 - **Q5.** *Resolved 2026-11-24.* Keep a solid state per solid-producing
   operation. An effect is a difference between the state before an operation and

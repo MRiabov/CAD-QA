@@ -19,18 +19,20 @@ contract; it does not stay here.
 - pipeline stage behaviour and I/O contracts: [`../pipeline/`](../pipeline/);
 - release artifacts and their columns:
   [`../../requirements/release-dataset-contract.md`](../../requirements/release-dataset-contract.md);
-- requirements-level decisions: [`../../requirements/decisions.md`](../../requirements/decisions.md);
-- implementation decisions that span pipeline stages: [`../decisions.md`](../decisions.md).
+- requirements-level decisions:
+  [`../../requirements/decisions.md`](../../requirements/decisions.md);
+- implementation decisions that span pipeline stages:
+  [`../decisions.md`](../decisions.md).
 
 ## Conventions
 
 - One document per tool, named after the tool.
-- A tool document states: purpose, status (`planned`, `missing`, or `available`),
-  invocation, inputs, outputs and where they are written, the human step it
-  supports, and what it does not prove.
+- A tool document states: purpose, status (`planned`, `missing`, or
+  `available`), invocation, inputs, outputs and where they are written, the
+  human step it supports, and what it does not prove.
 - Code lives under `tools/ci_cd/` when CI or pre-commit invokes it, and under
-  `tools/manual-verification/` when a person runs it by hand. Neither is imported
-  by the generator.
+  `tools/manual-verification/` when a person runs it by hand. Neither is
+  imported by the generator.
 - Output is written under `runs/manual_verification/<tool>/` or another
   gitignored path. No scene cache, sample, or ledger is committed.
 - A tool builds against the contracts in `docs/`, never against the code being
@@ -60,12 +62,12 @@ this answer match the geometry. An automated check cannot make that judgement.
 - Take the dataset path and a row selector as arguments; never hardcode a run.
 - A script that becomes load-bearing moves into the package and gets a test.
 
-The one human review frontend is the
-[dataset browser](dataset-browser.md). It lists, filters, and opens release tasks
-or gold oracles, orders the review queue by coverage gap, and records a release
-row's verdict in the dataset release task review ledger. The absence and
-geometry residual ledgers are derived and machine-checked; the browser shows them
-read-only under its `Other` menu and never asks for a verdict on them.
+The one human review frontend is the [dataset browser](dataset-browser.md). It
+lists, filters, and opens release tasks or gold oracles, orders the review queue
+by coverage gap, and records a release row's verdict in the dataset release task
+review ledger. The absence and geometry residual ledgers are derived and
+machine-checked; the browser shows them read-only under its `Other` menu and
+never asks for a verdict on them.
 
 ## Tools
 

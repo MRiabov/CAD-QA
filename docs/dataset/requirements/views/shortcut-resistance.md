@@ -61,5 +61,6 @@ answer. The Phase 2 baseline measures that.
 ## What this view does not decide
 
 - Whether the threshold should stay at 3. The requirements doc owns that.
-- Whether a P1 release uses the rejection count as a release gate. The plan owns that.
+- Whether a P1 release uses the rejection count as a release gate. The plan owns
+  that.
 - Whether an LLM model can derive a `pass`. The Phase 2 baseline owns that.

@@ -7,10 +7,11 @@ replanning the current data, or expanding the program pool.
 
 ## Input / output
 
-- Input: the deficit ledger from `03b`, the current `TaskQuotaPlan`, current family
-  profiles, program metadata, and the `SelectionPolicy` from `01b` for
+- Input: the deficit ledger from `03b`, the current `TaskQuotaPlan`, current
+  family profiles, program metadata, and the `SelectionPolicy` from `01b` for
   `usable_floor`.
-- Output: a `ProgramReassignmentRequest`, a `ProgramRequest`, or an accepted miss.
+- Output: a `ProgramReassignmentRequest`, a `ProgramRequest`, or an accepted
+  miss.
 
 `03c` is a controller, not a terminal reconciliation step. It does not render
 anything and does not write dataset release rows.
@@ -28,8 +29,8 @@ There are two distinct loops with different costs.
 ```
 
 This loop uses the graphs and families already in the pool. It does not fetch or
-execute anything. `03a` can move quota to unassigned families, relax an internal family
-quota, or try a different family for a quota target.
+execute anything. `03a` can move quota to unassigned families, relax an internal
+family quota, or try a different family for a quota target.
 
 ### Slow loop: expand the program pool
 
@@ -45,8 +46,8 @@ quota, or try a different family for a quota target.
 
 This loop adds programs or families that were not in the current pool. It is the
 only loop that pays fetch, normalization, and execution cost. Promotion of a
-reserve program is the slow loop: reserve rows have no graph until promotion, and
-the fast loop uses only the graphs of active programs.
+reserve program is the slow loop: reserve rows have no graph until promotion,
+and the fast loop uses only the graphs of active programs.
 
 ## Stop rule
 
@@ -75,8 +76,8 @@ here: `03b` records a class directly, and `03c` classifies what `03a` reports.
 
 ### Classifying an allocation detail
 
-`03a` records the allocation detail that produced the deficit; it does not choose
-the class. The mapping is:
+`03a` records the allocation detail that produced the deficit; it does not
+choose the class. The mapping is:
 
 | Allocation detail | Class |
 |---|---|
@@ -92,15 +93,15 @@ the class. The mapping is:
 the capability, so the family profiles decide:
 
 1. Read `family_profiles` in the plan for the quota target's capability. Each
-   entry is the union of its member programs' census capabilities, so a capability
-   absent from every entry is absent from every program.
+   entry is the union of its member programs' census capabilities, so a
+   capability absent from every entry is absent from every program.
 2. At least one family has it: `capacity_deficit`. The graph exists and the plan
    did not use it.
 3. No family has it: `capability_deficit`. The request carries the missing
    capability and the plan version it was checked against.
 
-The census is a filter, not an oracle. A capability that is present but yields no
-valid task is a `construction_deficit` or a `constructor_deficit`, not a
+The census is a filter, not an oracle. A capability that is present but yields
+no valid task is a `construction_deficit` or a `constructor_deficit`, not a
 `capability_deficit`.
 
 ### Probe deficits stay local
@@ -124,7 +125,8 @@ but the current plan does not use them.
 
 It contains:
 
-- the originating quota target: task reasoning step count, quota dimension, dimension value;
+- the originating quota target: task reasoning step count, quota dimension,
+  dimension value;
 - the current family assignment and quota that block the quota target;
 - accepted and remaining counts for the affected quota targets, families, and
   task reasoning step counts;
@@ -133,8 +135,8 @@ It contains:
 - the retry budget;
 - the plan version.
 
-`03a` applies the residual change, increments the plan version, and returns control to
-`03b`. It does not fetch, normalize, or execute.
+`03a` applies the residual change, increments the plan version, and returns
+control to `03b`. It does not fetch, normalize, or execute.
 
 ## ProgramRequest
 
@@ -142,7 +144,8 @@ Use `ProgramRequest` when the current pool cannot supply the deficit.
 
 It contains:
 
-- the originating quota target: task reasoning step count, quota dimension, dimension value;
+- the originating quota target: task reasoning step count, quota dimension,
+  dimension value;
 - the missing graph capability;
 - accepted and remaining counts for the affected quota targets, families, and
   task reasoning step counts;
@@ -167,8 +170,8 @@ in an assigned family inherits its split. A genuinely new family is assigned in
 3. Accept and record the miss.
 
 The fast loop comes first because reassigning existing families is cheaper than
-fetching and executing more programs. The slow loop is used only when the current
-pool truly lacks the capability or capacity.
+fetching and executing more programs. The slow loop is used only when the
+current pool truly lacks the capability or capacity.
 
 ## Stop conditions
 

@@ -1,7 +1,7 @@
 # 03b task construction — working design
 
-**Status:** plan, 2026-11-19; revised 2026-11-27. Working design for `03b`; not a
-specification. It records the construction picture and the clue reduction form
+**Status:** plan, 2026-11-19; revised 2026-11-27. Working design for `03b`; not
+a specification. It records the construction picture and the clue reduction form
 proposal from the 2026-11-19 discussion that the construction grammar was
 written from. The 2026-11-27 revision follows the term rename and the module doc
 split, and marks which proposals have landed.
@@ -110,9 +110,9 @@ Validator
   accepts or rejects task definitions, and updates the ledger. It is serial
   because it owns the release-level counts.
 
-`GraphIndex` is the loaded `02c` graph; the other names are components inside the
-single `03b` Go package, not separate packages. [Milestones](#milestones) gives
-the package path and the milestone state.
+`GraphIndex` is the loaded `02c` graph; the other names are components inside
+the single `03b` Go package, not separate packages. [Milestones](#milestones)
+gives the package path and the milestone state.
 
 The task quota plan is a shopping list: "I need 40 four-step face-area tasks,
 at each step count a mix of clue reduction forms, and at least one `comparison`
@@ -149,13 +149,13 @@ for each answer_entity in stable_order(possible_answers):
 
 Two details matter.
 
-**`cover(wrong_answer_candidates, facts, target_step_count)` is a bounded set-cover search.**
-Each fact has a precomputed set of possible answers it selects, so applying a
-clue is a set intersection. A greedy cover gives the shortest chain; a less
-greedy cover gives a longer chain. The target step count is therefore a search
-parameter, not an outcome. If the plan asks for a four-step task, the search
-looks for a three-clue cover plus the answer step. If no such cover exists, the
-quota target is a deficit.
+**`cover(wrong_answer_candidates, facts, target_step_count)` is a bounded
+set-cover search.** Each fact has a precomputed set of possible answers it
+selects, so applying a clue is a set intersection. A greedy cover gives the
+shortest chain; a less greedy cover gives a longer chain. The target step count
+is therefore a search parameter, not an outcome. If the plan asks for a
+four-step task, the search looks for a three-clue cover plus the answer step. If
+no such cover exists, the quota target is a deficit.
 
 The cover target is the set of candidates whose answer differs from the witness
 answer, not every other candidate. Candidates that remain and give the same
@@ -204,9 +204,9 @@ and no mode flag. The consequences are placed where they belong:
 
 Two consequences are easy to get wrong:
 
-- **The search stops on `answer_unique`, never on `len(narrowed) == 1`.** Stopping
-  at a singleton makes every task entity-unique by construction and silently
-  removes the symmetric measurement tasks that the rule exists to keep.
+- **The search stops on `answer_unique`, never on `len(narrowed) == 1`.**
+  Stopping at a singleton makes every task entity-unique by construction and
+  silently removes the symmetric measurement tasks that the rule exists to keep.
 - **The choice pool is keyed on the answer format, not on uniqueness.** An
   identity answer in multiple-choice format needs a singleton set, because a set
   of two cannot be expressed as one correct label. A numeric answer in
@@ -405,7 +405,8 @@ box leaves five edges, and the cylindrical face leaves the one edge shared with
 that face. Clue 3 is redundant: after clue 2 the answer is already unique, and
 selecting the top of two equal-length circles would not change a length answer.
 The valid P0 length task is two relation clues plus the length answer, so three
-steps, with `clue_reduction_form_profile` `[(relation, filtered), (relation, filtered)]`.
+steps, with `clue_reduction_form_profile`
+`[(relation, filtered), (relation, filtered)]`.
 
 The fixed record is
 `docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`. Its
@@ -421,20 +422,20 @@ record still spells the field `clue_operand_form` and the form `named` until
 `clue_reduction_form` is a quota dimension (`DS-REQ-18`). In P0 it is
 coverage-only: every form the support table marks supported at a step count must
 appear there. P1 adds the balance range against the conditional release share.
-The plan becomes "40 four-step tasks, at least one with a `comparison` clue whose
-reference is `selected_in_earlier_clue`," not just "40 four-step tasks." This
-prevents the generator from hitting the step-count mix with four `property`
+The plan becomes "40 four-step tasks, at least one with a `comparison` clue
+whose reference is `selected_in_earlier_clue`," not just "40 four-step tasks."
+This prevents the generator from hitting the step-count mix with four `property`
 clues.
 
 ### 2. Coverage and balance
 
-Check coverage per clue reduction form for clues that carry a reference, not
-per clue type alone. Otherwise a dataset can cover every clue type at `filtered`
+Check coverage per clue reduction form for clues that carry a reference, not per
+clue type alone. Otherwise a dataset can cover every clue type at `filtered`
 references and claim coverage. The single task reasoning step support table is a
 run artifact at `<run>/03a-allocate-task-quotas/support/support.parquet`, not a
 release file (`TG-4`); it records which forms the constructor supported at each
-step count and why not, including the combinations `task-structure.md` §2.2 rules
-out. The per-task profile keeps the clue type, so a
+step count and why not, including the combinations `task-structure.md` §2.2
+rules out. The per-task profile keeps the clue type, so a
 `(clue_type, clue_reduction_form)` breakdown stays derivable (`DS-REQ-19`).
 
 ### 3. Evaluation and splits
@@ -461,9 +462,9 @@ A full demand-driven planner was considered and rejected. It would have
 specified a task cell up front, queried a capability index for programs that
 can support it, and synthesized into the cell. The reasons to reject it:
 
-- the program capability census needs the graph, but `01b` selects the pool before
-  `02` builds graphs; a pre-selection census reverses pipeline stage order or
-  forces a larger execution pass;
+- the program capability census needs the graph, but `01b` selects the pool
+  before `02` builds graphs; a pre-selection census reverses pipeline stage
+  order or forces a larger execution pass;
 - a capability in the pool is not a constructed task, so the guarantee is
   necessary but not sufficient;
 - a pool-level guarantee crowds the 1,500-program budget with tag reservations
@@ -495,18 +496,18 @@ reasoning step count)` (`TG-10`).
 ## Open decisions
 
 Each decision is written so it can be answered on its own. The recommendation is
-a default, not a ruling, and the ID is stable so other documents can refer to it.
+a default, not a ruling, and the ID is stable so other documents can refer to
+it.
 
 Accepted decisions move to the document that owns their scope and are marked
 here with their record ID: requirements decisions to
 `docs/dataset/requirements/decisions.md` (`DS-REQ-*`), implementation decisions
 that span more than one pipeline stage to
-`docs/dataset/implementation/decisions.md` (`DS-ADR-*`), and module
-decisions to
-`docs/dataset/implementation/pipeline/03-task-generation/decisions.md`
-(`TG-*`). The clue reduction form model is `DS-REQ-04` and `DS-REQ-29`, answer
-uniqueness is `DS-REQ-15`, the construction strategy is `TG-6` revised by `TG-9`,
-and state scope is `DS-REQ-08`.
+`docs/dataset/implementation/decisions.md` (`DS-ADR-*`), and module decisions to
+`docs/dataset/implementation/pipeline/03-task-generation/decisions.md` (`TG-*`).
+The clue reduction form model is `DS-REQ-04` and `DS-REQ-29`, answer uniqueness
+is `DS-REQ-15`, the construction strategy is `TG-6` revised by `TG-9`, and state
+scope is `DS-REQ-08`.
 
 ### 1. `D1` — What is the equality relation for answer uniqueness?
 
@@ -529,8 +530,8 @@ Accepted as `DS-REQ-08`.
 Options: the final state only, the final state plus one named intermediate
 state, or a before/after pair. Recommendation: the final state only in P0. A
 named intermediate state arrives in P1, and before/after pairs arrive in P2. The
-change answer meanings are P0: they read the bound operation's recorded delta and
-need no second state; only an answer that compares two states waits for P2.
+change answer meanings are P0: they read the bound operation's recorded delta
+and need no second state; only an answer that compares two states waits for P2.
 
 The state is bound before the clue chain starts and is named in the user prompt.
 A clue cannot introduce it: the possible-answer set must exist before
@@ -620,10 +621,10 @@ Count, labels, uniqueness, leakage, and ordering are already fixed by
 `prompt-content.md` section 5 and PRD Q2: at least five choices, with seven as
 the goal.
 
-Recommendation: identity answers draw options from the penultimate
-answer candidate set — the entities the last clue discriminated between.
-Numeric answers draw options from the distinct answers of that set, so the
-options are comparable numbers. Below five real options, the task is rejected; options are
+Recommendation: identity answers draw options from the penultimate answer
+candidate set — the entities the last clue discriminated between. Numeric
+answers draw options from the distinct answers of that set, so the options are
+comparable numbers. Below five real options, the task is rejected; options are
 never padded.
 
 Blocks: the `03b` choice pool and `04` rendering.
@@ -661,8 +662,8 @@ release share. Clue reduction forms are unevenly available:
 property clue has no form, and `aggregation` with `aggregated` is two clues
 (`task-structure.md` §2.2).
 
-Recommendation: coverage only in P0, balance in P1 (`DS-REQ-18`). A balance range
-at a step count where a form cannot exist would either be vacuous or force
+Recommendation: coverage only in P0, balance in P1 (`DS-REQ-18`). A balance
+range at a step count where a form cannot exist would either be vacuous or force
 invalid tasks, and a P0 release could concentrate one form; P1 balance is the
 correction.
 
@@ -679,9 +680,9 @@ difficulty axis. `DS-REQ-16` stays intact: task reasoning step count remains the
 length measure, and clue reduction form is descriptive.
 
 The release reports aggregate coverage per step count, and the per-task
-`clue_reduction_form_profile` stays in the definition. Benchmark results may name
-the step counts and clue reduction forms they cover, without ranking tasks by
-clue reduction form.
+`clue_reduction_form_profile` stays in the definition. Benchmark results may
+name the step counts and clue reduction forms they cover, without ranking tasks
+by clue reduction form.
 
 Blocks: PRD section 6, R-8, R-9, and benchmark reporting.
 
@@ -810,11 +811,10 @@ completeness, and `D4` was folded into `DS-REQ-15`. The algorithm is written in
 `03-task-generation/03b-construct-task-definitions/a-construction.md`, the clue
 contract is in the `03b` README and `a-construction.md`, and the program
 capability census is in
-`03-task-generation/algorithm/program-capability-census.md`.
-The box-and-hole example is the first golden record; its fixed form and
-corrected counts are in
-`docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`, and the
-record format is in
+`03-task-generation/algorithm/program-capability-census.md`. The box-and-hole
+example is the first golden record; its fixed form and corrected counts are in
+`docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json`, and
+the record format is in
 `docs/dataset/implementation/pipeline/testing/golden/README.md`.
 
 `03b-M1` has landed; `03b-M2` is the next construction work. The concern that

@@ -4,9 +4,10 @@
 
 ## Balance policy
 
-Every tunable quota and balance number is data in `generator/config/balance.yaml`.
-`03a` reads that file; `05` validate and export release reads the same file when
-checking the release. Neither holds balance numbers of its own.
+Every tunable quota and balance number is data in
+`generator/config/balance.yaml`. `03a` reads that file; `05` validate and export
+release reads the same file when checking the release. Neither holds balance
+numbers of its own.
 
 | Key | Sets |
 |---|---|
@@ -38,9 +39,10 @@ Load rules:
 - An unknown key is an error at every level. A typo must not fall back to a
   default.
 - `task_reasoning_step_share` covers every task reasoning step count in the
-  thesis release and sums to 1 within `1e-9`. `task_reasoning_step_share_p0_fallback`
-  covers 1–5 and sums to 1; it is the policy used when the 6–10 release gate has not
-  passed. `release.splits` does the same.
+  thesis release and sums to 1 within `1e-9`.
+  `task_reasoning_step_share_p0_fallback` covers 1–5 and sums to 1; it is the
+  policy used when the 6–10 release gate has not passed. `release.splits` does
+  the same.
 - Every share is in `(0, 1]`, and `min <= max` when both are present.
 - `version` is a positive integer, bumped when any number changes.
 
@@ -57,8 +59,8 @@ manifest records. The defaults are the starting point, not a second copy.
 
 `conditional_share(task_reasoning_step_count, quota_dimension, dimension_value)`
 is the dimension value's global share divided by the sum of the global shares of
-values supported at that task reasoning step count. The global quota share is the
-quota share target for that dimension value. When the target does not name a
+values supported at that task reasoning step count. The global quota share is
+the quota share target for that dimension value. When the target does not name a
 share, use an equal share among implemented values in that quota dimension.
 
 The supported set is the task reasoning step support table's in-scope rows.

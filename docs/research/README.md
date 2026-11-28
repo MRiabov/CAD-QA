@@ -1,13 +1,13 @@
 # Research notes
 
-**Status:** active, 2026-10-08. External papers, benchmarks, and study notes collected for
-related work and citations.
+**Status:** active, 2026-10-08. External papers, benchmarks, and study notes
+collected for related work and citations.
 
-These are secondary notes, not our results. One file per study, named `YYYY-<slug>.md`
-under `papers/<area>/`, holding the citation, the method, the findings, and why the study
-matters for CAD-QA. The
-project's own findings stay in their home docs (`../prior-art.md`, `../train-and-eval/`); this
-folder links to them rather than restating them.
+These are secondary notes, not our results. One file per study, named
+`YYYY-<slug>.md` under `papers/<area>/`, holding the citation, the method, the
+findings, and why the study matters for CAD-QA. The project's own findings stay
+in their home docs (`../prior-art.md`, `../train-and-eval/`); this folder links
+to them rather than restating them.
 
 ## Layout
 
@@ -18,9 +18,10 @@ folder links to them rather than restating them.
 
 ## Sourcing standards
 
-Prefer independent research to an interested party. A claim should rest on the strongest
-independent reference available, and a reference with a commercial interest in the claim is
-treated as weaker evidence and must not be the sole support for a load-bearing claim.
+Prefer independent research to an interested party. A claim should rest on the
+strongest independent reference available, and a reference with a commercial
+interest in the claim is treated as weaker evidence and must not be the sole
+support for a load-bearing claim.
 
 Every reference carries one provenance tag:
 
@@ -31,9 +32,9 @@ Every reference carries one provenance tag:
 | `[workshop]` | workshop paper (lighter review) |
 | `[vendor]` | commercial party with an interest in the claim |
 
-Rules: cite the strongest independent reference first; tag every reference; if only a
-`[vendor]` reference supports a claim, say so and corroborate with a `[peer-reviewed]` or
-`[preprint]` reference where one exists.
+Rules: cite the strongest independent reference first; tag every reference; if
+only a `[vendor]` reference supports a claim, say so and corroborate with a
+`[peer-reviewed]` or `[preprint]` reference where one exists.
 
 The `Ref` column matches the numbered references in `../prior-art.md`.
 
@@ -79,8 +80,9 @@ The `Ref` column matches the numbered references in `../prior-art.md`.
 
 ## Synthesis reports
 
-`reports/` holds notes that draw on many studies rather than documenting one. They are exempt
-from the project glossary, because they quote the vocabulary of the fields they summarise.
+`reports/` holds notes that draw on many studies rather than documenting one.
+They are exempt from the project glossary, because they quote the vocabulary of
+the fields they summarise.
 
 | Date | Report | File | What it covers |
 |---|---|---|---|

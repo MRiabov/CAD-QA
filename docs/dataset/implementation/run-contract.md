@@ -9,10 +9,11 @@ codes.
 and format. [`pipeline/io-contracts.md`](pipeline/io-contracts.md) owns typed
 pipeline stage I/O. This document owns how a run executes those artifacts.
 
-**Related:** [`pipeline/extraction/graph-persistence.md`](pipeline/extraction/graph-persistence.md)
+**Related:**
+[`pipeline/extraction/graph-persistence.md`](pipeline/extraction/graph-persistence.md)
 owns the `TolerancePolicy` shape; this document stores it in the run manifest.
-[`failure-record.md`](failure-record.md) owns the failure row; this document owns
-how the failure partition is written and resumed.
+[`failure-record.md`](failure-record.md) owns the failure row; this document
+owns how the failure partition is written and resumed.
 
 ## 1. Principle: a run is incremental
 
@@ -33,17 +34,17 @@ it is the resumable state of the run (`DS-ADR-06`).
   units one at a time in stable unit-key order; the unit stays the resume
   granularity.
 - A **shard** is the deterministic set of units that share one Parquet part. A
-  unit belongs to `sha256(pass_key) mod journal_shard_count`, so shard membership
-  depends on the key and the run-level shard count, never on wall-clock time or
-  on which units happen to finish together. The pass key is `raw_program_sha256`
-  for `01d` and `program_sha256` for every other stage, so all tasks of one
-  program land in one shard. The default `journal_shard_count` is 16, and a shard
-  with no units is not written.
+  unit belongs to `sha256(pass_key) mod journal_shard_count`, so shard
+  membership depends on the key and the run-level shard count, never on
+  wall-clock time or on which units happen to finish together. The pass key is
+  `raw_program_sha256` for `01d` and `program_sha256` for every other stage, so
+  all tasks of one program land in one shard. The default `journal_shard_count`
+  is 16, and a shard with no units is not written.
 - A completed unit is not recomputed unless it is forced. A partially completed
   pipeline stage resumes from the units already committed.
-- The durable state of a unit is its row in a **Parquet part**: the shard's rows,
-  written to an immutable file. The part is the completion marker for the units
-  whose rows it holds. There is no per-unit JSON checkpoint.
+- The durable state of a unit is its row in a **Parquet part**: the shard's
+  rows, written to an immutable file. The part is the completion marker for the
+  units whose rows it holds. There is no per-unit JSON checkpoint.
 - A pipeline stage whose unit is as long as the flush interval uses one unit per
   part. `02b` execute CadQuery is that pipeline stage: a unit is 30 seconds and
   the default flush interval is 30 seconds.
@@ -52,16 +53,16 @@ it is the resumable state of the run (`DS-ADR-06`).
   records the rest.
 - Bulk state is Parquet. JSON is limited to the run manifest, pipeline stage
   completion markers, the deficit ledger, and other small or rare control
-  documents. `DS-ADR-04` measured the CAD graph as 163 MB in Parquet and 6.7 GB as
-  JSON text, a 41x size ratio, and a 57x read-time difference on a 100-program
-  shard. That measurement is why per-unit state is Parquet and why JSON is not
-  used for progress.
+  documents. `DS-ADR-04` measured the CAD graph as 163 MB in Parquet and 6.7 GB
+  as JSON text, a 41x size ratio, and a 57x read-time difference on a
+  100-program shard. That measurement is why per-unit state is Parquet and why
+  JSON is not used for progress.
 - A run is deterministic: the same inputs, versions, and `journal_shard_count`
   produce byte-identical parts and the same `run_id`. A flush may write an
   incomplete shard; the complete shard replaces it, so the final part set is
-  deterministic. The complete part is written in a pipeline stage's stable sort order
-  (§4.1); an intermediate flush may be in completion order. A forced recompute
-  that produces different bytes is a defect, not a new result.
+  deterministic. The complete part is written in a pipeline stage's stable sort
+  order (§4.1); an intermediate flush may be in completion order. A forced
+  recompute that produces different bytes is a defect, not a new result.
 
 The reason is cost. With 1,500 active programs, 30 seconds per execution, and
 about 20,000 relations per program, an interrupted run without a resume rule
@@ -222,10 +223,10 @@ the run directories.
     stage.json
 ```
 
-Each directory is named after its pipeline stage doc stem. `parts/` holds the durable
-Parquet parts; `failures/` holds the Parquet failure parts of a rejecting
-pipeline stage. A part file name is for humans; the Parquet metadata is
-authoritative.
+Each directory is named after its pipeline stage doc stem. `parts/` holds the
+durable Parquet parts; `failures/` holds the Parquet failure parts of a
+rejecting pipeline stage. A part file name is for humans; the Parquet metadata
+is authoritative.
 
 `03c` resolve deficits is a controller, not a data writer. It has no directory
 and no data artifact; its decisions are in `03b`'s deficit ledger. It re-enters
@@ -251,9 +252,9 @@ in `outputs`.
 
 A part is written to `<target>.tmp-<uuid>` in the target directory, fsynced,
 renamed to `<target>`, and the parent directory is fsynced. A visible part is
-complete. A `.tmp-` file is never read; startup removes it. For a multi-file part,
-such as the three CAD graph tables or the release directory, write the files
-under `<target>.tmp-<uuid>/` and rename the directory.
+complete. A `.tmp-` file is never read; startup removes it. For a multi-file
+part, such as the three CAD graph tables or the release directory, write the
+files under `<target>.tmp-<uuid>/` and rename the directory.
 
 A part's Parquet key-value metadata carries:
 
@@ -271,16 +272,16 @@ A shard is a container, not a transaction (`DS-ADR-09`). Its rows carry the unit
 key (`program_sha256` or `task_id`) and the unit's content identity, so a reader
 recovers units without a side index. A rewritten shard is replaced on recompute:
 write the new part, commit it, then remove the superseded part after the
-completion marker names the new part set. A crash between the new part and the removal leaves a
-stale part that the next run ignores by identity and removes.
+completion marker names the new part set. A crash between the new part and the
+removal leaves a stale part that the next run ignores by identity and removes.
 
 A sequenced part name ends in the writing revision's stage identity, so a part
 from an earlier revision is identifiable from its name; the metadata hash
 identifies its rows.
 
 A shard may be flushed before every unit in it is done. The rows present are
-committed and complete for their units; `cadqa.complete` is `false` until the last
-row the part was written for is present. A later revision of `03b` or `04`
+committed and complete for their units; `cadqa.complete` is `false` until the
+last row the part was written for is present. A later revision of `03b` or `04`
 appends a new part with a sequence suffix instead of rewriting an earlier part,
 because accepted rows are immutable and a replan must not rewrite them
 ([`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
@@ -291,10 +292,10 @@ content identities for one unit key in the same revision are a defect. A shard
 is complete when every unit of it is present in the union of its parts, not in
 any single part.
 
-The complete part is written in a pipeline stage's stable sort order. An intermediate
-flush may be in completion order, because the complete part replaces it. For an
-append-only `03b` or `04` part, the sort order applies within the revision
-segment; a reader sorts the union of the segments.
+The complete part is written in a pipeline stage's stable sort order. An
+intermediate flush may be in completion order, because the complete part
+replaces it. For an append-only `03b` or `04` part, the sort order applies
+within the revision segment; a reader sorts the union of the segments.
 
 ### 4.2 Flush rule
 
@@ -326,11 +327,10 @@ is a contract violation, not a performance tuning choice.
 `01d`, `02a`, `02c`, `03b`, and `04` write shard parts (`DS-ADR-08`). `01d`,
 `02a`, and `02c` rewrite the shard; `03b` and `04` append a part per revision
 ([`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
-`02b` writes one
-part per program because one execution is as long as the flush interval; a shard
-would lose a whole execution on a crash. A crash in a sharded stage loses at most
-the rows not yet flushed, which the flush interval already bounds. `01c` and `05`
-keep their batch and release layouts.
+`02b` writes one part per program because one execution is as long as the flush
+interval; a shard would lose a whole execution on a crash. A crash in a sharded
+stage loses at most the rows not yet flushed, which the flush interval already
+bounds. `01c` and `05` keep their batch and release layouts.
 
 A rejecting pipeline stage writes its failure rows to `failures/` with the same
 flush rule. A failure row is a completed unit: resume does not retry it. The
@@ -349,19 +349,19 @@ shard.
 The writer commits at a pipeline stage's flush trigger (§4.2), not on every
 unit. A one-unit-per-part pipeline stage (`02b`) commits at the unit boundary
 because the unit is the part. It does not hold a transaction across units. On
-`SIGINT`, the orchestrator stops scheduling new passes, lets each in-flight
-unit finish up to the flush interval (30 seconds), or the unit's execution
-timeout for `02b`, then kills any remaining child or worker (`DS-ADR-12`). It closes the
+`SIGINT`, the orchestrator stops scheduling new passes, lets each in-flight unit
+finish up to the flush interval (30 seconds), or the unit's execution timeout
+for `02b`, then kills any remaining child or worker (`DS-ADR-12`). It closes the
 queue, drains it, commits the last parts, writes the completion marker of a
 pipeline stage only when every unit is done, releases the run lock, and exits
-130. A
-second `SIGINT` cancels the wait and exits 130 after committing what is already
-queued. A crash loses only the units still in the
-queue or in flight; the committed parts are valid.
+130. A second `SIGINT` cancels the wait and exits 130 after committing what is
+already queued. A crash loses only the units still in the queue or in flight;
+the committed parts are valid.
 
 The Go writer is a goroutine in `internal/shared/parquet_writer.go`. The Python
-writer is a thread in `generator/python/cadqa_dataset_generator/parquet_writer.py`. Both use the
-same rule; the language boundary does not change it.
+writer is a thread in
+`generator/python/cadqa_dataset_generator/parquet_writer.py`. Both use the same
+rule; the language boundary does not change it.
 
 ### 4.4 Unit independence
 
@@ -370,8 +370,8 @@ shard or the other units in it.
 
 - A rejected unit writes a failure row and no success row. The writer continues
   with the remaining units and commits the shard.
-- A unit that raises an exception or panics is recovered at the unit boundary and
-  recorded as an `internal` failure. It does not unwind the shard.
+- A unit that raises an exception or panics is recovered at the unit boundary
+  and recorded as an `internal` failure. It does not unwind the shard.
 - A unit that crashes a worker becomes a failure tombstone for that unit; the
   worker is replaced and the shard continues.
 - A shard with no successful rows is not written. Its failure rows are the
@@ -391,18 +391,19 @@ would write an incomplete artifact under a valid identity.
 
 ### 4.5 Concurrency
 
-The orchestrator runs at most `--jobs` passes at a time. `--jobs` defaults to the
-host's logical CPU count. A sharded pipeline stage is also capped by
+The orchestrator runs at most `--jobs` passes at a time. `--jobs` defaults to
+the host's logical CPU count. A sharded pipeline stage is also capped by
 `journal_shard_count`, because one pass owns one shard. The bound is per
-pipeline stage, not one global worker count (`DS-ADR-10`). `02b` execute CadQuery
-adds a memory cap: the number of active passes is at most
+pipeline stage, not one global worker count (`DS-ADR-10`). `02b` execute
+CadQuery adds a memory cap: the number of active passes is at most
 `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`, where
 `worker_resident_bytes` is measured once at startup by loading one preloaded
 worker. That value is a scheduling input; it never enters
 `execution_environment` or a unit identity. The orchestrator returns the
 previous pipeline stage's reserved heap before it reads `available_memory`, so
-the bound reflects the host rather than the previous pipeline stage's footprint. Run wall time is
-bounded by CadQuery execution in `02b`, not by graph work (`DS-ADR-15`).
+the bound reflects the host rather than the previous pipeline stage's footprint.
+Run wall time is bounded by CadQuery execution in `02b`, not by graph work
+(`DS-ADR-15`).
 
 | Pipeline stage | Pass | Concurrency |
 |---|---|---|
@@ -420,9 +421,9 @@ bounded by CadQuery execution in `02b`, not by graph work (`DS-ADR-15`).
 
 A pass processes its units one at a time in stable unit-key order. A sharded
 pass processes the units of its shard and does not move to another shard. The
-intra-pass parallel axis named in the table (`01a` row groups, `01c` range reads,
-`03a` family profiles, `05` validation checks) shares the same `--jobs` bound; it
-does not multiply it.
+intra-pass parallel axis named in the table (`01a` row groups, `01c` range
+reads, `03a` family profiles, `05` validation checks) shares the same `--jobs`
+bound; it does not multiply it.
 
 For `01d` through `02c`, a pass processes one program at a time. Pipeline stage
 `02` runs `02a`, then `02b`, then `02c` for that program before it starts the
@@ -432,17 +433,17 @@ and emits the task rows of that program. `04` processes one program at a time
 and emits the task rows of that program.
 
 A shard has one pass owner at a time. The owner produces the shard's rows, and
-the writer is the only committer. `02b` has one child in flight per active shard;
-the memory cap is per active pass, so the number of concurrent children is the
-number of active shards.
+the writer is the only committer. `02b` has one child in flight per active
+shard; the memory cap is per active pass, so the number of concurrent children
+is the number of active shards.
 
 ## 5. Pipeline stage completion marker
 
-`stage.json` is one small JSON document per pipeline stage that writes an artifact. It is
-written after the writer drains and every unit is committed as a success part or
-a failure part. It is never edited; a recompute writes a new marker atomically.
-`03c` resolve deficits is a controller and has no marker; its decisions are in
-the deficit ledger.
+`stage.json` is one small JSON document per pipeline stage that writes an
+artifact. It is written after the writer drains and every unit is committed as a
+success part or a failure part. It is never edited; a recompute writes a new
+marker atomically. `03c` resolve deficits is a controller and has no marker; its
+decisions are in the deficit ledger.
 
 | Field | Format | Meaning |
 |---|---|---|
@@ -461,9 +462,9 @@ A pipeline stage is complete when its marker exists, its
 `parts_sha256` matches the directory. Otherwise that pipeline stage is partial
 and resume reads its parts.
 
-The marker is JSON because it is one file per pipeline stage that writes an artifact. It is
-not per-unit state; a per-unit JSON checkpoint would repeat the mistake that
-`DS-ADR-04` measured.
+The marker is JSON because it is one file per pipeline stage that writes an
+artifact. It is not per-unit state; a per-unit JSON checkpoint would repeat the
+mistake that `DS-ADR-04` measured.
 
 ## 6. Pipeline stage identity
 
@@ -479,15 +480,17 @@ cache key is its unit identity; its composition is in
 [`pipeline/extraction/cadquery/algorithm/runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#cadquery-program-runtime-extraction-result-identity)
 and is not repeated here.
 
-The **cache key is the unit identity**, never the identity of a pipeline stage. That
-identity is the completion marker and the run-level invalidation
-input; a run-level input that cannot change a unit's rows does not discard that
-unit's cached part. A sharded pipeline stage keys each part by its sorted shard identity —
-the hash of the shard's sorted unit identities — not by the identity of its pipeline stage.
+The **cache key is the unit identity**, never the identity of a pipeline stage.
+That identity is the completion marker and the run-level invalidation input; a
+run-level input that cannot change a unit's rows does not discard that unit's
+cached part. A sharded pipeline stage keys each part by its sorted shard
+identity — the hash of the shard's sorted unit identities — not by the identity
+of its pipeline stage.
 
 ### Content identity and assignment
 
-This section states [`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
+This section states
+[`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 A unit identity covers the inputs that determine the rows the unit produces. It
 does not cover the scheduling inputs that decide *which* units a revision works
 on. The plan's targets, the plan version, the deficit ledger, and the family
@@ -506,12 +509,12 @@ For `03b` and `04`, the unit is one task and the identity is row-level:
 
 The `03a` plan part hash is not an input to either. A replan changes the work
 list and leaves every accepted row valid. An upstream content change is not a
-replan: the same `task_id` then appears with a different `definition_sha256`, and
-the later revision supersedes the earlier row for every reader; `05`
+replan: the same `task_id` then appears with a different `definition_sha256`,
+and the later revision supersedes the earlier row for every reader; `05`
 deduplicates the union it exports. A corrupt part is the integrity error, not a
-stale row. Shard membership is not an identity
-input (`DS-ADR-08`): a shard's hash changes when a sibling unit changes, so
-downstream identity uses the unit's content identity, never the shard file hash.
+stale row. Shard membership is not an identity input (`DS-ADR-08`): a shard's
+hash changes when a sibling unit changes, so downstream identity uses the unit's
+content identity, never the shard file hash.
 
 | Pipeline stage | Identity inputs |
 |---|---|
@@ -528,11 +531,11 @@ downstream identity uses the unit's content identity, never the shard file hash.
 | `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
 | `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, `scope_constants` hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
 
-A changed input for one program invalidates that program's downstream per-program
-units, not every unit of a per-program pipeline stage. A global pipeline stage
-such as `05` validate and export release is recomputed as a whole. A changed
-policy or component version invalidates every unit that names it. A changed
-run-level input changes `run_id` and requires a new run directory.
+A changed input for one program invalidates that program's downstream
+per-program units, not every unit of a per-program pipeline stage. A global
+pipeline stage such as `05` validate and export release is recomputed as a
+whole. A changed policy or component version invalidates every unit that names
+it. A changed run-level input changes `run_id` and requires a new run directory.
 
 `01d` and `02a` still name `journal_shard_count` in their identity because
 their shard cache key is the identity plus the shard index; without the count,
@@ -551,8 +554,8 @@ The resume rule is:
    1. Compute `stage_identity_sha256`.
    2. If `stage.json` exists, matches the identity, and the recomputed
       `parts_sha256` matches, skip that pipeline stage unless it is forced.
-   3. Otherwise read every committed part through the reader the next pipeline stage
-      uses, and collect the completed unit keys from the success parts and
+   3. Otherwise read every committed part through the reader the next pipeline
+      stage uses, and collect the completed unit keys from the success parts and
       the failure parts. A sharded part contributes one key per row of its unit
       key column; a one-unit part contributes its unit key. A part is complete
       when `cadqa.complete` is true; a partial part is read and completed.
@@ -588,10 +591,10 @@ The run directory is the primary cache: a rerun in the same directory resumes.
 A shared cache is optional and is enabled by default at `<runs_root>/cache`;
 `--no-cache` disables it.
 
-- A cache entry is a directory `<cache_dir>/<pipeline_stage>/<artifact_identity_sha256>/`
-  holding the same part files as the run. The directory name is the index; the
-  Parquet metadata inside each file is the identity check. There is no JSON
-  index.
+- A cache entry is a directory
+  `<cache_dir>/<pipeline_stage>/<artifact_identity_sha256>/` holding the same
+  part files as the run. The directory name is the index; the Parquet metadata
+  inside each file is the identity check. There is no JSON index.
 - Lookup order is the run part, then the cache. A cache hit hardlinks the files
   into the run directory when the cache and the run directory are on the same
   filesystem, and copies them otherwise; a hit is logged. Part files are
@@ -676,9 +679,9 @@ directory, a basename outside the pattern, a `run_id` mismatch, and a
 that differs. `--new-run` with `--run-dir` also exits 1. A new run is never
 created at an arbitrary path.
 
-Pipeline stage selection is a contiguous range of the linear pass. A pipeline stage
-before `--from` must already be complete; otherwise the command exits 1 and
-names the missing prerequisite. `--force` is the only way to recompute a
+Pipeline stage selection is a contiguous range of the linear pass. A pipeline
+stage before `--from` must already be complete; otherwise the command exits 1
+and names the missing prerequisite. `--force` is the only way to recompute a
 complete pipeline stage. A forced unit that produces different bytes aborts the
 force with exit 1 and leaves the committed part in place.
 
@@ -695,21 +698,21 @@ and the canonical hash.
 `--external-benchmark` names a Parquet program set, not a config file. It is a
 P1 input; a P0 run does not pass it. At P1 run start the orchestrator hashes its
 bytes and records `external_benchmark` with the URI, name, revision, split, and
-hash in `run.json`. `05` re-reads that path and rejects a file whose hash differs,
-so a resume cannot silently check against a different set.
+hash in `run.json`. `05` re-reads that path and rejects a file whose hash
+differs, so a resume cannot silently check against a different set.
 
 `--review-ledger` and `--residual-ledger` name the two human and sampled control
-inputs `05` reads under the `full` validation mode. They are review provenance, not run
-identity: a changed ledger changes whether the export passes, not `run_id`, and
-the release manifest records their hashes outside `release_id`. The absence
-ledger is derived by `05` and has no input flag.
+inputs `05` reads under the `full` validation mode. They are review provenance,
+not run identity: a changed ledger changes whether the export passes, not
+`run_id`, and the release manifest records their hashes outside `release_id`.
+The absence ledger is derived by `05` and has no input flag.
 
 ### 9.2 `status`
 
 `status` reads the run directory and prints the `run_id`, each pipeline stage's
-complete or partial state, the unit counts from the part key columns, the failure
-counts, and the current `release_id`. It takes no lock and is safe while a run is
-active.
+complete or partial state, the unit counts from the part key columns, the
+failure counts, and the current `release_id`. It takes no lock and is safe while
+a run is active.
 
 ### 9.3 `list`
 
@@ -766,10 +769,10 @@ It is created with an exclusive create. On startup:
 The lock is removed on a clean exit, on `SIGINT`, and on a blocked run. A crash
 leaves a stale lock that the same host detects.
 
-Startup removes `*.tmp-*` files and `.tmp-*` directories under the run directory.
-It never removes a committed part, a failure part, or a pipeline stage marker.
-A committed part without a marker is valid partial progress; a marker without
-its parts is an integrity error.
+Startup removes `*.tmp-*` files and `.tmp-*` directories under the run
+directory. It never removes a committed part, a failure part, or a pipeline
+stage marker. A committed part without a marker is valid partial progress; a
+marker without its parts is an integrity error.
 
 `--force <pipeline stage>` recomputes every unit of that pipeline stage. It
 writes the replacement parts to temp paths and compares each with the committed
@@ -792,16 +795,16 @@ visible `release.parquet` in a new release directory.
 The run manifest carries the `TolerancePolicy` defined in
 [`pipeline/extraction/graph-persistence.md`](pipeline/extraction/graph-persistence.md#tolerance):
 `millimetre`, `square_millimetre`, `cubic_millimetre`, `degree`, `radian`, and
-`unitless`. The policy is read from `generator/config/tolerance.yaml`, validated, and
-copied into the manifest with `tolerance_policy_version` and
+`unitless`. The policy is read from `generator/config/tolerance.yaml`,
+validated, and copied into the manifest with `tolerance_policy_version` and
 `tolerance_policy_sha256`.
 
 `tolerance_policy_sha256` is over the canonical policy object, not the file
-bytes. `policy_files.tolerance.sha256` is the file hash. A change to any entry is
-a new policy version, a new `tolerance_policy_sha256`, and a new graph artifact
-identity. A measurement `tolerance` of null inherits the policy entry for its
-unit; a non-null value overrides it. Answer-scoring tolerance is separate and
-belongs to the task definition and the release `tolerance` field.
+bytes. `policy_files.tolerance.sha256` is the file hash. A change to any entry
+is a new policy version, a new `tolerance_policy_sha256`, and a new graph
+artifact identity. A measurement `tolerance` of null inherits the policy entry
+for its unit; a non-null value overrides it. Answer-scoring tolerance is
+separate and belongs to the task definition and the release `tolerance` field.
 
 The file has this shape:
 
@@ -829,8 +832,10 @@ Validation rules:
 
 ## 12. What is not here
 
-- Artifact ownership, identity summary, and format: [`artifacts.md`](artifacts.md).
-- Typed pipeline stage I/O: [`pipeline/io-contracts.md`](pipeline/io-contracts.md).
+- Artifact ownership, identity summary, and format:
+  [`artifacts.md`](artifacts.md).
+- Typed pipeline stage I/O:
+  [`pipeline/io-contracts.md`](pipeline/io-contracts.md).
 - Release columns and the release manifest:
   [`../requirements/release-dataset-contract.md`](../requirements/release-dataset-contract.md).
 - The `TolerancePolicy` shape:

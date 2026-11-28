@@ -30,8 +30,8 @@ The first run allocates `<tmp>/runs/run0001`.
   each part's metadata carries `cadqa.pipeline_stage`,
   `cadqa.unit_key`, `cadqa.artifact_identity_sha256`, `cadqa.schema_version`,
   `cadqa.generator_version`, and `cadqa.complete=true`;
-- the `02b` pipeline stage marker is absent, and `generator status` reports `02b`
-  partial with five of twelve units;
+- the `02b` pipeline stage marker is absent, and `generator status` reports
+  `02b` partial with five of twelve units;
 - the process exits 130.
 
 **When** the test runs the same command again with the same runs root.
@@ -50,13 +50,15 @@ The first run allocates `<tmp>/runs/run0001`.
 `test_run_contract_run_directory_allocation` — a changed `release_seed` produces
 a different `run_id` and allocates `<tmp>/runs/run0002`. `--new-run` with the
 `run0001` request allocates `<tmp>/runs/run0003`, produces byte-identical
-`release.parquet`, and keeps the same `release_id`. `generator list --runs-root
-<tmp>/runs` prints `run0001`, `run0002`, and `run0003` in that order. A `run0004` directory without `run.json` is printed as
+`release.parquet`, and keeps the same `release_id`.
+`generator list --runs-root <tmp>/runs` prints `run0001`, `run0002`, and
+`run0003` in that order. A `run0004` directory without `run.json` is printed as
 `invalid` and makes `list` exit 1; a `run0005` directory whose `run.json` has
 `run_number=6` is also `invalid`; a `notes/` directory is ignored.
 `--run-dir <tmp>/runs/notes` exits 1 because the basename is not `run<NNNN>`.
 `--run-dir <tmp>/runs/run0002` with the `run0001` request exits 1, names the
-first differing declared field, and writes no part. `--run-dir <tmp>/runs/run0001` resumes `run0001`.
+first differing declared field, and writes no part.
+`--run-dir <tmp>/runs/run0001` resumes `run0001`.
 
 `test_run_contract_flushes_during_a_pipeline_stage` — a fixture program sleeps
 long enough to observe a part before that pipeline stage finishes. With
@@ -72,8 +74,8 @@ identities do not change. A doctored `02b` part makes the force abort with exit
 the force succeeds.
 
 `test_run_contract_manifest_mismatch` — resuming `run0001` with `--run-dir` and
-a changed `release-checks.yaml` changes `checks_policy_sha256`; the run exits 1 before
-any pipeline stage, names the field, and writes no part. A changed
+a changed `release-checks.yaml` changes `checks_policy_sha256`; the run exits 1
+before any pipeline stage, names the field, and writes no part. A changed
 `release_seed` does the same. Without `--run-dir`, the same changed input
 allocates a new run directory instead of resuming `run0001`.
 
@@ -89,8 +91,8 @@ one run directory; the loser exits 1 on the run lock and the winner continues.
 `test_run_contract_exit_codes` — success is 0, a blocked run is 1, a usage error
 is 2, and `SIGINT` is 130.
 
-`test_run_contract_status` — `status` reports complete or partial per pipeline stage,
-the unit counts, the failure counts, and the current `release_id`. It
+`test_run_contract_status` — `status` reports complete or partial per pipeline
+stage, the unit counts, the failure counts, and the current `release_id`. It
 reads the run directory while a run is active and takes no lock.
 
 **TDD pin:** pins the run manifest, the shard Parquet part as the completion
@@ -101,7 +103,8 @@ the resume rule, the force rule, the run lock, and the exit codes before the
 ## Failure-mode tests
 
 - `test_run_contract_corrupt_part` — a truncated part fails to parse; the run
-  exits 1 and names the file; `--force <pipeline stage>` replaces it and resumes.
+  exits 1 and names the file; `--force <pipeline stage>` replaces it and
+  resumes.
 - `test_run_contract_stale_part` — a part with an old
   `cadqa.artifact_identity_sha256` is ignored, the unit is recomputed, and the
   stale part is removed after the new pipeline stage marker is written.
@@ -118,12 +121,12 @@ the resume rule, the force rule, the run lock, and the exit codes before the
   resume does not retry the rejected unit or recompute a successful sibling. A
   shard whose units all fail writes no success part and its failure rows are the
   completion marker.
-- `test_run_contract_tolerance_policy` — a `tolerance.yaml` missing a unit, naming
-  an unknown unit, giving an `absolute` entry no unit, giving a `relative` entry a
-  unit, or giving an `exact` entry a value each exit 1 before any pipeline stage
-  and name the entry. A valid policy is copied into `run.json` with
-  `tolerance_policy_version` and `tolerance_policy_sha256`, and the hash is over
-  the canonical policy object, not the file bytes.
+- `test_run_contract_tolerance_policy` — a `tolerance.yaml` missing a unit,
+  naming an unknown unit, giving an `absolute` entry no unit, giving a
+  `relative` entry a unit, or giving an `exact` entry a value each exit 1 before
+  any pipeline stage and name the entry. A valid policy is copied into
+  `run.json` with `tolerance_policy_version` and `tolerance_policy_sha256`, and
+  the hash is over the canonical policy object, not the file bytes.
 
 ## What this does not prove
 

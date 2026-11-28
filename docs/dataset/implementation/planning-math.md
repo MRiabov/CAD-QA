@@ -6,7 +6,8 @@ this document explains how the constraints combine.
 
 ## Inputs
 
-- The task-definition rules from `pipeline/03-task-generation/03b-construct-task-definitions/README.md`.
+- The task-definition rules from
+  `pipeline/03-task-generation/03b-construct-task-definitions/README.md`.
 - The program capability census for each selected program, derived from its
   CAD graph.
 - The release implementation scope, from the product priorities.
@@ -19,9 +20,9 @@ this document explains how the constraints combine.
 P0/P1/P2 describe implementation order for requirements and generation inputs.
 They are not task labels. The first release implements the P0 values and
 contains tasks with task reasoning step counts 1 through 5. The thesis release
-adds the P1 6–10 tiers when the 6–10 release gate in `requirements/PRD.md` section 6.1
-passes. Later releases add P1 and P2 values and are cumulative. A task is never
-labelled P0, P1, or P2.
+adds the P1 6–10 tiers when the 6–10 release gate in `requirements/PRD.md`
+section 6.1 passes. Later releases add P1 and P2 values and are cumulative. A
+task is never labelled P0, P1, or P2.
 
 Coverage and balance are checked against the values implemented by the release.
 A value deferred to a later implementation scope is not a gap in the current
@@ -35,8 +36,8 @@ must appear:
 
 - task target category;
 - clue type;
-- clue reduction form, for task clues that carry a reference and as a coverage-only
-  dimension in P0;
+- clue reduction form, for task clues that carry a reference and as a
+  coverage-only dimension in P0;
 - answer meaning;
 - answer format.
 
@@ -100,14 +101,15 @@ plan-level bounds, and the split rule. The quota allocator applies them.
 ## Splits
 
 The split unit is the CADEvolve program family, not the program or the task. A
-CADEvolve program family is a CADEvolve generator family or a CADEvolve-predicted
-ABC/ShapeNet mesh family; P and C versions of the same family share a family ID. All
-tasks from one group share one split, and no group appears in both training and
-evaluation.
+CADEvolve program family is a CADEvolve generator family or a
+CADEvolve-predicted ABC/ShapeNet mesh family; P and C versions of the same
+family share a family ID. All tasks from one group share one split, and no group
+appears in both training and evaluation.
 
 ## Implementation choices
 
-- **Planning strategy:** quota planning, not enumerate-and-cut; see pipeline stage `03a`.
+- **Planning strategy:** quota planning, not enumerate-and-cut; see pipeline
+  stage `03a`.
 - **Conditional share allocation:** allocated from the global targets before
   construction; see pipeline stage `03a`.
 - **Tie-break rule:** deterministic; see pipeline stage `03a`.

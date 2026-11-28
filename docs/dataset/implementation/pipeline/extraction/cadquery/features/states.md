@@ -2,8 +2,8 @@
 
 **Parent:** [`../algorithm/runtime.md`](../algorithm/runtime.md).
 
-A state is the shape after a solid state producing operation. States are recorded after
-the instrumented assignment returns. The capture algorithm is in
+A state is the shape after a solid state producing operation. States are
+recorded after the instrumented assignment returns. The capture algorithm is in
 [`../algorithm/runtime.md`](../algorithm/runtime.md).
 
 | Field | Field type | Origin | Required | Meaning | Consumer |
@@ -23,24 +23,26 @@ the instrumented assignment returns. The capture algorithm is in
 | `entity_table_ref` | string | CadQuery | yes | `entity:<state_id>`. | cadquery/solids |
 | `source_span` | SourceSpan | AST | yes | Producing assignment span. | review |
 
-The kernel calls for volume, bounding box, centroid, counts, validity, and
-solid detection are in [`../algorithm/geometry-classification.md`](../algorithm/geometry-classification.md).
+The kernel calls for volume, bounding box, centroid, counts, validity, and solid
+detection are in
+[`../algorithm/geometry-classification.md`](../algorithm/geometry-classification.md).
 
 ## Capture rules
 
-- Record a state only for an operation classified `solid state producing` and only
-  when its runtime result contains a solid.
-- A non-solid result for a solid state producing operation is a `non_solid_result`
-  failure.
+- Record a state only for an operation classified `solid state producing` and
+  only when its runtime result contains a solid.
+- A non-solid result for a solid state producing operation is a
+  `non_solid_result` failure.
 - An invalid shape is recorded with `is_valid = false`; it cannot support an
   answer. `02c` rejects a program whose final state is invalid with
   `invalid_final_state` (`corpus_defect`), so the state is not copied into an
   accepted graph (`EX-32`,
   [`validation.md`](../../validation.md#invalid-final-state)). An invalid
-  intermediate state is not this rejection because P0 binds the final state only.
+  intermediate state is not this rejection because P0 binds the final state
+  only.
 - A failed operation produces a failure tombstone, not a state.
 - The final state is the last shape snapshot in operation order. If a program
   produces no state, execution fails with `no_state`.
 - Counts and geometry are measured, not derived from program text.
-- State identity is the canonical entity table plus `shape_hash`; raw BRep is not
-  persisted.
+- State identity is the canonical entity table plus `shape_hash`; raw BRep is
+  not persisted.

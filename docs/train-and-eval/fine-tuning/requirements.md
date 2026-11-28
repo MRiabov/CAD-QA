@@ -1,14 +1,16 @@
 # Fine-tuning — requirements (intended vs verified)
 
-**Status:** active, 2026-10-09. Rewritten to the Phase 3 design (`training.md`, `data.md`, `system.md`);
-the 2026-08 gemma pipeline is superseded (FT-D11, FT-D12).
+**Status:** active, 2026-10-09. Rewritten to the Phase 3 design (`training.md`,
+`data.md`, `system.md`); the 2026-08 gemma pipeline is superseded (FT-D11,
+FT-D12).
 
 ## How to read this
 
-Each row states the **intended** requirement for a pipeline stage, whether it is **verified**, and the
-evidence. The Phase 3 code is not written yet, so every pipeline stage is `missing` or
-`[unverified — needs <env>]`; the retained loader/tool contract is carried forward as an interface and
-re-implemented, not reused verbatim (FT-D12).
+Each row states the **intended** requirement for a pipeline stage, whether it is
+**verified**, and the evidence. The Phase 3 code is not written yet, so every
+pipeline stage is `missing` or `[unverified — needs <env>]`; the retained
+loader/tool contract is carried forward as an interface and re-implemented, not
+reused verbatim (FT-D12).
 
 ## Intended vs verified by pipeline stage
 
@@ -35,55 +37,70 @@ re-implemented, not reused verbatim (FT-D12).
 ## Environment
 
 - **Python:** 3.12 (`uv.lock`); package manager `uv`.
-- **GPU:** training and evaluation require CUDA. No live box exists at this commit.
-- **Credentials:** `OPENROUTER_API_KEY` (teacher); HF access for the dataset artifacts.
-- **Phase 3 stack:** LFM2.5 + `liquid-finetune` (FT-D11). The 2026-08 unsloth/gemma pins (`runs/`,
-  untracked) are superseded and were never reproducible from tracked files.
+- **GPU:** training and evaluation require CUDA. No live box exists at this
+  commit.
+- **Credentials:** `OPENROUTER_API_KEY` (teacher); HF access for the dataset
+  artifacts.
+- **Phase 3 stack:** LFM2.5 + `liquid-finetune` (FT-D11). The 2026-08
+  unsloth/gemma pins (`runs/`, untracked) are superseded and were never
+  reproducible from tracked files.
 
 ## What "done" would require
 
-1. An immutable dataset file with tagged revisions and a three-way group-safe split: `sft_train` (~70%),
-   `rl_train` (~15%), and `eval` (~15%) (`data.md` §5).
-2. A `TrainingExample` → Liquid `messages` converter; a mix built only from `sft_train` and
-   rejection-sampled or execution-verified (FT-D17).
+1. An immutable dataset file with tagged revisions and a three-way group-safe
+   split: `sft_train` (~70%), `rl_train` (~15%), and `eval` (~15%) (`data.md`
+   §5).
+2. A `TrainingExample` → Liquid `messages` converter; a mix built only from
+   `sft_train` and rejection-sampled or execution-verified (FT-D17).
 3. The two-phase SFT measured against the base on the `eval` slice.
-4. The RL-readiness gate recorded on `rl_train` (never `sft_train`); RL/RFT decided from it (FT-D13).
-5. One scorer, agreed across evaluation and reward; a run manifest per reported number, including the
-   three pool counts and hashes.
+4. The RL-readiness gate recorded on `rl_train` (never `sft_train`); RL/RFT
+   decided from it (FT-D13).
+5. One scorer, agreed across evaluation and reward; a run manifest per reported
+   number, including the three pool counts and hashes.
 
 ## Open questions
 
-- **Q4.** Reconcile the `liquid-finetune` CUDA pin (`vllm==0.22.0`) with the serving need (LFM2.5
-  native `Lfm2ForCausalLM` ≥0.23) — one tracked environment or two (`pipeline/07-serving.md` Q2;
-  `../../../plans/oct-8/trust-audit.md` Q3). **Current state (2026-10-19):** upstream `main` still pins
-  `vllm==0.22.0` (`pyproject.toml`/`uv.lock`); the LFM2.5 vLLM recipe states ≥0.23.0. SFT and evaluation
-  use HF Transformers and are unaffected. The 0.22-vs-0.23 gap is **unverified, not proven broken** —
-  LFM2.5 uses the same `Lfm2ForCausalLM` family, so 0.22 may load it even though 0.23 is the official
-  recipe. Plan: smoke-test LFM2.5 on the pinned 0.22 for async eval/GRPO; if it fails, use a separate
-  `vllm>=0.23` environment. Do not override the training pin blindly.
+- **Q4.** Reconcile the `liquid-finetune` CUDA pin (`vllm==0.22.0`) with the
+  serving need (LFM2.5 native `Lfm2ForCausalLM` ≥0.23) — one tracked environment
+  or two (`pipeline/07-serving.md` Q2; `../../../plans/oct-8/trust-audit.md`
+  Q3). **Current state (2026-10-19):** upstream `main` still pins `vllm==0.22.0`
+  (`pyproject.toml`/`uv.lock`); the LFM2.5 vLLM recipe states ≥0.23.0. SFT and
+  evaluation use HF Transformers and are unaffected. The 0.22-vs-0.23 gap is
+  **unverified, not proven broken** — LFM2.5 uses the same `Lfm2ForCausalLM`
+  family, so 0.22 may load it even though 0.23 is the official recipe. Plan:
+  smoke-test LFM2.5 on the pinned 0.22 for async eval/GRPO; if it fails, use a
+  separate `vllm>=0.23` environment. Do not override the training pin blindly.
 
 ## Resolved questions
 
-- **Q1.** *(2026-10-09)* **vLLM is the default GPU runtime** (native LFM2.5 from ≥0.23; the current
-  `liquid-finetune` lock pins 0.22, so the 0.22 smoke test in Q4 gates async eval/GRPO; matches the
-  LEAP/TRL rollouts); **SGLang** only if the DSpark speculator is adopted (FT-D22 Q4). Serving is a separate
-  inference runtime that loads the **adapter** (base + adapter), not a merged LLM model, and never the
-  optimizer (FT-D20, FT-D23); evaluation runs on **HF Transformers** (the reference runtime), so it
-  needs no serving-parity check.
-- **Q2.** *(2026-10-20)* **The Phase 3 code lives under `train_and_eval/pipeline/`.** Each pipeline stage
-  is a module or package there named to mirror its step doc; a stage that exceeds the 800-line policy
-  becomes a stage package (for example `train_and_eval/pipeline/01_rows_loader/`, matching
-  `01-rows-loader.md`) rather than a new top-level package. The 1,200-line ceiling still applies.
-  Numeric-prefixed folders are code-layout names; importable module names remain legal Python
-  identifiers. The retained rows-loader and typed tool contract stay in `train_and_eval/` until
-  re-implemented against the Phase 3 typed contract (FT-D12).
-- **Q3.** *(2026-10-20)* **One append-only `run_manifest.json` per run, generated by
-  `train_and_eval/pipeline/manifest.py`.** The manifest is a Pydantic `RunManifest` (version 1) with a
-  `stages[]` list. Each pipeline stage appends its record — dataset/artifact references plus SHA-256,
-  row counts, seeds, exact command, git SHA, and the resolved config; 03 adds the `sft_train` /
-  `rl_train` / `eval` split manifest (counts, group hashes, seed) and the mix report, 04 the
-  `liquid-finetune` revision and resolved training config, and 05/06 the eval cadence. The generator is
-  runnable as `python -m train_and_eval.pipeline.manifest`. The pre-registered analysis block is frozen,
-  hashed, and never rewritten by a later stage. The field list remains owned by `training.md` §4 step 7
-  and `evaluation/plan.md` §5.2; this decision fixes the artifact shape, append-only rule, and generator
-  entry point (TA-E3, determinism).
+- **Q1.** *(2026-10-09)* **vLLM is the default GPU runtime** (native LFM2.5 from
+  ≥0.23; the current `liquid-finetune` lock pins 0.22, so the 0.22 smoke test in
+  Q4 gates async eval/GRPO; matches the LEAP/TRL rollouts); **SGLang** only if
+  the DSpark speculator is adopted (FT-D22 Q4). Serving is a separate inference
+  runtime that loads the **adapter** (base + adapter), not a merged LLM model,
+  and never the optimizer (FT-D20, FT-D23); evaluation runs on
+  **HF Transformers** (the reference runtime), so it needs no serving-parity
+  check.
+- **Q2.** *(2026-10-20)*
+  **The Phase 3 code lives under `train_and_eval/pipeline/`.** Each pipeline
+  stage is a module or package there named to mirror its step doc; a stage that
+  exceeds the 800-line policy becomes a stage package (for example
+  `train_and_eval/pipeline/01_rows_loader/`, matching `01-rows-loader.md`)
+  rather than a new top-level package. The 1,200-line ceiling still applies.
+  Numeric-prefixed folders are code-layout names; importable module names remain
+  legal Python identifiers. The retained rows-loader and typed tool contract
+  stay in `train_and_eval/` until re-implemented against the Phase 3 typed
+  contract (FT-D12).
+- **Q3.** *(2026-10-20)* **One append-only `run_manifest.json` per run,
+  generated by `train_and_eval/pipeline/manifest.py`.** The manifest is a
+  Pydantic `RunManifest` (version 1) with a `stages[]` list. Each pipeline stage
+  appends its record — dataset/artifact references plus SHA-256, row counts,
+  seeds, exact command, git SHA, and the resolved config; 03 adds the
+  `sft_train` / `rl_train` / `eval` split manifest (counts, group hashes, seed)
+  and the mix report, 04 the `liquid-finetune` revision and resolved training
+  config, and 05/06 the eval cadence. The generator is runnable as
+  `python -m train_and_eval.pipeline.manifest`. The pre-registered analysis
+  block is frozen, hashed, and never rewritten by a later stage. The field list
+  remains owned by `training.md` §4 step 7 and `evaluation/plan.md` §5.2; this
+  decision fixes the artifact shape, append-only rule, and generator entry point
+  (TA-E3, determinism).

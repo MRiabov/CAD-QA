@@ -143,14 +143,48 @@ def test_allow_marker_exempts_line(tmp_path: Path) -> None:
     assert scan_file(doc, rules) == []
 
 
-def test_allow_marker_does_not_exempt_other_lines(tmp_path: Path) -> None:
+def test_allow_marker_exempts_wrapped_paragraph(tmp_path: Path) -> None:
     rules = parse_rules(GLOSSARY)
     doc = tmp_path / "doc.md"
     doc.write_text(
-        "the source <!-- dont-say: allow -->\nthe source\n", encoding="utf-8"
+        "the source is quoted here,\nand continues <!-- dont-say: allow -->\n",
+        encoding="utf-8",
+    )
+    assert scan_file(doc, rules) == []
+
+
+def test_allow_marker_does_not_exempt_another_paragraph(tmp_path: Path) -> None:
+    rules = parse_rules(GLOSSARY)
+    doc = tmp_path / "doc.md"
+    doc.write_text(
+        "the source <!-- dont-say: allow -->\nstill the first paragraph\n\n"
+        "the source\n",
+        encoding="utf-8",
     )
     hits = scan_file(doc, rules)
-    assert [hit.line for hit in hits] == [2]
+    assert [hit.line for hit in hits] == [4]
+
+
+def test_wrapped_qualified_term_is_allowed(tmp_path: Path) -> None:
+    rules = parse_rules(GLOSSARY)
+    doc = tmp_path / "doc.md"
+    doc.write_text("The clue\ntype is clear.\n", encoding="utf-8")
+    assert scan_file(doc, rules) == []
+
+
+def test_wrapped_bare_term_is_a_hit_on_its_first_line(tmp_path: Path) -> None:
+    rules = parse_rules(GLOSSARY)
+    doc = tmp_path / "doc.md"
+    doc.write_text("The query\nprogram is here.\n", encoding="utf-8")
+    hits = scan_file(doc, rules)
+    assert [(hit.line, hit.rule.phrase) for hit in hits] == [(1, "query program")]
+
+
+def test_list_items_are_not_joined(tmp_path: Path) -> None:
+    rules = parse_rules(GLOSSARY)
+    doc = tmp_path / "doc.md"
+    doc.write_text("- the query\n- program is here\n", encoding="utf-8")
+    assert scan_file(doc, rules) == []
 
 
 def test_allow_file_marker_exempts_whole_file(tmp_path: Path) -> None:
@@ -167,10 +201,10 @@ def test_allow_file_marker_must_be_a_comment_line(tmp_path: Path) -> None:
     rules = parse_rules(GLOSSARY)
     doc = tmp_path / "doc.md"
     doc.write_text(
-        "Document `dont-say: allow-file` in prose.\nthe source\n", encoding="utf-8"
+        "Document `dont-say: allow-file` in prose.\n\nthe source\n", encoding="utf-8"
     )
     hits = scan_file(doc, rules)
-    assert [hit.line for hit in hits] == [2]
+    assert [hit.line for hit in hits] == [3]
 
 
 def test_allow_file_marker_is_ignored_below_the_header(tmp_path: Path) -> None:
@@ -282,11 +316,11 @@ def test_a_fence_line_carrying_a_backtick_is_prose(tmp_path: Path) -> None:
     rules = parse_rules(GLOSSARY)
     doc = tmp_path / "doc.md"
     doc.write_text(
-        "```text``` renders a fenced block with the source.\nthe source\n",
+        "```text``` renders a fenced block with the source.\n\nthe source\n",
         encoding="utf-8",
     )
     hits = scan_file(doc, rules)
-    assert [hit.line for hit in hits] == [1, 2]
+    assert [hit.line for hit in hits] == [1, 3]
 
 
 def test_comment_prose_is_scanned_in_code(tmp_path: Path) -> None:

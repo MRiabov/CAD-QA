@@ -1,13 +1,14 @@
 # Task reasoning step support table
 
-**Status:** draft, 2026-11-27. This document defines the derived QA baseline used
-to check a release. It is a run artifact consumed by `03a` allocate task quotas
-and `05` validate and export release; it is not a release file (`DS-ADR-18`).
+**Status:** draft, 2026-11-27. This document defines the derived QA baseline
+used to check a release. It is a run artifact consumed by `03a` allocate task
+quotas and `05` validate and export release; it is not a release file
+(`DS-ADR-18`).
 
 ## Role
 
-The **task reasoning step support table** records which target categories, clue type,
-clue reduction forms, answer meanings, and answer formats the constructor
+The **task reasoning step support table** records which target categories, clue
+type, clue reduction forms, answer meanings, and answer formats the constructor
 produced at each task reasoning step count over the coverage fixture set.
 
 It exists to check the dataset:
@@ -25,8 +26,8 @@ so a cell the table does not support has no quota target and no share. A
 zero.
 
 The table is derived from the constructor, using the rules in
-[`pipeline/03-task-generation/03b-construct-task-definitions/README.md`](pipeline/03-task-generation/03b-construct-task-definitions/README.md). It is not
-hand-authored, and `03b` does not read it to decide what to attempt.
+[`pipeline/03-task-generation/03b-construct-task-definitions/README.md`](pipeline/03-task-generation/03b-construct-task-definitions/README.md).
+It is not hand-authored, and `03b` does not read it to decide what to attempt.
 
 The derivation takes `implementation_scope` from the requirement priority
 marks. That derivation is the implementation-scope filter: a value above the
@@ -53,8 +54,8 @@ needs an answer step:
 - `observation -> A`, asking for the identity of `A`: 1 step.
 
 A dimension value is **supported** at a task reasoning step count when the
-constructor produces at least one valid definition of exactly that many steps for
-it, over the coverage fixture set:
+constructor produces at least one valid definition of exactly that many steps
+for it, over the coverage fixture set:
 
 ```text
 support(dimension_value, task_reasoning_step_count)
@@ -83,8 +84,9 @@ not a test detail.
   [`pipeline/testing/fixtures/`](pipeline/testing/fixtures/). The hash is
   checked, so an edited fixture fails.
 - A fixture is chosen from the pinned pool for a capability it exercises:
-  several solid states, a pair relation, a CadQuery profile, a CadQuery workplane,
-  and a feature-added region. One program may cover several capabilities.
+  several solid states, a pair relation, a CadQuery profile, a CadQuery
+  workplane, and a feature-added region. One program may cover several
+  capabilities.
 - A fixture is representative, not degenerate. A solid built only to make one
   cell true is not a fixture.
 - The graph is derived, not committed: `02a` extract CadQuery AST, `02b` execute
@@ -118,9 +120,10 @@ current pool would change whenever a program was added or removed, which would
 make coverage gaps and specification defects indistinguishable. The pool is
 used once, when a fixture or an expected row is added.
 
-An absent cell means the fixture set produced no valid definition for it; it does
-not prove that no valid definition exists. Every absent cell carries a reason code
-from the closed set below, so an absence is explained rather than left blank.
+An absent cell means the fixture set produced no valid definition for it; it
+does not prove that no valid definition exists. Every absent cell carries a
+reason code from the closed set below, so an absence is explained rather than
+left blank.
 
 ## The produced table
 
@@ -183,18 +186,18 @@ construction defect, and it does not appear here as a coverage miss.
 
 ## Producer and readers
 
-- `03a` derives the rows in-process from the constructor over the fixture set and
-  writes the produced table before it allocates quotas. It records
+- `03a` derives the rows in-process from the constructor over the fixture set
+  and writes the produced table before it allocates quotas. It records
   `support_schema_version` and `support_table_sha256` in the `TaskQuotaPlan`.
-- `05` reads the produced table, requires its SHA-256 and schema version to equal
-  the ones in the plan, and records both in `manifest.json`. A mismatch is an
-  input error and blocks the export.
+- `05` reads the produced table, requires its SHA-256 and schema version to
+  equal the ones in the plan, and records both in `manifest.json`. A mismatch is
+  an input error and blocks the export.
 - The dataset browser reads the produced table from the run to order its review
   queue; it does not read a release copy.
 - No pipeline stage copies the table into the release. The table is an input to
   the coverage and balance checks, and the checks carry its per-cell result:
-  every `coverage` and balance row records `supported_cell` and `reason_code`, so a
-  reader sees why a cell is absent without the matrix.
+  every `coverage` and balance row records `supported_cell` and `reason_code`,
+  so a reader sees why a cell is absent without the matrix.
 
 ## Validation use
 

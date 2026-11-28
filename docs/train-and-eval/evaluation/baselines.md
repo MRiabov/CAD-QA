@@ -1,33 +1,35 @@
 # Baselines
 
 **Status:** `stale` — the shortcut-heuristic baseline families recorded under
-`runs/` were produced against the pre-graph-first row schema and their generating
-code is no longer at HEAD; only the simple baselines and the oracle key-path check
-are current. 2026-10-07.
+`runs/` were produced against the pre-graph-first row schema and their
+generating code is no longer at HEAD; only the simple baselines and the oracle
+key-path check are current. 2026-10-07.
 
 ## Purpose
 
-Record what an LLM model must beat on CAD-QA: the trivial and shortcut systems whose
-accuracy bounds how much of the benchmark is answerable without real CAD
+Record what an LLM model must beat on CAD-QA: the trivial and shortcut systems
+whose accuracy bounds how much of the benchmark is answerable without real CAD
 reasoning, and the reference numbers for small and cost-effective LLM models.
 
 ## Requirement
 
 The paper's claim that models fail CAD reasoning is only credible if a shortcut
-system that exploits assignment names, operation order, literal arguments, or simple
-patterns in the CadQuery program cannot answer the benchmark. A baseline is meaningful only when it
-runs under the same grading contract as the LLM model (`train_and_eval/grading/grade.py`)
-and is reported separately from geometry-reasoning accuracy
-(`specs/research-experiment-spec.md`, "Primary Setting").
+system that exploits assignment names, operation order, literal arguments, or
+simple patterns in the CadQuery program cannot answer the benchmark. A baseline
+is meaningful only when it runs under the same grading contract as the LLM model
+(`train_and_eval/grading/grade.py`) and is reported separately from
+geometry-reasoning accuracy (`specs/research-experiment-spec.md`, "Primary
+Setting").
 
 ## Baseline families
 
-Each family's status is one tag. "Recorded run" is what was actually executed and
-preserved; "Code" is what exists at HEAD unless marked otherwise. The historical
-heuristic families were defined in `train_and_eval/grading/baselines.py` at commit `85cb532`
-("Add P0 shortcut baselines") and removed in commit `a0187dd` ("Pruning and
-re-doing") when dataset generation moved to the graph-first design; they are not present
-at `512a514`.
+Each family's status is one tag. "Recorded run" is what was actually executed
+and preserved; "Code" is what exists at HEAD unless marked otherwise. The
+historical heuristic families were defined in
+`train_and_eval/grading/baselines.py` at commit `85cb532` ("Add P0 shortcut
+baselines") and removed in commit `a0187dd` ("Pruning and re-doing") when
+dataset generation moved to the graph-first design; they are not present at
+`512a514`.
 
 | Family | Logic | Code | Recorded run | Status |
 |---|---|---|---|---|
@@ -45,25 +47,27 @@ at `512a514`.
 
 Notes on interpretation:
 
-- The oracle is an **identity check on the key path**, not an LLM model result. Its 1.0
-  is evidence that the public/private merge and parser accept the gold encoding; it
-  does not establish grader correctness on wrong answers (see `harness.md`).
+- The oracle is an **identity check on the key path**, not an LLM model result.
+  Its 1.0 is evidence that the public/private merge and parser accept the gold
+  encoding; it does not establish grader correctness on wrong answers (see
+  `harness.md`).
 - The historical heuristic numbers were measured on the pre-graph-first rows
   (`task_type`, `labels`, `target_feature_id`), a different row schema from the
-  current `answer_format`/`logical_hop_count` contract. Treat them as directional
-  evidence that shortcuts do not solve the geometry rows, not as current baseline
-  numbers.
+  current `answer_format`/`logical_hop_count` contract. Treat them as
+  directional evidence that shortcuts do not solve the geometry rows, not as
+  current baseline numbers.
 - `majority_answer` at HEAD computes one global majority answer, while the
   historical runner used a per-`task_type` majority. The HEAD code is
   `exists`/unchecked; no recording of the HEAD form was found.
 
 ## Cost-effective LLM model runs
 
-The evaluation contract targets cost-effective models at or below 30% on the hard
-slices (`PRD.md`, "Evaluation contract"; `docs/_archive/paper/cadqa_draft.md`). The recorded
-Harbor numbers for big LLM models are on the **rc10 clean-100 slice (0-hop, easy)** — the
-easiest slice, not the hard target slice — and are quoted as context for the
-small LLM model baseline in the experiment record.
+The evaluation contract targets cost-effective models at or below 30% on the
+hard slices (`PRD.md`, "Evaluation contract";
+`docs/_archive/paper/cadqa_draft.md`). The recorded Harbor numbers for big LLM
+models are on the **rc10 clean-100 slice (0-hop, easy)** — the easiest slice,
+not the hard target slice — and are quoted as context for the small LLM model
+baseline in the experiment record.
 
 | LLM model | Setting | Recorded result | Evidence | Status |
 |---|---|---|---|---|
@@ -74,45 +78,48 @@ small LLM model baseline in the experiment record.
 | gemma-4-E2B base (`google/gemma-4-E2B-it`) | local harness, `no_tools` LLM harness | rc10 30/100; release10k (2–5 hop) 14/100 | `docs/experiments/2026-08-08-gemma-e2b-bench.md#results` | `exists` |
 | gemma-4-E2B + native-format SFT | local harness, 12 held-out rows | 50% accuracy / 58.3% tool-valid (post-fix re-run 41.7% / 75%) | `docs/development-context.md#proven` | `exists` |
 
-The oracle-upper-bound setting (`tool_assisted.py`) is not an LLM model run; keep it
-separate from the cost-effective LLM model table. `deepseek-v4.1-flash` is the current teacher and the
-default Harbor LLM model (`glossary.md`, "teacher"; `docs/_archive/harbor.md`); the recorded 63% above is
-the older v4 preview and must be re-run on v4.1 before it is quoted.
+The oracle-upper-bound setting (`tool_assisted.py`) is not an LLM model run;
+keep it separate from the cost-effective LLM model table. `deepseek-v4.1-flash`
+is the current teacher and the default Harbor LLM model (`glossary.md`,
+"teacher"; `docs/_archive/harbor.md`); the recorded 63% above is the older v4
+preview and must be re-run on v4.1 before it is quoted.
 
 ## Current status
 
 Overall: `stale`. The shortcut families exist only as pre-graph-first artifacts,
-and no current-schema run of them is recorded; the simple baselines and the LLM model
-reference numbers are `exists`. Reproducing any recorded LLM model number needs a GPU
-or OpenRouter environment that is not present: `[unverified — needs <env>]`. The
-12-row SFT result is directionally encouraging but statistically unusable and must
-not be quoted as a headline (`docs/development-context.md#proven`).
+and no current-schema run of them is recorded; the simple baselines and the LLM
+model reference numbers are `exists`. Reproducing any recorded LLM model number
+needs a GPU or OpenRouter environment that is not present:
+`[unverified — needs <env>]`. The 12-row SFT result is directionally encouraging
+but statistically unusable and must not be quoted as a headline
+(`docs/development-context.md#proven`).
 
 ## What is runnable vs not
 
 - Runnable now, no GPU: the simple baselines via
-  `uv run cadqa evaluation baseline --rows <rows.parquet> --out <dir>` and the same
-  set embedded in `train_and_eval/experiment.py::run_smoke_experiment`.
+  `uv run cadqa evaluation baseline --rows <rows.parquet> --out <dir>` and the
+  same set embedded in `train_and_eval/experiment.py::run_smoke_experiment`.
 - Runnable now, with a GPU and an LLM model: the local small-LLM-model harness
   (`train_and_eval/eval/eval_bench.py`).
 - Runnable now, container/API needed: Harbor materialization and grading; a full
   Harbor run needs Docker or Daytona plus an OpenRouter key.
 - Not runnable: the historical heuristic families. The runner module named in
   `runs/heuristic_baselines/run_status.json`
-  (`scripts.evaluation.evaluate_baseline`) does not exist at HEAD, and the pruned
-  `train_and_eval/grading/baselines.py` no longer matches the current row schema.
+  (`scripts.evaluation.evaluate_baseline`) does not exist at HEAD, and the
+  pruned `train_and_eval/grading/baselines.py` no longer matches the current row
+  schema.
 
 ## Verification
 
 - Regenerate the simple baselines:
-  `uv run cadqa evaluation baseline --rows <rows.parquet> --out <dir>`, then compare
-  `baseline_metrics.json` to `runs/baseline_smoke/baseline_metrics.json` for the
-  same rows.
+  `uv run cadqa evaluation baseline --rows <rows.parquet> --out <dir>`, then
+  compare `baseline_metrics.json` to `runs/baseline_smoke/baseline_metrics.json`
+  for the same rows.
 - Re-run the current-schema oracle check:
-  `uv run cadqa evaluation tool-assisted-upper-bound ...` and confirm accuracy 1.0.
-- Re-run a cost-effective LLM model:
-  `uv run cadqa harbor materialize ...` then `harbor run -c ...`, and compare to the
-  experiment record.
+  `uv run cadqa evaluation tool-assisted-upper-bound ...` and confirm accuracy
+  1.0.
+- Re-run a cost-effective LLM model: `uv run cadqa harbor materialize ...` then
+  `harbor run -c ...`, and compare to the experiment record.
 - Re-run the small LLM model: the command under `harness.md#verification`.
 
 A baseline moves from `stale` to `verified` only when it is re-run against the
@@ -120,35 +127,40 @@ current row schema and the artifacts are preserved.
 
 ## Local decisions
 
-Consolidated in [`decisions.md`](decisions.md): **D-B1** (shortcut baselines reported separately),
-**D-B2** (the oracle is a key-path check), **D-B3** (LLM-model baselines name the slice).
+Consolidated in [`decisions.md`](decisions.md): **D-B1** (shortcut baselines
+reported separately), **D-B2** (the oracle is a key-path check), **D-B3**
+(LLM-model baselines name the slice).
 
 ## Open questions
 
-- **Q1.** Are the recorded cost-effective LLM model Harbor artifacts (trajectories, graded
-  rows) preserved anywhere, or only the headline percentages? Not found in-repo.
-- **Q2.** Should the historical heuristic families be re-implemented against the current
-  row schema, or retired in favour of the geometry-first split audit? The spec
-  still names the operation-order heuristic, which was never found in code.
+- **Q1.** Are the recorded cost-effective LLM model Harbor artifacts
+  (trajectories, graded rows) preserved anywhere, or only the headline
+  percentages? Not found in-repo.
+- **Q2.** Should the historical heuristic families be re-implemented against the
+  current row schema, or retired in favour of the geometry-first split audit?
+  The spec still names the operation-order heuristic, which was never found in
+  code.
 
 ## Resolved questions
 
-- **Q3.** *(2026-10-09)* Which slice is the canonical baseline slice for the paper — rc10 clean-100,
-  release10k, or an immutable hard test? There is no single canonical baseline slice: evaluation is
-  the set of datasets that serve H1–H4, run at four points, and baselines run on those same datasets
-  (`plan.md` D-E7; Q2).
+- **Q3.** *(2026-10-09)* Which slice is the canonical baseline slice for the
+  paper — rc10 clean-100, release10k, or an immutable hard test? There is no
+  single canonical baseline slice: evaluation is the set of datasets that serve
+  H1–H4, run at four points, and baselines run on those same datasets (`plan.md`
+  D-E7; Q2).
 
 ## Extra deliverables - P2
 
 ### Full baseline matrix by hop, relation family, and measurement scope
 
-Re-run every family on the immutable release test and publish the full breakdown, not
-just the headline accuracy.
+Re-run every family on the immutable release test and publish the full
+breakdown, not just the headline accuracy.
 
 ### No-access-to-CadQuery few-shot baseline
 
-Export the few-shot requests (`train_and_eval/grading/requests.py::few_shot_requests`)
-and report cost-effective LLM model few-shot accuracy beside zero-shot.
+Export the few-shot requests
+(`train_and_eval/grading/requests.py::few_shot_requests`) and report
+cost-effective LLM model few-shot accuracy beside zero-shot.
 
 ### Hard-slice big LLM model numbers
 

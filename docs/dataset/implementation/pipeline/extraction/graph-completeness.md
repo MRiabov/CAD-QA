@@ -50,9 +50,9 @@ executes nothing, and writes no new artifact. Its cost is a set comparison over
 rows already in memory or already in Parquet.
 
 **Calibration check.** The kernel oracle is used only in development. It
-calibrates the rule table through the extraction-graph oracle set, and an
-opt-in dev-mode runner flag can build it for a sample. It is not a pipeline stage;
-it is off by default, and it never runs on the production pool.
+calibrates the rule table through the extraction-graph oracle set, and an opt-in
+dev-mode runner flag can build it for a sample. It is not a pipeline stage; it
+is off by default, and it never runs on the production pool.
 
 **Anti-circularity invariant.** An expectation never reads the graph artifact.
 `expected_source = graph_artifact` is a contract defect. If expected and actual
@@ -84,13 +84,14 @@ must state that; the report does not claim capture completeness.
 | `cadquery_selector_result` (P1) | runtime selector result | one per result |
 | `region` | feature kind and captured state | `added` for `add_material` or `construction`, `removed` for `remove_material`, none for `modify` |
 
-An alias has no CAD graph entity. It is resolved when the target binding is read.
+An alias has no CAD graph entity. It is resolved when the target binding is
+read.
 
 ## 4. Relation completeness
 
 Cardinality is per subject unless stated otherwise. `declared by` names the
-contract section that makes the relation mandatory; `instantiated from` names the
-data or oracle that supplies the endpoints.
+contract section that makes the relation mandatory; `instantiated from` names
+the data or oracle that supplies the endpoints.
 
 | Relation | Subject | Object | Cardinality | Declared by | Instantiated from |
 |---|---|---|---|---|---|
@@ -118,9 +119,9 @@ data or oracle that supplies the endpoints.
 | `removes_material` | feature | region | one when the feature kind is `remove_material` | `graph-construction.md` §Material change | AST classification |
 | `part_of` | region | feature | one per region | `graph-construction.md` §Material change | region derivation |
 
-`adjacent_to` is emitted once per unordered face pair. The persisted direction is
-canonical; the checker compares the unordered set. Rows marked (P1) anywhere in
-this document are reported but not enforced in a P0 release.
+`adjacent_to` is emitted once per unordered face pair. The persisted direction
+is canonical; the checker compares the unordered set. Rows marked (P1) anywhere
+in this document are reported but not enforced in a P0 release.
 
 Parallelism and perpendicularity are not relation kinds. The graph stores the
 `Angle` measurement, and the pair measurement row in section 5 covers it.
@@ -154,11 +155,11 @@ their primitive rows in section 8.1. `selected_count`, `workplane_frame`, and
 does not enforce them. A `region` and a `cadquery_profile` are P0 graph
 entities, so their measurements are enforced in P0.
 
-The requirement's `Outward normal` and `Centroid coordinate` rows are not in this
-table because they are not stored measurements: the normal is a face attribute
-and the coordinate is a component of the stored `centroid` point. The checker
-proves the attribute and the centroid row; it does not expect a second row for
-either read.
+The requirement's `Outward normal` and `Centroid coordinate` rows are not in
+this table because they are not stored measurements: the normal is a face
+attribute and the coordinate is a component of the stored `centroid` point. The
+checker proves the attribute and the centroid row; it does not expect a second
+row for either read.
 
 A per-entity measurement is total over its scope. A missing row is a defect, not
 a data condition. A measurement value is compared with the runtime record; the
@@ -182,11 +183,12 @@ derived predicates (`DS-REQ-39`, `DS-REQ-41`), checked by section 8.1. The
 expected `distance` set is the kernel-only residue: a pair with a face or a
 curved edge.
 
-`expected_source = emission_rule`. A pair the rule does not emit is not expected.
-A pair the rule emits and the graph lacks is missing. The checker compares sets,
-not counts: an extra pair is an orphan. A dense kind is expected only from a
-reference class whose member count is within `max_anchor_class_size`; a wider
-class contributes nothing to the expected set and is not a missing row.
+`expected_source = emission_rule`. A pair the rule does not emit is not
+expected. A pair the rule emits and the graph lacks is missing. The checker
+compares sets, not counts: an extra pair is an orphan. A dense kind is expected
+only from a reference class whose member count is within
+`max_anchor_class_size`; a wider class contributes nothing to the expected set
+and is not a missing row.
 
 ## 7. Soundness
 
@@ -244,9 +246,10 @@ primitive is missing) or `contract_gap` (the rule cannot name its primitives).
 A derived predicate is not a row, so `expected_count` and `actual_count` do not
 apply. Its completeness is primitive availability: each P0 form names the rows
 it reads (`DS-REQ-39`, `DS-REQ-41`), and the checker recomputes the predicate
-from those rows with the same versioned rule the constructor uses. The check is a consistency check
-over the artifact, not a kernel measurement; the oracle calibration in
-[`../testing/oracles/`](../testing/oracles/) is the independent check.
+from those rows with the same versioned rule the constructor uses. The check is
+a consistency check over the artifact, not a kernel measurement; the oracle
+calibration in [`../testing/oracles/`](../testing/oracles/) is the independent
+check.
 
 The P0 derived-predicate cells are `derived:angle@face-face`,
 `derived:angle@face-axis`, `derived:angle@edge-edge`,
@@ -294,28 +297,32 @@ A report with `missing_count > 0`, `orphan_count > 0`, or
 
 The report is the human review artifact for graph-builder loss. It is a table of
 counts per relation kind, ranked by missing and orphan count, with one card per
-exception: the expected row, the upstream row that implies it, the program lines,
-and a render with the endpoints highlighted.
+exception: the expected row, the upstream row that implies it, the program
+lines, and a render with the endpoints highlighted.
 
-The [dataset release absence ledger](../../../requirements/release-dataset-contract.md#dataset-release-absence-ledger)
-covers whole-program drops. This report covers the graph builder. Capture loss — the extraction records themselves missing a row —
-is not visible here; the per-cell verified oracle set (`P2-W4`) would own it,
-and the optional dev-mode kernel oracle can sample it. The two-pane graph viewer
-locates an exception on the shape; it does not replace the report.
+The
+[dataset release absence ledger](../../../requirements/release-dataset-contract.md#dataset-release-absence-ledger)
+covers whole-program drops. This report covers the graph builder. Capture loss —
+the extraction records themselves missing a row — is not visible here; the
+per-cell verified oracle set (`P2-W4`) would own it, and the optional dev-mode
+kernel oracle can sample it. The two-pane graph viewer locates an exception on
+the shape; it does not replace the report.
 
 ## 10. What this does not prove
 
 - That the graph supports a task. That is the capability census and `03b`.
-- That every declared capability is realized somewhere in the pool. A per-program
-  report is complete when the expected rows for that program exist; a capability
-  the contract declares and no program builds needs the pool-level
+- That every declared capability is realized somewhere in the pool. A
+  per-program report is complete when the expected rows for that program exist;
+  a capability the contract declares and no program builds needs the pool-level
   `extraction_capability_coverage` check
   ([`validation.md`](validation.md#coverage)), which reads this report set.
 - That the contract's rule set is complete. That is the extraction-graph oracle
-  set in [`../testing/oracles/extraction-graph/`](../testing/oracles/extraction-graph/)
-  and the [dataset release geometry residual-defect sample](../../../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger).
+  set in
+  [`../testing/oracles/extraction-graph/`](../testing/oracles/extraction-graph/)
+  and the
+  [dataset release geometry residual-defect sample](../../../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger).
 - That a measurement value is correct. That is the oracle comparison, not the
   completeness count.
 - That the upstream extraction is complete. The production report cannot prove
-  that; the per-cell verified oracle set (`P2-W4`) would cover it, and at P0 only
-  the optional dev-mode kernel oracle samples it.
+  that; the per-cell verified oracle set (`P2-W4`) would cover it, and at P0
+  only the optional dev-mode kernel oracle samples it.

@@ -15,14 +15,14 @@ pool entry's candidate is an entity answer, not a label or a number. A pool of
 five that repeats an answer value is rejected, not trimmed to four. A pool with
 more than seven real candidates keeps seven, keeps the gold candidate, and drops
 the largest-hash others; two runs produce the same seven and the same labels. A
-pool whose entries share every admissible fact is rejected by `choice_pool_valid`
-rather than given prose.
+pool whose entries share every admissible fact is rejected by
+`choice_pool_valid` rather than given prose.
 
 `test_03b_choice_fact_rendering` — every `ChoiceFact` group selects its
-`dataset.choice.fact.<kind>` template, the rendered description is distinct across
-entries, no fact is a variable name or states the answer value, and a fact with
-no template is a render-time task defect. The test reads the template IDs from
-`prompts.yaml`, not from a Go map.
+`dataset.choice.fact.<kind>` template, the rendered description is distinct
+across entries, no fact is a variable name or states the answer value, and a
+fact with no template is a render-time task defect. The test reads the template
+IDs from `prompts.yaml`, not from a Go map.
 
 `test_03b_answer_uniqueness` — an answer-equivalent set that disagrees under
 `same_answer` is rejected, and an identity answer with two entries is rejected
@@ -53,11 +53,11 @@ resolved to zero. A reference set holding one member supplies that member. The
 distance comes from the graph, so the resolver never calls the kernel.
 
 `test_03b_provenance_expression` — a provenance clue's check carries a typed
-operation or CadQuery profile expression (method, order, program line, or profile
-predicate kind), never an operation or CadQuery profile graph ID. The clue matches the candidate
-created by exactly that expression, `04` renders the label from
-`dataset.provenance.operation_label` or `.profile_label`, and a definition that
-stores an ID is a schema error.
+operation or CadQuery profile expression (method, order, program line, or
+profile predicate kind), never an operation or CadQuery profile graph ID. The
+clue matches the candidate created by exactly that expression, `04` renders the
+label from `dataset.provenance.operation_label` or `.profile_label`, and a
+definition that stores an ID is a schema error.
 
 **TDD pin:** pins the choice pool, answer uniqueness, membership and position
 parameters, `same_answer`, the pair-answer reference clue, and the provenance

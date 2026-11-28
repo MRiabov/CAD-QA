@@ -3,10 +3,10 @@
 **Status:** approved 2026-10-22. Extraction terms are mirrored in
 `docs/glossary.md`.
 
-**Scope:** a **domain term** may appear in the PRD. An **internal term** describes
-how the generator computes coverage or balance and must not appear in the PRD.
-If a product document needs an internal concept, use the domain term or describe
-the user-visible outcome.
+**Scope:** a **domain term** may appear in the PRD. An **internal term**
+describes how the generator computes coverage or balance and must not appear in
+the PRD. If a product document needs an internal concept, use the domain term or
+describe the user-visible outcome.
 
 ## 1. Core terms
 
@@ -184,16 +184,23 @@ Terms that were replaced because they were not composed from the domain:
 
 ## 4. Naming decisions
 
-- **CadQuery program AST extraction result** is the `02a` extract CadQuery AST output; **CadQuery program runtime extraction result** is the `02b` execute CadQuery success output.
-- A pipeline stage is named by number and title, for example `02c` build CAD graph, never by the bare number. Use the document heading as the title.
-- A code label spells out the whole term and never drops a word. The clue reduction
-  form profile is `clue_reduction_form_profile`, not `clue_form_profile`.
+- **CadQuery program AST extraction result** is the `02a` extract CadQuery AST
+  output; **CadQuery program runtime extraction result** is the `02b` execute
+  CadQuery success output.
+- A pipeline stage is named by number and title, for example `02c` build CAD
+  graph, never by the bare number. Use the document heading as the title.
+- A code label spells out the whole term and never drops a word. The clue
+  reduction form profile is `clue_reduction_form_profile`, not
+  `clue_form_profile`.
 - Use **field** or **column** for typed data. **Payload** is reserved for an
   opaque blob, such as a vendor response or a control document that cannot be
   typed. Typed rows have fields, not payloads.
-- A **Shape snapshot** is the runtime capture; a **solid state** is the CAD graph entity. Do not write bare `state`.
-- Use **CAD graph entity** in prose; `node_id` and `nodes.parquet` are code and schema names.
-- **CAD feature solid state effect delta** is the delta record; `feature_application_effect` is a Measurement scope.
+- A **Shape snapshot** is the runtime capture; a **solid state** is the CAD
+  graph entity. Do not write bare `state`.
+- Use **CAD graph entity** in prose; `node_id` and `nodes.parquet` are code and
+  schema names.
+- **CAD feature solid state effect delta** is the delta record;
+  `feature_application_effect` is a Measurement scope.
 - The prompt condition is a **task clue**.
 - Task text and choice descriptions use geometry or construction role, never
   variable names. The program text is the only place variable names appear.
@@ -201,9 +208,9 @@ Terms that were replaced because they were not composed from the domain:
 - The step that produces the answer is a **task answer step**.
 - The ordered steps that solve the task are the **task solution sequence**.
 - The form of the answer is the **answer format**.
-- Target category and clue reduction form are **coverage** dimensions in P0; clue
-  reduction form gains a balance target in P1. Clue type, answer meaning, and
-  answer format are **coverage and balance** dimensions. Task reasoning step
+- Target category and clue reduction form are **coverage** dimensions in P0;
+  clue reduction form gains a balance target in P1. Clue type, answer meaning,
+  and answer format are **coverage and balance** dimensions. Task reasoning step
   count uses the target mix.
 
 There are no task types, task families, or task patterns. The old generator used
@@ -225,8 +232,8 @@ may not be concentrated at one task reasoning step count.
 - **Decision:** The terminology document marks each term as **domain** or
   **internal**. Domain terms may appear in the PRD. Internal terms must not;
   product text uses the domain term or describes the user-visible outcome.
-  `task reasoning step`, `task reasoning step count`, `task clue step`, and `task
-  answer step` are domain terms. `task reasoning step count coverage`,
+  `task reasoning step`, `task reasoning step count`, `task clue step`, and
+  `task answer step` are domain terms. `task reasoning step count coverage`,
   `task reasoning step count balance`, and `conditional release share` are
   internal terms.
 - **Consequences:** The PRD uses task reasoning step count. Technical documents
@@ -236,10 +243,11 @@ may not be concentrated at one task reasoning step count.
 ### TERM-2 — Code and schema names mirror approved terms
 
 - **Status:** accepted (2026-10-22).
-- **Context:** The dataset generator is greenfield and docs-only. An implementation that
-  invents a synonym for a glossary term creates a second vocabulary, and
-  persisted names are expensive to change later. Extraction had inherited
-  `Static*` and `Execution*` names from an earlier implementation choice.
+- **Context:** The dataset generator is greenfield and docs-only. An
+  implementation that invents a synonym for a glossary term creates a second
+  vocabulary, and persisted names are expensive to change later. Extraction had
+  inherited `Static*` and `Execution*` names from an earlier implementation
+  choice.
 - **Decision:** Every pipeline stage uses the approved glossary term, or its
   documented `In code:` identifier, for class, function, artifact, table, field,
   and hash names. Do not retain a synonym from an earlier implementation.
@@ -262,14 +270,16 @@ These words caused ambiguity in the previous documentation:
 - **`trace`** for anything other than a program execution record;
 - **`node`** for a graph entity;
 - **`clause`** for a task clue or a task clue step;
-- **`candidate`** for both a hidden possible answer and a multiple-choice choice;
+- **`candidate`** for both a hidden possible answer and a multiple-choice
+  choice;
 - **`hop`** for a task reasoning step;
 - **`family`** for a group of tasks; use clue type and answer meaning;
 - **`release`** without saying dataset release;
 - **`stage`** without saying pipeline stage or training stage;
 - **`gate`** without naming the requirement;
 - **`question`** for the whole task rather than the interrogative sentence;
-- **`type`** or **`pattern`** as a way to group tasks; use clue type and answer meaning;
+- **`type`** or **`pattern`** as a way to group tasks; use clue type and answer
+  meaning;
 - **`reasoning depth`** for task reasoning step count; **depth** is also a CAD
   measurement;
 - **`evidence`** without a qualifier; use **CAD graph evidence** for a graph
@@ -282,8 +292,8 @@ In product text, do not use internal terms:
 - **`reasoning depth`**; say task reasoning step count;
 - **`answer key`** for the correct answers; the dataset has tasks and their
   correct answers, with no separate answer-key object;
-- **`variable name`** in task text or choices; describe the entity by its geometry
-  or construction role.
+- **`variable name`** in task text or choices; describe the entity by its
+  geometry or construction role.
 - **`conditional release share`**; it is a technical calculation detail;
 - **`CAD graph element`** or **`graph entity`**; say CAD graph when the product
   needs the concept.

@@ -39,8 +39,8 @@ first failing statement. Within that statement the checks run in this order:
 1. the statement form (`module_shape`) and the target form
    (`assignment_shape`);
 2. a target already bound (`duplicate_target`);
-3. the assignment's right-hand side form (`unsupported_expression`), starred
-   or `**kwargs` arguments (`assignment_shape`), a chained call (`chained_call`),
+3. the assignment's right-hand side form (`unsupported_expression`), starred or
+   `**kwargs` arguments (`assignment_shape`), a chained call (`chained_call`),
    and the call target (`unsupported_call`);
 4. the method allowlist (`unknown_method`, and `unsupported_call` for a method
    outside the P0 scope);
@@ -48,17 +48,19 @@ first failing statement. Within that statement the checks run in this order:
 6. the receiver and input names (`unresolved_name`, and `unsupported_call` for
    a method on the wrong binding kind).
 
-An alias resolves its target name at step 3, because the name is the assignment's
-right-hand side; the call-only steps that follow do not apply. Argument-signature shape is checked
-only after the method is recognized, so an unknown method reports
-`unknown_method` even when its argument count is also wrong.
+An alias resolves its target name at step 3, because the name is the
+assignment's right-hand side; the call-only steps that follow do not apply.
+Argument-signature shape is checked only after the method is recognized, so an
+unknown method reports `unknown_method` even when its argument count is also
+wrong.
 
 After the walk, `invalid_id` and `invalid_reference` validate the derived
 result. There is no ranked list of reasons across statements: a statement's
 position decides between statements, so an earlier `duplicate_target` is
 reported before a later `unknown_method`, and an earlier `unknown_method` is
-reported before a later `duplicate_target`. [`validation.md`](../../validation.md)
-defines each reason's disposition, not an order between reasons.
+reported before a later `duplicate_target`.
+[`validation.md`](../../validation.md) defines each reason's disposition, not an
+order between reasons.
 
 ## Module validation
 
@@ -141,7 +143,8 @@ Nested constructor and accessor calls are allowed only in the forms in
 
 A CadQuery workplane binding also carries:
 
-- `workplane_id`: the current CadQuery workplane in the AST extraction result, if known;
+- `workplane_id`: the current CadQuery workplane in the AST extraction result,
+  if known;
 - `selected_category`: `face`, `edge`, `vertex`, or null;
 - `frame_status`: `explicit`, `derived`, or `unknown`.
 
@@ -278,9 +281,9 @@ and `Solids` are allowed only in the forms in
 
 ### Special list form
 
-`list(<accessor>.vals())` is accepted only when `<accessor>` is a CadQuery workplane
-binding with a face/edge/vertex selection. It produces a Python `list` of shapes.
-Any other `list` use is rejected.
+`list(<accessor>.vals())` is accepted only when `<accessor>` is a CadQuery
+workplane binding with a face/edge/vertex selection. It produces a Python `list`
+of shapes. Any other `list` use is rejected.
 
 ## AST derivation
 
@@ -306,12 +309,13 @@ is known: `origin = receiver.origin + offset * receiver.normal`; x direction and
 normal are unchanged. Otherwise it records `frame_status = unknown`.
 
 `workplaneFromTagged(tag)` records the tag and `frame_status = unknown`.
-`transformed(...)` records its argument expressions and `frame_status = unknown`.
-A subsequent `.workplane()` on a face selection records `workplane_kind = face`
-and `frame_status = unknown` unless a later runtime frame is captured.
+`transformed(...)` records its argument expressions and
+`frame_status = unknown`. A subsequent `.workplane()` on a face selection
+records `workplane_kind = face` and `frame_status = unknown` unless a later
+runtime frame is captured.
 
-The AST frame is intent, not a measurement. `02b` always measures the CadQuery workplane
-frame from the executed `Workplane`; `02c` uses that measurement.
+The AST frame is intent, not a measurement. `02b` always measures the CadQuery
+workplane frame from the executed `Workplane`; `02c` uses that measurement.
 
 ### Profiles
 
@@ -325,9 +329,9 @@ frame from the executed `Workplane`; `02c` uses that measurement.
 | `offset2D` | `other` | `d`, `kind` | yes |
 | `pushPoints` | `other` | `pntList` | no |
 
-Dimensions are `AstExpression` trees. `points` is present only when every
-point is a literal or nested `cq.Vector`/tuple of literals. The CadQuery workplane is the
-receiver binding's current `workplane_id`.
+Dimensions are `AstExpression` trees. `points` is present only when every point
+is a literal or nested `cq.Vector`/tuple of literals. The CadQuery workplane is
+the receiver binding's current `workplane_id`.
 
 ### Paths
 
@@ -346,8 +350,9 @@ receiver binding's current `workplane_id`.
 | `cq.Wire.makePolygon` | `polyline` | point list |
 | `cq.Wire.assembleEdges` | `other` | edge list |
 
-The path CadQuery workplane is the receiver binding's current `workplane_id` when the
-receiver is a CadQuery workplane; otherwise null for a standalone constructor path.
+The path CadQuery workplane is the receiver binding's current `workplane_id`
+when the receiver is a CadQuery workplane; otherwise null for a standalone
+constructor path.
 
 ### Selectors
 
@@ -364,7 +369,8 @@ category. A `filter` without a prior face/edge/vertex selection rejects the
 program.
 
 The `selector_id` ordinal is zero for every P0/P1 selection operation; a future
-operation with more than one CadQuery selector must number them in program order.
+operation with more than one CadQuery selector must number them in program
+order.
 
 ### Aliases
 
@@ -382,7 +388,8 @@ After derivation:
 - every ID is unique and follows the format in the parent README;
 - every operation and alias `order` is the assignment index;
 - every receiver and input variable resolves to an earlier binding;
-- every CadQuery profile, path, and CadQuery selector references an existing operation;
+- every CadQuery profile, path, and CadQuery selector references an existing
+  operation;
 - every CadQuery workplane reference resolves within the program;
 - every solid state producing method has `feature_kind` and `solid_kind`, and
   every method that produces no solid state has neither;

@@ -5,9 +5,9 @@
 This document is the entry point for the `02` extraction module. It defines the
 input, the deterministic process, the outputs, the versions, and the failure
 boundary. The algorithms that populate the fields live in `ast/algorithm/` and
-`cadquery/algorithm/`. The per-item feature field contracts live in `ast/features/`
-and `cadquery/features/`. Cross-cutting schemas, validation, and decisions stay at the
-extraction root.
+`cadquery/algorithm/`. The per-item feature field contracts live in
+`ast/features/` and `cadquery/features/`. Cross-cutting schemas, validation, and
+decisions stay at the extraction root.
 
 Extraction is a module inside pipeline stage `02`, not a standalone service
 (`EX-1`). It
@@ -60,10 +60,12 @@ The process is fail-fast per program and deterministic (`EX-4`):
 5. Rewrite the program for runtime recording.
 6. Execute once in a child process.
 7. Classify and capture runtime values.
-8. Validate the CadQuery program runtime extraction result against the CadQuery program AST extraction result.
+8. Validate the CadQuery program runtime extraction result against the CadQuery
+   program AST extraction result.
 9. Emit a complete CadQuery program AST extraction result or one failure record.
 
-No pipeline stage produces a partial CadQuery program AST extraction result, partial graph, or partial dataset release row.
+No pipeline stage produces a partial CadQuery program AST extraction result,
+partial graph, or partial dataset release row.
 
 ## Two extraction paths, no guessing
 
@@ -73,8 +75,9 @@ No pipeline stage produces a partial CadQuery program AST extraction result, par
   intent from method names when runtime evidence is required.
 
 An AST field and a runtime field with similar names are different facts. The
-CadQuery program AST extraction result may say `extrude`; only execution says whether the result was a
-valid solid. Neither side fills the other's missing fields.
+CadQuery program AST extraction result may say `extrude`; only execution says
+whether the result was a valid solid. Neither side fills the other's missing
+fields.
 
 ## Identity
 
@@ -148,8 +151,9 @@ to an artifact schema version is also a cache miss.
 
 ## Failure model
 
-A program either produces a complete CadQuery program AST extraction result or one failure record. Failure is
-data, not an exception across the dataset pipeline boundary.
+A program either produces a complete CadQuery program AST extraction result or
+one failure record. Failure is data, not an exception across the dataset
+pipeline boundary.
 
 AST rejection happens before execution: syntax, import, statement shape,
 unsupported call, unknown method, chained call, invalid expression, unresolved
@@ -159,13 +163,14 @@ extraction result. A rejected `02a` program is one `ast_program` row with
 `FailureRecord` partition carries it for reconciliation.
 
 Runtime failures produce a tombstone: timeout, memory, CadQuery exception,
-recorder failure, non-solid result for a solid state producing operation, CadQuery selector
-failure, unmapped selected entity, missing runtime state, or fingerprint
-collision.
+recorder failure, non-solid result for a solid state producing operation,
+CadQuery selector failure, unmapped selected entity, missing runtime state, or
+fingerprint collision.
 
 A failed program never reaches graph assembly as a measurable state. A failure
-record carries `program_id`, pipeline stage, reason, program line and operation ID when
-known, environment, and cache key. The taxonomy and validation rules are in
+record carries `program_id`, pipeline stage, reason, program line and operation
+ID when known, environment, and cache key. The taxonomy and validation rules are
+in
 [`validation.md`](validation.md).
 
 ## P0/P1 scope
@@ -178,7 +183,8 @@ P0/P1 accept only the flat CADEvolve-C subset (`EX-3`):
 - no chained CadQuery calls;
 - no control flow, functions, classes, comprehensions, or dynamic evaluation;
 - selectors limited to faces, edges, and vertices (`EX-11`);
-- no wire or solid CadQuery selectors (`EX-6`); shape accessors are limited to the method-signature contract;
+- no wire or solid CadQuery selectors (`EX-6`); shape accessors are limited to
+  the method-signature contract;
 - no `combineSolids`; it is not a CadQuery 2.7 method.
 
 P2 control flow and chained calls are outside this contract (`EX-15`). A P2

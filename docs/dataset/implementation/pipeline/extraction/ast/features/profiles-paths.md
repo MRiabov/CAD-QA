@@ -30,16 +30,16 @@
 
 ## Mapping
 
-- CadQuery profile methods: `circle`, `rect`, `ellipse`, `polygon`, `slot2D`, `offset2D`,
-  `pushPoints`.
+- CadQuery profile methods: `circle`, `rect`, `ellipse`, `polygon`, `slot2D`,
+  `offset2D`, `pushPoints`.
 - Path methods: `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`,
   `polyline`, `close`, `line`, `spline`, `splineApprox`.
 - Path constructors: `cq.Edge.makeLine`, `cq.Edge.makeSpline`,
   `cq.Edge.makeCircle`, `cq.Wire.makePolygon`, `cq.Wire.assembleEdges`.
 
-A closed CadQuery profile may be used as a CadQuery profile. A path used by a sweep or
-other path operation is a CadQuery path. Both records may reference the same
-operation.
+A closed CadQuery profile may be used as a CadQuery profile. A path used by a
+sweep or other path operation is a CadQuery path. Both records may reference the
+same operation.
 
 The derivation tables, point models, and literal-point rules are in
 [`CadQuery shape and path derivation`](../algorithm/shape-derivation.md).

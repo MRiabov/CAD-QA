@@ -16,15 +16,15 @@ Coverage and balance checks:
 - The `RenderConfig` passed to `04` render prompt and choices.
 - The task reasoning step support table from `03a` allocate task quotas, with
   its schema version and hash, and the `TaskQuotaPlan` that records the hash it
-  planned against. This input is required by the `full` validation mode and is not read
-  by the `skeleton` validation mode.
+  planned against. This input is required by the `full` validation mode and is
+  not read by the `skeleton` validation mode.
 - `generator/config/balance.yaml` and `generator/config/release-checks.yaml`.
 - The external dataset manifest from `01e` write external dataset manifest.
 - The per-program `GraphCompletenessReport` set from `02c` build CAD graph.
 - The `ExternalBenchmarkProgramSet` from the release author, for the P1 transfer
-  overlap check. `05` does not read it at P0 or in the `skeleton` validation mode. It is
-  pinned by benchmark name, revision, split, normalization version, and file
-  hash; the typed declaration is in
+  overlap check. `05` does not read it at P0 or in the `skeleton` validation
+  mode. It is pinned by benchmark name, revision, split, normalization version,
+  and file hash; the typed declaration is in
   [`streamlined/models/05-validate-and-export-release.md`](streamlined/models/05-validate-and-export-release.md),
   and the artifact row is in [`../artifacts.md`](../artifacts.md).
 - The per-pipeline-stage failure partitions.
@@ -32,8 +32,8 @@ Coverage and balance checks:
 - The run manifest, for the generator version, the release seed, the policy
   versions and hashes, the tolerance policy hash, and the
   [`scope-constants`](../scope-constants.md) version and hash.
-- Under the `full` validation mode, the dataset release task review ledger from the
-  [dataset browser](../devtools/dataset-browser.md), read from
+- Under the `full` validation mode, the dataset release task review ledger from
+  the [dataset browser](../devtools/dataset-browser.md), read from
   `--review-ledger` (default
   `<run_dir>/05-validate-and-export-release/review-ledger.parquet`), and the
   dataset release geometry residual ledger from the residual sample tool, read
@@ -44,8 +44,8 @@ Coverage and balance checks:
 ## Validation modes
 
 `05` reads `validation_mode` from `release-checks.yaml`: `full` (the default) or
-`skeleton`. The validation mode is release-validation provenance, identified by the
-check policy version and file hash; it changes which checks run, not which
+`skeleton`. The validation mode is release-validation provenance, identified by
+the check policy version and file hash; it changes which checks run, not which
 release rows are written.
 
 | Validation check | `skeleton` (P0-W2) | `full` (P0-W5/W6, P1) |
@@ -60,10 +60,10 @@ release rows are written.
 
 A `skeleton` export is an internal P0-W2 walking-skeleton artifact, not a
 consumer release: it carries no support table, no review ledgers, and makes no
-R-16 claim. `P0-W5` supplies the support table, `P0-W6` supplies the review gate,
-and `P1-W2` supplies the benchmark set and the transfer overlap. The `full`
-validation mode requires the support table and all three ledgers, so it cannot silently
-omit a check the skeleton skips.
+R-16 claim. `P0-W5` supplies the support table, `P0-W6` supplies the review
+gate, and `P1-W2` supplies the benchmark set and the transfer overlap. The
+`full` validation mode requires the support table and all three ledgers, so it
+cannot silently omit a check the skeleton skips.
 
 ## Scope
 
@@ -73,15 +73,15 @@ omit a check the skeleton skips.
 - Check that the authored prompt text is answer-free. The prompt has parts
   ([`prompt-content.md` §1](../../requirements/prompt-content.md#1-prompt-parts)):
   the frame convention, the program text, the question, the clue list, and the
-  choice list. The program text is input the LLM model has to reason about, and a
-  numeric answer that happens to appear among the program's own literals is not
-  a leak; the choice list is answer data, and `choice_pool_valid` is the check
-  that keeps it honest. The checked region is the prompt with the fenced program
-  block removed and with a line the choice list contributes removed, which
-  leaves the frame line, the question, and the clue list. The answer is compared
-  by its canonical text; a label answer is compared by the answer value that
-  label stands for, because a label is an index into the choice list and can
-  never be unique in the text.
+  choice list. The program text is input the LLM model has to reason about, and
+  a numeric answer that happens to appear among the program's own literals is
+  not a leak; the choice list is answer data, and `choice_pool_valid` is the
+  check that keeps it honest. The checked region is the prompt with the fenced
+  program block removed and with a line the choice list contributes removed,
+  which leaves the frame line, the question, and the clue list. The answer is
+  compared by its canonical text; a label answer is compared by the answer value
+  that label stands for, because a label is an index into the choice list and
+  can never be unique in the text.
 - Check `task_id` uniqueness and exactly one answer set per row.
 - Check the release projection: recompute `prompt_sha256` from the `prompt`
   bytes, check `clue_types` against `clue_reduction_form_profile`, check
@@ -95,7 +95,8 @@ omit a check the skeleton skips.
   `release_table_sha256` covers the answer columns.
 - Recheck split isolation by CADEvolve program family on the final release
   table. `03a` assigns the split; `03b` stamps it; `04` carries it.
-- Run every check listed in `generator/config/release-checks.yaml`, as the semantics in
+- Run every check listed in `generator/config/release-checks.yaml`, as the
+  semantics in
   [`05-validate-and-export-release/release-checks.md`](05-validate-and-export-release/release-checks.md)
   define them, and block the export on a miss the owner has not accepted.
 - Aggregate the `GraphCompletenessReport` set into the `graph_completeness`
@@ -109,36 +110,36 @@ omit a check the skeleton skips.
   (R-19).
 - At P1, check the transfer overlap against the `ExternalBenchmarkProgramSet`
   (R-16). P0 runs no transfer overlap and reads no benchmark set; the P0 release
-  makes no R-16 claim. At P1, a release row whose `program_sha256` appears in the
-  set is a blocking miss, and a miss names the benchmark program and the release
-  tasks. The P1 same-CAD-model comparison (PRD Q7 Option B) is not part of `05`:
-  it reads the CAD graph and the runtime extraction, which `05` does not, so it
-  runs as a P1 audit over the release table, the graph, and the set. The check is
-  a validity check, not a policy check: it is never accepted into `known_misses`.
+  makes no R-16 claim. At P1, a release row whose `program_sha256` appears in
+  the set is a blocking miss, and a miss names the benchmark program and the
+  release tasks. The P1 same-CAD-model comparison (PRD Q7 Option B) is not part
+  of `05`: it reads the CAD graph and the runtime extraction, which `05` does
+  not, so it runs as a P1 audit over the release table, the graph, and the set.
+  The check is a validity check, not a policy check: it is never accepted into
+  `known_misses`.
 - At P1, record the benchmark identity, revision, split, and program-set hash in
   `manifest.json`. `05` validates the set it reads against the run manifest
   before it runs the check. At P0 all four benchmark fields are null.
-- Under the `full` validation mode, hold the review gate before export against the three
-  ledgers (R-17). The
-  dataset release task review ledger requires a current `pass` per required
-  sampling cell. The dataset release absence ledger is derived from the failure
-  partitions, the `GraphCompletenessReport` set, and the deficit ledger, and
-  blocks on a missing key, on a capability row, or on an `extractor_gap`
-  disposition. A capability row blocks by its existence because it is this
-  ledger's copy of the miss `extraction_capability_coverage` reports, and it
-  carries no disposition for the review gate to read. The dataset release
+- Under the `full` validation mode, hold the review gate before export against
+  the three ledgers (R-17). The dataset release task review ledger requires a
+  current `pass` per required sampling cell. The dataset release absence ledger
+  is derived from the failure partitions, the `GraphCompletenessReport` set, and
+  the deficit ledger, and blocks on a missing key, on a capability row, or on an
+  `extractor_gap` disposition. A capability row blocks by its existence because
+  it is this ledger's copy of the miss `extraction_capability_coverage` reports,
+  and it carries no disposition for the review gate to read. The dataset release
   geometry residual ledger requires the `min(pool_size, 300)` draw and no
   mismatch. A gap, a `defect`, an `extractor_gap`, or a `mismatch` blocks the
   export.
-- Under the `full` validation mode, copy the three dataset release review ledgers into
-  the release as internal control documents.
+- Under the `full` validation mode, copy the three dataset release review
+  ledgers into the release as internal control documents.
 - Write `release.parquet`, `failures.parquet`, `manifest.json`, and
   `dataset-card.md`.
-- Under the `full` validation mode, require the support table's schema version and
-  SHA-256 to equal the ones recorded in the `TaskQuotaPlan`, and record both in
-  the manifest. A mismatch is an input error and blocks the export. Do not copy
-  the table into the release: the coverage and balance rows carry its per-cell
-  `supported_cell` and `reason_code` instead.
+- Under the `full` validation mode, require the support table's schema version
+  and SHA-256 to equal the ones recorded in the `TaskQuotaPlan`, and record both
+  in the manifest. A mismatch is an input error and blocks the export. Do not
+  copy the table into the release: the coverage and balance rows carry its
+  per-cell `supported_cell` and `reason_code` instead.
 - Confirm the prompt template file validates against its
   [schema](../prompt-templates.md), then record the prompt template version,
   `prompts.yaml` hash, and `RenderConfig.release_seed` in the manifest. A
@@ -149,8 +150,8 @@ omit a check the skeleton skips.
 ## Language and parallelism
 
 - **Go:** validation, manifest, and export.
-- Independent validation checks are parallel per row, program, or program family,
-  up to `--jobs`.
+- Independent validation checks are parallel per row, program, or program
+  family, up to `--jobs`.
 - The final release write and manifest assembly are single writer steps. The
   support-table check reads the `03a` artifact; it writes no file.
 - Parallel validation results are reduced into one summary before export, sorted
@@ -166,13 +167,14 @@ program, task, and reason. The schema and the merge rules are in
 [`../failure-record.md`](../failure-record.md).
 
 `05`'s own closed reason set is the validation rule that rejected the row, plus
-`internal`. A rule rejection is `by_design`: the contract intends to reject a row
-that fails a declared release rule. An `internal` failure is `extractor_gap`.
+`internal`. A rule rejection is `by_design`: the contract intends to reject a
+row that fails a declared release rule. An `internal` failure is
+`extractor_gap`.
 
-`05` also reconciles the counts. For each chain step, the count entering the step
-must equal the count leaving it plus the failures recorded at that step, counted
-by `disposition`. A mismatch blocks the export and names the step and the counts,
-because a failure row cannot report its own absence.
+`05` also reconciles the counts. For each chain step, the count entering the
+step must equal the count leaving it plus the failures recorded at that step,
+counted by `disposition`. A mismatch blocks the export and names the step and
+the counts, because a failure row cannot report its own absence.
 
 `03b` is the program-to-task boundary. The program chain ends at `02c`: `01d` to
 `02c` each enter programs and leave programs or one failure row. `03b` enters
@@ -183,8 +185,8 @@ program count. The task chain starts at `03b`: `04` reconciles its rows against
 
 ## Balance policy
 
-`05` reads the same `generator/config/balance.yaml` as `03a` allocate task quotas. It does
-not hold balance numbers of its own.
+`05` reads the same `generator/config/balance.yaml` as `03a` allocate task
+quotas. It does not hold balance numbers of its own.
 
 - Validate the file: known keys only, `task_reasoning_step_share` and
   `release.splits` sum to 1 within `1e-9`, every share in `(0, 1]`,
@@ -192,15 +194,16 @@ not hold balance numbers of its own.
 - Record `version` and the file `sha256` in `manifest.json`.
 - Compare the release against the file, with the checks in
   [`05-validate-and-export-release/release-checks.md`](05-validate-and-export-release/release-checks.md).
-  `release.share_tolerance` and `release.distinct_answer_min` are read only here.
+  `release.share_tolerance` and `release.distinct_answer_min` are read only
+  here.
 
 A release that departs from the requirement defaults is valid as long as it is
 checked against the policy it names. The manifest makes the departure visible.
 
 ## Review gate
 
-The review gate runs under the `full` validation mode. The `skeleton` validation mode reads no
-ledger and copies none, and its manifest ledger hashes are null.
+The review gate runs under the `full` validation mode. The `skeleton` validation
+mode reads no ledger and copies none, and its manifest ledger hashes are null.
 
 The [dataset browser](../devtools/dataset-browser.md) selects the task sample
 and records the reviewer's verdicts in the dataset release task review ledger.
@@ -208,9 +211,9 @@ and records the reviewer's verdicts in the dataset release task review ledger.
 the task and geometry residual ledgers; it never renders.
 
 The sample is the cross product of clue type, answer meaning, answer format, and
-task reasoning step count, restricted to the cells the support table supports and
-the release contains. Steps 6–10 use at least 30 tasks per tier, or every task if
-the tier has fewer; that is the same review the dataset PRD section 6.1
+task reasoning step count, restricted to the cells the support table supports
+and the release contains. Steps 6–10 use at least 30 tasks per tier, or every
+task if the tier has fewer; that is the same review the dataset PRD section 6.1
 release gate requires.
 
 A **review cell** is one such tuple. A release row contributes one cell per
@@ -248,19 +251,19 @@ ledger, and writes one derived row per key. A missing key blocks. A capability
 row blocks by its existence, because it is the ledger's copy of the miss
 `extraction_capability_coverage` reports; it carries no disposition. A program
 or capacity row whose upstream `disposition` is `extractor_gap` blocks. There is
-no human verdict on
-this ledger: its disposition is copied from the upstream artifact, and a capacity
-deficit the owner accepts is recorded in `known_misses`, not as a review row.
+no human verdict on this ledger: its disposition is copied from the upstream
+artifact, and a capacity deficit the owner accepts is recorded in
+`known_misses`, not as a review row.
 
 `05` writes the derived ledger to
 `<run_dir>/05-validate-and-export-release/absence-ledger.parquet` before it
-evaluates the review gate, and copies those bytes into the release when the review gate passes,
-so a blocked run still exposes the ledger to the dataset browser. A program
-subject comes only from a program-unit pipeline stage (`01d`, `02a`, `02b`,
-`02c`); a `03b` failure is a rejected task and is accounted for by the deficit
-ledger. A deficit entry whose class is `capacity_deficit` is a `capacity`
-subject; every other class is a task-shape `capability` subject and carries the
-class in its identity.
+evaluates the review gate, and copies those bytes into the release when the
+review gate passes, so a blocked run still exposes the ledger to the dataset
+browser. A program subject comes only from a program-unit pipeline stage (`01d`,
+`02a`, `02b`, `02c`); a `03b` failure is a rejected task and is accounted for by
+the deficit ledger. A deficit entry whose class is `capacity_deficit` is a
+`capacity` subject; every other class is a task-shape `capability` subject and
+carries the class in its identity.
 
 **Dataset release geometry residual ledger.** `05` checks that this ledger names
 the run and the pinned dataset release program pool, draws at least
@@ -279,14 +282,14 @@ This input and the overlap check are P1 (`DS-ADR-19`). P0 has no benchmark set,
 and the `skeleton` validation mode does not read one.
 
 The benchmark program set is an external input (`DS-ADR-16`). It is not an
-artifact of `01` external dataset ETL and it is not a pipeline stage output. The release author
-builds it from the benchmark's declared split with the pinned `01d`
-normalization, and at P1 with the `02a` and `02b` extraction, so its hashes are
-comparable to the release. The P1 columns are the reference-side evidence for
-the same-CAD-model audit, so the audit does not re-normalize or re-execute the
-benchmark. The built file is not committed; the `--external-benchmark` flag
-supplies its path, and the orchestrator records the URI and the SHA-256 of its
-bytes in the run manifest.
+artifact of `01` external dataset ETL and it is not a pipeline stage output. The
+release author builds it from the benchmark's declared split with the pinned
+`01d` normalization, and at P1 with the `02a` and `02b` extraction, so its
+hashes are comparable to the release. The P1 columns are the reference-side
+evidence for the same-CAD-model audit, so the audit does not re-normalize or
+re-execute the benchmark. The built file is not committed; the
+`--external-benchmark` flag supplies its path, and the orchestrator records the
+URI and the SHA-256 of its bytes in the run manifest.
 
 `05` validates the set before the check:
 
@@ -307,8 +310,8 @@ R-16 claim.
 ## Manifest and dataset card
 
 The manifest fields are in the
-[release contract](../../requirements/release-dataset-contract.md) section 7, and
-the card outline is section 8. `05` owns both.
+[release contract](../../requirements/release-dataset-contract.md) section 7,
+and the card outline is section 8. `05` owns both.
 
 - Compute `release_id` from the release inputs before writing the manifest. It
   is the release identity, so it is computed once and never patched afterwards.
@@ -324,12 +327,13 @@ the card outline is section 8. `05` owns both.
 - Under the `full` validation mode, record `support_schema_version` and
   `support_table_sha256` from the verified `03a` artifact. They are validation
   provenance, not generation inputs, so they are excluded from `release_id` like
-  the three review-ledger hashes. The `skeleton` validation mode records both as null.
+  the three review-ledger hashes. The `skeleton` validation mode records both as
+  null.
 - Under the `full` validation mode, record `review_ledger_sha256`,
   `absence_ledger_sha256`, and `residual_ledger_sha256` from the three ledgers.
-  They are excluded from the `release_id` inputs: they are review provenance, not
-  generation inputs, so re-reviewing a release does not change its identity. The
-  `skeleton` validation mode records all three as null.
+  They are excluded from the `release_id` inputs: they are review provenance,
+  not generation inputs, so re-reviewing a release does not change its identity.
+  The `skeleton` validation mode records all three as null.
 - At P1, record `external_benchmark_id`, `external_benchmark_revision`,
   `external_benchmark_split`, and `external_benchmark_program_set_sha256` from
   the validated set and the run manifest. They are validation provenance, not
@@ -337,8 +341,8 @@ the card outline is section 8. `05` owns both.
   dataset release review ledger hashes. A different set is a different declared
   run input and changes `run_id` (`run-contract.md`), not the release identity.
   At P0 all four fields are null.
-- Copy `upstream_dataset_version` and `external_dataset_manifest_sha256` from the
-  external dataset manifest. `05` does not reinterpret either value.
+- Copy `upstream_dataset_version` and `external_dataset_manifest_sha256` from
+  the external dataset manifest. `05` does not reinterpret either value.
 - Write the dataset card from the manifest. Every number in the card is copied,
   so a card that disagrees with the manifest is a defect, not a second opinion.
   The answer conventions are stated from the resolver rules in `03b` construct

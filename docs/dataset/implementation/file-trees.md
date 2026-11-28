@@ -33,8 +33,8 @@ external by `DS-ADR-20`.
 4. **A Python module for a pipeline stage keeps its pipeline stage number with
    an `s` prefix**, because a Python module name must be an identifier:
    `s01d_normalize_programs`.
-5. The pre-rebuild generator and harness were removed from the working tree;
-   see [Pre-rebuild trees removed from the working tree](#pre-rebuild-trees-removed-from-the-working-tree).
+5. The pre-rebuild generator and harness were removed from the working tree; see
+   [Pre-rebuild trees removed from the working tree](#pre-rebuild-trees-removed-from-the-working-tree).
    New dataset-generator code does not resurrect their modules. That removal is
    not a decision to scrap the training and evaluation stack.
 6. Artifacts are written under a run directory given on the command line.
@@ -42,9 +42,9 @@ external by `DS-ADR-20`.
 7. **Cross-pipeline-stage typed models live in `internal/iocontracts/`**, a
    sibling of `internal/shared/`, not a subpackage of it. A pipeline stage
    package may import `iocontracts` and `shared`; it never imports another
-   pipeline stage package to obtain a typed model. Control records that flow backwards
-   (`ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss`) live there
-   too.
+   pipeline stage package to obtain a typed model. Control records that flow
+   backwards (`ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss`)
+   live there too.
 8. **A pipeline stage with sub-documents gets at least one Go file per
    sub-document**, named after the sub-document stem. A file that reaches the
    800-line warning splits by responsibility; the split files keep the
@@ -247,8 +247,8 @@ generator/
 
 A pipeline stage package starts as one file inside its group under
 `internal/stages/` and grows files in the same folder; a new folder means a new
-package, not a new file. `shared/` is one package with one file per concern,
-not one package per file. `iocontracts/` is one package because every pipeline stage
+package, not a new file. `shared/` is one package with one file per concern, not
+one package per file. `iocontracts/` is one package because every pipeline stage
 imports it; it is a sibling of `shared/` because a subpackage would make
 `shared/` a group folder.
 
@@ -304,8 +304,8 @@ generator/python/cadqa_dataset_generator/
 
 `contracts.py` holds only the JSON request and result documents from
 [`python-and-golang.md`](python-and-golang.md#worker-contract-schema).
-`schemas.py` holds the explicit Parquet schemas; `canonicalization.py` holds the rules
-in
+`schemas.py` holds the explicit Parquet schemas; `canonicalization.py` holds the
+rules in
 [`pipeline/extraction/canonicalization.md`](pipeline/extraction/canonicalization.md).
 Both are shared modules, not pipeline stages, so they are not named `sNNx`.
 
@@ -422,15 +422,15 @@ contract owns their path. A test reads them by path; it does not copy them.
 
 The support table is a fixture and a run artifact, not a release artifact. The
 checked-in expected table is reviewed; `03a` produces the scope-filtered table
-from the constructor over the coverage fixture set, and `05` reads it and records
-its schema version and hash in `manifest.json` without copying it into the
-release.
+from the constructor over the coverage fixture set, and `05` reads it and
+records its schema version and hash in `manifest.json` without copying it into
+the release.
 
 ## Tools and manual verification
 
 Tools that are not pipeline stages are documented in
-[`devtools/`](devtools/README.md). Their code is not part of the generator and is
-not imported by it.
+[`devtools/`](devtools/README.md). Their code is not part of the generator and
+is not imported by it.
 
 ```text
 tools/manual-verification/
@@ -458,20 +458,19 @@ tools/contracts/
 
 `dataset_browser.py`, `task_release.py`, `task_oracles.py`, `task_scene.py`, and
 `dataset-browser/` exist; `build_extraction_oracle.py` exists and writes a
-`proposed` oracle for a
-human to verify. `verify_task_oracles.py` checks every task-construction oracle's
-gold query in one batch, records the environment and the observed output, and
-records a human acceptance; the records are in
+`proposed` oracle for a human to verify. `verify_task_oracles.py` checks every
+task-construction oracle's gold query in one batch, records the environment and
+the observed output, and records a human acceptance; the records are in
 [`pipeline/testing/oracles/task-construction/`](pipeline/testing/oracles/task-construction/README.md).
 `dataset_browser.py` is the one human review frontend: it orders the task review
 queue by coverage gap, records the task review ledger, and shows the derived
 absence and residual ledgers read-only. The per-program timing report is now a
-`02b` run artifact, not a devtool (`scope-constants.md` §4). `yield_report.py` is
-the construction yield report the
+`02b` run artifact, not a devtool (`scope-constants.md` §4). `yield_report.py`
+is the construction yield report the
 [manual-verification protocol](../../../plans/nov-21/manual-verification-protocol.md)
 requires for the batch passes. `residual_sample.py` writes the dataset release
-geometry residual ledger that `05` gates on; `05` derives the absence ledger from
-its own inputs.
+geometry residual ledger that `05` gates on; `05` derives the absence ledger
+from its own inputs.
 
 A tool that becomes load-bearing moves into the package and gets a test
 contract. The dataset browser is the only human review tool; see

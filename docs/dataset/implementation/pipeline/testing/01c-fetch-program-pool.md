@@ -2,18 +2,19 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../01c-fetch-program-pool.md`](../01c-fetch-program-pool.md).
+**Contract under test:**
+[`../01c-fetch-program-pool.md`](../01c-fetch-program-pool.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
 `test_01c_fetch_happy_path_adversarial` — fetches a selection from a cache
-fixture and asserts the persisted program pool read back through the reader `01d`
-normalize programs uses.
+fixture and asserts the persisted program pool read back through the reader
+`01d` normalize programs uses.
 
-**Given** a `ProgramSelection` with 6 active and 2 reserve IDs, a usable floor of
-5 active programs in its policy, and a cache fixture that holds every selected
-row except one active ID, `a3`. A second cache file at a different revision holds
-`a3`.
+**Given** a `ProgramSelection` with 6 active and 2 reserve IDs, a usable floor
+of 5 active programs in its policy, and a cache fixture that holds every
+selected row except one active ID, `a3`. A second cache file at a different
+revision holds `a3`.
 
 **When** `01c` fetches at the pinned revision.
 
@@ -38,20 +39,20 @@ row except one active ID, `a3`. A second cache file at a different revision hold
 
 `test_01c_projection` — the pool's column set is exactly the preserved metadata
 plus `normalized_code` and the active or reserve role. A cache column outside
-that set does not reach the pool, and the test asserts the column set rather than
-the presence of individual columns.
+that set does not reach the pool, and the test asserts the column set rather
+than the presence of individual columns.
 
 `test_01c_delta_fetch` — a supplemental delta is fetched on its own. The fixture
-for the delta read holds only the added IDs, so a fetch that re-reads the original
-selection fails on a missing row. The pool afterwards holds the original rows plus
-the delta rows, and the delta rows are marked as such.
+for the delta read holds only the added IDs, so a fetch that re-reads the
+original selection fails on a missing row. The pool afterwards holds the
+original rows plus the delta rows, and the delta rows are marked as such.
 
-`test_01c_reserve_rows_are_fetched_but_not_normalized` — reserve rows appear with
-their original text and role `reserve`, and nothing about them is canonicalized.
-Promoting one is `03a`'s decision and is recorded in the plan.
+`test_01c_reserve_rows_are_fetched_but_not_normalized` — reserve rows appear
+with their original text and role `reserve`, and nothing about them is
+canonicalized. Promoting one is `03a`'s decision and is recorded in the plan.
 
-**TDD pin:** pins the backfill order, the byte-for-byte text, the column set, the
-delta as a separate read, and the missing-ID record before `01c` exists.
+**TDD pin:** pins the backfill order, the byte-for-byte text, the column set,
+the delta as a separate read, and the missing-ID record before `01c` exists.
 
 ## Failure-mode tests
 

@@ -16,7 +16,8 @@ Mimo 65% / DeepSeek 63% / Kimi 59% clean-100 Harbor numbers) and current
 ## Hardware / cost
 
 Vast contract 47166131 — RTX 5070 Ti 16 GB, 100 GB disk, $0.1611/hr, SK.
-(unsloth FastModel 4-bit, transformers 5.5.0, torch 2.10.0+cu128, cadquery 2.8.0)
+(unsloth FastModel 4-bit, transformers 5.5.0, torch 2.10.0+cu128, cadquery
+2.8.0)
 
 ## Commands / artifacts
 
@@ -47,4 +48,5 @@ Vast contract 47166131 — RTX 5070 Ti 16 GB, 100 GB disk, $0.1611/hr, SK.
   install flaky on this host.
 - **RL handoff**: `runs/gemma_bench/rl/` — reward (validated == repo grader:
   oracle 1.0, h1 0.14), 2000-row train set (bench slices excluded), runbook
-  `docs/_archive/rl_runbook.md`. Training target: Unsloth Studio (separate Vast box).
+  `docs/_archive/rl_runbook.md`. Training target: Unsloth Studio (separate Vast
+  box).

@@ -3,10 +3,15 @@
 #   uv run rumdl check docs plans   # report
 #   uv run rumdl fmt docs plans     # rewrite in place
 #
-# The docs deliberately use long lines, inline HTML (dont-say markers such as
-# <!-- dont-say: allow -->, and literal <|tool_call|> tokens), and underscore
-# emphasis ("_offline_"). So MD013 (line length), MD033 (inline HTML), and
-# MD049 (emphasis style) are off.
+# MD013 (line length) is on at 80 columns, and `rumdl fmt` reflows prose to it.
+# A construct that cannot be wrapped is exempt: code blocks, inline code spans,
+# headings, and display math; tables are exempt by default. Reflow measures the
+# physical line (not the check's exemptions), so every line it can wrap fits 80.
+#
+# The docs use inline HTML (dont-say markers such as
+# <!-- dont-say: allow -->, and literal <|tool_call|> tokens) and underscore
+# emphasis ("_offline_"). So MD033 (inline HTML) and MD049 (emphasis style) are
+# off.
 #
 # MD076 (blank line between list items) and MD052 (shortcut link references)
 # arrived in rumdl 0.3 and contradict two established conventions here: tight
@@ -19,7 +24,7 @@
 
 [global]
 flavor = "gfm"
-disable = ["MD013", "MD033", "MD049", "MD052", "MD076"]
+disable = ["MD033", "MD049", "MD052", "MD076"]
 include = ["docs/**/*.md", "plans/**/*.md"]
 exclude = [
   ".git",
@@ -34,3 +39,14 @@ exclude = [
   "docs/paper/",
 ]
 respect-gitignore = true
+
+[MD013]
+line-length = 80
+reflow = true
+# Measure the physical line, so every wrapped line fits even where the check
+# forgives an inline code span or a link URL.
+reflow-length-exemptions = false
+code-blocks = false
+code-spans = false
+headings = false
+math-blocks = false

@@ -490,6 +490,29 @@ def name_match(name: str, rule: Rule) -> bool:
     return False
 
 
+def match_start(
+    patterns: tuple[re.Pattern[str], ...],
+    line: str,
+    lower: str,
+    spans: list[tuple[int, int]],
+    allowed: tuple[str, ...],
+    *,
+    bare: bool = False,
+) -> int | None:
+    """Return the start of the first hit in ``line``, or None when it is clean."""
+
+    for pattern in patterns:
+        for match in pattern.finditer(line):
+            if in_code_span(match.start(), match.end(), spans):
+                continue
+            if bare and is_qualified_bare(lower, match.start()):
+                continue
+            if covers_match(lower, match.start(), match.end(), allowed):
+                continue
+            return match.start()
+    return None
+
+
 def matched_line(
     patterns: tuple[re.Pattern[str], ...],
     line: str,
@@ -499,13 +522,4 @@ def matched_line(
     *,
     bare: bool = False,
 ) -> bool:
-    for pattern in patterns:
-        for match in pattern.finditer(line):
-            if in_code_span(match.start(), match.end(), spans):
-                continue
-            if bare and is_qualified_bare(lower, match.start()):
-                continue
-            if covers_match(lower, match.start(), match.end(), allowed):
-                continue
-            return True
-    return False
+    return match_start(patterns, line, lower, spans, allowed, bare=bare) is not None

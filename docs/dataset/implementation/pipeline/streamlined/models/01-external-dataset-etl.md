@@ -1,7 +1,7 @@
 # 01 external dataset ETL — typed models
 
-> Owning pipeline stages: `01a`, `01b`, `01c`, `01d`, `01e`.
-> Contracts: [`../../../01-external-dataset-etl.md`](../../01-external-dataset-etl.md).
+> Owning pipeline stages: `01a`, `01b`, `01c`, `01d`, `01e`. Contracts:
+> [`../../../01-external-dataset-etl.md`](../../01-external-dataset-etl.md).
 > Field meaning: the `01a`–`01e` docs.
 
 `01a`, `01b`, `01c`, and `01e` are Go. `01d` is Python, because normalization

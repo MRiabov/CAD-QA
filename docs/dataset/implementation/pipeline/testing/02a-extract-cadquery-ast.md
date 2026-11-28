@@ -11,8 +11,9 @@ conformance, and the failure-mode cases run in
 `ast_program` row and its `ast_json` document. `import_alias` is the only import
 field (`MC-78` closed).
 
-**Contract under test:** [`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md),
-with the accept and reject boundary in
+**Contract under test:**
+[`../02a-extract-cadquery-ast.md`](../02a-extract-cadquery-ast.md), with the
+accept and reject boundary in
 [`../extraction/validation.md`](../extraction/validation.md) and the
 classification in
 [`../extraction/ast/algorithm/pipeline.md`](../extraction/ast/algorithm/pipeline.md).
@@ -36,11 +37,11 @@ assignment.
 - `import_alias` is `cq`, the alias of the required `import cadquery as cq`;
 - `ast_json` is the Parquet JSON logical type, its bytes are canonical, and the
   row carries the document hash, not a hash of a table set;
-- six operations in the document, with `order` 0 to 5, `operation_id` `op:000000` to `op:000005`,
-  `source_line` 3 to 8, and `result_var` `wp`, `box`, `top`, `plane`, `hole`,
-  `result`;
-- `receiver_var` is null for the `cq.Workplane` constructor and names the earlier
-  variable for the other five;
+- six operations in the document, with `order` 0 to 5, `operation_id`
+  `op:000000` to `op:000005`, `source_line` 3 to 8, and `result_var` `wp`,
+  `box`, `top`, `plane`, `hole`, `result`;
+- `receiver_var` is null for the `cq.Workplane` constructor and names the
+  earlier variable for the other five;
 - the classification is `workplane`, `solid`, `cadquery_selector`, `workplane`,
   `sketch`, `modifier`;
 - `is_state_producing` is true only for `box` and `cutBlind`, and each of them
@@ -51,17 +52,17 @@ assignment.
   `hole`;
 - the CadQuery selector record has category `face`, expression `>Z`, and
   receiver `box`;
-- the CadQuery workplane record for `cq.Workplane("XY")` names the `XY` plane and
-  records an explicit frame status;
-- no AST field carries a volume, area, length, state ID, or entity ID: extraction
-  states what the program says, not what the kernel returns.
+- the CadQuery workplane record for `cq.Workplane("XY")` names the `XY` plane
+  and records an explicit frame status;
+- no AST field carries a volume, area, length, state ID, or entity ID:
+  extraction states what the program says, not what the kernel returns.
 
 `test_02a_ast_document` — a shard part contains one `ast_program.parquet` and no
 AST child table. A success row has one canonical `ast_json` document, the
 `cadqa-ast-v2` version, and a hash that covers the envelope and the document. A
-rejection row has `ast_status = failure`, no `ast_json`, and the failure columns.
-The test writes and reads the JSON logical type through the Python schema, and a
-rerun produces byte-identical document bytes.
+rejection row has `ast_status = failure`, no `ast_json`, and the failure
+columns. The test writes and reads the JSON logical type through the Python
+schema, and a rerun produces byte-identical document bytes.
 
 `test_02a_expression_tree_is_not_evaluated` — a program whose workplane is built
 from a plane and two vectors yields one operation. Its first argument in
@@ -87,10 +88,11 @@ asserts an `AstWorkplane` with `workplane_kind = custom`,
 `frame_status = unknown`, the receiver as `derived_from_workplane_id`, and the
 argument expression.
 
-`test_02a_selector_forms` — three programs write the same CadQuery selector as
-a string, as an implicit no-argument call, and as a `cq.NearestToPointSelector`
-call. Each produces one CadQuery selector record with the face category, and none
-resolves the CadQuery selector to an entity, because evaluation belongs to `02b`.
+`test_02a_selector_forms` — three programs write the same CadQuery selector as a
+string, as an implicit no-argument call, and as a `cq.NearestToPointSelector`
+call. Each produces one CadQuery selector record with the face category, and
+none resolves the CadQuery selector to an entity, because evaluation belongs to
+`02b`.
 
 `test_02a_alias_is_not_an_operation` — `alias = box` produces an alias with an
 `alias_id`, no operation ID, and it consumes an assignment index, so the next
@@ -107,8 +109,8 @@ rule before the 02a depth pass.
   is rejected as `chained_call`. This is the regression guard for the fixture:
   the golden program is flat because the accepted subset is flat.
 - `test_02a_rejection_is_whole_program` — a program with a loop is rejected as
-  `module_shape` and writes one `ast_program` row with `ast_status = failure` and
-  no `ast_json`; the shared failure partition carries one row.
+  `module_shape` and writes one `ast_program` row with `ast_status = failure`
+  and no `ast_json`; the shared failure partition carries one row.
 - `test_02a_no_execution` — a program that calls `open` is rejected as
   `unsupported_call` and the test's canary file is untouched; a program whose
   body would raise at run time still extracts, because nothing is imported or

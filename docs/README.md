@@ -1,26 +1,33 @@
 # CAD-QA documentation
 
-**Status:** being restructured (2026-10-07). The conventions below are the target pattern;
-the existing docs (`implementation_status.md`, handoffs, runbooks, this directory's older
-files) are being migrated or retired. See `plans/oct-7/restructure-docs.md` for the plan and
-`development-context.md` for the current state.
+**Status:** being restructured (2026-10-07). The conventions below are the
+target pattern; the existing docs (`implementation_status.md`, handoffs,
+runbooks, this directory's older files) are being migrated or retired. See
+`plans/oct-7/restructure-docs.md` for the plan and `development-context.md` for
+the current state.
 
-This directory is the canonical documentation for CAD-QA: a benchmark for reasoning over
-procedural CAD programs (CadQuery), and a small-LLM-model fine-tuning effort on top of it.
+This directory is the canonical documentation for CAD-QA: a benchmark for
+reasoning over procedural CAD programs (CadQuery), and a small-LLM-model
+fine-tuning effort on top of it.
 
 ## Reading order
 
 1. **`docs-conventions.md`** — how docs are structured and written. Read first.
-2. **`PRD.md`** — what the project is for: questions, claims, deliverables, evaluation.
-3. **`glossary.md`** — the canonical vocabulary. If a term is unclear anywhere else, it is
-   defined here.
-4. **`development-context.md`** — where the project actually is today, and its history.
+2. **`PRD.md`** — what the project is for: questions, claims, deliverables,
+   evaluation.
+3. **`glossary.md`** — the canonical vocabulary. If a term is unclear anywhere
+   else, it is defined here.
+4. **`development-context.md`** — where the project actually is today, and its
+   history.
 5. **`development-plan.md`** — the phased route to completion.
-6. **`general-architecture/`** — cross-cutting engineering contracts, starting with CI/CD.
+6. **`general-architecture/`** — cross-cutting engineering contracts, starting
+   with CI/CD.
 7. **`prior-art.md`** — mined open-source training/RL/data pipelines.
 8. **`research/`** — external study notes and citations for related work.
-9. **`dataset/requirements/PRD.md`** — what the replacement dataset generator must produce. The old pipeline docs are archived.
-10. **`dataset/implementation/`** — implementation docs for the dataset generator, including the generation pipeline.
+9. **`dataset/requirements/PRD.md`** — what the replacement dataset generator
+   must produce. The old pipeline docs are archived.
+10. **`dataset/implementation/`** — implementation docs for the dataset
+    generator, including the generation pipeline.
 11. **`train-and-eval/datasets.md`** — the dataset → DatasetRole assignment.
 12. **`train-and-eval/fine-tuning/`** — the training pipeline.
 13. **`train-and-eval/evaluation/`** — harnesses and baselines.
@@ -50,12 +57,13 @@ procedural CAD programs (CadQuery), and a small-LLM-model fine-tuning effort on 
 
 ## Conventions in one line
 
-Layered docs (WHY / WHAT / CONTRACT / STATUS), one home per fact, stable anchors never line
-numbers, one concept per word, and a glossary that governs both docs and code.
+Layered docs (WHY / WHAT / CONTRACT / STATUS), one home per fact, stable anchors
+never line numbers, one concept per word, and a glossary that governs both docs
+and code.
 
 ## Archived material
 
-The pre-restructure docs — the status log, handoffs, RL checkpoints, runbooks, analysis
-reports, the paper draft, and the agent training trace previews — now live under `_archive/`. They
-are **raw material**, not current specs; the docs above supersede them. `implementation_status.md`
-is retired.
+The pre-restructure docs — the status log, handoffs, RL checkpoints, runbooks,
+analysis reports, the paper draft, and the agent training trace previews — now
+live under `_archive/`. They are **raw material**, not current specs; the docs
+above supersede them. `implementation_status.md` is retired.

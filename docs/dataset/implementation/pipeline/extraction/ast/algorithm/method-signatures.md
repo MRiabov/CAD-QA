@@ -112,8 +112,8 @@ a non-null `obj`, and accepting it would make the initial state ambiguous.
 | `rarray` | `WP` | `xSpacing`, `ySpacing`, `xCount`, `yCount` | `center` | `workplane` | `modifier` | yes |
 
 `newObject` and `add` are stack assembly operations. They may produce an empty
-CadQuery workplane, so they are not solid state producing. `combine` is solid state producing
-because it resolves the stack into one shape.
+CadQuery workplane, so they are not solid state producing. `combine` is solid
+state producing because it resolves the stack into one shape.
 
 ## Selectors and accessors
 
@@ -132,8 +132,9 @@ because it resolves the stack into one shape.
 | `Solids` | `SH` | none | none | `shape_list` | `accessor` | no |
 | `Length` | `EDGE` | none | none | `scalar` | `accessor` | no |
 
-`faces`, `edges`, and `vertices` accept only a string, `cq.NearestToPointSelector`,
-or no CadQuery selector. `wires` and `solids` are not accepted CadQuery selectors.
+`faces`, `edges`, and `vertices` accept only a string,
+`cq.NearestToPointSelector`, or no CadQuery selector. `wires` and `solids` are
+not accepted CadQuery selectors.
 
 `Edges` and `Solids` are shape accessors. They do not create graph entities and
 are not graph-addressable. They are allowed only as value or assembly input.

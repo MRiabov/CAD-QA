@@ -5,9 +5,10 @@ dataset documentation is archived under
 `docs/_archive/dataset-pre-rebuild-2026-10-21/` and is not a specification.
 
 This directory defines what the CAD-QA dataset is for, what a user gets from
-training and evaluating on it, and the concepts needed to describe a task.
-The product requirements and consumer contract are in `requirements/`. The
-implementation docs, including the generation pipeline, are in `implementation/`.
+training and evaluating on it, and the concepts needed to describe a task. The
+product requirements and consumer contract are in `requirements/`. The
+implementation docs, including the generation pipeline, are in
+`implementation/`.
 
 ## Why the product comes first
 
@@ -25,7 +26,8 @@ The order is (`DS-REQ-01`):
 4. Build the smallest complete sample.
 5. Produce the first dataset release.
 
-Steps 1 and 2 are in `requirements/`. Step 3 starts in `implementation/pipeline/`.
+Steps 1 and 2 are in `requirements/`. Step 3 starts in
+`implementation/pipeline/`.
 
 ## Documents
 

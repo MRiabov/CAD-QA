@@ -1,9 +1,10 @@
 # Clue list
 
 **Status:** derived view, 2026-11-25. A list of clues and the string each one
-renders to. Every rule here comes from [`task-structure.md`](../task-structure.md)
-section 2.2 and [`prompt-content.md`](../prompt-content.md) section 4. The
-implementation contract is
+renders to. Every rule here comes from
+[`task-structure.md`](../task-structure.md) section 2.2 and
+[`prompt-content.md`](../prompt-content.md) section 4. The implementation
+contract is
 [`prompt-templates.md`](../../implementation/prompt-templates.md)
 and the data is `generator/config/prompts.yaml`; both follow the requirements.
 

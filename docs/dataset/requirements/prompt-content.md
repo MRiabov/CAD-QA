@@ -28,9 +28,9 @@ The prompt does not contain the answer or any hidden identifier.
 
 The prompt contains only what the task needs. The system prompt, the answer
 instruction, and the submission format are harness policy: a harness adds them
-from the answer metadata (`answer_format` and `answer_meaning`), and they are not
-part of the dataset prompt (`DS-REQ-24`). The dataset card carries the answer
-conventions a consumer needs.
+from the answer metadata (`answer_format` and `answer_meaning`), and they are
+not part of the dataset prompt (`DS-REQ-24`). The dataset card carries the
+answer conventions a consumer needs.
 
 ### 1.1 Frame conventions
 
@@ -108,8 +108,8 @@ prose paragraphs.
    split it into two task clues.
 2. Task clues are ordered from broad to narrow. The order is the intended
    reasoning order. They are presented as a numbered list (`DS-REQ-06`); the
-   number is presentation, not a task reasoning step count. Every clue must also be
-   necessary, so a later clue may not make an earlier one redundant
+   number is presentation, not a task reasoning step count. Every clue must also
+   be necessary, so a later clue may not make an earlier one redundant
    (`task-structure.md` §2.2).
 3. Each task clue must be checkable against the program and the shape it
    builds.
@@ -155,8 +155,8 @@ states the number; "parallel" and "perpendicular" are renderings of 0 or 180 and
 A containment clue reads with the task target on the contained side: "The target
 edge is an edge of a cylindrical face", or "The target vertex is an endpoint of
 an edge whose length is greater than 10". The opposite direction, with the
-container as the target, carries the same information and is a wording gap, not a
-different clue: the relation is written "The task target is <relation> the
+container as the target, carries the same information and is a wording gap, not
+a different clue: the relation is written "The task target is <relation> the
 <other entity>", so its relation phrase is adjectival or prepositional
 ("adjacent to", "an edge of"). From the container side containment is a verb
 ("contains"), and that sentence has no frame yet.
@@ -169,17 +169,17 @@ built. A task clue is never a template with placeholder text left in it.
 
 A categorical feature clue states equality, not a comparison. Position is
 set-valued: "touches the top of the axis-aligned bounding box" is true of every
-face that lies in that extreme plane, however many there are. The phrase names the
-bounding box every time; "the top" alone reads as a part name. A direction is not
-a categorical feature: the outward normal is continuous, so the clue measures the
-angle to the axis it names and states the number.
+face that lies in that extreme plane, however many there are. The phrase names
+the bounding box every time; "the top" alone reads as a part name. A direction
+is not a categorical feature: the outward normal is continuous, so the clue
+measures the angle to the axis it names and states the number.
 
-A clue does not name a specific entity as "the top face"; a reference names a set
-by a condition ("a face facing +z", "a cylindrical face") or by an earlier clue
-("the faces from clue 1"). A direction condition reads "facing <axis>" when the
-angle is zero, and names the angle when it is not. A pair-angle relation names
-the angle too; the renderer may use "parallel" or "perpendicular" when the angle
-is 0, 180, or 90 degrees.
+A clue does not name a specific entity as "the top face"; a reference names a
+set by a condition ("a face facing +z", "a cylindrical face") or by an earlier
+clue ("the faces from clue 1"). A direction condition reads "facing <axis>" when
+the angle is zero, and names the angle when it is not. A pair-angle relation
+names the angle too; the renderer may use "parallel" or "perpendicular" when the
+angle is 0, 180, or 90 degrees.
 
 A reference may also state one measurement condition: "a face whose area is
 greater than 10", or an angle: "a face whose outward normal is within 45 degrees
@@ -192,11 +192,11 @@ A reference may also be an `aggregated` reduction of an earlier set of faces:
 "the largest of the faces from clue 1" (P1). It is one reference, not a second
 condition.
 
-A threshold is the narrowing strength, not a tolerance around an exact match. For
-the angle, one degree selects the faces that really face that axis, 45 degrees
-selects a cone of them, and 90 degrees selects every planar face and is therefore
-not a clue. A threshold sits between two candidate values, at least the
-clear-case margin from each (`graph-content.md` section 4.2).
+A threshold is the narrowing strength, not a tolerance around an exact match.
+For the angle, one degree selects the faces that really face that axis, 45
+degrees selects a cone of them, and 90 degrees selects every planar face and is
+therefore not a clue. A threshold sits between two candidate values, at least
+the clear-case margin from each (`graph-content.md` section 4.2).
 
 Every rendered noun phrase takes its determiner from what its description
 selects in the program: `the` for exactly one element, `a` for a condition that
@@ -205,18 +205,19 @@ supplies an article.
 
 An operation, CadQuery profile, or CadQuery workplane description takes `the`
 only when it selects exactly one element of its category in the program. Two
-`cutBlind` calls make `a cutBlind operation` correct and `the cutBlind operation`
-ambiguous; two circles do the same to `the circular CadQuery profile`. Repeats
-are common: several boxes, several holes, several cuts, several CadQuery profiles.
+`cutBlind` calls make `a cutBlind operation` correct and
+`the cutBlind operation` ambiguous; two circles do the same to
+`the circular CadQuery profile`. Repeats are common: several boxes, several
+holes, several cuts, several CadQuery profiles.
 
 When the description alone does not select one, it has two ways out. It stays
-indefinite, which narrows to every element that any match produced ("created by a
-cutBlind operation", "built from a circular CadQuery profile"). Or it selects one by a
-condition the LLM model can read: a stated argument ("the cutBlind operation with
-depth 2") or its place in the program ("the cutBlind operation that appears last
-in the program"). A description that cannot
-select one is not used: the LLM model cannot tell which entity the clue means, so
-the clue is unanswerable even though the definition points at one entity.
+indefinite, which narrows to every element that any match produced ("created by
+a cutBlind operation", "built from a circular CadQuery profile"). Or it selects
+one by a condition the LLM model can read: a stated argument ("the cutBlind
+operation with depth 2") or its place in the program ("the cutBlind operation
+that appears last in the program"). A description that cannot select one is not
+used: the LLM model cannot tell which entity the clue means, so the clue is
+unanswerable even though the definition points at one entity.
 
 A description of a CadQuery profile names the CadQuery profile kind: circular,
 rectangular, elliptical, polygonal, or slot. Every other 2D boundary has the
@@ -224,11 +225,11 @@ CadQuery profile kind `other`, which has no noun, so a clue that would have to
 name it is not built; the constructor measures it instead: area in P0, and
 perimeter in P1.
 
-A prompt does not describe a CadQuery workplane (`DS-REQ-32`). A program builds on
-one named CadQuery workplane in almost every case, so a phrase that names it selects the
-whole program and narrows nothing; a face-derived or custom frame has no phrase at
-all. A CadQuery workplane stays a graph entity and a P1 answer, and it is a P1
-task target (`DS-REQ-42`).
+A prompt does not describe a CadQuery workplane (`DS-REQ-32`). A program builds
+on one named CadQuery workplane in almost every case, so a phrase that names it
+selects the whole program and narrows nothing; a face-derived or custom frame
+has no phrase at all. A CadQuery workplane stays a graph entity and a P1 answer,
+and it is a P1 task target (`DS-REQ-42`).
 
 ## 5. Multiple-choice choices
 
@@ -237,9 +238,9 @@ When the answer format is multiple choice, P0 and P1 require:
 - at least five choices, with seven as the goal;
 - labels `A`, `B`, `C`, and so on;
 - the correct choice present;
-- every choice a valid answer in the same answer space: same task target category
-  for identity, same unit and precision for numbers, same frame for coordinates,
-  and the documented fields for structured answers;
+- every choice a valid answer in the same answer space: same task target
+  category for identity, same unit and precision for numbers, same frame for
+  coordinates, and the documented fields for structured answers;
 - for identity choices, describe each by a distinguishing geometric or
   construction property, never by a variable name or an internal identifier;
 - every choice unique;
@@ -260,12 +261,13 @@ plausible distractors, the task is not generated.
 
 ## 6. Answer conventions are not prompt content
 
-The dataset prompt does not state the answer format, an example of its syntax, or
-how to submit an answer. Those are harness policy (`DS-REQ-24`): a harness builds
-its answer instruction and submit tool from the row's `answer_format` and
-`answer_meaning`. The release dataset card states the conventions a consumer needs —
-units, precision, the angle and distance conventions, and the signed material
-change ([`release-dataset-contract.md`](release-dataset-contract.md#8-dataset-card)).
+The dataset prompt does not state the answer format, an example of its syntax,
+or how to submit an answer. Those are harness policy (`DS-REQ-24`): a harness
+builds its answer instruction and submit tool from the row's `answer_format` and
+`answer_meaning`. The release dataset card states the conventions a consumer
+needs — units, precision, the angle and distance conventions, and the signed
+material change
+([`release-dataset-contract.md`](release-dataset-contract.md#8-dataset-card)).
 The `answer_format` and `answer_meaning` columns are the machine-readable form;
 CadQuery is unitless, so there is no per-row unit column.
 

@@ -50,9 +50,10 @@ invent an incidence that the kernel did not return.
 
 ## CadQuery selector evidence
 
-A `CadQuerySelectorResult` carries its `selector_id`, `selector_result_id`, `state_id`,
-and `source_span`. Its membership list is the evidence; a count without
-membership is not sufficient for a face, edge, or vertex CadQuery selector.
+A `CadQuerySelectorResult` carries its `selector_id`, `selector_result_id`,
+`state_id`, and `source_span`. Its membership list is the evidence; a count
+without membership is not sufficient for a face, edge, or vertex CadQuery
+selector.
 
 ## Mapping to `02c`
 
@@ -64,8 +65,8 @@ membership is not sufficient for a face, edge, or vertex CadQuery selector.
 - `selector` references to CadQuery selector-result CAD graph entity IDs;
 - `kernel_call` and `runtime_artifact` references to runtime-artifact evidence.
 
-A reference that does not resolve to a CAD graph entity, measurement, operation, or
-artifact rejects the graph. `02c` does not drop an unresolved reference.
+A reference that does not resolve to a CAD graph entity, measurement, operation,
+or artifact rejects the graph. `02c` does not drop an unresolved reference.
 
 ## Rules
 
@@ -73,4 +74,5 @@ artifact rejects the graph. `02c` does not drop an unresolved reference.
 - Evidence is captured once, at the same time as the record.
 - Do not reconstruct evidence from prompt text, task text, or a later run.
 - Do not store a kernel handle as evidence.
-- Canonical ordering of `refs` follows [`../canonicalization.md`](../../canonicalization.md).
+- Canonical ordering of `refs` follows
+  [`../canonicalization.md`](../../canonicalization.md).

@@ -13,7 +13,8 @@ persisted task. The examples are in
 
 - P1. The P0 release does not claim R-5 and does not run the quality gate.
 - Shape-required tasks only: `geometry_required = true`.
-- A construction-time quality gate in `03b`, not a release pipeline stage and not a `05` check.
+- A construction-time quality gate in `03b`, not a release pipeline stage and
+  not a `05` check.
 - The LLM-model consequence — that an LLM model cannot answer by shortcut — is
   the Phase 2 baseline, not this check.
 
@@ -21,8 +22,8 @@ persisted task. The examples are in
 
 ### Answer dependency chain
 
-The **answer dependency chain** is the set of distinct operations that produce or
-change the measured answer subject:
+The **answer dependency chain** is the set of distinct operations that produce
+or change the measured answer subject:
 
 - the operation that produced the subject's containing state;
 - the state chain from the subject's first appearance to the final state;
@@ -34,8 +35,9 @@ symbolic interpretation of the program, and it does not evaluate geometry.
 ### Topology dependency
 
 The topology dependency is true when the chain contains an operation from the
-closed topology-changing class, or when the subject is a CadQuery selector result over an
-entity produced by one. The class is a policy list, versioned with the check.
+closed topology-changing class, or when the subject is a CadQuery selector
+result over an entity produced by one. The class is a policy list, versioned
+with the check.
 
 ### Verdict
 
@@ -57,9 +59,9 @@ count, the topology flag, and the reason. The definition is not passed to `04`
 and is not persisted. The P1 release report counts the rejections and states the
 threshold; the accepted set is all-pass by construction.
 
-A release built without the quality gate (the P0 release) can be measured afterwards by
-the same function as a report; that report is a view, not a pipeline stage, and does not
-change the release.
+A release built without the quality gate (the P0 release) can be measured
+afterwards by the same function as a report; that report is a view, not a
+pipeline stage, and does not change the release.
 
 ## What is not checked
 
@@ -75,9 +77,9 @@ change the release.
 
 ## Policy
 
-- `dependency_operation_min` is provisional `3`. It is part of the check version,
-  not a PRD constant; the P1 report records the distribution so the threshold
-  can move without a graph rebuild.
+- `dependency_operation_min` is provisional `3`. It is part of the check
+  version, not a PRD constant; the P1 report records the distribution so the
+  threshold can move without a graph rebuild.
 - `max_dependency_operations` caps the walk. A chain above it is `unknown` with
   reason `closure_cap`.
 - The topology-changing operation class is a closed list. Adding an operation is
@@ -114,10 +116,12 @@ The check is accepted when:
 - Is `dependency_operation_min = 3` the right threshold, or should it be set
   from the Phase 2 baseline?
 - Which CadQuery methods belong to the closed topology-changing list?
-- Does the P1 release report use the rejection count as a release gate, or only report it?
+- Does the P1 release report use the rejection count as a release gate, or only
+  report it?
 - Does a rejected definition feed back into `03b`'s cover search, or only into
   the deficit ledger? The first changes the accepted set; the second does not.
 
 ## Decisions
 
-- `DS-REQ-38` records that R-5 is P1 and that this quality gate is its dataset check.
+- `DS-REQ-38` records that R-5 is P1 and that this quality gate is its dataset
+  check.

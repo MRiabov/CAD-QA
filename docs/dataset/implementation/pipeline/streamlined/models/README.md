@@ -2,28 +2,29 @@
 
 > **This folder is the single home for every typed model in the DAG.** The
 > authoritative pipeline stage docs define behavior and field meaning;
-> [`../../io-contracts.md`](../../io-contracts.md) owns each pipeline stage boundary.
-> This folder owns the declaration: the field set, the owning language, the
-> producer, and the consumers.
+> [`../../io-contracts.md`](../../io-contracts.md) owns each pipeline stage
+> boundary. This folder owns the declaration: the field set, the owning
+> language, the producer, and the consumers.
 
-A pipeline stage doc names a typed model and the fields it reads or writes. It never redefines
-them. A typed model appears in exactly one declaration file per language, named after its owning pipeline stage.
-A Go and a Python declaration of the same wire shape are one contract with
-two language forms, and their field names must agree.
+A pipeline stage doc names a typed model and the fields it reads or writes. It
+never redefines them. A typed model appears in exactly one declaration file per
+language, named after its owning pipeline stage. A Go and a Python declaration
+of the same wire shape are one contract with two language forms, and their field
+names must agree.
 
 ## Why the declarations are here
 
 The generator moves typed records between Go and Python without sharing process
 memory. The two risks this folder exists to catch are:
 
-- a field a pipeline stage reads but no producer declares, or a field a pipeline stage writes but
-  its output typed model does not declare;
-- a typed model that a pipeline stage uses outside its declared boundary, for example `04`
-  reading `CadGraph`, or `03b` writing a release row.
+- a field a pipeline stage reads but no producer declares, or a field a pipeline
+  stage writes but its output typed model does not declare;
+- a typed model that a pipeline stage uses outside its declared boundary, for
+  example `04` reading `CadGraph`, or `03b` writing a release row.
 
-The declarations are hand-checked against pipeline stage docs today. The shape is
-deliberate: every typed model is a fenced `go` or `python` block, so a later check can
-parse the fields without re-reading prose.
+The declarations are hand-checked against pipeline stage docs today. The shape
+is deliberate: every typed model is a fenced `go` or `python` block, so a later
+check can parse the fields without re-reading prose.
 
 ## Language rule
 
@@ -34,14 +35,16 @@ A typed model is declared in the language that owns its in-memory form:
 | Go | `01a`, `01b`, `01c`, `01e`, `02c`, `03`, `04`, `05` | The default; these pipeline stages do not need Python execution semantics. |
 | Python | `01d`, `02a`, `02b` | Normalization and CadQuery extraction need the Python AST and kernel. |
 
-A Python-produced typed model that Go consumes is declared in Python; its Parquet
-schema is the shared contract, and the Go reader mirrors the declared fields.
-A Go-produced typed model is declared in Go even when a Python test reads it.
+A Python-produced typed model that Go consumes is declared in Python; its
+Parquet schema is the shared contract, and the Go reader mirrors the declared
+fields. A Go-produced typed model is declared in Go even when a Python test
+reads it.
 
 ## Ownership and boundary audit
 
 Each pipeline stage reads only the artifacts its own doc lists. The table is the
-cross-boundary audit: a read outside it is a boundary defect, not an optimization.
+cross-boundary audit: a read outside it is a boundary defect, not an
+optimization.
 
 | Pipeline stage | Allowed reads | Writes | Must not read |
 |---|---|---|---|
@@ -83,21 +86,22 @@ answer that the check needs.
 - `*T` in Go and `T | None` in Python mean an optional field.
 - A tagged union is a struct with a discriminator and one non-null group per
   variant, matching the Parquet tagged-union rule (`DS-ADR-03`).
-- A typed model marked `// Parquet` is persisted; a typed model marked `// JSON` is a small
-  control document; a typed model with neither is in-memory only.
+- A typed model marked `// Parquet` is persisted; a typed model marked `// JSON`
+  is a small control document; a typed model with neither is in-memory only.
 - UUID fields are `uuid.UUID` in Go and `UUID4`/`UUID5` in Python. Graph-local
   IDs are UUIDv5; a random ID is never used.
-- A field name here is the name pipeline stage docs and the release contract use.
-  Renaming one is a schema change, not an edit.
+- A field name here is the name pipeline stage docs and the release contract
+  use. Renaming one is a schema change, not an edit.
 
 ## Hand-check
 
 The audit is one pass per pipeline stage, in DAG order:
 
 1. Read that pipeline stage's READ blocks in `../streamlined/`.
-2. For each typed model, find its declaration here and confirm every named field.
-3. For each WRITE, confirm the typed model declares the field and the field is not
-   owned by a later pipeline stage.
+2. For each typed model, find its declaration here and confirm every named
+   field.
+3. For each WRITE, confirm the typed model declares the field and the field is
+   not owned by a later pipeline stage.
 4. Confirm the read is in that pipeline stage's allowed-read row above, and the
    write is in its allowed-writes column.
 
@@ -106,8 +110,8 @@ doc and this folder together.
 
 ## Audit result
 
-The first pass covered every pipeline stage in DAG order. It found and fixed these
-boundary defects:
+The first pass covered every pipeline stage in DAG order. It found and fixed
+these boundary defects:
 
 | Finding | Fix |
 |---|---|
@@ -134,13 +138,14 @@ boundary defects:
 | `ExecutionEnvironment` carried an `environment_id` that the run-contract field list omits and the runtime schema derives. | Removed the field from the environment record; the runtime schema computes it as the canonical hash of the five environment-class fields. |
 | The three review-ledger row schemas had no typed declaration. | Declared `TaskReviewLedgerRow`, `AbsenceLedgerRow`, and `ResidualLedgerRow` in the `05` models. |
 
-`Workplane` in the extraction docs is CadQuery's class, not a typed model in this
-folder; it is not declared.
+`Workplane` in the extraction docs is CadQuery's class, not a typed model in
+this folder; it is not declared.
 
-No pipeline stage reads a typed model outside its allowed-read row. The two reads that look
-cross-boundary are intentional and are named in the row: `03b` reads the
-program census from `TaskQuotaPlan`, and `05` reads the answer-equivalent count
-from the release row, not from `TaskDefinition`.
+No pipeline stage reads a typed model outside its allowed-read row. The two
+reads that look cross-boundary are intentional and are named in the row: `03b`
+reads the program census from `TaskQuotaPlan`, and `05` reads the
+answer-equivalent count from the release row, not from `TaskDefinition`.
 
-The audit is hand-checked. [the declaration test](../../testing/00-declaration-audit.md)
-is the test contract that will make it mechanical.
+The audit is hand-checked.
+[the declaration test](../../testing/00-declaration-audit.md) is the test
+contract that will make it mechanical.

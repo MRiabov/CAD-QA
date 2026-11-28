@@ -48,11 +48,12 @@ A pool entry is typed:
 | `distinguishing_facts` | The typed graph facts the choice description is rendered from. |
 | `error_mode` | Why a P2 near-miss is wrong. Null in P0 and P1. |
 
-`AnswerValue` has an `entity` group for an identity candidate: a CAD graph entity ID,
-its entity type, and its canonical descriptor text. The group is what lets an
-identity option be represented at all; a label is a position, and a number is not
-an entity. The descriptor is the consumer-facing value; the entity ID is audit
-data. `same_answer` on two entity answers compares the entity identity.
+`AnswerValue` has an `entity` group for an identity candidate: a CAD graph
+entity ID, its entity type, and its canonical descriptor text. The group is what
+lets an identity option be represented at all; a label is a position, and a
+number is not an entity. The descriptor is the consumer-facing value; the entity
+ID is audit data. `same_answer` on two entity answers compares the entity
+identity.
 
 `distinguishing_facts` is a typed `ChoiceFact` union, not free text. Its groups
 are the same typed checks a clue uses: a categorical feature, a measurement
@@ -64,10 +65,10 @@ the answer value. A choice whose entries share every admissible fact is rejected
 by `choice_pool_valid`; it is not padded with prose.
 
 `03b` orders the pool by a stable hash of `(task_id, candidate)` and assigns
-labels from the fixed alphabet `A` to `G` in that order. The order and the labels
-are therefore construction output: the correct answer is not always in the same
-position, no render step chooses a position, and the pool is hashed with its
-labels.
+labels from the fixed alphabet `A` to `G` in that order. The order and the
+labels are therefore construction output: the correct answer is not always in
+the same position, no render step chooses a position, and the pool is hashed
+with its labels.
 
 **More than seven real options.** The penultimate answer candidate set can hold
 more than seven entries. The selection is deterministic and keeps the gold
@@ -79,12 +80,12 @@ candidate:
    first seven;
 4. if the gold candidate is not among the seven, replace the kept candidate with
    the largest hash with the gold candidate;
-5. re-sort the kept seven by `sha256(task_id, canonical_answer)` and assign labels
-   `A` to `G`.
+5. re-sort the kept seven by `sha256(task_id, canonical_answer)` and assign
+   labels `A` to `G`.
 
-The replacement is visible in the ledger only as the pool the definition carries;
-the dropped real options are not padding and are not an error. A set with fewer
-than five distinct real options still rejects the task.
+The replacement is visible in the ledger only as the pool the definition
+carries; the dropped real options are not padding and are not an error. A set
+with fewer than five distinct real options still rejects the task.
 
 For a multiple-choice task, `gold_answer` is the label. A label is a position,
 not an answer: the answer value is the `candidate` the label denotes, and
@@ -116,13 +117,13 @@ is a defect in the template or the renderer, not a reason to reject the task.
 `04` renders a description from the entry's typed facts, one fact phrase per
 fact, joined with " and " in the entry's recorded fact order, then wrapped by
 `dataset.choice.description`. The fact phrase templates are
-`dataset.choice.fact.categorical`, `.measurement`, `.relation`, and `.provenance`;
-the renderer selects the template from the `ChoiceFact` group, exactly as it
-selects a clue template from the clue check. A provenance fact's
+`dataset.choice.fact.categorical`, `.measurement`, `.relation`, and
+`.provenance`; the renderer selects the template from the `ChoiceFact` group,
+exactly as it selects a clue template from the clue check. A provenance fact's
 `provenance_label` comes from `dataset.provenance.operation_label` or
-`.profile_label`, so both expression kinds render. `03b` does not render prose and does
-not pre-render the description. A fact with no template is a render-time task
-defect, not a fallback to the fact's raw identifier.
+`.profile_label`, so both expression kinds render. `03b` does not render prose
+and does not pre-render the description. A fact with no template is a
+render-time task defect, not a fallback to the fact's raw identifier.
 
 `05` rechecks the released pool in the `choices` column: the entry count, the
 labels, `same_answer` distinctness, that `gold_answer` is one of the labels, and
@@ -132,8 +133,8 @@ release does not carry the graph.
 
 ### Answer resolver
 
-The resolver turns the bound target and the penultimate answer candidate set into
-the answer value and its evidence:
+The resolver turns the bound target and the penultimate answer candidate set
+into the answer value and its evidence:
 
 ```text
 resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, penultimate_set)
@@ -174,13 +175,13 @@ from the artifact and the rule.
 
 `answer_parameter` is null for every meaning that declares nothing. It carries
 the declared point kind for a position, the point for a membership, the category
-for a topology change, and the directed axis for a face–axis angle (`DS-REQ-39`).
-A position answer's parameter is `position_point` with a `point_kind` — face area
-centroid, edge midpoint, vertex point, region center of mass, or solid-state
-center of mass — not the coordinates. The coordinates come from the resolver and
-stay in `answer_evidence`; putting them in the parameter would render the answer
-into the prompt. A material change declares no parameter: its sign carries the
-direction, so a cut answers a negative number.
+for a topology change, and the directed axis for a face–axis angle
+(`DS-REQ-39`). A position answer's parameter is `position_point` with a
+`point_kind` — face area centroid, edge midpoint, vertex point, region center of
+mass, or solid-state center of mass — not the coordinates. The coordinates come
+from the resolver and stay in `answer_evidence`; putting them in the parameter
+would render the answer into the prompt. A material change declares no
+parameter: its sign carries the direction, so a cut answers a negative number.
 
 The membership point is both the question parameter and the point the probe
 classifies, bound once. `04` renders the question from `answer_parameter`, so it
@@ -192,13 +193,13 @@ the task rather than producing an approximate answer.
 
 ### Membership answers
 
-A membership answer is computed by `is_inside(solid_state, point)`. The point comes
-from a point probe in the graph (`graph-content.md` section 2.2); the task
+A membership answer is computed by `is_inside(solid_state, point)`. The point
+comes from a point probe in the graph (`graph-content.md` section 2.2); the task
 definition copies its coordinates and its classification, so `03b` never needs a
-kernel. The answer is inside or outside. A point within the geometric
-clear-case margin of the face surface is not used, because "on the boundary" is a third case
-that the binary answer cannot express. The classification is measured evidence
-and records the point, the solid state hash, and the classifier.
+kernel. The answer is inside or outside. A point within the geometric clear-case
+margin of the face surface is not used, because "on the boundary" is a third
+case that the binary answer cannot express. The classification is measured
+evidence and records the point, the solid state hash, and the classifier.
 
 ### Answer evidence
 
@@ -214,17 +215,16 @@ and records the point, the solid state hash, and the classifier.
 
 `answer_equivalent_set` is stored so answer uniqueness can be rechecked from the
 definition alone, without the graph. The release does not carry the full set; it
-carries `answer_equivalent_count` and `answer_equivalent_answer`. Every entry's answer must equal the answer
-value under `same_answer`; an identity answer requires exactly one entry. An
-entry's subject is a `node_id` for an entity target and the measurement name for
-a scalar target.
+carries `answer_equivalent_count` and `answer_equivalent_answer`. Every entry's
+answer must equal the answer value under `same_answer`; an identity answer
+requires exactly one entry. An entry's subject is a `node_id` for an entity
+target and the measurement name for a scalar target.
 
 ### Answer equality
 
 `same_answer(left_answer, right_answer)` is the comparison used for answer
-uniqueness and for scoring
-(`DS-REQ-15`). It is not a margin; it is canonical equality at the answer's stated
-precision.
+uniqueness and for scoring (`DS-REQ-15`). It is not a margin; it is canonical
+equality at the answer's stated precision.
 
 | Answer meaning | `same_answer(left_answer, right_answer)` |
 |---|---|

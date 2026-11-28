@@ -1,6 +1,7 @@
 # 02c — Build CAD graph
 
-**Parent:** [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
+**Parent:**
+[`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
 
 **Purpose:** combine the CadQuery program AST extraction result and CadQuery
 program runtime extraction result into the CAD graph.
@@ -12,15 +13,15 @@ construction algorithm and persistence schema live in the
 ## Input / output
 
 - Input: `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`,
-  `NormalizedProgram`, the run-level `TolerancePolicy` with its version and hash,
-  the release `implementation_scope`, and the `ImplementationScope` record from
-  [`scope-constants.md`](../scope-constants.md). The program's graph identity
-  names the program, the AST and runtime extraction result hashes, the graph
-  schema, rule-set, and graph builder versions, the tolerance policy hash, the
-  scope-constants digest `02c` reads, and the implementation scope, and the
-  report compares
-  values under the policy. The graph identity is the program's unit identity and
-  cache key; a shard's key is the hash of its sorted unit identities
+  `NormalizedProgram`, the run-level `TolerancePolicy` with its version and
+  hash, the release `implementation_scope`, and the `ImplementationScope` record
+  from [`scope-constants.md`](../scope-constants.md). The program's graph
+  identity names the program, the AST and runtime extraction result hashes, the
+  graph schema, rule-set, and graph builder versions, the tolerance policy hash,
+  the scope-constants digest `02c` reads, and the implementation scope, and the
+  report compares values under the policy. The graph identity is the program's
+  unit identity and cache key; a shard's key is the hash of its sorted unit
+  identities
   ([`run-contract.md#6-pipeline-stage-identity`](../run-contract.md#6-pipeline-stage-identity)).
 - Output: `CadGraph` and one `GraphCompletenessReport` per program, persisted as
   `nodes.parquet`, `relations.parquet`, `measurements.parquet`, and
@@ -32,9 +33,9 @@ construction algorithm and persistence schema live in the
 joins the document members to the runtime rows on `operation_id`, with
 `program_id` taken from the row.
 
-A failure tombstone from `02b` never enters graph assembly as a measurable state.
-The `02c` contract emits one complete graph per program or rejects the pair; it does not
-emit a partial graph.
+A failure tombstone from `02b` never enters graph assembly as a measurable
+state. The `02c` contract emits one complete graph per program or rejects the
+pair; it does not emit a partial graph.
 
 ## Supporting contracts
 
@@ -44,9 +45,9 @@ emit a partial graph.
 | [`extraction/graph-persistence.md`](extraction/graph-persistence.md) | CAD graph tables, IDs, attributes, enums, tolerances, and evidence fields. |
 | [`extraction/graph-completeness.md`](extraction/graph-completeness.md) | Required rows, expectation sources, and the per-program completeness report. |
 
-Every task target, task clue reference, answer value, and piece of answer evidence
-must resolve to a CAD graph element. A missing graph element rejects the task; it
-is not guessed or softened.
+Every task target, task clue reference, answer value, and piece of answer
+evidence must resolve to a CAD graph element. A missing graph element rejects
+the task; it is not guessed or softened.
 
 Point probes are graph entities. They are copied from the runtime result and
 attached to their solid state; a probe with no state is a graph defect.
@@ -59,36 +60,37 @@ graph builder failed to assemble an element the extraction contract supports.
 - **Go:** graph assembly and persistence.
 - Programs are independent; graph assembly runs in parallel per program, and the
   pipeline stage runs up to `min(--jobs, journal_shard_count)` shard passes at a
-  time (`DS-ADR-10`, [`run-contract.md#45-concurrency`](../run-contract.md#45-concurrency)).
-  One pass owns one shard and does not move to another.
+  time (`DS-ADR-10`,
+  [`run-contract.md#45-concurrency`](../run-contract.md#45-concurrency)). One
+  pass owns one shard and does not move to another.
 - Parallel outputs merge by `program_id`.
 - Graph assembly does not mutate shared state.
 - A program is assembled in memory and added to its shard; the shard part is
-  written once, when the pass has its complete composition. A per-program part is
-  not a step in the pass: it buys at most one shard rebuild on an interrupted
+  written once, when the pass has its complete composition. A per-program part
+  is not a step in the pass: it buys at most one shard rebuild on an interrupted
   pass and costs a write, a cache copy, and a read on every program. A cache
   entry is optional, never a release artifact.
 
 ## Failure boundary
 
-The pair is rejected when extraction hashes do not match, a required reference is
-missing, a relation or measurement endpoint does not resolve, an extraction
+The pair is rejected when extraction hashes do not match, a required reference
+is missing, a relation or measurement endpoint does not resolve, an extraction
 schema version is unknown, a graph ID is not deterministic from its documented
-components, a solid state exceeds the implementation-scope
-`max_state_entities` constant, or the final solid state is invalid. A rejection
-writes a failure row with the reason and its disposition from the closed reason
-set in
+components, a solid state exceeds the implementation-scope `max_state_entities`
+constant, or the final solid state is invalid. A rejection writes a failure row
+with the reason and its disposition from the closed reason set in
 [`extraction/validation.md`](extraction/validation.md#graph-assembly-failure-reasons).
 
 Every rejection in this boundary is `extractor_gap` except two. The
 `max_state_entities` bound is `state_size_limit` and `by_design`: the program is
 valid at a wider scope and the contract intends the rejection. An invalid final
-state is `invalid_final_state` and `corpus_defect`: the program's own geometry is
-degenerate, so no extractor change can make it valid, and the absence ledger
+state is `invalid_final_state` and `corpus_defect`: the program's own geometry
+is degenerate, so no extractor change can make it valid, and the absence ledger
 accounts for it without blocking the export (`EX-32`,
 [`extraction/decisions.md`](extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
-A correct extractor reproduces every other rejection in this boundary, so a hash,
-reference, endpoint, schema, or determinism failure is a graph assembly defect.
+A correct extractor reproduces every other rejection in this boundary, so a
+hash, reference, endpoint, schema, or determinism failure is a graph assembly
+defect.
 
 A reference class over `max_anchor_class_size` does not reject the program: it
 emits no dense pair rows, and a task clue that needs it is rejected at
@@ -110,20 +112,21 @@ read by planning the way those two constants are read.
 
 Measured 2026-11-28 on the `P0-W3b` pool at `9713e43`: one program's assembled
 tables are 0.6 MiB (p50), 2.6 MiB (p90), and 15 MiB (maximum across 1,311
-graphs). The graph artifact hash materializes the canonical JSON of those tables,
-which is 4.3 MiB (p50), 19.4 MiB (p90), and 123 MiB (maximum), so the hash path
-holds about three copies of the JSON at once. At the contract concurrency of
-four passes, the builder's working set stays under 2 GiB; a pass that
-materializes the JSON for four maximum programs at once is the peak to watch.
-The measured hash cost is 30 ms per MB of canonical JSON, 312 s serial across
-the pool, and it is the largest identified single term inside `02c`; replacing it
-is a separate change because it alters every recorded `graph_artifact_sha256`.
+graphs). The graph artifact hash materializes the canonical JSON of those
+tables, which is 4.3 MiB (p50), 19.4 MiB (p90), and 123 MiB (maximum), so the
+hash path holds about three copies of the JSON at once. At the contract
+concurrency of four passes, the builder's working set stays under 2 GiB; a pass
+that materializes the JSON for four maximum programs at once is the peak to
+watch. The measured hash cost is 30 ms per MB of canonical JSON, 312 s serial
+across the pool, and it is the largest identified single term inside `02c`;
+replacing it is a separate change because it alters every recorded
+`graph_artifact_sha256`.
 
 ## Completeness
 
-Rejection is not completeness. A graph that builds without a dangling endpoint can
-still be missing a required node, relation, or measurement. The expected set, its
-sources, and the per-program completeness report are defined in
+Rejection is not completeness. A graph that builds without a dangling endpoint
+can still be missing a required node, relation, or measurement. The expected
+set, its sources, and the per-program completeness report are defined in
 [`extraction/graph-completeness.md`](extraction/graph-completeness.md).
 
 ## Not here

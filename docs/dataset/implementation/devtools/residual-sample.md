@@ -2,8 +2,8 @@
 
 **Status:** `available`, contract written 2026-11-28. The tool draws the dataset
 release geometry residual-defect sample and writes the dataset release geometry
-residual ledger. It closes the operational half of `MC-91`; the ledger schema and
-the sampling policy are owned by
+residual ledger. It closes the operational half of `MC-91`; the ledger schema
+and the sampling policy are owned by
 [`release-dataset-contract.md`](../../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger).
 
 ## 1. What the tool proves
@@ -11,10 +11,10 @@ the sampling policy are owned by
 The task review ledger is stratified by what the team already knows to look for.
 The absence ledger is exhaustive over what is known to be missing. Neither can
 find a geometry defect class nobody named. The residual sample draws programs
-uniformly from the pinned dataset release program pool and compares the persisted
-CAD graph with a plain CadQuery/OCP recomputation. A clean sample bounds the share
-of the pool with a defect the differential can detect; it does not claim the
-differential sees every defect.
+uniformly from the pinned dataset release program pool and compares the
+persisted CAD graph with a plain CadQuery/OCP recomputation. A clean sample
+bounds the share of the pool with a defect the differential can detect; it does
+not claim the differential sees every defect.
 
 The tool is a manual-verification tool, not a pipeline stage. It is not imported
 by the generator, and its output is an internal control document, not a consumer
@@ -34,14 +34,14 @@ uv run python tools/manual-verification/residual_sample.py \
 
 `--run-dir` is required. The tool reads the run's manifest, `01c` pool, graph
 parts, and release table from it. `--output` defaults to
-`runs/manual_verification/residual-sample/<run_id>/`; the ledger is written there
-and copied by `05` into the release as `residual-ledger.parquet`.
+`runs/manual_verification/residual-sample/<run_id>/`; the ledger is written
+there and copied by `05` into the release as `residual-ledger.parquet`.
 
 `--sample-size` defaults to `min(pool_size, ceil(3 / bound_p))`, which is 300 at
-`bound_p = 0.01`. A smaller value is allowed for a dry run but the ledger records
-`sample_size`, and `05` blocks a release whose sample is below the policy size.
-`--sample-kind census` draws every pool program and is preferred when the
-differential is affordable.
+`bound_p = 0.01`. A smaller value is allowed for a dry run but the ledger
+records `sample_size`, and `05` blocks a release whose sample is below the
+policy size. `--sample-kind census` draws every pool program and is preferred
+when the differential is affordable.
 
 `--sample-seed` is recorded in the ledger. The default is the canonical string
 `cadqa-residual-v1`; the seed is a tool input, not a hidden constant, so a
@@ -66,8 +66,8 @@ The tool reads exactly these inputs:
 
 - `<run_dir>/run.json` for `run_id`, `implementation_scope`,
   `tolerance_policy_sha256`, and the component versions;
-- the pinned `01c` pool parts, `<run_dir>/01c-fetch-program-pool/parts/`, for the
-  program set and each program's normalized text;
+- the pinned `01c` pool parts, `<run_dir>/01c-fetch-program-pool/parts/`, for
+  the program set and each program's normalized text;
 - the `01d` normalized program row, for `program_sha256`;
 - the `02c` graph parts, `<run_dir>/02c-build-cad-graph/parts/*/`, for the
   persisted nodes, relations, and measurements;
@@ -84,11 +84,12 @@ release would draw tasks from: the `01c` pool rows whose `program_id` appears in
 the release table when a release exists, otherwise the programs with an accepted
 `02c` graph. The tool records which of the two it used in `draw.json`.
 
-A pre-release run has no release table, and the full `01c` pool includes programs
-that were rejected before a graph existed; those have nothing to compare. The
-accepted-graph set is the conservative choice: it is a superset of any release's
-program set, so a clean census bounds the release pool too, and a rejection is
-accounted for by the dataset release absence ledger rather than by this ledger.
+A pre-release run has no release table, and the full `01c` pool includes
+programs that were rejected before a graph existed; those have nothing to
+compare. The accepted-graph set is the conservative choice: it is a superset of
+any release's program set, so a clean census bounds the release pool too, and a
+rejection is accounted for by the dataset release absence ledger rather than by
+this ledger.
 
 ## 4. Draw
 
@@ -105,12 +106,12 @@ draw          = first sample_size programs in order
 `||` is concatenation with no separator. `pool_sha256` is the SHA-256 over the
 canonical JSON of the sorted `[program_id, program_sha256]` pairs. `draw_sha256`
 is the SHA-256 over the canonical JSON of the drawn pairs in draw order.
-`sample_kind` is `census` when `sample_size == pool_size` and the tool drew every
-program, otherwise `sample`.
+`sample_kind` is `census` when `sample_size == pool_size` and the tool drew
+every program, otherwise `sample`.
 
 The draw is reproducible from the three recorded fields `pool_sha256`,
-`sample_seed`, and `draw_sha256` alone. `05` does not read the pool; the reviewer
-checks the draw against the `01c` artifact with those fields.
+`sample_seed`, and `draw_sha256` alone. `05` does not read the pool; the
+reviewer checks the draw against the `01c` artifact with those fields.
 
 ## 5. The differential
 
@@ -122,21 +123,22 @@ one function, versioned as a unit, not a collection of ad hoc checks:
 |---|---|
 | `cadqa-graph-differential-v2` | Final solid state entity counts by entity kind; face/edge/vertex incidence; the P0 per-entity measurements in the measurement catalog: state volume, bounding box, centroid and counts; face area and centroid; edge length and centroid; vertex centroid. Only the solid state has a bounding box (`DS-ADR-24`). |
 
-The differential deliberately does **not** compare AST provenance, effect deltas,
-CadQuery workplanes, CadQuery selectors, pair relations, pair `distance`, regions,
-or CadQuery profile areas. The completeness report owns their presence, the
-extraction-graph oracle set calibrates their rule table, and a per-cell verified
-set is `P2-W4`. A change to the compared set is a new `differential_version`; the
-tool refuses to write a ledger whose `differential_version` differs from the
-implementation's declared one.
+The differential deliberately does **not** compare AST provenance, effect
+deltas, CadQuery workplanes, CadQuery selectors, pair relations, pair
+`distance`, regions, or CadQuery profile areas. The completeness report owns
+their presence, the extraction-graph oracle set calibrates their rule table, and
+a per-cell verified set is `P2-W4`. A change to the compared set is a new
+`differential_version`; the tool refuses to write a ledger whose
+`differential_version` differs from the implementation's declared one.
 
 The recomputation executes the normalized program with plain CadQuery in one
 process per program, isolated by a fresh namespace, and captures the same state
 the graph names. It uses the run's `TolerancePolicy` and records
-`tolerance_policy_sha256`. A comparison outside tolerance, a missing graph row, or
-an orphan graph row is a mismatch; the row carries the compared row kinds that disagreed.
-Validity is not a compared field: `02c` rejects an invalid final state before the
-accepted-graph pool exists, so pool membership carries the validity rule
+`tolerance_policy_sha256`. A comparison outside tolerance, a missing graph row,
+or an orphan graph row is a mismatch; the row carries the compared row kinds
+that disagreed. Validity is not a compared field: `02c` rejects an invalid final
+state before the accepted-graph pool exists, so pool membership carries the
+validity rule
 ([`validation.md#invalid-final-state`](../pipeline/extraction/validation.md#invalid-final-state)).
 
 The tool writes one report per program under
@@ -166,8 +168,8 @@ tool reads the external dataset manifest hash and the policy file hashes the
 same way `05` does; a missing input is an error, not a null `release_id`.
 
 Because the release identity is a function of declared inputs, a pre-release run
-can compute the id the release will have. `05` recomputes it at export and blocks
-if the ledger's `release_id` differs.
+can compute the id the release will have. `05` recomputes it at export and
+blocks if the ledger's `release_id` differs.
 
 ## 7. Output
 
@@ -229,14 +231,17 @@ it needs CadQuery; the test owns the assertion, not the tool.
 
 ## 9. What this does not prove
 
-- That the graph is correct outside the compared set. The completeness report and
-  the extraction-graph oracle set own that.
-- That the sample is representative beyond the pinned pool and the recorded seed.
+- That the graph is correct outside the compared set. The completeness report
+  and the extraction-graph oracle set own that.
+- That the sample is representative beyond the pinned pool and the recorded
+  seed.
 - That a clean sample finds a defect class the differential cannot see.
-- That a program the pool rejected is defect-free. `02c` rejects an invalid final
-  state as `invalid_final_state` (`corpus_defect`), so the accepted-graph pool the
-  sample draws from carries only valid final states and the differential does not
-  compare `is_valid`; validity is a pool-membership rule. A rejected program is
-  accounted for by the dataset release absence ledger, not by this ledger
+- That a program the pool rejected is defect-free. `02c` rejects an invalid
+  final state as `invalid_final_state` (`corpus_defect`), so the accepted-graph
+  pool the sample draws from carries only valid final states and the
+  differential does not compare `is_valid`; validity is a pool-membership rule.
+  A rejected program is accounted for by the dataset release absence ledger, not
+  by this ledger
   ([`validation.md`](../pipeline/extraction/validation.md#invalid-final-state)).
-- That the release can export. `05` owns the release gate and the arithmetic check.
+- That the release can export. `05` owns the release gate and the arithmetic
+  check.

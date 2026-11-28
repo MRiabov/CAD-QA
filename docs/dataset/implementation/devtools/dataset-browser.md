@@ -1,8 +1,8 @@
 # Dataset browser
 
-**Status:** available, 2026-11-23; broadened from a task-list viewer into the one
-human review frontend on 2026-11-27. Browsing a release table or the checked-in
-gold task oracles, the dataset release task review ledger write, the
+**Status:** available, 2026-11-23; broadened from a task-list viewer into the
+one human review frontend on 2026-11-27. Browsing a release table or the
+checked-in gold task oracles, the dataset release task review ledger write, the
 coverage-gap review queue, the clue-coloured scene with clue labels, the
 `pending` verdict, and the read-only absence and geometry residual ledger views
 are `available`. Gold mode stays read-only.
@@ -111,11 +111,11 @@ checked-in gold records. Gold rows take their split and subset from the input
 
 The review queue also reads the task reasoning step support table from the run
 (`03a-allocate-task-quotas/support/support.parquet`); it is not copied into the
-release. The clue-coloured scene additionally reads the `TaskDefinition`
-set and the CAD graph: the release row does not carry the clue-to-entity binding.
-The browser matches a graph entity to the shape by the geometric fingerprint —
-face centroid, area, normal, and bounding box; unordered edge endpoints, length,
-and centroid; vertex point — and two entities in one state and category with the
+release. The clue-coloured scene additionally reads the `TaskDefinition` set and
+the CAD graph: the release row does not carry the clue-to-entity binding. The
+browser matches a graph entity to the shape by the geometric fingerprint — face
+centroid, area, normal, and bounding box; unordered edge endpoints, length, and
+centroid; vertex point — and two entities in one state and category with the
 same fingerprint are rejected at graph build, so the match is unique.
 
 The scene has two toggles, both on by default. **x-ray** draws the target and
@@ -163,9 +163,10 @@ cover a cell.
 The order is the coverage gap, largest first:
 
 1. a task with at least one uncovered required cell;
-2. then a task in a reasoning step tier of 6–10 that is below the 30-pass target,
-   the tier with the larger remaining count first; the tier target is 30 tasks
-   or every task in the tier when it has fewer, and a pass counts once per task;
+2. then a task in a reasoning step tier of 6–10 that is below the 30-pass
+   target, the tier with the larger remaining count first; the tier target is 30
+   tasks or every task in the tier when it has fewer, and a pass counts once per
+   task;
 3. then the higher task reasoning step count;
 4. then a stable SHA-256 of the release seed and `task_id`, so two runs open the
    same queue.
@@ -193,22 +194,23 @@ under
 so tasks that share a program and definition share a scene while two tasks that
 colour different entities on the same program do not. A gold record has no
 `definition_sha256`, and a scene without a graph has no graph identity, so those
-parts of the name are `gold` and `neutral`.
-It writes no PNG and no per-task card. `node_modules/` and `dist/` are ignored;
-the frontend code and `pnpm-lock.yaml` are checked in.
+parts of the name are `gold` and `neutral`. It writes no PNG and no per-task
+card. `node_modules/` and `dist/` are ignored; the frontend code and
+`pnpm-lock.yaml` are checked in.
 
 ## Dataset release task review ledger
 
 The approval action appends the row the
 [release contract](../../requirements/release-dataset-contract.md#dataset-release-task-review-ledger)
 defines: `task_id`, `definition_sha256`, `prompt_sha256`, `verdict`, `reviewer`,
-`reviewed_at`, `defect_note`, `scene_sha256`, and `scene_version`. The key is `(task_id, definition_sha256, prompt_sha256)`; a
-later row with the same key supersedes an earlier one, and `pending` never
-satisfies the review gate. The browser writes release rows only; a gold record's
-verification stays in its JSON record.
+`reviewed_at`, `defect_note`, `scene_sha256`, and `scene_version`. The key is
+`(task_id, definition_sha256, prompt_sha256)`; a later row with the same key
+supersedes an earlier one, and `pending` never satisfies the review gate. The
+browser writes release rows only; a gold record's verification stays in its JSON
+record.
 
-`scene_sha256` is SHA-256 over the canonical scene payload the browser served, so
-the evidence is the scene the reviewer orbed, not a screenshot. The scene is
+`scene_sha256` is SHA-256 over the canonical scene payload the browser served,
+so the evidence is the scene the reviewer orbed, not a screenshot. The scene is
 reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 `scene_version`.
 
@@ -232,28 +234,29 @@ tessellation or to the clue bindings invalidates it.
 
 ## Frontend
 
-The app is three columns: the task list with the filter bar, the 3D view, and the
-detail panel. A top-level `Other` menu opens the two read-only ledger views; the
-`Tasks` view is the default. The task list has a `Review queue` toggle that
+The app is three columns: the task list with the filter bar, the 3D view, and
+the detail panel. A top-level `Other` menu opens the two read-only ledger views;
+the `Tasks` view is the default. The task list has a `Review queue` toggle that
 replaces the file order with the coverage-gap order while keeping the same list
 and filters, so the queue is a sort over the Tasks view. The detail panel groups
-its content into `Task`, `Solution`, and `Other`, in that order. `Task` holds the
-`Full prompt`, the question, the program, and, for a gold record, the clue chain;
-`Solution` holds the answer, the verification, and the gold query; `Other` holds
-the metadata panels behind disclosures. The answer sits after the clue chain, so
-the reviewer reads what narrows the target before seeing the answer. Panel open
-state lives in the detail pane, so a panel the reviewer opened stays open when
-they switch tasks. The `Full prompt` panel is the release prompt for a release
-row; a gold record has no `04` render, so it assembles the record as one plain
-block: the program in a Python fence, the question, and the clue statements. A
-release row's detail pane carries the approval control: `pass`, `pending`, and
-`defect`, a note required on `defect`, and the task's latest verdict. The program
-and gold query are syntax-highlighted with `prism-react-renderer`. The 3D view
-uses three.js `OrbitControls` with `Z` up, so the view matches the program frame,
-and a corner `ViewHelper` shows the axes. The target and each clue-bound entity
-are drawn in a distinct colour and labelled with the clue number (or `T` for the
-target) by a sprite at the entity's centre. A task whose definition or graph is
-unavailable keeps the neutral single-colour scene.
+its content into `Task`, `Solution`, and `Other`, in that order. `Task` holds
+the `Full prompt`, the question, the program, and, for a gold record, the clue
+chain; `Solution` holds the answer, the verification, and the gold query;
+`Other` holds the metadata panels behind disclosures. The answer sits after the
+clue chain, so the reviewer reads what narrows the target before seeing the
+answer. Panel open state lives in the detail pane, so a panel the reviewer
+opened stays open when they switch tasks. The `Full prompt` panel is the release
+prompt for a release row; a gold record has no `04` render, so it assembles the
+record as one plain block: the program in a Python fence, the question, and the
+clue statements. A release row's detail pane carries the approval control:
+`pass`, `pending`, and `defect`, a note required on `defect`, and the task's
+latest verdict. The program and gold query are syntax-highlighted with
+`prism-react-renderer`. The 3D view uses three.js `OrbitControls` with `Z` up,
+so the view matches the program frame, and a corner `ViewHelper` shows the axes.
+The target and each clue-bound entity are drawn in a distinct colour and
+labelled with the clue number (or `T` for the target) by a sprite at the
+entity's centre. A task whose definition or graph is unavailable keeps the
+neutral single-colour scene.
 
 `vp check` formats, lints, and checks the app; `vp build` writes `dist/`. The
 workflow is the `vite-plus` skill. `vp test` is available for component tests
@@ -293,9 +296,9 @@ The reviewer opens the review queue, opens a task, reads the prompt, orbits the
 final solid state, and checks that each highlighted entity is the one the clue
 names, that the answer matches the geometry, and that the wording is clear. The
 verdict is recorded with the approval control, which appends `pass`, `pending`,
-or `defect` (with the note) and the scene hash to the dataset release task review
-ledger. `pending` records that the task was opened but not decided; it stays at
-the front of the queue. The reviewer does not hand-edit the ledger.
+or `defect` (with the note) and the scene hash to the dataset release task
+review ledger. `pending` records that the task was opened but not decided; it
+stays at the front of the queue. The reviewer does not hand-edit the ledger.
 
 In gold mode the reviewer opens each record, orbits the program's final solid
 state, and checks that the answer is the one a careful human would give, that
@@ -325,5 +328,5 @@ and the panel shows the date it was recorded. It does not prove that `03b`
 reproduces the record; that test lands with the constructor.
 
 The scene shows clue colours only when `--definitions` and `--graph` name a
-`TaskDefinition` set and CAD graph built from the same program; the release table
-alone has no clue-to-entity binding.
+`TaskDefinition` set and CAD graph built from the same program; the release
+table alone has no clue-to-entity binding.

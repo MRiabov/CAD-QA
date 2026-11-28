@@ -1,7 +1,7 @@
 # Pipeline stage 01 — External dataset ETL
 
-**Purpose:** turn the CADEvolve Parquet cache into normalized program records and a
-manifest that later pipeline stages can consume.
+**Purpose:** turn the CADEvolve Parquet cache into normalized program records
+and a manifest that later pipeline stages can consume.
 
 **Input/output contract:** [`io-contracts.md`](io-contracts.md).
 
@@ -31,7 +31,8 @@ artifact crosses each sub-step boundary.
 ## Language and parallelism
 
 - **Go:** `01a`, `01b`, `01c`, `01e`.
-- **Python:** `01d` only, because normalization needs the Python tokenizer and AST.
+- **Python:** `01d` only, because normalization needs the Python tokenizer and
+  AST.
 - `01a` metadata reading is parallel over row groups or shards, up to `--jobs`.
 - `01c` fetching is parallel over selected IDs or range reads, up to `--jobs`.
 - `01d` normalization is parallel per shard, one program at a time through a
@@ -62,7 +63,8 @@ The Parquet cache contains 1,998,810 programs:
 
 P and C are separate program populations: they have no program-hash overlap.
 They are not duplicates of each other. P preserves arbitrary code style and
-original pose/scale; C is canonical, centered, and scaled. The selection policy is C only for P0 and P1, and C plus P for P2. C is scaled to a fixed
+original pose/scale; C is canonical, centered, and scaled. The selection policy
+is C only for P0 and P1, and C plus P for P2. C is scaled to a fixed
 bounding-box extent; P preserves the original scale. P and C versions of one
 generator or mesh family share a program family ID; split assignment never
 crosses groups.
@@ -94,7 +96,8 @@ selects the pool; `01d` normalizes only that pool.
 The P tier carries arbitrary code style; the C tier carries upstream
 canonicalization. Neither is our contract. Program identity, overlap checks, and
 reproducibility depend on our own canonical text and normalization version. The
-step may be close to a no-op for C records; it is still a real contract boundary.
+step may be close to a no-op for C records; it is still a real contract
+boundary.
 
 ## Local decisions
 
@@ -106,11 +109,11 @@ step may be close to a no-op for C records; it is still a real contract boundary
   program records in typed columns, and is about 508 MB. Archive extraction and
   row parsing are avoidable work.
 - **Decision:** `01a` reads metadata from `cadevolve_sources.parquet` from
-  `MRiabov/cadevolve-parquet`; `01b` selects the program pool; `01c` fetches only
-  the selected rows; `01d` applies our own normalization version and program
-  hash. The cache commit and conversion version are recorded in the external
-  dataset manifest. The tar archive and JSONL are not primary inputs; they are
-  provenance checks only.
+  `MRiabov/cadevolve-parquet`; `01b` selects the program pool; `01c` fetches
+  only the selected rows; `01d` applies our own normalization version and
+  program hash. The cache commit and conversion version are recorded in the
+  external dataset manifest. The tar archive and JSONL are not primary inputs;
+  they are provenance checks only.
 - **Consequences:** No archive extraction in the normal path. The cache schema
   is part of the external input contract. A cache change is a new external
   dataset version, not an in-place update. Program identity remains ours.
@@ -164,4 +167,5 @@ step may be close to a no-op for C records; it is still a real contract boundary
 
 ## Not here
 
-This pipeline stage does not build graphs, enumerate tasks, or write dataset release rows.
+This pipeline stage does not build graphs, enumerate tasks, or write dataset
+release rows.

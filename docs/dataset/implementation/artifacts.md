@@ -56,9 +56,9 @@ part holds many units whose rows carry the unit key and content identity.
 owns unit identity, and `DS-ADR-08` owns shard membership;
 [`run-contract.md`](run-contract.md) owns the persistence, flush, cache, and
 resume rules. JSON is limited to the run manifest, pipeline stage completion
-markers, the deficit ledger, and other small or rare control documents. `DS-ADR-04`
-measured JSON text at 41x the Parquet size and 57x the read time for the CAD
-graph.
+markers, the deficit ledger, and other small or rare control documents.
+`DS-ADR-04` measured JSON text at 41x the Parquet size and 57x the read time for
+the CAD graph.
 
 ## Format policy
 
@@ -73,7 +73,8 @@ graph.
   artifacts.
 - JSONL is an optional inspection export, never a pipeline stage or release
   contract.
-- Large tables are partitioned into deterministic shards; the release is one file.
+- Large tables are partitioned into deterministic shards; the release is one
+  file.
 - The schema version is recorded in Parquet metadata and the manifest.
 - JSON parsing is not used on a bulk data path.
 
@@ -82,16 +83,16 @@ graph.
 - An artifact has exactly one writer. The failure record is one partition per
   pipeline stage, so each partition has one writer.
 - A committed artifact is immutable for its identity. A unit recompute writes a
-  new part and replaces the superseded part; a part is never edited in place. The
-  pipeline stage completion marker names the current part set.
+  new part and replaces the superseded part; a part is never edited in place.
+  The pipeline stage completion marker names the current part set.
 - Identity includes the input hash and every component version and policy hash
   that affects the output, and excludes scheduling inputs such as the plan
   version and family assignment (`DS-ADR-07`); the exact composition is in
   [`run-contract.md`](run-contract.md).
-- A pipeline stage reads only the artifacts listed for it. It does not reach into another
-  pipeline stage's private intermediate state.
-- A rejected program or task is recorded with its pipeline stage and reason. It is never
-  dropped silently.
+- A pipeline stage reads only the artifacts listed for it. It does not reach
+  into another pipeline stage's private intermediate state.
+- A rejected program or task is recorded with its pipeline stage and reason. It
+  is never dropped silently.
 - The prompt is the only LLM-facing artifact in the release. Answer columns stay
   out of the prompt.
 - Python workers and Go dataset code exchange Parquet tables for bulk data; JSON
@@ -101,6 +102,7 @@ graph.
 
 - Field definitions: `pipeline/streamlined/models/`; pipeline stage input/output
   typed models: `pipeline/io-contracts.md`.
-- Release columns and consumer rules: `../requirements/release-dataset-contract.md`.
+- Release columns and consumer rules:
+  `../requirements/release-dataset-contract.md`.
 - Table DDL and graph partitioning: `pipeline/extraction/graph-persistence.md`.
 - Run directory layout and part paths: [`run-contract.md`](run-contract.md).

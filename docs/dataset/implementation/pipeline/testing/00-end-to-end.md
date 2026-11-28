@@ -12,18 +12,17 @@ metadata to `05` validate and export release on the fixture pool, through the
 production entry point, and asserts the release artifacts read back through the
 reader a dataset consumer uses.
 
-**Given** a pipeline fixture pool in `fixtures/pipeline-pool.json`: three CADEvolve
-rows copied once into the repository as metadata, program text, and typed
-packets for the `01c` fetch that replace the network, plus the small-run
+**Given** a pipeline fixture pool in `fixtures/pipeline-pool.json`: three
+CADEvolve rows copied once into the repository as metadata, program text, and
+typed packets for the `01c` fetch that replace the network, plus the small-run
 `SelectionPolicy` the fixture names and the
-`fixtures/release-checks-skeleton.yaml` policy (`validation_mode: skeleton`, no checks).
-The test writes the three-row
-`cadevolve_sources.parquet` into a temporary directory and passes it as
-`--external-dataset`, so the downloaded cache is not a precondition. It supplies
-no external benchmark set, no support table, and no review ledger: those are
-`P1-W2`, `P0-W5`, and `P0-W6` inputs. Nothing else is mocked: CadQuery and OCP
-execute, the graph is built, definitions are constructed, prompts are rendered,
-and the release is exported.
+`fixtures/release-checks-skeleton.yaml` policy (`validation_mode: skeleton`, no
+checks). The test writes the three-row `cadevolve_sources.parquet` into a
+temporary directory and passes it as `--external-dataset`, so the downloaded
+cache is not a precondition. It supplies no external benchmark set, no support
+table, and no review ledger: those are `P1-W2`, `P0-W5`, and `P0-W6` inputs.
+Nothing else is mocked: CadQuery and OCP execute, the graph is built,
+definitions are constructed, prompts are rendered, and the release is exported.
 
 **When** the chain runs once with a fixed `release_seed` in a temporary runs
 root; it allocates `run0001`.
@@ -48,9 +47,9 @@ root; it allocates `run0001`.
   appears twice;
 - every multiple-choice row carries a `choices` pool whose correct label denotes
   the answer value in its evidence;
-- `manifest.json` records the generator version, the scope, the balance and check
-  policy versions and hashes, the prompt template version and `prompts.yaml`
-  hash, and the release seed;
+- `manifest.json` records the generator version, the scope, the balance and
+  check policy versions and hashes, the prompt template version and
+  `prompts.yaml` hash, and the release seed;
 - the W2 export enforces release-table validation, failure reconciliation, and
   `graph_completeness`; the manifest carries one `graph_completeness` row and it
   is a pass;
@@ -77,8 +76,9 @@ pipeline stage exists.
 
 ## Failure-mode tests
 
-- `test_pipeline_missing_template` — a `prompts.yaml` without a required template
-  stops the run before any release row is written, and names the template.
+- `test_pipeline_missing_template` — a `prompts.yaml` without a required
+  template stops the run before any release row is written, and names the
+  template.
 - `test_pipeline_known_miss` — an enforced check miss blocks the export until it
   is recorded in `known_misses`; with the entry the export proceeds and the
   manifest carries the reason.

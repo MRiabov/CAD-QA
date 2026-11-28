@@ -7,10 +7,11 @@ and the search that satisfies it.
 
 ## Graph input boundary
 
-`03b` reads the CAD graph and the `TaskQuotaPlan`. Every task target, clue reference,
-answer value, and piece of answer evidence must resolve to a graph entity, a
-graph relation, or a measurement. A task definition that needs a missing graph element
-is rejected; it is not softened or filled with program-text heuristics.
+`03b` reads the CAD graph and the `TaskQuotaPlan`. Every task target, clue
+reference, answer value, and piece of answer evidence must resolve to a graph
+entity, a graph relation, or a measurement. A task definition that needs a
+missing graph element is rejected; it is not softened or filled with
+program-text heuristics.
 
 The graph observation that starts a chain is input. It is not a task reasoning
 step. If a task clue states the observation, that clue is a step.
@@ -19,18 +20,18 @@ step. If a task clue states the observation, that clue is a step.
 
 The task target is bound in one of two ways:
 
-- directly, when the question names a task target category with exactly one instance
-  in the program, such as the final solid state;
+- directly, when the question names a task target category with exactly one
+  instance in the program, such as the final solid state;
 - by the ordered task clues, when the first clues narrow the possible answers to
   one target.
 
 The binding must resolve to exactly one entity. A value answer binds the entity
 the clue chain ends on; the answer-equivalent set may hold several entities that
 share that answer value (`DS-REQ-15`), and the kept definition binds the first
-witness in stable candidate order (`DS-REQ-35`). A scalar target is a measurement
-instance, but no P0 task uses one. A task target and an answer measurement are
-different: the target is the entity the task asks about; the answer meaning says
-what is reported about it.
+witness in stable candidate order (`DS-REQ-35`). A scalar target is a
+measurement instance, but no P0 task uses one. A task target and an answer
+measurement are different: the target is the entity the task asks about; the
+answer meaning says what is reported about it.
 
 ## Task clue predicate schema
 
@@ -66,14 +67,14 @@ carries `clue_reduction_form` (`DS-REQ-04`):
 
 A reference is a set, read existentially (`DS-REQ-29`).
 
-The binding records the expression, not its members: the entity category, the one
-condition the reference phrase names, the reduction form, and the aggregation or
-state scope that form needs. The resolved set is evaluation state, carried in the
-clue result as evidence, so a definition's identity does not depend on which
-entities a graph happened to contain.
+The binding records the expression, not its members: the entity category, the
+one condition the reference phrase names, the reduction form, and the
+aggregation or state scope that form needs. The resolved set is evaluation
+state, carried in the clue result as evidence, so a definition's identity does
+not depend on which entities a graph happened to contain.
 
-A clue with no reference has no clue reduction form. A property clue that refers to
-another entity is two clues and is split into two list items.
+A clue with no reference has no clue reduction form. A property clue that refers
+to another entity is two clues and is split into two list items.
 
 Which clue type and reduction form combinations can exist is
 [`task-structure.md` section 2.2](../../../../requirements/task-structure.md);
@@ -103,8 +104,8 @@ export release checks that its clue types match `clue_types` and uses the forms
 for clue reduction form coverage.
 
 A comparison may name both entities or refer to a set bound by an earlier task
-clue. The reference is a set; the comparison is read existentially unless it says
-"every remaining entity".
+clue. The reference is a set; the comparison is read existentially unless it
+says "every remaining entity".
 
 ## Clue capability
 
@@ -117,14 +118,16 @@ A clue kind is admissible only when one graph case proves it can narrow a set:
 | Global identity name | no witness: the result does not depend on the candidate set, so the clue is inadmissible |
 
 A pre-registered unique name is not a clue. Direct target binding by a category
-with one instance (the final solid state, a lone operation) is allowed, but it is
-sparse and it is not a clue.
+with one instance (the final solid state, a lone operation) is allowed, but it
+is sparse and it is not a clue.
 
 Position is set-valued: a face records every bounding-box extreme plane it lies
-in, and several faces may lie in the same extreme plane. A position clue therefore
-leaves the faces that lie in that extreme plane, however many there are.
+in, and several faces may lie in the same extreme plane. A position clue
+therefore leaves the faces that lie in that extreme plane, however many there
+are.
 
-`test_03b_clue_capability` is the parametric test; it lands with the constructor.
+`test_03b_clue_capability` is the parametric test; it lands with the
+constructor.
 
 ## Validity
 
@@ -155,9 +158,9 @@ evaluated only in a P1 run; a P0 run records no entry for it.
 The capability table above is a vocabulary-level test, not a per-definition
 validity check; the per-definition rule remains `clue_narrows`.
 
-An invalid definition is recorded as a failure naming the failed check and is not
-passed to `04`. A task with an ambiguous target, an answer-equivalent set that disagrees
-under `same_answer`, or an unverifiable answer is invalid.
+An invalid definition is recorded as a failure naming the failed check and is
+not passed to `04`. A task with an ambiguous target, an answer-equivalent set
+that disagrees under `same_answer`, or an unverifiable answer is invalid.
 
 ### Validity record
 
@@ -180,8 +183,8 @@ reason in its detail.
 
 ### Clear-case margin
 
-`predicate_margin` is decided per predicate, not per program. Two bands come from
-the tolerance, and a value between them is undecided:
+`predicate_margin` is decided per predicate, not per program. Two bands come
+from the tolerance, and a value between them is undecided:
 
 ```text
 tolerance = geometric_tolerance × d
@@ -189,33 +192,35 @@ margin    = 100 × geometric_tolerance × d
 ```
 
 `geometric_tolerance` is the policy entry for the operand's unit
-([`graph-persistence.md`](../../extraction/graph-persistence.md)), so an override
-recorded on the relation or measurement moves both bands. `d` is the size of the
-entity the predicate is about, read from the graph, not from a kernel call: the
-solid state's diagonal for every predicate it scales; the smaller endpoint's solid state diagonal for a pair. A face, edge, region, or vertex has no box of its own (`DS-ADR-24`). A point has no size of its own, which is why the state
-supplies the scale.
+([`graph-persistence.md`](../../extraction/graph-persistence.md)), so an
+override recorded on the relation or measurement moves both bands. `d` is the
+size of the entity the predicate is about, read from the graph, not from a
+kernel call: the solid state's diagonal for every predicate it scales; the
+smaller endpoint's solid state diagonal for a pair. A face, edge, region, or
+vertex has no box of its own (`DS-ADR-24`). A point has no size of its own,
+which is why the state supplies the scale.
 
 - **Zero-tolerance predicate.** `coplanar_with`, `coaxial_with`, a parallel or
   perpendicular relation, and a `distance` compared with zero are true when the
   operand is within `tolerance` of zero and false when it is at least `margin`
-  from zero. Kernel noise on an exactly degenerate pair stays inside `tolerance`,
-  so an exactly parallel pair and an exact contact remain usable.
+  from zero. Kernel noise on an exactly degenerate pair stays inside
+  `tolerance`, so an exactly parallel pair and an exact contact remain usable.
 - **Threshold predicate.** A comparison against a stated value is decided when
   the threshold is at least `margin` from every candidate value it separates, as
-  the threshold rule in [`prompt-content.md`](../../../../requirements/prompt-content.md)
-  requires.
-- **Membership.** The probe carries the margin it was tested against, and a probe
-  that would have been undecided was dropped at `02b`; the constructor reads the
-  recorded margin and does not re-derive it.
+  the threshold rule in
+  [`prompt-content.md`](../../../../requirements/prompt-content.md) requires.
+- **Membership.** The probe carries the margin it was tested against, and a
+  probe that would have been undecided was dropped at `02b`; the constructor
+  reads the recorded margin and does not re-derive it.
 
 An undecided predicate fails `predicate_margin`, and the definition goes to the
-failure record with that reason and disposition `by_design`. The constructor does
-not widen the tolerance to keep the task.
+failure record with that reason and disposition `by_design`. The constructor
+does not widen the tolerance to keep the task.
 
-The margin is a definition rule, so the graph keeps the relation or measurement it
-was read from with its tolerance on the row; `02c` does not filter by it. An
-absence caused by the pair-emission bound is a different fact and is not reported
-as `predicate_margin`.
+The margin is a definition rule, so the graph keeps the relation or measurement
+it was read from with its tolerance on the row; `02c` does not filter by it. An
+absence caused by the pair-emission bound is a different fact and is not
+reported as `predicate_margin`.
 
 ### Failure reasons
 
@@ -260,7 +265,8 @@ observation -> clue A -> clue B -> clue C
 
 A clue that can be removed without losing answer uniqueness is redundant, so the
 achievable step count is the number of necessary clues plus the answer step. A
-quota target above that count is a deficit, not a reason to keep a redundant clue.
+quota target above that count is a deficit, not a reason to keep a redundant
+clue.
 
 The search enforces the distinct-answer bound of
 [`task-structure.md` section 2.2](../../../../requirements/task-structure.md#22-task-clue)
@@ -281,13 +287,13 @@ from the solution sequence; it is not authored.
   `Identity` and `CadQuery workplane state`. An identity answer is the entity
   the answer-equivalent set shares, and a CadQuery workplane state is the frame
   the program states; neither reads the built shape.
-- A clue step depends on the built shape for every clue type except `provenance`.
-  A provenance clue names an operation or profile in the program.
+- A clue step depends on the built shape for every clue type except
+  `provenance`. A provenance clue names an operation or profile in the program.
 
-A 1-step task with no task clue has only its answer step, so it is true when that
-step reads the built shape. The box-volume and box-membership records are the
-examples: the volume and the point probe are properties of the built solid. A
-task whose only clues are provenance and whose answer is an identity is false,
+A 1-step task with no task clue has only its answer step, so it is true when
+that step reads the built shape. The box-volume and box-membership records are
+the examples: the volume and the point probe are properties of the built solid.
+A task whose only clues are provenance and whose answer is an identity is false,
 and counts against R-4.
 
 `geometry_required_recorded` passes when the stored flag equals the computed
@@ -297,10 +303,10 @@ flag. Because it is derived from `task_clues`, `answer_meaning`, and
 
 ## Shortcut resistance
 
-R-5 is P1 (`TG-12`). The `shortcut_resistance` validity rule calls the standalone
-`evaluate_shortcut_resistance` function over the definition's answer evidence
-and the `CadGraph`. The requirement, the answer dependency chain, the topology
-class, the verdicts, and the policy are in
+R-5 is P1 (`TG-12`). The `shortcut_resistance` validity rule calls the
+standalone `evaluate_shortcut_resistance` function over the definition's answer
+evidence and the `CadGraph`. The requirement, the answer dependency chain, the
+topology class, the verdicts, and the policy are in
 [`shortcut-resistance.md`](../../../../requirements/shortcut-resistance.md).
 
 The function returns the dependency operation count, the topology flag, the
@@ -326,27 +332,27 @@ rejections; the accepted set is all-pass by construction.
 
 ## Construction attempt budget
 
-Use the plan's `construction_attempt_budgets` (`TG-10`). Each entry is one batch for a
-family and task reasoning step count; `03a` computes it from the remaining step
-quota. On resume, reconcile the `DeficitLedger` accepted counts
-from the committed `TaskDefinition` parts, then construct only the remaining
-target count. A `task_id` already present in the parts or the failure partition
-is skipped when its `definition_sha256` agrees; a changed hash means an upstream
+Use the plan's `construction_attempt_budgets` (`TG-10`). Each entry is one batch
+for a family and task reasoning step count; `03a` computes it from the remaining
+step quota. On resume, reconcile the `DeficitLedger` accepted counts from the
+committed `TaskDefinition` parts, then construct only the remaining target
+count. A `task_id` already present in the parts or the failure partition is
+skipped when its `definition_sha256` agrees; a changed hash means an upstream
 content input moved, and the later revision supersedes the row. A later revision
-appends a new shard part instead of rewriting an accepted
-one, and the plan version is not part of the row identity
-([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)). Accepted definitions are not regenerated or revalidated while the
-input versions are unchanged. It does not top up a quota target incrementally
-within the same plan revision.
+appends a new shard part instead of rewriting an accepted one, and the plan
+version is not part of the row identity
+([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
+Accepted definitions are not regenerated or revalidated while the input versions
+are unchanged. It does not top up a quota target incrementally within the same
+plan revision.
 
 A batch is one program pass at one task reasoning step count: the graph and
-census are loaded once and every target assigned to the program at that step count
-is filled from the same pass.
-Passes are parallel across programs. Extra accepted definitions become reserve;
-they are not dataset release rows. Track accepted and rejected counts per quota
-target, family, step count, and rejection reason. A high rejection rate is a
-constructor or validity signal; it is not automatically a reason to expand the
-program pool.
+census are loaded once and every target assigned to the program at that step
+count is filled from the same pass. Passes are parallel across programs. Extra
+accepted definitions become reserve; they are not dataset release rows. Track
+accepted and rejected counts per quota target, family, step count, and rejection
+reason. A high rejection rate is a constructor or validity signal; it is not
+automatically a reason to expand the program pool.
 
 An underfilled quota target is a deficit for `03c` after the batch, not a reason
 to loop inside `03b`. A batch that exhausts its cost budget records
@@ -365,11 +371,11 @@ A quota target that cannot be filled is recorded in the deficit ledger. `03c`
 decides whether to sample more from existing graphs, use unused or reserve
 programs, request supplemental `01b` selection, or accept the miss.
 
-`03b` records the class when it knows it: `probe_deficit` when the bound state has
-no surviving point probe, and `construction_deficit` when the batch is
-underfilled. A search that exhausts its cost budget records `construction_deficit`
-with detail `construction_budget`. Deficits that `03a` reports carry an allocation
-detail instead, and `03c` classifies them.
+`03b` records the class when it knows it: `probe_deficit` when the bound state
+has no surviving point probe, and `construction_deficit` when the batch is
+underfilled. A search that exhausts its cost budget records
+`construction_deficit` with detail `construction_budget`. Deficits that `03a`
+reports carry an allocation detail instead, and `03c` classifies them.
 
 ## Construction algorithm
 
@@ -380,7 +386,8 @@ The search below finds a definition that satisfies the contract above.
 Given one CAD graph and one quota target, find task definitions that satisfy the
 validity contract in
 [`README.md`](README.md).
-Construction is a local search over one graph. It never enumerates the task space.
+Construction is a local search over one graph. It never enumerates the task
+space.
 
 ### Input
 
@@ -393,15 +400,15 @@ Construction is a local search over one graph. It never enumerates the task spac
 
 ### Pass structure
 
-One pass projects the candidate rows once (`TG-11`): a stable row order, the entity
-descriptor, the fact bitsets, and, for each answer meaning in the plan, the
-canonical answer and its `same_answer` group. The witness loop and the cover
+One pass projects the candidate rows once (`TG-11`): a stable row order, the
+entity descriptor, the fact bitsets, and, for each answer meaning in the plan,
+the canonical answer and its `same_answer` group. The witness loop and the cover
 search read masks over the same rows: a fact applies as an intersection, the
 wrong-answer set is the rows outside the witness's answer group, `clue_narrows`
 is a count comparison, and answer uniqueness and necessity are group counts over
 the surviving mask. `answer(candidate)` is projected once per pass; it is never
-recomputed inside the witness or cover loop. The cost is linear in candidates per
-answer meaning, and the [Cost budget](#cost-budget) is unchanged.
+recomputed inside the witness or cover loop. The cost is linear in candidates
+per answer meaning, and the [Cost budget](#cost-budget) is unchanged.
 
 ### Step 1 — possible-answer set
 
@@ -441,11 +448,11 @@ is never generated first and checked afterwards.
 
 The vocabulary is closed per `constructor_version`, so "supply-driven" has one
 meaning. It is enumerated from the graph, not from a task: a fact exists only
-when the graph asserts it and its measurement is present. `P0-W4a` implements the
-four base kinds; `P0-W4b` adds comparison, measured-angle relation, provenance,
-direction property, face-direction reference, measured-value reference, and
-earlier-clue reference. The extended
-vocabulary is [`TG-14`](../decisions.md#tg-14--the-p0-w4b-fact-vocabulary-is-the-closed-base-plus-seven-additions).
+when the graph asserts it and its measurement is present. `P0-W4a` implements
+the four base kinds; `P0-W4b` adds comparison, measured-angle relation,
+provenance, direction property, face-direction reference, measured-value
+reference, and earlier-clue reference. The extended vocabulary is
+[`TG-14`](../decisions.md#tg-14--the-p0-w4b-fact-vocabulary-is-the-closed-base-plus-seven-additions).
 Aggregation stays P1 and is not a fact kind.
 
 | Fact kind | Clue type | Predicate | Reference condition | Threshold rule | Template |
@@ -483,36 +490,38 @@ between `n` distinct values supplies an `lt` and a `gt` predicate; for one
 witness exactly one side of each cut is true of it, so a measurement supplies at
 most `n - 1` one-sided facts. A threshold closer than the clear-case margin to
 either adjacent value is not a fact: the predicate would be undecided
-(`predicate_margin`), so the constructor never emits it. The two-sided
-range between the candidate's two neighbours is a fact when both neighbours exist.
+(`predicate_margin`), so the constructor never emits it. The two-sided range
+between the candidate's two neighbours is a fact when both neighbours exist.
 
 The **measured-reference** condition applies the same cut rule to the reference
 pool: the cuts are the canonical midpoints between adjacent distinct values of
 the candidate measurement plus the reference pool, and a cut closer than the
 clear-case margin to any value is not emitted. A comparison fact has no cut of
 its own: the two measured values must differ by at least the clear-case margin,
-or the predicate is undecided. An **angle** fact uses the same midpoint rule over
-the distinct angles the candidates make with the reference or the axis; an angle
-closer than the clear-case margin to the threshold is not emitted.
+or the predicate is undecided. An **angle** fact uses the same midpoint rule
+over the distinct angles the candidates make with the reference or the axis; an
+angle closer than the clear-case margin to the threshold is not emitted.
 
 A fact is kept only when it is true of the witness, its extension contains the
-candidate, and its extension is a proper, non-empty subset of the possible-answer
-set. A fact that selects every candidate narrows nothing and is not a fact. A
-fact whose template ID is not in `prompts.yaml` is not a fact: the vocabulary is
-renderable by construction, and a missing template is a render-time contract
-defect rather than a clue with no wording.
+candidate, and its extension is a proper, non-empty subset of the
+possible-answer set. A fact that selects every candidate narrows nothing and is
+not a fact. A fact whose template ID is not in `prompts.yaml` is not a fact: the
+vocabulary is renderable by construction, and a missing template is a
+render-time contract defect rather than a clue with no wording.
 
 Facts are ordered by extension size ascending, then by the stable hash of the
 typed check, so `max_construction_facts` drops the least discriminating facts
 first and the truncation is deterministic. The vocabulary, the condition
-mechanisms, the threshold rules, and the order are part of `constructor_version`.
+mechanisms, the threshold rules, and the order are part of
+`constructor_version`.
 
 The `P0-W4a` vocabulary is the first four kinds for the target categories
 `solid_state`, `face`, and `edge` and the answer meanings `volume`, `area`, and
-`length`. The `P0-W4b` extension keeps those categories and meanings and adds the
-remaining P0 target categories, answer meanings, clue types, and reference
-conditions from the [P0 vocabulary matrix](../../../../requirements/views/p0-vocabulary.md).
-A later extension is a new `constructor_version` and a new decision.
+`length`. The `P0-W4b` extension keeps those categories and meanings and adds
+the remaining P0 target categories, answer meanings, clue types, and reference
+conditions from the
+[P0 vocabulary matrix](../../../../requirements/views/p0-vocabulary.md). A later
+extension is a new `constructor_version` and a new decision.
 
 ### Step 3 — cover search
 
@@ -526,16 +535,16 @@ wrong = {
 chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step_count)
 ```
 
-- The cover target is the **wrong-answer candidates**, not every other candidate.
-  Candidates that remain and give the same answer are the answer-equivalent set
-  (`DS-REQ-15`).
+- The cover target is the **wrong-answer candidates**, not every other
+  candidate. Candidates that remain and give the same answer are the
+  answer-equivalent set (`DS-REQ-15`).
 - `cover` is a bounded set-cover search. Applying a fact is a set intersection,
   so a greedy cover gives the shortest chain and a less greedy cover gives a
   longer one.
 - The target step count is a search parameter. If the plan asks for four steps,
   the search looks for a three-clue cover plus the answer step.
-- No cover at the target step count is a deficit for `03a`/`03c`, not a reason to
-  accept a longer or shorter task.
+- No cover at the target step count is a deficit for `03a`/`03c`, not a reason
+  to accept a longer or shorter task.
 - The search completes a chain only when every chosen clue passes
   `clue_necessary`, so a padded chain is never returned; the validity gate
   rechecks the rule independently.
@@ -544,10 +553,10 @@ chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_cou
 
 ### Step 4 — chain order
 
-Order the chosen clues by dependency first, then broad-to-narrow: the size of the
-narrowed set, descending, with a stable hash as the tie-break (`TG-7`). This is
-the canonical order. It is identity-bearing, and validity is checked against it.
-A presentation permutation is a later rendering step.
+Order the chosen clues by dependency first, then broad-to-narrow: the size of
+the narrowed set, descending, with a stable hash as the tie-break (`TG-7`). This
+is the canonical order. It is identity-bearing, and validity is checked against
+it. A presentation permutation is a later rendering step.
 
 ### Step 5 — validity gates
 
@@ -565,19 +574,20 @@ its maximum (`TG-2`). Overfill is rejected and recorded.
 Before acceptance, `03b` groups definitions by prompt identity (`DS-REQ-35` in
 [`requirements/decisions.md`](../../../../requirements/decisions.md)): program,
 target category, canonical clue sequence, answer meaning, answer format, and
-choice pool. A group whose definitions agree on the gold answer keeps one, chosen
-by stable candidate order; the others are `prompt_unique` duplicates and are not
-accepted. A group whose gold answers disagree is `prompt_ambiguous`, and the pass
-accepts none of them.
+choice pool. A group whose definitions agree on the gold answer keeps one,
+chosen by stable candidate order; the others are `prompt_unique` duplicates and
+are not accepted. A group whose gold answers disagree is `prompt_ambiguous`, and
+the pass accepts none of them.
 
 ### Cost budget
 
-The search is bounded by counts, not by `max_state_entities` alone. The constants
-are implementation-scope constants like `max_state_entities`: they live in the
-[`scope-constants`](../../../scope-constants.md) record, are measured once from
-the selected pool, recorded with the distribution that produced them, and read by
-construction rather than recomputed per run. `03b` reads the four construction
-entries from that record; it does not carry a second set of defaults.
+The search is bounded by counts, not by `max_state_entities` alone. The
+constants are implementation-scope constants like `max_state_entities`: they
+live in the [`scope-constants`](../../../scope-constants.md) record, are
+measured once from the selected pool, recorded with the distribution that
+produced them, and read by construction rather than recomputed per run. `03b`
+reads the four construction entries from that record; it does not carry a second
+set of defaults.
 
 | Constant | Meaning | Provisional default |
 |---|---|---|
@@ -587,10 +597,10 @@ entries from that record; it does not carry a second set of defaults.
 | `max_validity_rechecks` | Clue-removal rechecks the validity gates may run per chain. | 64 |
 
 When a budget is exhausted the attempt stops and the batch records a
-`construction_deficit` with detail `construction_budget` for the targets it could
-not fill. It is not a failure row, and it is not retried inside the same plan
-revision; `03c` may move the target to a family with a smaller candidate set,
-raise the budget in a new revision, or accept the miss.
+`construction_deficit` with detail `construction_budget` for the targets it
+could not fill. It is not a failure row, and it is not retried inside the same
+plan revision; `03c` may move the target to a family with a smaller candidate
+set, raise the budget in a new revision, or accept the miss.
 
 Every limit is a count, so the search stays deterministic. A wall-clock deadline
 would make the accepted task set depend on machine load, which contradicts the
@@ -599,8 +609,8 @@ byte-identical rerun rule in `run-contract.md`. The constants are part of
 invalidates them.
 
 The deficit ledger records attempt counts, not wall-clock milliseconds, for the
-same reason: the ledger is an input to the plan identity, and timing would make a
-rerun non-deterministic. The cost constants are measured offline, once per
+same reason: the ledger is an input to the plan identity, and timing would make
+a rerun non-deterministic. The cost constants are measured offline, once per
 implementation scope.
 
 ### Determinism
@@ -617,8 +627,9 @@ The box-with-hole program in
 first golden record. The final solid has 15 edges, not 14: the cylindrical face
 carries a periodic seam edge. The face touching the top of the axis-aligned
 bounding box leaves five edges, and the cylindrical face leaves the one edge
-shared with that face, so the chain is two relation clues plus the length answer.
-The clue reduction form profile is
-`[(relation, filtered), (relation, filtered)]`. The checked-in record still spells
-that form `named` until the rebuild. The record format and comparison rules are in
+shared with that face, so the chain is two relation clues plus the length
+answer. The clue reduction form profile is
+`[(relation, filtered), (relation, filtered)]`. The checked-in record still
+spells that form `named` until the rebuild. The record format and comparison
+rules are in
 [`golden/README.md`](../../testing/golden/README.md).

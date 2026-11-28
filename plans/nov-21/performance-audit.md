@@ -61,8 +61,9 @@ in the contracts, not in the code.
 
 ## `PA-1` — One fresh child process per program pays the OCP import every time
 
-**Evidence:** `implementation/pipeline/extraction/cadquery/algorithm/runtime.md:11`
-("Run one accepted program in a fresh child Python process");
+**Evidence:**
+`implementation/pipeline/extraction/cadquery/algorithm/runtime.md:11` ("Run one
+accepted program in a fresh child Python process");
 `implementation/pipeline/02b-execute-cadquery.md:17`; the worker protocol in
 `implementation/python-and-golang.md:120-125` describes one start, one request,
 and one response, which reads as one process per request.
@@ -73,13 +74,14 @@ preloads CadQuery, reuses an interpreter, or says the child is forked from a
 preloaded parent.
 
 **Cost.** Measured on this host: `import cadquery` is 2.1–2.8 s and 451 MiB peak
-RSS; bare Python is 18 ms. At 1,500 active programs that is roughly **50–70
-minutes of CPU and 451 MiB of resident memory per concurrent worker**, spent
-before any geometry is evaluated. It is also inside the 30-second wall clock if
-the timer starts at spawn, so about 7–9% of every execution budget is import.
-Because `--jobs` defaults to `min(NumCPU, available_memory / per_worker_memory)`,
-the resident cost also caps concurrency on a memory-limited host, and the
-2 GiB address-space limit leaves about 1.5 GiB for the shape after import.
+RSS; bare Python is 18 ms. At 1,500 active programs that is roughly
+**50–70 minutes of CPU and 451 MiB of resident memory per concurrent worker**,
+spent before any geometry is evaluated. It is also inside the 30-second wall
+clock if the timer starts at spawn, so about 7–9% of every execution budget is
+import. Because `--jobs` defaults to
+`min(NumCPU, available_memory / per_worker_memory)`, the resident cost also caps
+concurrency on a memory-limited host, and the 2 GiB address-space limit leaves
+about 1.5 GiB for the shape after import.
 
 **Why it is avoidable.** Process isolation is the requirement, not a fresh
 interpreter. A long-lived worker that imports CadQuery/OCP once and forks a
@@ -132,25 +134,27 @@ cascades to a full `03`/`04` rebuild, which is exactly the cost the fast loop
 exists to avoid.
 
 **Recommendation.** Split identity from assignment. Give `03b` a unit identity
-of `(program_sha256, 02c part hash, constructor version, definition schema
-version, construction seed)` and make the plan a *separate* input: its targets
-steer what is constructed, but they are not part of an accepted definition's
-identity. `TG-3` already excludes assignment from `definition_sha256`, so this
-is the same principle applied to the unit. Then a replan changes the plan part
-and nothing else, and `03b` genuinely resumes. Do the same for `04`: its identity
-should be the set of `definition_sha256` values it consumed for that program,
-not the whole per-program part hash, or accept that appending a task re-renders
-that program. Add one paragraph to `run-contract.md` stating which identity
-changes are expected to invalidate work and which must not.
+of
+`(program_sha256, 02c part hash, constructor version, definition schema version, construction seed)`
+and make the plan a *separate* input: its targets steer what is constructed, but
+they are not part of an accepted definition's identity. `TG-3` already excludes
+assignment from `definition_sha256`, so this is the same principle applied to
+the unit. Then a replan changes the plan part and nothing else, and `03b`
+genuinely resumes. Do the same for `04`: its identity should be the set of
+`definition_sha256` values it consumed for that program, not the whole
+per-program part hash, or accept that appending a task re-renders that program.
+Add one paragraph to `run-contract.md` stating which identity changes are
+expected to invalidate work and which must not.
 
 ---
 
 ## `PA-3` — Construction attempt budgets are per quota target, so a task is budgeted 8–10×
 
-**Evidence:** `implementation/pipeline/03-task-generation/03a-allocate-task-quotas.md:104`
-("One construction batch per quota target and family");
-`:353` (`ceil(family_quota_target_count * construction_attempt_multiplier)`);
-`:382` ("Construct one whole batch per plan revision"); `03b:556`.
+**Evidence:**
+`implementation/pipeline/03-task-generation/03a-allocate-task-quotas.md:104`
+("One construction batch per quota target and family"); `:353`
+(`ceil(family_quota_target_count * construction_attempt_multiplier)`); `:382`
+("Construct one whole batch per plan revision"); `03b:556`.
 
 **Why it bites.** A released task counts toward one target category, one answer
 format, one answer meaning, one step count, and one or more clue types and clue
@@ -177,7 +181,8 @@ revision. The honest number for a 10,000-task release is on the order of
 
 ## `PA-4` — The cover search has no stated cost bound
 
-**Evidence:** `implementation/pipeline/03-task-generation/algorithm/construction.md`
+**Evidence:**
+`implementation/pipeline/03-task-generation/algorithm/construction.md`
 (`possible_answers = all entities of the target category`, then `cover` per
 candidate witness); `requirements/graph-content.md` (`max_state_entities`
 provisional at 500); `03b` (`clue_narrows`, `clue_necessary`,
@@ -209,8 +214,9 @@ tuned from data instead of guesswork.
 ## `PA-5` — `03b` is parallel per quota target, which invites a graph re-read per target
 
 **Evidence:** `implementation/pipeline/03-task-generation.md:46` ("parallel per
-program, family, and quota target"); `03a:390`; `run-contract.md:249` (the durable
-part is per program, but the unit and the flush trigger are per task batch).
+program, family, and quota target"); `03a:390`; `run-contract.md:249` (the
+durable part is per program, but the unit and the flush trigger are per task
+batch).
 
 **Why it bites.** The graph for one program is the input to every target that
 program serves. If the scheduler parallelizes by quota target, the natural
@@ -227,7 +233,8 @@ revision is the floor; state it.
 
 ## `PA-6` — `03a` and `03b` both derive the capability census
 
-**Evidence:** `implementation/pipeline/03-task-generation/algorithm/program-capability-census.md:48`
+**Evidence:**
+`implementation/pipeline/03-task-generation/algorithm/program-capability-census.md:48`
 (`03a` derives it for every active program) and its Consumers table (`03b`
 derives it for the program it is constructing); `TG-9`.
 
@@ -250,8 +257,8 @@ either way it is derived once per graph version.
 
 **Evidence:** `requirements/graph-content.md` §4.1 (pair emission rule);
 `implementation/pipeline/extraction/graph-construction.md` ("take the named
-endpoints of the state"); `DS-REQ-08` (P0 tasks refer to the final solid state only;
-P1 adds one named intermediate state).
+endpoints of the state"); `DS-REQ-08` (P0 tasks refer to the final solid state
+only; P1 adds one named intermediate state).
 
 **Measured context.** In
 `runs/current_cadevolve1000_10k_regen_20260613`, 20,135,608 relations for 1,000
@@ -315,12 +322,13 @@ which are milliseconds each, not 100 executions.
 ## `PA-9` — Answer evidence is canonical JSON per row, and its size has no bound
 
 **Evidence:** `requirements/release-dataset-contract.md:100-106`
-(`gold_answer_json`, `tolerance_json`, `answer_evidence_json`);
-`:176-181` ("the answer evidence is small enough to keep with the task");
-`03b` (`answer_equivalent_set` is "one entry per remaining candidate");
-`05` re-parses `gold_answer_json` and `answer_evidence_json` per row;
-`implementation/artifacts.md:53,60` ("not one JSON string per row", "JSON parsing
-is not used on a bulk data path"); `DS-ADR-03`; `DS-ADR-04` (41× size, 57× read).
+(`gold_answer_json`, `tolerance_json`, `answer_evidence_json`); `:176-181` ("the
+answer evidence is small enough to keep with the task"); `03b`
+(`answer_equivalent_set` is "one entry per remaining candidate"); `05` re-parses
+`gold_answer_json` and `answer_evidence_json` per row;
+`implementation/artifacts.md:53,60` ("not one JSON string per row", "JSON
+parsing is not used on a bulk data path"); `DS-ADR-03`; `DS-ADR-04` (41× size,
+57× read).
 
 **Why it bites.** Two separate problems. First, a policy inconsistency: the docs
 ban per-row JSON on bulk paths and then put three JSON columns in the release
@@ -451,8 +459,8 @@ expensive possible mistake in the resume rule.
 
 Do not re-open these; they are the reason the audit is short.
 
-- **Parquet everywhere, with measurements.** `DS-ADR-03`, `DS-ADR-04`, `STK-1` reject
-  JSON rows and a relational graph store with numbers, not taste, and
+- **Parquet everywhere, with measurements.** `DS-ADR-03`, `DS-ADR-04`, `STK-1`
+  reject JSON rows and a relational graph store with numbers, not taste, and
   `STK-1` already chooses streaming reads over whole-table materialization.
 - **Column projection and row-group/shard reads** in `01a`, and reserve rows
   fetched but not normalized in `01c`.
@@ -505,6 +513,7 @@ addresses it.
 - Command shape:
   `python -c 'import time,subprocess,sys; ... subprocess.run([sys.executable,"-c","import cadquery"])'`
   from the repository `.venv`.
-- Graph counts from `runs/current_cadevolve1000_10k_regen_20260613/graph/graph_report.json`:
+- Graph counts from
+  `runs/current_cadevolve1000_10k_regen_20260613/graph/graph_report.json`:
   677,937 nodes; 20,135,608 relations; 10,205,884 measurements; 2,310 solid
   states; the breakdown by CAD graph relation type is quoted in `PA-7`.

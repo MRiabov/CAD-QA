@@ -6,21 +6,21 @@ architecture audit (#2)`).
 
 **Scope:** the promises in `docs/paper/CA2_Riabov_final.md` (the `.tex` is
 parity-kept), checked against the project PRD, the dataset PRD and requirements,
-the release contract, the dataset decisions, and the train-and-eval docs. This is
-a review document, not a source of truth. It does not change the paper or an
+the release contract, the dataset decisions, and the train-and-eval docs. This
+is a review document, not a source of truth. It does not change the paper or an
 owner document.
 
 **Question:** for every promise in the paper, is it (a) planned in the PRD, and
 (b) delivered in the docs?
 
 **Verdict:** the dataset core is planned and largely documented. The paper's
-*scope* is not. The paper reads as a 0–10-hop, three-harness, exhaustive-ontology
-benchmark with entity-reference answers and rich distractors. The current
-requirements describe a 1–5-step, NumPy-primary, P0 graph-vocabulary benchmark
-with multiple-choice identity answers and P2 near-miss distractors. The paper is
-written against the pre-rebuild spec (`specs/paper-spec.md`) and has not been
-narrowed to the rebuilt dataset. Eight claims are direct contradictions, not
-just priority differences.
+*scope* is not. The paper reads as a 0–10-hop, three-harness,
+exhaustive-ontology benchmark with entity-reference answers and rich
+distractors. The current requirements describe a 1–5-step, NumPy-primary, P0
+graph-vocabulary benchmark with multiple-choice identity answers and P2
+near-miss distractors. The paper is written against the pre-rebuild spec
+(`specs/paper-spec.md`) and has not been narrowed to the rebuilt dataset. Eight
+claims are direct contradictions, not just priority differences.
 
 The known missing evaluation contract is not counted as a finding. One schema
 gap is separate from it and is counted: the PRD asks for accuracy by relation
@@ -29,8 +29,8 @@ family and measurement scope, but the release contract carries neither field.
 ## Method
 
 - Read the paper, `docs/PRD.md`, `docs/dataset/requirements/*`,
-  `docs/dataset/decisions.md`, the release contract, `docs/train-and-eval/*`, the
-  glossary, `docs/development-plan.md`, and `specs/paper-spec.md`.
+  `docs/dataset/decisions.md`, the release contract, `docs/train-and-eval/*`,
+  the glossary, `docs/development-plan.md`, and `specs/paper-spec.md`.
 - Classified each promise as **aligned**, **partial** (planned P1/P2 or
   narrower), **contradicted**, **stale**, or **known gap**.
 - "Delivered" means "specified in the current docs". The dataset docs are
@@ -74,8 +74,8 @@ from the one the current docs specify.
 - **"Questions range from simple lookups to challenging high reasoning hop
   questions with rich distractors"** (`paper:15–16`). The release is 1–5 task
   reasoning steps (P0), 6+ is P2, and rich near-miss distractors are P2
-  (`dataset PRD:195–220, 311–329`; `DS-REQ-25`). The 0-hop and 1-hop tiers are not
-  generated for the release: the project PRD says "0/1-hop — not generated
+  (`dataset PRD:195–220, 311–329`; `DS-REQ-25`). The 0-hop and 1-hop tiers are
+  not generated for the release: the project PRD says "0/1-hop — not generated
   (synthesis floors at `hop≥2`)" (`PRD.md:56`), and the training docs say the
   graph-first release has no 0/1-hop rows (`data.md:382–388`).
 - **"We evaluate open-source LLMs in three harnesses"** (`paper:17`). Only the
@@ -98,13 +98,13 @@ around it is not.
 comparison table says `0–10` (`paper:129`).
 
 **Docs:** the dataset PRD makes 1–5 the first-release range and 6+ optional P2
-(`dataset PRD:195–220`). The project PRD's release ladder is `{2,3,4,5}` and says
-0/1-hop is not generated (`PRD.md:56, 72`). The task structure says the lowest
-step count is 1 and there are no 0-step tasks (`task-structure.md:193`), and
-`DS-REQ-11` records dropping 0-step tasks. The development plan keeps `{2,3,4,5}` as
-the working ladder and admits 6–10 only if a selection pilot supports it
-(`development-plan.md:55`). The training docs state the release has no 0/1-hop
-rows and the resolver floors at 2 (`data.md:382–388`).
+(`dataset PRD:195–220`). The project PRD's release ladder is `{2,3,4,5}` and
+says 0/1-hop is not generated (`PRD.md:56, 72`). The task structure says the
+lowest step count is 1 and there are no 0-step tasks (`task-structure.md:193`),
+and `DS-REQ-11` records dropping 0-step tasks. The development plan keeps
+`{2,3,4,5}` as the working ladder and admits 6–10 only if a selection pilot
+supports it (`development-plan.md:55`). The training docs state the release has
+no 0/1-hop rows and the resolver floors at 2 (`data.md:382–388`).
 
 **Why it bites:** the paper's headline "up to ten" and its "0-hop / 1-hop"
 definitions describe a dataset the release will not contain. The 0-hop example
@@ -131,10 +131,10 @@ development plan lists `no_tools`/`cadquery` as P2 (`development-plan.md:63`).
 only produce `numpy` results. The `cadquery` mode is not just deferred; its tool
 implementation raises `NotImplementedError`.
 
-**Recommendation:** describe `numpy` as the primary harness and present the other
-two as P2 upper bounds. If the paper keeps "three harnesses", say "we define
-three modes; the first release evaluates the primary mode and leaves the other
-two as P2".
+**Recommendation:** describe `numpy` as the primary harness and present the
+other two as P2 upper bounds. If the paper keeps "three harnesses", say "we
+define three modes; the first release evaluates the primary mode and leaves the
+other two as P2".
 
 ### 3. Entity-reference and enum answer formats are removed or re-scoped
 
@@ -206,16 +206,18 @@ work.
 (`paper:220`).
 
 **Docs:** P0 and P1 require real candidates, not padding; plausible near-miss
-distractors are P2 (`DS-REQ-25`; `dataset PRD:188–191`; `prompt-content.md:141–149`).
-The multiple-choice check requires at least five real candidates from the
-penultimate answer set (`03b-construct-task-definitions.md:209–223`), but not
-examiner-style near misses.
+distractors are P2 (`DS-REQ-25`; `dataset PRD:188–191`;
+`prompt-content.md:141–149`). The multiple-choice check requires at least five
+real candidates from the penultimate answer set
+(`03b-construct-task-definitions.md:209–223`), but not examiner-style near
+misses.
 
 **Why it bites:** the abstract's difficulty claim rests on distractors that the
 first release does not require.
 
 **Recommendation:** say "real candidate choices; plausible near-miss distractors
-are P2" or make near-miss distractors a P0 requirement, which is a larger change.
+are P2" or make near-miss distractors a P0 requirement, which is a larger
+change.
 
 ### 6. "Task family" is not a current metric; the docs use relation family and measurement scope
 
@@ -299,8 +301,8 @@ unique (`task-structure.md:253–254`; `03b:351`).
   smooth cylinder has no unique "topmost vertex"; the circular edge is a curve,
   and any seam vertex is not unique by z.
 - `result` is the union of the cylinder and the box. The box top is a 4×3
-  rectangle at z=12, so there are four top vertices at z=12. "The topmost vertex"
-  is not unique.
+  rectangle at z=12, so there are four top vertices at z=12. "The topmost
+  vertex" is not unique.
 - The derivation silently uses the top plane of the cylinder and one of four
   top vertices of the box. That is exactly the tie the paper says it resolves
   with classifiers such as "2nd highest on Y and lowest on X" (`paper:211`), but
@@ -358,8 +360,8 @@ make them P1/P2 or defer them.
   `liquid-finetune` configs" (`training.md:140`; `FT-D11`).
 - **Gemma4-E2B or Qwen3.5-2B** (`paper:230–233`). Gemma was the earlier base
   (`FT-D1`); `FT-D11` moves to LFM2.5-1.2B/2.6B. Qwen is not in the plan.
-- **NemoTron super** (`paper:224`). The baselines doc lists it as a planned model
-  with no run found (`baselines.md:73`).
+- **NemoTron super** (`paper:224`). The baselines doc lists it as a planned
+  model with no run found (`baselines.md:73`).
 - **`deepseek-v4-flash`** (`paper:224`). The recorded 63% is the older v4
   preview on the rc10 0-hop slice; the docs say it must be re-run on v4.1 before
   it is quoted (`baselines.md:71, 78–80`).
@@ -393,7 +395,8 @@ The PRD asks for accuracy by relation family and measurement scope
 `measurement_scopes` in the public row (`harness.md:18–23`). The new release
 contract does not have either column (`release-dataset-contract.md:82–106`), and
 the dataset coverage dimensions are target category, clue type, clue operand
-form, answer meaning, answer format, and step count (`task-structure.md:207–218`).
+form, answer meaning, answer format, and step count
+(`task-structure.md:207–218`).
 
 This is not the known "no polished evaluation contract" gap. Even with a perfect
 grader, the release cannot report the PRD's breakdown unless the fields are
@@ -424,9 +427,9 @@ affect the paper's claims but are not re-litigated here.
 
 ## Recommended order
 
-1. **Choose the paper's scope.** Is it a P0 proposal or the full vision? If it is
-   a proposal, add a P0/P1/P2 table to §3 and label every feature. If it is the
-   full vision, the PRD and release contract need to grow; do not leave the
+1. **Choose the paper's scope.** Is it a P0 proposal or the full vision? If it
+   is a proposal, add a P0/P1/P2 table to §3 and label every feature. If it is
+   the full vision, the PRD and release contract need to grow; do not leave the
    paper describing a different dataset.
 2. **Fix the abstract.** Replace "three harnesses", "task family", "rich
    distractors", and the implied 0–10 range with the current scope: `numpy`

@@ -1,8 +1,9 @@
 # 02a/02b execute CadQuery — typed models
 
-> Owning pipeline stages: `02a`, `02b` (Python).
-> Contracts: [`../../02-execute-cadquery-and-build-graph.md`](../../02-execute-cadquery-and-build-graph.md).
-> Schemas: [`../../extraction/ast-schema.md`](../../extraction/ast-schema.md),
+> Owning pipeline stages: `02a`, `02b` (Python). Contracts:
+> [`../../02-execute-cadquery-and-build-graph.md`](../../02-execute-cadquery-and-build-graph.md).
+> Schemas:
+> [`../../extraction/ast-schema.md`](../../extraction/ast-schema.md),
 > [`../../extraction/runtime-schema.md`](../../extraction/runtime-schema.md).
 > Graph typed models: [`02c-build-cad-graph.md`](02c-build-cad-graph.md).
 
@@ -331,9 +332,9 @@ and reader rejection rules are in
 [`../../extraction/ast-schema.md`](../../extraction/ast-schema.md#document).
 
 The AST rejection reason set is closed: `syntax`, `import`, `module_shape`,
-`assignment_shape`, `unsupported_expression`, `unsupported_call`, `chained_call`,
-`unknown_method`, `unresolved_name`, `duplicate_target`, `missing_result`,
-`invalid_id`, `invalid_reference`, `internal`.
+`assignment_shape`, `unsupported_expression`, `unsupported_call`,
+`chained_call`, `unknown_method`, `unresolved_name`, `duplicate_target`,
+`missing_result`, `invalid_id`, `invalid_reference`, `internal`.
 
 ## 02b — Runtime extraction result (Python, Parquet)
 

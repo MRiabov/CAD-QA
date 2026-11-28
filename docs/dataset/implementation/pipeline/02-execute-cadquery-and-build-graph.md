@@ -30,13 +30,14 @@ artifact crosses each sub-step boundary.
 
 - **Python:** `02a` AST extraction and `02b` CadQuery execution.
 - **Go:** `02c` graph construction.
-- Pipeline stage 02 is one fused pipeline: for each program, `02a`, then `02b`, then
-  `02c`, before the next program in the shard starts. The three sub-steps are
-  not independent parallel steps (`DS-ADR-11`).
-- The pass is the shard ([`run-contract.md`](../run-contract.md#45-concurrency)).
-  A pass processes the programs of its shard one at a time in stable
-  `program_sha256` order; the number of concurrent shards is a pipeline stage's
-  concurrency bound, and `02b` adds the memory cap.
+- Pipeline stage 02 is one fused pipeline: for each program, `02a`, then `02b`,
+  then `02c`, before the next program in the shard starts. The three sub-steps
+  are not independent parallel steps (`DS-ADR-11`).
+- The pass is the shard
+  ([`run-contract.md`](../run-contract.md#45-concurrency)). A pass processes the
+  programs of its shard one at a time in stable `program_sha256` order; the
+  number of concurrent shards is a pipeline stage's concurrency bound, and `02b`
+  adds the memory cap.
 - `02b` forks one child at a time per active shard. The memory bound is per
   active shard, so the number of concurrent children is the number of active
   shards. Do not oversubscribe it.
@@ -49,9 +50,9 @@ artifact crosses each sub-step boundary.
 ## Why three steps
 
 AST extraction is cheap and can succeed when execution fails. Execution is
-expensive and cacheable. Graph assembly needs both. CAD graph evidence is part of
-graph assembly, not a separate pipeline stage: a measurement without CAD graph
-evidence is not a graph measurement.
+expensive and cacheable. Graph assembly needs both. CAD graph evidence is part
+of graph assembly, not a separate pipeline stage: a measurement without CAD
+graph evidence is not a graph measurement.
 
 A failure is a CadQuery program runtime extraction result, not a separate
 pipeline stage: the execution boundary returns either snapshots or a failure

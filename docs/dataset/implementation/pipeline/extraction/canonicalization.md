@@ -58,8 +58,9 @@ All hashes are SHA-256 lowercase hexadecimal over UTF-8 bytes.
 
 ## Fingerprints
 
-The fingerprint fields are defined in [`cadquery/features/entities.md`](cadquery/features/entities.md).
-The canonical fingerprint object is:
+The fingerprint fields are defined in
+[`cadquery/features/entities.md`](cadquery/features/entities.md). The canonical
+fingerprint object is:
 
 ```json
 {"category":"face","fields":{...}}
@@ -123,13 +124,14 @@ Entity rows are sorted by:
 2. `fingerprint_json` ascending;
 3. `entity_id` ascending.
 
-`ShapeSnapshot.face_count`, `edge_count`, and `vertex_count` count the rows in the
-entity table. CadQuery selector `selected_entity_ids` are sorted by:
+`ShapeSnapshot.face_count`, `edge_count`, and `vertex_count` count the rows in
+the entity table. CadQuery selector `selected_entity_ids` are sorted by:
 
 1. category rank;
 2. `entity_id`.
 
-This makes CadQuery selector membership order independent of kernel enumeration order.
+This makes CadQuery selector membership order independent of kernel enumeration
+order.
 
 ## Record order
 
@@ -152,8 +154,8 @@ is absent from the state entity table rejects the state.
 
 - `ast_extraction_result_sha256` is the canonical hash defined in
   [`ast-schema.md`](ast-schema.md#ast-extraction-result-hash).
-- `runtime_extraction_result_sha256` is the canonical hash of the complete successful
-  `CadQueryRuntimeExtractionResult` or failure tombstone.
+- `runtime_extraction_result_sha256` is the canonical hash of the complete
+  successful `CadQueryRuntimeExtractionResult` or failure tombstone.
 - `entity_table_ref = "entity:<state_id>"` is a logical reference; the physical
   artifact path is defined in [`artifacts.md`](artifacts.md).
 

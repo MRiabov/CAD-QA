@@ -1,6 +1,7 @@
 # 02a — Extract CadQuery AST
 
-**Parent:** [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
+**Parent:**
+[`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
 
 **Purpose:** extract the AST structure of a CadQuery program without running
 it.
@@ -44,10 +45,10 @@ the part and resume rules are in
 - `operation_kind`: CadQuery workplane, sketch, path, solid, CadQuery selector,
   boolean, assembly, modifier, transform, or accessor.
 
-`AstExpression` is a typed expression tree, not a literal value. The
-expression tree contains literal, name, attribute, subscript, call, list, tuple,
-dict, and the narrow `filter` lambda. A call records the callee and its argument and keyword
-expression trees. This represents nested constructors such as
+`AstExpression` is a typed expression tree, not a literal value. The expression
+tree contains literal, name, attribute, subscript, call, list, tuple, dict, and
+the narrow `filter` lambda. A call records the callee and its argument and
+keyword expression trees. This represents nested constructors such as
 `cq.Plane(origin=cq.Vector(28, 85, -71), normal=cq.Vector(1, 3, 0))` without
 evaluating them.
 
@@ -70,8 +71,8 @@ tables and no `ast_failures` table. A rejection writes the row with
 ## Field contracts
 
 The complete field sets, expression typing, instrumentation rewrite, and runtime
-join keys are in [`extraction/README.md`](extraction/README.md). Exact AST extraction
-columns and the document encoding are in
+join keys are in [`extraction/README.md`](extraction/README.md). Exact AST
+extraction columns and the document encoding are in
 [`extraction/ast-schema.md`](extraction/ast-schema.md). In particular:
 
 - [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md);
@@ -86,8 +87,8 @@ columns and the document encoding are in
 
 ## Accepted subset
 
-The P0/P1 input is the CADEvolve-C programs, so the accepted subset is deliberately
-narrow:
+The P0/P1 input is the CADEvolve-C programs, so the accepted subset is
+deliberately narrow:
 
 - module-level `import cadquery as cq`;
 - module-level assignments;
@@ -102,11 +103,12 @@ narrow:
 - no lambdas except the narrow `filter` predicate;
 - no `eval`, `exec`, dynamic imports, file access, or network access;
 - no CadQuery method or constructor outside the allowlist;
-- no wire or solid CadQuery selector; shape accessors `Edges` and `Solids` are allowed only on shape bindings.
+- no wire or solid CadQuery selector; shape accessors `Edges` and `Solids` are
+  allowed only on shape bindings.
 
-A program outside this subset is rejected as a whole. The CadQuery program AST extraction result is never
-partial: a rejected program records the reason on the `ast_program` row and
-produces no document members.
+A program outside this subset is rejected as a whole. The CadQuery program AST
+extraction result is never partial: a rejected program records the reason on the
+`ast_program` row and produces no document members.
 
 The closed method allowlist and its AST mapping are in
 [`extraction/ast/algorithm/allowlist.md`](extraction/ast/algorithm/allowlist.md).
@@ -114,7 +116,8 @@ The closed method allowlist and its AST mapping are in
 ## Behavior
 
 - Parse the normalized program with the Python AST.
-- Run the passes in [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md)
+- Run the passes in
+  [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md)
   in order.
 - Resolve names to earlier assignments in program order.
 - Preserve assignment order and program line numbers.
@@ -131,17 +134,19 @@ The closed method allowlist and its AST mapping are in
 
 ## Resolved questions
 
-- **Method allowlist.** *Resolved 2026-10-21.* The closed CADEvolve-C allowlist is
-  in [`extraction/ast/algorithm/allowlist.md`](extraction/ast/algorithm/allowlist.md). Unknown methods and
-  call forms reject the whole program.
+- **Method allowlist.** *Resolved 2026-10-21.* The closed CADEvolve-C allowlist
+  is in
+  [`extraction/ast/algorithm/allowlist.md`](extraction/ast/algorithm/allowlist.md).
+  Unknown methods and call forms reject the whole program.
 - **CadQuery selector timing.** *Resolved 2026-10-21.* AST extraction records
   the CadQuery selector expression and receiver. Evaluation happens in `02b` at
   the call point. AST extraction does not resolve selector strings.
 - **P0/P1 selector scope.** *Resolved 2026-10-22.* Only face, edge, and vertex
   CadQuery selectors are graph-addressable. `wires` and `solids` CadQuery
-  selectors reject the program until `02c` models those entities. `wire`, `Edges`,
-  and `Solids` are allowed only in the shape-accessor/path forms in the method
-  signatures.
+  selectors reject the program until `02c` models those entities. `wire`,
+  `Edges`, and `Solids` are allowed only in the shape-accessor/path forms in the
+  method signatures.
 - **Algorithm completeness.** *Resolved 2026-10-22.* The deterministic pass
   order, assignment rules, expression subset, binding classification, and method
-  classification are in [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md).
+  classification are in
+  [`extraction/ast/algorithm/pipeline.md`](extraction/ast/algorithm/pipeline.md).

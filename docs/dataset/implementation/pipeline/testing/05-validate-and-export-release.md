@@ -10,8 +10,9 @@ the columns in
 [`../../../../requirements/release-dataset-contract.md`](../../../requirements/release-dataset-contract.md),
 and the merge rules in [`../../../failure-record.md`](../../failure-record.md).
 
-This folder mirrors the authoritative `05` folder. The test contract for this pipeline stage is here; the
-coverage and balance check tests are in [`release-checks.md`](05-validate-and-export-release/release-checks.md).
+This folder mirrors the authoritative `05` folder. The test contract for this
+pipeline stage is here; the coverage and balance check tests are in
+[`release-checks.md`](05-validate-and-export-release/release-checks.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
@@ -20,13 +21,13 @@ and asserts the artifacts read back the way a dataset consumer reads them.
 
 **Given** a release table of 12 tasks from 4 programs in 3 families, with 10 in
 train, 1 in validation, and 1 in test, and at least one row per answer format. A
-`release-checks.yaml` fixture with `validation_mode: full` names three checks: one
-enforced and passing, one reported and missing, and one not applicable. An
+`release-checks.yaml` fixture with `validation_mode: full` names three checks:
+one enforced and passing, one reported and missing, and one not applicable. An
 external dataset manifest, the task reasoning step support table with its schema
 version and hash, a `TaskQuotaPlan` that records the same support hash, a fixed
 generator version, the three failure partitions, a deficit ledger, and dataset
-release task review, absence, and geometry residual ledgers that meet the review gate. No external benchmark set is supplied: it is a P1
-input.
+release task review, absence, and geometry residual ledgers that meet the review
+gate. No external benchmark set is supplied: it is a P1 input.
 
 **When** `05` validates and exports.
 
@@ -39,7 +40,8 @@ input.
 - `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
 - every multiple-choice row has at least five entries, labels contiguous from
   `A`, answer values distinct under `same_answer`, `gold_answer.label` among the
-  labels, and that label's answer value equal to `answer_evidence.answer_equivalent_answer`;
+  labels, and that label's answer value equal to
+  `answer_evidence.answer_equivalent_answer`;
 - every other row has an empty `choices` pool;
 - each CADEvolve program family appears in exactly one split;
 - `failures.parquet` groups by `failure_id`, sums `occurrence_count`, keeps the
@@ -57,13 +59,14 @@ input.
   support schema version and hash equal the plan's;
 - the manifest's four benchmark fields are null, because P0 reads no benchmark
   set;
-- the manifest records the hashes of the dataset release task review ledger,
-  the dataset release absence ledger, and the dataset release geometry residual ledger,
-  and the three ledgers are copied into the release as control documents;
-- the dataset release absence ledger accounts for every program failure, every zero-count
-  `MustExtractCapability` cell, and every remaining deficit entry;
-- the dataset release geometry residual ledger has one row per drawn program and meets the
-  `min(pool_size, 300)` size;
+- the manifest records the hashes of the dataset release task review ledger, the
+  dataset release absence ledger, and the dataset release geometry residual
+  ledger, and the three ledgers are copied into the release as control
+  documents;
+- the dataset release absence ledger accounts for every program failure, every
+  zero-count `MustExtractCapability` cell, and every remaining deficit entry;
+- the dataset release geometry residual ledger has one row per drawn program and
+  meets the `min(pool_size, 300)` size;
 - the manifest's `checks` rows are sorted by check name, scope, and value, so a
   different parallel schedule produces the same bytes;
 - every coverage and balance row carries the cell's `supported_cell` and
@@ -94,38 +97,43 @@ rule does not depend on the shell always rendering a program.
 serializer in `05` would break the first assertion.
 
 `test_05_release_id_is_stable` — a re-export over the same inputs keeps
-`release_id` and changes only `created_at`; a changed `release-checks.yaml` version
-changes the recorded checks policy version and hash but not `release_id`. The
-test recomputes the id from the documented inputs.
+`release_id` and changes only `created_at`; a changed `release-checks.yaml`
+version changes the recorded checks policy version and hash but not
+`release_id`. The test recomputes the id from the documented inputs.
 
 **TDD pin:** pins the projection rechecks, the choice-pool recheck, split
 isolation, the failure merge, the count reconciliation, the manifest fields, the
-sorted check rows, the validation-mode check set, the three review gates, and the
-manifest-last rule before `05` exists.
+sorted check rows, the validation-mode check set, the three review gates, and
+the manifest-last rule before `05` exists.
 
 ## Failure-mode tests
 
-- `test_05_missing_column` — a release table without `clue_reduction_form_profile`
-  blocks and names the column; no manifest is written.
+- `test_05_missing_column` — a release table without
+  `clue_reduction_form_profile` blocks and names the column; no manifest is
+  written.
 - `test_05_count_mismatch` — a step with 10 entering, 8 leaving, and 1 failure
   blocks and names the step and the three counts, because a failure row cannot
   report its own absence.
-- `test_05_validation_mode_checks` — a `skeleton` policy with no checks, no support table,
-  and no ledgers exports, and a non-zero `graph_completeness` count still blocks.
-  The same inputs with `validation_mode: full` block as missing required inputs.
+- `test_05_validation_mode_checks` — a `skeleton` policy with no checks, no
+  support table, and no ledgers exports, and a non-zero `graph_completeness`
+  count still blocks. The same inputs with `validation_mode: full` block as
+  missing required inputs.
 - `test_05_review_gate` — a task review sample missing one answer format
   blocks, and a `defect` verdict records its note and blocks.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
   zero-count capability cell with no row, and a remaining deficit entry with no
   row each block; a capability row blocks by its existence, an `extractor_gap`
-  program or capacity row blocks, and the ledger carries no human verdict column.
+  program or capacity row blocks, and the ledger carries no human verdict
+  column.
 - `test_05_residual_sample_short` — a 299-program draw from a pool of 300 or
-  more blocks; a full census passes; any `mismatch` blocks, and the ledger has no
-  disposition column to waive it.
-- `test_05_no_partial_release` — a block after `release.parquet` is written leaves
-  no `manifest.json` and no `dataset-card.md`, so the directory is not a release.
-- `test_05_support_table_mismatch` — a support table whose hash or schema version
-  differs from the plan's blocks as an input error before any check runs.
+  more blocks; a full census passes; any `mismatch` blocks, and the ledger has
+  no disposition column to waive it.
+- `test_05_no_partial_release` — a block after `release.parquet` is written
+  leaves no `manifest.json` and no `dataset-card.md`, so the directory is not a
+  release.
+- `test_05_support_table_mismatch` — a support table whose hash or schema
+  version differs from the plan's blocks as an input error before any check
+  runs.
 
 ## Pool verification (pre-release)
 
@@ -148,8 +156,8 @@ and disposition, asserts that every declared must-extract cell is realized, and
 asserts the blocker set. With `CADQA_W3C_ABSENCE_OUT` set it writes
 `absence-ledger.parquet`, which is the file the dataset browser reads.
 
-The derivation's unit tests are
-`TestAbsenceLedgerRecordsEveryRejectedProgram`, `TestAbsenceLedgerBlocksAnExtractorGap`,
+The derivation's unit tests are `TestAbsenceLedgerRecordsEveryRejectedProgram`,
+`TestAbsenceLedgerBlocksAnExtractorGap`,
 `TestAbsenceLedgerCapabilityCellWithoutGraph`,
 `TestAbsenceLedgerRequiresEveryDeclaredCell`,
 `TestAbsenceLedgerDuplicateProgramFailureBlocks`,

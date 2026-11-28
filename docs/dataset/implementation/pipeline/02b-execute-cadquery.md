@@ -1,6 +1,7 @@
 # 02b — Execute CadQuery
 
-**Parent:** [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
+**Parent:**
+[`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
 
 **Execution and resume:** [`../run-contract.md`](../run-contract.md).
 
@@ -16,7 +17,8 @@ results, or a failure tombstone when execution fails.
   pair set and the point probes are captured per bindable state, and measuring a
   state no task can bind would spend the execution budget for rows `02c` would
   drop (`graph-content.md` §4.1, `EX-26`).
-- Output: `CadQueryRuntimeExtractionResult`, either success or a failure tombstone.
+- Output: `CadQueryRuntimeExtractionResult`, either success or a failure
+  tombstone.
 
 `02b` reads the program's `ast_program` row and decodes `ast_json` into
 `CadQueryAstDocument`. It rejects an unknown `ast_schema_version`, a success row
@@ -32,8 +34,8 @@ validate against `CadQueryAstDocument`
   library import is worker startup, not per-program work. See
   [`extraction/cadquery/algorithm/runtime.md`](extraction/cadquery/algorithm/runtime.md#execution-boundary).
 - The preload exists because the CadQuery/OCP import costs 2.1–2.8 s and about
-  450 MiB of resident memory on the reference host (`EX-22`). Measure it once per
-  implementation scope and record it in the
+  450 MiB of resident memory on the reference host (`EX-22`). Measure it once
+  per implementation scope and record it in the
   [`scope-constants`](../scope-constants.md) record; do not re-measure it per
   program. The record's `import_measurement` supplies the two numbers and the
   distribution.
@@ -54,9 +56,10 @@ validate against `CadQueryAstDocument`
 - The worker's ready document reports the preload duration and the resident set
   after the preload. The orchestrator copies them into the timing report as
   `import_ms`; they are startup, not program execution.
-- Kill the child on timeout and record a `timeout` failure. A memory-limit failure
-  records a `memory` failure: a child that dies of a memory signal while the
-  address-space limit is in force is a memory failure, not an internal crash.
+- Kill the child on timeout and record a `timeout` failure. A memory-limit
+  failure records a `memory` failure: a child that dies of a memory signal while
+  the address-space limit is in force is a memory failure, not an internal
+  crash.
 - A worker has one child in flight at a time. With a shard pass, the number of
   concurrent children is the number of active shards
   ([`run-contract.md`](../run-contract.md#45-concurrency)).
@@ -67,7 +70,8 @@ validate against `CadQueryAstDocument`
 
 `CadQueryRuntimeExtractionSuccess` contains:
 
-- `program_id`, `program_sha256`, `ast_extraction_result_sha256`, and the environment record;
+- `program_id`, `program_sha256`, `ast_extraction_result_sha256`, and the
+  environment record;
 - `operation_recordings`: one per AST operation;
 - `shape_snapshots`: one per solid-producing assignment;
 - `workplane_frames`: one per workplane-producing operation;
@@ -105,8 +109,8 @@ hash of that fingerprint:
 - edge: endpoints and length;
 - face: centroid, area, normal, and bounding box.
 
-Raw kernel handles are internal to the child process and are never persisted. Two
-entities in one state with the same fingerprint are a collision; reject the
+Raw kernel handles are internal to the child process and are never persisted.
+Two entities in one state with the same fingerprint are a collision; reject the
 program as ambiguous topology.
 
 Each `CadQuerySelectorResult` contains:
@@ -126,9 +130,9 @@ Each `PointProbe` contains:
 - `source_span`, when known.
 
 A probe within the clear-case margin is not emitted. The centroid probe is the
-state centroid already measured in the Shape snapshot, rounded to the probe grid.
-The second probe is a seeded point next to the state surface, on either side of
-it, drawn by the algorithm in
+state centroid already measured in the Shape snapshot, rounded to the probe
+grid. The second probe is a seeded point next to the state surface, on either
+side of it, drawn by the algorithm in
 [`extraction/cadquery/algorithm/runtime.md#point-probes`](extraction/cadquery/algorithm/runtime.md#point-probes).
 Neither probe is confined to the bounding box.
 
@@ -140,10 +144,10 @@ Each `CadFeatureSolidStateEffectDelta` contains:
 
 ### Regions and CadQuery profile areas
 
-`02b` is the only pipeline stage that can measure the material a feature adds or removes,
-and the only pipeline stage that can measure a CadQuery profile's area. `02c` is Go and
-cannot import CadQuery, so it copies these rows rather than deriving them
-(`MC-85`).
+`02b` is the only pipeline stage that can measure the material a feature adds or
+removes, and the only pipeline stage that can measure a CadQuery profile's area.
+`02c` is Go and cannot import CadQuery, so it copies these rows rather than
+deriving them (`MC-85`).
 
 A **region** is the material one solid state producing operation changes:
 
@@ -154,26 +158,26 @@ A **region** is the material one solid state producing operation changes:
 | `remove_material` | the before state minus the after state |
 | `modify` | no region; the operation changes the shape but adds or removes no material entity |
 
-`02b` computes the region with the kernel's boolean difference, then measures the
-region solid's `volume`, `area`, `bounding_box`, and `centroid`. `area` is the
-total surface area of the region solid, not the area of one face. A boolean
+`02b` computes the region with the kernel's boolean difference, then measures
+the region solid's `volume`, `area`, `bounding_box`, and `centroid`. `area` is
+the total surface area of the region solid, not the area of one face. A boolean
 operation that fails, or whose difference yields no solid while the two states
 differ in volume, is a `geometry_capture` failure. A difference that yields no
 solid because the operation changed no material is a volume-neutral operation:
 it has no region row, and its effect records a zero volume change. The row is
-written as `runtime_regions` and keyed by
-`region:<operation_id>:<sign>`; `02c` maps it to the graph's region entity by
-the producing operation and the same sign.
+written as `runtime_regions` and keyed by `region:<operation_id>:<sign>`; `02c`
+maps it to the graph's region entity by the producing operation and the same
+sign.
 
 A **CadQuery profile area** is the area of the planar face or faces the sketch
 operation draws on its CadQuery workplane, before the solid-producing operation
 consumes it. `02b` captures the sketch value at the sketch operation, sums the
 areas when the sketch creates several faces, and writes one
-`runtime_profile_areas` row keyed by the AST `profile_id`. `offset2D` is measured
-the same way; it needs no AST formula and no `by_design` rejection. A closed
-CadQuery profile operation that produces no face is a `geometry_capture` failure:
-a closure the contract cannot measure is not silently given an area of zero. An
-open point set (`pushPoints`) draws no face by design and has no row. A
+`runtime_profile_areas` row keyed by the AST `profile_id`. `offset2D` is
+measured the same way; it needs no AST formula and no `by_design` rejection. A
+closed CadQuery profile operation that produces no face is a `geometry_capture`
+failure: a closure the contract cannot measure is not silently given an area of
+zero. An open point set (`pushPoints`) draws no face by design and has no row. A
 construction profile (`forConstruction`) is not an `AstProfile` member, so it is
 neither a `cadquery_profile` entity nor an area row.
 
@@ -193,8 +197,9 @@ fail. Import and worker-ready time are separate from `execution_wall_ms`.
 `02b` measures the dense residue of `distance` pairs (a pair with a face or a
 curved edge), because the emission rule is defined on a reference class of the
 state's face attributes and the kernel is only available in Python. A vertex or
-straight-edge pair is derived in `03b` and is not captured here (`DS-REQ-41`). `02c` is Go and cannot import CadQuery, so it can copy the
-rows but not produce them
+straight-edge pair is derived in `03b` and is not captured here (`DS-REQ-41`).
+`02c` is Go and cannot import CadQuery, so it can copy the rows but not produce
+them
 ([`extraction/graph-construction.md`](extraction/graph-construction.md#pair-rows),
 [`python-and-golang.md`](../python-and-golang.md)).
 
@@ -219,7 +224,8 @@ measurement evidence rule.
 
 `02c` orders the two endpoints by `node_id` before it forms the measurement
 identity, so the identity does not depend on which side happened to be the class
-member ([`graph-persistence.md`](extraction/graph-persistence.md#graph-id-derivation)).
+member
+([`graph-persistence.md`](extraction/graph-persistence.md#graph-id-derivation)).
 `02b`'s `entity_id` order makes each unordered pair appear once; it is not the
 stored order.
 
@@ -231,8 +237,8 @@ dispatcher is 20–3,000 times slower per pair and must not be used.
 ## Field contracts
 
 The complete runtime algorithm is in
-[`extraction/cadquery/algorithm/runtime.md`](extraction/cadquery/algorithm/runtime.md). Field sets and
-canonical rules are in
+[`extraction/cadquery/algorithm/runtime.md`](extraction/cadquery/algorithm/runtime.md).
+Field sets and canonical rules are in
 [`extraction/cadquery/features/states.md`](extraction/cadquery/features/states.md),
 [`extraction/cadquery/features/entities.md`](extraction/cadquery/features/entities.md),
 [`extraction/cadquery/features/topology.md`](extraction/cadquery/features/topology.md),
@@ -261,20 +267,21 @@ A failed result is never passed to graph assembly as a measurable state.
 
 ## Caching
 
-The cache key includes the normalized program hash, `ast_extraction_result_sha256`,
-extractor, `ast_schema_version`, `runtime_schema_version`, and canonicalization
-versions, CadQuery and OCP versions, the execution environment, timeout, memory
-limit, the implementation scope, the digest of the five scope constants `02b`
-reads, and the capture-plan digest. The five constants are
-`max_anchor_class_size`, `probe_grid_mm`, `probe_sampling_tolerance_mm`,
-`probe_offset_limit_mm`, and `probe_attempt_limit`; `max_state_entities` is a
-graph-construction constant and is not part of this identity
+The cache key includes the normalized program hash,
+`ast_extraction_result_sha256`, extractor, `ast_schema_version`,
+`runtime_schema_version`, and canonicalization versions, CadQuery and OCP
+versions, the execution environment, timeout, memory limit, the implementation
+scope, the digest of the five scope constants `02b` reads, and the capture-plan
+digest. The five constants are `max_anchor_class_size`, `probe_grid_mm`,
+`probe_sampling_tolerance_mm`, `probe_offset_limit_mm`, and
+`probe_attempt_limit`; `max_state_entities` is a graph-construction constant and
+is not part of this identity
 ([`scope-constants.md`](../scope-constants.md#1-what-this-record-is)). The
 capture plan is the capture families the program's AST and scope select — the
 captured state count and whether the program exercises a CadQuery selector,
-CadQuery workplane, or CadQuery profile — so a scope change invalidates only the programs whose
-plan changed. The current code still hashes the whole `scope_constants` file and
-the global implementation scope
+CadQuery workplane, or CadQuery profile — so a scope change invalidates only the
+programs whose plan changed. The current code still hashes the whole
+`scope_constants` file and the global implementation scope
 `[missing — the runtime digest and capture plan land with the next capture revision so the invalidation coincides with an unavoidable pass]`.
 
 A failure tombstone is reusable for the same key. A change to the CadQuery
@@ -294,11 +301,12 @@ tombstone, is not recomputed unless it is forced.
 - **Execution limits.** *Resolved 2026-10-21.* Use 30 seconds and 2 GiB per
   child as stable defaults.
 - **Entity identity.** *Resolved 2026-10-21.* Do not persist kernel handles. Use
-  the stable geometric entity ID emitted by `02b`; reject fingerprint collisions.
-- **CadQuery selector failure.** *Resolved 2026-10-21.* A CadQuery selector exception
-  rejects the whole program. A valid CadQuery selector with zero matches is a successful
-  result with count 0.
-- **Runtime capture algorithm.** *Resolved 2026-10-22.* The exact instrumentation
-  ABI, capture classes, state/CadQuery selector/entity/effect algorithms, final-state rule,
-  and failure taxonomy are in
+  the stable geometric entity ID emitted by `02b`; reject fingerprint
+  collisions.
+- **CadQuery selector failure.** *Resolved 2026-10-21.* A CadQuery selector
+  exception rejects the whole program. A valid CadQuery selector with zero
+  matches is a successful result with count 0.
+- **Runtime capture algorithm.** *Resolved 2026-10-22.* The exact
+  instrumentation ABI, capture classes, state/CadQuery selector/entity/effect
+  algorithms, final-state rule, and failure taxonomy are in
   [`extraction/cadquery/algorithm/runtime.md`](extraction/cadquery/algorithm/runtime.md).

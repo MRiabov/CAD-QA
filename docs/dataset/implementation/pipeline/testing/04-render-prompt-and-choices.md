@@ -2,10 +2,12 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../04-render-prompt-and-choices.md`](../04-render-prompt-and-choices.md),
-with the column mapping in
+**Contract under test:**
+[`../04-render-prompt-and-choices.md`](../04-render-prompt-and-choices.md), with
+the column mapping in
 [`../../../requirements/release-dataset-contract.md`](../../../requirements/release-dataset-contract.md)
-section 4 and the template schema in [`../../prompt-templates.md`](../../prompt-templates.md).
+section 4 and the template schema in
+[`../../prompt-templates.md`](../../prompt-templates.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
@@ -28,8 +30,8 @@ labels, and placeholders are all declared.
 - `prompt_sha256` equals the SHA-256 the test recomputes over the `prompt` UTF-8
   bytes, with no trailing newline added;
 - `choices` is empty, because the answer format is a number;
-- `clue_types` is the clue type sequence of `clue_reduction_form_profile`, so the
-  two columns cannot disagree;
+- `clue_types` is the clue type sequence of `clue_reduction_form_profile`, so
+  the two columns cannot disagree;
 - `gold_answer`, `tolerance`, `answer_evidence`, and `answer_sha256` equal the
   definition's typed values byte for byte after canonical encoding. The fixture
   writes its tolerance with a number form a serializer would change, so a
@@ -42,9 +44,9 @@ labels, and placeholders are all declared.
 the pool's recorded order with its labels `A` to `E`, the `choices` column holds
 one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
 the correct label. The gold label appears exactly once in `prompt`, in its own
-choice line, and nothing marks it as correct. A pool that is reordered, relabelled,
-or trimmed fails. An identity pool's candidate in `choices` is the entity
-descriptor text, not the entity ID.
+choice line, and nothing marks it as correct. A pool that is reordered,
+relabelled, or trimmed fails. An identity pool's candidate in `choices` is the
+entity descriptor text, not the entity ID.
 
 `test_04_choice_fact_rendering` — each typed `ChoiceFact` group selects its
 `dataset.choice.fact.<kind>` template, the rendered descriptions are distinct,
@@ -53,10 +55,11 @@ operation or CadQuery profile label from the same template a provenance clue
 uses. A fact with no template stops the render before a row is written; `04`
 does not fall back to an identifier.
 
-`test_04_provenance_label` — a provenance clue's typed operation or a CadQuery profile
-expression renders `dataset.provenance.operation_label` or `.profile_label` with the
-method or CadQuery profile kind and its program line. A check that carries an
-operation or a CadQuery profile graph ID is a schema error, not a rendered phrase.
+`test_04_provenance_label` — a provenance clue's typed operation or a CadQuery
+profile expression renders `dataset.provenance.operation_label` or
+`.profile_label` with the method or CadQuery profile kind and its program line.
+A check that carries an operation or a CadQuery profile graph ID is a schema
+error, not a rendered phrase.
 
 `test_04_position_parameter` — a Position question renders the
 `label.position_parameter` entry for the `point_kind`, never the coordinates, so
@@ -64,8 +67,8 @@ the answer value does not appear in the question.
 
 `test_04_seed_selects_a_variant` — a template with two variants renders the same
 variant for the same release seed and `task_id`, and a changed release seed
-selects a different variant for at least one of twenty tasks. The test asserts the
-selected text, not an internal index.
+selects a different variant for at least one of twenty tasks. The test asserts
+the selected text, not an internal index.
 
 `test_04_parallel_merge` — rendering the same definitions in parallel produces a
 table byte-identical to the sequential render, merged by `task_id`.
@@ -81,8 +84,8 @@ blank line at the end of the prompt, and a rendered part containing three
 newlines collapses to two.
 
 **TDD pin:** pins the prompt layout order, the answer-free prompt, the
-`prompt_sha256` bytes, the copied answer text, the choice block, the seed-selected
-variant, and the newline rule before `04` exists.
+`prompt_sha256` bytes, the copied answer text, the choice block, the
+seed-selected variant, and the newline rule before `04` exists.
 
 ## Failure-mode tests
 
@@ -94,8 +97,8 @@ variant, and the newline rule before `04` exists.
 - `test_04_definition_field_missing` — a definition missing a field the template
   needs stops the render and reports a `03b` defect. It does not drop the task,
   because rendering must not reject a definition.
-- `test_04_namespace_isolation` — a change to an `evaluation` template changes no
-  prompt, because the dataset release reads the `dataset` namespace only.
+- `test_04_namespace_isolation` — a change to an `evaluation` template changes
+  no prompt, because the dataset release reads the `dataset` namespace only.
 - `test_04_no_partial_release` — a failure on the last of ten tasks leaves no
   release table at all, not nine rows.
 

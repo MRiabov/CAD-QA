@@ -33,13 +33,13 @@ exclusions across `duplicate_hash`, `family_cap`, and `out_of_scope_tier`. The
 - the input hash equals a hash the test recomputes over the selection file, and
   the output hash equals one over the normalized program file;
 - `normalization_version` equals the one on the normalized rows;
-- `status` is `incomplete`, because one collection fell short and one program was
-  rejected.
+- `status` is `incomplete`, because one collection fell short and one program
+  was rejected.
 
-`test_01e_status_is_complete_when_nothing_is_missing` — the same fixture with the
-collection minimum lowered to 1 and the two failing programs replaced by valid
-ones yields `status: complete`. The test changes only the inputs, not the code
-path, so `status` is proven to be derived.
+`test_01e_status_is_complete_when_nothing_is_missing` — the same fixture with
+the collection minimum lowered to 1 and the two failing programs replaced by
+valid ones yields `status: complete`. The test changes only the inputs, not the
+code path, so `status` is proven to be derived.
 
 `test_01e_created_at_is_the_only_variable_field` — two runs over the same inputs
 produce manifests that are equal after removing `created_at`, and the two

@@ -2,8 +2,9 @@
 
 **Parent:** [`00-testing-strategy.md`](00-testing-strategy.md).
 
-**Contract under test:** [`../01a-read-cadevolve-metadata.md`](../01a-read-cadevolve-metadata.md),
-with the artifact identity in [`../../artifacts.md`](../../artifacts.md).
+**Contract under test:**
+[`../01a-read-cadevolve-metadata.md`](../01a-read-cadevolve-metadata.md), with
+the artifact identity in [`../../artifacts.md`](../../artifacts.md).
 
 ## Happy-path integration test (test-first, adversarial)
 
@@ -25,8 +26,8 @@ fixture and asserts the persisted program metadata read back through the reader
 
 - one row per cache row, and `source_id`, `normalized_archive_member_path`,
   `source_subtree`, `source_collection`, `path_family`, `source_feature_tags`,
-  `generator_id`, and `normalized_source_code_hash` equal the cache values, keyed
-  by `source_id`;
+  `generator_id`, and `normalized_source_code_hash` equal the cache values,
+  keyed by `source_id`;
 - no `normalized_code` column and no other program text column;
 - no `program_id`, `program_sha256`, `raw_program_sha256`, or
   `normalization_version` column: program identity arrives at `01d` normalize
@@ -42,22 +43,23 @@ row order after a parallel read is the reader's, and the test must not fix it.
 subtree is `01b`'s decision and is recorded there; a metadata read that drops it
 hides the rejection.
 
-`test_01a_projection_never_reads_program_text` — the same rows written to a cache
-file with no `normalized_code` column read to the same metadata. A reader that
-requests the column fails on this fixture, so the test proves the projection.
+`test_01a_projection_never_reads_program_text` — the same rows written to a
+cache file with no `normalized_code` column read to the same metadata. A reader
+that requests the column fails on this fixture, so the test proves the
+projection.
 
 `test_01a_row_group_merge` — the fixture written as one file, as two row groups,
 and as two files all read to the same rows in the same order. Two files also
 prove that a file boundary is not a row boundary: no row is split or repeated.
 
-**TDD pin:** pins the eight preserved columns, the absence of program text and of
-the `01d` identity fields, the pass-through of rows `01b` will reject, and the
-one-file / two-row-group / two-file equivalence before `01a` exists.
+**TDD pin:** pins the eight preserved columns, the absence of program text and
+of the `01d` identity fields, the pass-through of rows `01b` will reject, and
+the one-file / two-row-group / two-file equivalence before `01a` exists.
 
 ## Failure-mode tests
 
-- `test_01a_missing_required_column` — a cache missing `path_family` fails with a
-  cache-schema failure naming the column, and writes no artifact.
+- `test_01a_missing_required_column` — a cache missing `path_family` fails with
+  a cache-schema failure naming the column, and writes no artifact.
 - `test_01a_duplicate_source_id` — two rows share a `source_id`; the read fails
   and names the ID, because `source_id` keys both the parallel merge and the
   `01b` selection. No artifact is written.

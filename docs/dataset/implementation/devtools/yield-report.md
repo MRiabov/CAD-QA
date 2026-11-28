@@ -1,8 +1,8 @@
 # Yield report tool
 
-**Status:** `planned`, contract written 2026-11-28. The tool measures construction
-yield for `P0-W4b`. It closes the report half of `MC-100`; the scope constants it
-reports against are owned by
+**Status:** `planned`, contract written 2026-11-28. The tool measures
+construction yield for `P0-W4b`. It closes the report half of `MC-100`; the
+scope constants it reports against are owned by
 [`scope-constants.md`](../scope-constants.md#5-construction-yield-report).
 
 ## 1. What the tool measures
@@ -13,8 +13,8 @@ directly: on a 50–100-program draw of real accepted graphs, how many distinct
 task definitions does one construction pass over one program produce, and how
 many construction attempts does one accepted definition cost?
 
-The report informs the owner's decision about pool expansion, budget revision, or
-vocabulary cut. It is not a release gate and not a pass/fail check.
+The report informs the owner's decision about pool expansion, budget revision,
+or vocabulary cut. It is not a release gate and not a pass/fail check.
 
 ## 2. Invocation
 
@@ -27,13 +27,13 @@ uv run python tools/manual-verification/yield_report.py \
 ```
 
 `--run-dir` is required. `--sample-size` defaults to 100 and must be between 50
-and 100; a smaller dry run is allowed with `--allow-small-sample`, and the report
-records `sample_size` so the reader sees it is below the milestone sample.
-`--sample-seed` defaults to `cadqa-yield-v1`. `--output` defaults to
+and 100; a smaller dry run is allowed with `--allow-small-sample`, and the
+report records `sample_size` so the reader sees it is below the milestone
+sample. `--sample-seed` defaults to `cadqa-yield-v1`. `--output` defaults to
 `runs/manual_verification/yield-report/<run_id>/`.
 
-The tool prints the run id, plan version, sample size, pool hash, and output path
-before it exits.
+The tool prints the run id, plan version, sample size, pool hash, and output
+path before it exits.
 
 ## 3. Inputs
 
@@ -42,8 +42,9 @@ before it exits.
 - `<run_dir>/03a-allocate-task-quotas/parts/` for the `TaskQuotaPlan` rows,
   including `plan_version`, `family_assignment`, `program_census`, and
   `construction_attempt_budgets`;
-- `<run_dir>/03b-construct-task-definitions/parts/` for accepted `TaskDefinition`
-  rows and their `provenance.plan_version` and `constructor_version`;
+- `<run_dir>/03b-construct-task-definitions/parts/` for accepted
+  `TaskDefinition` rows and their `provenance.plan_version` and
+  `constructor_version`;
 - `<run_dir>/03b-construct-task-definitions/failures/` for rejection counts and
   the deficit ledger for attempt counts;
 - `<run_dir>/02c-build-cad-graph/parts/` only to confirm that a sampled program
@@ -69,16 +70,17 @@ reproducible from those fields.
 
 ## 5. What is counted
 
-`accepted_definitions` counts distinct accepted `task_id` values in the committed
-`03b` parts for the sampled programs at the plan version, after the scheduler's
-overfill rule. A definition whose `provenance.plan_version` differs is not
-counted: it was produced under a different plan and is not this pass's output.
+`accepted_definitions` counts distinct accepted `task_id` values in the
+committed `03b` parts for the sampled programs at the plan version, after the
+scheduler's overfill rule. A definition whose `provenance.plan_version` differs
+is not counted: it was produced under a different plan and is not this pass's
+output.
 
 `attempt_count` is the construction attempt count the deficit ledger records for
 the same `(family, task_reasoning_step_count)` groups and plan version. A
-`budget_exhausted` program is one whose pass recorded a
-`construction_deficit` with detail `construction_budget`; its accepted count is a
-lower bound, and the report says so.
+`budget_exhausted` program is one whose pass recorded a `construction_deficit`
+with detail `construction_budget`; its accepted count is a lower bound, and the
+report says so.
 
 The report computes:
 
@@ -96,8 +98,8 @@ group with zero programs is omitted.
 
 The tool writes `report.json` at the output path with the schema in
 [`scope-constants.md` §5](../scope-constants.md#5-construction-yield-report). It
-writes atomically. The report is a run measurement, not a release file; `05` does
-not read it and the release does not copy it.
+writes atomically. The report is a run measurement, not a release file; `05`
+does not read it and the release does not copy it.
 
 ## 7. Test contract
 
@@ -112,8 +114,8 @@ The tool's tests live in `tests/manual_verification/`:
 - `test_yield_report_plan_version_filter` — a definition from an older plan
   version is not counted, and the report records the plan version it counted.
 - `test_yield_report_budget_exhaustion` — a program with a `construction_budget`
-  deficit is marked `budget_exhausted`, and the report does not call its accepted
-  count final.
+  deficit is marked `budget_exhausted`, and the report does not call its
+  accepted count final.
 - `test_yield_report_sample_size` — a sample below 50 without
   `--allow-small-sample` exits non-zero and writes no report.
 

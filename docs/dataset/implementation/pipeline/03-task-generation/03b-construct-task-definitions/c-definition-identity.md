@@ -4,12 +4,13 @@
 
 ## Enumeration and identity
 
-`03b` constructs task definitions from the graph into the task quota plan using typed
-constructors. Construction is supply-driven: it builds from the facts the graph
-has and samples them into the quota targets (`TG-6`). A cell-level demand query
-is a deficit-path last resort, not the default. Construction is deterministic for
-a given graph, plan version, definition-schema version, and seed. Constructor
-order is stable and fixed by `constructor_version`. A quota target that cannot be filled becomes a deficit for `03c`.
+`03b` constructs task definitions from the graph into the task quota plan using
+typed constructors. Construction is supply-driven: it builds from the facts the
+graph has and samples them into the quota targets (`TG-6`). A cell-level demand
+query is a deficit-path last resort, not the default. Construction is
+deterministic for a given graph, plan version, definition-schema version, and
+seed. Constructor order is stable and fixed by `constructor_version`. A quota
+target that cannot be filled becomes a deficit for `03c`.
 
 Canonical task identity is:
 
@@ -46,8 +47,8 @@ not consume quota.
 One definition serializes to one canonical JSON object. Its bytes are the hash
 input, so every rule below is part of the contract:
 
-- keys sorted by byte order, so the field table can be reordered without changing
-  a hash;
+- keys sorted by byte order, so the field table can be reordered without
+  changing a hash;
 - UTF-8 bytes, no byte-order mark, `,` and `:` with no surrounding space, no
   trailing newline;
 - non-ASCII characters written as raw UTF-8, not as `\u` escapes. Go disables
@@ -109,25 +110,25 @@ changing an accepted definition, so hashing them would invalidate every accepted
 definition on every replan (`TG-3`). The run-level consequence is
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list):
 `03b` and `04` resume per `task_id` with a matching content hash and append a
-revision part instead of rewriting an accepted row. A changed `definition_sha256`
-for an accepted `task_id` means an upstream content input moved; the later
-revision supersedes the earlier row for every reader.
+revision part instead of rewriting an accepted row. A changed
+`definition_sha256` for an accepted `task_id` means an upstream content input
+moved; the later revision supersedes the earlier row for every reader.
 
 `answer_sha256` covers `gold_answer`, `tolerance`, `scoring_rule`, and
-`answer_schema_version`. For a multiple-choice task it also
-covers the `candidate` of the entry whose label is `gold_answer`, because a label
-is a position and does not identify the answer on its own. It excludes
+`answer_schema_version`. For a multiple-choice task it also covers the
+`candidate` of the entry whose label is `gold_answer`, because a label is a
+position and does not identify the answer on its own. It excludes
 `answer_evidence`, because evidence is audit data and a change to its
-representation must not change the answer identity. `04` copies the hash; it does
-not recompute it.
+representation must not change the answer identity. `04` copies the hash; it
+does not recompute it.
 
-`choice_pool` is hashed in construction order, labels included. `04` renders that
-order and must not write a new one back.
+`choice_pool` is hashed in construction order, labels included. `04` renders
+that order and must not write a new one back.
 
 ### Provenance
 
-`provenance` records the inputs the hash depends on, so a mismatch names the input
-that moved:
+`provenance` records the inputs the hash depends on, so a mismatch names the
+input that moved:
 
 | Field | Meaning |
 |---|---|

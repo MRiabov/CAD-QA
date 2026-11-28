@@ -70,15 +70,16 @@ rather than block the first release on their own.
 run-level execution contract, not this document.” There is no such document.
 `extraction/graph-persistence.md` says the run manifest carries the tolerance
 policy and its hash, and its validation section requires them to be present.
-`failure-record.md` says the run manifest records the versions for the whole run.
-`artifacts.md` has no run-manifest row, no cache index, no completion markers,
-and no resume rule.
+`failure-record.md` says the run manifest records the versions for the whole
+run. `artifacts.md` has no run-manifest row, no cache index, no completion
+markers, and no resume rule.
 
-**Why it is a gap.** The pipeline is expensive: 1,500 active programs, 30 seconds
-and 2 GiB per execution, and graphs measured at 20,135,608 relations for 1,000
-programs. Without a run contract, an interrupted run recomputes hours of work,
-and the retries and cache hits promised by `00-end-to-end.md` and `02b` are
-unimplementable. `MC-29` records the gap as P1, but every P0 run depends on it.
+**Why it is a gap.** The pipeline is expensive: 1,500 active programs, 30
+seconds and 2 GiB per execution, and graphs measured at 20,135,608 relations for
+1,000 programs. Without a run contract, an interrupted run recomputes hours of
+work, and the retries and cache hits promised by `00-end-to-end.md` and `02b`
+are unimplementable. `MC-29` records the gap as P1, but every P0 run depends on
+it.
 
 **Recommendation.** Write a run contract, either as
 `implementation/run-contract.md` or as a section of `artifacts.md`, covering:
@@ -149,11 +150,11 @@ normalized program text. `05` is Go; the renderer is a Python/CadQuery job.
 `05` also says: “The pack reads the bound entity ids from the release row's
 evidence, so the release projection must carry them.” The release table has
 `answer_evidence_json`, `clue_types`, and `clue_operand_form_profile`, but not
-the per-clue `TaskClue.result` that holds the bound entities. `03b` records those
-bound entities on each clue, and `04` does not copy them.
+the per-clue `TaskClue.result` that holds the bound entities. `03b` records
+those bound entities on each clue, and `04` does not copy them.
 
-**Why it is a gap.** The review gate is P0 and blocks export, but as specified it
-cannot run: `05` cannot see the geometry or the per-clue bindings. A renderer
+**Why it is a gap.** The review gate is P0 and blocks export, but as specified
+it cannot run: `05` cannot see the geometry or the per-clue bindings. A renderer
 that re-executes CadQuery is outside the `05` input contract and outside its
 language boundary.
 
@@ -174,16 +175,17 @@ the data path.
 
 ## `DA-4` — Answer equality versus scoring tolerance
 
-**Evidence:** `pipeline/03-task-generation/03b-construct-task-definitions.md:315-335`;
+**Evidence:**
+`pipeline/03-task-generation/03b-construct-task-definitions.md:315-335`;
 `decisions.md` `DS-REQ-15` and `DS-REQ-14`;
 `requirements/release-dataset-contract.md:170-172`;
 `requirements/terminology.md:54`.
 
 **What the docs say.** `03b` defines `same_answer` as canonical equality at the
-answer's stated precision. `DS-REQ-15` says it is “the comparison the release grader
-performs, so a task cannot pass build-time uniqueness and fail scoring.” The
-release carries `scoring_rule` and `tolerance_json`, and `DS-REQ-14` says grading
-uses half a unit in the last stated place unless the task states another
+answer's stated precision. `DS-REQ-15` says it is “the comparison the release
+grader performs, so a task cannot pass build-time uniqueness and fail scoring.”
+The release carries `scoring_rule` and `tolerance_json`, and `DS-REQ-14` says
+grading uses half a unit in the last stated place unless the task states another
 tolerance. Those are different predicates.
 
 **Why it is a gap.** Two values can be distinct at four significant figures but
@@ -241,7 +243,8 @@ graph builder version, not only `graph_schema_version`.
 
 ## `DA-6` — The test split has no guarantees
 
-**Evidence:** `release-checks.yaml` (only `scope: release` and `scope: per_step`);
+**Evidence:** `release-checks.yaml` (only `scope: release` and
+`scope: per_step`);
 `pipeline/05-validate-and-export-release/release-checks.md:109-111`;
 `requirements/release-dataset-contract.md:229-231`;
 `requirements/PRD.md:335-347`.
@@ -273,13 +276,13 @@ benchmark claim and the checks measure different things.
 **What the docs say.** R-5 is P0: “Trivial shortcuts do not win on
 shape-required tasks. For a task that requires the built shape, an LLM model
 cannot answer by reading variable names, literal arguments, or operation order
-alone.” `release-checks.yaml` has no R-5 row. `03b` has no validity rule for shortcut
-resistance. `geometry_required` is a clue-based flag, and `MC-22` already shows
-that flag is wrong for one-step tasks.
+alone.” `release-checks.yaml` has no R-5 row. `03b` has no validity rule for
+shortcut resistance. `geometry_required` is a clue-based flag, and `MC-22`
+already shows that flag is wrong for one-step tasks.
 
-**Why it is a gap.** Removing variable names from the prompt (`DS-REQ-05`) does not
-stop a model from using literal arguments or operation order. The dataset cannot
-claim R-5 while no construction rule or release check measures it.
+**Why it is a gap.** Removing variable names from the prompt (`DS-REQ-05`) does
+not stop a model from using literal arguments or operation order. The dataset
+cannot claim R-5 while no construction rule or release check measures it.
 
 **Recommendation.** Define a measurable proxy, for example: at least one clue or
 the answer step depends on a measurement that is not fixed by a literal or by
@@ -421,9 +424,9 @@ glossary.
 
 - `.worktrees/run-contract` is at `76e56c5` with no changes yet. `DA-1` is the
   contract it should write.
-- `docs-visual-review-pack` landed on 2026-11-21 (`scripts/manual-verification/`).
-  It reduces the `DA-3` renderer question but does not add the missing release
-  columns or the graph input.
+- `docs-visual-review-pack` landed on 2026-11-21
+  (`scripts/manual-verification/`). It reduces the `DA-3` renderer question but
+  does not add the missing release columns or the graph input.
 - The other worktrees at the snapshot are unrelated to these findings.
 
 If either branch lands before implementation starts, re-check `DA-1` and `DA-3`

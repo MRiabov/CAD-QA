@@ -2,59 +2,68 @@
 
 The **ubiquitous language** of CAD-QA. Read this before naming anything new.
 
-> "By using the model-based language pervasively and not being satisfied until it flows, we
-> approach a model that is complete and comprehensible, made up of simple elements that
-> combine to express complex ideas." — Eric Evans, *Domain-Driven Design*
+> "By using the model-based language pervasively and not being satisfied until
+> it flows, we approach a model that is complete and comprehensible, made up of
+> simple elements that combine to express complex ideas." — Eric Evans,
+> *Domain-Driven Design*
 
 ## Why
 
-Bad names in a spec become table, field, route, and code names, and are hard to fix once
-shipped. We name each concept once, here, and reuse the same word everywhere. If a doc
-invents a new word, it is wrong — the word should already be here, or be added here first.
+Bad names in a spec become table, field, route, and code names, and are hard to
+fix once shipped. We name each concept once, here, and reuse the same word
+everywhere. If a doc invents a new word, it is wrong — the word should already
+be here, or be added here first.
 
 ## The rule
 
-- **Domain** terms are the project's own words for its concepts. Use them in docs, code,
-  and conversation.
-- **Enums** are closed sets of labels. They live together under Enums, not as their own
-  terms.
-- **Internal** terms are technical names for something that is not a Domain concept. Use
-  them in technical docs and code only.
-- **Qualify every Domain term** with its domain (`CAD-QA`, `CAD`, `CadQuery`, or the owning
-  concept). A bare common English noun (`source`, `snapshot`, `selector`) is opaque.
+- **Domain** terms are the project's own words for its concepts. Use them in
+  docs, code, and conversation.
+- **Enums** are closed sets of labels. They live together under Enums, not as
+  their own terms.
+- **Internal** terms are technical names for something that is not a Domain
+  concept. Use them in technical docs and code only.
+- **Qualify every Domain term** with its domain (`CAD-QA`, `CAD`, `CadQuery`, or
+  the owning concept). A bare common English noun (`source`, `snapshot`,
+  `selector`) is opaque.
 - **Keep qualifiers when composing.** A term built on a qualified term keeps its
-  qualifier: a Measurement over a Shape snapshot is a **Shape snapshot measurement**, never
-  a "Snapshot measurement" or "snapshot measurement".
-- **Qualify everywhere.** Use the qualified term in docs; there are no short-form aliases.
-  Code keeps the documented `In code:` identifiers.
-- **Case.** A term is capitalized only in its glossary heading; in prose and definitions it
-  is lowercase, like placis's "a website term includes **website**". Proper nouns and
-  acronyms (CadQuery, CAD) keep their case.
-- **No bare single-letter symbol.** A quantity or an index of our own is never written as a
-  bare letter — `k`, `T`, `r`, `N`, or similar. Name the quantity (`rollout count`,
-  `rollout temperature`, `pass rate`, `sample size`); an `In code:` identifier keeps its
-  documented name. Established external notation (`pass@k`, a LoRA rank) keeps its standard
-  symbol.
-- **Meaning, not implementation.** An entry says what the term means, and optionally why
-  that word is used (`Distinct from:`, never-say). It never says how something works —
-  that belongs in the specs. Names of types, tables, routes, or `In code:` identifiers may
-  appear so code can match the term.
+  qualifier: a Measurement over a Shape snapshot is a
+  **Shape snapshot measurement**, never a "Snapshot measurement" or "snapshot
+  measurement".
+- **Qualify everywhere.** Use the qualified term in docs; there are no
+  short-form aliases. Code keeps the documented `In code:` identifiers.
+- **Case.** A term is capitalized only in its glossary heading; in prose and
+  definitions it is lowercase, like placis's "a website term includes
+  **website**". Proper nouns and acronyms (CadQuery, CAD) keep their case.
+- **No bare single-letter symbol.** A quantity or an index of our own is never
+  written as a bare letter — `k`, `T`, `r`, `N`, or similar. Name the quantity
+  (`rollout count`, `rollout temperature`, `pass rate`, `sample size`); an
+  `In code:` identifier keeps its documented name. Established external notation
+  (`pass@k`, a LoRA rank) keeps its standard symbol.
+- **Meaning, not implementation.** An entry says what the term means, and
+  optionally why that word is used (`Distinct from:`, never-say). It never says
+  how something works — that belongs in the specs. Names of types, tables,
+  routes, or `In code:` identifiers may appear so code can match the term.
 - **One concept, one word.** A term names one thing; a thing has one term.
-- **Approval.** A definition is a proposal until the owner approves it. Definitions are
-  added or changed with the owner's agreement, never autonomously.
-- Don't-say words appear only in the *Don't say* table and in never-say listings. A docs
-  sweep replaces don't-say usage with the Say term until the checkers are green.
-- **Separate 3D model terms from software terms.** A 3D model term and a software or
-  code term are different terms even when they share a word. Qualify the term with its
-  domain, and do not use a 3D word as a metaphor for a software concept. For example,
-  **depth** is a CAD measurement (`cut depth`, `hole depth`); the reasoning measure is
-  **task reasoning step count**, never "reasoning depth."
-- **Do not use permission words for dataset parts.** `public` and `private` are access
-  scopes. For dataset content, say **prompt** or **task file** for what the LLM model
-  sees, and **answer** or **answer data** for the gold answer and scoring material.
-- **Task text stays domain-level.** Do not use variable names, internal IDs, or generator
-  terms in dataset questions, clues, or choices, or in harness answer instructions. Describe an entity by its
-  geometry or its role in the construction. Code belongs in the program text.
+- **Approval.** A definition is a proposal until the owner approves it.
+  Definitions are added or changed with the owner's agreement, never
+  autonomously.
+- Don't-say words appear only in the *Don't say* table and in never-say
+  listings. A docs sweep replaces don't-say usage with the Say term until the
+  checkers are green.
+- **Separate 3D model terms from software terms.** A 3D model term and a
+  software or code term are different terms even when they share a word. Qualify
+  the term with its domain, and do not use a 3D word as a metaphor for a
+  software concept. For example, **depth** is a CAD measurement (`cut depth`,
+  `hole depth`); the reasoning measure is **task reasoning step count**, never
+  "reasoning depth."
+- **Do not use permission words for dataset parts.** `public` and `private` are
+  access scopes. For dataset content, say **prompt** or **task file** for what
+  the LLM model sees, and **answer** or **answer data** for the gold answer and
+  scoring material.
+- **Task text stays domain-level.** Do not use variable names, internal IDs, or
+  generator terms in dataset questions, clues, or choices, or in harness answer
+  instructions. Describe an entity by its geometry or its role in the
+  construction. Code belongs in the program text.
 
 | Shared word | 3D model term | Software, code, or reasoning term |
 |---|---|---|
@@ -71,15 +80,15 @@ invents a new word, it is wrong — the word should already be here, or be added
 
 ### CAD-QA
 
-The benchmark for reasoning over procedural CAD programs (CadQuery), and the fine-tuning
-effort that uses it.
+The benchmark for reasoning over procedural CAD programs (CadQuery), and the
+fine-tuning effort that uses it.
 
 ---
 
 ### CADEditQA
 
-A possible extension of CAD-QA: predicting a constrained edit to a CAD program. Not
-active; priority P2.
+A possible extension of CAD-QA: predicting a constrained edit to a CAD program.
+Not active; priority P2.
 
 ---
 
@@ -91,30 +100,31 @@ One CadQuery program the benchmark draws from. `In code:` `SourceRecord`.
 
 ### Shape snapshot
 
-The shape a CadQuery program has built after one assignment statement, captured during
-runtime extraction. `In code:` a runtime extraction result's `snapshots` entry.
-`Distinct from:` **solid state**, the CAD graph entity that represents the same shape.
+The shape a CadQuery program has built after one assignment statement, captured
+during runtime extraction. `In code:` a runtime extraction result's `snapshots`
+entry. `Distinct from:` **solid state**, the CAD graph entity that represents
+the same shape.
 
 ### Shape snapshot measurement
 
-A Measurement taken over a Shape snapshot: its volume, bounding box, centroid, or topology
-counts. `Distinct from:` the Shape snapshot itself, which is the shape these measurements
-describe. Measurement scope `snapshot_state`.
+A Measurement taken over a Shape snapshot: its volume, bounding box, centroid,
+or topology counts. `Distinct from:` the Shape snapshot itself, which is the
+shape these measurements describe. Measurement scope `snapshot_state`.
 
 ---
 
 ### CAD graph
 
-The typed graph of CAD graph entities, CAD graph relations, and CAD graph measurements for
-one CadQuery program.
+The typed graph of CAD graph entities, CAD graph relations, and CAD graph
+measurements for one CadQuery program.
 
 ---
 
 ### CAD graph entity
 
-A typed entity in a CAD graph (for example feature, workplane, profile, face, edge,
-vertex, path, selector). `Distinct from:` code node. `node_id` and `nodes.parquet` are
-code and schema names.
+A typed entity in a CAD graph (for example feature, workplane, profile, face,
+edge, vertex, path, selector). `Distinct from:` code node. `node_id` and
+`nodes.parquet` are code and schema names.
 
 ---
 
@@ -132,18 +142,19 @@ A group of CAD graph relation types, used to categorize a CAD-QA dataset row.
 
 ### CAD graph measurement
 
-A typed numeric or geometric fact about a CAD graph entity or a pair of CAD graph
-entities.
+A typed numeric or geometric fact about a CAD graph entity or a pair of CAD
+graph entities.
 
 ---
 
 ### Derived predicate
 
 A graph predicate evaluated from stored primitives at read time by an exact,
-versioned rule, instead of being persisted as a measurement row. The graph stores
-the primitives; the rule and its primitive references are the evidence. The P0
-angle forms are derived predicates (`DS-REQ-39`). `Distinct from:` a derived
-measurement, which is computed once at graph build time and stored as a row.
+versioned rule, instead of being persisted as a measurement row. The graph
+stores the primitives; the rule and its primitive references are the evidence.
+The P0 angle forms are derived predicates (`DS-REQ-39`). `Distinct from:` a
+derived measurement, which is computed once at graph build time and stored as a
+row.
 
 ---
 
@@ -166,9 +177,9 @@ A CadQuery expression that picks topology entities (for example `.faces(">Z")`).
 
 ### CadQuery selector result
 
-The CAD topology entities selected by one CadQuery selector, with the selector and the
-solid state it ran on. `In code:` `CadQuerySelectorResult`. `Distinct from:` the CadQuery
-selector itself.
+The CAD topology entities selected by one CadQuery selector, with the selector
+and the solid state it ran on. `In code:` `CadQuerySelectorResult`.
+`Distinct from:` the CadQuery selector itself.
 
 ---
 
@@ -186,8 +197,8 @@ The 2D shape drawn on a CadQuery workplane (circle, rectangle, polyline).
 
 ### CAD feature
 
-A modeling feature of a CadQuery program — an extrude, a cut, a fillet, and so on. A CAD
-graph entity type.
+A modeling feature of a CadQuery program — an extrude, a cut, a fillet, and so
+on. A CAD graph entity type.
 
 ---
 
@@ -205,10 +216,10 @@ The geometry a CAD feature removes. `In code:` `void_region`.
 
 ### CAD feature solid state effect delta
 
-The measured before/after volume, bounding box, and topology change caused by a CAD
-feature. `In code:` `CadFeatureSolidStateEffectDelta`. `Distinct from:` the Measurement
-scope `feature_application_effect`, which names where a Measurement belongs rather than
-the delta record.
+The measured before/after volume, bounding box, and topology change caused by a
+CAD feature. `In code:` `CadFeatureSolidStateEffectDelta`. `Distinct from:` the
+Measurement scope `feature_application_effect`, which names where a Measurement
+belongs rather than the delta record.
 
 ---
 
@@ -224,16 +235,17 @@ A closed value on a CAD graph entity that a task clue compares for equality,
 rather than a number compared with a comparator. The P0 categorical features are
 face surface kind (`plane`, `cylinder`, …) and position (the axis-aligned
 bounding-box extremes a face touches). A direction is not a categorical feature:
-the outward normal is continuous, and a clue about it is a measurement. Position is set-valued, because several coplanar faces may touch one
-extreme. `In code:` the property clue's categorical check.
+the outward normal is continuous, and a clue about it is a measurement. Position
+is set-valued, because several coplanar faces may touch one extreme. `In code:`
+the property clue's categorical check.
 
 ---
 
 ### CAD-QA dataset row
 
 One task instance — a single record in the dataset file holding every field: the
-prompt plus the answer data (gold answer, Gold query program, candidate-set trace,
-clue map).
+prompt plus the answer data (gold answer, Gold query program, candidate-set
+trace, clue map).
 
 #### CAD-QA dataset row prompt column set
 
@@ -245,15 +257,15 @@ Gold query program, candidate-set trace, and clue map withheld.
 The columns used for scoring: gold answer, Gold query program, candidate-set
 trace, and clue map.
 
-The two column sets are written as separate release artifacts so the answer never
-travels with the prompt.
+The two column sets are written as separate release artifacts so the answer
+never travels with the prompt.
 
 ---
 
 ### Gold query program
 
-The hidden, deterministic program a CAD-QA dataset row is generated from, whose result is
-the gold answer.
+The hidden, deterministic program a CAD-QA dataset row is generated from, whose
+result is the gold answer.
 
 ---
 
@@ -262,28 +274,31 @@ the gold answer.
 One predicate of a Gold query program, mapped to exactly one task clue.
 `In code:` `Clause`.
 
-**Why "predicate".** A predicate is the part of a statement that says something about its
-subject — describing a state or condition, and so being true or false of that subject
-(grammar and logic agree here). For the clue *"the target face is adjacent to another
-face"*, the subject is *the target face* and the predicate is *"is adjacent to another
-face"*. A Gold query predicate is that part alone — the condition with the subject left
-open — stored once and tested against every candidate: *"is adjacent to another face"*,
-*"is made by an extrude operation"*, *"has more than three entities"*, *"has a surface area
-of 12.5"*. The program is a short ordered list of these, and the prompt states each
-as one clue. `Distinct from:` the aggregation and tie-break steps, which rank the survivors
-rather than test them.
+**Why "predicate".** A predicate is the part of a statement that says something
+about its subject — describing a state or condition, and so being true or false
+of that subject (grammar and logic agree here). For the clue
+*"the target face is adjacent to another face"*, the subject is
+*the target face* and the predicate is *"is adjacent to another face"*. A Gold
+query predicate is that part alone — the condition with the subject left open —
+stored once and tested against every candidate: *"is adjacent to another face"*,
+*"is made by an extrude operation"*, *"has more than three entities"*,
+*"has a surface area of 12.5"*. The program is a short ordered list of these,
+and the prompt states each as one clue. `Distinct from:` the aggregation and
+tie-break steps, which rank the survivors rather than test them.
 
 ---
 
 ### Answer candidate set
 
-The set of CAD graph entities still possible as the gold answer as a Gold query program
-resolves; each Gold query predicate narrows it, and it should end at one node.
+The set of CAD graph entities still possible as the gold answer as a Gold query
+program resolves; each Gold query predicate narrows it, and it should end at one
+node.
 
 ### Answer candidate set trace
 
 The record of how the answer candidate set narrows to the gold answer.
-`In code:` `CandidateSetTrace`. `Distinct from:` **CadQuery program runtime extraction result**, **agent training trace**.
+`In code:` `CandidateSetTrace`. `Distinct from:`
+**CadQuery program runtime extraction result**, **agent training trace**.
 
 ---
 
@@ -296,19 +311,22 @@ rule and recorded with answer evidence (`DS-REQ-13`).
 
 ### Reasoning hop count
 
-The number of reasoning steps a CAD-QA dataset row requires. `In code:` `logical_hop_count`
-on the row, `hop_count` on the Gold query program — one concept under two names, a
-divergence to unify. `Distinct from:` **task reasoning step count**, the dataset
-terminology's clearer name; the glossary will adopt it when that terminology is
-merged. **depth** is a CAD measurement and is not used for this count.
+The number of reasoning steps a CAD-QA dataset row requires. `In code:`
+`logical_hop_count` on the row, `hop_count` on the Gold query program — one
+concept under two names, a divergence to unify. `Distinct from:`
+**task reasoning step count**, the dataset terminology's clearer name; the
+glossary will adopt it when that terminology is merged. **depth** is a CAD
+measurement and is not used for this count.
 
 #### Syntactic reasoning hop count
 
-Reasoning hops resolvable from the CadQuery program's structure alone, without geometry.
+Reasoning hops resolvable from the CadQuery program's structure alone, without
+geometry.
 
 #### Geometry reasoning hop count
 
-Reasoning hops that require geometry evidence. Syntactic + geometry = Reasoning hop count.
+Reasoning hops that require geometry evidence. Syntactic + geometry = Reasoning
+hop count.
 
 ---
 
@@ -339,43 +357,45 @@ workplane. It is a coverage dimension, not a balance dimension. `In code:`
 ### P0 vocabulary matrix
 
 The enumeration of the P0 values of the five task dimensions and the carrier of
-each value: a verified task-construction oracle or a recorded deferral. It is the
-owner-reviewed view in
-`requirements/views/p0-vocabulary.md` (`DS-REQ-42`). `Distinct from:` the **task
-reasoning step support table**, which records what the constructor produced; the
-matrix records what the P0 vocabulary requires.
+each value: a verified task-construction oracle or a recorded deferral. It is
+the owner-reviewed view in `requirements/views/p0-vocabulary.md` (`DS-REQ-42`).
+`Distinct from:` the **task reasoning step support table**, which records what
+the constructor produced; the matrix records what the P0 vocabulary requires.
 
 ---
 
 ### Rejection sampling
 
-Keeping only the sampled completions the Query verifier accepts. One technique, two sources: **teacher
-rejection sampling** keeps the **teacher's** accepted traces (distillation; pipeline step 02);
-**RFT** keeps the **policy's** accepted traces (self-distillation). Name the source when ambiguous.
+Keeping only the sampled completions the Query verifier accepts. One technique,
+two sources: **teacher rejection sampling** keeps the **teacher's** accepted
+traces (distillation; pipeline step 02); **RFT** keeps the **policy's** accepted
+traces (self-distillation). Name the source when ambiguous.
 
 ---
 
 ### RFT (rejection-sampling fine-tuning)
 
-SFT on the **tuned policy's own** Query-verifier-correct completions — self-distillation (STaR-style).
-Distinct from teacher distillation: `02-teacher-sampling` keeps the teacher's accepted traces. It
-requires the policy to already produce accepted completions (`pass > 0`).
+SFT on the **tuned policy's own** Query-verifier-correct completions —
+self-distillation (STaR-style). Distinct from teacher distillation:
+`02-teacher-sampling` keeps the teacher's accepted traces. It requires the
+policy to already produce accepted completions (`pass > 0`).
 
 ---
 
 ### RL-readiness gate
 
-The post-SFT check that samples rollouts from the tuned policy and measures the per-prompt pass rate to
-classify Reasoning-hop tiers (`mastered` / `learnable` / `unreachable`) and decide whether RL is
-indicated. `In code:` to build; `train-and-eval/fine-tuning/pipeline/05-rl-readiness-gate.md`.
-`Distinct from:` the Dataset release gate and the phase gates.
+The post-SFT check that samples rollouts from the tuned policy and measures the
+per-prompt pass rate to classify Reasoning-hop tiers (`mastered` / `learnable` /
+`unreachable`) and decide whether RL is indicated. `In code:` to build;
+`train-and-eval/fine-tuning/pipeline/05-rl-readiness-gate.md`. `Distinct from:`
+the Dataset release gate and the phase gates.
 
 ---
 
 ### Query verifier
 
-The deterministic authority for whether a query resolves uniquely, and what its gold
-answer is.
+The deterministic authority for whether a query resolves uniquely, and what its
+gold answer is.
 
 ---
 
@@ -387,14 +407,16 @@ A CAD-QA dataset row that resolves but cannot be released.
 
 ### Agent training trace
 
-A record of reasoning followed by a tool call, produced to train an agent and used as
-supervision. `Distinct from:` **CadQuery program runtime extraction result**, **answer candidate set trace**.
+A record of reasoning followed by a tool call, produced to train an agent and
+used as supervision. `Distinct from:`
+**CadQuery program runtime extraction result**, **answer candidate set trace**.
 
 ---
 
 ### Submit tool
 
-The typed answer tools an LLM model emits to answer (`submit_label`, `submit_number`, …).
+The typed answer tools an LLM model emits to answer (`submit_label`,
+`submit_number`, …).
 
 ---
 
@@ -412,36 +434,38 @@ A tool that shortens reasoning while an agent training trace is produced.
 
 ### External dataset
 
-A dataset published outside CAD-QA and used as support data (tool format, reasoning style,
-anti-forgetting replay, domain priming), never as the CAD-QA task itself. Registered with its
-license and a pinned revision. `Distinct from:` **Mixed training dataset** (built from these) and
-**Training stage** (a run that consumes the blend).
+A dataset published outside CAD-QA and used as support data (tool format,
+reasoning style, anti-forgetting replay, domain priming), never as the CAD-QA
+task itself. Registered with its license and a pinned revision. `Distinct from:`
+**Mixed training dataset** (built from these) and **Training stage** (a run that
+consumes the blend).
 
 ---
 
 ### External benchmark program set
 
-The pinned corpus of one external transfer benchmark split, one row per benchmark program,
-carrying canonical program text from the `01d` normalization, `program_sha256`, and the P1
-same-CAD-model hashes. The release author supplies it; it is an external input, not a pipeline
-stage output. `Distinct from:` **External dataset** (support data for training, never an
-evaluation target).
+The pinned corpus of one external transfer benchmark split, one row per
+benchmark program, carrying canonical program text from the `01d` normalization,
+`program_sha256`, and the P1 same-CAD-model hashes. The release author supplies
+it; it is an external input, not a pipeline stage output. `Distinct from:`
+**External dataset** (support data for training, never an evaluation target).
 
 ---
 
 ### Mixed training dataset
 
-The materialized set of training rows for one run: **External dataset** sources blended at fixed
-weights, defined as dataset role → weight. `Distinct from:` **External dataset** (a source, not a
-blend) and **Training stage** (a run, not a dataset). `In code:` `mixed_dataset_<composition>`.
+The materialized set of training rows for one run: **External dataset** sources
+blended at fixed weights, defined as dataset role → weight. `Distinct from:`
+**External dataset** (a source, not a blend) and **Training stage** (a run, not
+a dataset). `In code:` `mixed_dataset_<composition>`.
 
 ---
 
 ### Training stage
 
-One run in the training schedule; it consumes a **Mixed training dataset** and has an
-advancement gate. Qualify it — a bare "stage" means a pipeline stage. `In code:`
-`training_stage_<nn>_<purpose>`, never bare `stage_<...>`.
+One run in the training schedule; it consumes a **Mixed training dataset** and
+has an advancement gate. Qualify it — a bare "stage" means a pipeline stage.
+`In code:` `training_stage_<nn>_<purpose>`, never bare `stage_<...>`.
 
 ---
 
@@ -479,8 +503,8 @@ invalidates only the programs whose plan changed. `In code:` `capture_plan`
 
 ### Answer format
 
-The shape of an answer: `candidate_label`, `coordinate`, `text`, `number`, `integer`,
-`boolean`, `bbox`, or `json`.
+The shape of an answer: `candidate_label`, `coordinate`, `text`, `number`,
+`integer`, `boolean`, `bbox`, or `json`.
 
 ---
 
@@ -501,22 +525,23 @@ aggregation, or provenance.
 
 ### Clue predicate
 
-The one condition a task clue states, read against the task target or a reference
-set: a measurement with a comparator, a categorical feature with equality, a
-relation, a comparison, an aggregation, or a provenance fact. It is not a name.
-See [`dataset/requirements/views/clue-list.md`](dataset/requirements/views/clue-list.md).
+The one condition a task clue states, read against the task target or a
+reference set: a measurement with a comparator, a categorical feature with
+equality, a relation, a comparison, an aggregation, or a provenance fact. It is
+not a name. See
+[`dataset/requirements/views/clue-list.md`](dataset/requirements/views/clue-list.md).
 
 ---
 
 ### Reference class
 
 The set of graph entities one clue reference names directly: all faces of one
-surface kind, all faces lying in one bounding-box extreme plane, or all faces one
-operation created. A reference phrase names one condition, so a class is drawn by
-one attribute and derived from the graph, not chosen. A class may hold no entity,
-one, or several, and a task clue reads it existentially: the clue holds when at
-least one member satisfies it. Pair emission emits every member of a class up to
-`max_anchor_class_size`. `In code:` `reference_class`.
+surface kind, all faces lying in one bounding-box extreme plane, or all faces
+one operation created. A reference phrase names one condition, so a class is
+drawn by one attribute and derived from the graph, not chosen. A class may hold
+no entity, one, or several, and a task clue reads it existentially: the clue
+holds when at least one member satisfies it. Pair emission emits every member of
+a class up to `max_anchor_class_size`. `In code:` `reference_class`.
 
 ---
 
@@ -524,8 +549,10 @@ least one member satisfies it. Pair emission emits every member of a class up to
 
 How a task clue's reference set is reduced from the entities of the graph:
 
-- `filtered` — the entities of a category that satisfy conditions, such as "a cylindrical face";
-- `selected_in_earlier_clue` — the set an earlier task clue bound, such as "the faces from clue 1";
+- `filtered` — the entities of a category that satisfy conditions, such as "a
+  cylindrical face";
+- `selected_in_earlier_clue` — the set an earlier task clue bound, such as "the
+  faces from clue 1";
 - `aggregated` — a set reduced to one entity by an extreme or rank;
 - `cross_state` — the before/after solid state pair.
 
@@ -546,27 +573,30 @@ nearest member, so a set with several members still yields one number.
 
 ### Measurement scope
 
-The provenance category of a Measurement — the aspect of the CAD program the fact describes.
-Each Measurement has exactly one:
+The provenance category of a Measurement — the aspect of the CAD program the
+fact describes. Each Measurement has exactly one:
 
-- `profile_intrinsic` — a property of the profile itself: area, perimeter, local bbox, counts.
-- `feature_application_effect` — the delta a CAD feature causes: volume, bbox, topology.
+- `profile_intrinsic` — a property of the profile itself: area, perimeter, local
+  bbox, counts.
+- `feature_application_effect` — the delta a CAD feature causes: volume, bbox,
+  topology.
 - `entity_geometry` — a node's coordinates, normals, axes, bbox.
 - `snapshot_state` — a Shape snapshot's volume, bbox, topology, validity.
 - `relation_metric` — a Relation's distance, angle, containment, intersection.
 
-`Distinct from:` the Measurement itself — this names the category, not the value. It keeps
-categories from being conflated (an effect delta is `feature_application_effect`, never
-`profile_intrinsic`), so attach an effect Measurement to the feature that caused it, not to the
-profile it used. A CAD-QA dataset row carries the **set** of scopes its Measurements use.
-`In code:` `measurement_scopes` (the per-row set; one Measurement's `scope`).
+`Distinct from:` the Measurement itself — this names the category, not the
+value. It keeps categories from being conflated (an effect delta is
+`feature_application_effect`, never `profile_intrinsic`), so attach an effect
+Measurement to the feature that caused it, not to the profile it used. A CAD-QA
+dataset row carries the **set** of scopes its Measurements use. `In code:`
+`measurement_scopes` (the per-row set; one Measurement's `scope`).
 
 ---
 
 ### Dataset release tier
 
-The readiness bar a dataset is validated against: `smoke`, `release-candidate`, or
-`benchmark-release`.
+The readiness bar a dataset is validated against: `smoke`, `release-candidate`,
+or `benchmark-release`.
 
 ---
 
@@ -590,20 +620,22 @@ Full CadQuery kernel access; one correct call suffices.
 
 ### Dataset role
 
-The purpose a dataset serves: what a training dataset teaches, or how an evaluation dataset's
-score is read. `In code:` `DatasetRole`. Training dataset roles: `emit_our_tool_call_format`,
-`run_the_tool_call_loop`, `preserve_general_math_and_code_reasoning`,
-`expose_general_python_code`, `expose_cadquery_programs`, `learn_the_cadqa_task`. Evaluation
-dataset roles are not yet named.
+The purpose a dataset serves: what a training dataset teaches, or how an
+evaluation dataset's score is read. `In code:` `DatasetRole`. Training dataset
+roles: `emit_our_tool_call_format`, `run_the_tool_call_loop`,
+`preserve_general_math_and_code_reasoning`, `expose_general_python_code`,
+`expose_cadquery_programs`, `learn_the_cadqa_task`. Evaluation dataset roles are
+not yet named.
 
 ---
 
 ### Data pool
 
-The three-way split of eligible CAD-QA rows: `sft_train` (the only rows that enter an SFT mix),
-`rl_train` (the RL-readiness gate and RL/RFT pool, held out from SFT), and `eval`
-(validation+test; never trained on). `In code:` `DataPool`. The assignment is owned by
-`train-and-eval/fine-tuning/data.md` §5 and recorded in `split_manifest.json`.
+The three-way split of eligible CAD-QA rows: `sft_train` (the only rows that
+enter an SFT mix), `rl_train` (the RL-readiness gate and RL/RFT pool, held out
+from SFT), and `eval` (validation+test; never trained on). `In code:`
+`DataPool`. The assignment is owned by `train-and-eval/fine-tuning/data.md` §5
+and recorded in `split_manifest.json`.
 
 ---
 
@@ -611,32 +643,35 @@ The three-way split of eligible CAD-QA rows: `sft_train` (the only rows that ent
 
 ### CadQuery program AST extraction result
 
-The result of extracting a CadQuery program without running it: its operations, CadQuery
-workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and their relationships in the CadQuery program. `In code:` `CadQueryAstExtractionResult`. `Distinct from:` **CadQuery program runtime
-extraction result**.
+The result of extracting a CadQuery program without running it: its operations,
+CadQuery workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and
+their relationships in the CadQuery program. `In code:`
+`CadQueryAstExtractionResult`. `Distinct from:`
+**CadQuery program runtime extraction result**.
 
 ---
 
 ### CadQuery program runtime extraction result
 
-The result of executing a CadQuery program and extracting each operation's Shape snapshots,
-CAD feature solid state effect deltas, CadQuery selector results, and evidence. `In code:`
-`CadQueryRuntimeExtractionResult`. `Distinct from:` **CadQuery program AST extraction result**,
-**agent training trace**, **answer candidate set trace**.
+The result of executing a CadQuery program and extracting each operation's Shape
+snapshots, CAD feature solid state effect deltas, CadQuery selector results, and
+evidence. `In code:` `CadQueryRuntimeExtractionResult`. `Distinct from:`
+**CadQuery program AST extraction result**, **agent training trace**,
+**answer candidate set trace**.
 
 ---
 
 ### CadQuery program AST extraction
 
-The extraction of a CadQuery program without running it. Its output is a **CadQuery program
-AST extraction result**.
+The extraction of a CadQuery program without running it. Its output is a
+**CadQuery program AST extraction result**.
 
 ---
 
 ### CadQuery program runtime extraction
 
-The extraction of a CadQuery program by running it. Its output is a **CadQuery program
-runtime extraction result** or a **failure tombstone**.
+The extraction of a CadQuery program by running it. Its output is a
+**CadQuery program runtime extraction result** or a **failure tombstone**.
 
 ---
 
@@ -648,20 +683,23 @@ A CadQuery program operation that can produce a **solid state**.
 
 ### CadQuery accessor
 
-A CadQuery call that reads or converts existing values without creating geometry.
+A CadQuery call that reads or converts existing values without creating
+geometry.
 
 ---
 
 ### AST rejection
 
-A rejected `02a` CadQuery program: program identity, reason, location, and cache key, with
-no CadQuery program AST extraction result. `Distinct from:` **failure tombstone**.
+A rejected `02a` CadQuery program: program identity, reason, location, and cache
+key, with no CadQuery program AST extraction result. `Distinct from:`
+**failure tombstone**.
 
 ---
 
 ### CAD topology entity ID
 
-The stable identity of a CAD topology entity within one solid state. `In code:` `entity_id`.
+The stable identity of a CAD topology entity within one solid state. `In code:`
+`entity_id`.
 
 ---
 
@@ -673,16 +711,17 @@ A CAD graph entity, CAD graph relation, or CAD graph measurement.
 
 ### failure tombstone
 
-The failed `02b` result: program identity, terminal operation, error category, environment,
-and cache key. `In code:` `FailureTombstone`. It is not a CAD graph entity and supports no
-answer. `Distinct from:` **CadQuery program runtime extraction result**.
+The failed `02b` result: program identity, terminal operation, error category,
+environment, and cache key. `In code:` `FailureTombstone`. It is not a CAD graph
+entity and supports no answer. `Distinct from:`
+**CadQuery program runtime extraction result**.
 
 ---
 
 ### Quota
 
-An allowed or required count at a stated scope, such as tasks at a task reasoning
-step count or task clue occurrences for a clue type.
+An allowed or required count at a stated scope, such as tasks at a task
+reasoning step count or task clue occurrences for a clue type.
 
 ---
 
@@ -695,8 +734,8 @@ A quota counted in tasks.
 ### Task reasoning step quota
 
 The task quota for one task reasoning step count. `In code:`
-`task_reasoning_step_quota`. `Distinct from:` **Task quota**, which is not tied to
-a step count.
+`task_reasoning_step_quota`. `Distinct from:` **Task quota**, which is not tied
+to a step count.
 
 ---
 
@@ -734,7 +773,8 @@ attempt budgets for one dataset release. `In code:` `TaskQuotaPlan`.
 
 The record of accepted and rejected task-definition counts, accepted clue
 occurrences, and remaining deficits by quota target, family, and task reasoning
-step count. `In code:` `DeficitLedger`. `Distinct from:` the **Task quota plan**, which sets the targets.
+step count. `In code:` `DeficitLedger`. `Distinct from:` the
+**Task quota plan**, which sets the targets.
 
 ---
 
@@ -756,8 +796,8 @@ The append-only record of one human verdict per task in a dataset release, keyed
 `(task_id, definition_sha256, prompt_sha256)` and recorded through the
 **Dataset browser**. `In code:` `review-ledger.parquet`. `Distinct from:` the
 **Dataset release absence ledger**, which covers subjects that never became
-release rows, and the **Dataset release geometry residual ledger**, which records
-the CAD graph kernel-oracle differential.
+release rows, and the **Dataset release geometry residual ledger**, which
+records the CAD graph kernel-oracle differential.
 
 ---
 
@@ -779,9 +819,9 @@ ledger**, which is sampled from release rows and human-judged.
 The record of one **CAD graph kernel-oracle differential** result per program
 drawn uniformly from the **Dataset release program pool**. Any mismatch blocks
 the export; there is no disposition that waives one. `In code:`
-`residual-ledger.parquet`. `Distinct from:` the **Dataset release absence
-ledger**, which is exhaustive over known absences, and the **Dataset release task
-review ledger**, which is a human judgement.
+`residual-ledger.parquet`. `Distinct from:` the
+**Dataset release absence ledger**, which is exhaustive over known absences, and
+the **Dataset release task review ledger**, which is a human judgement.
 
 ---
 
@@ -840,7 +880,8 @@ definitions.
 ### dataset_generation
 
 The code that builds the benchmark. `In code:` `generator/` for the Go pipeline
-stages and `generator/python/cadqa_dataset_generator/` for the Python pipeline stages.
+stages and `generator/python/cadqa_dataset_generator/` for the Python pipeline
+stages.
 
 ---
 
@@ -861,7 +902,8 @@ input/output contract between `dataset_generation` and `train_and_eval`.
 
 ### Harbor
 
-The environment and runner used to evaluate cost-effective LLM models on the benchmark.
+The environment and runner used to evaluate cost-effective LLM models on the
+benchmark.
 
 ### Answer-equivalent set
 
@@ -883,7 +925,8 @@ stated precision, which is the same comparison the release grader performs.
 
 The answer-free prompt-only view, the grader, and the submission contract needed
 to score an LLM model on a release. The model-invocation harness is external
-(`DS-ADR-20`). Contract: [`dataset/implementation/evaluation.md`](dataset/implementation/evaluation.md).
+(`DS-ADR-20`). Contract:
+[`dataset/implementation/evaluation.md`](dataset/implementation/evaluation.md).
 
 ---
 
@@ -915,11 +958,12 @@ group whose gold answers disagree is a `prompt_ambiguous` defect (`DS-REQ-35`).
 
 ## Don't say
 
-A ratchet: entries are removed only when the term is engineered out of the docs and code.
-A docs sweep replaces each don't-say usage with its Say term until the checkers are green.
-A `(home)` annotation allows the token under that tree (`generator/python`, `tools`,
-…), for identifiers documented as `In code:`; the checker's `ALLOWLIST` exempts
-cross-cutting phrases. Enforced by `tools/ci_cd/check_dont_say.py`.
+A ratchet: entries are removed only when the term is engineered out of the docs
+and code. A docs sweep replaces each don't-say usage with its Say term until the
+checkers are green. A `(home)` annotation allows the token under that tree
+(`generator/python`, `tools`, …), for identifiers documented as `In code:`; the
+checker's `ALLOWLIST` exempts cross-cutting phrases. Enforced by
+`tools/ci_cd/check_dont_say.py`.
 
 | Don't say | Say | Why |
 |---|---|---|
@@ -1018,12 +1062,14 @@ cross-cutting phrases. Enforced by `tools/ci_cd/check_dont_say.py`.
 
 ## Proposed additions
 
-Terms the specs use that still need a definition; each is added only with owner approval.
-task family · intended family · answer contract · answer spec · sampled parameters ·
-evidence tier · prompt template · clue map · release-ready · split / split group ·
-geometry-critical · geometry-hop-positive · shortcut resistance · answer dependency chain · stop gate · candidate
-label · source variable · path point / path segment / edge endpoint · tool declaration ·
-native tool-call format · curriculum · compaction · held-out row · tool-valid · baseline ·
-harness (the runner, distinct from **LLM harness mode**) · Harbor task ·
-slice (rc10 / release10k / clean-100) · tool-assisted upper bound · reference form ·
-gold query (the task-construction oracle query, distinct from **Gold query program**).
+Terms the specs use that still need a definition; each is added only with owner
+approval. task family · intended family · answer contract · answer spec ·
+sampled parameters · evidence tier · prompt template · clue map · release-ready
+· split / split group · geometry-critical · geometry-hop-positive · shortcut
+resistance · answer dependency chain · stop gate · candidate label · source
+variable · path point / path segment / edge endpoint · tool declaration · native
+tool-call format · curriculum · compaction · held-out row · tool-valid ·
+baseline · harness (the runner, distinct from **LLM harness mode**) · Harbor
+task · slice (rc10 / release10k / clean-100) · tool-assisted upper bound ·
+reference form · gold query (the task-construction oracle query, distinct from
+**Gold query program**).

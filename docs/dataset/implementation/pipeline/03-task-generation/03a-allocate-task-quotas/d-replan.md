@@ -4,9 +4,9 @@
 
 ## Replanning after a deficit
 
-`03a` is re-entered with the current `TaskQuotaPlan`, the current `DeficitLedger`,
-and a `ProgramReassignmentRequest`. It emits a new plan version; it does not
-construct or validate task definitions.
+`03a` is re-entered with the current `TaskQuotaPlan`, the current
+`DeficitLedger`, and a `ProgramReassignmentRequest`. It emits a new plan
+version; it does not construct or validate task definitions.
 
 Accepted definitions are immutable while the program, CAD graph, and
 task-definition rule versions are unchanged. If any of those inputs changes,
@@ -21,9 +21,10 @@ work. The identity rule is in
 decided by
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 
-The `DeficitLedger` carries accepted and rejected counts by quota target, family,
-and task reasoning step count. A task can contribute to several quota targets, so
-accepted quota-target counts are independent and must not be added together.
+The `DeficitLedger` carries accepted and rejected counts by quota target,
+family, and task reasoning step count. A task can contribute to several quota
+targets, so accepted quota-target counts are independent and must not be added
+together.
 
 A rare quota target is a residual target, not a reason to rewrite an accepted
 definition. If the capable family has no unused capacity, `03a` uses unused
@@ -54,11 +55,12 @@ Allocate the remaining amounts with the same equations used for the first plan,
 but use `remaining_quota_target_minimum` instead of the original coverage
 minimum. For clue type, use `remaining_clue_occurrence_count` instead of
 `planned_clue_occurrences`. A clue type with accepted clue occurrences has a
-remaining minimum of zero. Do not allocate the new absolute targets again: accepted definitions
-already consume part of every applicable target and satisfy coverage.
+remaining minimum of zero. Do not allocate the new absolute targets again:
+accepted definitions already consume part of every applicable target and satisfy
+coverage.
 
-The new absolute plan must satisfy all of these, or `03a` rejects the request and
-keeps the current plan version:
+The new absolute plan must satisfy all of these, or `03a` rejects the request
+and keeps the current plan version:
 
 - `new_task_reasoning_step_quota` sums to `dataset_release_task_count`;
 - every `new_quota_target_count` is at least its `accepted_quota_target_count`;
@@ -78,15 +80,15 @@ keeps the current plan version:
 It does not move an accepted task to another family or split. It does not fetch,
 normalize, or execute.
 
-The fast loop keeps the current graphs and recomputes only the residual plan. The
-slow loop adds the new families or programs from `01b`/`01c`/`01d`/`02`, updates
-their family task capacity and probe success rate, assigns a split to each new
-family, and then recomputes the residual plan. In both loops, `03b` resumes with
-the new plan version and the same `DeficitLedger`; accepted definitions are not
-regenerated.
+The fast loop keeps the current graphs and recomputes only the residual plan.
+The slow loop adds the new families or programs from `01b`/`01c`/`01d`/`02`,
+updates their family task capacity and probe success rate, assigns a split to
+each new family, and then recomputes the residual plan. In both loops, `03b`
+resumes with the new plan version and the same `DeficitLedger`; accepted
+definitions are not regenerated.
 
-The plan version increments and `parent_plan_version` names the previous version.
-The previous plan and the accepted definitions remain immutable.
+The plan version increments and `parent_plan_version` names the previous
+version. The previous plan and the accepted definitions remain immutable.
 
 ## Deficits
 

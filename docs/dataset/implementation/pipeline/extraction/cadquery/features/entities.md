@@ -24,14 +24,17 @@ Each state has an entity table with one row per face, edge, and vertex.
 | Face | `centroid: Point3D`, `area: double`, `normal: Vector3D`, `bbox: BoundingBox` |
 
 The curve kind stays the `edge_curve_kind` attribute, not a fingerprint field.
-Identity is geometric, and the geometry already separates the curve kinds: an arc is
-longer than its chord, so a straight edge cannot share an edge fingerprint with
-an arc, and `centroid` separates two arcs on opposite sides of the same chord.
+Identity is geometric, and the geometry already separates the curve kinds: an
+arc is longer than its chord, so a straight edge cannot share an edge
+fingerprint with an arc, and `centroid` separates two arcs on opposite sides of
+the same chord.
 
 `fingerprint_sha256` and `entity_id` are derived exactly as defined in
-[`../canonicalization.md`](../../canonicalization.md). The kernel calls and surface
-and curve mappings are in [`../../algorithm/geometry-classification.md`](../algorithm/geometry-classification.md). The fingerprint fields are
-the only geometry inputs; kernel handles and enumeration order are not inputs.
+[`../canonicalization.md`](../../canonicalization.md). The kernel calls and
+surface and curve mappings are in
+[`../../algorithm/geometry-classification.md`](../algorithm/geometry-classification.md).
+The fingerprint fields are the only geometry inputs; kernel handles and
+enumeration order are not inputs.
 
 Two entities in one state and category with the same fingerprint reject the
 program as ambiguous topology; do not add an arbitrary ordinal. The entity table

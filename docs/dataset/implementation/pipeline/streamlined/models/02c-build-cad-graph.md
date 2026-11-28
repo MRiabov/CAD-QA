@@ -1,15 +1,16 @@
 # 02c build CAD graph — typed models
 
-> Owning pipeline stage: `02c` (Go).
-> Contract: [`../../02c-build-cad-graph.md`](../../02c-build-cad-graph.md).
-> Schemas: [`../../extraction/graph-persistence.md`](../../extraction/graph-persistence.md),
+> Owning pipeline stage: `02c` (Go). Contract:
+> [`../../02c-build-cad-graph.md`](../../02c-build-cad-graph.md). Schemas:
+> [`../../extraction/graph-persistence.md`](../../extraction/graph-persistence.md),
 > [`../../extraction/graph-construction.md`](../../extraction/graph-construction.md).
 
 The Go geometry types below mirror the Python `Point3D`, `Vector3D`,
 `BoundingBox`, and `BoundingBoxChange` shapes in
 [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
 The Go `Tolerance` is the measurement tolerance; the answer-scoring
-`AnswerTolerance` is declared in [`03-task-generation.md`](03-task-generation.md).
+`AnswerTolerance` is declared in
+[`03-task-generation.md`](03-task-generation.md).
 
 ## 02c — CadGraph (Go, Parquet)
 

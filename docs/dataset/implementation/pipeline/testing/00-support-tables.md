@@ -6,8 +6,9 @@
 [`../../task-step-support.md`](../../task-step-support.md).
 
 This is the one cross-cutting test in the directory. The support table is an
-observation over the fixture set, derived inside the run by `03a`, not the output
-of `03b`. It is a run artifact read by `05`; it is not copied into the release.
+observation over the fixture set, derived inside the run by `03a`, not the
+output of `03b`. It is a run artifact read by `05`; it is not copied into the
+release.
 
 ## What is proven
 
@@ -34,8 +35,8 @@ A fixture is a **program**, not a graph:
 - chosen from the pinned pool for a capability it exercises: several solid
   states, a pair relation, a CadQuery profile, a CadQuery workplane, and a
   feature-added region. One program may cover several capabilities;
-- representative, not degenerate. A solid built only to make one cell true is not
-  a fixture.
+- representative, not degenerate. A solid built only to make one cell true is
+  not a fixture.
 
 The graph is derived, never committed: `02a` extract CadQuery AST, `02b` execute
 CadQuery, `02c` build CAD graph, written to a temporary directory. No Parquet
@@ -98,8 +99,8 @@ establish one.
 2. Fail if a fixture program has no accepted graph, naming the fixture.
 3. Run the constructor over each graph for the cells its census claims.
 4. Record every cell that produced at least one valid task.
-5. Assert that the union of observed cells over the fixture set equals the set of
-   expected-present cells at the run scope.
+5. Assert that the union of observed cells over the fixture set equals the set
+   of expected-present cells at the run scope.
 
 A cell expected present but not observed names the missing capability and the
 fixtures that were tried. A cell expected absent but observed means the table is
@@ -120,10 +121,12 @@ fixture set follows the vocabulary, not the cell count.
 - That a value appears in a particular release. That is the coverage check.
 - That the release is balanced. That is the conditional share over the supported
   set, checked in `05`; this table only supplies the denominator.
-- That an in-scope capability is realized by at least one accepted graph. That is
-  `extraction_capability_coverage`: this table records what the fixture set can
-  construct, and a fixture graph that lost a capability reads as unsupported here.
-- That every [P0 vocabulary matrix](../../../requirements/views/p0-vocabulary.md)
-  row has a carrier. That is the `P0-W4b` pass condition (`DS-REQ-42`); this
-  table can only mark a cell unsupported.
+- That an in-scope capability is realized by at least one accepted graph. That
+  is `extraction_capability_coverage`: this table records what the fixture set
+  can construct, and a fixture graph that lost a capability reads as unsupported
+  here.
+- That every
+  [P0 vocabulary matrix](../../../requirements/views/p0-vocabulary.md) row has a
+  carrier. That is the `P0-W4b` pass condition (`DS-REQ-42`); this table can
+  only mark a cell unsupported.
 - That a task is natural or well worded. That is the review gate.

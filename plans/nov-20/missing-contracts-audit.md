@@ -192,8 +192,8 @@ The outcomes table at `release-checks.md:206-212` has only `pass`, `miss`,
 `superseded`, `not_applicable`, and `deferred`, and `:214` says "Every in-scope
 miss blocks until the owner accepts it."
 
-`DS-REQ-18` and `task-structure.md:318-323` say the narrow clue-operand-form check
-is computed and reported **without blocking**. There is no outcome that
+`DS-REQ-18` and `task-structure.md:318-323` say the narrow clue-operand-form
+check is computed and reported **without blocking**. There is no outcome that
 represents a computed, non-blocking miss. A row that is `reported` and fails
 cannot be represented: `miss` would block, and `deferred` would deny that the
 check ran.
@@ -349,15 +349,15 @@ the target to the first-release distribution. One of the two docs is wrong.
 `05` reading it for clue operand form coverage. That is true:
 `release-checks.md:75` checks every supported **form**.
 
-But `decisions.md:511-512` (`DS-REQ-04`) says "Coverage is reported over clue type
-× clue operand form for reference-bearing clues only", and `decisions.md:652-653`
-(`DS-REQ-19`) says "`05` reports coverage per `(clue_type, clue_operand_form)`".
-The support table stores one `clue_operand_form` per row
-(`task-step-support.md:136-137`), with no clue type.
+But `decisions.md:511-512` (`DS-REQ-04`) says "Coverage is reported over clue
+type × clue operand form for reference-bearing clues only", and
+`decisions.md:652-653` (`DS-REQ-19`) says "`05` reports coverage per
+`(clue_type, clue_operand_form)`". The support table stores one
+`clue_operand_form` per row (`task-step-support.md:136-137`), with no clue type.
 
 **Disposition:** add the pair breakdown to the report (the release data has it
-in `clue_operand_form_profile`), or restate `DS-REQ-04` and `DS-REQ-19` to say the
-check is per form and the pair is descriptive.
+in `clue_operand_form_profile`), or restate `DS-REQ-04` and `DS-REQ-19` to say
+the check is per form and the pair is descriptive.
 
 ### `MC-09` — the provenance sentence is wrong
 
@@ -437,8 +437,8 @@ statement elsewhere:
   evidence; `:319-321` excludes both from `relation_id`.
 - `MC-43` — `graph-construction.md:120-171` has named endpoints, pair rows, and
   the `max_state_entities` rejection.
-- `MC-08` — `03b:181-193` has the resolver table; `release-dataset-contract.md:38`
-  makes the dataset card state the conventions.
+- `MC-08` — `03b:181-193` has the resolver table;
+  `release-dataset-contract.md:38` makes the dataset card state the conventions.
 - `MC-39` — `03a:129-135` is coverage-only in P0, one occurrence per supported
   form per step count, no share.
 - `MC-36` — `graph-content.md:215-224` defines the scope constant and says not
@@ -497,8 +497,9 @@ No dangling references remain outside the backlog.
 ## Cross-cutting observations
 
 - **The pass is still moving.** Six commits landed between `e314486` and
-  `0a3be5c`. `MC-13` alone received its initial contract and three follow-ups in ten
-  minutes (`04b0796`, `039f95d`, `c9afb01`, `f2ca1a2`). Re-audit after the next batch.
+  `0a3be5c`. `MC-13` alone received its initial contract and three follow-ups in
+  ten minutes (`04b0796`, `039f95d`, `c9afb01`, `f2ca1a2`). Re-audit after the
+  next batch.
 - **`MC-13`'s "one check per requirement statement" is the strongest
   overstatement in the pass.** The check list covers R-7, R-8, R-11, and most
   of R-12, but it misses R-10's cap and R-9's 80% sum, and it has no outcome

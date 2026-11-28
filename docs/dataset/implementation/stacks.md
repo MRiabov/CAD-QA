@@ -3,22 +3,23 @@
 **Status:** draft, 2026-11-20; reconciled with `main` 2026-11-21. This document
 declares the Python and Go stacks for the dataset generator. Which language owns
 which work is in [`python-and-golang.md`](python-and-golang.md); implementation
-decisions that span pipeline stages are in [`decisions.md`](decisions.md). The toolchain decisions this file
-declares are under [`## Local decisions`](#local-decisions).
+decisions that span pipeline stages are in [`decisions.md`](decisions.md). The
+toolchain decisions this file declares are under
+[`## Local decisions`](#local-decisions).
 
 ## Rule
 
 One library per job. A second Parquet, UUID, YAML, or CLI library is a defect,
 not a preference. A row marked `open` has no chosen library; code must not pick
 one by import. Choose a library by recording a decision under
-[`## Local decisions`](#local-decisions), then update this document. Standard-library
-packages are listed too, so replacing one with a third-party package is a visible
-change.
+[`## Local decisions`](#local-decisions), then update this document.
+Standard-library packages are listed too, so replacing one with a third-party
+package is a visible change.
 
 ## Pre-commit
 
-`.pre-commit-config.yaml` is the executable hook list; this table records what is
-wired and what is still a TODO.
+`.pre-commit-config.yaml` is the executable hook list; this table records what
+is wired and what is still a TODO.
 
 | Scope | Hook | Status |
 |---|---|---|
@@ -71,8 +72,8 @@ records the UUID reason. Graph tables are read by streaming through
 
 The standard-library `uuid` added in Go 1.27 is not adopted. `parquet-go` maps
 only `github.com/google/uuid.UUID` to the Parquet UUID logical type, so the
-standard type would silently lose the annotation `DS-ADR-05` protects. The standard
-package also has no name-based (v5) constructor, and `failure_id` is
+standard type would silently lose the annotation `DS-ADR-05` protects. The
+standard package also has no name-based (v5) constructor, and `failure_id` is
 `uuid5(namespace, key)` per `failure-record.md`.
 
 `encoding/json` stays on the v1 API. On Go 1.27 the v1 package is backed by the
@@ -99,13 +100,13 @@ Schema and writes the Go structs; the generator version is pinned in
 `generator/internal/shared/generate.go`, and the output is checked in, so a
 normal build does not run the generator. `DS-ADR-13` owns the contract rule.
 
-The Go entry point is the only CLI. Python workers run as subprocesses, so Python
-needs no CLI framework.
+The Go entry point is the only CLI. Python workers run as subprocesses, so
+Python needs no CLI framework.
 
 ## Python
 
-**Toolchain:** CPython 3.12 in `uv.lock`; `pyproject.toml` requires 3.11 or newer.
-Packages are managed with `uv`. Formatting and linting use `ruff`; static
+**Toolchain:** CPython 3.12 in `uv.lock`; `pyproject.toml` requires 3.11 or
+newer. Packages are managed with `uv`. Formatting and linting use `ruff`; static
 analysis uses `pyrefly` with `preset = "strict"`; tests use `pytest`, with
 `pytest-xdist` for parallel runs and `hypothesis` for property tests. Docs are
 formatted with `rumdl`; pre-commit runs the checks.
@@ -136,12 +137,11 @@ Parquet logical type.
 
 **Toolchain:** `Node.js` 24 and pnpm, driven through Vite+ (`vp`). The dataset
 browser is the only browser app: React and TypeScript for the UI, three.js for
-the 3D view.
-`pnpm-lock.yaml` is committed; `node_modules/` and `dist/` are ignored. The app
-lives in `tools/manual-verification/dataset-browser/`; the generator does not
-import it. The contract is
-[`devtools/dataset-browser.md`](devtools/dataset-browser.md), and the workflow is
-the `vite-plus` skill.
+the 3D view. `pnpm-lock.yaml` is committed; `node_modules/` and `dist/` are
+ignored. The app lives in `tools/manual-verification/dataset-browser/`; the
+generator does not import it. The contract is
+[`devtools/dataset-browser.md`](devtools/dataset-browser.md), and the workflow
+is the `vite-plus` skill.
 
 | Need | Choice | Status |
 |---|---|---|
@@ -165,13 +165,13 @@ the `vite-plus` skill.
 - **Status:** accepted (2026-11-20).
 - **Context:** `DS-ADR-02` makes Go the default implementation language, and
   `graph-persistence.md` requires graph-local IDs to be the native Parquet UUID
-  logical type, read and written directly. `02c` writes the three graph tables in
-  Go and `03` reads them in Go, so the Parquet library decides whether that
+  logical type, read and written directly. `02c` writes the three graph tables
+  in Go and `03` reads them in Go, so the Parquet library decides whether that
   requirement is cheap or a trap. Two pure-Go libraries are viable. In
   `apache/arrow-go`, `parquet/pqarrow/schema.go` maps the Parquet UUID logical
-  column type to the `arrow.uuid` extension only when that extension is registered, and
-  otherwise falls back to `FixedSizeBinary(16)`; on write it maps
-  `FIXED_SIZE_BINARY` to `FIXED_LEN_BYTE_ARRAY` with no logical type. The
+  column type to the `arrow.uuid` extension only when that extension is
+  registered, and otherwise falls back to `FixedSizeBinary(16)`; on write it
+  maps `FIXED_SIZE_BINARY` to `FIXED_LEN_BYTE_ARRAY` with no logical type. The
   extension type exists in `arrow/extensions`, but nothing registers it, so the
   annotation is lost silently. `parquet-go` maps `uuid.UUID` from
   `github.com/google/uuid` to the UUID logical type with no tag and no
@@ -197,32 +197,33 @@ the `vite-plus` skill.
 ### STK-2 — Go reads YAML policy files with gopkg.in/yaml.v3
 
 - **Status:** accepted (2026-11-21).
-- **Context:** `balance.yaml`, `release-checks.yaml`, `scope-constants.yaml`, and
-  `tolerance.yaml` are YAML and
-  are read by Go pipeline stages. Go has no standard-library YAML decoder, and
-  `python-and-golang.md` requires a decision before adding a Go dependency.
+- **Context:** `balance.yaml`, `release-checks.yaml`, `scope-constants.yaml`,
+  and `tolerance.yaml` are YAML and are read by Go pipeline stages. Go has no
+  standard-library YAML decoder, and `python-and-golang.md` requires a decision
+  before adding a Go dependency.
 - **Decision:** Go reads and validates the YAML policy files in
-  `generator/config/` with `gopkg.in/yaml.v3`. It is the only YAML library in the Go module. A loader
-  rejects unknown fields, then validates the typed policy.
+  `generator/config/` with `gopkg.in/yaml.v3`. It is the only YAML library in
+  the Go module. A loader rejects unknown fields, then validates the typed
+  policy.
 - **Consequences:** A policy file with an unknown key is a load error, not a
   silently ignored setting. The `dataset` namespace and the prompt-template
-  contract are Go-owned; Python does not read `prompts.yaml`, so the two languages
-  do not share a YAML loader or a second prompt-template contract.
+  contract are Go-owned; Python does not read `prompts.yaml`, so the two
+  languages do not share a YAML loader or a second prompt-template contract.
 
 ### STK-3 — Go uses the standard CLI and a strict lint stack
 
 - **Status:** accepted (2026-11-20; renumbered 2026-11-21 when `main` claimed
   `DS-ADR-06` and `DS-REQ-26`).
 - **Context:** `DS-ADR-02` makes Go the default and `stacks.md` declares its
-  libraries. The generator has one command with one subcommand per pipeline stage
-  and a few global flags; it does not need generated shell completion or a nested
-  command tree. YAML decoding is decided separately in `STK-2`, which `main`
-  accepted with the first Go package, so this decision does not restate it. The
-  owner prefers the strictest linters that are fast and can rewrite files, as
-  `ruff` and `rumdl` do for Python and Markdown.
+  libraries. The generator has one command with one subcommand per pipeline
+  stage and a few global flags; it does not need generated shell completion or a
+  nested command tree. YAML decoding is decided separately in `STK-2`, which
+  `main` accepted with the first Go package, so this decision does not restate
+  it. The owner prefers the strictest linters that are fast and can rewrite
+  files, as `ruff` and `rumdl` do for Python and Markdown.
 - **Decision:** The Go module is `github.com/MRiabov/CAD-QA/generator` on Go
-  1.27.4, the latest stable release. The CLI uses the standard `flag` package with
-  one `flag.FlagSet` per pipeline stage and no third-party CLI framework.
+  1.27.4, the latest stable release. The CLI uses the standard `flag` package
+  with one `flag.FlagSet` per pipeline stage and no third-party CLI framework.
   Formatting is `gofumpt` and `goimports`; linting and static analysis are
   `golangci-lint`, configured with `staticcheck`, `govet`, `errcheck`, `revive`,
   `gocritic`, `errorlint`, `nilerr`, `exhaustive`, `prealloc`, `unparam`,
@@ -244,9 +245,9 @@ the `vite-plus` skill.
   existed, and the owner prefers the fast Rust type checkers. `ty` is still beta
   and uses `0.0.x` versioning; `pyrefly` is stable at 1.x, understands Pydantic,
   and ships an official pre-commit hook. Pyrefly recommends `preset = "strict"`
-  for most projects. `preset = "all"` enables every error kind, including new and
-  low-signal checks, and is an audit mode rather than a default; on the old tree
-  it reports 7,750 findings against 379 under `strict`. The old tree is
+  for most projects. `preset = "all"` enables every error kind, including new
+  and low-signal checks, and is an audit mode rather than a default; on the old
+  tree it reports 7,750 findings against 379 under `strict`. The old tree is
   superseded, but that is not a reason to adopt an unrecommended preset.
 - **Decision:** Python type checking uses `pyrefly` with `preset = "strict"` and
   `python-version = "3.12"` in `pyproject.toml`. Mypy is removed from the dev
@@ -270,8 +271,8 @@ the `vite-plus` skill.
   not a pipeline stack decision.
 - **Decision:** use Vite+ (`vp`) for dev, check, and build; React and TypeScript
   for the UI; three.js for the 3D view. The app lives in
-  `tools/manual-verification/dataset-browser/`; `pnpm-lock.yaml` is committed and
-  `node_modules/` and `dist/` are ignored. The API stays on the Python
+  `tools/manual-verification/dataset-browser/`; `pnpm-lock.yaml` is committed
+  and `node_modules/` and `dist/` are ignored. The API stays on the Python
   standard-library HTTP server, so the devtool adds no Python dependency.
 - **Consequences:** `vp check` and `vp build` are the app's gates; the Vite+
   workflow is the `vite-plus` skill. The API serves the built `dist/` at its own
@@ -286,10 +287,10 @@ None. The Go toolchain, CLI, YAML decoder, and lint stack are decided in
 ## Resolved questions
 
 - **Q1.** Which Go version and module path does the generator declare in
-  `go.mod`? Resolved 2026-11-20: Go 1.27.4, the latest stable release, and module
-  `github.com/MRiabov/CAD-QA/generator`.
-- **Q2.** Which CLI library does the Go entry point use? Resolved 2026-11-20: the
-  standard `flag` package with one `flag.FlagSet` per pipeline stage. No
+  `go.mod`? Resolved 2026-11-20: Go 1.27.4, the latest stable release, and
+  module `github.com/MRiabov/CAD-QA/generator`.
+- **Q2.** Which CLI library does the Go entry point use? Resolved 2026-11-20:
+  the standard `flag` package with one `flag.FlagSet` per pipeline stage. No
   third-party CLI framework.
 - **Q3.** Which Go YAML decoder reads the policy files? Resolved 2026-11-21:
   `gopkg.in/yaml.v3` in `STK-2`, with `KnownFields(true)` in the loader.
