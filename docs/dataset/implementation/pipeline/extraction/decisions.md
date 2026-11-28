@@ -226,8 +226,8 @@ state; `combine` does.
 
 ## EX-17 — Kernel classification is explicit
 
-**Decision:** Face surface and edge curve categories, centroids, bounding boxes,
-counts, validity, and solid detection use the exact calls and closed mappings in
+**Decision:** Face surface and edge curve categories, face bounding boxes,
+centroids, lengths, counts, validity, and solid detection use the exact calls and closed mappings in
 [`cadquery/algorithm/geometry-classification.md`](cadquery/algorithm/geometry-classification.md).
 
 **Why:** CadQuery and OCP expose several plausible calls. A guessed mapping would

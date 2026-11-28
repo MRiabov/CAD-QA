@@ -252,6 +252,16 @@ no human verdict on
 this ledger: its disposition is copied from the upstream artifact, and a capacity
 deficit the owner accepts is recorded in `known_misses`, not as a review row.
 
+`05` writes the derived ledger to
+`<run_dir>/05-validate-and-export-release/absence-ledger.parquet` before it
+evaluates the review gate, and copies those bytes into the release when the review gate passes,
+so a blocked run still exposes the ledger to the dataset browser. A program
+subject comes only from a program-unit pipeline stage (`01d`, `02a`, `02b`,
+`02c`); a `03b` failure is a rejected task and is accounted for by the deficit
+ledger. A deficit entry whose class is `capacity_deficit` is a `capacity`
+subject; every other class is a task-shape `capability` subject and carries the
+class in its identity.
+
 **Dataset release geometry residual ledger.** `05` checks that this ledger names
 the run and the pinned dataset release program pool, draws at least
 `min(pool_size, 300)` programs at `bound_p = 0.01`, has one row per drawn

@@ -685,3 +685,25 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   measurements, not pipeline state, so they do not weaken the byte-identical
   rerun rule. A new constant is added to this file and the reader table before a
   pipeline stage reads it; a constant read from a code default is a contract defect.
+
+## DS-ADR-24 — Only the solid state has a bounding box
+
+- **Status:** accepted (owner, 2026-11-28).
+- **Context:** The only verified extent task targets a solid state. A face and
+  region box has no consumer; the face box in the *fingerprint* stays as
+  identity, not as a measurement. `02b` never captured an edge box, so `02c`
+  synthesized it from the chord endpoints, which is wrong for an arc and
+  degenerate for a closed circular edge. The residual differential reported
+  `edge_bounding_box` on every sampled program with an arc.
+- **Decision:** `bounding_box` is a solid-state measurement only. Remove the face
+  and region measurement rows and the edge row. The cells leave the must-extract
+  capability set and the `02c` completeness rule table, the graph rule set moves
+  to `cadqa-graph-rules-w8`, and the residual differential moves to
+  `cadqa-graph-differential-v2` because its compared set changed. A construction
+  predicate about a non-solid entity uses its containing solid state's diagonal
+  as the scale.
+- **Consequences:** The next `02c` pass rebuilds every graph; `02b` is unchanged
+  because the face box is still in its fingerprint and the edge box was never
+  captured. The residual sample can meet its bound without inventing a
+  curved-edge box. A future extent clue on a non-solid entity would need a new
+  decision and a runtime field.

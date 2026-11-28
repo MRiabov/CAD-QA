@@ -215,7 +215,7 @@ builds the observed set from the accepted `GraphCompletenessReport` rows.
 ```go
 type MustExtractCapability struct {
 	Cell            string                   `json:"cell"`
-	Kind            CapabilityCellKind       `json:"kind"`
+	CellKind        CapabilityCellKind       `json:"kind"`
 	EntityKind      *CADGraphEntityType      `json:"entity_kind"`
 	RelationKind    *RelationType            `json:"relation_kind"`
 	SubjectKind     *CADGraphEntityType      `json:"subject_kind"`

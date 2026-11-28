@@ -39,8 +39,8 @@ func TestExpectedCountsSkipAVolumeNeutralOperation(t *testing.T) {
 	if nodes[iocontracts.CADGraphEntityRegion] != 0 {
 		t.Fatalf("expected regions = %d, want 0", nodes[iocontracts.CADGraphEntityRegion])
 	}
-	if relations[iocontracts.RelRemovesMaterial] != 0 {
-		t.Fatalf("expected removes_material = %d, want 0", relations[iocontracts.RelRemovesMaterial])
+	if relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}] != 0 {
+		t.Fatalf("expected removes_material = %d, want 0", relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}])
 	}
 }
 
@@ -64,8 +64,8 @@ func TestExpectedCountsKeepAChangingOperation(t *testing.T) {
 	if nodes[iocontracts.CADGraphEntityRegion] != 1 {
 		t.Fatalf("expected regions = %d, want 1", nodes[iocontracts.CADGraphEntityRegion])
 	}
-	if relations[iocontracts.RelRemovesMaterial] != 1 {
-		t.Fatalf("expected removes_material = %d, want 1", relations[iocontracts.RelRemovesMaterial])
+	if relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}] != 1 {
+		t.Fatalf("expected removes_material = %d, want 1", relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}])
 	}
 }
 
@@ -89,7 +89,7 @@ func TestExpectedCountsKeepARegionRowAtZeroVolumeChange(t *testing.T) {
 	if nodes[iocontracts.CADGraphEntityRegion] != 1 {
 		t.Fatalf("expected regions = %d, want 1", nodes[iocontracts.CADGraphEntityRegion])
 	}
-	if relations[iocontracts.RelRemovesMaterial] != 1 {
-		t.Fatalf("expected removes_material = %d, want 1", relations[iocontracts.RelRemovesMaterial])
+	if relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}] != 1 {
+		t.Fatalf("expected removes_material = %d, want 1", relations[relationIdentity{RelationKind: iocontracts.RelRemovesMaterial, Subject: iocontracts.CADGraphEntityFeature, Object: iocontracts.CADGraphEntityRegion}])
 	}
 }

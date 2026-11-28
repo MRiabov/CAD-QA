@@ -4,6 +4,8 @@
 // release-table validation, failure reconciliation, and graph_completeness,
 // runs only the checks release-checks.yaml lists, and reads no support table and
 // no review ledger.
+// The absence ledger derivation and its review gate are implemented; the rest of the
+// full review gate lands with P0-W5 and P0-W6c.
 package validate_and_export_release
 
 import (
@@ -32,6 +34,7 @@ type Input struct {
 	ReleaseTableParts      []string
 	FailurePartPaths       []string
 	CompletenessParts      []string
+	DeficitLedgerPath      string
 	ReleaseRoot            string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
@@ -73,6 +76,13 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	absenceLedgerPath := ""
+	if input.Checks.EffectiveValidationMode() == shared.ValidationModeFull {
+		absenceLedgerPath, err = deriveAndWriteAbsenceLedger(input, releaseID, failures, completeness)
+		if err != nil {
+			return Output{}, err
+		}
+	}
 	releasePath := filepath.Join(input.ReleaseRoot, releaseID)
 	if _, err := os.Stat(releasePath); err == nil {
 		return Output{}, fmt.Errorf("release %s already exists", releasePath)
@@ -108,10 +118,25 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		cleanup()
 		return Output{}, err
 	}
+	if absenceLedgerPath != "" {
+		if err := copyFile(absenceLedgerPath, filepath.Join(staging, "absence-ledger.parquet")); err != nil {
+			cleanup()
+			return Output{}, err
+		}
+	}
 	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash)
 	if err != nil {
 		cleanup()
 		return Output{}, err
+	}
+	if absenceLedgerPath != "" {
+		absenceLedgerHash, err := shared.SHA256File(filepath.Join(staging, "absence-ledger.parquet"))
+		if err != nil {
+			cleanup()
+			return Output{}, err
+		}
+		absenceLedgerHashText := string(absenceLedgerHash)
+		manifest.AbsenceLedgerSHA256 = &absenceLedgerHashText
 	}
 	if err := shared.WriteJSONAtomic(filepath.Join(staging, "manifest.json"), manifest); err != nil {
 		cleanup()

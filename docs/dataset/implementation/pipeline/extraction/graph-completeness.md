@@ -130,11 +130,11 @@ Parallelism and perpendicularity are not relation kinds. The graph stores the
 | Subject | Measurements | Origin |
 |---|---|---|
 | `solid_state` | `volume`, `bounding_box`, `centroid`, `face_count`, `edge_count`, `vertex_count`, `validity` | runtime state measurement |
-| `face` | `area`, `bounding_box`, `centroid`, `edge_count`, `vertex_count` | runtime entity measurement |
-| `edge` | `length`, `bounding_box`, `centroid` | runtime entity measurement |
+| `face` | `area`, `centroid`, `edge_count`, `vertex_count` | runtime entity measurement; no box |
+| `edge` | `length`, `centroid` | runtime entity measurement; no box (`DS-ADR-24`) |
 | `vertex` | `centroid` | runtime entity measurement |
 | `cadquery_profile` | `area` | measured by `02b` from the sketch face and copied by `02c` |
-| `region` | `volume`, `area`, `bounding_box`, `centroid` | measured by `02b` from the region solid and copied by `02c` |
+| `region` | `volume`, `area`, `centroid` | measured by `02b` from the region solid and copied by `02c` |
 | `point_probe` | `probe_point`, `distance_to_face_surface` | runtime point probe |
 | `cadquery_selector_result` | `selected_count` | runtime selector result |
 | `cadquery_workplane` | `workplane_frame` | runtime frame capture |

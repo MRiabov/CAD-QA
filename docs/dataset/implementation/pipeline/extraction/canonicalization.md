@@ -68,8 +68,11 @@ The canonical fingerprint object is:
 where `fields` contains only the fields for that category:
 
 - vertex: `point`;
-- edge: `start`, `end`, `length`;
+- edge: `start`, `end`, `length`, `centroid`;
 - face: `centroid`, `area`, `normal`, `bbox`.
+
+[`entities.md`](cadquery/features/entities.md) owns the field meaning; this list
+repeats the names so the hash input is readable here.
 
 An edge's two endpoints are an unordered pair. `start` is the endpoint that
 sorts first by `(x, y, z)` and `end` the other, because the same topological

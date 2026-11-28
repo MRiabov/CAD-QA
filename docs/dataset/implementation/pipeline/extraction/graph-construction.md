@@ -242,13 +242,13 @@ From the CadQuery program runtime extraction result:
 
 - solid state: `volume`, `bounding_box`, `centroid`, `face_count`,
   `edge_count`, `vertex_count`, `validity`;
-- face: `area`, `bounding_box`, `centroid`;
-- edge: `length`, `bounding_box`, `centroid`;
+- face: `area`, `centroid`;
+- edge: `length`, `centroid`; an edge has no `bounding_box` (`DS-ADR-24`);
 - vertex: `centroid`;
 - face `edge_count` and `vertex_count`: derived from the topology records, as the
   number of distinct `face_has_edge` edges and the number of distinct vertices
   reached by those edges;
-- region: `volume`, `area`, `bounding_box`, `centroid`, copied from the
+- region: `volume`, `area`, `centroid`, copied from the
   `runtime_regions` row for the same producing operation and sign. The region
   value is measured by `02b`'s boolean difference; `02c` does not derive it from
   the consecutive states;

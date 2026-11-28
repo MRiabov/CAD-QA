@@ -67,6 +67,12 @@ const (
 	CADGraphEntityCadQuerySelectorResult CADGraphEntityType = "cadquery_selector_result"
 )
 
+// CADGraphEntityPair is the synthetic subject of a stored pair residue
+// measurement. It is never a CAD graph entity type: a pair distance row attaches to its two
+// measured entities, and the completeness report names their measurement
+// subject `pair` (graph-completeness.md §5).
+const CADGraphEntityPair CADGraphEntityType = "pair"
+
 // RelationType is the closed relation valueKind set.
 type RelationType string
 

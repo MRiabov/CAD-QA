@@ -52,9 +52,6 @@ func (b *builder) entityMeasurements() error {
 			if err := b.addMeasurement(subject, nil, iocontracts.MeasureArea, scalarValue(*fingerprint.Area), iocontracts.UnitSquareMillimetre, "runtime_entity_measurement"); err != nil {
 				return err
 			}
-			if err := b.addMeasurement(subject, nil, iocontracts.MeasureBoundingBox, boundingBoxValue(*fingerprint.BBox), iocontracts.UnitMillimetre, "runtime_entity_measurement"); err != nil {
-				return err
-			}
 			if err := b.addMeasurement(subject, nil, iocontracts.MeasureCentroid, pointValue(*fingerprint.Centroid), iocontracts.UnitMillimetre, "runtime_entity_measurement"); err != nil {
 				return err
 			}
@@ -65,17 +62,16 @@ func (b *builder) entityMeasurements() error {
 				return err
 			}
 		case "edge":
-			if fingerprint.Length == nil || fingerprint.Start == nil || fingerprint.End == nil {
+			if fingerprint.Length == nil || fingerprint.Start == nil || fingerprint.End == nil || fingerprint.Centroid == nil {
 				return fmt.Errorf("edge %q is missing a required measurement", entity.EntityKey)
 			}
-			box, centroid := segmentBox(*fingerprint.Start, *fingerprint.End)
+			// An edge carries length and the curve's center of mass. It has no
+			// bounding box: no task reads an edge extent, and the runtime contract
+			// has no field for a curved edge's box (DS-ADR-24).
 			if err := b.addMeasurement(subject, nil, iocontracts.MeasureLength, scalarValue(*fingerprint.Length), iocontracts.UnitMillimetre, "runtime_entity_measurement"); err != nil {
 				return err
 			}
-			if err := b.addMeasurement(subject, nil, iocontracts.MeasureBoundingBox, boundingBoxValue(box), iocontracts.UnitMillimetre, "derived_entity_measurement"); err != nil {
-				return err
-			}
-			if err := b.addMeasurement(subject, nil, iocontracts.MeasureCentroid, pointValue(centroid), iocontracts.UnitMillimetre, "derived_entity_measurement"); err != nil {
+			if err := b.addMeasurement(subject, nil, iocontracts.MeasureCentroid, pointValue(*fingerprint.Centroid), iocontracts.UnitMillimetre, "runtime_entity_measurement"); err != nil {
 				return err
 			}
 		case "vertex":
@@ -126,33 +122,6 @@ func (b *builder) entityIncidenceCounts() (map[string]int64, map[string]int64) {
 		vertexCounts[face] = int64(len(vertices))
 	}
 	return edgeCounts, vertexCounts
-}
-
-func segmentBox(start, end iocontracts.Point3D) (iocontracts.BoundingBox, iocontracts.Point3D) {
-	box := iocontracts.BoundingBox{
-		Min: iocontracts.Point3D{X: minFloat(start.X, end.X), Y: minFloat(start.Y, end.Y), Z: minFloat(start.Z, end.Z)},
-		Max: iocontracts.Point3D{X: maxFloat(start.X, end.X), Y: maxFloat(start.Y, end.Y), Z: maxFloat(start.Z, end.Z)},
-	}
-	centroid := iocontracts.Point3D{
-		X: (start.X + end.X) / 2,
-		Y: (start.Y + end.Y) / 2,
-		Z: (start.Z + end.Z) / 2,
-	}
-	return box, centroid
-}
-
-func minFloat(left, right float64) float64 {
-	if left < right {
-		return left
-	}
-	return right
-}
-
-func maxFloat(left, right float64) float64 {
-	if left > right {
-		return left
-	}
-	return right
 }
 
 func (b *builder) operationMeasurements() error {
@@ -241,7 +210,6 @@ func (b *builder) regionMeasurements() error {
 		if !ok {
 			return fmt.Errorf("region %q has no CAD graph entity", region.RegionID)
 		}
-		box := iocontracts.BoundingBox{Min: region.BBoxMin, Max: region.BBoxMax}
 		measurements := []struct {
 			valueKind iocontracts.MeasurementType
 			value     iocontracts.MeasurementValue
@@ -249,7 +217,6 @@ func (b *builder) regionMeasurements() error {
 		}{
 			{iocontracts.MeasureVolume, scalarValue(region.Volume), iocontracts.UnitCubicMillimetre},
 			{iocontracts.MeasureArea, scalarValue(region.Area), iocontracts.UnitSquareMillimetre},
-			{iocontracts.MeasureBoundingBox, boundingBoxValue(box), iocontracts.UnitMillimetre},
 			{iocontracts.MeasureCentroid, pointValue(region.Centroid), iocontracts.UnitMillimetre},
 		}
 		for _, measurement := range measurements {
@@ -303,26 +270,37 @@ func countEntities(nodes []iocontracts.CADGraphEntity) map[iocontracts.CADGraphE
 	return counts
 }
 
-func countRelations(relations []iocontracts.GraphRelation) map[iocontracts.RelationType]int64 {
-	counts := map[iocontracts.RelationType]int64{}
+func countRelations(relations []iocontracts.GraphRelation, nodesByID map[uuid.UUID]iocontracts.CADGraphEntity) map[relationIdentity]int64 {
+	counts := map[relationIdentity]int64{}
 	for _, relation := range relations {
-		counts[relation.RelationType]++
+		subject, subjectOK := nodesByID[relation.FromEntityKey]
+		object, objectOK := nodesByID[relation.ToEntityKey]
+		if !subjectOK || !objectOK {
+			continue
+		}
+		counts[relationIdentity{
+			RelationKind: relation.RelationType,
+			Subject:      subject.EntityType,
+			Object:       object.EntityType,
+		}]++
 	}
 	return counts
 }
 
-func relationKey(subject iocontracts.CADGraphEntityType, valueKind iocontracts.MeasurementType) string {
-	return string(subject) + "|" + string(valueKind)
-}
-
-func countMeasurements(measurements []iocontracts.GraphMeasurement, nodesByID map[uuid.UUID]iocontracts.CADGraphEntity) map[string]int64 {
-	counts := map[string]int64{}
+func countMeasurements(measurements []iocontracts.GraphMeasurement, nodesByID map[uuid.UUID]iocontracts.CADGraphEntity) map[measurementIdentity]int64 {
+	counts := map[measurementIdentity]int64{}
 	for _, measurement := range measurements {
 		graphEntity, ok := nodesByID[measurement.SubjectEntityKey]
 		if !ok {
 			continue
 		}
-		counts[relationKey(graphEntity.EntityType, measurement.MeasurementType)]++
+		subject := graphEntity.EntityType
+		// A stored distance with an object endpoint is the pair residue, whose
+		// report subject is the synthetic `pair` subject (graph-completeness.md §5).
+		if measurement.ObjectEntityKey != nil && measurement.MeasurementType == iocontracts.MeasureDistance {
+			subject = iocontracts.CADGraphEntityPair
+		}
+		counts[measurementIdentity{MeasurementKind: measurement.MeasurementType, Subject: subject}]++
 	}
 	return counts
 }

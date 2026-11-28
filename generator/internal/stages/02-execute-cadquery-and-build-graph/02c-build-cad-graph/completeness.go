@@ -8,16 +8,36 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
+// relationIdentity is one relation report cell: the relation kind and its two
+// endpoint node kinds. It is the same identity the must-extract capability set
+// names as relation:<relation_kind>@<subject_kind>-><object_kind>.
+type relationIdentity struct {
+	RelationKind iocontracts.RelationType
+	Subject      iocontracts.CADGraphEntityType
+	Object       iocontracts.CADGraphEntityType
+}
+
+// measurementIdentity is one measurement report cell: the measurement kind and
+// its subject kind. It is the same identity the must-extract capability set
+// names as measurement:<measurement_kind>@<subject_kind>.
+type measurementIdentity struct {
+	MeasurementKind iocontracts.MeasurementType
+	Subject         iocontracts.CADGraphEntityType
+}
+
 // buildReport compares the persisted graph with the expected set derived from
 // the upstream extraction records and the W2 rule table. It never reads the
-// graph artifact as an expectation.
+// graph artifact as an expectation. Every report row carries the identity the
+// must-extract capability set uses, and a realized identity the declared table
+// does not name is reported as its own orphan row rather than folded into
+// another one.
 func buildReport(records extraction, built graph, input Input) iocontracts.GraphCompletenessReport {
 	nodesByID := map[uuid.UUID]iocontracts.CADGraphEntity{}
 	for _, graphEntity := range built.Nodes {
 		nodesByID[graphEntity.EntityKey] = graphEntity
 	}
 	actualNodes := countEntities(built.Nodes)
-	actualRelations := countRelations(built.Relations)
+	actualRelations := countRelations(built.Relations, nodesByID)
 	actualMeasurements := countMeasurements(built.Measurements, nodesByID)
 	expectedNodes, expectedRelations, expectedMeasurements := expectedCounts(records)
 
@@ -46,13 +66,15 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 			ActualOrigin:   iocontracts.ExpectedGraphArtifact,
 		})
 	}
-	for _, relation := range allRelationKinds() {
-		expected := expectedRelations[relation]
-		actual := actualRelations[relation]
+	for _, identity := range relationReportIdentities(actualRelations) {
+		expected := expectedRelations[identity]
+		actual := actualRelations[identity]
 		missing, orphan := difference(expected, actual)
 		totalMissing += missing
 		report.Rows = append(report.Rows, iocontracts.RelationCompleteness{
-			RelationKind:   relation,
+			RelationKind:   identity.RelationKind,
+			SubjectKind:    identity.Subject,
+			ObjectKind:     identity.Object,
 			ExpectedCount:  expected,
 			ActualCount:    actual,
 			MissingCount:   missing,
@@ -61,15 +83,14 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 			ActualOrigin:   iocontracts.ExpectedGraphArtifact,
 		})
 	}
-	for _, key := range allMeasurementKeys() {
-		expected := expectedMeasurements[key]
-		actual := actualMeasurements[key]
+	for _, identity := range measurementReportIdentities(actualMeasurements) {
+		expected := expectedMeasurements[identity]
+		actual := actualMeasurements[identity]
 		missing, orphan := difference(expected, actual)
 		totalMissing += missing
-		subject, measurement := splitMeasurementKey(key)
 		report.MeasurementRows = append(report.MeasurementRows, iocontracts.MeasurementCompleteness{
-			SubjectKind:     subject,
-			MeasurementKind: measurement,
+			SubjectKind:     identity.Subject,
+			MeasurementKind: identity.MeasurementKind,
 			ExpectedCount:   expected,
 			ActualCount:     actual,
 			MissingCount:    missing,
@@ -81,18 +102,6 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 	if totalMissing > 0 {
 		report.Disposition = iocontracts.CompletenessExtractorGap
 	}
-	sort.Slice(report.Rows, func(left, right int) bool {
-		return report.Rows[left].RelationKind < report.Rows[right].RelationKind
-	})
-	sort.Slice(report.EntityRows, func(left, right int) bool {
-		return report.EntityRows[left].EntityType < report.EntityRows[right].EntityType
-	})
-	sort.Slice(report.MeasurementRows, func(left, right int) bool {
-		if report.MeasurementRows[left].SubjectKind != report.MeasurementRows[right].SubjectKind {
-			return report.MeasurementRows[left].SubjectKind < report.MeasurementRows[right].SubjectKind
-		}
-		return report.MeasurementRows[left].MeasurementKind < report.MeasurementRows[right].MeasurementKind
-	})
 	return report
 }
 
@@ -103,10 +112,23 @@ func difference(expected, actual int64) (int64, int64) {
 	return 0, actual - expected
 }
 
-func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int64, map[iocontracts.RelationType]int64, map[string]int64) {
+func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int64, map[relationIdentity]int64, map[measurementIdentity]int64) {
 	nodes := map[iocontracts.CADGraphEntityType]int64{}
-	relations := map[iocontracts.RelationType]int64{}
-	measurements := map[string]int64{}
+	relations := map[relationIdentity]int64{}
+	measurements := map[measurementIdentity]int64{}
+
+	addRelation := func(relationKind iocontracts.RelationType, subject, object iocontracts.CADGraphEntityType, count int64) {
+		if count == 0 {
+			return
+		}
+		relations[relationIdentity{RelationKind: relationKind, Subject: subject, Object: object}] += count
+	}
+	addMeasurement := func(subject iocontracts.CADGraphEntityType, measurementKind iocontracts.MeasurementType, count int64) {
+		if count == 0 {
+			return
+		}
+		measurements[measurementIdentity{MeasurementKind: measurementKind, Subject: subject}] += count
+	}
 
 	faces, edges, vertices := int64(0), int64(0), int64(0)
 	for _, entity := range records.Entities {
@@ -176,69 +198,134 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	if consecutive < 0 {
 		consecutive = 0
 	}
-	relations[iocontracts.RelBefore] = consecutive
-	relations[iocontracts.RelAfter] = consecutive
-	relations[iocontracts.RelCreates] = stateOperations + int64(len(records.States))
-	relations[iocontracts.RelUses] = cadQueryProfileUses + cadQueryWorkplaneUses
-	relations[iocontracts.RelDerivedFrom] = cadQueryProfileWorkplane + pathWorkplane
-	relations[iocontracts.RelHasFace] = faces
-	relations[iocontracts.RelEndpointOf] = 2 * edges
-	relations[iocontracts.RelAddsMaterial] = adds
-	relations[iocontracts.RelRemovesMaterial] = removes
-	relations[iocontracts.RelPartOf] = adds + removes
-	relations[iocontracts.RelHasPointProbe] = int64(len(records.Probes))
-	for _, relation := range records.Topology {
-		switch relation.RelationKind {
+	addRelation(iocontracts.RelBefore, iocontracts.CADGraphEntityOperation, iocontracts.CADGraphEntityOperation, consecutive)
+	addRelation(iocontracts.RelAfter, iocontracts.CADGraphEntityOperation, iocontracts.CADGraphEntityOperation, consecutive)
+	addRelation(iocontracts.RelCreates, iocontracts.CADGraphEntityOperation, iocontracts.CADGraphEntityFeature, stateOperations)
+	addRelation(iocontracts.RelCreates, iocontracts.CADGraphEntityOperation, iocontracts.CADGraphEntitySolidState, int64(len(records.States)))
+	addRelation(iocontracts.RelUses, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityCadQueryProfile, cadQueryProfileUses)
+	addRelation(iocontracts.RelUses, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityCadQueryWorkplane, cadQueryWorkplaneUses)
+	addRelation(iocontracts.RelDerivedFrom, iocontracts.CADGraphEntityCadQueryProfile, iocontracts.CADGraphEntityCadQueryWorkplane, cadQueryProfileWorkplane)
+	addRelation(iocontracts.RelDerivedFrom, iocontracts.CADGraphEntityCadQueryPath, iocontracts.CADGraphEntityCadQueryWorkplane, pathWorkplane)
+	addRelation(iocontracts.RelHasFace, iocontracts.CADGraphEntitySolidState, iocontracts.CADGraphEntityFace, faces)
+	addRelation(iocontracts.RelEndpointOf, iocontracts.CADGraphEntityEdgeEndpoint, iocontracts.CADGraphEntityEdge, 2*edges)
+	addRelation(iocontracts.RelAddsMaterial, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityRegion, adds)
+	addRelation(iocontracts.RelRemovesMaterial, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityRegion, removes)
+	addRelation(iocontracts.RelPartOf, iocontracts.CADGraphEntityRegion, iocontracts.CADGraphEntityFeature, adds+removes)
+	addRelation(iocontracts.RelHasPointProbe, iocontracts.CADGraphEntitySolidState, iocontracts.CADGraphEntityPointProbe, int64(len(records.Probes)))
+	for _, topology := range records.Topology {
+		switch topology.RelationKind {
 		case "face_has_edge":
-			relations[iocontracts.RelHasEdge]++
+			addRelation(iocontracts.RelHasEdge, iocontracts.CADGraphEntityFace, iocontracts.CADGraphEntityEdge, 1)
 		case "edge_has_vertex":
-			relations[iocontracts.RelHasVertex]++
+			addRelation(iocontracts.RelHasVertex, iocontracts.CADGraphEntityEdge, iocontracts.CADGraphEntityVertex, 1)
 		case "face_adjacent_to_face":
-			relations[iocontracts.RelAdjacentTo]++
+			addRelation(iocontracts.RelAdjacentTo, iocontracts.CADGraphEntityFace, iocontracts.CADGraphEntityFace, 1)
 		}
 	}
 
 	for range records.States {
 		for _, valueKind := range solidStateMeasurementKinds() {
-			measurements[relationKey(iocontracts.CADGraphEntitySolidState, valueKind)]++
+			addMeasurement(iocontracts.CADGraphEntitySolidState, valueKind, 1)
 		}
 	}
 	for _, entity := range records.Entities {
 		switch entity.EntityCategory {
 		case "face":
 			for _, valueKind := range faceMeasurementKinds() {
-				measurements[relationKey(iocontracts.CADGraphEntityFace, valueKind)]++
+				addMeasurement(iocontracts.CADGraphEntityFace, valueKind, 1)
 			}
 		case "edge":
 			for _, valueKind := range edgeMeasurementKinds() {
-				measurements[relationKey(iocontracts.CADGraphEntityEdge, valueKind)]++
+				addMeasurement(iocontracts.CADGraphEntityEdge, valueKind, 1)
 			}
 		case "vertex":
-			measurements[relationKey(iocontracts.CADGraphEntityVertex, iocontracts.MeasureCentroid)]++
+			addMeasurement(iocontracts.CADGraphEntityVertex, iocontracts.MeasureCentroid, 1)
 		}
 	}
 	for range records.Probes {
 		for _, valueKind := range probeMeasurementKinds() {
-			measurements[relationKey(iocontracts.CADGraphEntityPointProbe, valueKind)]++
+			addMeasurement(iocontracts.CADGraphEntityPointProbe, valueKind, 1)
 		}
 	}
 	for range records.Regions {
 		for _, valueKind := range regionMeasurementKinds() {
-			measurements[relationKey(iocontracts.CADGraphEntityRegion, valueKind)]++
+			addMeasurement(iocontracts.CADGraphEntityRegion, valueKind, 1)
 		}
 	}
 	for range records.CadQueryProfileAreas {
-		measurements[relationKey(iocontracts.CADGraphEntityCadQueryProfile, iocontracts.MeasureArea)]++
+		addMeasurement(iocontracts.CADGraphEntityCadQueryProfile, iocontracts.MeasureArea, 1)
 	}
 	for _, effect := range records.Effects {
 		if effect.VolumeChange != nil {
-			measurements[relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureVolumeChange)]++
+			addMeasurement(iocontracts.CADGraphEntityOperation, iocontracts.MeasureVolumeChange, 1)
 		}
 		if effect.BeforeStateID != nil {
-			measurements[relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureTopologyChange)]++
+			addMeasurement(iocontracts.CADGraphEntityOperation, iocontracts.MeasureTopologyChange, 1)
 		}
 	}
+	// The stored pair residue is the kernel distance for a pair with a face or a
+	// curved edge; the report's subject is the synthetic `pair` subject.
+	addMeasurement(iocontracts.CADGraphEntityPair, iocontracts.MeasureDistance, int64(len(records.Pairs)))
 	return nodes, relations, measurements
+}
+
+// relationReportIdentities returns every declared relation cell plus every
+// identity the graph actually realizes, sorted. An undeclared realized identity
+// is reported with its own row so it cannot hide behind a declared kind.
+func relationReportIdentities(actual map[relationIdentity]int64) []relationIdentity {
+	seen := map[relationIdentity]bool{}
+	identities := make([]relationIdentity, 0, len(actual)+len(declaredRelationIdentities()))
+	for _, identity := range declaredRelationIdentities() {
+		if seen[identity] {
+			continue
+		}
+		seen[identity] = true
+		identities = append(identities, identity)
+	}
+	for identity := range actual {
+		if seen[identity] {
+			continue
+		}
+		seen[identity] = true
+		identities = append(identities, identity)
+	}
+	sort.Slice(identities, func(left, right int) bool {
+		if identities[left].RelationKind != identities[right].RelationKind {
+			return identities[left].RelationKind < identities[right].RelationKind
+		}
+		if identities[left].Subject != identities[right].Subject {
+			return identities[left].Subject < identities[right].Subject
+		}
+		return identities[left].Object < identities[right].Object
+	})
+	return identities
+}
+
+// measurementReportIdentities is relationReportIdentities for measurement cells.
+func measurementReportIdentities(actual map[measurementIdentity]int64) []measurementIdentity {
+	seen := map[measurementIdentity]bool{}
+	identities := make([]measurementIdentity, 0, len(actual)+len(declaredMeasurementIdentities()))
+	for _, identity := range declaredMeasurementIdentities() {
+		if seen[identity] {
+			continue
+		}
+		seen[identity] = true
+		identities = append(identities, identity)
+	}
+	for identity := range actual {
+		if seen[identity] {
+			continue
+		}
+		seen[identity] = true
+		identities = append(identities, identity)
+	}
+	sort.Slice(identities, func(left, right int) bool {
+		if identities[left].Subject != identities[right].Subject {
+			return identities[left].Subject < identities[right].Subject
+		}
+		return identities[left].MeasurementKind < identities[right].MeasurementKind
+	})
+	return identities
 }
 
 type chain struct {
@@ -295,7 +382,6 @@ func regionMeasurementKinds() []iocontracts.MeasurementType {
 	return []iocontracts.MeasurementType{
 		iocontracts.MeasureVolume,
 		iocontracts.MeasureArea,
-		iocontracts.MeasureBoundingBox,
 		iocontracts.MeasureCentroid,
 	}
 }
@@ -310,7 +396,6 @@ func probeMeasurementKinds() []iocontracts.MeasurementType {
 func faceMeasurementKinds() []iocontracts.MeasurementType {
 	return []iocontracts.MeasurementType{
 		iocontracts.MeasureArea,
-		iocontracts.MeasureBoundingBox,
 		iocontracts.MeasureCentroid,
 		iocontracts.MeasureEdgeCount,
 		iocontracts.MeasureVertexCount,
@@ -320,62 +405,63 @@ func faceMeasurementKinds() []iocontracts.MeasurementType {
 func edgeMeasurementKinds() []iocontracts.MeasurementType {
 	return []iocontracts.MeasurementType{
 		iocontracts.MeasureLength,
-		iocontracts.MeasureBoundingBox,
 		iocontracts.MeasureCentroid,
 	}
 }
 
-func allRelationKinds() []iocontracts.RelationType {
-	return []iocontracts.RelationType{
-		iocontracts.RelBefore,
-		iocontracts.RelAfter,
-		iocontracts.RelCreates,
-		iocontracts.RelUses,
-		iocontracts.RelDerivedFrom,
-		iocontracts.RelHasFace,
-		iocontracts.RelHasEdge,
-		iocontracts.RelHasVertex,
-		iocontracts.RelAdjacentTo,
-		iocontracts.RelEndpointOf,
-		iocontracts.RelAddsMaterial,
-		iocontracts.RelRemovesMaterial,
-		iocontracts.RelPartOf,
-		iocontracts.RelHasPointProbe,
+// declaredRelationIdentities is the P0 relation cell table the builder enforces:
+// every relation graph-completeness.md §4 declares at P0 whose endpoint kinds the
+// P0 graph carries. The 15 must-extract relation cells are a subset; endpoint_of
+// and the CadQuery path provenance relation are declared but not must-extract.
+func declaredRelationIdentities() []relationIdentity {
+	operation := iocontracts.CADGraphEntityOperation
+	feature := iocontracts.CADGraphEntityFeature
+	return []relationIdentity{
+		{RelationKind: iocontracts.RelBefore, Subject: operation, Object: operation},
+		{RelationKind: iocontracts.RelAfter, Subject: operation, Object: operation},
+		{RelationKind: iocontracts.RelCreates, Subject: operation, Object: feature},
+		{RelationKind: iocontracts.RelCreates, Subject: operation, Object: iocontracts.CADGraphEntitySolidState},
+		{RelationKind: iocontracts.RelUses, Subject: feature, Object: iocontracts.CADGraphEntityCadQueryProfile},
+		{RelationKind: iocontracts.RelUses, Subject: feature, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
+		{RelationKind: iocontracts.RelDerivedFrom, Subject: iocontracts.CADGraphEntityCadQueryProfile, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
+		{RelationKind: iocontracts.RelDerivedFrom, Subject: iocontracts.CADGraphEntityCadQueryPath, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
+		{RelationKind: iocontracts.RelHasFace, Subject: iocontracts.CADGraphEntitySolidState, Object: iocontracts.CADGraphEntityFace},
+		{RelationKind: iocontracts.RelHasEdge, Subject: iocontracts.CADGraphEntityFace, Object: iocontracts.CADGraphEntityEdge},
+		{RelationKind: iocontracts.RelHasVertex, Subject: iocontracts.CADGraphEntityEdge, Object: iocontracts.CADGraphEntityVertex},
+		{RelationKind: iocontracts.RelAdjacentTo, Subject: iocontracts.CADGraphEntityFace, Object: iocontracts.CADGraphEntityFace},
+		{RelationKind: iocontracts.RelHasPointProbe, Subject: iocontracts.CADGraphEntitySolidState, Object: iocontracts.CADGraphEntityPointProbe},
+		{RelationKind: iocontracts.RelEndpointOf, Subject: iocontracts.CADGraphEntityEdgeEndpoint, Object: iocontracts.CADGraphEntityEdge},
+		{RelationKind: iocontracts.RelAddsMaterial, Subject: feature, Object: iocontracts.CADGraphEntityRegion},
+		{RelationKind: iocontracts.RelRemovesMaterial, Subject: feature, Object: iocontracts.CADGraphEntityRegion},
+		{RelationKind: iocontracts.RelPartOf, Subject: iocontracts.CADGraphEntityRegion, Object: feature},
 	}
 }
 
-func allMeasurementKeys() []string {
-	keys := []string{}
+// declaredMeasurementIdentities is the P0 measurement cell table in
+// graph-completeness.md §5. It includes the stored `pair` distance residue.
+func declaredMeasurementIdentities() []measurementIdentity {
+	identities := []measurementIdentity{}
 	for _, valueKind := range solidStateMeasurementKinds() {
-		keys = append(keys, relationKey(iocontracts.CADGraphEntitySolidState, valueKind))
+		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntitySolidState, MeasurementKind: valueKind})
 	}
 	for _, valueKind := range faceMeasurementKinds() {
-		keys = append(keys, relationKey(iocontracts.CADGraphEntityFace, valueKind))
+		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntityFace, MeasurementKind: valueKind})
 	}
 	for _, valueKind := range edgeMeasurementKinds() {
-		keys = append(keys, relationKey(iocontracts.CADGraphEntityEdge, valueKind))
+		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntityEdge, MeasurementKind: valueKind})
 	}
-	keys = append(keys,
-		relationKey(iocontracts.CADGraphEntityVertex, iocontracts.MeasureCentroid),
-		relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureVolumeChange),
-		relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureTopologyChange),
-	)
 	for _, valueKind := range probeMeasurementKinds() {
-		keys = append(keys, relationKey(iocontracts.CADGraphEntityPointProbe, valueKind))
+		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntityPointProbe, MeasurementKind: valueKind})
 	}
 	for _, valueKind := range regionMeasurementKinds() {
-		keys = append(keys, relationKey(iocontracts.CADGraphEntityRegion, valueKind))
+		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntityRegion, MeasurementKind: valueKind})
 	}
-	keys = append(keys, relationKey(iocontracts.CADGraphEntityCadQueryProfile, iocontracts.MeasureArea))
-	sort.Strings(keys)
-	return keys
-}
-
-func splitMeasurementKey(key string) (iocontracts.CADGraphEntityType, iocontracts.MeasurementType) {
-	for index := 0; index < len(key); index++ {
-		if key[index] == '|' {
-			return iocontracts.CADGraphEntityType(key[:index]), iocontracts.MeasurementType(key[index+1:])
-		}
-	}
-	return "", ""
+	identities = append(identities,
+		measurementIdentity{Subject: iocontracts.CADGraphEntityVertex, MeasurementKind: iocontracts.MeasureCentroid},
+		measurementIdentity{Subject: iocontracts.CADGraphEntityOperation, MeasurementKind: iocontracts.MeasureVolumeChange},
+		measurementIdentity{Subject: iocontracts.CADGraphEntityOperation, MeasurementKind: iocontracts.MeasureTopologyChange},
+		measurementIdentity{Subject: iocontracts.CADGraphEntityCadQueryProfile, MeasurementKind: iocontracts.MeasureArea},
+		measurementIdentity{Subject: iocontracts.CADGraphEntityPair, MeasurementKind: iocontracts.MeasureDistance},
+	)
+	return identities
 }

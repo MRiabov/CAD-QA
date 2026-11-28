@@ -127,6 +127,39 @@ manifest-last rule before `05` exists.
 - `test_05_support_table_mismatch` — a support table whose hash or schema version
   differs from the plan's blocks as an input error before any check runs.
 
+## Pool verification (pre-release)
+
+`05` cannot run its `full` mode before a release exists, so the absence
+derivation is also verified directly over a real pre-release pool run. The check
+is a Go test in the `05` package and skips when the run directory is absent,
+because run state is repository-external:
+
+```bash
+CADQA_W3C_RUN_DIR=runs/manual_verification/p0-w3c-absence/runs/run0001 \
+CADQA_W3C_ABSENCE_OUT=runs/manual_verification/p0-w3c-absence \
+  (cd generator && go test -count=1 \
+    ./internal/stages/05-validate-and-export-release/ \
+    -run TestAbsenceLedgerOverPoolRun)
+```
+
+`TestAbsenceLedgerOverPoolRun` derives the ledger from the run's failure
+partitions and `GraphCompletenessReport` set, asserts the program rows by reason
+and disposition, asserts that every declared must-extract cell is realized, and
+asserts the blocker set. With `CADQA_W3C_ABSENCE_OUT` set it writes
+`absence-ledger.parquet`, which is the file the dataset browser reads.
+
+The derivation's unit tests are
+`TestAbsenceLedgerRecordsEveryRejectedProgram`, `TestAbsenceLedgerBlocksAnExtractorGap`,
+`TestAbsenceLedgerCapabilityCellWithoutGraph`,
+`TestAbsenceLedgerRequiresEveryDeclaredCell`,
+`TestAbsenceLedgerDuplicateProgramFailureBlocks`,
+`TestAbsenceLedgerIgnoresTaskFailures`, and
+`TestAbsenceLedgerCapacityFromDeficit`.
+
+The dataset release geometry residual ledger is written by
+[`residual_sample.py`](../../devtools/residual-sample.md), not by `05`, and has
+its own test contract. A pre-release run does not produce it.
+
 ## P1 transfer overlap (not P0)
 
 These tests run only at P1, when the release reads an external benchmark set.

@@ -1,6 +1,6 @@
 # Residual sample tool
 
-**Status:** `planned`, contract written 2026-11-28. The tool draws the dataset
+**Status:** `available`, contract written 2026-11-28. The tool draws the dataset
 release geometry residual-defect sample and writes the dataset release geometry
 residual ledger. It closes the operational half of `MC-91`; the ledger schema and
 the sampling policy are owned by
@@ -49,11 +49,16 @@ reviewer can reproduce the draw. A different seed is a different draw and a
 different ledger, not an edit.
 
 `--differential-cache` caches per-program differential reports by
-`(program_sha256, differential_version, tolerance_policy_sha256)`. A cache hit is
-a row of the ledger, not a skipped program.
+`(program_sha256, graph_artifact_sha256, differential_version,
+tolerance_policy_sha256)`. The graph artifact hash is in the key because a graph
+rebuilt from the same program can carry different measurements; keying by the
+program alone would replay the old graph's report after a graph-rule change. A
+cache hit is a row of the ledger, not a skipped program.
 
 The tool prints the run directory, the pool hash, the draw seed and hash, the
-sample size, and the output path before it exits.
+sample size, and the output path before it exits. It exits 0 when it writes a
+clean ledger and 1 when a comparison is a mismatch or an input is malformed; the
+ledger is written in both cases so the mismatch is inspectable.
 
 ## 3. Inputs
 
@@ -76,8 +81,14 @@ The tool reads exactly these inputs:
 
 The **pinned dataset release program pool** is the selected program set the
 release would draw tasks from: the `01c` pool rows whose `program_id` appears in
-the release table when a release exists, otherwise the full `01c` pool. The tool
-records which of the two it used.
+the release table when a release exists, otherwise the programs with an accepted
+`02c` graph. The tool records which of the two it used in `draw.json`.
+
+A pre-release run has no release table, and the full `01c` pool includes programs
+that were rejected before a graph existed; those have nothing to compare. The
+accepted-graph set is the conservative choice: it is a superset of any release's
+program set, so a clean census bounds the release pool too, and a rejection is
+accounted for by the dataset release absence ledger rather than by this ledger.
 
 ## 4. Draw
 
@@ -109,7 +120,7 @@ one function, versioned as a unit, not a collection of ad hoc checks:
 
 | Version | Compared set |
 |---|---|
-| `cadqa-graph-differential-v1` | Final solid state entity counts by entity kind; face/edge/vertex incidence; the P0 per-entity measurements in the measurement catalog: state volume, bounding box, centroid and counts; face area, bounding box, centroid; edge length, bounding box, centroid; vertex centroid. |
+| `cadqa-graph-differential-v2` | Final solid state entity counts by entity kind; face/edge/vertex incidence; the P0 per-entity measurements in the measurement catalog: state volume, bounding box, centroid and counts; face area and centroid; edge length and centroid; vertex centroid. Only the solid state has a bounding box (`DS-ADR-24`). |
 
 The differential deliberately does **not** compare AST provenance, effect deltas,
 CadQuery workplanes, CadQuery selectors, pair relations, pair `distance`, regions,
@@ -143,11 +154,13 @@ release_id(run_manifest) = "cadqarel:" + sha256(canonical_json(release_inputs))
 [`release-dataset-contract.md` §7.1](../../requirements/release-dataset-contract.md#71-release-identity):
 `generator_version`, `implementation_scope`,
 `external_dataset_manifest_sha256`, `balance_policy_sha256`,
-`prompt_template_version`, `prompts_yaml_sha256`, and `release_seed`. The helper
-lives beside the release code, not in the tool, so the tool and `05` cannot
-compute different ids. The tool reads the external dataset manifest hash and the
-policy file hashes the same way `05` does; a missing input is an error, not a
-null `release_id`.
+`prompt_template_version`, `prompts_yaml_sha256`, and `release_seed`. The Go
+helper lives beside the release code; the Python tool mirrors it, because the
+generator is not imported by a devtool. The two cannot drift silently: one
+fixture is pinned as a constant in `release_id_fixture_test.go` (the `05`
+package) and in the Python test, so a change to either formula fails a test. The
+tool reads the external dataset manifest hash and the policy file hashes the
+same way `05` does; a missing input is an error, not a null `release_id`.
 
 Because the release identity is a function of declared inputs, a pre-release run
 can compute the id the release will have. `05` recomputes it at export and blocks
@@ -200,7 +213,9 @@ Python devtool. They cover:
   declared version disagrees with the ledger.
 - `test_residual_sample_release_id_agrees_with_export` — the tool's pre-release
   `release_id` equals the `05` helper's id for the same manifest, and a changed
-  release input changes both.
+  release input changes both. The parity is pinned by one fixture and one
+  constant in `release_id_fixture_test.go` (the `05` package) and the Python
+  fixture test, so neither implementation can drift alone.
 - `test_residual_sample_mismatch_names_kinds` — a graph with a missing face
   centroid and an extra edge writes a `mismatch` row whose `mismatch_kinds`
   names both, and the ledger has `status: mismatch`, not a disposition.
@@ -215,4 +230,10 @@ it needs CadQuery; the test owns the assertion, not the tool.
   the extraction-graph oracle set own that.
 - That the sample is representative beyond the pinned pool and the recorded seed.
 - That a clean sample finds a defect class the differential cannot see.
+- That an accepted graph's final state is valid. The differential does not compare
+  `is_valid`; 82 of the 1,273 accepted W3c graphs have an invalid final state, and
+  one has nondeterministic face splitting under a fresh execution. `02c` accepts
+  an invalid final state today, so a clean sample is not evidence for those
+  programs until the state is rejected or excluded from the pool
+  ([`validation.md`](../pipeline/extraction/validation.md#invalid-final-state)).
 - That the release can export. `05` owns the release gate and the arithmetic check.

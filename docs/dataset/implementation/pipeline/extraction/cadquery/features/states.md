@@ -33,7 +33,9 @@ solid detection are in [`../algorithm/geometry-classification.md`](../algorithm/
 - A non-solid result for a solid state producing operation is a `non_solid_result`
   failure.
 - An invalid shape is recorded with `is_valid = false`; it cannot support an
-  answer.
+  answer. No stage rejects it from the accepted-graph pool yet; the gate is
+  `missing` in
+  [`validation.md`](../../validation.md#invalid-final-state).
 - A failed operation produces a failure tombstone, not a state.
 - The final state is the last shape snapshot in operation order. If a program
   produces no state, execution fails with `no_state`.

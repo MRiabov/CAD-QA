@@ -33,8 +33,8 @@ func TestRegionMeasurementsCopyTheMeasuredSolid(t *testing.T) {
 	if err := b.regionMeasurements(); err != nil {
 		t.Fatalf("region measurements: %v", err)
 	}
-	if len(b.Measurements) != 4 {
-		t.Fatalf("measurements = %d, want 4", len(b.Measurements))
+	if len(b.Measurements) != 3 {
+		t.Fatalf("measurements = %d, want 3 (the region has no box)", len(b.Measurements))
 	}
 	byMeasurementType := map[iocontracts.MeasurementType]iocontracts.GraphMeasurement{}
 	for _, measurement := range b.Measurements {
@@ -53,9 +53,6 @@ func TestRegionMeasurementsCopyTheMeasuredSolid(t *testing.T) {
 	area, ok := byMeasurementType[iocontracts.MeasureArea]
 	if !ok || area.Unit != iocontracts.UnitSquareMillimetre {
 		t.Fatalf("area measurement = %+v, want square millimetres", area)
-	}
-	if _, ok := byMeasurementType[iocontracts.MeasureBoundingBox]; !ok {
-		t.Fatal("region has no bounding-box measurement")
 	}
 	if _, ok := byMeasurementType[iocontracts.MeasureCentroid]; !ok {
 		t.Fatal("region has no centroid measurement")

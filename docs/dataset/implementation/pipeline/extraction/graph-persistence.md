@@ -119,7 +119,7 @@ rejects the graph.
 | `area` | `scalar` | `square_millimetre` | `face`, `cadquery_profile`, `region` | null |
 | `length` | `scalar` | `millimetre` | `edge`, `cadquery_path_segment` | null |
 | `distance` | `scalar` | `millimetre` | `face`, `edge` | `face`, `edge` |
-| `bounding_box` | `bounding_box` | `millimetre` | `solid_state`, `face`, `edge`, `region` | null |
+| `bounding_box` | `bounding_box` | `millimetre` | `solid_state` | null |
 | `centroid` | `point` | `millimetre` | `solid_state`, `face`, `edge`, `vertex`, `region` | null |
 | `probe_point` | `point` | `millimetre` | `point_probe` | null |
 | `distance_to_face_surface` | `scalar` | `millimetre` | `point_probe` | null |

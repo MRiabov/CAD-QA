@@ -354,7 +354,7 @@ type RuntimeSelectorRow struct {
 	CadQuerySelectorID       string   `parquet:"selector_id"`
 	SelectedEntityCategory   string   `parquet:"selected_entity_category"`
 	StateID                  string   `parquet:"state_id"`
-	SelectedEntityIDs        []string `parquet:"selected_entity_ids"`
+	SelectedEntityIDs        []string `parquet:"selected_entity_ids,list"`
 	Count                    int64    `parquet:"count"`
 	TextSpan                 TextSpan `parquet:"source_span"`
 }

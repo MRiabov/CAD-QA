@@ -227,6 +227,12 @@ func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineSt
 		}
 		inputs["execution_environment"] = string(environmentHash)
 	}
+	if pipelineStage == iocontracts.Stem02cBuildCADGraph {
+		// The graph rule set is part of every unit's graph identity. Without it
+		// here a rule-table bump leaves the completed stage marker valid and the
+		// resume skips 02c, so the run keeps graphs built by the old rules.
+		inputs["graph_rule_set_version"] = build_cad_graph.GraphRuleSetVersion
+	}
 	policyHashes := pipelineStagePolicyHashes(pipelineStage, e.manifest)
 	document := pipelineStageIdentityDocument{
 		PipelineStage:     pipelineStage,

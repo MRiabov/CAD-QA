@@ -43,7 +43,7 @@ the graph has it.
 | Count | `face_count`, `edge_count`, `vertex_count` | solid state, face |
 | Membership | `is_inside` with a point or point probe | solid state |
 | Position | `centroid` | face, edge, vertex, region, solid state |
-| Extent | `bounding_box` | solid state, face, edge, region |
+| Extent | `bounding_box` | solid state |
 | Material change | `volume_change` | operation |
 | Topology change | `topology_change` | operation |
 
@@ -56,17 +56,14 @@ the graph has it.
 | solid state | `centroid` | Position: the center of mass |
 | solid state | `face_count`, `edge_count`, `vertex_count` | Count |
 | face | `area` | Area |
-| face | `bounding_box` | Extent |
 | face | `centroid` | Position: the area centroid, and the comparison clue on a centroid coordinate |
 | face | `edge_count`, `vertex_count` | Count |
 | edge | `length` | Length |
-| edge | `bounding_box` | Extent |
 | edge | `centroid` | Position: the length centroid, the midpoint only for a straight edge |
 | vertex | `centroid` | Position: the vertex point |
 | CadQuery profile | `area` | Area |
 | region | `volume` | Volume; target only |
 | region | `area` | Area; target only |
-| region | `bounding_box` | Extent; target only |
 | region | `centroid` | Position: the center of mass; target only |
 | point probe | `probe_point` | Membership: the point literal |
 | point probe | `distance_to_face_surface` | none: the clear-case margin evidence |

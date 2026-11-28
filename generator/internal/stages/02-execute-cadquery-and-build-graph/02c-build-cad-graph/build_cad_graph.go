@@ -20,7 +20,7 @@ import (
 )
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
-const GraphRuleSetVersion = "cadqa-graph-rules-w4"
+const GraphRuleSetVersion = "cadqa-graph-rules-w8"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).

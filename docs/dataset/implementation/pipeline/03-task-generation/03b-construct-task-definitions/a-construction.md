@@ -192,9 +192,7 @@ margin    = 100 × geometric_tolerance × d
 ([`graph-persistence.md`](../../extraction/graph-persistence.md)), so an override
 recorded on the relation or measurement moves both bands. `d` is the size of the
 entity the predicate is about, read from the graph, not from a kernel call: the
-diagonal of the entity's `bounding_box` measurement for a face, edge, or vertex;
-the smaller endpoint's diagonal for a pair; the solid state's diagonal for a state
-property or a point. A point has no size of its own, which is why the state
+solid state's diagonal for every predicate it scales; the smaller endpoint's solid state diagonal for a pair. A face, edge, region, or vertex has no box of its own (`DS-ADR-24`). A point has no size of its own, which is why the state
 supplies the scale.
 
 - **Zero-tolerance predicate.** `coplanar_with`, `coaxial_with`, a parallel or

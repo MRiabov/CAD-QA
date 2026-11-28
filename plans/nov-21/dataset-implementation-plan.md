@@ -153,7 +153,7 @@ depends on it.
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; the two oracle records remain `proposed` calibration data (`P2-W4`) |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Done 2026-11-28; owner `pass`, merged as `09bebd2` |
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
-| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Open |
+| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample found 82 accepted graphs with an invalid final state, one of which has nondeterministic fillet topology, so the `v2` sample must reject or exclude invalid states and compare validity; the `03b` capacity half waits on the task layer |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
@@ -484,6 +484,107 @@ at the pinned revision.
   drawn uniformly from the pinned dataset release program pool and run through
   the kernel-oracle differential; `residual_sample.py` writes the ledger.
 
+**Landed.** `05` derives the ledger from the failure partitions, the
+`GraphCompletenessReport` set, and the deficit ledger; it writes the ledger
+before the review gate and blocks on a capability cell, an `extractor_gap` row,
+a duplicate program rejection, or a missing program identity. `02c` report rows
+carry `relation:<relation_kind>@<subject_kind>-><object_kind>` and
+`measurement:distance@pair`, so a capability cell is readable from the artifact
+alone.
+
+**Landed.** `residual_sample.py` implements the written contract: the pool, the
+uniform draw, the census, the `cadqa-graph-differential-v1` compared set, the
+ledger, and the release-id mirror pinned to the `05` helper by a shared fixture.
+
+The derivation is exercised by `TestAbsenceLedgerOverPoolRun`, an env-gated Go
+test in the `05` package: the pool run is repository-external state, so the test
+skips without `CADQA_W3C_RUN_DIR` and writes the ledger when
+`CADQA_W3C_ABSENCE_OUT` is set. The `full` release path that calls the derivation
+is still `P0-W6b`; `05` continues to reject `full` until that work lands.
+
+**Pool ledger, derived 2026-11-28.** Over
+`runs/manual_verification/p0-w3c-absence/runs/run0001` the run has 1,273
+accepted graphs and 199 failure rows (196 at `02b`, 3 at `02c`). The ledger has
+one `absence-program` row per failure, zero `absence-capability` rows, zero
+`absence-capacity` rows, and 36 `extractor_gap` blockers
+(`fingerprint_collision` 23, `missing_state` 12, `internal` 1), so it blocks the
+export as the review gate requires. The `02c` reports carry the must-extract
+cell identity, and every declared cell is realized, so no capability row exists
+to block.
+
+The run is new because `graph_builder` moved 4 to 5, which changes the run id;
+the `02c` rules changed too, so every graph recomputes. `02b` did not need to
+recompute: the runtime extraction result hash is identical for 1,269 of the
+1,273 accepted programs. It recomputed 1,304 units anyway because the run was
+pointed at `runs/cache` instead of the W3b run's warm cache at
+`runs/manual_verification/p0-w3b-full-pool/runs/cache` (1,628 `02b` entries), so
+the 17-second hardlink restore in `e7cec50` never applied.
+
+That cold cache also changed the failure set. The run has 38 more `timeout`
+rejections than W3b (71 vs 31): those are programs W3b captured successfully and
+this run re-executed, while 28 programs W3b rejected at `02a` now normalize and
+proceed. With the W3b cache selected they would have restored, not timed out.
+The 199 rows account for this run correctly, but the 71 timeouts are an artifact
+of the cold cache and concurrent load, not a corpus change; `P0-W3b` should not
+read the delta as a revision result.
+
+**Open.** The post-optimization residual sample and the `03b` deficit ledger. A
+pre-release run has no task layer, so it contributes program and
+extraction-capability rows only, and its residual pool is the accepted-graph set,
+a superset of any release's program set.
+
+**Warm cache for the next run.** The W3b cache at
+`runs/manual_verification/p0-w3b-full-pool/runs/cache` holds 1,628 `02b` entries
+and 1,367 `02c` graph entries (15 GB). It is under the primary checkout, not this
+worktree. The next extraction-optimization worktree must pass it as
+`--cache-dir`; `O5a` in the rerun plan is the guard that stops a cold cache from
+silently re-executing.
+
+**Residual sample, 2026-11-28 (v1, 300/300).** The completed sample has 189
+mismatches. 188 are `edge_bounding_box`, which `DS-ADR-24` removes. One program,
+`cadqaprog:407908b5a98a741d625217faa0c1c2e2d288fecf0cb2281ebddfee5bc0b42749`
+at draw index 216, has a face-identity mismatch: `missing_face` 2,
+`orphan_face` 4, `orphan_has_edge`, and `state_face_count` 101 vs 103.
+
+That mismatch is diagnosed in
+[`validation.md#invalid-final-state`](../../docs/dataset/implementation/pipeline/extraction/validation.md#invalid-final-state):
+the program's final fillet returns an invalid shape (`is_valid = false`), and
+repeated fresh executions of its canonical text produce
+100–103 faces, with edges 294, vertices 196, and volume
+779,245.851871 unchanged. `02b` recorded the 103-face split; the differential
+reproduced 101 faces. `02c` is faithful to the recorded state, so this is kernel
+nondeterminism on an invalid solid, not a graph-builder defect.
+
+The class is larger than one program: 82 of the 1,273 accepted graphs have an
+invalid final state, and 25 of the 300 drawn programs are invalid. The
+differential does not compare `is_valid`, so 24 of those 25 pass silently. An
+invalid shape cannot support an answer, so the `v2` sample must either reject
+invalid final states at `02c` as `corpus_defect` or exclude them from the residual
+pool, and it must compare validity. Until then the sample cannot claim the release
+bound. The ledger and its 300 reports are at
+`runs/manual_verification/p0-w3c-absence/residual-sample/`.
+
+**Defects the differential exposed.** Two independent problems sit behind the
+curved-edge mismatches, and the first is fixed here:
+
+1. `02c` derived an edge centroid as the midpoint of its chord and stored it as a
+   derived measurement, while `02b` had already put the curve's center of mass
+   in the edge fingerprint. A straight edge hides the difference; every arc
+   carried two different centroids for one entity. The measurement now copies
+   `fingerprint.centroid` (`TestEdgeCentroidIsTheRuntimeCurveCentroid`).
+2. The `bounding_box` row had no task consumer outside the solid state. The
+   edge had no runtime field, so `02c` stored the chord box, which is wrong for
+   an arc and degenerate for a closed circle; the face and region rows had no
+   verified task either. The owner decided on 2026-11-28 that only the solid
+   state has a bounding box (`DS-ADR-24`). The face, edge, and region rows leave
+   the measurement catalog, the must-extract set, the builder, and the
+   differential; the graph rule set moves to `w8` and the differential to `v2`.
+
+The fingerprint field list itself is now consistent:
+[`canonicalization.md`](../../docs/dataset/implementation/pipeline/extraction/canonicalization.md)
+names `centroid` like [`entities.md`](../../docs/dataset/implementation/pipeline/extraction/cadquery/features/entities.md)
+and the builder.
+
 **Pass condition.** Every absent program, capability, or capacity has a dataset
 release absence ledger row; every program row carries its failure reason and
 disposition; and the residual sample meets `min(pool_size, 300)` at
@@ -807,7 +908,7 @@ points into passes and names the seams they do not cover.
 | `P0-W2` (done 2026-11-27) | the skeleton row | Does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser Tasks view on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | nothing; done | ~15 min |
 | `P0-W3a` | the 100-program slice | Per-program graph entities, relations, measurements, and pair rows; the timing and import distributions against the `DS-ADR-15` budget; ten rejected programs with their reasons and dispositions. | the `02b` timing table, the scope-constants record, and the failure rows; a graph-only browser view is not contracted yet, so the graph itself is read from the completeness report | `P0-W3b` over the full pool | ~1–2 h |
 | `P0-W3b` | the full-pool completeness report | Does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | `P0-W4a` | ~1 h |
-| `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
+| `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views; the absence view can hold the pre-release derivation before the first `05` export | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
 | `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, at least one per M2 target/answer group (`solid_state`/`volume`, `face`/`area`, `edge`/`length`). The owner waived the full review on 2026-11-28 because the skeleton prompt does not render clues; the deferred review moves to `P0-W6a`. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b` (waived 2026-11-28; W4b may proceed); the sample comes from the first M2-only `P0-W5` plan revision | ~1–2 h |
 | `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
 | `P0-W5` | the deficit ledger | Accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | `P0-W6b` | ~30 min |

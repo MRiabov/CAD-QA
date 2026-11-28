@@ -55,7 +55,7 @@ For an entity row:
 | Entity | Centroid | Bounding box | Other |
 |---|---|---|---|
 | `face` | `face.Center()` | `face.BoundingBox()` | `face.Area()`, `face.normalAt()` |
-| `edge` | `edge.Center()` | `edge.BoundingBox()` | `edge.Length()`, `edge.startPoint()`, `edge.endPoint()` |
+| `edge` | `edge.Center()` | none (`DS-ADR-24`) | `edge.Length()`, `edge.startPoint()`, `edge.endPoint()` |
 | `vertex` | `vertex.toTuple()` | none | none |
 
 `face.normalAt()` is called with its default center. A null or zero-length normal

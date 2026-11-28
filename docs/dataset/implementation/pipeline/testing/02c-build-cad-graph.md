@@ -92,6 +92,9 @@ equality, and the state-size rejection before `02c` exists.
 
 - `test_02c_missing_per_entity_measurement` — a missing area or length rejects the
   graph. It is a graph defect, not a data condition.
+- `TestEdgeCentroidIsTheRuntimeCurveCentroid` — an arc's centroid measurement is
+  the runtime fingerprint centroid, the curve's center of mass, not the midpoint
+  of its chord endpoints.
 - `test_02c_over_bound_reference_class` — covered by the pair test above, and
   asserted on the row count, not on a warning.
 - `test_02c_tolerance_override_recorded` — a relation with an overridden tolerance

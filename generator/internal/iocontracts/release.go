@@ -231,6 +231,14 @@ type TaskReviewLedgerRow struct {
 	SceneVersion     *int              `parquet:"scene_version,optional"`
 }
 
+// DatasetReviewLedgerNamespace is the UUID v5 namespace for the three dataset
+// release review ledgers. It is derived from a fixed project URL so every writer
+// computes the same ID without sharing a magic constant.
+var DatasetReviewLedgerNamespace = uuid.NewSHA1(
+	uuid.NameSpaceURL,
+	[]byte("https://github.com/MRiabov/CAD-QA/dataset-review-ledger"),
+)
+
 // AbsenceSubjectKind is the valueKind of key an absence ledger row records.
 type AbsenceSubjectKind string
 
@@ -281,7 +289,7 @@ type ResidualLedgerRow struct {
 	ProgramSHA256         Sha256             `parquet:"program_sha256"`
 	Status                ResidualStatus     `parquet:"status"`
 	MismatchCount         int                `parquet:"mismatch_count"`
-	MismatchKinds         []string           `parquet:"mismatch_kinds"`
+	MismatchKinds         []string           `parquet:"mismatch_kinds,list"`
 	Evidence              *string            `parquet:"evidence,optional"`
 	SampleSeed            string             `parquet:"sample_seed"`
 	PoolSHA256            Sha256             `parquet:"pool_sha256"`
