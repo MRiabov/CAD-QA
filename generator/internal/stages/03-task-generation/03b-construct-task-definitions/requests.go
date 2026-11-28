@@ -57,6 +57,27 @@ func planShare(plan iocontracts.TaskQuotaPlan, family string, members, memberInd
 	return share
 }
 
+// probeDeficitFor records an un-attempted membership request: the bound state
+// has no surviving point probe, so no definition was attempted and no failure
+// row exists (a-construction.md#deficits, 03c resolve deficits).
+func probeDeficitFor(request constructionRequest) iocontracts.DeficitEntry {
+	class := iocontracts.DeficitProbe
+	return iocontracts.DeficitEntry{
+		QuotaTarget:    quotaTargetRef(request),
+		RemainingCount: request.quota,
+		DeficitClass:   &class,
+	}
+}
+
+// quotaTargetRef names the plan cell a request fills.
+func quotaTargetRef(request constructionRequest) iocontracts.QuotaTargetRef {
+	return iocontracts.QuotaTargetRef{
+		TaskReasoningStepCount: request.steps,
+		QuotaDimension:         iocontracts.DimensionTargetCategory,
+		DimensionValue:         string(request.category),
+	}
+}
+
 // shareOf returns one member's exact share of a family budget.
 func shareOf(total, members, memberIndex int) int {
 	if members < 1 {

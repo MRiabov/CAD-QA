@@ -22,6 +22,55 @@ type promptGroup struct {
 	goldText string
 }
 
+// promptBookkeeping groups constructed definitions by prompt identity before
+// acceptance (DS-REQ-35). A group keeps one definition; a group whose gold
+// answers disagree is ambiguous and keeps none.
+type promptBookkeeping struct {
+	groups      map[string]promptGroup
+	ambiguous   map[string]struct{}
+	definitions []iocontracts.TaskDefinition
+}
+
+// promptDecision is the outcome of offering one definition to the groups.
+type promptDecision struct {
+	accepted      bool
+	removedTaskID string
+	ambiguous     bool
+}
+
+func newPromptBookkeeping() *promptBookkeeping {
+	return &promptBookkeeping{
+		groups:    map[string]promptGroup{},
+		ambiguous: map[string]struct{}{},
+	}
+}
+
+// offer adds, dedupes, or contradicts one definition. A duplicate is not
+// accepted and writes no failure row; a contradiction removes the group and
+// reports the task id the caller must drop from its accepted count.
+func (b *promptBookkeeping) offer(definition iocontracts.TaskDefinition) (promptDecision, error) {
+	identity, err := promptIdentityOf(definition)
+	if err != nil {
+		return promptDecision{}, err
+	}
+	if _, ok := b.ambiguous[identity]; ok {
+		return promptDecision{}, nil
+	}
+	if group, ok := b.groups[identity]; ok {
+		if group.goldText == goldTextOf(definition) {
+			// A prompt_unique duplicate: not accepted, no failure row.
+			return promptDecision{}, nil
+		}
+		b.ambiguous[identity] = struct{}{}
+		delete(b.groups, identity)
+		b.definitions = removeDefinition(b.definitions, group.taskID)
+		return promptDecision{removedTaskID: group.taskID, ambiguous: true}, nil
+	}
+	b.groups[identity] = promptGroup{taskID: definition.TaskID, goldText: goldTextOf(definition)}
+	b.definitions = append(b.definitions, definition)
+	return promptDecision{accepted: true}, nil
+}
+
 // constructProgram runs one program pass: the graph and census are loaded once
 // and every request assigned to the program is filled from the same pass
 // (TG-10).
@@ -30,6 +79,13 @@ func constructProgram(program ProgramGraph, input Input, members, memberIndex in
 	if err != nil {
 		return programOutcome{}, err
 	}
+	return constructProgramOnGraph(program, input, graph, members, memberIndex)
+}
+
+// constructProgramOnGraph is the program pass over an already loaded graph. The
+// loader is the only difference from constructProgram, so a pass-level test can
+// use a synthetic graph without writing Parquet parts.
+func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, members, memberIndex int) (programOutcome, error) {
 	census := censusForProgram(input.Plan, program.ProgramSHA256, graph.identity, graph)
 	share := planShare(input.Plan, program.CadevolveProgramFamilyID, members, memberIndex)
 	requests := requestsFor(input.Plan, program.CadevolveProgramFamilyID, share, census)
@@ -39,10 +95,15 @@ func constructProgram(program ProgramGraph, input Input, members, memberIndex in
 	}
 	pass := newConstructionPass(graph, program, input.Plan, input.ConstructionSeed, attemptLimit)
 	outcome := programOutcome{}
-	groups := map[string]promptGroup{}
-	ambiguous := map[string]struct{}{}
+	bookkeeping := newPromptBookkeeping()
 	for _, request := range requests {
 		if request.quota < 1 {
+			continue
+		}
+		if request.meaning == iocontracts.AnswerMembership && !graph.hasPointProbe() {
+			// No definition was attempted: the bound state has no surviving
+			// point probe, so the class is a probe deficit, not a failure row.
+			outcome.deficits = append(outcome.deficits, probeDeficitFor(request))
 			continue
 		}
 		projected, projectionErr := pass.projection(request.category, request.meaning, request.format)
@@ -77,37 +138,28 @@ func constructProgram(program ProgramGraph, input Input, members, memberIndex in
 				rejections = append(rejections, *rejected)
 				continue
 			}
-			identity, identityErr := promptIdentityOf(definition)
-			if identityErr != nil {
-				return outcome, identityErr
+			decision, decisionErr := bookkeeping.offer(definition)
+			if decisionErr != nil {
+				return outcome, decisionErr
 			}
-			if _, ok := ambiguous[identity]; ok {
-				continue
-			}
-			if group, ok := groups[identity]; ok {
-				if group.goldText == goldTextOf(definition) {
-					// A prompt_unique duplicate: not accepted, no failure row.
-					continue
-				}
-				ambiguous[identity] = struct{}{}
-				outcome.definitions = removeDefinition(outcome.definitions, group.taskID)
+			if decision.ambiguous {
 				accepted--
-				delete(groups, identity)
 				rejections = append(rejections, rejection{
 					reason: "prompt_ambiguous",
 					detail: "two definitions share a prompt identity and disagree on the gold answer",
 				})
 				continue
 			}
-			groups[identity] = promptGroup{taskID: definition.TaskID, goldText: goldTextOf(definition)}
-			outcome.definitions = append(outcome.definitions, definition)
-			accepted++
+			if decision.accepted {
+				accepted++
+			}
 		}
 		if accepted < request.quota {
 			outcome.deficits = append(outcome.deficits, deficitFor(request, request.quota-accepted, budgetExhausted))
 		}
 		outcome.failures = append(outcome.failures, rejectionRows(program, rejections)...)
 	}
+	outcome.definitions = bookkeeping.definitions
 	sort.Slice(outcome.definitions, func(left, right int) bool {
 		return outcome.definitions[left].TaskID < outcome.definitions[right].TaskID
 	})
@@ -143,13 +195,8 @@ func deficitFor(request constructionRequest, remaining int, budgetExhausted bool
 	if budgetExhausted {
 		detail = "construction_budget"
 	}
-	ref := iocontracts.QuotaTargetRef{
-		TaskReasoningStepCount: request.steps,
-		QuotaDimension:         iocontracts.DimensionTargetCategory,
-		DimensionValue:         string(request.category),
-	}
 	return iocontracts.DeficitEntry{
-		QuotaTarget:      ref,
+		QuotaTarget:      quotaTargetRef(request),
 		RemainingCount:   remaining,
 		DeficitClass:     &deficitClass,
 		AllocationDetail: &detail,

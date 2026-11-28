@@ -108,10 +108,12 @@ redundant-clue rejection, and the no-cover deficit before `03b` exists.
 
 `test_03b_clue_capability` — one parametric test over the clue kinds. For every
 set-narrowing kind, a witness graph where the clue leaves at least two candidates.
-For every computed selection, a witness where the input set has at least two
-candidates and the selection leaves one. A global identity name has no witness and
-is rejected. The witness fixtures are a work item; the test names the capability
-each one must provide.
+A computed selection (rank, extreme) is aggregation, which is P1 and not a fact
+in the closed vocabulary, so the `P0-W4a` test asserts that the aggregation check
+is not evaluated and the fact vocabulary emits none; its two-candidate witness
+lands with the P1 aggregation work. A global identity name has no witness and is rejected. The
+witness fixtures are a work item; the test names the capability each one must
+provide.
 
 `test_03b_answer_group` — the box face-area program has two 100 mm² faces. A clue
 chain that leaves both produces one accepted definition whose
@@ -154,27 +156,30 @@ names the test that carries the assertion, so the contract and the suite agree.
 
 | Contract test | Implementation |
 |---|---|
-| `test_03b_golden_record` | `Test03bGoldenRecordContract`; red until `02b` CadQuery selector capture lands (`P0-W3a`). |
-| `test_03b_validity_record_is_complete` | missing — `P0-W4a`. |
+| `test_03b_golden_record` | `Test03bGoldenRecordContract`, green once `02b` CadQuery selector capture landed (`P0-W3a`). |
+| `test_03b_validity_record_is_complete` | `Test03bValidityRecordIsComplete`. |
 | `test_03b_property_over_constructed_definitions` | `Test03bPropertyOverConstructedDefinitions`. |
-| `test_03b_predicate_margin` | partial: `TestMeasurementFactsUseMarginSafeMidpoints` covers fact thresholds; the constructed-row margin cases are missing — `P0-W4a`. |
-| `test_03b_geometry_required` | missing — `P0-W4a`. |
+| `test_03b_predicate_margin` | `Test03bPredicateMarginConstructedRows` covers the constructed predicate ranges and the membership margin; `TestMeasurementFactsUseMarginSafeMidpoints` covers the fact thresholds. |
+| `test_03b_geometry_required` | `Test03bGeometryRequired`. |
 | `test_03b_shortcut_resistance` | missing — P1. |
 | `test_03b_redundant_clue_rejected` | `TestNonNarrowingClueIsRejected` and `TestCoverSearchRefusesToPad`. |
-| `test_03b_clue_capability` | missing — `P0-W4a`. |
+| `test_03b_clue_capability` | `Test03bClueCapability`. |
 | `test_03b_answer_group` | `TestCoverSearchKeepsAnswerEquivalentCandidates`. |
-| `test_03b_prompt_ambiguous` | partial: `TestPromptIdentityGroupsEqualAnswerWitnesses` covers the equal-answer group; the disagreeing-answer case is missing — `P0-W4a`. |
-| `test_03b_necessary_clue_bound` | partial: `TestCoverSearchRefusesToPad` covers the no-pad rule; the `m`-distinct-answer bound is missing — `P0-W4a`. |
-| `test_03b_answer_projection_once` | missing — `P0-W4a`. |
-| `test_03b_probe_deficit` | missing — `P0-W4a`. |
+| `test_03b_prompt_ambiguous` | `TestPromptIdentityGroupsEqualAnswerWitnesses` covers the equal-answer group; `Test03bPromptAmbiguousDisagreeingAnswers` covers the disagreeing-answer group. |
+| `test_03b_necessary_clue_bound` | `Test03bNecessaryClueBound` covers the `m`-distinct-answer bound; `TestCoverSearchRefusesToPad` covers the no-pad rule. |
+| `test_03b_answer_projection_once` | `Test03bAnswerProjectionOnce`. |
+| `test_03b_probe_deficit` | `Test03bProbeDeficit`. |
 | `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
 | `test_03b_construction_budget_exhausted` | `TestCoverSearchReportsBudgetExhaustion`. |
 
 `P0-W4a` closes only when every `missing` row in this table has a passing test or
-a recorded contract rename. The four tests the audit named — probe deficit,
-answer projection once, clue capability, and construction budget — are the first
-three `missing` rows plus the one already implemented as
-`TestCoverSearchReportsBudgetExhaustion`.
+a recorded contract rename. The table has one remaining `missing` row,
+`test_03b_shortcut_resistance`, which is a P1 rule and is not part of this
+milestone. The five tests the milestone closed — validity record completeness,
+geometry requirement, clue capability, answer projection once, and probe deficit
+— are the rows that were `missing` for `P0-W4a`; the constructed-row margin,
+disagreeing-answer prompt, and `m`-distinct-answer bound rows are no longer
+partial.
 
 ## What this does not prove
 

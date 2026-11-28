@@ -287,6 +287,9 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 			BalancePolicyVersion:    p.plan.BalancePolicyVersion,
 		},
 	}
+	if rejected := checkGeometryRequiredRecorded(definition.GeometryRequired, definition.TaskClues, definition.AnswerMeaning); rejected != nil {
+		return iocontracts.TaskDefinition{}, rejected, nil
+	}
 	taskID, err := taskIDOf(definition)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
@@ -371,6 +374,21 @@ func geometryRequired(clues []iocontracts.TaskClue, meaning iocontracts.AnswerMe
 		}
 	}
 	return meaning != iocontracts.AnswerIdentity && meaning != iocontracts.AnswerWorkplaneState
+}
+
+// checkGeometryRequiredRecorded decides the `geometry_required_recorded` rule:
+// the stored flag must equal the flag derived from the solution sequence. It is
+// a rule but not a validity-record check, because `geometry_required` is its own
+// field (a-construction.md#validity-record).
+func checkGeometryRequiredRecorded(stored bool, clues []iocontracts.TaskClue, meaning iocontracts.AnswerMeaning) *rejection {
+	computed := geometryRequired(clues, meaning)
+	if stored == computed {
+		return nil
+	}
+	return &rejection{
+		reason: "geometry_required_recorded",
+		detail: fmt.Sprintf("stored geometry_required is %t, the solution sequence computes %t", stored, computed),
+	}
 }
 
 func pointerTo[T any](value T) *T { return &value }

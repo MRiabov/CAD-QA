@@ -145,9 +145,12 @@ closed in the 2026-11-25 benchmark-program-set pass.
   `box-with-hole`. The set is one record per valid M2 target/answer pair.
 - `MC-103` — the `P0-W4a` test inventory has an implementation map in the `03b`
   construction test contract: every named test is marked implemented, covered by
-  a named test, partial, or missing for `P0-W4a`. The budget test is
-  `TestCoverSearchReportsBudgetExhaustion`; the remaining missing tests are
-  implementation work, not unnamed rules.
+  a named test, or missing for its milestone. The budget test is
+  `TestCoverSearchReportsBudgetExhaustion`; validity completeness, geometry
+  requirement, clue capability, answer projection once, and probe deficit each
+  have a named Go test; the margin, prompt-ambiguity, and necessary-clue-bound
+  rows are no longer partial. `test_03b_shortcut_resistance` is the only
+  remaining missing row, and it is P1.
 - `MC-104` — `AnswerParameter` has a `position_point` group with a `point_kind`
   (face centroid, edge midpoint, vertex point, region centroid, solid-state
   centroid), included in `definition_sha256`. `04` renders the question from the

@@ -533,6 +533,27 @@ vocabulary cell.
 **Pass condition.** The M2 golden records match; the property tests hold for the
 M2 shapes; and the owner accepts the 15–30 constructed definitions.
 
+**Code closure.** The constructor's M2 tail is implemented: the five named tests
+that were missing (`test_03b_validity_record_is_complete`,
+`test_03b_geometry_required`, `test_03b_clue_capability`,
+`test_03b_answer_projection_once`, `test_03b_probe_deficit`) pass, and the three
+partial rows (constructed-row `predicate_margin`, the disagreeing-answer
+`prompt_ambiguous` group, and the `m`-distinct-answer necessary-clue bound) have
+named cases. The implementation map in the
+[`03b` construction test contract](../../docs/dataset/implementation/pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md#implementation-map)
+is the inventory. What remains is the owner checkpoint, not constructor code: the
+15–30 rendered definitions.
+
+**The sample's plan width.** `P0-W4a` does not own production quota allocation;
+`P0-W5` does. The one-cell `03a` plan is the W2 skeleton and is replaced by
+`P0-W5`. The sample therefore takes the **first `P0-W5` plan revision**, which is
+M2-only: it names `solid_state`/`volume`, `face`/`area`, and `edge`/`length` over
+the available graphs and only the cells `03b` implements at this milestone. That
+revision supplies the sample; it is not a throwaway tool and not the full expansion.
+`P0-W4a` stays `Open` until the owner records `pass` on the sample from that
+revision; the full `P0-W5` plan and the expansion/deficit loop follow the full
+`P0-W4b` vocabulary.
+
 **CadQuery selector capture landed.** `02a` accepts the record's program, `02b`
 now evaluates the CadQuery selector at its call point and records the selected
 entity IDs against the receiver state, and `02c` records face positions against
@@ -589,6 +610,16 @@ per program is measured on 50–100 real graphs.
 
 This is the scheduler milestone (`03b-M4`) from the `03b` design doc, where
 `03b` meets `03a` and `03c`.
+
+**The first revision is M2-only.** The first `03a` plan revision names only the
+cells `03b` implements at `P0-W4a`: `solid_state`/`volume`, `face`/`area`, and
+`edge`/`length`. It supplies the sample for the `P0-W4a` owner checkpoint, so it
+lands before the full `P0-W4b` vocabulary and before the full expansion. It does
+not close `P0-W5`: the full plan over the real pool, the `P0-W4b` cells, the
+deficit ledger, and the exercised slow-loop round remain the W5 pass condition.
+A plan revision that names a cell `03b` does not implement yet produces
+`internal` failure rows, not tasks, so the revision must stay M2-only until
+`P0-W4b` lands.
 
 **Pass condition.** A planned release over the real pool with counts reconciled
 at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
@@ -733,7 +764,7 @@ points into passes and names the seams they do not cover.
 | `P0-W3a` | the 100-program slice | Per-program graph entities, relations, measurements, and pair rows; the timing and import distributions against the `DS-ADR-15` budget; ten rejected programs with their reasons and dispositions. | the `02b` timing table, the scope-constants record, and the failure rows; a graph-only browser view is not contracted yet, so the graph itself is read from the completeness report | `P0-W3b` over the full pool | ~1–2 h |
 | `P0-W3b` | the full-pool completeness report | Does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | `P0-W4a` | ~1 h |
 | `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
-| `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b` | ~1–2 h |
+| `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, at least one per M2 target/answer group (`solid_state`/`volume`, `face`/`area`, `edge`/`length`). This is where ambiguous wording is cheapest to fix. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b`; the sample comes from the first M2-only `P0-W5` plan revision | ~1–2 h |
 | `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
 | `P0-W5` | the deficit ledger | Accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | `P0-W6b` | ~30 min |
 | `P0-W6a` | the first rendered prompts | Does each prompt read as a question, is the answer absent, and do the clue-bound entities resolve to the labelled scene entities? | the dataset browser Tasks view on the rendered release and its task review rows | `P0-W6b` | ~1 h |

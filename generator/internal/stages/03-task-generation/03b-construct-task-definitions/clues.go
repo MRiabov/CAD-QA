@@ -29,9 +29,13 @@ const (
 	featurePosition        = "position"
 )
 
-// predicateMargin is the clear-case margin of a task predicate, relative to the
-// compared value: 100 x the default geometric tolerance (graph-content.md 4.2).
-const predicateMargin = 1e-4
+// The clear-case ranges of a task predicate, relative to the compared value
+// (graph-content.md 4.2). The search keeps a wide relative margin; a predicate
+// between the ranges is undecided and fails `predicate_margin`.
+const (
+	predicateTolerance = 0.0
+	predicateMargin    = 1e-4
+)
 
 // evaluatedClue is one typed clue and the answer candidate set it selects.
 type evaluatedClue struct {
@@ -64,6 +68,29 @@ func evaluateCheck(graph *graphView, projection *projection, check iocontracts.C
 		return selected, fmt.Errorf("clue check %s is not in the P0-W4a fact vocabulary", predicateKind(check))
 	default:
 		return selected, fmt.Errorf("clue check has no variant")
+	}
+}
+
+// checkOperand names the graph operand a clue check reads, so a margin detail
+// states what was compared.
+func checkOperand(check iocontracts.ClueCheck) string {
+	switch {
+	case check.Categorical != nil:
+		return check.Categorical.Feature + "=" + check.Categorical.Value
+	case check.Property != nil:
+		return check.Property.Measurement
+	case check.Relation != nil:
+		return string(check.Relation.RelationType)
+	case check.Comparison != nil:
+		return check.Comparison.Measurement
+	case check.AngleRelation != nil:
+		return check.AngleRelation.Measurement
+	case check.Aggregation != nil:
+		return check.Aggregation.Measurement
+	case check.Provenance != nil:
+		return "provenance"
+	default:
+		return "unknown"
 	}
 }
 

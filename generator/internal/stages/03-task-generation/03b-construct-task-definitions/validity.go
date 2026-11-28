@@ -2,6 +2,7 @@ package construct_task_definitions
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
@@ -109,16 +110,27 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	checks = append(checks, pass("clue_necessary", ""))
 
 	// predicate_margin: every predicate is decided by the clear-case margin.
+	marginDetails := make([]string, 0, len(context.chain))
 	for index, clue := range context.chain {
+		if clue.fact.check.Property == nil {
+			// A categorical or relation clue is exact; it has no measurement
+			// threshold to place between the clear-case ranges.
+			marginDetails = append(marginDetails, fmt.Sprintf("clue %d %s %s is exact",
+				index+1, predicateKind(clue.fact.check), checkOperand(clue.fact.check)))
+			continue
+		}
 		ok, margin, err := satisfiesMargin(context.graph, context.projection, clue.fact.check)
 		if err != nil {
 			return validityResult{}, err
 		}
 		if !ok {
-			return fail("predicate_margin", fmt.Sprintf("clue %d is decided by %g relative, below %g", index+1, margin, predicateMargin))
+			return fail("predicate_margin", fmt.Sprintf("clue %d %s %s is decided by %g relative, below the margin %g (tolerance %g)",
+				index+1, predicateKind(clue.fact.check), checkOperand(clue.fact.check), margin, predicateMargin, predicateTolerance))
 		}
+		marginDetails = append(marginDetails, fmt.Sprintf("clue %d %s %s decided at %g relative (tolerance %g, margin %g)",
+			index+1, predicateKind(clue.fact.check), checkOperand(clue.fact.check), margin, predicateTolerance, predicateMargin))
 	}
-	checks = append(checks, pass("predicate_margin", ""))
+	checks = append(checks, pass("predicate_margin", strings.Join(marginDetails, "; ")))
 
 	// answer_equivalence: every remaining candidate gives the answer value.
 	for _, index := range final.indices() {

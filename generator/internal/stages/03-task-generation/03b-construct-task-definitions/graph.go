@@ -32,6 +32,12 @@ type graphView struct {
 	measurements map[measurementKey]iocontracts.GraphMeasurement
 	// series caches the canonical value of a measurement per entity.
 	series map[seriesKey]*float64
+	// reads counts the underlying measurement reads that missed the series
+	// cache, per entity and measurement name. A pass projects each candidate's
+	// answer once, so the count is at most one per candidate and answer meaning
+	// (TG-11); the test reads it to prove the projection is not recomputed per
+	// witness.
+	reads map[seriesKey]int
 }
 
 type relationKey struct {
@@ -73,6 +79,7 @@ func loadGraph(directory, programID, programSHA256 string) (*graphView, error) {
 		reverse:       map[relationKey][]uuid.UUID{},
 		measurements:  map[measurementKey]iocontracts.GraphMeasurement{},
 		series:        map[seriesKey]*float64{},
+		reads:         map[seriesKey]int{},
 	}
 	for _, entity := range nodes {
 		if entity.ProgramID != programID {
@@ -184,6 +191,19 @@ func (g *graphView) hasRelation(entity uuid.UUID, relation iocontracts.RelationT
 		len(g.reverse[relationKey{entity: entity, relation: relation}]) > 0
 }
 
+// hasPointProbe reports whether the final state carries a surviving point
+// probe, so a membership answer can bind it (census, `states_with_point_probe`).
+func (g *graphView) hasPointProbe() bool {
+	return g.hasRelation(g.finalState.EntityKey, iocontracts.RelHasPointProbe)
+}
+
+// measureReadCount is the number of underlying graph reads of one measurement
+// name on one entity. A cached read does not count, so a pass's answer
+// projection is one read per candidate and answer meaning.
+func (g *graphView) measureReadCount(entity uuid.UUID, name string) int {
+	return g.reads[seriesKey{entity: entity, name: name}]
+}
+
 // measuredValue returns the canonical float of one measurement name on one
 // entity, or false when the graph does not measure it. A measurement name is a
 // task-level reading of a graph row: `centroid_x` reads the x component of the
@@ -207,6 +227,10 @@ func (g *graphView) measuredValue(entity uuid.UUID, name string) (float64, bool)
 }
 
 func (g *graphView) readMeasurementName(entity uuid.UUID, name string) (float64, bool) {
+	if g.reads == nil {
+		g.reads = map[seriesKey]int{}
+	}
+	g.reads[seriesKey{entity: entity, name: name}]++
 	switch name {
 	case measurementCentroidX, measurementCentroidY, measurementCentroidZ:
 		row, ok := g.measurement(entity, iocontracts.MeasureCentroid)
