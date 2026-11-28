@@ -197,9 +197,19 @@ func (e *environment) executeCadqueryUnit(
 	partDirectory := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), program.ProgramSHA256)
 	if _, done := completed[program.ProgramSHA256]; done {
 		if _, statErr := os.Stat(partDirectory); statErr == nil {
-			timing.Status = string(iocontracts.RuntimeStatusSuccess)
+			// A committed part may be a failure tombstone: reporting it as a
+			// success overstates the accepted count and hides a rejection.
+			succeeded, err := runtimeSucceeded(partDirectory)
+			if err != nil {
+				return "", false, timing, err
+			}
 			timing.CacheStatus = "cache_hit"
-			return partDirectory, true, timing, nil
+			if succeeded {
+				timing.Status = string(iocontracts.RuntimeStatusSuccess)
+				return partDirectory, true, timing, nil
+			}
+			timing.Status = string(iocontracts.RuntimeStatusFailure)
+			return partDirectory, false, timing, nil
 		}
 		timing.Status = string(iocontracts.RuntimeStatusFailure)
 		timing.CacheStatus = "cache_hit"

@@ -605,13 +605,36 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 	if err != nil {
 		return err
 	}
+	// 02b writes one part per program and records that program's unit identity,
+	// not the pipeline stage identity: the unit is what the cache key names, and
+	// an unrelated version bump must not delete a capture whose inputs are
+	// unchanged. Staleness is therefore checked against the unit identity.
+	astHashes := map[string]string{}
+	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
+		astHashes, err = e.astAcceptedPrograms()
+		if err != nil {
+			return err
+		}
+	}
 	parts := append(append([]string{}, set.SuccessParts...), set.FailureParts...)
 	for _, part := range parts {
 		metadata, err := shared.ReadPartMetadata(part)
 		if err != nil {
 			return err
 		}
-		if metadata["cadqa.artifact_identity_sha256"] == string(identity) {
+		expected := string(identity)
+		if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
+			unitKey := metadata["cadqa.unit_key"]
+			if unitKey == "" {
+				unitKey = filepath.Base(part)
+			}
+			unit, err := e.runtimeUnitIdentity(unitKey, astHashes[unitKey])
+			if err != nil {
+				return err
+			}
+			expected = string(unit)
+		}
+		if metadata["cadqa.artifact_identity_sha256"] == expected {
 			continue
 		}
 		e.logger.Info("remove stale part", "pipeline_stage", pipelineStage, "part", part)

@@ -65,7 +65,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := shared.WriteParquetPart(input.OutputPath, rows, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem01aReadCADEvolveMetadata,
 		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
-		SchemaVersion:          "cadqa-program-metadata-v1",
+		SchemaVersion:          "cadqa-program-metadata-v2",
 		GeneratorVersion:       input.GeneratorVersion,
 		Complete:               true,
 	}); err != nil {

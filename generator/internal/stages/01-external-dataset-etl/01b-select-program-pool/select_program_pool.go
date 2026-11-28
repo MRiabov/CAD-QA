@@ -139,64 +139,135 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		byCollection[collection] = unique
 	}
 
-	// Fill each in-scope collection to its minimum first, then proportionally.
-	for _, collection := range input.Policy.Scope.Collections {
-		candidates := byCollection[collection]
-		taken := 0
-		for _, item := range candidates {
-			if len(active) >= input.Policy.ActiveCount {
-				break
-			}
-			if taken >= input.Policy.CollectionMinimum {
-				break
-			}
-			family := deriveFamily(item.metadata, item.tier)
-			if familyCount[family] >= input.Policy.FamilyCap {
-				exclusions = append(exclusions, iocontracts.ExclusionRow{
-					CADEvolveID:        item.metadata.CADEvolveID,
-					UpstreamCollection: collection,
-					Reason:             iocontracts.ExclusionFamilyCap,
-				})
-				continue
-			}
-			familyCount[family]++
-			taken++
-			active = append(active, selectionRow(item, family, iocontracts.PoolActive))
+	// The policy fills in four passes with a fixed precedence: tag minima, then
+	// collection minima, then a proportional split of the remaining seats, then
+	// the reserve. The hard cap holds at every pass; a lower-priority target never
+	// pushes the active set past it.
+	chosen := make(map[string]bool, input.Policy.ActiveCount)
+	activeTags := make(map[string][]iocontracts.FeatureTag, input.Policy.ActiveCount)
+	familyOf := func(item candidate) string { return deriveFamily(item.metadata, item.tier) }
+	addActive := func(item candidate) bool {
+		cadevolveID := item.metadata.CADEvolveID
+		if chosen[cadevolveID] || len(active) >= input.Policy.ActiveCount {
+			return false
 		}
-	}
-	// Then fill the remaining slots in the same per-collection order.
-	for _, item := range allCandidates(byCollection, input.Policy.Scope.Collections) {
-		if len(active) >= input.Policy.ActiveCount {
-			break
-		}
-		if containsCADEvolveID(active, item.metadata.CADEvolveID) {
-			continue
-		}
-		family := deriveFamily(item.metadata, item.tier)
+		family := familyOf(item)
 		if familyCount[family] >= input.Policy.FamilyCap {
 			exclusions = append(exclusions, iocontracts.ExclusionRow{
-				CADEvolveID:        item.metadata.CADEvolveID,
+				CADEvolveID:        cadevolveID,
 				UpstreamCollection: item.metadata.UpstreamCollection,
 				Reason:             iocontracts.ExclusionFamilyCap,
 			})
-			continue
+			return false
 		}
 		familyCount[family]++
+		chosen[cadevolveID] = true
+		activeTags[cadevolveID] = item.metadata.FeatureTags
 		active = append(active, selectionRow(item, family, iocontracts.PoolActive))
+		return true
+	}
+	activeIn := func(collection iocontracts.UpstreamCollection) int {
+		count := 0
+		for _, item := range byCollection[collection] {
+			if chosen[item.metadata.CADEvolveID] {
+				count++
+			}
+		}
+		return count
+	}
+	activeWithTag := func(tag iocontracts.FeatureTag) int {
+		count := 0
+		for _, tags := range activeTags {
+			if slices.Contains(tags, tag) {
+				count++
+			}
+		}
+		return count
+	}
+
+	// The tag minima pass reserves seats for every declared tag. A program may
+	// count toward several tags, so an already-active carrier counts before any
+	// new row is taken.
+	for _, tag := range input.Policy.TagList {
+		taken := activeWithTag(tag)
+		for _, collection := range input.Policy.Scope.Collections {
+			for _, item := range byCollection[collection] {
+				if taken >= input.Policy.FeatureTagMinimum || len(active) >= input.Policy.ActiveCount {
+					break
+				}
+				if chosen[item.metadata.CADEvolveID] || !slices.Contains(item.metadata.FeatureTags, tag) {
+					continue
+				}
+				if addActive(item) {
+					taken++
+				}
+			}
+		}
+	}
+	// The collection minimum pass fills each collection to its declared minimum.
+	for _, collection := range input.Policy.Scope.Collections {
+		have := activeIn(collection)
+		for _, item := range byCollection[collection] {
+			if have >= input.Policy.CollectionMinimum || len(active) >= input.Policy.ActiveCount {
+				break
+			}
+			if chosen[item.metadata.CADEvolveID] {
+				continue
+			}
+			if addActive(item) {
+				have++
+			}
+		}
+	}
+	// The remaining seats split by collection size; a quota that cannot be filled
+	// spills to the other collections in policy order.
+	remaining := input.Policy.ActiveCount - len(active)
+	if remaining > 0 {
+		weights := make([]int, len(input.Policy.Scope.Collections))
+		for index, collection := range input.Policy.Scope.Collections {
+			weights[index] = len(byCollection[collection])
+		}
+		quotas := proportionalQuotas(weights, remaining)
+		for index, collection := range input.Policy.Scope.Collections {
+			taken := 0
+			for _, item := range byCollection[collection] {
+				if taken >= quotas[index] || len(active) >= input.Policy.ActiveCount {
+					break
+				}
+				if chosen[item.metadata.CADEvolveID] {
+					continue
+				}
+				if addActive(item) {
+					taken++
+				}
+			}
+		}
+		for _, item := range allCandidates(byCollection, input.Policy.Scope.Collections) {
+			if len(active) >= input.Policy.ActiveCount {
+				break
+			}
+			if chosen[item.metadata.CADEvolveID] {
+				continue
+			}
+			addActive(item)
+		}
 	}
 	// Reserve rows fill after the active set.
+	reserveChosen := make(map[string]bool, input.Policy.ReserveCount.Max)
 	for _, item := range allCandidates(byCollection, input.Policy.Scope.Collections) {
 		if len(reserve) >= input.Policy.ReserveCount.Max {
 			break
 		}
-		if containsCADEvolveID(active, item.metadata.CADEvolveID) || containsCADEvolveID(reserve, item.metadata.CADEvolveID) {
+		cadevolveID := item.metadata.CADEvolveID
+		if chosen[cadevolveID] || reserveChosen[cadevolveID] {
 			continue
 		}
-		reserve = append(reserve, selectionRow(item, deriveFamily(item.metadata, item.tier), iocontracts.PoolReserve))
+		reserveChosen[cadevolveID] = true
+		reserve = append(reserve, selectionRow(item, familyOf(item), iocontracts.PoolReserve))
 	}
 	// Every remaining eligible row is not_selected.
 	for _, item := range allCandidates(byCollection, input.Policy.Scope.Collections) {
-		if containsCADEvolveID(active, item.metadata.CADEvolveID) || containsCADEvolveID(reserve, item.metadata.CADEvolveID) {
+		if chosen[item.metadata.CADEvolveID] || reserveChosen[item.metadata.CADEvolveID] {
 			continue
 		}
 		exclusions = append(exclusions, iocontracts.ExclusionRow{
@@ -329,4 +400,43 @@ func deriveFamily(metadata iocontracts.ProgramMetadata, tier iocontracts.Tier) s
 	default:
 		return "unknown:" + metadata.CADEvolveID
 	}
+}
+
+// proportionalQuotas splits slots across weights by largest remainder. A quota
+// never exceeds its weight: a collection cannot lend seats it does not have.
+func proportionalQuotas(weights []int, slots int) []int {
+	quotas := make([]int, len(weights))
+	total := 0
+	for _, weight := range weights {
+		total += weight
+	}
+	if total == 0 || slots <= 0 {
+		return quotas
+	}
+	remainders := make([]int64, len(weights))
+	used := 0
+	for index, weight := range weights {
+		product := int64(slots) * int64(weight)
+		quotas[index] = int(product / int64(total))
+		used += quotas[index]
+		remainders[index] = product % int64(total)
+	}
+	for used < slots {
+		best := -1
+		for index := range weights {
+			if quotas[index] >= weights[index] {
+				continue
+			}
+			if best == -1 || remainders[index] > remainders[best] {
+				best = index
+			}
+		}
+		if best == -1 {
+			break
+		}
+		quotas[best]++
+		used++
+		remainders[best] = -1
+	}
+	return quotas
 }

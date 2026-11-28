@@ -235,9 +235,9 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 
 func componentVersions() iocontracts.ComponentVersions {
 	return iocontracts.ComponentVersions{
-		MetadataReader:                    "1",
-		Selection:                         "4",
-		Fetcher:                           "1",
+		MetadataReader:                    "2",
+		Selection:                         "5",
+		Fetcher:                           "2",
 		Normalization:                     "1",
 		ExternalDatasetManifestSchema:     "1",
 		ExternalBenchmarkProgramSetSchema: "1",

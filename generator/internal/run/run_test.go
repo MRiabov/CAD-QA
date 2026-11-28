@@ -335,13 +335,13 @@ func TestStageIdentityIncludesThe02bExecutionEnvironment(t *testing.T) {
 }
 
 func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
-	environment := &environment{
-		runDir:   t.TempDir(),
-		logger:   newLogger(LogLevelError, &bytes.Buffer{}),
-		manifest: iocontracts.RunManifest{JournalShardCount: 16},
-	}
-	current := environment.pipelineStageIdentityValue(iocontracts.Stem02bExecuteCadQuery)
+	environment := identityFixtureEnvironment()
+	environment.runDir = t.TempDir()
 	partsDirectory := filepath.Join(environment.runDir, "02b-execute-cadquery", "parts")
+	current, err := environment.runtimeUnitIdentity("current", "")
+	if err != nil {
+		t.Fatalf("unit identity: %v", err)
+	}
 	for _, part := range []struct {
 		name     string
 		identity string
@@ -369,6 +369,17 @@ func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(partsDirectory, "current")); err != nil {
 		t.Fatalf("current part was removed: %v", err)
+	}
+
+	// A capture is stale when its own inputs change. An unrelated component
+	// version, which the pipeline stage identity still names, must not delete it:
+	// that would re-execute every CadQuery program after a metadata-reader bump.
+	environment.manifest.ComponentVersions.Selection = "99"
+	if err := environment.removeStaleParts(iocontracts.Stem02bExecuteCadQuery); err != nil {
+		t.Fatalf("remove stale parts after a version bump: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(partsDirectory, "current")); err != nil {
+		t.Fatalf("an unrelated version bump removed the current part: %v", err)
 	}
 }
 

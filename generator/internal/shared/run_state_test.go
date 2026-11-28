@@ -174,3 +174,60 @@ func TestCacheRestoreRemovesACorruptEntry(t *testing.T) {
 		t.Fatalf("a corrupt directory entry was not removed: %v", err)
 	}
 }
+
+func TestListPartPathsIgnoresAHiddenTemporaryPath(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "part-000.parquet"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A child killed by the wall-clock limit leaves the temporary directory it
+	// was writing into the parent's parts directory.
+	if err := os.MkdirAll(filepath.Join(directory, ".part-001.tmp-2f1c"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	paths, err := ListPartPaths(directory)
+	if err != nil {
+		t.Fatalf("a leftover temporary directory failed the parts scan: %v", err)
+	}
+	if len(paths) != 1 || filepath.Base(paths[0]) != "part-000.parquet" {
+		t.Fatalf("parts are %v, want the one committed part", paths)
+	}
+	// A visible temporary name is still a contract breach.
+	if err := os.WriteFile(filepath.Join(directory, "part-001.tmp-2f1c"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ListPartPaths(directory); err == nil {
+		t.Fatal("a visible temporary path did not fail the parts scan")
+	}
+}
+
+func TestRemoveStaleTemporaryPathsSweepsAFileAndADirectory(t *testing.T) {
+	runDir := t.TempDir()
+	partsDirectory := filepath.Join(runDir, "02b-execute-cadquery", "parts")
+	if err := os.MkdirAll(filepath.Join(partsDirectory, ".part-a.tmp-1f2e"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partsDirectory, ".part-a.tmp-1f2e", "table.parquet"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partsDirectory, ".part-b.tmp-3c4d"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partsDirectory, "part-c.parquet"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveStaleTemporaryPaths(runDir); err != nil {
+		t.Fatalf("sweep: %v", err)
+	}
+	entries, err := os.ReadDir(partsDirectory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "part-c.parquet" {
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		t.Fatalf("parts after the sweep are %v, want only part-c.parquet", names)
+	}
+}

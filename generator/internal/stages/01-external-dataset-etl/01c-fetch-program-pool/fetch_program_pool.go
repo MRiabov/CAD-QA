@@ -91,7 +91,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := shared.WriteParquetPart(input.OutputPath, []iocontracts.ProgramPool{pool}, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem01cFetchProgramPool,
 		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
-		SchemaVersion:          "cadqa-program-pool-v1",
+		SchemaVersion:          "cadqa-program-pool-v2",
 		GeneratorVersion:       input.GeneratorVersion,
 		Complete:               true,
 	}); err != nil {

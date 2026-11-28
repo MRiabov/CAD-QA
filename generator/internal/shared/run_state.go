@@ -291,7 +291,12 @@ func RemoveStaleTemporaryPaths(runDir string) error {
 		name := entry.Name()
 		if strings.Contains(name, ".tmp-") {
 			if entry.IsDir() {
-				return os.RemoveAll(path)
+				if err := os.RemoveAll(path); err != nil {
+					return err
+				}
+				// The directory is gone, so the walk must not try to descend into
+				// it: reading its entries fails with "no such file or directory".
+				return filepath.SkipDir
 			}
 			return os.Remove(path)
 		}
@@ -363,7 +368,14 @@ func ListPartPaths(directory string) ([]string, error) {
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
+		// A hidden entry is never a committed part: it is the temporary path a
+		// writer renames into place. A child killed by the wall-clock limit can
+		// leave one behind, so a leftover is swept by the next run rather than
+		// failing the pipeline stage that reads the directory.
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		if strings.Contains(name, ".tmp-") {
 			return nil, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(directory, name))
 		}
 		paths = append(paths, filepath.Join(directory, name))

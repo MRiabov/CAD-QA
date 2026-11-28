@@ -34,6 +34,8 @@ significant trouble during the last dataset regeneration.
   `01b` derives `cadevolve_program_family_id` from it.
 - `source_feature_tags` is cache metadata, not a CADEvolve paper term. Its values
   include `void_cut`, `kernel_face_selector`, `kernel_edge_selector`,
-  `profile_polyline`, `path_curve`, and `kernel_vertex_selector`.
+  `profile_polyline`, `path_curve`, and `kernel_vertex_selector`. The cache writes
+  the column as a three-level `LIST`, so the Go field carries the `list` Parquet
+  tag; without it the column infers as `repeated` and every row reads as empty.
 - Read every metadata row; do not apply a local "looks like CadQuery" heuristic.
 - Do not normalize or execute CadQuery.

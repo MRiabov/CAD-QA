@@ -840,7 +840,9 @@ func (e *environment) astAcceptedPrograms() (map[string]string, error) {
 	}
 	accepted := map[string]string{}
 	for _, part := range parts {
-		rows, err := shared.ReadParquet[iocontracts.ASTProgramRow](filepath.Join(part, "ast_program.parquet"))
+		// Project the three columns this needs: ast_program also carries ast_json,
+		// which is large and irrelevant to a cache key.
+		rows, err := shared.ReadParquet[astResultRow](filepath.Join(part, "ast_program.parquet"))
 		if err != nil {
 			return nil, err
 		}

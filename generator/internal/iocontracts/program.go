@@ -59,7 +59,7 @@ type ProgramMetadata struct {
 	UpstreamSubtree             string             `parquet:"source_subtree"`
 	UpstreamCollection          UpstreamCollection `parquet:"source_collection"`
 	PathFamily                  string             `parquet:"path_family"`
-	FeatureTags                 []FeatureTag       `parquet:"source_feature_tags"`
+	FeatureTags                 []FeatureTag       `parquet:"source_feature_tags,list"`
 	GeneratorID                 string             `parquet:"generator_id"`
 	NormalizedSourceCodeHash    string             `parquet:"normalized_source_code_hash"`
 }
@@ -140,7 +140,7 @@ type ProgramPoolRow struct {
 	UpstreamSubtree             string             `parquet:"source_subtree"`
 	UpstreamCollection          UpstreamCollection `parquet:"source_collection"`
 	PathFamily                  string             `parquet:"path_family"`
-	FeatureTags                 []FeatureTag       `parquet:"source_feature_tags"`
+	FeatureTags                 []FeatureTag       `parquet:"source_feature_tags,list"`
 	GeneratorID                 string             `parquet:"generator_id"`
 	NormalizedSourceCodeHash    string             `parquet:"normalized_source_code_hash"`
 	ProgramText                 string             `parquet:"program_text"`

@@ -57,3 +57,11 @@ func (e *environment) runtimeUnitIdentity(programSHA256, astExtractionResultSHA2
 		ImplementationScope:       string(e.manifest.ImplementationScope),
 	})
 }
+
+// astResultRow projects the AST columns a unit identity needs. ast_program also
+// carries ast_json, which is large and never part of a cache key.
+type astResultRow struct {
+	ProgramSHA256             string                `parquet:"program_sha256"`
+	ASTStatus                 iocontracts.ASTStatus `parquet:"ast_status"`
+	ASTExtractionResultSHA256 *string               `parquet:"ast_extraction_result_sha256,optional"`
+}
