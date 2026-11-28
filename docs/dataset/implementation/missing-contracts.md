@@ -21,12 +21,14 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Eighteen entries are open: eight (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-94`)
-from the 2026-11-27 P0-W3 documentation audit and ten more (`MC-95`–`MC-104`) from
-the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved minor
-items. `MC-90` (the absence ledger's subjects and its blocking rule) closed in the
-2026-11-28 absence-ledger pass. `MC-87` (the angle representation) closed in the
-2026-11-28 derived-angle pass. `MC-82` (the clear-case margin's owning stage)
+Seventeen entries are open: eight (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-94`)
+from the 2026-11-27 P0-W3 documentation audit and nine more (`MC-96`–`MC-104`)
+from the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved
+minor items. `MC-95` (the P0 vocabulary enumeration and its carrier rule) closed
+in the 2026-11-28 P0-vocabulary pass. `MC-90` (the absence ledger's subjects and
+its blocking rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the
+angle representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
+clear-case margin's owning stage)
 closed in the 2026-11-27 clear-case-margin pass and `MC-83` (what the
 answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
@@ -50,11 +52,6 @@ previously closed entries below are unchanged.
   extraction-graph oracle.
 - `MC-94` — whether the rejection contact sheet is a generated artifact or the
   dataset browser's rendered task view.
-- `MC-95` — which P0 vocabulary values the first release ships. The plan calls
-  `P0-W4b` the full P0 vocabulary, but the list and the gold matrix omit P0
-  values; the support table records an omitted value as `no_valid_construction`
-  and the release does not block on it. The owner must either approve the full
-  matrix or record the shrink as a scope decision or `known_miss`.
 
 `MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, and `MC-93` are technical
 contracts a coding agent can close from the decisions already recorded.
@@ -63,47 +60,6 @@ The P0-W4 audit's technical entries are `MC-96`–`MC-104`.
 ## P0
 
 ### Product (P0)
-
-#### MC-95 — P0-W4b does not enumerate the P0 vocabulary, and a missing value is not a release miss
-
-[`P0-W4b`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w4b--full-p0-vocabulary-and-yield-03b-m3)
-calls itself “the full P0 vocabulary” and lists comparison, provenance, multiple
-target categories, distance, angle, and region. That list is not the P0
-vocabulary in
-[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning):
-
-- P0 answer meanings also include `Identity`, `Count`, `Membership`, `Position`,
-  `Extent`, `Material change`, and `Topology change`.
-- P0 target categories also include `Feature`, `Vertex`, `CadQuery profile`, and
-  `CadQuery workplane`; only `Region` is named in the plan.
-- `selected_in_earlier_clue` is a P0 clue reduction form and is not named.
-- Steps 4–5 have no hand-authored task, and multiple choice has no record.
-
-The oracle README already records these gaps in
-[`§9`](pipeline/testing/oracles/task-construction/README.md#9-coverage):
-`Identity`, `Provenance`, `selected_in_earlier_clue`, `Feature`, `Vertex`,
-`CadQuery profile`, `CadQuery workplane`, `Region`, steps 4–5, and multiple
-choice. `capability-coverage.md` records the target-category gaps separately
-([`#gaps-recorded-here`](../requirements/views/capability-coverage.md#gaps-recorded-here)).
-The plan says the gold matrix is complete and that `§9` “is reworded when `03b`
-lands so a missing record does not read as a missing vocabulary cell.” Rewording
-does not make the cell constructible.
-
-The release checks cannot recover the loss. The task reasoning step support table
-is observational: a P0 value the constructor never produces becomes an
-unsupported row with `no_valid_construction`
-([`task-step-support.md`](task-step-support.md#the-produced-table)), and the
-`coverage` check only requires supported values. An incomplete `P0-W4b` can
-therefore pass every check while shipping less than the P0 vocabulary.
-
-**Recommendation:** Add a P0 vocabulary matrix — every P0 target category ×
-answer meaning × clue type × clue reduction form × answer format — and require
-each row to have either a hand-authored gold record (an oracle or a golden
-record) or a recorded owner scope decision/`known_miss`. Make the `P0-W4b` pass
-condition name the matrix. An in-scope P0 value that the constructor does not
-produce must not be classified as `no_valid_construction` without an owner
-decision; the support table needs a distinction between “not implemented” and
-“grammar forbids it,” or the matrix review gate is what carries it.
 
 #### MC-92 — a must-extract cell without a verified oracle does not fail the release
 
@@ -128,11 +84,11 @@ Nothing enforces it:
 
 The contract needs a coverage unit equal to the must-extract cell — the typed
 identity [`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)
-already defines — the schema extension for the missing cells, and a gate over
-the committed oracle set.
+already defines — the schema extension for the missing cells, and a release gate
+over the committed oracle set.
 
-**Decision needed:** is the gate a committed oracle index that `05` reads and
-fails on, or a manual review recorded in the manifest?
+**Decision needed:** is the release gate a committed oracle index that `05` reads
+and fails on, or a manual review recorded in the manifest?
 
 **Recommendation:** Use that cell identity as the coverage unit:
 `entity:<node_type>`, `relation:<relation_type>@<from>-><to>`,
@@ -140,7 +96,7 @@ fails on, or a manual review recorded in the manifest?
 is a capability kind, not a graph row, so it has no UUID; the string is its
 rendering. Replace `covers`' three flat lists with a `cells` list (schema
 version 2), extend it to the pair, derived-predicate, probe, effect, and
-selector cells, and commit an index from cell to oracle slug and verification
+CadQuery selector cells, and commit an index from cell to oracle slug and verification
 state that `05` reads and fails on. An index is checkable; a review ledger is
 not. `P0-W3b` carries it.
 
@@ -624,6 +580,18 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-28 P0-vocabulary pass
+
+- `MC-95` — the P0 vocabulary is enumerated and every value has a carrier. The
+  [P0 vocabulary matrix](../requirements/views/p0-vocabulary.md) lists every P0
+  value of the five task dimensions and steps 1–5, with each row carried by a
+  verified task-construction oracle or a recorded deferral. `DS-REQ-42` records
+  the rule that the support table's `no_valid_construction` is an observation,
+  not scope, and that a golden record cannot carry a row. `CadQuery workplane`
+  and `Scalar value` are P1. The `P0-W4b` pass condition now names the matrix, so
+  an uncovered P0 value blocks the milestone instead of passing as an unsupported
+  support-table row.
 
 ## Closed in the 2026-11-28 P0-W4 audit
 

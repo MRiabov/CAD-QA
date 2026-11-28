@@ -121,7 +121,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | Solid state | yes | only "the target solid state" | no: there is one state to name |
 | Operation | yes | yes | yes, by its effects only |
 | CadQuery profile | yes | yes, except `other` | yes, by CadQuery profile kind and area |
-| CadQuery workplane | yes | none | no |
+| CadQuery workplane | P1 (`DS-REQ-42`) | none | no |
 | Region | yes | none | no |
 | Feature | yes | none | no |
 | CadQuery program | no | none | no |
@@ -129,13 +129,13 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 
 ## Gaps recorded here
 
-- No reference phrase names a region, a feature, a CadQuery workplane, a vertex,
-  or the operation that created a face or edge. A region, a feature, and a
-  CadQuery workplane can only be a target; a vertex is reached by containment or by its
-  own centroid.
-- Vertex, CadQuery profile, CadQuery workplane, region, and feature are P0 and
-  have no constructed task yet; the target questions are written, the
-  construction is `03b` work.
+- No reference phrase names a region, a feature, a vertex, or the operation that
+  created a face or edge. A region and a feature can only be a target; a vertex
+  is reached by containment or by its own centroid.
+- Vertex, CadQuery profile, region, and feature are P0 and have no constructed
+  task yet; the target questions are written, the construction is `03b` work, and
+  the [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. A
+  CadQuery workplane is P1 (`DS-REQ-42`).
 - `distance_to_face_surface` is evidence, not an answer: membership reads its
   point, not its distance.
 - `distance` on a pair is the closest-point distance, over the endpoint kinds

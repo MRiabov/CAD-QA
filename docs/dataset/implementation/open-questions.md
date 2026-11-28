@@ -13,7 +13,6 @@ owning document. Absent contracts are tracked separately in
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Is a count a clue at all? It removes no candidate on its own, so it may belong to the answer meaning rather than to a clue. |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Which direction words may a rank clue use, and does a set need a stated order before it can be ranked? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Is `cadquery_workplane` a task target category in the first release? Its answers are a choice label or a frame the program already states, so it does not read the built shape. |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | When is the target a scalar value rather than the entity? Both definitions describe a measurement answer and no rule chooses between them. |
 
 Every owning document not listed above has no open questions. The detailed

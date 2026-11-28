@@ -123,4 +123,7 @@ fixture set follows the vocabulary, not the cell count.
 - That an in-scope capability is realized by at least one accepted graph. That is
   `extraction_capability_coverage`: this table records what the fixture set can
   construct, and a fixture graph that lost a capability reads as unsupported here.
+- That every [P0 vocabulary matrix](../../../requirements/views/p0-vocabulary.md)
+  row has a carrier. That is the `P0-W4b` pass condition (`DS-REQ-42`); this
+  table can only mark a cell unsupported.
 - That a task is natural or well worded. That is the review gate.

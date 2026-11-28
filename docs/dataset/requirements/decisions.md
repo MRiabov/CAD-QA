@@ -215,8 +215,8 @@ citation keys and never change meaning.
   [A CadQuery workplane](views/reference-forms.md#a-cadquery-workplane) states
   that no reference form exists, and `prompt-content.md` section 4 no longer
   offers a CadQuery workplane as a way to select an operation. `uses` and
-  `derived_from` stay in the graph. Whether a CadQuery workplane is a task target
-  category remains open in `task-structure.md` section 8.
+  `derived_from` stay in the graph. A CadQuery workplane is a P1 task target
+  (`DS-REQ-42`), so it is not part of the P0 vocabulary.
 
 ## DS-REQ-33 — A probe is a point next to the state, on either side
 
@@ -859,5 +859,52 @@ citation keys and never change meaning.
   change adds a derived capability and prevents a vertex/edge pair table; it
   does not shrink today's face table. No further stored value moves to read-time
   derivation in this scope (`DS-ADR-22`).
+
+---
+
+## DS-REQ-42 — Every P0 vocabulary value has a carrier
+
+- **Status:** accepted (2026-11-28). Closes `MC-95`.
+- **Context:** `P0-W4b` calls itself the full P0 vocabulary, but its list named
+  only comparison, provenance, distance, angle, and region, and the
+  task-construction gold set named only some of the P0 values. Nothing failed
+  when a P0 value had neither: the task reasoning step support table is
+  observational, so a value the constructor never produces becomes a
+  `no_valid_construction` row, and the `coverage` check requires only supported
+  values. An incomplete `P0-W4b` could therefore pass every release check while
+  shipping less than the P0 vocabulary. Two target categories marked P0 could
+  not produce a P0 task at all. A `CadQuery workplane` question reads the frame
+  the program declares rather than the built shape, so it counts against the
+  shape-required target `R-4`, and the answer meanings that could read a frame
+  are P1 or absent; `task-structure.md` section 8 already carried it as an open
+  question and no task used it. `Scalar value` is recorded as defined but
+  deferred: P0 records the entity as the target, and a scalar target is a second
+  category of task target. The remaining dimensions also had no owned
+  enumeration, so a value could leave the release without a record.
+- **Decision:** The P0 vocabulary is the P0-marked values of the five task
+  dimensions in `task-structure.md` section 2, at task reasoning step counts
+  1–5, with two target categories at P1: `CadQuery workplane` and
+  `Scalar value`. The enumeration and the carrier of every value are the
+  [P0 vocabulary matrix](views/p0-vocabulary.md), which the owner reviews. Each
+  row carries either a verified task-construction oracle, which is the
+  expectation the constructor must reproduce, or a recorded deferral naming the
+  release that adds that vocabulary value. A golden record does not carry a row: it pins
+  what the constructor did, so it cannot witness what the vocabulary requires.
+  The matrix is not a Cartesian product, because `DS-REQ-03` rejects enumerated
+  combinations as generation paths and `task-structure.md` forbids some
+  combinations outright. A record covers one task cell and may carry several
+  rows. The `P0-W4b` pass condition names the matrix and fails on an uncovered
+  row. An uncovered row is a missing P0 capability, not a `known_miss`, and not
+  a reason to shrink the vocabulary.
+- **Consequences:** `P0-W4b` gains the uncovered records: identity with a
+  multiple-choice answer, provenance, `selected_in_earlier_clue`, the feature,
+  vertex, CadQuery profile, and region targets, and task reasoning step counts 4
+  and 5. The matrix names each one. The support table keeps its observational
+  role: `no_valid_construction` still means the coverage fixture set produced no
+  definition, and it is not a scope statement, so it cannot close a matrix row.
+  `CadQuery workplane` and `Scalar value` leave the P0 implementation scope, so
+  the priority-derived scope produces no row for them. A new P0 value, or a
+  value whose P0 status changes, adds or changes its matrix row in the same
+  change.
 
 ---

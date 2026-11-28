@@ -759,11 +759,13 @@ from the penultimate set. The committed record is
 an edge/length task rebuilt under the current field names. The remaining M2
 records are a `P0-W4a` work item.
 
-**`03b-M3` — full vocabulary.** The remaining P0 vocabulary: comparison,
-provenance, multiple target categories, distance, angle, and region, with the
-P0 clue reduction forms. Aggregation is P1. CadQuery profile is P0 but is not
-in the plan's `P0-W4b` list; the full P0 matrix is a missing contract for
-`P0-W4b`. This is where the graph must supply the primitives.
+**`03b-M3` — full vocabulary.** The remaining P0 vocabulary from the
+[P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md):
+comparison, provenance, distance, angle, region, identity with a multiple-choice
+answer, `selected_in_earlier_clue`, the feature, vertex, CadQuery profile, and
+region targets, and task reasoning step counts 4 and 5. Aggregation is P1, as
+are CadQuery workplane and scalar value targets (`DS-REQ-42`). This is where the
+graph must supply the primitives.
 
 **`03b-M4` — scheduler.** Quota-aware construction, coverage and balance,
 multiple-choice availability, deficits. This is where `03b` meets `03a` and

@@ -37,9 +37,10 @@ constructor.
 
 The set answers two questions:
 
-1. **What cases do we intend to support?** The coverage table in section 9 is
-   the executable form of the P0 vocabulary. A cell with no record is a work
-   item, not a silent absence.
+1. **What cases do we intend to support?** The [P0 vocabulary
+   matrix](../../../../../requirements/views/p0-vocabulary.md) is the P0
+   vocabulary; the coverage table in section 9 is its record set. A cell with no
+   record is a work item, not a silent absence.
 2. **Are those cases supported independently?** When `03b` lands, it constructs
    each oracle's task from the program and the task description. The answer, the
    clue chain, and the evidence must match. A mismatch is a defect in the graph,
@@ -396,7 +397,10 @@ only valid reading of the task; that is the owner review.
 ## 9. Coverage
 
 The P0 answer meanings and formats. A cell with a record is pinned; a gap is a
-work item before the release claims that cell.
+work item before the release claims that cell. This section records what the
+record set covers. The vocabulary and each value's carrier are owned by the
+[P0 vocabulary matrix](../../../../../requirements/views/p0-vocabulary.md), and
+a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|
@@ -424,8 +428,8 @@ Target categories:
 | Face | area, position, distance, angle | Covered |
 | Edge | length | Covered |
 | Operation | material change, topology change | Covered |
-| Feature, vertex, CadQuery profile, CadQuery workplane, region, scalar value | — | **Gap.** Each needs at least one record before the P0 release claims it. |
-| CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result | — | P1 |
+| Feature, vertex, CadQuery profile, region | — | **Gap.** Each needs at least one record; the matrix names them as `P0-W4b` work items. |
+| CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:
 
@@ -455,7 +459,7 @@ Answer formats:
 | Yes or no | membership (both labels) | Covered |
 | 3D coordinate | position | Covered |
 | Bounding box | extent | Covered |
-| Multiple choice | — | **Gap.** Same program problem as identity. |
+| Multiple choice | — | **Gap.** Carried by the identity record. |
 | Structured object | — | P1 |
 
 Task reasoning step count:
@@ -465,7 +469,7 @@ Task reasoning step count:
 | 1 | volume, count, membership (both labels), extent, material change, topology change | Covered |
 | 2 | area (pair angle), position, distance | Covered |
 | 3 | edge length, angle | Covered |
-| 4–5 | — | **Gap.** |
+| 4–5 | — | **Gap.** `P0-W4b` work items; the `selected_in_earlier_clue` record carries them. |
 | 6–10 | — | P1, gated by the dataset PRD section 6.1 |
 
 ## 10. What this set does not do

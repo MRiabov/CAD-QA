@@ -336,6 +336,17 @@ workplane. It is a coverage dimension, not a balance dimension. `In code:`
 
 ---
 
+### P0 vocabulary matrix
+
+The enumeration of the P0 values of the five task dimensions and the carrier of
+each value: a verified task-construction oracle or a recorded deferral. It is the
+owner-reviewed view in
+`requirements/views/p0-vocabulary.md` (`DS-REQ-42`). `Distinct from:` the **task
+reasoning step support table**, which records what the constructor produced; the
+matrix records what the P0 vocabulary requires.
+
+---
+
 ### Rejection sampling
 
 Keeping only the sampled completions the Query verifier accepts. One technique, two sources: **teacher

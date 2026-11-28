@@ -173,6 +173,14 @@ is supported. Unsupported rows use one of:
 The list is a precedence order: when more than one reason applies to a cell, the
 row carries the first one, so the table is deterministic.
 
+`no_valid_construction` is an observation about the coverage fixture set, not a
+scope statement. A P0 value the constructor does not produce is a missing
+capability to fix; it does not leave the P0 vocabulary. Scope comes from the
+priority marks and the [P0 vocabulary
+matrix](../requirements/views/p0-vocabulary.md), and only a recorded deferral
+there removes a value (`DS-REQ-42`). A matrix row with no carrier is a
+construction defect, and it does not appear here as a coverage miss.
+
 ## Producer and readers
 
 - `03a` derives the rows in-process from the constructor over the fixture set and

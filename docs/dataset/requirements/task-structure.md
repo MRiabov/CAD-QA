@@ -52,13 +52,13 @@ The task target is the entity or value the task asks about.
 | Vertex | A vertex of a solid state. | P0 |
 | Edge endpoint | One end of an edge. | P1 |
 | CadQuery profile | The two-dimensional shape a sketch draws. | P0 |
-| CadQuery workplane | The frame a sketch or feature is built on. | P0 |
+| CadQuery workplane | The frame a sketch or feature is built on. | P1 |
 | Path | A curve used by a sweep or a path operation. | P1 |
 | Path point | A point on a path. | P1 |
 | Path segment | A segment of a path. | P1 |
 | Region | The material a feature adds, or the material it removes. | P0 |
 | CadQuery selector result | The entities a CadQuery selector actually selected. | P1 |
-| Scalar value | A measurement instance whose value is the answer. The subject need not be unique. | P0 |
+| Scalar value | A measurement instance whose value is the answer. The subject need not be unique. | P1 |
 
 The `Priority` column is the priority of a category as a task target. It is not
 the graph-input priority in [`graph-content.md`](graph-content.md) section 2: a
@@ -72,8 +72,9 @@ answer. The task target category is not the answer format.
 In P0 a value answer records the entity as the target. The answer-equivalent set
 may hold several entities that share that answer value (`DS-REQ-15`), and the kept
 definition binds the first witness in stable candidate order (`DS-REQ-35`). The
-scalar value row is defined but no P0 task uses it: a scalar target is deferred
-until a question names a measurement whose subject is not an entity category.
+scalar value row is defined but deferred to P1: a scalar target enters when a
+question names a measurement whose subject is not an entity category
+(`DS-REQ-42`).
 
 A state that an earlier operation produced is not a candidate. The candidate set
 is the entities of the target category in the bound state scope, and `DS-REQ-08`
@@ -513,29 +514,6 @@ answer format, answer meaning, and task reasoning step count that tie them toget
   they are, a P1 rank task is not generated.
 - **May a provenance clue point at a second set?** A provenance clue names one
   operation or one CadQuery profile. Whether it may name a reference set is open.
-- **Is `cadquery_workplane` a task target category in the first release?** As a
-  target it supports an identity answer, which is a multiple-choice label, or the
-  `CadQuery workplane state` answer at P1: an origin, an x direction, and a
-  normal that the program already states. Neither one reads the built shape, so
-  the task is close to reading comprehension and counts against `R-4`. A frame
-  derived from a face could carry a shape condition, but no phrase names one, and
-  a named frame is the program's frame in almost every case, so naming it selects
-  everything.
-
-  The fair answers are about the frame: where its origin lies, how its normal is
-  oriented, and how far it sits from another frame. None is expressible today.
-  `CadQuery workplane state` carries the origin and the normal but is P1 and has
-  no question template. `Position` has no CadQuery workplane origin parameter.
-  `Angle`
-  covers two faces, two edges, a path tangent, or a planar face and a program
-  axis, and no CadQuery workplane scope, so an orientation reads as nothing: the
-  normal is a direction, and no answer meaning states a direction.
-
-  Every one of those reads the frame the program declares rather than the built
-  shape, unless the frame is derived from a face.
-
-  Until the question is resolved, the row keeps its P0 priority and no task uses
-  it.
 
 ## 9. Resolved questions
 
@@ -562,8 +540,9 @@ answer format, answer meaning, and task reasoning step count that tie them toget
   entity records the entity as the target. The answer-equivalent set may hold
   several equal-answer entities, and the kept definition binds the first witness
   in stable candidate order (`DS-REQ-35`). A scalar target is defined but
-  deferred; no P0 task uses it. This keeps the prompt label on the entity
-  category and avoids a target kind that changes the release schema.
+  deferred to P1 (`DS-REQ-42`); no P0 task uses it. This keeps the prompt label
+  on the entity category and avoids a target category that changes the release
+  schema.
 
 - **Q3.** *Resolved 2026-11-27: one target, one bound reference.* No P0 task
   narrows a second set. A clue's reference set is bound by its clue and may be
@@ -579,3 +558,19 @@ answer format, answer meaning, and task reasoning step count that tie them toget
   the clue by category only when that category identifies one set, and otherwise
   names the reference phrase
   ([`prompt-content.md`](prompt-content.md#3-question)).
+
+- **Q4.** *Is a CadQuery workplane a task target category in the first release?*
+  *Resolved 2026-11-28: P1.* As a target it supports an identity answer, which is
+  a multiple-choice label, or the `CadQuery workplane state` answer at P1: an
+  origin, an x direction, and a normal that the program already states. Neither
+  one reads the built shape, so the task is close to reading comprehension and
+  counts against `R-4`. A frame derived from a face could carry a shape
+  condition, but no phrase names one, and a named frame is the program's frame in
+  almost every case, so naming it selects everything. The fair answers are about
+  the frame — where its origin lies, how its normal is oriented, and how far it
+  sits from another frame — and none is expressible today. `CadQuery workplane
+  state` carries the origin and the normal but has no question template.
+  `Position` has no CadQuery workplane origin parameter, and `Angle` covers two
+  faces, two edges, a path tangent, or a planar face and a program axis, with no
+  CadQuery workplane scope. The row therefore leaves P0 until an answer meaning
+  reads the frame and a question template names it (`DS-REQ-42`).

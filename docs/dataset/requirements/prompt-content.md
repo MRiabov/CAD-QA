@@ -227,8 +227,8 @@ perimeter in P1.
 A prompt does not describe a CadQuery workplane (`DS-REQ-32`). A program builds on
 one named CadQuery workplane in almost every case, so a phrase that names it selects the
 whole program and narrows nothing; a face-derived or custom frame has no phrase at
-all. A CadQuery workplane stays a graph entity and a P1 answer; whether it is a
-task target category is open in `task-structure.md` section 8.
+all. A CadQuery workplane stays a graph entity and a P1 answer, and it is a P1
+task target (`DS-REQ-42`).
 
 ## 5. Multiple-choice choices
 

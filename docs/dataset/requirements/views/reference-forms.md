@@ -42,12 +42,13 @@ The question names the category and the answer meaning, and states no condition.
 | Region | the target region | What is the volume of the target region? |
 | Feature | the target feature | Which feature satisfies these conditions? |
 
-Vertex, CadQuery profile, CadQuery workplane, Region, and Feature are P0 and have
-no task yet; [`capability-coverage.md`](capability-coverage.md) records those gaps.
+Vertex, CadQuery profile, Region, and Feature are P0 and have no task yet;
+[`capability-coverage.md`](capability-coverage.md) records those gaps. A
+CadQuery workplane is a P1 target (`DS-REQ-42`).
 
 An identity answer is a multiple-choice label, so an operation target is
-answered by choosing a label; a CadQuery workplane target, if it ships, is too.
-The LLM model never writes a variable name.
+answered by choosing a label; a CadQuery workplane target, when it ships at P1,
+is too. The LLM model never writes a variable name.
 
 A scalar target is a measurement instance, not a phrase. The question still names
 the subject's category ("What is the area of the target face?"), never "the
@@ -55,9 +56,9 @@ target measured value". In P0 a measurement of an entity records the entity as
 the target, and no P0 task uses a scalar target (`task-structure.md` section
 2.1).
 
-A CadQuery workplane target can be answered by identity. Its other answer, the
-`CadQuery workplane state`, is the frame — origin, x direction, and normal — and
-is P1 with no question template yet.
+A CadQuery workplane target can be answered by identity at P1. Its other answer,
+the `CadQuery workplane state`, is the frame — origin, x direction, and normal —
+and is P1 with no question template yet.
 
 ### A face
 

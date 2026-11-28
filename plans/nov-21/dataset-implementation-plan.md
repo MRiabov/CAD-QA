@@ -95,7 +95,7 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 | `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Open |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Construction plumbing, clue search, and the first golden records (`03b-M2`) | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
-| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Golden records match; property tests hold; limits measured; yield measured | Open |
+| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary matrix, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quotas and deficits: `03a` and `03c` | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection | Prompt and choice tests pass; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
@@ -441,13 +441,20 @@ otherwise complete and its end-to-end test is red only until that lands.
 
 ### P0-W4b — full P0 vocabulary and yield (`03b-M3`)
 
-- The full-vocabulary milestone (`03b-M3`): comparison, provenance, multiple
-  target categories, distance, angle, region. This is the P0 vocabulary;
-  aggregation is P1 and the P2 extras stay out.
-- Golden records per task shape for every P0 shape, and the property tests
-  across the set: every accepted task is answer-unique under the `same_answer`
-  predicate (`DS-REQ-15`), every clue narrows, and every clue is true of all
-  final possible answers.
+- The full-vocabulary milestone (`03b-M3`): every P0 value in the
+  [P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md) —
+  12 answer meanings, 6 answer formats, 4 clue types, 2 clue reduction forms, 8
+  target categories, at task reasoning step counts 1–5. Aggregation is P1 and
+  the P2 extras stay out; `CadQuery workplane` and `Scalar value` are P1
+  (`DS-REQ-42`).
+- The matrix rows that have no record yet: identity with a multiple-choice
+  answer (blocked on `MC-97`), provenance, `selected_in_earlier_clue`, the
+  feature, vertex, CadQuery profile, and region targets, and task reasoning step
+  counts 4 and 5. Each is a record; none is a reason to shrink the vocabulary.
+- A hand-authored task-construction oracle for every matrix row, and the property
+  tests across the set: every accepted task is answer-unique under the
+  `same_answer` predicate (`DS-REQ-15`), every clue narrows, and every clue is
+  true of all final possible answers.
 - The multiple-choice pool from the penultimate answer candidate set, under
   `MC-15`.
 - The provisional construction limits (200 candidates, 64 facts, 20,000
@@ -456,7 +463,8 @@ otherwise complete and its end-to-end test is red only until that lands.
   schedule estimate, decides whether 10,000 tasks are reachable, how much
   expansion `03c` must do, and whether the P0 vocabulary needs to shrink.
 
-**Pass condition.** The golden records match; the property tests hold; the
+**Pass condition.** Every row of the P0 vocabulary matrix carries a verified
+task-construction oracle or a recorded deferral; the property tests hold; the
 construction limits are measured and either confirmed or replaced; and yield
 per program is measured on 50–100 real graphs.
 
