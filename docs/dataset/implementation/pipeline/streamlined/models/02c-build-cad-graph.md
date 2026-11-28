@@ -558,7 +558,17 @@ type GraphCompletenessReport struct { // written by 02c next to the graph
 	Rows                     []RelationCompleteness  `parquet:"rows"`
 	NodeRows                 []NodeCompleteness      `parquet:"node_rows"`
 	MeasurementRows          []MeasurementCompleteness `parquet:"measurement_rows"`
+	DerivedRows              []DerivedPredicateCompleteness `parquet:"derived_rows"`
 	Disposition              CompletenessDisposition `parquet:"disposition"`
+}
+
+type DerivedPredicateCompleteness struct {
+	Predicate     string               `parquet:"predicate"`
+	Form          string               `parquet:"form"`
+	RuleVersion   string               `parquet:"rule_version"`
+	PrimitiveRefs []EvidenceRef        `parquet:"primitive_refs"`
+	Present       bool                 `parquet:"present"`
+	Disposition   CompletenessDisposition `parquet:"disposition"`
 }
 ```
 

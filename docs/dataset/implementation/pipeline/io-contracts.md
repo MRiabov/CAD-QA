@@ -28,7 +28,8 @@ artifact; the same value is passed to `04` and `05`.
 
 Pipeline stage rows list the primary typed inputs and outputs. `05` also reads
 the task reasoning step support table, the `TaskQuotaPlan` support hash,
-`balance.yaml`, the external dataset manifest, the failure partitions, and the
+`balance.yaml`, `release-checks.yaml`, the `scope-constants` record, the external
+dataset manifest, the failure partitions, and the
 deficit ledger; its Inputs section lists them. Under the `full` validation mode it also
 reads the task and residual dataset release review ledgers; `05` writes the
 absence ledger itself. The external benchmark program set and the transfer

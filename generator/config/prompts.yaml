@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 4
-version: cadqa_prompt_v14
+schema_version: 5
+version: cadqa_prompt_v15
 
 namespaces:
   dataset:
@@ -144,6 +144,13 @@ namespaces:
         max_y: "back"
         min_z: "bottom"
         max_z: "top"
+
+      cadquery_profile_kind:
+        rectangle: "rectangular"
+        circle: "circular"
+        ellipse: "elliptical"
+        polygon: "polygonal"
+        slot: "slotted"
 
       choice_label:
         A: "A"
@@ -357,6 +364,52 @@ namespaces:
         placeholders:
           subject: reference
           profile_label: text
+
+      dataset.provenance.operation_label:
+        variants:
+          - "the {{method}} operation on program line {{line}}"
+        placeholders:
+          method: text
+          line: integer
+
+      dataset.provenance.profile_label:
+        variants:
+          - "the {{profile_kind_label}} CadQuery profile on program line {{line}}"
+        placeholders:
+          profile_kind_label: label.cadquery_profile_kind
+          line: integer
+
+      dataset.choice.fact.categorical:
+        variants:
+          - "the {{surface_kind_label}} {{target_label}}"
+          - "the {{target_label}} with a {{surface_kind_label}} surface"
+        placeholders:
+          surface_kind_label: label.face_surface_kind
+          target_label: label.target_category
+
+      dataset.choice.fact.measurement:
+        variants:
+          - "the {{target_label}} whose {{measurement_label}} is {{comparator_label}} {{value}}"
+        placeholders:
+          target_label: label.target_category
+          measurement_label: label.metric
+          comparator_label: label.comparator
+          value: number
+
+      dataset.choice.fact.relation:
+        variants:
+          - "the {{target_label}} {{relation_label}} {{reference}}"
+        placeholders:
+          target_label: label.target_category
+          relation_label: label.relation
+          reference: reference
+
+      dataset.choice.fact.provenance:
+        variants:
+          - "the {{target_label}} created by {{provenance_label}}"
+        placeholders:
+          target_label: label.target_category
+          provenance_label: text
 
       dataset.choice.description:
         variants:

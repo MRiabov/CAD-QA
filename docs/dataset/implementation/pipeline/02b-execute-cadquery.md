@@ -9,11 +9,13 @@ results, or a failure tombstone when execution fails.
 
 ## Input / output
 
-- Input: normalized program text, `CadQueryAstExtractionResult`, and the
-  implementation scope, which names the solid states a task can bind. The scope
-  is input because the dense pair set and the point probes are captured per
-  bindable state, and measuring a state no task can bind would spend the
-  execution budget for rows `02c` would drop (`graph-content.md` §4.1, `EX-26`).
+- Input: normalized program text, `CadQueryAstExtractionResult`, the
+  implementation scope, which names the solid states a task can bind, and the
+  [`scope-constants`](../scope-constants.md) record, which supplies the probe
+  constants and the preload measurement. The scope is input because the dense
+  pair set and the point probes are captured per bindable state, and measuring a
+  state no task can bind would spend the execution budget for rows `02c` would
+  drop (`graph-content.md` §4.1, `EX-26`).
 - Output: `CadQueryRuntimeExtractionResult`, either success or a failure tombstone.
 
 `02b` reads the program's `ast_program` row and decodes `ast_json` into
@@ -31,8 +33,12 @@ validate against `CadQueryAstDocument`
   [`extraction/cadquery/algorithm/runtime.md`](extraction/cadquery/algorithm/runtime.md#execution-boundary).
 - The preload exists because the CadQuery/OCP import costs 2.1–2.8 s and about
   450 MiB of resident memory on the reference host (`EX-22`). Measure it once per
-  implementation scope and record it with the run; do not re-measure it per
-  program.
+  implementation scope and record it in the
+  [`scope-constants`](../scope-constants.md) record; do not re-measure it per
+  program. The record's `import_measurement` supplies the two numbers and the
+  distribution.
+- The probe grid, sampling tolerance, offset limit, and attempt limit are read
+  from the same record; they are not local defaults (`MC-84`).
 - Treat CADEvolve programs as trusted build inputs; do not add a network,
   filesystem, or prompt-injection boundary.
 - Pin the CadQuery and OCP versions and record them in the result.
@@ -62,6 +68,9 @@ validate against `CadQueryAstDocument`
 - `workplane_frames`: one per workplane-producing operation;
 - `selector_results`: one per evaluated CadQuery selector;
 - `effect_deltas`: before/after state pairs and measured deltas;
+- `regions`: one row per added or removed region, with its volume, area,
+  bounding box, and centroid;
+- `profile_areas`: one area per CadQuery profile that drew a sketch face;
 - `point_probes`: one or two classified points per **bindable** solid state,
   written as `runtime_point_probes`. An unbindable state is not probed
   (`EX-26`); its Shape snapshot and entity table are still captured. A `p0`
@@ -123,6 +132,52 @@ Each `CadFeatureSolidStateEffectDelta` contains:
 - `operation_id`;
 - `before_state_id` and `after_state_id`;
 - volume change, bounding-box change, and topology counts.
+
+### Regions and CadQuery profile areas
+
+`02b` is the only pipeline stage that can measure the material a feature adds or removes,
+and the only pipeline stage that can measure a CadQuery profile's area. `02c` is Go and
+cannot import CadQuery, so it copies these rows rather than deriving them
+(`MC-85`).
+
+A **region** is the material one solid state producing operation changes:
+
+| Feature kind | Region solid |
+|---|---|
+| `construction` | the after state; a first state has no before state |
+| `add_material` | the after state minus the before state |
+| `remove_material` | the before state minus the after state |
+| `modify` | no region; the operation changes the shape but adds or removes no material entity |
+
+`02b` computes the region with the kernel's boolean difference, then measures the
+region solid's `volume`, `area`, `bounding_box`, and `centroid`. `area` is the
+total surface area of the region solid, not the area of one face. A region whose
+boolean operation fails is a `geometry_capture` failure, not an empty row. The
+row is written as `runtime_regions` and keyed by
+`region:<operation_id>:<sign>`; `02c` maps it to the graph's region entity by
+the producing operation and the same sign.
+
+A **CadQuery profile area** is the area of the planar face or faces the sketch
+operation draws on its CadQuery workplane, before the solid-producing operation
+consumes it. `02b` captures the sketch value at the sketch operation, sums the
+areas when the sketch creates several faces, and writes one
+`runtime_profile_areas` row keyed by the AST `profile_id`. `offset2D` is measured
+the same way; it needs no AST formula and no `by_design` rejection. A CadQuery profile
+operation that produces no face is a `geometry_capture` failure: a closure the
+contract cannot measure is not silently given an area of zero. The exception is
+the construction profile, which is not a `cadquery_profile` entity. A construction
+CadQuery profile (`forConstruction`) is not a `cadquery_profile` entity and has no row.
+
+### Execution timing report
+
+The orchestrator writes the per-program timing table
+`<run_dir>/02b-execute-cadquery/timings.parquet` after each pass. It is a
+measurement report, not part of the runtime result: it is excluded from
+`runtime_extraction_result_sha256` and from the `02b` unit identity, and it does
+not enter a graph or a definition. Its row schema is
+[`scope-constants.md` §4](../scope-constants.md#4-per-program-execution-timing-table).
+A cache hit writes a row with null timings; a failure writes the time it took to
+fail. Import and worker-ready time are separate from `execution_wall_ms`.
 
 ### Pair distances
 

@@ -30,7 +30,8 @@ Coverage and balance checks:
 - The per-pipeline-stage failure partitions.
 - The deficit ledger from `03b` construct task definitions.
 - The run manifest, for the generator version, the release seed, the policy
-  versions and hashes, and the tolerance policy hash.
+  versions and hashes, the tolerance policy hash, and the
+  [`scope-constants`](../scope-constants.md) version and hash.
 - Under the `full` validation mode, the dataset release task review ledger from the
   [dataset browser](../devtools/dataset-browser.md), read from
   `--review-ledger` (default
@@ -229,7 +230,10 @@ browser records the scene hash rather than a render file.
 
 **Dataset release task review ledger.** `05` blocks the export unless every
 required cell has a current `pass` whose `(definition_sha256, prompt_sha256)`
-matches the release row. A `defect` blocks until the task is re-reviewed.
+matches the release row. A `defect` blocks until the task is re-reviewed. `05`
+reads only `review_kind=release_task` rows; the `P0-W4a` definition review uses
+`review_kind=definition`, a null `prompt_sha256`, and the `(task_id,
+definition_sha256)` key, and it never covers a release cell.
 
 **Dataset release absence ledger.** `05` derives the expected absence key set
 from the failure partitions, the `GraphCompletenessReport` set, and the deficit
@@ -291,11 +295,15 @@ the card outline is section 8. `05` owns both.
 
 - Compute `release_id` from the release inputs before writing the manifest. It
   is the release identity, so it is computed once and never patched afterwards.
-- Record `generator_version` from the generator's declared version constant. It
-  is not derived from git, and a dirty working tree does not block the export.
 - Compute `release_table_sha256` from the finished `release.parquet` file, and
   record it next to `release_id`. One is the identity, the other is byte
   integrity, and they change for different reasons.
+- Record `generator_version` from the generator's declared version constant. It
+  is not derived from git, and a dirty working tree does not block the export.
+- Record `scope_constants_version` and `scope_constants_sha256` from the run's
+  [`scope-constants`](../scope-constants.md) record. They are validation
+  provenance, not generation inputs, and are excluded from `release_id`: the
+  record already enters `run_id`, and it changes no release row by itself.
 - Under the `full` validation mode, record `support_schema_version` and
   `support_table_sha256` from the verified `03a` artifact. They are validation
   provenance, not generation inputs, so they are excluded from `release_id` like

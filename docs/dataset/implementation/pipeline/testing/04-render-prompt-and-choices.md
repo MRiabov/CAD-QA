@@ -43,7 +43,24 @@ the pool's recorded order with its labels `A` to `E`, the `choices` column holds
 one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
 the correct label. The gold label appears exactly once in `prompt`, in its own
 choice line, and nothing marks it as correct. A pool that is reordered, relabelled,
-or trimmed fails.
+or trimmed fails. An identity pool's candidate in `choices` is the entity
+descriptor text, not the entity ID.
+
+`test_04_choice_fact_rendering` — each typed `ChoiceFact` group selects its
+`dataset.choice.fact.<kind>` template, the rendered descriptions are distinct,
+and no description states the answer value. A provenance fact renders the
+operation or CadQuery profile label from the same template a provenance clue
+uses. A fact with no template stops the render before a row is written; `04`
+does not fall back to an identifier.
+
+`test_04_provenance_label` — a provenance clue's typed operation or a CadQuery profile
+expression renders `dataset.provenance.operation_label` or `.profile_label` with the
+method or CadQuery profile kind and its program line. A check that carries an
+operation or a CadQuery profile graph ID is a schema error, not a rendered phrase.
+
+`test_04_position_parameter` — a Position question renders the
+`label.position_parameter` entry for the `point_kind`, never the coordinates, so
+the answer value does not appear in the question.
 
 `test_04_seed_selects_a_variant` — a template with two variants renders the same
 variant for the same release seed and `task_id`, and a changed release seed

@@ -121,8 +121,10 @@ difference has a contract sentence behind it.
 ## Pass 3 — Batch tour
 
 Run 100 programs, then the full active pool. Read one report, not rows. The
-report needs these fields; if the generator does not print them, add them to
-the run report before the pass.
+report is the per-program timing table plus the distributions in
+[`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) and
+the construction yield report; if a field below is not in them, add it before
+the pass.
 
 | Field | Why |
 |---|---|
@@ -219,10 +221,11 @@ and `05` gates on both ledgers.
 | `P0-W2` | Pass 0 on the review gate | mutation log | ~15 min |
 | `P0-W3b` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
 | `P2-W4` (optional at P0) | Pass 0 on the oracle checker, and Pass 2 on one hard program with the oracle builder/allowlist diff | mutation log, hand table, and oracle record | when the trigger fires |
-| `P0-W3a` | Pass 3 on the 100-program slice: the distribution report and ten failures | run report | ~1–2 h |
+| `P0-W3a` | Pass 3 on the 100-program slice: the timing table, the scope-constant distributions, and ten failures | `02b` timing table, scope-constants record, and failure rows | ~1–2 h |
 | `P0-W3c` | Pass 3 on the absence ledger and residual sample | the two ledgers | per the sampling policy |
+| `P0-W4a` | The definitions-only review: 15–30 constructed definitions, at least one per M2 target/answer group | the definition review rows in the task review ledger | ~1–2 h |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
-| `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | run report and release trace | ~2 h |
+| `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | timing table, yield report, and release trace | ~2 h |
 | `P1-W5` | The shortcut-resistance view — reviewed 2026-11-25; re-check if the threshold or topology list changes | [`views/shortcut-resistance.md`](../../docs/dataset/requirements/views/shortcut-resistance.md) | ~30 min |
 
 ## What not to verify manually

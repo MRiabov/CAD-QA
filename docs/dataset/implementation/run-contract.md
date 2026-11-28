@@ -101,13 +101,25 @@ run directory and recomputes only the `02b` units whose environment changed.
 | `tolerance_policy` | `TolerancePolicy` | The six entries defined in `graph-persistence.md`. |
 | `tolerance_policy_version` | integer | Policy version. |
 | `tolerance_policy_sha256` | string | Hash of the canonical `TolerancePolicy` object. |
-| `policy_files` | struct | `balance`, `checks`, and `prompts`, each `{version, sha256}`, and `tolerance`, `{sha256}`. The hash is the file hash; the version is the file's declared version. The tolerance policy version is the top-level `tolerance_policy_version`. |
+| `policy_files` | struct | `balance`, `checks`, `scope_constants`, and `prompts`, each `{version, sha256}`, and `tolerance`, `{sha256}`. The hash is the file hash; the version is the file's declared version. The tolerance policy version is the top-level `tolerance_policy_version`. |
 
 `execution_environment` names an environment *class*, not a machine. Two hosts
 with the same `os_arch`, Python, CadQuery, and OCP versions, limits, and preload
 setting produce the same record, so a resume on another host reuses every `02b`
 unit. A host-specific value in the record would invalidate all executions on a
 move; it is a contract violation, not a tuning choice.
+
+`policy_files.scope_constants` names the
+[`scope-constants.yaml`](scope-constants.md) record. The file's
+`implementation_scope` must equal the manifest's, and every reader takes its
+limit from that file rather than a code default. The record's version and hash
+are part of `run_id`; a changed limit is a new run directory.
+
+`02b-execute-cadquery/timings.parquet` is the per-program execution timing
+report. It is a measurement report, not a unit result: it is excluded from the
+runtime extraction hash, the `02b` unit identity, and the byte-identical rerun
+rule, and it is rewritten atomically per pass. Its schema is
+[`scope-constants.md` §4](scope-constants.md#4-per-program-execution-timing-table).
 
 `run.json` is the only JSON document the orchestrator writes before the first
 pipeline stage. It is small and rare, which is the exception that keeps JSON
@@ -177,6 +189,7 @@ the run directories.
     parts/<program_sha256>/
       runtime_*.parquet
     failures/<program_sha256>.parquet
+    timings.parquet
     stage.json
   02c-build-cad-graph/
     parts/shard-<nn>-<sha256>/
@@ -497,12 +510,12 @@ downstream identity uses the unit's content identity, never the shard file hash.
 | `01d` | `raw_program_sha256` of the fetched text, `normalization` version. |
 | `01e` | `01a` part hash, `01c` pool part hash, `01d` shard hashes, `external_dataset_manifest_schema` version. |
 | `02a` | `program_sha256`, `ast_extractor` version, `ast_schema` version, `canonicalization` version. |
-| `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, and execution environment identifier. |
-| `02c` | `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_builder` version, tolerance policy hash, `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256`. |
-| `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
+| `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, execution environment identifier, and `scope_constants` hash. |
+| `02c` | `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_builder` version, tolerance policy hash, `scope_constants` hash, `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256`. |
+| `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
 | `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`, `quota_target_key`. The `03a` plan part hash is a work-list input, not identity. |
 | `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
-| `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
+| `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, `scope_constants` hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
 
 A changed input for one program invalidates that program's downstream per-program
 units, not every unit of a per-program pipeline stage. A global pipeline stage
@@ -610,6 +623,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--scope` | no | `p0` | `p0`, `p1`, or `p2`. |
 | `--balance` | no | `generator/config/balance.yaml` | Balance policy file. |
 | `--checks` | no | `generator/config/release-checks.yaml` | Check policy file. |
+| `--scope-constants` | no | `generator/config/scope-constants.yaml` | Implementation-scope constants record. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
 | `--tolerance-policy` | no | `generator/config/tolerance.yaml` | Tolerance policy file. |
 | `--external-benchmark` | conditional | — | Pinned external benchmark program set. P1 only: required with `--scope p1` when `--to` includes `05`. |

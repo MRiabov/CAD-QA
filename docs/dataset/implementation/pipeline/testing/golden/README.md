@@ -45,7 +45,8 @@ the file stem. The file is UTF-8 JSON with a trailing newline. Indentation is
 not identity-bearing: the test parses the file. The program text inside the
 record is the canonical bytes; the record file itself is not hashed.
 
-The first record is [`golden/box-with-hole.json`](box-with-hole.json).
+The first record was [`golden/box-with-hole.json`](box-with-hole.json). The M2
+set is section 7 below.
 
 ## 3. File shape
 
@@ -202,6 +203,8 @@ new record needs it.
 |---|---|
 | `surface_kind` | `face_surface_kind` |
 | `curve_kind` | `edge_curve_kind` |
+| `position` | The face's `position` set membership, one value such as `max_z`. |
+| `is_final` | The solid state's `is_final` flag, `true` or `false`. |
 | `centroid_x`, `centroid_y`, `centroid_z` | Components of the `centroid` measurement. |
 | `length` | The `length` measurement. |
 | `area` | The `area` measurement. |
@@ -263,7 +266,32 @@ The test compares numeric answers under `same_answer` at the stated precision;
 strings compare exactly. It compares the canonical clue order as written; it
 does not reorder clues.
 
-## 7. The first record: box with hole
+## 7. The M2 record set
+
+`P0-W4a` ships one record for each valid M2 target/answer pair. A pair is valid
+when the answer meaning is defined for the target category in
+[`graph-content.md`](../../../../requirements/graph-content.md#4-measurements):
+a solid state has a volume, a face has an area, and an edge has a length. The
+other cross pairs are not valid — a face has no volume, an edge has no area, and a
+solid state has no length answer — so they get no record and are not a scope cut.
+
+| `golden_id` | Program | Target | Answer | Clues | Status |
+|---|---|---|---|---|---|
+| `box-volume` | `box-volume` | `solid_state` | `volume` | none, 1 step | exists |
+| `box-with-hole-top-face-area` | box with hole | `face` | `area` | one property range clue, 2 steps | exists |
+| `box-with-hole` | box with hole | `edge` | `length` | two relation clues, 3 steps | exists |
+
+The first two are built from the verified task-construction oracles of the same
+slug ([`oracles/task-construction/box-volume.json`](../oracles/task-construction/box-volume.json),
+[`box-with-hole-top-face-area.json`](../oracles/task-construction/box-with-hole-top-face-area.json)):
+the program, target, answer, and evidence are the oracle's; the golden record adds
+the pinned construction input and the canonical clue sequence. The third is the
+original record below. Every record is discovered and validated by the shape
+test. `Test03bGoldenRecordContract` reconstructs `box-with-hole` field by field;
+it is red until `02b` CadQuery selector capture lands (`P0-W3a`). A new M2 pair
+adds a record to this set before the milestone claims it.
+
+### 7.1 The first record: box with hole
 
 [`golden/box-with-hole.json`](box-with-hole.json) pins the box-with-hole
 program:

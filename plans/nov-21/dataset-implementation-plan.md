@@ -349,7 +349,11 @@ Started first of the two concurrent tracks. `MC-75`'s row-level resume landed in
 - `02b` also captures the dense pair distances with the specialized extrema
   classes, while CadQuery is warm, and `02c` copies them (`EX-25`); the measured
   cost is 38.5 ms at the median and 811 ms at the worst of 40 sampled programs,
-  inside the `DS-ADR-15` budget.
+  inside the `DS-ADR-15` budget. `02b` also measures the region solid and the
+  CadQuery profile area, and `02c` copies them (`MC-85`).
+- The `ImplementationScope` record and the per-program timing table from
+  [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md)
+  (`MC-84`).
 - Shard parts for `01d`, `02a`, and `02c`; `02b` stays one unit per part
   (`DS-ADR-08`).
 - The `02b` point-probe scope is settled by `EX-26`: probes follow the
@@ -359,9 +363,10 @@ Started first of the two concurrent tracks. `MC-75`'s row-level resume landed in
 **Pass condition.** The extraction validation and graph persistence tests pass
 on a 100-program slice; every program either has a graph or one failure row and
 the counts reconcile; a replan reuses every accepted definition and prompt
-(`MC-75`, landed in `aab1512`); per-program CadQuery-execution wall clock is
-reported against the `DS-ADR-15` budget with import time separate, and CPU and
-peak memory are recorded; and the point-probe rule is settled.
+(`MC-75`, landed in `aab1512`); the per-program timing table reports CadQuery
+execution wall clock against the `DS-ADR-15` budget with import time separate,
+and CPU and peak memory; the scope-constants record carries the measured limits
+and the import measurement; and the point-probe rule is settled.
 
 ### P0-W3b — completeness and oracle calibration
 
@@ -424,12 +429,16 @@ vocabulary cell.
   census from the plan, and count-based cover-search scope constants. These rules
   are what keep a 10,000-task release from becoming 10^5 cover searches.
 - The clue-search milestone (`03b-M2`).
-- Golden records per M2 task shape, and the property tests for those shapes:
-  every accepted task is answer-unique under the `same_answer` predicate
-  (`DS-REQ-15`), every clue narrows, and every clue is true of all final
-  possible answers.
-- The owner reviews 15–30 constructed definitions on real graphs; this is the
-  quality gate before the full vocabulary.
+- Golden records per M2 task shape: one for each valid target/answer pair —
+  `solid_state`/`volume`, `face`/`area`, and `edge`/`length` — and the property
+  tests for those shapes: every accepted task is answer-unique under the
+  `same_answer` predicate (`DS-REQ-15`), every clue narrows, and every clue is
+  true of all final possible answers. The set is enumerated in
+  [`golden/README.md`](../../docs/dataset/implementation/pipeline/testing/golden/README.md#7-the-m2-record-set).
+- The owner reviews 15–30 constructed definitions on real graphs through the
+  dataset browser's definitions-only input, at least one per target/answer
+  group, and records the verdict as a `review_kind=definition` row; this is the
+  quality gate before the full vocabulary (`MC-101`).
 
 **Pass condition.** The M2 golden records match; the property tests hold for the
 M2 shapes; and the owner accepts the 15–30 constructed definitions.
@@ -451,7 +460,7 @@ otherwise complete and its end-to-end test is red only until that lands.
   the P2 extras stay out; `CadQuery workplane` and `Scalar value` are P1
   (`DS-REQ-42`).
 - The matrix rows that have no record yet: identity with a multiple-choice
-  answer (blocked on `MC-97`), provenance, `selected_in_earlier_clue`, the
+  answer (resolved by `MC-97`), provenance, `selected_in_earlier_clue`, the
   feature, vertex, CadQuery profile, and region targets, and task reasoning step
   counts 4 and 5. Each is a record; none is a reason to shrink the vocabulary.
 - A hand-authored task-construction oracle for every matrix row, and the property
@@ -459,12 +468,17 @@ otherwise complete and its end-to-end test is red only until that lands.
   `same_answer` predicate (`DS-REQ-15`), every clue narrows, and every clue is
   true of all final possible answers.
 - The multiple-choice pool from the penultimate answer candidate set, under
-  `MC-15`.
+  `MC-15`, with the entity candidate, the >7 selection rule, and typed
+  distinguishing facts in `b-answer-semantics.md`.
 - The provisional construction limits (200 candidates, 64 facts, 20,000
-  expansions, 64 rechecks) are measured and either confirmed or replaced.
-- **Yield per program is measured on 50–100 real graphs.** That number, not a
-  schedule estimate, decides whether 10,000 tasks are reachable, how much
-  expansion `03c` must do, and whether the P0 vocabulary needs to shrink.
+  expansions, 64 rechecks) are measured and either confirmed or replaced in the
+  [`scope-constants`](../../docs/dataset/implementation/scope-constants.md)
+  record.
+- **Yield per program is measured on 50–100 real graphs** by the
+  [`yield report`](../../docs/dataset/implementation/devtools/yield-report.md).
+  That number, not a schedule estimate, decides whether 10,000 tasks are
+  reachable, how much expansion `03c` must do, and whether the P0 vocabulary
+  needs to shrink.
 
 **Pass condition.** Every row of the P0 vocabulary matrix carries a verified
 task-construction oracle or a recorded deferral; the property tests hold; the
@@ -625,8 +639,8 @@ points into passes and names the seams they do not cover.
 | `P0-W2` (done 2026-11-27) | The skeleton row: does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | ~15 min |
 | `P0-W3b` | The completeness report exceptions: does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | ~1 h |
 | `P0-W3c` | The absence ledger and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger and residual ledger | per the sampling policy |
-| `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | a dataset browser sample | ~1–2 h |
-| `P0-W4b` | The full-vocabulary sample and the yield number. | a dataset browser sample and the yield report | ~1–2 h |
+| `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | the dataset browser definitions-only sample and the `review_kind=definition` rows in the task review ledger | ~1–2 h |
+| `P0-W4b` | The full-vocabulary sample and the yield number. | the dataset browser sample and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | ~1–2 h |
 | `P0-W5` | The deficit ledger: accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | ~30 min |
 | `P0-W6b` | The release checks and answer-column review: does every P0 check report a real pass or a justified `known_miss`, and are the answer columns the ones the grader uses? | release manifest and dataset card | ~30 min |
 | `P0-W6c` | The blocking review gate: every required sampling cell has a current `pass`; a `defect` blocks the export. | the dataset browser and the task review ledger | per the sampling matrix |

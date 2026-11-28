@@ -172,6 +172,38 @@ not a missing row.
 | `topology_change` | `TopologyDelta` | null | Count changes. |
 | `evidence` | `EffectEvidence` | not null | Effect evidence. |
 
+## `runtime_regions`
+
+| Column | Parquet value category | Null | Meaning |
+|---|---|---|---|
+| `region_id` | `STRING` | not null | `region:<operation_id>:<sign>`. |
+| `operation_id` | `STRING` | not null | Producing operation. |
+| `region_sign` | `STRING` enum `added`, `removed` | not null | Material added or removed. |
+| `before_state_id` | `STRING` | null | State before the operation; null for a first construction state. |
+| `after_state_id` | `STRING` | not null | State after the operation. |
+| `volume` | `DOUBLE` | not null | Positive volume of the region solid. |
+| `area` | `DOUBLE` | not null | Total surface area of the region solid. |
+| `bbox_min` | `Point3D` | not null | Region bounding-box minimum corner. |
+| `bbox_max` | `Point3D` | not null | Region bounding-box maximum corner. |
+| `centroid` | `Point3D` | not null | Region volume centroid. |
+
+One row per added or removed region. A `modify` operation has no row. A region
+whose boolean difference fails is a `geometry_capture` failure, not a missing
+row.
+
+## `runtime_profile_areas`
+
+| Column | Parquet value category | Null | Meaning |
+|---|---|---|---|
+| `profile_id` | `STRING` | not null | AST CadQuery profile ID. |
+| `operation_id` | `STRING` | not null | Sketch operation that drew it. |
+| `area` | `DOUBLE` | not null | Sum of the sketch faces' areas, before the solid operation. |
+| `kernel_call` | `STRING` | not null | Kernel operation that produced the area. |
+
+One row per CadQuery profile that draws a sketch face. A construction profile has
+no row. A non-construction CadQuery profile sketch that produces no face is a
+`geometry_capture` failure.
+
 ## `runtime_failures`
 
 | Column | Parquet value category | Null | Meaning |

@@ -115,6 +115,7 @@ generator/
   config/                                  generator inputs, read by path
     balance.yaml
     release-checks.yaml
+    scope-constants.yaml
     tolerance.yaml
     prompts.yaml
   internal/
@@ -409,9 +410,12 @@ Parquet artifact models; `iocontracts/` holds the Parquet and in-memory models.
 | `docs/dataset/implementation/pipeline/testing/support-table.json` | Checked-in expected support table, one row per dimension value and task reasoning step count. | [`task-step-support.md`](task-step-support.md) and [`testing/00-support-tables.md`](pipeline/testing/00-support-tables.md). |
 | `data/`, `runs/` | Run output: `runs/run<NNNN>/`, `runs/cache/`, and `runs/manual_verification/<tool>/`. Gitignored. | The run. |
 
-Generator inputs (`balance.yaml`, `release-checks.yaml`, `tolerance.yaml`, and
-`prompts.yaml`) live in `generator/config/`; see the Go module tree above. They
-are read by path and recorded by hash, not embedded in the binary.
+Generator inputs (`balance.yaml`, `release-checks.yaml`, `scope-constants.yaml`,
+`tolerance.yaml`, and `prompts.yaml`) live in `generator/config/`; see the Go
+module tree above. They are read by path and recorded by hash, not embedded in
+the binary. `scope-constants.yaml` is the per-scope
+[`ImplementationScope`](scope-constants.md) record; its version and hash enter
+`run_id`.
 
 Fixtures stay in the docs tree because they are reviewed like code and the test
 contract owns their path. A test reads them by path; it does not copy them.
@@ -445,8 +449,9 @@ tools/manual-verification/
   task_oracle_schema.py                    exists; the task-construction oracle schema
   task_oracle_runner.py                    exists; runs a batch of gold queries in one process
   verify_task_oracles.py                   exists; checks, records, and accepts task-construction oracles
-  run_report.py                            planned; batch counts, distributions, timings, and review coverage
+  run_report.py                            removed; the timing table moved to 02b and the yield report is yield_report.py
   residual_sample.py                       planned; draws the min(pool_size, 300) pool sample at bound_p = 0.01 and writes the dataset release geometry residual ledger
+  yield_report.py                          planned; measures accepted definitions per program, per family, and per step on a 50-100-program draw
 tools/contracts/
   export_worker_schemas.py                 exists; exports the worker JSON Schema from Pydantic
 ```
@@ -460,7 +465,9 @@ records a human acceptance; the records are in
 [`pipeline/testing/oracles/task-construction/`](pipeline/testing/oracles/task-construction/README.md).
 `dataset_browser.py` is the one human review frontend: it orders the task review
 queue by coverage gap, records the task review ledger, and shows the derived
-absence and residual ledgers read-only. `run_report.py` is the report the
+absence and residual ledgers read-only. The per-program timing report is now a
+`02b` run artifact, not a devtool (`scope-constants.md` §4). `yield_report.py` is
+the construction yield report the
 [manual-verification protocol](../../../plans/nov-21/manual-verification-protocol.md)
 requires for the batch passes. `residual_sample.py` writes the dataset release
 geometry residual ledger that `05` gates on; `05` derives the absence ledger from
@@ -481,7 +488,6 @@ artifact.
 | Artifact | Status | Owner decision |
 |---|---|---|
 | `family_split_registry` | `missing`; `DA-8` records that [`artifacts.md`](artifacts.md) has no row. | Add the artifact row first. `05` writes it after a release; `03a` reads the previous release's registry. Choose whether it is a release control document or a run-level artifact, and record its hash in the release manifest. |
-| `run_report` | `missing`; the manual-verification protocol and [`graph-completeness.md`](pipeline/extraction/graph-completeness.md#8-report) both refer to it. | Choose `generator report` or `tools/manual-verification/run_report.py`. It is evidence, not a release file. |
 
 `family_split_registry` is the durable
 `cadevolve_program_family_id -> split` record. `03a` assigns splits by
@@ -536,7 +542,7 @@ This section is the file and package bootstrap order within those work items.
    `05` reads it.
 5. `03a`, `03c`, `04`, `05`, `end-to-end`, all under `internal/stages/` except
    `end-to-end`.
-6. `dataset_browser.py`, `run_report.py`, `residual_sample.py`, and the
+6. `dataset_browser.py`, `yield_report.py`, `residual_sample.py`, and the
    geometry residual ledger it writes, as the owner verification points need
    them. `05` writes the derived absence ledger.
 7. `internal/evaluation/` and the `generator eval` commands, because the

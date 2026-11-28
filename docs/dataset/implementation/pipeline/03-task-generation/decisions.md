@@ -295,8 +295,39 @@ that owns them.
   vocabulary for `solid_state`, `face`, and `edge` targets and the `volume`,
   `area`, and `length` answer meanings, with the face surface kind and face
   position reference conditions. `P0-W4b` extends it with comparison,
-  measured-angle relation, and provenance facts, and with the direction,
-  measured-value, and earlier-clue reference conditions. Aggregation stays P1.
+  measured-angle relation, provenance, and direction properties, and with the
+  face-direction, measured-value, and earlier-clue reference conditions
+  (`TG-14`). Aggregation stays P1.
+
+## TG-14 — The `P0-W4b` fact vocabulary is the closed base plus seven additions
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `TG-13` closed the four `P0-W4a` facts and said `P0-W4b` would
+  add comparison, measured-angle relation, provenance, and direction facts, and
+  the face-direction, measured-value, and earlier-clue reference conditions, but
+  no contract named
+  their predicates, thresholds, reference conditions, or prompt templates. A
+  constructor version that adds a fact kind without those four columns is not
+  reproducible: two implementations disagree about what a fact means and which
+  facts are renderable.
+- **Decision:** The `P0-W4b` fact vocabulary is the `P0-W4a` base plus seven
+  fact kinds: direction property, measured-angle relation, comparison, provenance,
+  face-direction reference, measured-value reference, and earlier-clue
+  reference. The full table, with clue type, predicate, reference condition,
+  threshold rule, and template ID per kind, is
+  [`a-construction.md`](03b-construct-task-definitions/a-construction.md#fact-vocabulary).
+  A measured reference and an angle use the `TG-13` midpoint rule over their own
+  distinct value pool, at least the clear-case margin from every value; a
+  comparison has no cut because it compares two measured values and the
+  difference must clear the margin. A provenance fact carries a typed operation
+  or CadQuery profile expression, not a graph entity ID (`MC-99`). A fact whose
+  template ID is absent from `prompts.yaml` is not emitted. Aggregation stays P1.
+- **Consequences:** The vocabulary is closed at `constructor_version`, and a
+  later kind is a new decision and a new version. The constructor, the
+  support-table derivation, and `04` read the same table: a fact that cannot be
+  rendered is not a fact. The P0-W4b matrix rows for comparison, provenance, and
+  the three reference conditions are covered by a fact kind rather than by a
+  per-task exception.
 
 ## Pending
 

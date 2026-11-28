@@ -48,7 +48,7 @@ These are not rejections and get no row:
 | `01d` normalize programs | program | `01d` |
 | `02a` extract CadQuery AST | program | [`pipeline/extraction/validation.md`](pipeline/extraction/validation.md) AST reasons |
 | `02b` execute CadQuery | program | [`pipeline/extraction/validation.md`](pipeline/extraction/validation.md) runtime reasons |
-| `02c` build CAD graph | program | [`pipeline/extraction/validation.md`](pipeline/extraction/validation.md) cross-check reasons |
+| `02c` build CAD graph | program | [`pipeline/extraction/validation.md`](pipeline/extraction/validation.md#graph-assembly-failure-reasons) graph assembly reasons |
 | `03b` construct task definitions | task | `03b` |
 | `05` validate and export release | task | `05` |
 

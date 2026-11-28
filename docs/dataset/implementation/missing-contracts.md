@@ -1,9 +1,9 @@
 # Missing contracts
 
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
-2026-11-27 for the P0-W2 audit, and reopened 2026-11-27 for the P0-W3 audit.
-This is not a source of truth. Each entry names an absent or contradictory
-contract. When the contract is written into its owner doc, delete the entry.
+2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit, and
+closed 2026-11-28 by the P0-technical-contracts pass. This is not the contract. Each entry names an absent or contradictory contract. When the contract
+is written into its owner doc, delete the entry.
 Open questions remain in [`open-questions.md`](open-questions.md).
 
 The **Product** sections are the decisions only the owner can make: they change
@@ -21,10 +21,11 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Sixteen entries are open: seven (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93`)
-from the 2026-11-27 P0-W3 documentation audit and nine more (`MC-96`–`MC-104`)
-from the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved
-minor items. `MC-94` (the absence review) closed in the 2026-11-28
+No entry is open. The 2026-11-28 P0-technical-contracts pass closed the sixteen
+entries that were open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
+2026-11-27 P0-W3 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28
+P0-W4 audit. `MC-105`–`MC-110` were their directly resolved minor items.
+`MC-94` (the absence review) closed in the 2026-11-28
 absence-review pass, and `MC-95` (the P0 vocabulary enumeration and its carrier
 rule) closed in the 2026-11-28 P0-vocabulary pass. `MC-90` (the absence
 ledger's subjects and its blocking rule) closed in the 2026-11-28
@@ -51,10 +52,6 @@ previously closed entries below are unchanged.
 
 None.
 
-`MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, `MC-92`, and `MC-93` are technical
-contracts a coding agent can close from the decisions already recorded.
-The P0-W4 audit's technical entries are `MC-96`–`MC-104`.
-
 ## P0
 
 ### Product (P0)
@@ -63,467 +60,8 @@ None.
 
 ### Technical (P0)
 
-Work order:
-
-1. `MC-84` — the implementation-scope constants and W3a measurements have no
-   recorded artifact; the `02b`/`02c` tests cannot read them.
-2. `MC-85` — region measurements and CadQuery profile area are required and
-   enforced but have no producer.
-3. `MC-86` — `02c` has no closed failure reason set, so it cannot write a valid
-   failure row.
-4. `MC-89` — `feature_kind` and `solid_kind` presence on an operation that
-   produces no solid state is contradictory.
-5. `MC-93` — `Outward normal` and `Centroid coordinate` are listed as
-   measurements but stored as an attribute and a derivation.
-6. `MC-91` — the residual sample tool and ledger have no operational contract.
-7. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
-   conditions, and renderability rules that `TG-13` names but does not write.
-8. `MC-97` — the multiple-choice pool: identity representation, the >7
-   selection, typed distinguishing facts, and the `04` description rule.
-9. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
-   `Angle` answer reads, and the failure reason when there is none.
-10. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
-    a graph entity ID that `04` cannot render.
-11. `MC-100` — the construction scope constants and the yield metric: where the
-    measured values live and what the yield report measures.
-12. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
-    definitions-only input and `03a` is a one-cell plan until `P0-W5`.
-13. `MC-102` — the M2 golden-record set: which records the milestone requires
-    and which exist.
-14. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
-    and projection tests are not implemented.
-15. `MC-104` — the Position answer parameter: `position_point` is in the oracle
-    schema but not in `AnswerParameter`.
-16. `MC-92` — the enforced extraction-capability coverage check has no
-    evaluator, so a declared cell that no accepted graph realizes releases.
-
-#### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
-
-[`graph-content.md`](../requirements/graph-content.md#41-emission-rules) says
-`max_state_entities` (provisional 500) and `max_anchor_class_size` (provisional
-8) "are measured once, offline, from the selected program pool when an
-implementation scope starts, and recorded with the distribution that produced
-it"; graph construction and planning "read the recorded numbers and never
-recompute them." The run manifest has `implementation_scope` (`p0`/`p1`/`p2`)
-but no field for either constant or its distribution
-([`run-contract.md` §2](run-contract.md#2-run-identity-and-the-run-manifest)).
-The probe constants are in the same position: the `0.1` mm grid, the
-`U(-1, 1)` offset, and the 32-attempt limit are called scope constants in
-[`runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#point-probes)
-with no artifact that records them. `EX-22` says the import cost and preloaded
-resident set are "measured once per implementation scope and recorded with the
-run"; no run field or artifact carries them either.
-
-The plan's `P0-W3a` pass condition also requires per-program CadQuery wall clock,
-CPU, and peak memory, with import time separate. No artifact or report schema
-carries a per-program timing row; `run_report.py` is a `planned` devtool with no
-input, output, or row contract ([`devtools/README.md`](devtools/README.md#tools)).
-
-Consequence: `test_02c_state_size_rejection` cannot "read the recorded scope
-constant, not recompute it" as its contract says, the `02b` probe test fixes
-constants the contract never records, and W3a's measurement pass has nothing to
-inspect.
-
-The contract needs one typed `ImplementationScope` record (or run-manifest
-struct) with the two limits, the probe constants, the import/preload
-measurement, and the distribution that produced each number, plus a per-program
-timing table or report artifact with a stable schema. The same number must be
-read by graph construction, pair capture, probes, and planning.
-
-**Recommendation:** Add one typed `ImplementationScope` record — the run
-manifest struct, or a `scope-constants.yaml` the manifest points at — carrying
-`max_state_entities`, `max_anchor_class_size`, the probe grid, offset, and
-attempt constants, and the import-time and preloaded-RSS measurements with the
-distribution that produced each number; graph construction, pair capture, probe
-sampling, and planning read that record and never recompute. Add the per-program
-timing table `02b` writes (wall clock, CPU, peak RSS, import time separate) and
-its row schema to the run contract, replacing `run_report.py`'s planned stub.
-`P0-W3a` carries it, and `test_02c_state_size_rejection` then reads the recorded
-limit as its contract already says. The `P0-W4b` construction constants join the
-same record (`MC-100`).
-
-#### MC-85 — P0 measurements have no producer: region geometry and CadQuery profile area
-
-[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) makes
-`volume`, `area`, `bounding_box`, and `centroid` on a `region`, and `area` on a
-`cadquery_profile`, P0 measurements.
-[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
-enforces them, and [`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)
-lists them as must-extract cells (`measurement:volume@region`,
-`measurement:area@region`, `measurement:bounding_box@region`,
-`measurement:centroid@region`, and `measurement:area@cadquery_profile`).
-
-[`graph-construction.md`](pipeline/extraction/graph-construction.md#measurement-construction)
-creates `region` entities but gives no rule for their geometry. Its measurement
-construction copies state, face, edge, vertex, CadQuery selector, point probe,
-CadQuery workplane, and effect values; it never names a region value. `02c` is
-Go and cannot import
-CadQuery, so it cannot measure the added or removed shape. `02b` captures no
-region value either ([`02b-execute-cadquery.md`](pipeline/02b-execute-cadquery.md#success-result)).
-
-CadQuery profile area is in the same position.
-[`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness)
-says it is "derived from the CadQuery profile's sketch arguments by an exact
-rule," but no exact rule exists: [`shape-derivation.md`](pipeline/extraction/ast/algorithm/shape-derivation.md#cadquery-profile-derivation)
-defines the dimension names only, and
-[`graph-construction.md`](pipeline/extraction/graph-construction.md#measurement-construction)
-says only "operation counts or literal facts that the catalog allows." An
-`offset2D` CadQuery profile has no exact area from the recorded arguments at all.
-
-Consequence: an accepted graph cannot satisfy the completeness report or
-`extraction_capability_coverage` for these cells, so `P0-W3b` cannot pass.
-
-Either `02b` captures the region geometry (the added or removed material, and
-the CadQuery profile area from CadQuery) and `02c` copies it, or the contract
-defines an exact AST formula per CadQuery profile kind and a region derivation
-from the consecutive states. A CadQuery profile kind whose area cannot be
-derived exactly needs an explicit `by_design` rejection or a P1 mark; silence is
-not either.
-
-**Recommendation:** Have `02b` capture region geometry — the added or removed
-material's `volume`, `area`, `bounding_box`, and `centroid` — and have `02c`
-copy those values into the `region` measurements rather than deriving them in
-Go. For a CadQuery profile, `02b` captures its area and `02c` copies it into the
-`cadquery_profile` measurement. Write the exact AST formula for each CadQuery profile
-form whose area is a function of the recorded arguments; for a CadQuery profile
-with no exact formula — `offset2D` today — add a `by_design` rejection reason
-that names it. `P0-W3a` carries it and `P0-W3b` verifies the cells through the
-completeness report.
-
-#### MC-86 — `02c` has no closed failure reason set
-
-[`failure-record.md`](failure-record.md#writers) makes every rejecting
-pipeline stage the owner of a closed reason set and names
-[`pipeline/extraction/validation.md`](pipeline/extraction/validation.md) as the
-`02c` reason-set owner. That document lists cross-check conditions ("an AST
-operation has no recording", "a selected entity ID does not exist", "a CAD
-topology entity ID hash does not match") and says every one is `extractor_gap`,
-but it never assigns a `reason_code`. The `02c` step doc says a rejection
-"writes a failure row with the reason and its disposition" without naming one
-([`02c-build-cad-graph.md`](pipeline/02c-build-cad-graph.md#failure-boundary)).
-The `max_state_entities` rejection is `by_design` but also has no name.
-
-Consequence: `02c` cannot write a `FailureRecord` at all, because
-`reason_code` is required and the disposition is a function of
-`(pipeline_stage, reason_code)` ([`failure-record.md`](failure-record.md#failure-disposition)).
-The W3 tests cannot assert the failure rows.
-
-The contract needs a closed table in `validation.md` with one reason per
-rejection condition and the disposition each carries, including the state-size
-limit as `by_design`, hash/schema/reference/determinism/duplicate failures as
-`extractor_gap`, and `internal`. The names are then fixed for the Go
-implementation and every test. This is a technical contract: the state-size
-bound is a scope exclusion, and `graph-content.md` already gives a scope
-exclusion the `by_design` disposition, so the table follows the recorded rule.
-
-**Recommendation:** Add the closed reason table to
-[`validation.md`](pipeline/extraction/validation.md): one `reason_code` per
-rejection condition, each with its disposition, `max_state_entities` as
-`by_design`, the hash, schema, reference, determinism, and duplicate failures as
-`extractor_gap`, and `internal` for a panic. `02c` then writes `FailureRecord`
-rows and the W3 tests assert the codes and dispositions. The contract is
-technical and follows the recorded disposition rule. `P0-W3a` carries it.
-
-#### MC-89 — `feature_kind` and `solid_kind` presence on non-state-producing operations is contradictory
-
-[`operations.md`](pipeline/extraction/ast/features/operations.md#ast-operations)
-requires `feature_kind` and `solid_kind` when `is_state_producing` is true.
-`MC-81` established the converse for `transformed`: because it produces no
-solid state it carries neither field
-([`solids.md`](pipeline/extraction/ast/features/solids.md#mapping)). But the
-operation classification table gives `feature_kind` and `solid_kind` to
-`newObject`, `add`, `tag`, and `toPending`
-([`pipeline.md`](pipeline/extraction/ast/algorithm/pipeline.md#boolean-assembly-modifiers-transforms)),
-all of which are `is_state_producing = no`; `solids.md` also lists `newObject`
-and `add` in its solid mapping. No consumer reads those values: graph
-construction creates a feature only for an operation that produces a solid
-state
-([`graph-construction.md`](pipeline/extraction/graph-construction.md#cad-graph-entity-construction)).
-`tag` and `toPending` are modifiers that change no geometry.
-
-Consequence: the AST document can carry an unvalidated field with no consumer,
-and `transformed` is the only non-producing method with an explicit rule. Either
-every operation that produces no solid state carries neither field, or the
-fields are meaningful for some of them and their consumer and validation need
-naming. This is technical, but it changes the `02a` document and the
-conformance test, so it should be settled before the expression projection
-lands.
-
-**Recommendation:** Generalize the `transformed` rule: every operation with
-`is_state_producing = no` carries neither `feature_kind` nor `solid_kind`, so
-[`solids.md`](pipeline/extraction/ast/features/solids.md#mapping) drops
-`newObject` and `add` from its solid mapping, and the operation table and the
-`02a` conformance test assert the absence. `P0-W3a` carries it, before the
-expression projection makes the fields load-bearing.
-
-#### MC-93 — `Outward normal` and `Centroid coordinate` are listed as measurements but stored as an attribute and a derivation
-
-[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) lists
-`Outward normal` (planar face) and `Centroid coordinate` (solid state, entity,
-region) as P0 measurements. The storage catalog has no `outward_normal` or
-`centroid_x` measurement type: the outward normal is
-`FaceAttributes.outward_normal`, and the centroid coordinate is a component of
-the stored `centroid` point
-([`graph-persistence.md`](pipeline/extraction/graph-persistence.md#cad-graph-entity-attributes)
-and its measurement catalog). Neither appears in the completeness measurement
-table or the must-extract set
-([`graph-completeness.md` §5](pipeline/extraction/graph-completeness.md#5-measurement-completeness),
-[`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)).
-
-Consequence: the requirement's measurement table has two rows with no
-measurement identity, no completeness row, and no coverage cell. A clue that
-reads the outward normal reads an attribute; a comparison of a centroid
-coordinate reads a component, which is the same treatment the requirement
-already gives the bounding-box center. The table should mark these as derived or
-attribute reads, not stored measurements, so `03b` and `05` read one vocabulary.
-
-**Recommendation:** Mark `Outward normal` and `Centroid coordinate` in
-[`graph-content.md` §4](../requirements/graph-content.md#4-measurements) as an
-attribute read and a derivation rather than stored measurements —
-`FaceAttributes.outward_normal` and a component of the stored `centroid` point —
-the way the bounding-box center is already treated, and keep them out of the
-measurement coverage expectations. `03b` and `05` then read one vocabulary.
-Technical; the doc change lands before `P0-W3b` claims the cells.
-
-#### MC-91 — the residual sample tool and ledger have no operational contract
-
-[`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)
-defines the ledger schema and the draw arithmetic, and
-[`05`](pipeline/05-validate-and-export-release.md#review-gate) checks the ledger.
-But `residual_sample.py` is only a `planned` tool in
-[`devtools/README.md`](devtools/README.md#tools) and
-[`file-trees.md`](file-trees.md); no document gives its command line, its
-inputs (run directory, `01c` pool, graph parts, release table), how
-`sample_seed` is chosen and recorded, where the ledger is written, or how the
-CAD graph kernel-oracle differential is implemented and versioned. The
-[differential's compared set](../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)
-is named, but there is no implementation contract, no rule for what
-`differential_version` names, and no test that a change to the compared set
-changes it.
-
-The ledger also requires `release_id`, and `release_id` is defined only in the
-`05`/release contract. The sampler has no documented way to compute it before
-`05` writes the release, so the tool cannot fill the column from a release that
-does not exist yet.
-
-No test contract covers the draw, the cycle of the seed, the differential, or
-the `release_id` agreement. `P0-W3c` depends on the tool, so the tool cannot be
-implemented or tested from the docs.
-
-The contract needs a `devtools/residual-sample.md` (or a step doc) with the CLI,
-inputs, seed derivation, output path, differential definition and version, and
-the release-identity helper it shares with `05`, plus a test doc for the
-sampling and differential. The seed derivation is a deterministic mechanism the
-tool records, and the `release_id` helper is shared code; neither is a product
-choice.
-
-**Recommendation:** Write `devtools/residual-sample.md` with the CLI, the inputs
-(run directory, `01c` pool, graph parts, release table), the deterministic
-`sample_seed` derivation recorded in the ledger, the output path, the
-differential definition and the rule that names `differential_version`, and the
-`release_id` helper it shares with `05`; add its test doc for the draw, the seed
-cycle, the differential, and the id agreement. The seed derivation and the
-helper's placement are technical. `P0-W3c` carries it.
-
-#### MC-96 — The P0-W4b fact vocabulary is named but not written
-
-[`TG-13`](pipeline/03-task-generation/decisions.md#tg-13--the-m2-fact-vocabulary-is-closed-and-its-thresholds-are-midpoints)
-closes the `P0-W4a` fact vocabulary and says `P0-W4b` extends it with comparison,
-measured-angle relation, provenance, and the direction, measured-value, and
-earlier-clue reference conditions. The extension has no contract:
-[`a-construction.md#fact-vocabulary`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#fact-vocabulary)
-lists only the four `P0-W4a` fact kinds and says a later extension is a new
-`constructor_version` and a new decision.
-
-`P0-W4b` therefore has no table for:
-
-- the comparison fact and its reference condition;
-- the measured-angle relation fact;
-- the provenance fact and its expression (also `MC-99`);
-- the direction, measured-value, and earlier-clue reference conditions that
-  `DS-REQ-31` makes P0
-  ([`DS-REQ-31`](../requirements/decisions.md#ds-req-31--a-clue-reference-states-one-condition));
-- the threshold rule for a measured reference and for an angle;
-- the prompt label or template that makes each new fact renderable.
-
-**Recommendation:** Add a `TG-14` decision and a `P0-W4b` fact-vocabulary table
-with one row per fact kind: clue type, predicate, reference condition, threshold
-rule, and the `prompts.yaml` label/template that renders it. The table must cover
-the `DS-REQ-31` reference conditions; aggregation stays P1.
-
-#### MC-97 — Multiple choice has no identity representation, no >7 selection rule, and no typed facts
-
-The pool entry is `Candidate AnswerValue`, and `AnswerValue` has only
-`label | number | integer | boolean | point | bounding_box | structured`
-([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
-There is no entity or entity-descriptor answer variant. An `Identity` answer is an entity, so an
-identity option cannot be represented in the pool. The `03b` definition record also stores
-`DistinguishingFacts []string`, while
-[`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#multiple-choice-choices)
-says the facts are graph facts, not free text.
-
-The pool checks say five to seven entries, “seven is the goal,” and the pool is
-ordered by a stable hash of `(task_id, candidate)`. There is no rule for which
-seven distinct candidates are kept when the penultimate set has more than seven.
-`04` renders `dataset.choice.description` from a `description: text` placeholder,
-but no contract maps a typed fact to that text
-([`prompt-templates.md`](prompt-templates.md#6-templates-and-selection)).
-
-**Recommendation:** Add a typed choice-candidate union or an entity or entity-descriptor
-`AnswerValue` variant; make `distinguishing_facts` a typed fact union; define the
-selection rule for more than seven real options; and define the `04` mapping
-from a fact to the choice description. The `candidate`/`gold_answer` sentence is
-corrected in `MC-108`; the identity type remains the blocker.
-
-#### MC-98 — A pair answer does not record which clue's reference set it reads
-
-[`b-answer-semantics.md#answer-resolver`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)
-says `reference_set` is “the bound reference of the task’s clue.” A task can have
-several clues, each with its own reference set. `TaskDefinition` has no
-`reference_clue_id`, no `answer_reference`, and no other field that names the
-clue the answer read. `answer_parameter` is null for a pair answer, and
-`answer_evidence.evidence_refs` names graph references, not the clue identity.
-
-The test contract already assumes the field:
-[`test_03b_distance_reads_the_clue_reference`](pipeline/testing/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md)
-names a three-face set and the nearest member, but the definition cannot say
-which clue bound that set. The edge–edge pair limitation is separate and remains
-`02c` Q1.
-
-**Recommendation:** Add a typed `reference_clue_id` (or `answer_reference`) to
-`TaskDefinition`, include it in `definition_sha256`, and define a `03b` failure
-reason for a pair answer whose definition has no bound reference. The resolver
-reads that clue's bound set; the release does not need the full set.
-
-#### MC-99 — A provenance clue carries a graph entity ID that `04` cannot render
-
-`ProvenanceCheck` is `OperationID *string` or `ProfileID *string`
-([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
-`04` renders the prompt from the `TaskDefinition` and does not carry the graph,
-but the provenance templates need an `operation_label` or `profile_label`
-([`prompts.yaml`](../../../generator/config/prompts.yaml), `dataset.clue.provenance.*`).
-Nothing maps an ID to a label.
-
-The same field makes the definition depend on a graph entity ID. A clue binding
-records its expression, not its members, so a definition’s identity does not
-depend on which entity IDs a graph happened to contain. `BindingRef.Provenance`
-has the same problem if a filtered reference ever names an operation.
-
-**Recommendation:** Store a typed operation or CadQuery profile expression — method,
-argument, program position, or CadQuery profile kind — and render from that. No
-provenance clue should store an operation or profile graph ID.
-
-#### MC-100 — The construction scope constants and the yield metric have no home
-
-[`a-construction.md#cost-budget`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)
-says the four construction constants are measured once, recorded with the
-distribution that produced them, and read by construction rather than recomputed
-per run. No config file, manifest field, or policy document holds them;
-`generator/config/` has only `balance.yaml`, `release-checks.yaml`,
-`tolerance.yaml`, and `prompts.yaml`. The graph and probe constants share the
-`ImplementationScope` record proposed in `MC-84`; this entry adds the four
-construction constants and the yield metric to the same record.
-
-`P0-W4b` says the limits are “measured and either confirmed or replaced,” and
-that “yield per program” is measured on 50–100 real graphs. No document defines
-the yield numerator/denominator (accepted definitions per program, per step, or
-per attempt) or the report artifact; the plan names a “yield report” and
-[`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#pass-3--batch-tour)
-names a batch field, but neither is a contract.
-
-**Recommendation:** Add one scope-constants input (a `scope-constants.yaml` or
-run-manifest fields) carrying `implementation_scope`, the measured constants, the
-distribution/hash that produced them, and the reader. Define yield as accepted
-definitions per program (and per family and step count) over the stated sample,
-plus attempts per accepted task, and name the report location.
-
-#### MC-101 — The P0-W4a owner-review artifact does not exist
-
-The plan says the owner reviews “a dataset browser sample” at `P0-W4a`
-([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#owner-verification-points)).
-The browser requires `--release` or `--oracles`; `--definitions` only supplies
-the ledger key
-([`dataset-browser.md`](devtools/dataset-browser.md#invocation)). At `P0-W4a`
-there is no release, and the plan’s P0-W2 scope table says `03a` emits a
-one-cell plan until `P0-W5`, so the dataset generator cannot produce a multi-cell sample.
-
-**Recommendation:** Add a definitions-only browser input (the `03b` parts plus
-the task review ledger) or define a `P0-W4a` proto-release built from a committed
-test plan. Specify the 15–30 selection — which real graphs, which clue types and
-answer meanings — and record the verdict in the task review ledger.
-
-#### MC-102 — The M2 golden-record set is not enumerated and only one record exists
-
-`P0-W4a` requires “Golden records per M2 task shape.” The only record is
-[`box-with-hole`](pipeline/testing/golden/README.md#7-the-first-record-box-with-hole),
-an edge/length task. The milestone now covers `solid_state`, `face`, and `edge`
-targets with `volume`, `area`, and `length` answers, so the face/area and
-solid-state/volume records are missing. The task-construction oracles are a
-different format and do not substitute for the golden record that pins the
-constructor output.
-
-**Recommendation:** Enumerate the M2 golden-record set (one per target/answer
-pair or per fact kind, as the contract chooses) and commit the records, or record
-a scope cut. Update the golden-record test to discover and compare every record,
-not only `box-with-hole`.
-
-#### MC-103 — The P0-W4a test inventory is not implemented
-
-The canonical test contract names tests that the branch does not implement:
-`test_03b_probe_deficit`, `test_03b_answer_projection_once`,
-`test_03b_clue_capability`, and `test_03b_construction_budget_exhausted`
-([`testing/03b/a-construction.md`](pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md)).
-`test_03b_target_ambiguity` is now implemented and the property test is in the
-contract (`MC-109`/`MC-110`), but the rest remain a gap. The known red
-`Test03bGoldenRecordContract` is different: it waits on the `02b` CadQuery selector
-capture in `P0-W3a`, as the plan records.
-
-**Recommendation:** Implement the named tests or record why a test is covered by
-another one and rename it in the contract. Keep the contract’s test names stable
-so a skipped rule is visible.
-
-#### MC-104 — The Position answer parameter has no `position_point` variant
-
-`AnswerParameter` carries `point` or `category`
-([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
-The oracle schema already uses `parameter_kind: position_point` with
-`point_kind: face_centroid`
-([`box-with-hole-top-face-centroid.json`](pipeline/testing/oracles/task-construction/box-with-hole-top-face-centroid.json)),
-and the oracle README explains why the coordinates cannot be the parameter
-([`#4-answer-parameters`](pipeline/testing/oracles/task-construction/README.md#4-answer-parameters)).
-The `03b` field table says “the point for a position,” which reads as the
-coordinates and would render the answer into the prompt.
-
-**Recommendation:** Add a `position_point` variant (or a declared-point variant:
-face centroid, edge midpoint, vertex point, region centroid, solid-state
-centroid) to `AnswerParameter`, include it in `definition_sha256`, and render
-the question from it. This is required for the P0 `Position` meaning.
-
-#### MC-92 — the enforced extraction-capability coverage check has no evaluator
-
-`extraction_capability_coverage` is declared `enforced` with `set_equal` over
-`must_extract_capabilities`
-([`release-checks.yaml`](../../../generator/config/release-checks.yaml)). The
-declared and observed sides, and the miss rule, are written out in
-[`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md#extraction-capability-coverage);
-the behaviour has a canonical test,
-[`test_05_extraction_capability_coverage`](pipeline/testing/05-validate-and-export-release/release-checks.md).
-None of it runs: `05` accepts the check policy and never reads it, the manifest
-carries only the `graph_completeness` row, there is no Go `MustExtractCapability`
-definition, and no Go test implements the contract. The only test is
-`TestLoadCheckPolicyExtractionCapabilityCoverage`, which asserts the YAML entry
-and would pass if the evaluator were absent.
-
-Consequence: a declared P0 cell that no accepted graph realizes passes the
-release, although `MC-66` records the check as written and `P0-W6b` schedules
-it. This is not the per-cell verified oracle: that is `P2-W4` in the plan,
-promoted only if manual review finds persistent, recurring extraction failures.
-
-**Recommendation:** Add the typed `MustExtractCapability` set, evaluate
-`extraction_capability_coverage` in `05` against the union of accepted
-`GraphCompletenessReport` rows whose `actual_count > 0`, write its manifest row,
-and implement `test_05_extraction_capability_coverage` so a missing cell blocks
-and is named. `P0-W6b` carries it.
+None. Every P0 technical contract closed in the 2026-11-28
+P0-technical-contracts pass.
 
 ## P1
 
@@ -535,6 +73,89 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-28 P0-technical-contracts pass
+
+- `MC-84` — the implementation-scope constants and the W3a measurements have one
+  home. [`scope-constants.md`](scope-constants.md) defines the versioned
+  `generator/config/scope-constants.yaml` record (graph limits, probe grid,
+  sampling tolerance, offset limit, attempt limit, import/preload measurement),
+  its distribution and pool provenance, the run-manifest entry, the reader table,
+  and the per-program `02b` timing table. `DS-ADR-23` records the decision;
+  `run-contract.md`, `02b`, `02c`, `graph-content.md`, and `a-construction.md`
+  read the record. `run_report.py` is removed: its timing role is the table and
+  its yield role is `yield-report.md`.
+- `MC-85` — region geometry and CadQuery profile area have a producer. `02b`
+  measures the added/removed region solid (`volume`, `area`, `bounding_box`,
+  `centroid`) and each sketch face's area, writes `runtime_regions` and
+  `runtime_profile_areas`, and `02c` copies them. `offset2D` is measured, so no
+  CadQuery profile kind needs a `by_design` formula or a P1 mark. `graph-construction.md`,
+  `graph-completeness.md`, `runtime-schema.md`, and the 02b/02c docs carry it.
+- `MC-86` — `02c` has a closed failure reason set in
+  [`validation.md`](pipeline/extraction/validation.md#graph-assembly-failure-reasons),
+  one reason per rejection condition with its disposition, including
+  `state_size_limit` as `by_design`. The 02c failure boundary names the table.
+- `MC-89` — `feature_kind` and `solid_kind` are present exactly when
+  `is_state_producing` is true. `newObject`, `add`, `tag`, and `toPending` carry
+  neither, `newObject` and `add` leave the solid mapping, and the operation
+  table, field docs, and `02a` conformance assertion agree.
+- `MC-93` — `Outward normal` and `Centroid coordinate` are marked in
+  [`graph-content.md` §4](../requirements/graph-content.md#4-measurements) as an
+  attribute read and a component of the stored `centroid`, not stored
+  measurements. They have no completeness row and no coverage cell; the
+  capability-coverage view records the same distinction.
+- `MC-91` — the residual sample tool has an operational contract in
+  [`devtools/residual-sample.md`](devtools/residual-sample.md): CLI, inputs,
+  deterministic draw, seed and pool fields, output paths, the
+  `cadqa-graph-differential-v1` compared set and its version rule, the shared
+  `release_id` helper, and its test contract.
+- `MC-96` — the `P0-W4b` fact vocabulary is written. `TG-14` and the extended
+  table in `a-construction.md#fact-vocabulary` give every fact kind its predicate,
+  reference condition, threshold rule, and template ID, including comparison,
+  measured-angle relation, provenance, direction, measured-value, and
+  earlier-clue conditions. A fact with no template is not emitted.
+- `MC-97` — multiple choice has an entity `AnswerValue` group, a
+  `subject_entity_key`, a typed `ChoiceFact` union, the deterministic >7 selection
+  that keeps the gold candidate, and the `04` mapping from each fact group to a
+  `dataset.choice.fact.<kind>` template. The models and `b-answer-semantics.md`
+  carry it.
+- `MC-98` — `TaskDefinition.reference_clue_id` names the clue whose bound set a
+  pair answer reads, is covered by `definition_sha256`, and a missing or empty
+  reference is `answer_reference_missing`. The typed-model doc, identity doc, resolver,
+  test doc, and oracle README agree.
+- `MC-99` — a provenance clue carries a typed operation or CadQuery profile
+  expression (method, operation kind, order, program line, or profile kind), never
+  a graph entity ID. `04` renders the label from
+  `dataset.provenance.operation_label` / `.profile_label`; `prompts.yaml` and
+  `prompt-templates.md` declare them. The dead `BindingRef` provenance field is
+  removed.
+- `MC-100` — the four construction constants join the same scope-constants
+  record, and yield is defined in `scope-constants.md` §5: accepted definitions
+  per program, per family, and per step count on a 50–100-program draw, with
+  attempts per accepted task. The report artifact and tool are
+  [`yield-report.md`](devtools/yield-report.md).
+- `MC-101` — the `P0-W4a` owner review is the dataset browser's
+  definitions-only input, with the 15–30 selection rule, a
+  `review_kind=definition` task-review-ledger row, and a nullable
+  `prompt_sha256` for that row. The browser, ledger, plan, and protocol agree.
+- `MC-102` — the M2 golden-record set is enumerated in
+  [`golden/README.md`](pipeline/testing/golden/README.md#7-the-m2-record-set) and
+  the three records exist: `box-volume`, `box-with-hole-top-face-area`, and
+  `box-with-hole`. The set is one record per valid M2 target/answer pair.
+- `MC-103` — the `P0-W4a` test inventory has an implementation map in the `03b`
+  construction test contract: every named test is marked implemented, covered by
+  a named test, partial, or missing for `P0-W4a`. The budget test is
+  `TestCoverSearchReportsBudgetExhaustion`; the remaining missing tests are
+  implementation work, not unnamed rules.
+- `MC-104` — `AnswerParameter` has a `position_point` group with a `point_kind`
+  (face centroid, edge midpoint, vertex point, region centroid, solid-state
+  centroid), included in `definition_sha256`. `04` renders the question from the
+  declared point kind, not coordinates; the oracle README and model doc agree.
+- `MC-92` — `MustExtractCapability` is a typed closed set, and `05` evaluates
+  `extraction_capability_coverage` from the accepted report set, writes the
+  manifest row, names every missing cell, and blocks. The evaluator, derived-row
+  rule, typed model, and `test_05_extraction_capability_coverage` are in
+  `release-checks.md`, the models doc, and the test doc.
 
 ## Closed in the 2026-11-28 absence-review pass
 

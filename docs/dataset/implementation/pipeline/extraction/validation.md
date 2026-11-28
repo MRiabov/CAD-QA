@@ -21,7 +21,7 @@ program.
 | IDs | All IDs are unique and match their documented format. |
 | Order | `order` equals the zero-based assignment index. |
 | References | Profiles, paths, selectors, and workplanes reference existing operations and records. |
-| Classification | Every solid state producing method has `feature_kind` and `solid_kind`. |
+| Classification | Every solid state producing method has `feature_kind` and `solid_kind`; every method that produces no solid state has neither. |
 | Selectors | Every CadQuery selector has a face, edge, or vertex category. |
 | Workplanes | Every CadQuery workplane reference resolves; frame status is explicit, derived, or unknown. |
 | Final state | The last assignment is `result`; it is a call or alias that can produce or copy a value. |
@@ -77,6 +77,8 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 | Selectors | Every CadQuery selector result references a CadQuery selector in the AST extraction result and an existing state. |
 | CadQuery selector membership | Every selected entity ID exists in the referenced state's entity table; `count` equals the number of IDs. |
 | Effects | Every effect references existing before/after states; null before is allowed only for the first state. |
+| Regions | Every added or removed region references its operation and after state; its volume, area, bounding box, and centroid are measured from the region solid; a `modify` operation has no region. |
+| CadQuery profile areas | Every CadQuery profile that drew a sketch face has one area row; a non-construction CadQuery profile operation that produced no face is a `geometry_capture` failure. |
 | Workplanes | Every captured CadQuery workplane frame references an existing CadQuery workplane in the AST extraction result. |
 | Point probes | A probe index is `0` or `1`; when both indices survive, their `is_inside` labels differ. |
 | Ordering | All lists use the canonical order in [`canonicalization.md`](canonicalization.md). |
@@ -97,10 +99,46 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 
 Every cross-check reason is `extractor_gap`: both inputs already passed their
 own validation, so a failed cross-check or graph assembly invariant is a
-generator defect, not a property of the corpus.
+generator defect, not a property of the corpus. The one exception is the declared
+state-size bound, which is `by_design`.
 
 This is a rejection, not a partial graph. `02c` does not repair, interpolate, or
 drop a subset of the records.
+
+## Graph assembly failure reasons
+
+`02c` writes one failure row per rejected program with a `reason_code` from this
+closed set and the disposition the row names. The names are the contract for the
+Go implementation and for every test; a new rejection condition adds a row here
+in the same change. `validation.md` is the `02c` reason-set owner
+([`failure-record.md`](../../failure-record.md#writers)).
+
+| Reason | Disposition | Meaning |
+|---|---|---|
+| `ast_operation_without_recording` | `extractor_gap` | An AST operation has no runtime recording. |
+| `recording_without_ast_operation` | `extractor_gap` | A runtime recording has no AST operation. |
+| `state_operation_mismatch` | `extractor_gap` | A state ID does not match its producing operation ID. |
+| `selector_result_selector_mismatch` | `extractor_gap` | A CadQuery selector result's `selector_id` does not match an AST CadQuery selector. |
+| `selected_entity_missing` | `extractor_gap` | A selected entity ID does not exist in the state entity table. |
+| `effect_missing` | `extractor_gap` | A solid state producing operation has no effect row. |
+| `final_state_mismatch` | `extractor_gap` | The final state is not the last state in operation order. |
+| `extraction_hash_mismatch` | `extractor_gap` | An extraction result hash does not match the artifact it names. |
+| `topology_hash_mismatch` | `extractor_gap` | A topology entity ID hash does not match its fingerprint fields. |
+| `schema_version` | `extractor_gap` | An extraction or graph schema version is unknown. |
+| `deterministic_id` | `extractor_gap` | A graph ID is not deterministic from its documented components. |
+| `duplicate_row` | `extractor_gap` | A duplicate node, relation, or measurement ID is present. |
+| `dangling_endpoint` | `extractor_gap` | A relation or measurement endpoint does not resolve. |
+| `invalid_evidence` | `extractor_gap` | A row is missing its evidence fields, or a relation carries a tolerance outside the geometry-classification relations. |
+| `missing_required_measurement` | `extractor_gap` | A per-entity, region, or CadQuery-profile measurement the graph requires is absent. |
+| `unknown_entity_kind` | `extractor_gap` | A record names an entity, relation, or measurement kind outside the closed vocabulary. |
+| `state_size_limit` | `by_design` | A solid state's face + edge + vertex count exceeds `max_state_entities`. The failure carries the state, the count, and the limit. |
+| `internal` | `extractor_gap` | The graph builder raised or failed unexpectedly. |
+
+`state_size_limit` is the only `by_design` reason: the program is valid at a
+wider scope and the contract intends the rejection. Every other reason is a graph
+assembly defect or an extractor contract failure, so a correct extractor
+reproduces the same pair and does not hit it. The reason names, not the
+disposition, are what the failure record keys on.
 
 ## Runtime error kinds
 
@@ -254,7 +292,9 @@ Derived-predicate cells:
 
 A derived-predicate cell is not a stored row; its primitive references are the
 rows it reads (`DS-REQ-39`, `DS-REQ-41`). `measurement:distance@pair` above is
-the measured residue: a pair with a face or a curved edge.
+the measured residue: a pair with a face or a curved edge. `Outward normal` and
+`Centroid coordinate` are not cells: they are a face attribute and a component
+of the `centroid` measurement, and no completeness row carries them.
 
 A P1 or P2 vocabulary row is not a cell. A release may still realize one, and a
 realized P1 cell is not an error: coverage compares the declared set with the

@@ -89,7 +89,7 @@ The typed check variants are:
 | Relation | `relation_type`, `direction` (`object_to_subject` or `subject_to_object`), `object`; or the derived `angle` predicate, `comparator`, `threshold`, `object`. |
 | Comparison | `measurement`, `comparator`, `reference`. |
 | Aggregation | `scope`, `aggregation_kind`, `measurement`, `rank` or extreme. |
-| Provenance | `operation_id` or `profile_id`. |
+| Provenance | a typed operation expression (`method`, `operation_kind`, `order`, `program_line`) or CadQuery profile expression (`profile_kind`, `order`, `program_line`). It never stores an operation or profile graph ID. |
 
 Every task clue records `before_count` and `after_count`, and the definition is
 rejected when `after` is not smaller than `before` (`clue_narrows`).
@@ -228,6 +228,8 @@ as `predicate_margin`.
 |---|---|---|
 | A check name from the table above. | `by_design` | The definition failed that rule. A duplicate is `definition_unique`. |
 | `no_cover` | `by_design` | The cover search found no chain at the target task reasoning step count. |
+| `answer_reference_missing` | `by_design` | A pair answer has no `reference_clue_id`, or the named clue bound no reference set. |
+| `provenance_expression_missing` | `by_design` | A provenance clue names no typed operation or CadQuery profile expression, or the expression matches no program element. |
 | `prompt_ambiguous` | `by_design` | Two definitions share a prompt identity but disagree on the gold answer. |
 | `internal` | `extractor_gap` | The constructor raised an unexpected exception or panic. |
 
@@ -441,21 +443,41 @@ is never generated first and checked afterwards.
 
 The vocabulary is closed per `constructor_version`, so "supply-driven" has one
 meaning. It is enumerated from the graph, not from a task: a fact exists only
-when the graph asserts it and its measurement is present.
+when the graph asserts it and its measurement is present. `P0-W4a` implements the
+four base kinds; `P0-W4b` adds comparison, measured-angle relation, provenance,
+direction property, face-direction reference, measured-value reference, and
+earlier-clue reference. The extended
+vocabulary is [`TG-14`](../decisions.md#tg-14--the-p0-w4b-fact-vocabulary-is-the-closed-base-plus-seven-additions).
+Aggregation stays P1 and is not a fact kind.
 
-| Fact kind | Clue type | Predicate | Extension |
-|---|---|---|---|
-| Categorical feature | property | `face_surface_kind == value` or `position ∋ extreme`; only a value with a `prompts.yaml` label is a fact | the candidates that hold the same value |
-| Measurement threshold | property | `measurement < t` or `measurement > t` | the candidates whose value compares true |
-| Measurement range | property | `a <= measurement <= b` | the candidates inside the range |
-| Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | the candidates that hold the relation to at least one member of the resolved set |
+| Fact kind | Clue type | Predicate | Reference condition | Threshold rule | Template |
+|---|---|---|---|---|---|
+| Categorical feature | property | `face_surface_kind == value` or `position ∋ extreme`; only a value with a `prompts.yaml` label is a fact | none | exact label equality | `dataset.clue.property.face_surface_kind`, `dataset.clue.property.position` |
+| Measurement threshold | property | `measurement < t` or `measurement > t` | none | midpoint of two adjacent distinct values, at least the clear-case margin from each | `dataset.clue.property.threshold` |
+| Measurement range | property | `a <= measurement <= b` | none | the witness's two neighbours; every edge at least the clear-case margin | `dataset.clue.property.range` |
+| Direction | property | `angle(outward_normal, axis) < t` or `> t` | none | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.property.direction` |
+| Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | one filtered-reference condition; P0 uses face surface kind and face position, `P0-W4b` adds direction, measured value, and earlier clue | exact relation truth | `dataset.clue.relation` |
+| Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
+| Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
+| Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.profile` |
 
 A **reference set** is one entity category plus at most one condition
-(`DS-REQ-31`). `P0-W4a` implements the face surface kind and face position
-conditions; the direction, measured-value, and earlier-clue conditions are
-`P0-W4b` work. A relation fact is emitted only for a relation whose phrase is in
+(`DS-REQ-31`). The condition mechanisms are:
+
+| Condition | Reference phrase | P0 |
+|---|---|---|
+| Face surface kind | a face of one face surface kind | `P0-W4a` |
+| Face position | a face touching one bounding-box extreme | `P0-W4a` |
+| Face direction | a face facing an axis, or whose outward normal is a stated angle from it | `P0-W4b` |
+| Measured value | a face or edge whose stated measurement compares to a stated value or range | `P0-W4b` |
+| Earlier clue | the set an earlier clue bound (`selected_in_earlier_clue`) | `P0-W4b` |
+
+A relation fact is emitted only for a relation whose phrase is in
 `prompts.yaml` and only in the direction that phrase reads: `adjacent_to`
-between faces, and `has_edge` with the target edge on the contained side.
+between faces, and `has_edge` with the target edge on the contained side. A
+provenance fact names an operation or CadQuery profile by its typed expression,
+never by a graph entity ID (`MC-99`); a later reference form that names an
+operation carries the same expression, not an ID.
 
 A **threshold** sits between two adjacent distinct candidate values of the
 measurement (`DS-REQ-31`), at their canonical midpoint. Each of the `n - 1` cuts
@@ -466,21 +488,33 @@ either adjacent value is not a fact: the predicate would be undecided
 (`predicate_margin`), so the constructor never emits it. The two-sided
 range between the candidate's two neighbours is a fact when both neighbours exist.
 
+The **measured-reference** condition applies the same cut rule to the reference
+pool: the cuts are the canonical midpoints between adjacent distinct values of
+the candidate measurement plus the reference pool, and a cut closer than the
+clear-case margin to any value is not emitted. A comparison fact has no cut of
+its own: the two measured values must differ by at least the clear-case margin,
+or the predicate is undecided. An **angle** fact uses the same midpoint rule over
+the distinct angles the candidates make with the reference or the axis; an angle
+closer than the clear-case margin to the threshold is not emitted.
+
 A fact is kept only when it is true of the witness, its extension contains the
 candidate, and its extension is a proper, non-empty subset of the possible-answer
-set. A fact that selects every candidate narrows nothing and is not a fact.
+set. A fact that selects every candidate narrows nothing and is not a fact. A
+fact whose template ID is not in `prompts.yaml` is not a fact: the vocabulary is
+renderable by construction, and a missing template is a render-time contract
+defect rather than a clue with no wording.
 
 Facts are ordered by extension size ascending, then by the stable hash of the
 typed check, so `max_construction_facts` drops the least discriminating facts
-first and the truncation is deterministic. The vocabulary and the order are part
-of `constructor_version`.
+first and the truncation is deterministic. The vocabulary, the condition
+mechanisms, the threshold rules, and the order are part of `constructor_version`.
 
-The `P0-W4a` vocabulary is these four kinds for the target categories
+The `P0-W4a` vocabulary is the first four kinds for the target categories
 `solid_state`, `face`, and `edge` and the answer meanings `volume`, `area`, and
-`length`. Comparison, angle relation, provenance, and the direction,
-measured-value, and earlier-clue reference conditions are `P0-W4b` and extend
-this table; a later extension is a new `constructor_version` and a new decision.
-Aggregation is P1 and is not a P0 fact kind.
+`length`. The `P0-W4b` extension keeps those categories and meanings and adds the
+remaining P0 target categories, answer meanings, clue types, and reference
+conditions from the [P0 vocabulary matrix](../../../../requirements/views/p0-vocabulary.md).
+A later extension is a new `constructor_version` and a new decision.
 
 ### Step 3 — cover search
 
@@ -541,9 +575,11 @@ accepts none of them.
 ### Cost budget
 
 The search is bounded by counts, not by `max_state_entities` alone. The constants
-are implementation-scope constants like `max_state_entities`: they are measured
-once from the selected pool, recorded with the distribution that produced them,
-and read by construction rather than recomputed per run.
+are implementation-scope constants like `max_state_entities`: they live in the
+[`scope-constants`](../../../scope-constants.md) record, are measured once from
+the selected pool, recorded with the distribution that produced them, and read by
+construction rather than recomputed per run. `03b` reads the four construction
+entries from that record; it does not carry a second set of defaults.
 
 | Constant | Meaning | Provisional default |
 |---|---|---|

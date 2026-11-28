@@ -642,3 +642,31 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   measured storage trigger. The face-involving `distance` table remains the
   dominant measurement family and is the first thing to measure if the trigger
   is ever met.
+
+## DS-ADR-23 — Implementation-scope constants are one versioned policy file
+
+- **Status:** accepted (2026-11-28).
+- **Context:** The graph limits, probe constants, construction-cost limits, and
+  import measurement were each described in the contract that used them, but no
+  artifact carried them. The run manifest named only `implementation_scope`. A
+  reader therefore had no recorded number to read, a test could not assert the
+  recorded limit, and a change to a limit was invisible to `run_id`. Copying the
+  numbers into the run manifest would duplicate their home; scattering them
+  through code defaults would hide a release-affecting policy in code.
+- **Decision:** `generator/config/scope-constants.yaml` is the one versioned
+  policy file per implementation scope. It carries the graph limits, the probe
+  constants, the four construction-cost limits, the import/preload measurement,
+  and the distribution and pool that produced each measured number. The run
+  manifest records its version and SHA-256 in `policy_files.scope_constants` and
+  includes that entry in `run_id`. The file's `implementation_scope` must equal
+  the manifest's. `02c`, `02b`, `03a`, and `03b` read the file; none recomputes a
+  value. The per-program execution timings are a separate `02b` report that is
+  excluded from the deterministic runtime hash, and construction yield is a
+  devtool report on a 50–100-program draw. The full contract is
+  [`scope-constants.md`](scope-constants.md).
+- **Consequences:** A limit change is a policy revision and a new run, not a
+  quiet code change. The distribution makes a measured limit auditable and
+  keeps a provisional default visibly provisional. Timing and yield are
+  measurements, not pipeline state, so they do not weaken the byte-identical
+  rerun rule. A new constant is added to this file and the reader table before a
+  pipeline stage reads it; a constant read from a code default is a contract defect.

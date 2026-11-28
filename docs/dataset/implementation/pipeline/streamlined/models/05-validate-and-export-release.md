@@ -129,7 +129,8 @@ const (
 type TaskReviewLedgerRow struct { // Parquet: review-ledger.parquet
 	TaskID           string            `parquet:"task_id"`
 	DefinitionSHA256 Sha256            `parquet:"definition_sha256"`
-	PromptSHA256     Sha256            `parquet:"prompt_sha256"`
+	PromptSHA256     *Sha256           `parquet:"prompt_sha256"` // null for review_kind=definition
+	ReviewKind       TaskReviewKind    `parquet:"review_kind"`   // release_task | definition
 	Verdict          TaskReviewVerdict `parquet:"verdict"`
 	Reviewer         string            `parquet:"reviewer"`
 	ReviewedAt       string            `parquet:"reviewed_at"` // RFC 3339 UTC
@@ -137,6 +138,13 @@ type TaskReviewLedgerRow struct { // Parquet: review-ledger.parquet
 	SceneSHA256      *Sha256           `parquet:"scene_sha256"`
 	SceneVersion     *int              `parquet:"scene_version"`
 }
+
+type TaskReviewKind string
+
+const (
+	TaskReviewReleaseTask TaskReviewKind = "release_task"
+	TaskReviewDefinition  TaskReviewKind = "definition"
+)
 
 type AbsenceSubjectKind string
 
@@ -198,11 +206,49 @@ type ResidualLedgerRow struct { // Parquet: residual-ledger.parquet
 ```
 
 `TaskReviewLedgerRow.ReviewedAt` is provenance, not release identity. The task
-review key is `(task_id, definition_sha256, prompt_sha256)`; the latest row with
-that key wins and `pending` never satisfies the review gate. `AbsenceLedgerRow` and
+review key is `(task_id, definition_sha256, prompt_sha256, review_kind)`; the
+latest row with that key wins and `pending` never satisfies the review gate. A
+`review_kind=definition` row has a null `prompt_sha256` and is read by the
+`P0-W4a` owner gate, not by `05`; a `release_task` row has a non-null
+`prompt_sha256` and is the only review kind the release gate reads. `AbsenceLedgerRow` and
 `ResidualLedgerRow` carry no human verdict. `AbsenceLedgerRow.Disposition` is
 copied from the upstream failure row and is null when no failure row defines
 one, which is every capability row; those rows block by their existence.
+
+## MustExtractCapability
+
+The declared extraction-capability set is one typed slice the `05` package
+owns; the evaluator in
+[`release-checks.md`](../../05-validate-and-export-release/release-checks.md#evaluator)
+builds the observed set from the accepted `GraphCompletenessReport` rows.
+
+```go
+type MustExtractCapability struct {
+	Cell            string                   `json:"cell"`
+	Kind            CapabilityCellKind       `json:"kind"`
+	EntityKind      *CADGraphEntityType      `json:"entity_kind"`
+	RelationKind    *RelationType            `json:"relation_kind"`
+	SubjectKind     *CADGraphEntityType      `json:"subject_kind"`
+	ObjectKind      *CADGraphEntityType      `json:"object_kind"`
+	MeasurementKind *MeasurementType         `json:"measurement_kind"`
+	Predicate       *string                  `json:"predicate"`
+	Form            *string                  `json:"form"`
+}
+
+type CapabilityCellKind string
+
+const (
+	CapabilityEntity      CapabilityCellKind = "entity"
+	CapabilityRelation    CapabilityCellKind = "relation"
+	CapabilityMeasurement CapabilityCellKind = "measurement"
+	CapabilityDerived     CapabilityCellKind = "derived"
+)
+```
+
+`Cell` is the canonical text the report and the absence ledger use. The group
+fields are redundant with `Cell` by design: the evaluator matches a report row
+field by field, and a cell whose text disagrees with its fields is a contract
+defect, not a value to compare.
 
 ## CheckReport
 

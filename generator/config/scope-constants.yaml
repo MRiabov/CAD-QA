@@ -1,0 +1,78 @@
+# Implementation-scope constants.
+#
+# One file per implementation scope. The contract is
+# docs/dataset/implementation/scope-constants.md. The run manifest records this
+# file's version and hash under policy_files.scope_constants, and the file's
+# implementation_scope must equal the manifest's implementation_scope.
+#
+# These values are provisional contract defaults. A measured value replaces one
+# entry's value and sets source: measured with the distribution that produced it
+# and a non-null measured_from block. Do not change a value without a new
+# version and a new run.
+
+schema_version: 1
+version: 1
+implementation_scope: p0
+
+measured_from:
+  program_pool_sha256: null
+  program_count: 0
+  measured_at: null
+
+constants:
+  max_state_entities:
+    value: 500
+    source: contract_default
+    distribution: null
+
+  max_anchor_class_size:
+    value: 8
+    source: contract_default
+    distribution: null
+
+  probe_grid_mm:
+    value: "0.1"
+    source: contract_default
+    distribution: null
+
+  probe_sampling_tolerance_mm:
+    value: "0.1"
+    source: contract_default
+    distribution: null
+
+  probe_offset_limit_mm:
+    value: "1"
+    source: contract_default
+    distribution: null
+
+  probe_attempt_limit:
+    value: 32
+    source: contract_default
+    distribution: null
+
+  max_construction_candidates:
+    value: 200
+    source: contract_default
+    distribution: null
+
+  max_construction_facts:
+    value: 64
+    source: contract_default
+    distribution: null
+
+  max_cover_expansions:
+    value: 20000
+    source: contract_default
+    distribution: null
+
+  max_validity_rechecks:
+    value: 64
+    source: contract_default
+    distribution: null
+
+import_measurement:
+  import_seconds: null
+  preloaded_rss_bytes: null
+  measured_at: null
+  host_class: null
+  distribution: null

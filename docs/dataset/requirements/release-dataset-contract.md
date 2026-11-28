@@ -75,7 +75,8 @@ All three use the UUID v5 namespace
 |---|---|---|---|
 | `task_id` | string | no | The reviewed task. |
 | `definition_sha256` | string | no | The definition content the reviewer saw. |
-| `prompt_sha256` | string | no | The rendered prompt the reviewer read. |
+| `prompt_sha256` | string | yes | The rendered prompt the reviewer read. Null only for a `definition` review, which has no prompt yet. |
+| `review_kind` | enum `release_task`, `definition` | no | Which review the row records. `05` reads only `release_task` rows. |
 | `verdict` | enum `pending`, `pass`, `defect` | no | `pending` is not an approval. |
 | `reviewer` | string | no | Who made the judgement. |
 | `reviewed_at` | timestamp | no | When. Human provenance, not release identity. |
@@ -83,10 +84,18 @@ All three use the UUID v5 namespace
 | `scene_sha256` | string | yes | SHA-256 of the canonical scene payload the reviewer saw. |
 | `scene_version` | integer | yes | The tessellation version that produced the scene. |
 
-The key is `(task_id, definition_sha256, prompt_sha256)`. A row with a different
-key is a different review. The ledger is append-only within a run; a later row
-supersedes an earlier row with the same key, and the latest row wins. `pending`
-never satisfies the review gate.
+A **definition review** is the `P0-W4a` owner gate. It reviews a constructed
+`TaskDefinition` before `04` renders a prompt, so `prompt_sha256` is null and the
+key is `(task_id, definition_sha256, review_kind=definition)`. A release row's
+review keeps `review_kind=release_task` and its `prompt_sha256`, so the release
+release gate's key is unchanged. The two review kinds share one ledger and one browser; a
+definition row never covers a release cell.
+
+The key is `(task_id, definition_sha256, prompt_sha256)` for a release row and
+`(task_id, definition_sha256, review_kind=definition)` for a definition row. A
+row with a different key is a different review. The ledger is append-only within
+a run; a later row supersedes an earlier row with the same key, and the latest
+row wins. `pending` never satisfies the review gate.
 
 `definition_sha256` covers the answer and `answer_evidence`; `prompt_sha256`
 covers the rendered wording. A task whose content or wording changes gets a new
@@ -286,7 +295,12 @@ AnswerValue = STRUCT<
   boolean: BOOLEAN | NULL,
   point: Point3D | NULL,
   bounding_box: BoundingBox | NULL,
-  structured: STRING | NULL
+  structured: STRING | NULL,
+  entity: STRUCT<
+    node_id: UUID,
+    node_type: STRING,
+    descriptor: STRING
+  > | NULL
 >
 
 Tolerance = STRUCT<
@@ -312,13 +326,16 @@ AnswerEvidence = STRUCT<
 ```
 
 `AnswerValueKind`: `label`, `number`, `integer`, `boolean`, `point`,
-`bounding_box`, `structured`.
+`bounding_box`, `structured`, `entity`.
 
 - `label` is a multiple-choice position, `A` to `G`.
 - `number` carries `number_text`, canonical decimal text. It is text, not a
   binary float, so Go and Python cannot disagree on formatting.
 - `integer` carries `integer`; `boolean` carries `boolean`.
 - `point` carries `point`; `bounding_box` carries `bounding_box`.
+- `entity` carries an identity answer: the CAD graph entity ID, its entity type, and
+  its canonical descriptor text. The descriptor is the consumer-facing value; the
+  entity ID is audit data and is never rendered into the prompt.
 - `structured` carries `structured`, canonical JSON text for the
   CadQuery workplane-state answer. It is the only JSON text in the answer
   columns, and its shape is versioned by `answer_schema_version`.
@@ -348,7 +365,7 @@ it from there when it needs to recheck uniqueness.
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
 | `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
-| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the answer value it denotes, as canonical text. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and answer value |
+| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the answer value it denotes, as canonical text. An identity choice's `candidate` is the entity descriptor text, not the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and answer value |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
 | `geometry_required` | boolean | yes | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. | `TaskDefinition.geometry_required` |
 | `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. | `TaskDefinition.gold_answer` |
@@ -499,6 +516,7 @@ for one row.
 | `prompt_template_version`, `prompts_yaml_sha256`, `release_seed` | The template set version and file hash, and the seed `04` rendered from. |
 | `balance_policy_version`, `balance_policy_sha256` | The balance policy version and file hash. |
 | `checks_policy_version`, `checks_policy_sha256` | The check policy version and file hash. |
+| `scope_constants_version`, `scope_constants_sha256` | The implementation-scope constants record's version and file hash. Validation provenance, excluded from `release_id`. |
 | `support_schema_version`, `support_table_sha256` | Schema version and file hash of the derived task reasoning step support table that `05` checked the release against. It is not a release file. Null in a `skeleton` export. |
 | `checks` | One or more rows per coverage and balance check in [`05` validate and export release](../implementation/pipeline/05-validate-and-export-release/release-checks.md). |
 | `known_misses` | The `checks` misses the owner accepted, with their reasons. |

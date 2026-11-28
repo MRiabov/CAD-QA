@@ -145,6 +145,37 @@ number of witnesses.
   records `construction_deficit` with detail `construction_budget`, writes no
   failure row, and does not retry inside the same plan revision.
 
+## Implementation map
+
+The names above are the contract names. The table records where each one is
+implemented, covered by another test, or still missing. A `missing` row is
+`P0-W4a` implementation work; it is not a silently skipped rule. A covered row
+names the test that carries the assertion, so the contract and the suite agree.
+
+| Contract test | Implementation |
+|---|---|
+| `test_03b_golden_record` | `Test03bGoldenRecordContract`; red until `02b` CadQuery selector capture lands (`P0-W3a`). |
+| `test_03b_validity_record_is_complete` | missing — `P0-W4a`. |
+| `test_03b_property_over_constructed_definitions` | `Test03bPropertyOverConstructedDefinitions`. |
+| `test_03b_predicate_margin` | partial: `TestMeasurementFactsUseMarginSafeMidpoints` covers fact thresholds; the constructed-row margin cases are missing — `P0-W4a`. |
+| `test_03b_geometry_required` | missing — `P0-W4a`. |
+| `test_03b_shortcut_resistance` | missing — P1. |
+| `test_03b_redundant_clue_rejected` | `TestNonNarrowingClueIsRejected` and `TestCoverSearchRefusesToPad`. |
+| `test_03b_clue_capability` | missing — `P0-W4a`. |
+| `test_03b_answer_group` | `TestCoverSearchKeepsAnswerEquivalentCandidates`. |
+| `test_03b_prompt_ambiguous` | partial: `TestPromptIdentityGroupsEqualAnswerWitnesses` covers the equal-answer group; the disagreeing-answer case is missing — `P0-W4a`. |
+| `test_03b_necessary_clue_bound` | partial: `TestCoverSearchRefusesToPad` covers the no-pad rule; the `m`-distinct-answer bound is missing — `P0-W4a`. |
+| `test_03b_answer_projection_once` | missing — `P0-W4a`. |
+| `test_03b_probe_deficit` | missing — `P0-W4a`. |
+| `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
+| `test_03b_construction_budget_exhausted` | `TestCoverSearchReportsBudgetExhaustion`. |
+
+`P0-W4a` closes only when every `missing` row in this table has a passing test or
+a recorded contract rename. The four tests the audit named — probe deficit,
+answer projection once, clue capability, and construction budget — are the first
+three `missing` rows plus the one already implemented as
+`TestCoverSearchReportsBudgetExhaustion`.
+
 ## What this does not prove
 
 - That the answer value is right. That is [`b-answer-semantics.md`](b-answer-semantics.md).

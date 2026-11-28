@@ -260,6 +260,7 @@ type TaskQuotaPlan struct { // Parquet
 	Seed                           int64                            `parquet:"seed"`
 	BalancePolicyVersion           int                              `parquet:"balance_policy_version"`
 	BalancePolicySHA256            string                           `parquet:"balance_policy_sha256"`
+	ScopeConstantsSHA256           string                           `parquet:"scope_constants_sha256"`
 	SupportSchemaVersion           string                           `parquet:"support_schema_version"`
 	SupportTableSHA256             string                           `parquet:"support_table_sha256"`
 	TaskReasoningStepQuotas        map[int]int                      `parquet:"task_reasoning_step_quotas"`
@@ -334,6 +335,7 @@ type TaskDefinition struct { // Parquet
 	AnswerMeaning              AnswerMeaning             `parquet:"answer_meaning"`
 	TaskAnswerStep             int                       `parquet:"task_answer_step"`
 	AnswerParameter            *AnswerParameter          `parquet:"answer_parameter"`
+	ReferenceClueID            *string                   `parquet:"reference_clue_id"` // the clue whose bound set a pair answer reads; null otherwise
 	NativeAnswerFormat         AnswerFormat              `parquet:"native_answer_format"`
 	AnswerFormat               AnswerFormat              `parquet:"answer_format"`
 	GoldAnswer                 AnswerValue               `parquet:"gold_answer"`
@@ -371,7 +373,6 @@ type BindingRef struct { // exactly one group is non-null, matching Kind
 	Category          *string         `parquet:"category"`            // filtered: the graph entity category the class is drawn from
 	FaceSurfaceKind   *string         `parquet:"face_surface_kind"`   // filtered: a FaceSurfaceKind value
 	Position          *string         `parquet:"position"`            // filtered: a frame extreme, min_x … max_z
-	Provenance        *string         `parquet:"provenance_operation_id"` // filtered: the operation that created the entity
 	Axis              *string         `parquet:"axis"`                // filtered: the program axis a direction condition names
 	Predicate         *PropertyCheck  `parquet:"predicate"`           // filtered: the measured-value condition, when the phrase states one
 	Aggregation       *AggregationCheck `parquet:"aggregation"`       // aggregated: the extreme or rank that reduces the set
@@ -435,8 +436,24 @@ type AggregationCheck struct {
 }
 
 type ProvenanceCheck struct { // exactly one group is non-null
-	OperationID *string `parquet:"operation_id"`
-	ProfileID   *string `parquet:"profile_id"`
+	Kind            string                      `parquet:"kind"` // "operation" | "cadquery_profile"
+	Operation       *OperationProvenance        `parquet:"operation"`
+	CadQueryProfile *CadQueryProfileProvenance  `parquet:"profile"`
+}
+
+// OperationProvenance names a program operation by its expression, not its graph ID.
+type OperationProvenance struct {
+	Method        string `parquet:"method"`
+	OperationKind string `parquet:"operation_kind"`
+	Order         int64  `parquet:"order"`
+	ProgramLine   int64  `parquet:"program_line"`
+}
+
+// CadQueryProfileProvenance names a sketch profile by its expression, not its graph ID.
+type CadQueryProfileProvenance struct {
+	CadQueryProfileKind CadQueryProfileKind `parquet:"profile_kind"`
+	Order               int64               `parquet:"order"`
+	ProgramLine         int64               `parquet:"program_line"`
 }
 
 type ClueResult struct {
@@ -455,7 +472,7 @@ type ClueReductionFormEntry struct {
 
 ```go
 type AnswerValue struct { // exactly one group is non-null, matching Kind
-	Kind         string      `parquet:"kind"` // label | number | integer | boolean | point | bounding_box | structured
+	Kind         string      `parquet:"kind"` // label | number | integer | boolean | point | bounding_box | structured | entity
 	Label        *string     `parquet:"label"`
 	NumberText   *string     `parquet:"number_text"`
 	Integer      *int64      `parquet:"integer"`
@@ -463,6 +480,14 @@ type AnswerValue struct { // exactly one group is non-null, matching Kind
 	Point        *Point3D    `parquet:"point"`
 	BoundingBox  *BoundingBox `parquet:"bounding_box"`
 	Structured   *string     `parquet:"structured"`
+	Entity       *EntityAnswerValue `parquet:"entity"`
+}
+
+// EntityAnswerValue is an identity candidate: the entity itself, not its label.
+type EntityAnswerValue struct {
+	NodeID     uuid.UUID          `parquet:"node_id"`
+	EntityType CADGraphEntityType `parquet:"node_type"`
+	Descriptor string             `parquet:"descriptor"` // canonical entity descriptor text; the consumer-facing value
 }
 
 type AnswerTolerance struct { // answer scoring, not a measurement tolerance
@@ -472,10 +497,26 @@ type AnswerTolerance struct { // answer scoring, not a measurement tolerance
 }
 
 type AnswerParameter struct { // exactly one group is non-null, matching Kind
-	Kind     string     `parquet:"kind"` // "point" | "category"
-	Point    *Point3D   `parquet:"point"`
-	Category *string    `parquet:"category"`
+	Kind          string                 `parquet:"kind"` // "point" | "category" | "position_point"
+	Point         *Point3D               `parquet:"point"`
+	Category      *string                `parquet:"category"`
+	PositionPoint *PositionPointParameter `parquet:"position_point"`
 }
+
+// PositionPointParameter names the declared point a Position answer reports.
+type PositionPointParameter struct {
+	PointKind PositionPointKind `parquet:"point_kind"`
+}
+
+type PositionPointKind string
+
+const (
+	PointFaceCentroid        PositionPointKind = "face_centroid"
+	PointEdgeMidpoint        PositionPointKind = "edge_midpoint"
+	PointVertexPoint         PositionPointKind = "vertex_point"
+	PointRegionCentroid      PositionPointKind = "region_centroid"
+	PointSolidStateCentroid  PositionPointKind = "solid_state_centroid"
+)
 
 type AnswerEvidence struct {
 	EvidenceKind           EvidenceKind            `parquet:"evidence_kind"`
@@ -499,10 +540,20 @@ type AnswerPointProbe struct {
 }
 
 type ChoicePoolEntry struct {
-	Label               string      `parquet:"label"` // A..G
-	Candidate           AnswerValue `parquet:"candidate"`
-	DistinguishingFacts []string    `parquet:"distinguishing_facts"`
-	ErrorMode           *string     `parquet:"error_mode"`
+	Label               string          `parquet:"label"` // A..G
+	Candidate           AnswerValue     `parquet:"candidate"`
+	SubjectEntityKey    *uuid.UUID      `parquet:"subject_entity_key"` // the entity the candidate describes; null for a scalar target
+	DistinguishingFacts []ChoiceFact    `parquet:"distinguishing_facts"`
+	ErrorMode           *string         `parquet:"error_mode"`
+}
+
+// ChoiceFact is one typed graph fact a choice description is rendered from.
+type ChoiceFact struct { // exactly one group is non-null, matching Kind
+	Kind        string             `parquet:"kind"` // categorical | measurement | relation | provenance
+	Categorical *CategoricalCheck  `parquet:"categorical"`
+	Measurement *PropertyCheck     `parquet:"measurement"`
+	Relation    *RelationCheck     `parquet:"relation"`
+	Provenance  *ProvenanceCheck   `parquet:"provenance"`
 }
 
 type ValidityRecord struct {

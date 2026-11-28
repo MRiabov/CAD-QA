@@ -247,13 +247,13 @@ qualified constructors: `cq.Edge.makeLine`, `cq.Edge.makeSpline`,
 | `cut` | `boolean` | `workplane` | yes | `remove_material` | `boolean` |
 | `intersect` | `boolean` | `workplane` | yes | `modify` | `boolean` |
 | `combine` | `assembly` | `workplane` | yes | `construction` | `assembly` |
-| `newObject` | `assembly` | `workplane` | no | `construction` | `assembly` |
-| `add` | `assembly` | `workplane` | no | `add_material` | `assembly` |
+| `newObject` | `assembly` | `workplane` | no | — | — |
+| `add` | `assembly` | `workplane` | no | — | — |
 | `fuse` | `assembly` | `shape` | yes | `add_material` | `assembly` |
 | `cutBlind`, `cutThruAll`, `hole`, `cskHole`, `cboreHole` | `modifier` | `workplane` | yes | `remove_material` | `modifier` |
 | `fillet`, `chamfer`, `shell`, `split`, `clean`, `rarray` | `modifier` | `workplane` | yes | `modify` | `modifier` |
 | `translate`, `rotate`, `mirror` | `transform` | `workplane` | yes | `modify` | `transform` |
-| `tag`, `toPending` | `modifier` | `workplane` | no | `modify` | `modifier` |
+| `tag`, `toPending` | `modifier` | `workplane` | no | — | — |
 
 ### Selectors and accessors
 
@@ -384,7 +384,8 @@ After derivation:
 - every receiver and input variable resolves to an earlier binding;
 - every CadQuery profile, path, and CadQuery selector references an existing operation;
 - every CadQuery workplane reference resolves within the program;
-- every solid state producing method has `feature_kind` and `solid_kind`;
+- every solid state producing method has `feature_kind` and `solid_kind`, and
+  every method that produces no solid state has neither;
 - every CadQuery selector has a known category;
 - the final assignment targets `result`;
 - no AST field is null when the field docs require a value.

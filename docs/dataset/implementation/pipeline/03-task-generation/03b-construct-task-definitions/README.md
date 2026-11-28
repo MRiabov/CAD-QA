@@ -46,12 +46,13 @@ task. It is not prompt text and not a loose task tuple. It is what `04` renders.
 | `task_clues` | Ordered typed task clues. |
 | `clue_reduction_form_profile` | The ordered `(clue_type, clue_reduction_form)` pair for every clue. Derived from `task_clues`. |
 | `answer_meaning`, `task_answer_step` | What the answer is about and the step that produces it. |
-| `answer_parameter` | The point for a position or a membership, the category for a topology change, null otherwise. |
+| `answer_parameter` | The declared point kind for a position (`position_point`, not coordinates), the point for a membership, the category for a topology change, the directed axis for a face–axis angle, null otherwise. |
+| `reference_clue_id` | For a `Distance` or pair `Angle` answer, the clue whose bound set the answer reads. Null for every other meaning. Part of `definition_sha256`. |
 | `native_answer_format`, `answer_format` | The meaning's native format and the format the prompt will request. |
 | `gold_answer`, `tolerance`, `scoring_rule` | Answer data. `gold_answer` is an `AnswerValue` and `tolerance` is a `Tolerance`; both use canonical decimal text for numbers and match the release columns. CadQuery is unitless, so the answer has no unit field. |
 | `answer_schema_version` | Version of the answer representation: the answer formats, the canonical text rules, and the answer evidence shape. Hashed by `answer_sha256`. |
 | `answer_evidence` | Typed `AnswerEvidence`: rule, references, the answer-equivalent count and shared answer, and the point probe. The full set stays in the definition; `04` copies the count and shared answer into the release column. |
-| `choice_pool` | The ordered, labeled options when multiple choice is planned: label, answer value, distinguishing graph facts, and the P2 error mode. Empty otherwise. |
+| `choice_pool` | The ordered, labeled options when multiple choice is planned: label, answer value (an entity answer for identity), the subject entity, typed distinguishing facts, and the P2 error mode. Empty otherwise. |
 | `task_clue_step_count`, `task_reasoning_step_count` | Step accounting. |
 | `geometry_required` | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. Derived from the solution sequence in [`a-construction.md#geometry-requirement`](a-construction.md#geometry-requirement). |
 | `validity_record` | Typed check results and the answer-uniqueness result. A P1 `shortcut_resistance` entry carries the dependency operation count, the topology flag, the verdict, and the reason; no dependency chain is stored. |

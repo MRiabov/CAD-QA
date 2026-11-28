@@ -273,22 +273,24 @@ category for a topology change", and is null otherwise.
 | `angle_axis` | The directed program axis (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`). | The axis is the question parameter for a face–axis angle and is not the answer. |
 
 The membership and topology-category rows are already in `03b`. The position
-row sharpens an ambiguity: "the point for a position" reads as coordinates,
-which are the answer.
+row is now a typed model variant too: `AnswerParameter.kind = position_point` with a
+`point_kind`, not coordinates, and it is part of `definition_sha256` (`MC-104`).
 
 A `Distance` or pair `Angle` answer has no parameter and no row in the table. A
 face–axis `Angle` answer carries the directed axis in `angle_axis`
-(`DS-REQ-39`). A pair answer reads the reference set bound by a task clue
-([`task-structure.md` §2.2](../../../../../requirements/task-structure.md#22-task-clue),
-[`b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)),
-and the question names that reference
+(`DS-REQ-39`). A pair answer names the clue it reads in
+`TaskDefinition.reference_clue_id`, and that clue's bound set is the reference
+set ([`task-structure.md` §2.2](../../../../../requirements/task-structure.md#22-task-clue),
+[`b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)).
+The question names the reference
 ([`prompt-content.md` §3](../../../../../requirements/prompt-content.md#3-question)):
 it cites the clue by category only when the clue names one set of that category,
 and otherwise names the reference phrase. The answer takes the nearest member,
 so a multi-member set still yields one value. The earlier
 `distance_reference` and `angle_reference` variants were removed on 2026-11-27 when
 `MC-67` resolved the pair endpoint this way. A record that stores the second
-entity in `answer_parameter` is now invalid.
+entity in `answer_parameter` is now invalid, and a pair answer without a
+`reference_clue_id` is rejected with `answer_reference_missing` (`MC-98`).
 
 ## 5. Units and canonical text
 

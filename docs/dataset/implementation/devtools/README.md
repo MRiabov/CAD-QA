@@ -71,6 +71,7 @@ read-only under its `Other` menu and never asks for a verdict on them.
 
 | Tool | What it does | Status |
 |---|---|---|
-| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks or gold oracles, orders the review queue by coverage gap, records a release row's verdict in the dataset release task review ledger, and shows the derived absence and residual ledgers read-only. | `available`; review queue, clue-coloured scene, `pending` verdict, and ledger views available |
-| `residual_sample.py` | Draws `min(pool_size, 300)` programs from the pinned dataset release program pool, runs the CAD graph kernel-oracle differential, and writes the dataset release geometry residual ledger. | `planned` |
+| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks, gold oracles, or a definitions-only review set; orders the review queue by coverage gap, records a verdict in the task review ledger, and shows the derived absence and residual ledgers read-only. | `available`; review queue, clue-coloured scene, `pending` verdict, ledger views, and the definitions-only input available |
+| [`residual-sample.md`](residual-sample.md) | Draws the pinned pool sample, runs the CAD graph kernel-oracle differential, and writes the dataset release geometry residual ledger. | `planned`; the contract is written |
+| [`yield-report.md`](yield-report.md) | Measures accepted definitions per program, per family, and per step count on a 50–100-program draw, and writes the construction yield report. | `planned`; the contract is written |
 | Don't-say checker | Enforces the glossary's Don't-say table and the identifier renames. | `available`; see [`../../../docs-conventions.md`](../../../docs-conventions.md) |

@@ -201,10 +201,10 @@ must support at least these.
 | Length | Edge, path segment | Straight or curve length. | P0 |
 | Distance | Two entities of the declared endpoint kinds, or one endpoint entity and a point | The shortest distance between the two entities' geometry, which is the distance between their closest points, or from the point to the nearest point of the entity. 0 when they touch or intersect. Not the distance between centroids. It is a derived predicate for two vertices or two straight edges, and a kernel measurement when a face or a curved edge is an endpoint (`DS-REQ-41`). The endpoint kinds are declared in section 4.1. | P0 |
 | Angle | Two planar faces, two straight edges, or a planar face and a directed program axis; P1: a curved-edge pair, a path tangent | A derived predicate, not a stored measurement row. Two faces: between outward normals, 0–180°. Two straight edges: acute angle between the lines, 0–90°. A face and an axis: between the outward normal and the directed axis, 0–180°, because +z and -z are different labels. A curved-edge pair and a path tangent are P1 and need a stored direction or tangent primitive. Degrees. | P0 |
-| Outward normal | Planar face | The unit direction that points out of the solid, in the program frame. A direction, not a category and not a number. | P0 |
+| Outward normal | Planar face | The unit direction that points out of the solid, in the program frame. A direction, not a category and not a number. It is an **attribute read** of `FaceAttributes.outward_normal`, not a stored measurement row; no completeness row and no coverage cell. | P0 |
 | Bounding box | Solid state, face, edge, region | The axis-aligned minimum and maximum corners in the program frame. A point has no extent to report, so a vertex has none. | P0 |
 | Centroid | Solid state, face, edge, vertex, region | The measure-weighted center of the entity: the volume centroid of a solid state or region, which is its center of mass under uniform density; the area centroid of a face; the length centroid of an edge; and the point itself for a vertex. Not the center of the bounding box. | P0 |
-| Centroid coordinate | Solid state, entity, region | The X, Y, or Z component of the centroid in the program frame. | P0 |
+| Centroid coordinate | Solid state, entity, region | The X, Y, or Z component of the centroid in the program frame. It is a **derived read** of the stored `centroid` point, not a stored measurement row; no completeness row and no coverage cell. | P0 |
 | Probe point | Point probe | The probe point in the program frame. | P0 |
 | Distance to a face surface | Point probe | Distance from the probe point to the nearest face surface. | P0 |
 | Count | Solid state, face | Faces, edges, vertices. A count over a CadQuery selector result is P1 with that entity. | P0 |
@@ -220,13 +220,21 @@ measurement row; its exact rule and its primitive references are the evidence.
 "Parallel" and "perpendicular" are renderings of 0 or 180 and 90 degrees, not
 separate measurements.
 
+`Outward normal` and `Centroid coordinate` are listed here because a clue or an
+answer reads them, not because they are stored rows. The first is a face
+attribute, and the second is a component of the stored `centroid` point. That is
+the same treatment `Bounding box center` already has below. Neither is a
+`measurement_type`, neither appears in the completeness measurement table, and
+neither is a must-extract capability cell. `03b` and `05` read them through the
+same vocabulary as the stored measurement they come from.
+
 The center of a bounding box is the midpoint of its minimum and maximum corners.
 It is an exact derivation from `Bounding box`, so it is not stored as a
 measurement of its own, and it is a different point from `Centroid`. A prompt
 that asks for a center names which one: the center of mass or the center of the
 bounding box.
 
-Every measurement has:
+Every **stored measurement** has:
 
 - an entity or a pair of entities;
 - a name;
@@ -337,14 +345,16 @@ task clue that needs it is rejected with that reason.
 `max_anchor_class_size` is provisional at 8. Both it and `max_state_entities` are
 implementation-scope constants. Each is measured once, offline, from the selected
 program pool when an implementation scope starts, and recorded with the
-distribution that produced it. Graph construction and planning read the recorded
-numbers and never recompute them, so a limit is not a per-run cost and a run stays
-reproducible. `max_anchor_class_size` bounds the reference vocabulary — the widest
-class one reference phrase may still name — not storage; its value comes from the
-observed size distribution of the reference classes in the pool, not from a byte
-budget. `max_state_entities` is provisional at 500 and rejects the program at
-graph construction rather than truncating it, so every accepted graph carries all
-of its emitted pairs. Both constants are revised deliberately when the graph
+distribution that produced it in the
+[`scope-constants`](../implementation/scope-constants.md) record. Graph
+construction and planning read the recorded numbers and never recompute them, so
+a limit is not a per-run cost and a run stays reproducible.
+`max_anchor_class_size` bounds the reference vocabulary — the widest class one
+reference phrase may still name — not storage; its value comes from the observed
+size distribution of the reference classes in the pool, not from a byte budget.
+`max_state_entities` is provisional at 500 and rejects the program at graph
+construction rather than truncating it, so every accepted graph carries all of
+its emitted pairs. Both constants are revised deliberately when the graph
 content grows, for example when P1 adds relations and states.
 
 A pair that is not emitted is not a missing measurement; it is not a candidate.

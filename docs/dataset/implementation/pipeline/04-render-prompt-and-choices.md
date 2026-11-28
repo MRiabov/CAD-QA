@@ -31,8 +31,19 @@ column, so it is written once.
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.
 - Copy the label and the answer value of every choice-pool entry into the
-  `choices` column. The descriptions stay in the prompt, and the distinguishing
-  facts stay in the definition, because the release needs neither.
+  `choices` column. For an identity choice the answer value is the entity
+  descriptor text, not the entity ID. The descriptions stay in the prompt, and
+  the typed distinguishing facts stay in the definition, because the release
+  needs neither.
+- Render each choice description from the entry's typed `ChoiceFact` list, one
+  `dataset.choice.fact.<kind>` phrase per fact, joined in the entry's recorded
+  fact order, then wrapped by `dataset.choice.description`. A provenance fact's
+  label uses the same operation or CadQuery profile label template as a
+  provenance clue. A fact with no template stops the render; `04` does not fall
+  back to an identifier.
+- Render a provenance clue's operation or CadQuery profile label from the typed
+  expression with `dataset.provenance.operation_label` or `.profile_label`. `03b`
+  stores no prose and no operation or profile graph ID.
 - Copy the typed answer value, tolerance, and answer evidence. `03b` construct
   task definitions already produced them, and `04` never re-serializes or
   recomputes an answer value.
@@ -78,7 +89,8 @@ and validation rules are in [`../prompt-templates.md`](../prompt-templates.md).
 
 - `04` reads the `dataset` namespace. The evaluation harness owns its own prompts
   and does not read this file.
-- Templates cover the question, each clue type, and choice descriptions.
+- Templates cover the question, each clue type, choice descriptions and their
+  typed fact phrases, and the operation and CadQuery profile provenance labels.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.

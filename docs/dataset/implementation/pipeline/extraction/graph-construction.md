@@ -244,6 +244,12 @@ From the CadQuery program runtime extraction result:
 - face `edge_count` and `vertex_count`: derived from the topology records, as the
   number of distinct `face_has_edge` edges and the number of distinct vertices
   reached by those edges;
+- region: `volume`, `area`, `bounding_box`, `centroid`, copied from the
+  `runtime_regions` row for the same producing operation and sign. The region
+  value is measured by `02b`'s boolean difference; `02c` does not derive it from
+  the consecutive states;
+- CadQuery profile: `area`, copied from the `runtime_profile_areas` row whose
+  `profile_id` matches;
 - CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
@@ -251,7 +257,9 @@ From the CadQuery program runtime extraction result:
 
 From the CadQuery program AST extraction result, create only exact derived measurements for operation
 counts or literal facts that the catalog allows. Do not derive geometry from
-method names.
+method names. A region or a CadQuery profile with no matching runtime row is a
+missing required measurement and rejects the graph; it is not filled from an AST
+formula.
 
 A measurement `tolerance` is null unless the run policy or the record supplies
 an override. Do not write a per-program tolerance policy.

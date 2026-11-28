@@ -241,6 +241,74 @@ or a corpus gap. Removing the cell from the declared set is a contract change to
 [`extraction/validation.md`](../extraction/validation.md#the-must-extract-capability-set),
 not a release decision.
 
+### Evaluator
+
+`05` owns one evaluator for this check. It is not a per-release table and not a
+second list in code: the declared set is one typed `MustExtractCapability` slice
+the package owns, and the observed set is computed from the accepted
+`GraphCompletenessReport` rows.
+
+```go
+type MustExtractCapability struct {
+	Cell        string                 // canonical cell text, for example measurement:area@region
+	Kind        CapabilityCellKind     // entity | relation | measurement | derived
+	EntityKind  *CADGraphEntityType    // entity cells
+	RelationKind *RelationType         // relation cells
+	SubjectKind *CADGraphEntityType    // relation and measurement cells
+	ObjectKind  *CADGraphEntityType    // relation cells
+	MeasurementKind *MeasurementType   // measurement cells
+	Predicate   *string                // derived cells: angle | distance
+	Form        *string                // derived cells: face-face, vertex-edge, ...
+}
+
+type CapabilityCellKind string
+const (
+	CapabilityEntity    CapabilityCellKind = "entity"
+	CapabilityRelation  CapabilityCellKind = "relation"
+	CapabilityMeasurement CapabilityCellKind = "measurement"
+	CapabilityDerived   CapabilityCellKind = "derived"
+)
+```
+
+The evaluator is:
+
+```text
+declared = MustExtractCapabilities (one entry per validation.md cell)
+observed = union over accepted GraphCompletenessReport rows:
+             entity:<node_kind>            where actual_count > 0
+             relation:<kind>@<subject>-><object> where actual_count > 0
+             measurement:<kind>@<subject>  where actual_count > 0
+             derived:<predicate>@<form>    where present && disposition = complete
+missing  = declared - observed
+unexpected = observed - declared          // always empty for a P0 set
+```
+
+`05` writes one `CheckReportRow`:
+
+| Field | Value |
+|---|---|
+| `check_id` | `extraction_capability_coverage` |
+| `arithmetic` | `set_equal` |
+| `scope` | `release` |
+| `dimension` | `extraction_capability` |
+| `observed` | the number of declared cells in `observed` |
+| `outcome` | `miss` when `missing` is non-empty, otherwise `pass` |
+| `detail` | the sorted `missing` cell list, one per comma; empty on a pass |
+
+A row whose `actual_count` is zero does not cover its cell, even when the report
+carries the row: the row proves the expectation exists, not that the graph
+realizes it. A derived row covers its cell only when `present = true` and
+`disposition = complete`; a missing primitive is `extractor_gap` and a rule that
+cannot name its primitives is `contract_gap`, and neither covers. An `unexpected`
+cell is a policy defect: the declared set is closed, so a realized cell outside
+it is a P1 realization and is not compared, or a cell the declared set forgot. A
+realized P1 cell is not an error and is never added to `unexpected`.
+
+The missing cells are named in `detail` and in the absence ledger's capability
+rows. A release with a missing cell blocks until the owner accepts it as a
+`known_miss` naming the cell and whether it is an extractor gap or a corpus gap.
+The evaluator never drops a cell to make the set equal.
+
 ## Outcomes and dispositions
 
 | Outcome | Meaning |

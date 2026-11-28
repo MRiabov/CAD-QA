@@ -26,7 +26,7 @@ documents that are not task rows:
 
 | View | Input | What a person does |
 |---|---|---|
-| Tasks | release table, or gold oracles | Opens one task: prompt, gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
+| Tasks | release table, gold oracles, or constructed definitions | Opens one task: prompt (when there is one), gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
 | Review queue | release table and the run's task reasoning step support table | Works the sample in coverage-gap order. It is a sort over the Tasks view, not a second list. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
@@ -51,14 +51,30 @@ pnpm install
 pnpm dev
 ```
 
-`--release` and `--oracles` are mutually exclusive and one is required.
-`--oracles` takes the directory of gold records, so the gold set is reviewable
-before any release exists:
+`--release`, `--oracles`, and `--definitions-only` are mutually exclusive, and
+one is required. `--oracles` takes the directory of gold records, so the gold set
+is reviewable before any release exists:
 
 ```bash
 uv run python tools/manual-verification/dataset_browser.py \
   --oracles docs/dataset/implementation/pipeline/testing/oracles/task-construction
 ```
+
+`--definitions-only` takes the `03b` parts directory and renders constructed
+definitions before `04` exists, so the `P0-W4a` owner review has a frontend:
+
+```bash
+uv run python tools/manual-verification/dataset_browser.py \
+  --definitions-only runs/run0001/03b-construct-task-definitions/parts \
+  --review-ledger runs/run0001/03b-construct-task-definitions/definition-review-ledger.parquet \
+  --graph runs/run0001/02c-build-cad-graph/parts
+```
+
+The definitions-only view shows the task description, the canonical clue
+sequence, the answer, and the final-state scene; it has no prompt, because at
+`P0-W4a` no prompt is rendered. The browser writes a `review_kind=definition`
+row to the ledger with `prompt_sha256` null. A release review never writes that
+review kind.
 
 Open the Vite URL (default `http://localhost:5173`). Vite proxies `/api` to
 `http://127.0.0.1:8765`.
@@ -75,8 +91,9 @@ Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
 `--web-dist` override the defaults. `--review-ledger` moves the ledger path
 (default `<run_dir>/05-validate-and-export-release/review-ledger.parquet`),
 `--reviewer` names the reviewer and defaults to the local user, and
-`--definitions` supplies the `TaskDefinition` set the ledger keys on. When the
-release sits inside a run, the API reads
+`--definitions` supplies the `TaskDefinition` set the ledger keys on when the
+input is a release; `--definitions-only` is the standalone input mode above and
+implies the same set. When the release sits inside a run, the API reads
 `<run_dir>/03b-construct-task-definitions/parts` and the default ledger path;
 otherwise pass both flags. `--support-table` supplies the task reasoning step
 support table the review queue reads, and defaults to
@@ -96,13 +113,17 @@ One of:
   prompt as the program the reviewer reads;
 - the gold-oracle directory, one `<slug>.json` per record; the record's
   `program.text` is the program and its answer, clues, gold query, coverage,
-  and exclusions are the review material.
+  and exclusions are the review material;
+- the `--definitions-only` parts directory, one `TaskDefinition` row per task
+  plus the CAD graph for the scene. This mode exists for the `P0-W4a` owner gate
+  before `04` renders a prompt.
 
 The release table carries no separate program column, and the prompt is the
 reviewer's own view of the program, so the fence is the right input. The API
 executes the program: run it only on a release you generated, or on the
 checked-in gold records. Gold rows take their split and subset from the input
-(`gold`/`oracle`), not from a release column.
+(`gold`/`oracle`), not from a release column; a definitions-only row takes them
+from the definition's assignment fields.
 
 The review queue also reads the task reasoning step support table from the run
 (`03a-allocate-task-quotas/support/support.parquet`); it is not copied into the
@@ -165,6 +186,28 @@ A `defect` stays in the cell's gap until the task is re-reviewed. A task that
 the reviewer recorded `pending` stays in the gap and is shown as `pending`; the
 verdict means "looked at, no decision", and it never covers a cell.
 
+## Definitions-only review
+
+The `P0-W4a` owner gate reviews 15–30 constructed definitions on real graphs
+before the full vocabulary and before `04` exists. The definitions-only input
+selects that sample deterministically:
+
+1. take the accepted `TaskDefinition` rows at the run's current plan version;
+2. group them by `(target_category, answer_meaning)`;
+3. order each group by `sha256(plan_seed || task_id)` ascending;
+4. take at least one definition from every group, then fill to 30 in the same
+   order;
+5. if fewer than 15 definitions exist, show all of them and record the shortfall
+   in the ledger's review note.
+
+The queue orders the groups by the number of unreviewed definitions, so the owner
+sees the thin cells first. The review checks the task description, the canonical
+clue chain, the answer, and the scene: does each highlighted entity match the
+clue, is the answer right, and is the task well formed. A `pass` or `defect` is
+written as a `review_kind=definition` row keyed by `(task_id,
+definition_sha256)`; `prompt_sha256` is null. A definition review does not cover
+a release cell, and `05` ignores it.
+
 ## Outputs
 
 The tool writes no release file. It writes the
@@ -188,12 +231,14 @@ the frontend code and `pnpm-lock.yaml` are checked in.
 
 The approval action appends the row the
 [release contract](../../requirements/release-dataset-contract.md#dataset-release-task-review-ledger)
-defines: `task_id`, `definition_sha256`, `prompt_sha256`, `verdict`, `reviewer`,
-`reviewed_at`, `defect_note`, `scene_sha256`, and `scene_version`. The key is
-`(task_id, definition_sha256, prompt_sha256)`; a later row with the same key
-supersedes an earlier one, and `pending` never satisfies the review gate. The
-browser writes release rows only; a gold record's verification stays in its JSON
-record.
+defines: `task_id`, `definition_sha256`, `prompt_sha256`, `review_kind`,
+`verdict`, `reviewer`, `reviewed_at`, `defect_note`, `scene_sha256`, and
+`scene_version`. The key is `(task_id, definition_sha256, prompt_sha256,
+review_kind)`; a later row with the same key supersedes an earlier one, and
+`pending` never satisfies the review gate. A release row has
+`review_kind=release_task`; a definitions-only row has `review_kind=definition`
+and a null `prompt_sha256`. The browser writes release and definition rows only;
+a gold record's verification stays in its JSON record.
 
 `scene_sha256` is SHA-256 over the canonical scene payload the browser served, so
 the evidence is the scene the reviewer orbed, not a screenshot. The scene is

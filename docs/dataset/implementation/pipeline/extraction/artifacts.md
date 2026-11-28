@@ -49,9 +49,15 @@ An AST rejection writes one `ast_program` row with `ast_status = failure`, no
 | `runtime_point_probes` | `(program_id, probe_id)` | Bindable-state probes: point, classification, distance to the nearest face, classifier, and margin. |
 | `runtime_pair_distances` | `(program_id, pair_id)` | One measured `distance` pair per emitted reference-class pair of the residue (a pair with a face or a curved edge) in each bindable state. |
 | `runtime_effects` | `(program_id, effect_id)` | Before/after states and measured deltas. |
+| `runtime_regions` | `(program_id, region_id)` | Added/removed region solid: sign, before/after states, volume, area, bbox, centroid. |
+| `runtime_profile_areas` | `(program_id, profile_id)` | Sketch face area per CadQuery profile, with the kernel call. |
 | `runtime_failures` | `(program_id)` | Runtime tombstone: error category, message, operation, program span, cache key. |
 
 Exact runtime columns and nested models are in [`runtime-schema.md`](runtime-schema.md).
+
+The `02b` run also writes `timings.parquet` next to the parts. It is a
+measurement report, not a runtime result table, and is outside the runtime hash
+([`scope-constants.md`](../../scope-constants.md#4-per-program-execution-timing-table)).
 
 `runtime_recordings` is the join table between AST operations and runtime
 capture. It is written even when a later operation fails; the failure record

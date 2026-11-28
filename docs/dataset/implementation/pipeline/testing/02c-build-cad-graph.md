@@ -70,9 +70,9 @@ without exactly two vertices is `extractor_gap`. A curved edge is not a P0
 `angle` or derived `distance` endpoint (`DS-REQ-39`, `DS-REQ-41`).
 
 `test_02c_state_size_rejection` — a program whose state exceeds
-`max_state_entities` is rejected with the state, the count, the limit, and
-disposition `by_design`; no partial graph is written. The limit is read from the
-recorded scope constant, not recomputed.
+`max_state_entities` is rejected with reason `state_size_limit`, the state, the
+count, the limit, and disposition `by_design`; no partial graph is written. The
+limit is read from the recorded scope constant, not recomputed.
 
 `test_02c_report_rows_are_capability_cells` — every `GraphCompletenessReport`
 row carries the identity the

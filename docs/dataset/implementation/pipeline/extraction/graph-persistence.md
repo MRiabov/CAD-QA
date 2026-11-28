@@ -461,8 +461,9 @@ of an edge. These names are a graph schema change from an earlier `SurfaceKind`
   path.
 - `graph_identity_sha256` is the `02c` unit identity for the program:
   `(ast_extraction_result_sha256, runtime_extraction_result_sha256,
-  graph_schema_version, graph_builder version, tolerance policy hash,
-  implementation_scope)`. It is the per-program identity downstream stages use,
+  graph_schema_version, graph_builder version, graph_rule_set_version,
+  tolerance policy hash, scope_constants_sha256, implementation_scope)`. It is
+  the per-program identity downstream stages use,
   so a shard file hash never leaks into `03b`'s identity. It is not a hash of the
   graph rows and never hashes a float.
 - `shape_hash` is the shape identity hash from `02b`. It is not a measurement.

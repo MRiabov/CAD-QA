@@ -42,8 +42,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 4
-version: cadqa_prompt_v14
+schema_version: 5
+version: cadqa_prompt_v15
 
 namespaces:
   dataset:
@@ -158,9 +158,17 @@ operation description, and a CadQuery profile description are `text`; a metric
 name, a relation name, a comparator, and a target category are
 `label.<table>`.
 
+`03b` stores typed facts, not prose. `04` renders an operation or CadQuery
+CadQuery profile description from the typed provenance expression and the
+`dataset.provenance.operation_label` or `.profile_label` template, and it renders
+a choice description from the entry's typed `ChoiceFact` list and the
+`dataset.choice.fact.<kind>` templates. A typed fact with no template is a
+render-time task defect; `04` does not fall back to an identifier.
+
 A `text` placeholder that names an entity is a full noun phrase with its
 determiner, for example `the box operation` or `the circular CadQuery profile`.
-`03b` supplies the prompt-safe description; `04` does not invent one.
+For a provenance label, `04` renders the noun phrase from the typed expression;
+it does not invent one.
 
 The determiner follows what the description selects. It is definite only when the
 description selects exactly one element of that category in the program, as one
@@ -228,6 +236,7 @@ The P0 label tables are:
 | `face_surface_kind` | `plane`, `cylinder`, `cone` | `label.face_surface_kind` |
 | `axis` | `+x`, `-x`, `+y`, `-y`, `+z`, `-z` | `label.axis` |
 | `frame_position` | `min_x`…`max_z` | `label.frame_position` |
+| `cadquery_profile_kind` | `rectangle`, `circle`, `ellipse`, `polygon`, `slot` | `label.cadquery_profile_kind` |
 | `choice_label` | `A`, `B`, `C` | `label.choice_label` |
 
 A label table is not a vocabulary of allowed graph values. The CAD graph owns
@@ -242,7 +251,8 @@ because the face surface kind has no adjective, and a task that would name an
 `other` face is a render-time task defect. A new table is a schema change: bump
 `schema_version` and `version`, and add the renderer support. Schema version 4
 removed the `unit` table: CadQuery is unitless, the release has no unit column,
-and no template renders a unit.
+and no template renders a unit. Schema version 5 added
+`cadquery_profile_kind`, so a provenance clue can name the CadQuery profile it reads.
 
 ## 6. Templates and selection
 
@@ -261,9 +271,12 @@ field. The selection is deterministic; it does not use an LLM.
 | Relation clue, angle | `dataset.clue.relation.angle` | `clue_type=relation`, check is the derived `angle` predicate. |
 | Relation clue, named | `dataset.clue.relation` | `clue_type=relation`, check is a named relation. |
 | Comparison clue | `dataset.clue.comparison` | `clue_type=comparison`. |
-| Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has `operation_id`. |
-| Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has `profile_id`. |
+| Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has the typed `operation` expression. |
+| Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
+| Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
+| CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text. |
 | Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice. |
+| Choice fact phrase | `dataset.choice.fact.<kind>` | One per typed `ChoiceFact`: `categorical`, `measurement`, `relation`, or `provenance`. A provenance fact's `provenance_label` is rendered from `dataset.provenance.operation_label` or `.profile_label`, the same as a provenance clue. |
 
 The P0 question IDs are `identity`, `volume`, `area`, `length`, `distance`,
 `angle`, `count`, `membership`, `position`, `extent`, `material_change`, and

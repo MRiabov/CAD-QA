@@ -8,6 +8,7 @@ READ:
 - `NormalizedProgram` → `program_id, program_sha256, canonical_text`
 - `CadQueryAstExtractionResult` → `ast_extraction_result_sha256`, operations
 - `ImplementationScope` → the bindable solid states; the dense pair set is captured per bindable state, so measuring a state no task can bind would spend the execution budget for rows `02c` drops
+- the [`scope-constants`](../../scope-constants.md) record → the probe grid, sampling tolerance, offset and attempt limits, and the preload measurement
 - cache → committed result for the computed cache key, when present; the cache
   location and resume rule are in
   [`../../run-contract.md`](../../run-contract.md#8-cache)
@@ -27,6 +28,8 @@ TRANSFORM:
 - two entities in one state with the same fingerprint → `fingerprint_collision`; reject the program
 - capture one `CadQuerySelectorResult` per evaluated selector: `selector_result_id, selector_id, state_id, selected_entity_ids, count`; zero matches is success; a CadQuery selector exception rejects the program
 - capture one `CadFeatureSolidStateEffectDelta` per operation: `operation_id, before_state_id, after_state_id, volume change, bounding-box change, topology counts`
+- capture one `Region` per added or removed material: `region_id, operation_id, region_sign, before_state_id, after_state_id, volume, area, bbox, centroid`; the region solid is the after state for `construction`, after minus before for `add_material`, and before minus after for `remove_material`
+- capture one `ProfileArea` per CadQuery profile that drew a sketch face: `profile_id, operation_id, area, kernel_call`; a non-construction CadQuery profile with no face is a `geometry_capture` failure
 - capture one or two `PointProbe` per bindable solid state: `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`; the centroid probe plus a seeded point next to the state surface on either side, with the first and second probes carrying opposite labels when both survive; do not emit a probe within the clear-case margin; never confine a probe to the bounding box
 - capture one `PairDistance` per emitted measured-residue `distance` pair (a pair with a face or a curved edge) in each bindable state: `state_id, subject_entity_id, object_entity_id, subject_category, object_category, distance, kernel_call`; the classes are the face surface kind and the bounding-box extreme plane, the candidates are every face and every edge, a class over `max_anchor_class_size` emits nothing, a self-pair is dropped, the pair is unordered with endpoints in canonical `entity_id` order, a touching pair is `0.0`, and a kernel call that does not complete is a `cadquery_exception`
 - set `final_state_id`
@@ -34,8 +37,9 @@ TRANSFORM:
 
 WRITE:
 
-- `CadQueryRuntimeExtractionSuccess` `(cache_key)` → `program_id, program_sha256, ast_extraction_result_sha256, environment record, operation_recordings, shape_snapshots, workplane_frames, selector_results, effect_deltas, point_probes, pair_distances, final_state_id, runtime_extraction_result_sha256`
+- `CadQueryRuntimeExtractionSuccess` `(cache_key)` → `program_id, program_sha256, ast_extraction_result_sha256, environment record, operation_recordings, shape_snapshots, workplane_frames, selector_results, effect_deltas, regions, profile_areas, point_probes, pair_distances, final_state_id, runtime_extraction_result_sha256`
 - `runtime_*` Parquet tables
+- `timings.parquet`, the per-program execution timing report; it is outside the runtime hash and the unit identity ([`scope-constants.md`](../../scope-constants.md#4-per-program-execution-timing-table))
 - one runtime result per program in `parts/<program_sha256>/`; a committed
   result, including a tombstone, is not recomputed unless forced
 

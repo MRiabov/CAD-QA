@@ -28,6 +28,11 @@ the reader `02c` build CAD graph uses.
   `selected_entity_ids` and `count` agree with the entity table.
 - `effect_deltas` has one row per operation, with the before and after state ids
   and the measured volume, bounding-box, and topology deltas.
+- `regions` has one row per added or removed region, with a positive volume, a
+  surface area, a bounding box, and a centroid measured from the region solid;
+  the box adds one and the cut removes one. `profile_areas` has one row per
+  CadQuery profile that drew a sketch face, and its area equals the kernel area
+  of the sketch face.
 - `final_state_id` names the last solid-producing state.
 
 `test_02b_point_probes_are_reproducible` — for every `point_probes` row, recompute
@@ -52,6 +57,14 @@ reaches zero probes.
 second wall clock, and one that exceeds 2 GiB each produce a failure tombstone
 naming the failure, with no partial success result. A re-run produces the same
 tombstone.
+
+`test_02b_timing_table` — the run writes one row per program in
+`timings.parquet`, sorted by `program_sha256`, with `execution_wall_ms` separate
+from `worker_ready_ms` and `import_ms`, CPU and peak RSS present when the
+platform reports them, a cache hit with null timings, and a failure with the time
+it took to fail. The table is not part of the runtime result hash: changing a
+timing byte does not change `runtime_extraction_result_sha256` or the unit
+identity.
 
 `test_02b_pair_distances` — on the box-with-hole fixture, the `pair_distances`
 set equals the emission rule for the measured residue recomputed from the entity

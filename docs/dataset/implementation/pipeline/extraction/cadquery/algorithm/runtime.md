@@ -254,6 +254,26 @@ A failed operation produces no effect. A solid state producing operation with a
 receiver state but no after state is a failure; the recorder does not silently
 drop the state.
 
+## Regions and CadQuery profile areas
+
+For every solid state producing operation with a state:
+
+- `region_sign` is `added` for `add_material` or `construction`, `removed` for
+  `remove_material`, and there is no region for `modify`.
+- The region solid is the after state for `construction`, `after - before` for
+  `add_material`, and `before - after` for `remove_material`. A boolean failure
+  is a `geometry_capture` failure.
+- The row carries the region solid's `volume`, `area` (total surface area),
+  `bounding_box`, and `centroid`, and `region_id = region:<operation_id>:<sign>`.
+
+For every sketch operation that draws a `cadquery_profile`:
+
+- `area` is the sum of the areas of the planar faces the sketch draws on its
+  CadQuery workplane, measured before the solid-producing operation consumes the CadQuery profile.
+- `profile_id` is the AST profile ID and `kernel_call` names the area call.
+- A non-construction sketch that draws no face is a `geometry_capture` failure;
+  a construction CadQuery profile has no row.
+
 ## Point probes
 
 For every bindable solid state, emit at most one probe per index, `0` then `1`. Both are

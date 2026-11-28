@@ -46,7 +46,8 @@ assignment.
   `sketch`, `modifier`;
 - `is_state_producing` is true only for `box` and `cutBlind`, and each of them
   carries `feature_kind` and `solid_kind`: `add_material` and `primitive`, then
-  `remove_material` and `modifier`;
+  `remove_material` and `modifier`; every other operation carries neither field,
+  including `transformed`, `newObject`, `add`, `tag`, and `toPending`;
 - `input_vars` is in first-use order, so `box` reads `wp`, and `cutBlind` reads
   `hole`;
 - the CadQuery selector record has category `face`, expression `>Z`, and

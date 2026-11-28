@@ -264,11 +264,13 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Validity | Whether a shape is valid. | P2 |
 
 Position, membership, topology change, and a face–axis angle declare a parameter
-in the question: the point for a position or a membership, the category for a
-topology change, and the directed axis for a face–axis angle.
-The parameter is part of the task definition and the answer evidence, not a
-convention the resolver picks. A material change declares no parameter; its sign
-carries the direction.
+in the question: the declared point kind for a position (face centroid, edge
+midpoint, vertex point, region centroid, or solid-state centroid), the point for
+a membership, the category for a topology change, and the directed axis for a
+face–axis angle. A position parameter is a point kind, not coordinates; the
+coordinates are the answer. The parameter is part of the task definition and the
+answer evidence, not a convention the resolver picks. A material change declares
+no parameter; its sign carries the direction.
 
 The answer meaning is not the answer format. A volume can be returned as a
 number; a membership result can be returned as yes or no; an identity is

@@ -1,0 +1,65 @@
+{
+  "schema_version": 3,
+  "golden_id": "box-volume",
+  "construction": {
+    "constructor_version": "03b-m2-v1",
+    "construction_seed": 0,
+    "definition_schema_version": "cadqa-task-v1",
+    "graph_schema_version": "cadqa-graph-v2"
+  },
+  "program": {
+    "program_id": "cadqaprog:c68e7eeee7b9f5c26a3e418976cd6f2056a636742379d3cafaf2bfda433316e3",
+    "program_sha256": "c68e7eeee7b9f5c26a3e418976cd6f2056a636742379d3cafaf2bfda433316e3",
+    "text": "import cadquery as cq\n\nresult = cq.Workplane(\"XY\").box(10, 20, 5)\n"
+  },
+  "task": {
+    "target_category": "solid_state",
+    "state_scope": "final",
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "volume",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true
+  },
+  "clues": [],
+  "answer": {
+    "gold_answer": "1000",
+    "choices": [],
+    "tolerance": {
+      "kind": "absolute",
+      "value_text": "0.5",
+      "unit": "cubic_millimetre"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "answer_schema_version": "cadqa-answer-v1",
+    "answer_evidence": {
+      "evidence_kind": "measured",
+      "evidence_rule": "volume",
+      "evidence_refs": [
+        {
+          "kind": "measurement",
+          "subject": {
+            "category": "solid_state",
+            "filters": {
+              "is_final": "true"
+            }
+          },
+          "measurement": "volume"
+        }
+      ],
+      "answer_equivalent_set": [
+        {
+          "subject": {
+            "category": "solid_state",
+            "filters": {
+              "is_final": "true"
+            }
+          },
+          "answer": "1000"
+        }
+      ],
+      "point_probe": null
+    }
+  }
+}

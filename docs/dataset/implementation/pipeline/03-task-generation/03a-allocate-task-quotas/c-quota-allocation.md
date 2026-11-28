@@ -14,6 +14,7 @@ are one number, so the plan cannot promise fewer tasks than the release requires
 |---|---|
 | `plan_version`, `parent_plan_version`, `seed` | Version, previous version, and deterministic ordering seed. |
 | `balance_policy_version`, `balance_policy_sha256` | The balance policy the plan was computed from. A changed policy produces a new plan version. |
+| `scope_constants_sha256` | The [`scope-constants`](../../../scope-constants.md) record the plan was computed under. A changed record is a new run and a new plan. |
 | `support_schema_version`, `support_table_sha256` | The support table the plan was computed from. `05` requires the table it reads to match both. |
 | `task_reasoning_step_quotas` | Target task count for each task reasoning step count. |
 | `quota_targets` | Quota targets: task reasoning step count, quota dimension, dimension value, minimum, target count, maximum, and priority. |

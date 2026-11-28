@@ -21,7 +21,7 @@ These fields specialize a `AstOperation` for solid-producing calls.
 - Swept solids: `extrude`, `loft`, `sweep`, `revolve`, `twistExtrude`.
 - Text: `text`.
 - Booleans: `union`, `cut`, `intersect`.
-- Assembly: `combine`, `newObject`, `add`, `cq.Solid.fuse`, `cq.Compound.fuse`.
+- Assembly: `combine`, `cq.Solid.fuse`, `cq.Compound.fuse`.
 - Modifiers: `cutBlind`, `cutThruAll`, `hole`, `cskHole`, `cboreHole`, `fillet`,
   `chamfer`, `shell`, `split`, `clean`, `rarray`.
 - Transforms: `translate`, `rotate`, `mirror`.
@@ -30,5 +30,11 @@ These fields specialize a `AstOperation` for solid-producing calls.
 table is in [`pipeline.md`](../algorithm/pipeline.md). Runtime material change and topology
 change are measured in [`cadquery/features/effects.md`](../../cadquery/features/effects.md).
 
-`transformed` moves the CadQuery workplane frame and produces no solid state, so
-it carries neither `feature_kind` nor `solid_kind`.
+`feature_kind` and `solid_kind` are present exactly when
+`is_state_producing` is true. Every operation that produces no solid state
+carries neither field: `transformed`, `newObject`, `add`, `tag`, and `toPending`
+are the non-producing methods, and `newObject` and `add` therefore have no solid
+mapping. `newObject` and `add` may produce an empty workplane, so they have no
+feature to classify; `tag` and `toPending` change no geometry. A field on a
+non-producing operation has no consumer, and the `02a` conformance test asserts
+its absence.

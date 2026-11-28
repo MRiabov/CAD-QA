@@ -74,6 +74,12 @@ the graph has it.
 | operation | `topology_change` | Topology change |
 | pair | `distance` | Distance |
 
+Two P0 rows in the requirement's measurement table are reads, not stored
+measurements: a planar face's `outward_normal` is a face attribute, and a
+`centroid` coordinate is a component of the stored `centroid` point. They appear
+as clue and answer vocabulary but not as completeness rows or coverage cells
+(`MC-93`).
+
 `angle` is a derived predicate, not a measurement: it reads the face
 `outward_normal`, the vertex `centroid` rows of a straight edge, and the named
 axis (`DS-REQ-39`). Its P0 forms are two faces, two straight edges, and a face

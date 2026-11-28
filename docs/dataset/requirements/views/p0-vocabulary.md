@@ -38,7 +38,7 @@ support table, which is the defect `DS-REQ-42` removes.
 
 | Answer meaning | Carrier | Status |
 |---|---|---|
-| Identity | — | **Work item.** An identity task answered as a multiple-choice label over a program whose penultimate answer candidate set leaves at least five real candidates. It also carries the multiple-choice answer-format row, and it needs the identity representation from `MC-97`. |
+| Identity | — | **Work item.** An identity task answered as a multiple-choice label over a program whose penultimate answer candidate set leaves at least five real candidates. The representation is settled: the pool candidate is an entity answer, the >7 selection and typed distinguishing facts are in `b-answer-semantics.md` (`MC-97`); the record is still missing. |
 | Volume | [`box-volume`](../../implementation/pipeline/testing/oracles/task-construction/box-volume.json) | Covered |
 | Area | [`box-with-hole-top-face-area`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-top-face-area.json) | Covered |
 | Length | [`box-with-hole-edge-length`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-edge-length.json) | Covered |

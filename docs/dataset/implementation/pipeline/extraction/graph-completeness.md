@@ -133,8 +133,8 @@ Parallelism and perpendicularity are not relation kinds. The graph stores the
 | `face` | `area`, `bounding_box`, `centroid`, `edge_count`, `vertex_count` | runtime entity measurement |
 | `edge` | `length`, `bounding_box`, `centroid` | runtime entity measurement |
 | `vertex` | `centroid` | runtime entity measurement |
-| `cadquery_profile` | `area` | derived from the CadQuery profile's sketch arguments by an exact rule |
-| `region` | `volume`, `area`, `bounding_box`, `centroid` | region derivation |
+| `cadquery_profile` | `area` | measured by `02b` from the sketch face and copied by `02c` |
+| `region` | `volume`, `area`, `bounding_box`, `centroid` | measured by `02b` from the region solid and copied by `02c` |
 | `point_probe` | `probe_point`, `distance_to_face_surface` | runtime point probe |
 | `cadquery_selector_result` | `selected_count` | runtime selector result |
 | `cadquery_workplane` | `workplane_frame` | runtime frame capture |
@@ -153,6 +153,12 @@ their primitive rows in section 8.1. `selected_count`, `workplane_frame`, and
 `bounding_box_change` are P1, and `validity` is P2; a P0 report lists them but
 does not enforce them. A `region` and a `cadquery_profile` are P0 graph
 entities, so their measurements are enforced in P0.
+
+The requirement's `Outward normal` and `Centroid coordinate` rows are not in this
+table because they are not stored measurements: the normal is a face attribute
+and the coordinate is a component of the stored `centroid` point. The checker
+proves the attribute and the centroid row; it does not expect a second row for
+either read.
 
 A per-entity measurement is total over its scope. A missing row is a defect, not
 a data condition. A measurement value is compared with the runtime record; the
@@ -198,7 +204,9 @@ must be zero.
 ## 8. Report
 
 One `GraphCompletenessReport` per program. It is written by `02c` next to the
-graph and copied into the run report by `05`.
+graph; `05` reads the report set for `graph_completeness` and
+`extraction_capability_coverage`. It stays in the run directory and is not a
+release file.
 
 | Field | Meaning |
 |---|---|

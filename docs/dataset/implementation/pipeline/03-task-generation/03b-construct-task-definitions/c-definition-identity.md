@@ -91,11 +91,11 @@ the hash.
 `definition_sha256` covers `state_scope`, `possible_answer_count`,
 `target_binding`, `task_clues`,
 `clue_reduction_form_profile`, `answer_meaning`, `answer_parameter`,
-`gold_answer`, `tolerance`, `scoring_rule`, `answer_evidence`, and
-`choice_pool` in construction order. It also covers the inputs that change
-that content: `program_sha256`, `graph_identity_sha256`, `graph_schema_version`,
-`runtime_extraction_sha256`, `constructor_version`, `definition_schema_version`,
-and `construction_seed`.
+`reference_clue_id`, `gold_answer`, `tolerance`, `scoring_rule`,
+`answer_evidence`, and `choice_pool` in construction order. It also covers the
+inputs that change that content: `program_sha256`, `graph_identity_sha256`,
+`graph_schema_version`, `runtime_extraction_sha256`, `constructor_version`,
+`definition_schema_version`, and `construction_seed`.
 
 `task_id` is computed from the clue expression with the evaluated `result`
 cleared. `definition_sha256` covers the persisted clue result, so a graph

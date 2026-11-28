@@ -19,6 +19,13 @@ miss that blocks the export and names the cell. The same release with a report
 that realizes the cell passes. A realized P1 cell is not an `unexpected` value,
 because both sides of the set comparison come from
 [`extraction/validation.md`](../../extraction/validation.md#the-must-extract-capability-set).
+A declared derived-predicate cell is covered only by a
+`DerivedPredicateCompleteness` row with `present = true` and
+`disposition = complete`; a row with a missing primitive is `extractor_gap` and
+does not cover, and a rule that cannot name its primitives is `contract_gap` and
+does not cover. The test asserts the evaluator's declared set is the typed
+`MustExtractCapability` slice, not a parse of the doc, and that a removed cell is
+a contract change rather than a silent pass.
 
 `test_05_known_miss` — an enforced miss listed in `known_misses` proceeds and the
 manifest carries the accepted reason. The same release without the entry blocks
