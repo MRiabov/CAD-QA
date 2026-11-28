@@ -23,8 +23,8 @@ plan; if a label enters a contract, it needs a glossary entry and the owner's
 approval first.
 
 **Implementation state, 2026-11-28** (branch `p0-rerun-optimization`): `O1`,
-`O2`, `O3a`, and `O7a`–`O7c` are implemented; `O3b`, `O4`–`O6`, and `O7d` are
-open. On the full pool, at the mechanics commit, `02c` fell from
+`O2`, `O3a`, and `O7a`–`O7c` are implemented; `O3b`, `O4`–`O6`, `O7d`, and
+`O8` are open. On the full pool, at the mechanics commit, `02c` fell from
 1,052,885 ms to 286,993 ms for the same 1,311 graphs, and all 64 part files
 were byte-identical to the serial implementation. `O3a` then moves
 `graph_builder` 4 → 5, a declared graph revision, because the stored
@@ -41,9 +41,9 @@ Measured after the revision, on the same 1,500-program pool:
 
 The `02b` restore is 17 s, not the plan's 10 s target. The remaining cost is
 `ValidatePart` reading the Parquet footer of all 13 files in each cache entry,
-not the hardlink. A release seed still pays about 2.5 minutes in `01a`–`02a`
-because the run-level seed is in every pipeline stage identity; narrowing those
-identities is the next lever for the release loop, and it is not in this plan.
+not the hardlink; `Q6` owns the decision on that check. A release seed still
+pays about 2.5 minutes in `01a`–`02a` because the run-level seed is in every
+pipeline stage identity; `O8` narrows those identities.
 
 ## 1. What a pass costs today
 
@@ -171,6 +171,7 @@ larger one.
 | `O7b` | Assemble each program in memory and write its shard once: no per-program scratch write, cache copy, read-back, or mid-shard partial part. The per-program cache entry is dropped; a resume recomputes at most the in-flight shard. | [`02c-build-cad-graph.md#language-and-parallelism`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#language-and-parallelism); [`run-contract.md#8-cache`](../../docs/dataset/implementation/run-contract.md#8-cache) | The pass has no per-program part on its path; the shard part is written once, complete; rows are byte-identical; the cache is only the complete shard entry | `O7a` |
 | `O7c` | Replace the allocating string comparators in `sortShard` and the graph finalizer with non-allocating ones. | [`02c-build-cad-graph.md`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md) | Row order and all rows are byte-identical; the sort allocates no `[]byte` per comparison | `O7b` |
 | `O7d` | Replace the whole-graph canonical JSON hash with a streaming typed hash. Measured at 312 s serial over the pool (30% of the `02c` pipeline stage). Deferred: the change alters every recorded `graph_artifact_sha256`, so it needs its own scheme-version decision and must not ride an identity fix. | [`02c-build-cad-graph.md#memory`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory); a decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) | The decision records the scheme and its versioning; re-hashing the 100-slice reproduces the stored value under the new scheme; the plan's measurement is the baseline | `O7b` |
+| `O8` | Narrow the identity of each `01a`–`02a` pipeline stage to the inputs that pipeline stage reads, as `run-contract.md#6` already does for policy files: a release seed, a plan seed, or an unrelated component version must not re-run a pipeline stage whose rows cannot change. | [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); the `01a`–`02a` step docs for the input each pipeline stage reads | A changed `release_seed` reuses every `01a`–`02a` part; a changed `plan_seed` still invalidates the selection it names; a changed component version invalidates only those pipeline stages that read it; a test pins each pipeline stage's input set | `O3a` |
 
 `O7a` and `O7b` own the largest measured `02c` term, so they are fixed first.
 The hash (`O7d`) is measured and deferred: it is 30% of the serial stage, but it
@@ -198,11 +199,13 @@ it.
    it removes a 17.5-minute rebuild on every new release seed. **`O3b`** lands
    with the next capture revision, because changing the `02b` unit identity
    costs one cold pass; it should ride an invalidation that is unavoidable.
-4. **`O4`** as a one-day spike before the next geometry-fix cycle. The
+4. **`O8`** after `O3a`. It is the release-loop lever: a seed change currently
+   re-runs `01a`–`02a` for about 2.5 minutes even though no row changes.
+5. **`O4`** as a one-day spike before the next geometry-fix cycle. The
    measurements are already promising enough to justify the spike; they are
    not enough to adopt without the determinism check.
-5. **`O5`** after `O3b`. It is the operational path for a pool-only defect.
-6. **`O6`** only if `O4` is a no-go. The measured selectivity does not justify
+6. **`O5`** after `O3b`. It is the operational path for a pool-only defect.
+7. **`O6`** only if `O4` is a no-go. The measured selectivity does not justify
    it otherwise.
 
 ## 6. Expected effect
@@ -325,6 +328,11 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
   decision comes before any pipeline change.
 - **Q5.** Is the 3.5 GiB graph and the multi-minute `02c` close-out a defect
   against the `DS-ADR-15` estimate, and does it belong in a separate plan?
+- **Q6.** The `02b` restore is 17 s because `ValidatePart` reads the Parquet
+  footer of every file in each cache entry. Is one validated file per entry
+  enough, given the reader catches a corrupt data file later, or does the
+  cache need a validation marker? The contract's corrupt-entry rule decides
+  the answer, and it changes with the choice.
 
 ## 12. Verification
 
@@ -368,6 +376,8 @@ uv run pytest -q generator/python/tests
 | `O3b` | `docs/dataset/implementation/scope-constants.md` | Runtime and construction constants have separate readers and identities |
 | `O3a` | `docs/dataset/implementation/decisions.md` | `DS-ADR-15` measured update: `02c` concurrency is conformance |
 | `O7a`-`O7c` | `docs/dataset/implementation/pipeline/02c-build-cad-graph.md` | Language and parallelism: pass bound, one program in memory, shard written once |
+| `O8` | `docs/dataset/implementation/run-contract.md` | Section 6: a pipeline stage's identity names only the inputs its rows depend on |
+| `O8` | `docs/dataset/implementation/pipeline/01a`–`02a` step docs | The input set each pipeline stage's identity names |
 | `O4` | `docs/dataset/implementation/decisions.md` | A decision for or against the shape projection |
 | `O4` | `docs/dataset/implementation/pipeline/02b-execute-cadquery.md` | Caching section if adopted |
 | `O5` | `docs/dataset/implementation/run-contract.md` | Selective rerun flag and rerun ledger |
