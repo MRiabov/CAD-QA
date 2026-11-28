@@ -14,6 +14,10 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
+Every open entry ends with one `**Recommendation:**` paragraph naming the
+contract change and the work item or owner action that carries it. That is the
+default style for every entry; a closed entry records what was done instead.
+
 Eleven entries are open: `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation
 audit. The 2026-11-28 P0-W4 audit files ten more: `MC-95`–`MC-104`;
 `MC-105`–`MC-110` are its directly resolved minor items. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
