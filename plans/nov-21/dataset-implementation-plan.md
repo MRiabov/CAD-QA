@@ -1,14 +1,16 @@
 # Dataset implementation plan — 2026-11-21
 
-**Status:** working plan, updated 2026-11-28 against commit `9713e43`.
+**Status:** working plan, updated 2026-11-28 against commit `d22d8df`.
 Walking skeleton (`P0-W2`) is closed. Extraction and execution depth (`P0-W3`)
 is in progress: extraction and execution depth on a 100-program slice
 (`P0-W3a`) and graph completeness and oracle calibration on the full program
 pool (`P0-W3b`) are done, and absence, rejection, and residual accounting
-(`P0-W3c`) is next. The first M2-only plan revision of `P0-W5` is implemented
-and the `P0-W4a` owner sample awaits a verdict; `P0-W4a` stays open until that
-`pass`. The contract close-out that preceded `P0-W2` is documentation
-work recorded in the owner docs, not a work item in this plan.
+(`P0-W3c`) is next. The first M2-only plan revision of `P0-W5` is implemented.
+The owner deferred the full `P0-W4a` definition review on 2026-11-28 after a
+partial scene check, because `04` still renders the skeleton prompt without clue
+sentences; the waiver is recorded in the W4a section and `P0-W4b` may proceed.
+The contract close-out that preceded `P0-W2` is documentation work recorded in
+the owner docs, not a work item in this plan.
 
 This document owns the order in which the replacement dataset generator is
 built, keyed by the requirement scope each work item implements. It does not own
@@ -152,7 +154,7 @@ depends on it.
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Done 2026-11-28; owner `pass`, merged as `09bebd2` |
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Open |
-| `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
+| `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; sample row is answer-free | Open |
@@ -552,9 +554,23 @@ is the inventory. What remains is the owner checkpoint, not constructor code: th
 M2-only: it names `solid_state`/`volume`, `face`/`area`, and `edge`/`length` over
 the available graphs and only the cells `03b` implements at this milestone. That
 revision supplies the sample; it is not a throwaway tool and not the full expansion.
-`P0-W4a` stays `Open` until the owner records `pass` on the sample from that
-revision; the full `P0-W5` plan and the expansion/deficit loop follow the full
-`P0-W4b` vocabulary.
+`P0-W4a` stays `Open` until the owner records `pass` or waives the sample from
+that revision; the full `P0-W5` plan and the expansion/deficit loop follow the
+full `P0-W4b` vocabulary.
+
+**Owner waiver (2026-11-28).** The owner waived the full 15–30 definition
+review for this revision. The sample cannot yet be judged as a finished task:
+`04` is still the skeleton renderer and does not render the clue sentences, so
+the prompt names the target without the conditions that identify it. The owner
+did inspect the 3D scene indicators for the sample — the target and clue-bound
+entities are highlighted and matched expectations — but that is a partial check,
+not the definition review the pass condition names.
+
+The waiver is not a `pass`. The M2 golden records and property tests remain the
+mechanical evidence for the accepted definitions. The deferred review is folded
+into the `P0-W6a` first-rendered-prompts checkpoint, where the clue sentences and
+choices exist, and into the `P0-W6c` blocking review gate; it stays recorded here
+until one of those checkpoints closes it. `P0-W4b` may proceed on this waiver.
 
 **State.** The M2-only `03a` revision (`plan_version` 2, parent 1, seed 7) is
 implemented. It derives the program capability census from the graph tables and
@@ -569,7 +585,8 @@ The sample rule selects 30 rows (8 volume, 11 area, 11 length); there is no
 shortfall. The run is under
 `runs/manual_verification/p0-w4a-sample/` with the selected task IDs in
 `sample.json`; the browser serves the release in its Tasks view, and the owner's
-verdict writes the task review ledger. The sample awaits that `pass`.
+verdict writes the task review ledger. The owner waived the full review on
+2026-11-28 after the partial scene check; the deferred review is recorded above.
 
 **CadQuery selector capture landed.** `02a` accepts the record's program, `02b`
 now evaluates the CadQuery selector at its call point and records the selected
@@ -583,6 +600,11 @@ from the runtime value. The remaining `P0-W3a` CadQuery selector scope is the
 `filter`/`transformed` expression projection, which the record does not use.
 
 ### P0-W4b — full P0 vocabulary, multiple choice, and yield (`03b-M3`)
+
+**Entry.** The owner waived the full `P0-W4a` definition review on 2026-11-28
+after a partial scene check; see the W4a waiver. The M2 mechanical evidence
+stands, and the deferred definition review moves to the `P0-W6a`/`P0-W6c`
+checkpoints, so this item may proceed.
 
 - The full-vocabulary milestone (`03b-M3`): every P0 value in the
   [P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md) —
@@ -786,7 +808,7 @@ points into passes and names the seams they do not cover.
 | `P0-W3a` | the 100-program slice | Per-program graph entities, relations, measurements, and pair rows; the timing and import distributions against the `DS-ADR-15` budget; ten rejected programs with their reasons and dispositions. | the `02b` timing table, the scope-constants record, and the failure rows; a graph-only browser view is not contracted yet, so the graph itself is read from the completeness report | `P0-W3b` over the full pool | ~1–2 h |
 | `P0-W3b` | the full-pool completeness report | Does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | `P0-W4a` | ~1 h |
 | `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
-| `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, at least one per M2 target/answer group (`solid_state`/`volume`, `face`/`area`, `edge`/`length`). This is where ambiguous wording is cheapest to fix. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b`; the sample comes from the first M2-only `P0-W5` plan revision | ~1–2 h |
+| `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, at least one per M2 target/answer group (`solid_state`/`volume`, `face`/`area`, `edge`/`length`). The owner waived the full review on 2026-11-28 because the skeleton prompt does not render clues; the deferred review moves to `P0-W6a`. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b` (waived 2026-11-28; W4b may proceed); the sample comes from the first M2-only `P0-W5` plan revision | ~1–2 h |
 | `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
 | `P0-W5` | the deficit ledger | Accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | `P0-W6b` | ~30 min |
 | `P0-W6a` | the first rendered prompts | Does each prompt read as a question, is the answer absent, and do the clue-bound entities resolve to the labelled scene entities? | the dataset browser Tasks view on the rendered release and its task review rows | `P0-W6b` | ~1 h |
@@ -806,6 +828,12 @@ next to the artifact otherwise. `pending` is not a pass and does not unblock the
 next step. A `defect` becomes a named fix or work item, not a silent retry. An
 agent that skips a checkpoint, or reports a checkpoint as passed without the
 owner's verdict, has broken this protocol.
+
+A checkpoint the owner cannot review may be waived only by the owner. The waiver
+is recorded in this plan, names what was checked, what was not, and where the
+deferred review is picked up. It unblocks the next work item but does not satisfy
+the pass condition; the waived review stays visible in the plan until a later
+checkpoint closes it.
 
 A checkpoint artifact is reviewed in the dataset browser — the Vite app in
 `tools/manual-verification/dataset-browser/` — not in a data file. The agent
@@ -833,10 +861,11 @@ reviews in the frontend.
   templates exist from `P0-W2`, so the sample is rendered and reviewed as
   ordinary task rows. The earlier `--definitions-only` input is withdrawn; a
   definitions Parquet handed to the owner is a protocol break, not a checkpoint.
-- `P0-W2` and `P0-W4a` are cheap, and they are where wording defects are fixed
-  while the prompt copy and the constructor are still moving. Do not defer
-  wording review to `P0-W6c`: a defect there costs a re-render, a new
-  `prompt_sha256`, and a fresh review of that cell.
+- `P0-W2` and `P0-W4a` are cheap, and they are where definition and wording
+  defects are fixed while the prompt copy and the constructor are still moving.
+  W4a's full wording review is deferred to `P0-W6a` because the skeleton does not
+  render clues; do not defer it further to `P0-W6c`: a defect there costs a
+  re-render, a new `prompt_sha256`, and a fresh review of that cell.
 - The dataset release task review ledger is written from `P0-W2` on by the
   dataset browser's approval action, so no owner judgement is throwaway.
   `tools/manual-verification/dataset_browser.py` and the ledger are the one
