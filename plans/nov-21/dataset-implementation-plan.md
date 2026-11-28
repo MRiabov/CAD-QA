@@ -643,18 +643,40 @@ manual review finds persistent, recurring extraction failures.
 [`manual-verification-protocol.md`](manual-verification-protocol.md) turns these
 points into passes and names the seams they do not cover.
 
-| Work item | What the owner verifies | Artifact | Time |
-|---|---|---|---|
-| `P0-W2` (done 2026-11-27) | The skeleton row: does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | ~15 min |
-| `P0-W3b` | The completeness report exceptions: does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | ~1 h |
-| `P0-W3c` | The absence ledger and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger and residual ledger | per the sampling policy |
-| `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | the dataset browser definitions-only sample and the `review_kind=definition` rows in the task review ledger | ~1–2 h |
-| `P0-W4b` | The full-vocabulary sample and the yield number. | the dataset browser sample and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | ~1–2 h |
-| `P0-W5` | The deficit ledger: accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | ~30 min |
-| `P0-W6b` | The release checks and answer-column review: does every P0 check report a real pass or a justified `known_miss`, and are the answer columns the ones the grader uses? | release manifest and dataset card | ~30 min |
-| `P0-W6c` | The blocking review gate: every required sampling cell has a current `pass`; a `defect` blocks the export. | the dataset browser and the task review ledger | per the sampling matrix |
-| `P0-W7` | Release sign-off: manifest, dataset card, `known_misses`, `release_id`. | release directory | ~1 h |
-| `P1-W1` | The PRD section 6.1 release gate per tier: 30 tasks reviewed, or every task. | the dataset browser and the task review ledger | per tier |
+| Work item | Checkpoint | What the owner verifies | Frontend | Blocks | Time |
+|---|---|---|---|---|---|
+| `P0-W2` (done 2026-11-27) | the skeleton row | Does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser Tasks view on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | nothing; done | ~15 min |
+| `P0-W3a` | the 100-program slice | Per-program graph entities, relations, measurements, and pair rows; the timing and import distributions against the `DS-ADR-15` budget; ten rejected programs with their reasons and dispositions. | the `02b` timing table, the scope-constants record, and the failure rows; a graph-only browser view is not contracted yet, so the graph itself is read from the completeness report | `P0-W3b` over the full pool | ~1–2 h |
+| `P0-W3b` | the full-pool completeness report | Does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | `P0-W4a` | ~1 h |
+| `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
+| `P0-W4a` | the constructed definitions | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | the dataset browser `--definitions-only` view and the `review_kind=definition` rows in the task review ledger | `P0-W4b` | ~1–2 h |
+| `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
+| `P0-W5` | the deficit ledger | Accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | `P0-W6b` | ~30 min |
+| `P0-W6a` | the first rendered prompts | Does each prompt read as a question, is the answer absent, and do the clue-bound entities resolve to the labelled scene entities? | the dataset browser Tasks view on the rendered release and the `review_kind=release_task` rows | `P0-W6b` | ~1 h |
+| `P0-W6b` | the release checks and answer columns | Does every P0 check report a real pass or a justified `known_miss`, and are the answer columns the ones the grader uses? | release manifest and dataset card; the dataset browser for the sampled rows | `P0-W7` | ~1 h |
+| `P0-W6c` | the blocking review gate | Every required sampling cell has a current `pass`; a `defect` blocks the export. | the dataset browser review queue and the task review ledger | export | per the sampling matrix |
+| `P0-W7` | release sign-off | Manifest, dataset card, `known_misses`, `release_id`. | release directory; the dataset browser for one last sample | publication | ~1 h |
+| `P1-W1` | the per-tier PRD gate | The PRD section 6.1 release gate per tier: 30 tasks reviewed, or every task. | the dataset browser review queue and the task review ledger | the tier release | per tier |
+
+### Review checkpoints are blocking
+
+A checkpoint is an intermediate artifact the owner reviews before the work item
+spends its next expensive step. At a checkpoint the implementing agent stops,
+names the artifact path, gives one command that opens it, and lists the three or
+four things to look at. The owner records `pass`, `defect`, or `pending`. A
+`pass` is a review-ledger row when the artifact is a task row, and a dated note
+next to the artifact otherwise. `pending` is not a pass and does not unblock the
+next step. A `defect` becomes a named fix or work item, not a silent retry. An
+agent that skips a checkpoint, or reports a checkpoint as passed without the
+owner's verdict, has broken this protocol.
+
+The checkpoint for a work item is named in the table above; a work item with no
+checkpoint is a mechanical change whose tests own it. The extraction checkpoints
+(`P0-W3a`/`P0-W3b`) are report reviews today because the browser has no
+graph-only input: it renders task rows, not a bare `02c` graph. If the owner
+wants extraction reviewed in the frontend before `P0-W4a`, the missing piece is
+a contracted graph-only input mode for the browser; until it exists, do not
+present a report review as a frontend review.
 
 - The `P0-W2` skeleton review is complete: the owner recorded `pass` on the
   three rows on 2026-11-27. The two extraction-graph oracles it named remain
