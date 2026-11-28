@@ -344,10 +344,7 @@ func (b *builder) astNodes() error {
 }
 
 func (b *builder) stateNodes() error {
-	states := slices.Clone(b.records.States)
-	slices.SortFunc(states, func(left, right iocontracts.RuntimeStateRow) int {
-		return compareStrings(left.OperationID, right.OperationID)
-	})
+	states := orderedStates(b.records.States)
 	for index, state := range states {
 		stateID := state.StateID
 		operationID := state.OperationID

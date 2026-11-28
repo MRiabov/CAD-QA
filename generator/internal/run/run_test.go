@@ -453,6 +453,26 @@ func TestCadGraphFailureMapsTheStateSizeBound(t *testing.T) {
 	}
 }
 
+func TestCadGraphFailureMapsAnInvalidFinalState(t *testing.T) {
+	program := iocontracts.NormalizedProgram{
+		ProgramID:     "cadqaprog:" + strings.Repeat("a", 64),
+		ProgramSHA256: strings.Repeat("a", 64),
+	}
+	record := cadGraphFailure(program, &build_cad_graph.InvalidFinalStateError{
+		StateID:     "state:op:000003",
+		OperationID: "op:000003",
+	})
+	if record.ReasonCode != "invalid_final_state" {
+		t.Fatalf("reason = %q, want invalid_final_state", record.ReasonCode)
+	}
+	if record.Disposition != iocontracts.FailureDispositionCorpusDefect {
+		t.Fatalf("disposition = %q, want corpus_defect", record.Disposition)
+	}
+	if !strings.Contains(record.Detail, "state:op:000003") {
+		t.Fatalf("detail = %q, want the state named", record.Detail)
+	}
+}
+
 func TestStageIdentityNamesOnlyItsPolicyFiles(t *testing.T) {
 	environment := &environment{
 		runDir: t.TempDir(),

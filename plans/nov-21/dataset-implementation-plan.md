@@ -153,7 +153,7 @@ depends on it.
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; the two oracle records remain `proposed` calibration data (`P2-W4`) |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Done 2026-11-28; owner `pass`, merged as `09bebd2` |
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
-| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample found 82 accepted graphs with an invalid final state, one of which has nondeterministic fillet topology, so the `v2` sample must reject or exclude invalid states and compare validity; the `03b` capacity half waits on the task layer |
+| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample's face mismatch is an invalid final solid, and the owner ruled that degenerate corpus input is a `corpus_defect` rejection (`invalid_final_state`), not a block: the accepted-graph and residual pools carry only valid final states at the new rule set; the 82 rejections are above the 5% budget and are owner-waived; the `03b` capacity half waits on the task layer |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
@@ -531,7 +531,10 @@ read the delta as a revision result.
 **Open.** The post-optimization residual sample and the `03b` deficit ledger. A
 pre-release run has no task layer, so it contributes program and
 extraction-capability rows only, and its residual pool is the accepted-graph set,
-a superset of any release's program set.
+a superset of any release's program set. The residual bound is not blocked by
+invalid final states: they are `corpus_defect` rejections, and the remaining work
+is the `02c` recompute at `cadqa-graph-rules-w9` and the `v2` draw over the
+resulting accepted pool.
 
 **Warm cache for the next run.** The W3b cache at
 `runs/manual_verification/p0-w3b-full-pool/runs/cache` holds 1,628 `02b` entries
@@ -556,13 +559,24 @@ reproduced 101 faces. `02c` is faithful to the recorded state, so this is kernel
 nondeterminism on an invalid solid, not a graph-builder defect.
 
 The class is larger than one program: 82 of the 1,273 accepted graphs have an
-invalid final state, and 25 of the 300 drawn programs are invalid. The
-differential does not compare `is_valid`, so 24 of those 25 pass silently. An
-invalid shape cannot support an answer, so the `v2` sample must either reject
-invalid final states at `02c` as `corpus_defect` or exclude them from the residual
-pool, and it must compare validity. Until then the sample cannot claim the release
-bound. The ledger and its 300 reports are at
-`runs/manual_verification/p0-w3c-absence/residual-sample/`.
+invalid final state, and 25 of the 300 drawn programs are invalid. The owner
+ruled on 2026-11-28 that an invalid final solid is degenerate corpus input, not
+a generator defect: `02c` rejects it as `invalid_final_state` (`corpus_defect`),
+the accepted-graph and residual pools carry only valid final states, and the
+differential does not compare `is_valid` because pool membership is the validity
+rule (`EX-32`,
+[`decisions.md`](../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+
+**Owner waiver, 2026-11-28.** `invalid_final_state` rejects 82 of the 1,276
+programs entering `02c` (6.4%), above the 5% failure budget. The owner waived the
+budget for this reason: the input is degenerate, not a generator defect, and the
+budget is a review trigger, not a release gate. The waiver covers no other reason
+and is recorded with this checkpoint verdict. The rejection is not a residual
+block: it removes the invalid shapes from the pool and is accounted for by the
+absence ledger. The ledger and its 300 `v1` reports are at
+`runs/manual_verification/p0-w3c-absence/residual-sample/`; the `v2` sample must
+be redrawn from the accepted pool after the next `02c` pass at
+`cadqa-graph-rules-w9`.
 
 **Defects the differential exposed.** Two independent problems sit behind the
 curved-edge mismatches, and the first is fixed here:

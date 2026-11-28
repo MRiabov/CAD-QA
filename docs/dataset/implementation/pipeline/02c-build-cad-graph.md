@@ -74,17 +74,21 @@ graph builder failed to assemble an element the extraction contract supports.
 The pair is rejected when extraction hashes do not match, a required reference is
 missing, a relation or measurement endpoint does not resolve, an extraction
 schema version is unknown, a graph ID is not deterministic from its documented
-components, or a solid state exceeds the implementation-scope
-`max_state_entities` constant. A rejection writes a failure row with the reason
-and its disposition from the closed reason set in
+components, a solid state exceeds the implementation-scope
+`max_state_entities` constant, or the final solid state is invalid. A rejection
+writes a failure row with the reason and its disposition from the closed reason
+set in
 [`extraction/validation.md`](extraction/validation.md#graph-assembly-failure-reasons).
 
-Every rejection in this boundary is `extractor_gap` except the
-`max_state_entities` bound, which is `state_size_limit` and `by_design`. A
-correct extractor reproduces the same pair, so a hash, reference, endpoint,
-schema, or determinism failure is a graph assembly defect. The entity bound is a
-declared scope limit: the program is valid at a wider scope and the contract
-intends the rejection.
+Every rejection in this boundary is `extractor_gap` except two. The
+`max_state_entities` bound is `state_size_limit` and `by_design`: the program is
+valid at a wider scope and the contract intends the rejection. An invalid final
+state is `invalid_final_state` and `corpus_defect`: the program's own geometry is
+degenerate, so no extractor change can make it valid, and the absence ledger
+accounts for it without blocking the export (`EX-32`,
+[`extraction/decisions.md`](extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+A correct extractor reproduces every other rejection in this boundary, so a hash,
+reference, endpoint, schema, or determinism failure is a graph assembly defect.
 
 A reference class over `max_anchor_class_size` does not reject the program: it
 emits no dense pair rows, and a task clue that needs it is rejected at

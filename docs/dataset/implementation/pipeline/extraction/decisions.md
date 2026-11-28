@@ -542,6 +542,34 @@ change bumps `runtime_schema_version`.
   exists; a missing row is excused only by a zero volume change. A no-op
   operation is not a corpus defect.
 
+## EX-32 — An invalid final solid is a corpus defect
+
+- **Status:** accepted (owner, 2026-11-28).
+- **Context:** `02b` records the kernel's `isValid()` result as `is_valid` and
+  keeps an invalid state. The `P0-W3c` pool run measured 82 of 1,273 accepted
+  graphs with an invalid final state; one of them has nondeterministic face
+  splitting under a fresh execution of the same canonical text. An invalid
+  solid cannot support an answer, so a graph built from it is not a valid input
+  to the task layer.
+- **Decision:** A program whose final solid state has `is_valid = false` is
+  rejected at `02c` with reason `invalid_final_state` and disposition
+  `corpus_defect`. `02b` still records the state with the flag it measured; the
+  rejection is an accepted-graph boundary rule, not a capture failure. An
+  invalid non-final state is not this reason: P0 binds the final state only
+  (`DS-REQ-08`).
+- **Why:** The program's own geometry is degenerate, so the rejection is a
+  property of the corpus, not an extractor gap. Classifying it as a corpus
+  defect keeps it out of the accepted-graph and residual pools while the
+  absence ledger accounts for it, and it does not block the export the way an
+  `extractor_gap` row does.
+- **Consequences:** The accepted-graph set and the residual sample pool contain
+  only final states with `is_valid = true`, so the differential does not need a
+  validity comparison. The graph rule set moves to `cadqa-graph-rules-w9` and
+  `graph_builder` to `6`, so the next `02c` pass rebuilds every graph. On the
+  W3c pool this rejects 82 of 1,276 programs entering `02c` (6.4%), above the 5%
+  failure budget; the owner waived that budget for this reason in the `P0-W3c`
+  checkpoint because degenerate input is not a generator defect.
+
 ## Superseded decisions
 
 - `EX-29` — A region with no solid is a capture failure. Superseded by `EX-31`

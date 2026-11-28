@@ -94,13 +94,16 @@ selectors, or diagnostics that consumers could mistake for a CadQuery program AS
 - a selected entity ID does not exist in the state entity table;
 - a solid state producing operation's effect is missing;
 - the final state differs from the last state in operation order;
+- the final state's `is_valid` is false;
 - the CadQuery program AST extraction result hash or CadQuery program runtime extraction result hash does not match the artifact;
 - a CAD topology entity ID hash does not match its fingerprint fields.
 
 Every cross-check reason is `extractor_gap`: both inputs already passed their
 own validation, so a failed cross-check or graph assembly invariant is a
-generator defect, not a property of the corpus. The one exception is the declared
-state-size bound, which is `by_design`.
+generator defect, not a property of the corpus. Two reasons are not
+`extractor_gap`. The declared state-size bound is `by_design` because the program
+is valid at a wider scope. An invalid final state is `corpus_defect` because the
+program's own geometry is degenerate.
 
 This is a rejection, not a partial graph. `02c` does not repair, interpolate, or
 drop a subset of the records.
@@ -108,20 +111,37 @@ drop a subset of the records.
 ### Invalid final state
 
 `02b` records a solid whose `isValid()` is false with `is_valid = false`; it does
-not reject it. `02c` copies that state into the graph. The state cannot support an
-answer ([`features/states.md`](cadquery/features/states.md#capture-rules)), but no
-pipeline stage removes it from the accepted-graph set.
+not reject it, because the state is a faithful capture and an intermediate state
+may be invalid while the final state is valid. `02c` rejects a program whose
+final state has `is_valid = false` with reason `invalid_final_state` and
+disposition `corpus_defect` (`EX-32`,
+[`decisions.md`](decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+
+The final state is the last state in operation order, the state the graph marks
+final and the only state a P0 task can bind (`DS-REQ-08`). The check runs before
+the state-size bound and before graph assembly, so a program that is both invalid
+and above the bound is `invalid_final_state`, and a rejected program produces no
+graph. The accepted-graph set, and therefore the residual sample pool, contains
+no invalid final state.
 
 The P0-W3c pool run measured 82 of 1,273 accepted graphs with an invalid final
-state. One of them, `cadqaprog:407908b5…`, returns 100–103 faces on fresh
-executions of the same canonical text while edges, vertices, and volume stay
-fixed; `02b` recorded one split and the residual differential reproduced another.
-That is kernel nondeterminism on an invalid solid, not a graph-assembly defect.
+state: 82 of the 1,276 programs entering `02c` (6.4%). One of them,
+`cadqaprog:407908b5…`, returns 100–103 faces on fresh executions of the same
+canonical text while edges, vertices, and volume stay fixed; `02b` recorded one
+split and the residual differential reproduced another. That is kernel
+nondeterminism on an invalid solid, not a graph-assembly defect, and the
+rejection removes it from the pool.
 
-**Status:** `missing`. The release check that rejects an invalid final state, or the rule
-that excludes it from the accepted-graph and residual pools, is not written.
-Until it is, the residual differential does not compare `is_valid`, so an invalid
-state with stable topology passes the sample silently.
+The rejection is above the 5% failure budget. The owner waived the budget for
+`invalid_final_state` in the `P0-W3c` checkpoint: an invalid final solid is
+degenerate corpus input, not a generator defect. The waiver covers no other
+reason. The rule and its worked examples are in
+[`manual-verification-protocol.md`](../../../../../plans/nov-21/manual-verification-protocol.md#failure-budget).
+
+**Status:** `exists` — the reason is in the `02c` reason set and the builder
+checks it in `02c-build-cad-graph/final_state.go::checkFinalStateValidity`. The
+W3c run must recompute `02c` at `cadqa-graph-rules-w9` before its accepted count
+and residual draw reflect the rejection.
 
 ## Graph assembly failure reasons
 
@@ -140,6 +160,7 @@ in the same change. `validation.md` is the `02c` reason-set owner
 | `selected_entity_missing` | `extractor_gap` | A selected entity ID does not exist in the state entity table. |
 | `effect_missing` | `extractor_gap` | A solid state producing operation has no effect row. |
 | `final_state_mismatch` | `extractor_gap` | The final state is not the last state in operation order. |
+| `invalid_final_state` | `corpus_defect` | The final solid state's `isValid()` is false. |
 | `extraction_hash_mismatch` | `extractor_gap` | An extraction result hash does not match the artifact it names. |
 | `topology_hash_mismatch` | `extractor_gap` | A topology entity ID hash does not match its fingerprint fields. |
 | `schema_version` | `extractor_gap` | An extraction or graph schema version is unknown. |
@@ -153,10 +174,13 @@ in the same change. `validation.md` is the `02c` reason-set owner
 | `internal` | `extractor_gap` | The graph builder raised or failed unexpectedly. |
 
 `state_size_limit` is the only `by_design` reason: the program is valid at a
-wider scope and the contract intends the rejection. Every other reason is a graph
-assembly defect or an extractor contract failure, so a correct extractor
-reproduces the same pair and does not hit it. The reason names, not the
-disposition, are what the failure record keys on.
+wider scope and the contract intends the rejection. `invalid_final_state` is the
+only `corpus_defect` reason: the final solid is the program's own geometry, so no
+extractor change can make it valid, and the absence ledger accounts for it
+without blocking the export. Every other reason is a graph assembly defect or an
+extractor contract failure, so a correct extractor reproduces the same pair and
+does not hit it. The reason names, not the disposition, are what the failure
+record keys on.
 
 ## Runtime error kinds
 

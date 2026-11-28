@@ -538,7 +538,7 @@ run-level input changes `run_id` and requires a new run directory.
 their shard cache key is the identity plus the shard index; without the count,
 `shard-00` under two counts would collide. The count is a cache-key component,
 not a row input, and it leaves the identity when a shard is keyed by its sorted
-unit identities ([`DS-ADR-08`](decisions.md#ds-adr-08--the-run-journal-is-fixed-shards-not-one-file-per-unit-or-per-stage)).
+unit identities ([`DS-ADR-08`](decisions.md)).
 
 ## 7. Resume
 

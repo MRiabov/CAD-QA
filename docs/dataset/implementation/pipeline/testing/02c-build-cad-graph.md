@@ -74,6 +74,12 @@ without exactly two vertices is `extractor_gap`. A curved edge is not a P0
 count, the limit, and disposition `by_design`; no partial graph is written. The
 limit is read from the recorded scope constant, not recomputed.
 
+`TestFinalStateRejectsAnInvalidLastState` — a program whose final solid state has
+`is_valid = false` is rejected with reason `invalid_final_state`, the state and
+operation, and disposition `corpus_defect` (`EX-32`); no partial graph is
+written. A valid final state with an invalid intermediate state is accepted, and
+the final state is chosen by operation order, not row order.
+
 `test_02c_report_rows_are_capability_cells` — every `GraphCompletenessReport`
 row carries the identity the
 [must-extract capability set](../extraction/validation.md#the-must-extract-capability-set)

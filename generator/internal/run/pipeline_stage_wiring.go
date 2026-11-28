@@ -599,6 +599,11 @@ func cadGraphFailure(program iocontracts.NormalizedProgram, cause error) shared.
 		record.ReasonCode = "state_size_limit"
 		record.Disposition = iocontracts.FailureDispositionByDesign
 	}
+	var invalidFinal *build_cad_graph.InvalidFinalStateError
+	if errors.As(cause, &invalidFinal) {
+		record.ReasonCode = "invalid_final_state"
+		record.Disposition = iocontracts.FailureDispositionCorpusDefect
+	}
 	_ = record.AssignFailureID()
 	return record
 }

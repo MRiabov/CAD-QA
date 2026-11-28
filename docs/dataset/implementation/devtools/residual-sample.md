@@ -135,6 +135,9 @@ process per program, isolated by a fresh namespace, and captures the same state
 the graph names. It uses the run's `TolerancePolicy` and records
 `tolerance_policy_sha256`. A comparison outside tolerance, a missing graph row, or
 an orphan graph row is a mismatch; the row carries the compared row kinds that disagreed.
+Validity is not a compared field: `02c` rejects an invalid final state before the
+accepted-graph pool exists, so pool membership carries the validity rule
+([`validation.md#invalid-final-state`](../pipeline/extraction/validation.md#invalid-final-state)).
 
 The tool writes one report per program under
 `<output>/differential/<program_sha256>.json` and names it in the ledger's
@@ -230,10 +233,10 @@ it needs CadQuery; the test owns the assertion, not the tool.
   the extraction-graph oracle set own that.
 - That the sample is representative beyond the pinned pool and the recorded seed.
 - That a clean sample finds a defect class the differential cannot see.
-- That an accepted graph's final state is valid. The differential does not compare
-  `is_valid`; 82 of the 1,273 accepted W3c graphs have an invalid final state, and
-  one has nondeterministic face splitting under a fresh execution. `02c` accepts
-  an invalid final state today, so a clean sample is not evidence for those
-  programs until the state is rejected or excluded from the pool
+- That a program the pool rejected is defect-free. `02c` rejects an invalid final
+  state as `invalid_final_state` (`corpus_defect`), so the accepted-graph pool the
+  sample draws from carries only valid final states and the differential does not
+  compare `is_valid`; validity is a pool-membership rule. A rejected program is
+  accounted for by the dataset release absence ledger, not by this ledger
   ([`validation.md`](../pipeline/extraction/validation.md#invalid-final-state)).
 - That the release can export. `05` owns the release gate and the arithmetic check.
