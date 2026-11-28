@@ -2,13 +2,15 @@
 
 **Parent:** [`README.md`](README.md).
 
-**Status:** draft, 2026-11-20. Defines the fixed golden-record file format for
-task construction and the first record. It closes `MC-42`. The first record
-predates the 2026-11-24 requirement revisions (the reduction-form rename,
-categorical features, and one-condition references); it keeps the old
-`clue_operand_form` field names and `named` and `selected` values until `03b`
-rebuilds it. The record is `schema_version` 2: the answer no longer carries an
-`answer_unit`, because the release has no unit column and CadQuery is unitless.
+**Status:** draft, 2026-11-20; record rebuilt 2026-11-27. Defines the fixed
+golden-record file format for task construction and the first record. It closes
+`MC-42`. The first record was rebuilt at `P0-W4a` under the 2026-11-24
+requirement revisions: `clue_reduction_form` with the `filtered` value instead
+of `clue_operand_form` with `named`, the typed check with `predicate_kind` and
+`relation_shape`, and a tolerance written as canonical decimal text. The record
+is `schema_version` 3: the answer carries no `answer_unit`, because the release
+has no unit column and CadQuery is unitless, and the clue reference states one
+condition, the face position.
 
 ## 1. What a golden record is
 
@@ -106,24 +108,25 @@ choice, which is a presentation wrapper valid for every answer meaning.
 ### 3.4 `clues`
 
 One entry per clue, in canonical order. The record does not carry a separate
-`clue_operand_form_profile`: the ordered `clue_operand_form` values define it,
+`clue_reduction_form_profile`: the ordered `clue_reduction_form` values define it,
 so the two cannot disagree.
 
 | Key | Field type | Meaning |
 |---|---|---|
 | `order` | integer | 1-based canonical position. |
 | `clue_type` | string | `property`, `relation`, `comparison`, `aggregation`, or `provenance`. |
-| `clue_operand_form` | string or null | `named`, `selected`, `aggregated`, or `cross_state`; null when the clue has no reference. |
+| `clue_reduction_form` | string or null | `filtered`, `selected_in_earlier_clue`, `aggregated`, or `cross_state`; null when the clue has no reference. |
 | `statement` | string | The clue in words, for review. It is not rendered by `04` and not compared. |
 | `subject` | object | The binding the clue constrains. The first record uses `{"kind": "target"}`. |
 | `check` | object | The typed check from `03b`. |
 | `narrows` | object | `before` and `after` possible-answer counts. |
 
-The `check` shape follows the clue type in `03b`. A named relation clue carries
-`relation_type`, `direction`, and `object`; an angle relation clue carries the
-`angle` measurement, `comparator`, `threshold`, and `object`; a property clue
-carries `measurement`, `comparator`, and `threshold` or `range`; a comparison
-clue carries `measurement`, `comparator`, and `reference`.
+The `check` shape follows the clue type in `03b` and carries `predicate_kind`,
+which equals `clue_type`. A named relation clue carries `relation_type`,
+`direction`, and `object`; an angle relation clue carries `angle`, `comparator`,
+`threshold`, and `object`; a property clue carries `measurement`, `comparator`,
+and `threshold` or `range`; a comparison clue carries `measurement`,
+`comparator`, and `reference`.
 
 A named relation clue also carries a `direction` when the graph relation is
 directional:
@@ -143,14 +146,15 @@ no direction.
 |---|---|---|
 | `gold_answer` | string | Canonical text; the same text `TaskDefinition.gold_answer` holds. |
 | `choices` | list of struct `{label, candidate}`, both strings | The multiple-choice pool; empty unless the answer format is multiple choice. |
-| `tolerance` | object or null | Decoded tolerance with `kind`, `value`, and `unit`; null for an exact answer. `unit` is the graph measurement unit the tolerance policy keys on. |
+| `tolerance` | object or null | Decoded tolerance with `kind`, `value_text`, and `unit`; null for an exact answer. `unit` is the graph measurement unit the tolerance policy keys on. |
 | `scoring_rule` | string | `exact`, `numeric_tolerance`, or `structured_exact`. |
 | `answer_schema_version` | string | The answer representation version. |
 | `answer_evidence` | object | The typed evidence. |
 
 `tolerance` is decoded for readability. The definition carries a typed
 `Tolerance` whose numbers are canonical decimal text; the end-to-end test
-compares the typed value.
+compares the typed value. A record never writes a binary float into the answer,
+so the record and the definition format numbers the same way.
 
 `answer_evidence` has exactly five keys:
 
@@ -166,6 +170,14 @@ Every `answer_equivalent_set` entry has exactly `subject` and `answer`. The
 `subject` is an entity descriptor; the `answer` is canonical text. The set is
 non-empty, every entry gives the answer value under `same_answer`, and an
 identity answer requires exactly one entry (`DS-REQ-15`).
+
+An `evidence_refs` entry names a graph reference the same way the record names
+an entity, because a graph entity ID is an implementation detail: `kind` is
+`measurement`, `node`, `operation`, `source_line`, or `runtime_artifact`; a
+`measurement` carries `subject` (an entity descriptor), an optional `object`
+descriptor, and the `measurement` name; a `node` carries `subject`; the other
+reference kinds carry their own identifier. The end-to-end test resolves the descriptors
+against the graph and compares the resolved rows.
 
 ## 4. Entity descriptors
 
@@ -230,7 +242,7 @@ constructs a definition from the record's program and task description, using th
 pinned construction input, and compares it field by field:
 
 - the task description fields in `task`;
-- each clue's `order`, `clue_type`, `clue_operand_form`, `subject`, `check`, and
+- each clue's `order`, `clue_type`, `clue_reduction_form`, `subject`, `check`, and
   `narrows`;
 - the answer's `gold_answer`, `tolerance`, `scoring_rule`,
   `answer_schema_version`, and `answer_evidence`.
@@ -270,10 +282,10 @@ result = hole.cutBlind(-2)
 The task is a three-step edge-length task: two relation clues, then the answer
 step. The canonical chain is:
 
-| Step | Clue | Set after | Clue type | Operand form |
+| Step | Clue | Set after | Clue type | Reduction form |
 |---|---|---|---|---|
-| 1 | The edge is on the top face of the box. | 5 edges | Relation | `named` |
-| 2 | The edge is on the cylindrical face of the hole. | 1 edge | Relation | `named` |
+| 1 | The edge is on the top face of the box. | 5 edges | Relation | `filtered` |
+| 2 | The edge is on the cylindrical face of the hole. | 1 edge | Relation | `filtered` |
 | Answer | Return the length. | `12.57` | — | answer meaning: length |
 
 The final set is the top circular edge of the hole. Its length is
@@ -284,7 +296,8 @@ The counts are the actual graph counts. The final solid has 15 edges, not 14:
 the cylindrical face carries a periodic seam edge in addition to the two
 circular edges. Clue 1 selects the five edges of the top face; the seam edge is
 not one of them. Clue 2 then selects the one edge shared by the top face and
-the cylindrical face.
+the cylindrical face. Each clue states one condition (`DS-REQ-31`): clue 1 names
+the face position `max_z`, not a face surface kind and a centroid together.
 
 The plan's worked example counted 14 edges and expected clue 2 to leave two
 circular edges. That count is wrong for the BRep. The plan's third clue is also
@@ -297,23 +310,31 @@ tests.
 
 ## 8. What the test proves
 
-**Status:** `missing`. The former Python validator `tests/test_golden_records.py`
-was removed because `03b` is a Go pipeline stage. The `03b` Go test lands with the
-constructor and proves:
+**Status:** `exists` as of `P0-W4a`. The former Python validator
+`tests/test_golden_records.py` was removed because `03b` is a Go pipeline stage.
+`Test03bGoldenRecords` in
+`generator/internal/stages/03-task-generation/03b-construct-task-definitions/golden_test.go`
+discovers every record and proves:
 
 - every record is discoverable and its `golden_id` matches the file stem;
 - the record has exactly the documented keys; a misspelled or extra field
   fails;
 - `program_sha256` and `program_id` match the canonical program text;
-- the clue orders, narrowing counts, step count, and operand forms are
-  internally consistent;
+- the clue orders, narrowing counts, step count, clue types, and reduction
+  forms are internally consistent, and the clue reduction form profile is the
+  ordered pair list;
+- every clue's `clue_reduction_form` is one of the four values and is null
+  exactly for a property clue;
 - the answer-equivalent set is non-empty, every entry gives the gold answer,
   and every entry has an evidence reference;
 - the tolerance and scoring rule are consistent with the answer.
 
-It does not prove the record matches the constructor. That is the end-to-end
-test in [`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md). It does not prove the
-counts against the graph. That is the same end-to-end test.
+It does not prove the record matches the constructor. That is
+`Test03bGoldenRecordContract`, which builds the graph from the record's program
+and runs `03b` over the record's task description
+([`03b-construct-task-definitions.md`](../03-task-generation/03b-construct-task-definitions/README.md)).
+That test also proves the counts against the graph, which the record format
+check cannot.
 
 ## 9. What is not here
 

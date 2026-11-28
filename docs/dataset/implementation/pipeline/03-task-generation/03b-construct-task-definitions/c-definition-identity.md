@@ -97,6 +97,12 @@ that content: `program_sha256`, `graph_identity_sha256`, `graph_schema_version`,
 `runtime_extraction_sha256`, `constructor_version`, `definition_schema_version`,
 and `construction_seed`.
 
+`task_id` is computed from the clue expression with the evaluated `result`
+cleared. `definition_sha256` covers the persisted clue result, so a graph
+rebuild that changes the bound entities or narrowing counts keeps the `task_id`
+and produces a new definition revision. That is the `DS-ADR-07` supersede rule,
+not a change of task.
+
 It does not cover `plan_version`, `cadevolve_program_family_id`, `split`, or
 `subset`. Those are assignment: `03a` re-enters with a new plan version without
 changing an accepted definition, so hashing them would invalidate every accepted

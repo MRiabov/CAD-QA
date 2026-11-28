@@ -43,7 +43,7 @@ A pool entry is typed:
 | Field | Meaning |
 |---|---|
 | `label` | The position label, `A` to `G`. |
-| `candidate` | The answer value, as canonical text in the same representation as `gold_answer`. |
+| `candidate` | The answer value, in the canonical representation of the answer meaning. For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
 | `distinguishing_facts` | The graph facts the choice description is rendered from. |
 | `error_mode` | Why a P2 near-miss is wrong. Null in P0 and P1. |
 

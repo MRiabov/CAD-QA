@@ -15,7 +15,8 @@ is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
 Eleven entries are open: `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation
-audit. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
+audit. The 2026-11-28 P0-W4 audit files ten more: `MC-95`–`MC-104`;
+`MC-105`–`MC-110` are its directly resolved minor items. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
 clear-case-margin pass and `MC-83` (what the answer-freedom check covers) closed
 in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
 `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass,
@@ -43,15 +44,60 @@ previously closed entries below are unchanged.
   extraction-graph oracle.
 - `MC-94` — whether the rejection contact sheet is a generated artifact or the
   dataset browser's rendered task view.
+- `MC-95` — which P0 vocabulary values the first release ships. The plan calls
+  `P0-W4b` the full P0 vocabulary, but the list and the gold matrix omit P0
+  values; the support table records an omitted value as `no_valid_construction`
+  and the release does not block on it. The owner must either approve the full
+  matrix or record the shrink as a scope decision or `known_miss`.
 
 `MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, and `MC-93` are technical
 contracts a coding agent can close from the decisions already recorded.
+The P0-W4 audit's technical entries are `MC-96`–`MC-104`.
 
 ## P0
 
 ### Product (P0)
 
-None.
+#### MC-95 — P0-W4b does not enumerate the P0 vocabulary, and a missing value is not a release miss
+
+[`P0-W4b`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w4b--full-p0-vocabulary-and-yield-03b-m3)
+calls itself “the full P0 vocabulary” and lists comparison, provenance, multiple
+target categories, distance, angle, and region. That list is not the P0
+vocabulary in
+[`task-structure.md`](../requirements/task-structure.md#24-answer-meaning):
+
+- P0 answer meanings also include `Identity`, `Count`, `Membership`, `Position`,
+  `Extent`, `Material change`, and `Topology change`.
+- P0 target categories also include `Feature`, `Vertex`, `CadQuery profile`, and
+  `CadQuery workplane`; only `Region` is named in the plan.
+- `selected_in_earlier_clue` is a P0 clue reduction form and is not named.
+- Steps 4–5 have no hand-authored task, and multiple choice has no record.
+
+The oracle README already records these gaps in
+[`§9`](pipeline/testing/oracles/task-construction/README.md#9-coverage):
+`Identity`, `Provenance`, `selected_in_earlier_clue`, `Feature`, `Vertex`,
+`CadQuery profile`, `CadQuery workplane`, `Region`, steps 4–5, and multiple
+choice. `capability-coverage.md` records the target-category gaps separately
+([`#gaps-recorded-here`](../requirements/views/capability-coverage.md#gaps-recorded-here)).
+The plan says the gold matrix is complete and that `§9` “is reworded when `03b`
+lands so a missing record does not read as a missing vocabulary cell.” Rewording
+does not make the cell constructible.
+
+The release checks cannot recover the loss. The task reasoning step support table
+is observational: a P0 value the constructor never produces becomes an
+unsupported row with `no_valid_construction`
+([`task-step-support.md`](task-step-support.md#the-produced-table)), and the
+`coverage` check only requires supported values. An incomplete `P0-W4b` can
+therefore pass every check while shipping less than the P0 vocabulary.
+
+**Recommendation.** Add a P0 vocabulary matrix — every P0 target category ×
+answer meaning × clue type × clue reduction form × answer format — and require
+each row to have either a hand-authored gold record (an oracle or a golden
+record) or a recorded owner scope decision/`known_miss`. Make the `P0-W4b` pass
+condition name the matrix. An in-scope P0 value that the constructor does not
+produce must not be classified as `no_valid_construction` without an owner
+decision; the support table needs a distinction between “not implemented” and
+“grammar forbids it,” or the matrix review gate is what carries it.
 
 ### Technical (P0)
 
@@ -78,6 +124,24 @@ Work order:
 10. `MC-94` — the rejection contact sheet and per-program oracle render have no
     artifact or tool.
 11. `MC-91` — the residual sample tool and ledger have no operational contract.
+12. `MC-96` — the P0-W4b fact vocabulary: the predicates, thresholds, reference
+    conditions, and renderability rules that `TG-13` names but does not write.
+13. `MC-97` — the multiple-choice pool: identity representation, the >7
+    selection, typed distinguishing facts, and the `04` description rule.
+14. `MC-98` — the pair-answer reference clue: which clue's set a `Distance` or
+    `Angle` answer reads, and the failure reason when there is none.
+15. `MC-99` — the provenance clue's operation or CadQuery profile expression, not
+    a graph entity ID that `04` cannot render.
+16. `MC-100` — the construction scope constants and the yield metric: where the
+    measured values live and what the yield report measures.
+17. `MC-101` — the `P0-W4a` owner-review artifact: the browser has no
+    definitions-only input and `03a` is a one-cell plan until `P0-W5`.
+18. `MC-102` — the M2 golden-record set: which records the milestone requires
+    and which exist.
+19. `MC-103` — the `P0-W4a` test inventory: the named failure-mode, capability,
+    and projection tests are not implemented.
+20. `MC-104` — the Position answer parameter: `position_point` is in the oracle
+    schema but not in `AnswerParameter`.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
 
@@ -413,6 +477,180 @@ the release-identity helper it shares with `05`, plus a test doc for the
 sampling and differential. The seed and the release-id derivation are the
 owner's decision; the rest is technical.
 
+#### MC-96 — The P0-W4b fact vocabulary is named but not written
+
+[`TG-13`](pipeline/03-task-generation/decisions.md#tg-13--the-m2-fact-vocabulary-is-closed-and-its-thresholds-are-midpoints)
+closes the `P0-W4a` fact vocabulary and says `P0-W4b` extends it with comparison,
+measured-angle relation, provenance, and the direction, measured-value, and
+earlier-clue reference conditions. The extension has no contract:
+[`a-construction.md#fact-vocabulary`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#fact-vocabulary)
+lists only the four `P0-W4a` fact kinds and says a later extension is a new
+`constructor_version` and a new decision.
+
+`P0-W4b` therefore has no table for:
+
+- the comparison fact and its reference condition;
+- the measured-angle relation fact;
+- the provenance fact and its expression (also `MC-99`);
+- the direction, measured-value, and earlier-clue reference conditions that
+  `DS-REQ-31` makes P0
+  ([`DS-REQ-31`](../requirements/decisions.md#ds-req-31--a-clue-reference-states-one-condition));
+- the threshold rule for a measured reference and for an angle;
+- the prompt label or template that makes each new fact renderable.
+
+**Recommendation.** Add a `TG-14` decision and a `P0-W4b` fact-vocabulary table
+with one row per fact kind: clue type, predicate, reference condition, threshold
+rule, and the `prompts.yaml` label/template that renders it. The table must cover
+the `DS-REQ-31` reference conditions; aggregation stays P1.
+
+#### MC-97 — Multiple choice has no identity representation, no >7 selection rule, and no typed facts
+
+The pool entry is `Candidate AnswerValue`, and `AnswerValue` has only
+`label | number | integer | boolean | point | bounding_box | structured`
+([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
+There is no entity or entity-descriptor answer variant. An `Identity` answer is an entity, so an
+identity option cannot be represented in the pool. The `03b` definition record also stores
+`DistinguishingFacts []string`, while
+[`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#multiple-choice-choices)
+says the facts are graph facts, not free text.
+
+The pool checks say five to seven entries, “seven is the goal,” and the pool is
+ordered by a stable hash of `(task_id, candidate)`. There is no rule for which
+seven distinct candidates are kept when the penultimate set has more than seven.
+`04` renders `dataset.choice.description` from a `description: text` placeholder,
+but no contract maps a typed fact to that text
+([`prompt-templates.md`](prompt-templates.md#6-template-selection)).
+
+**Recommendation.** Add a typed choice-candidate union or an entity or entity-descriptor
+`AnswerValue` variant; make `distinguishing_facts` a typed fact union; define the
+selection rule for more than seven real options; and define the `04` mapping
+from a fact to the choice description. The `candidate`/`gold_answer` sentence is
+corrected in `MC-108`; the identity type remains the blocker.
+
+#### MC-98 — A pair answer does not record which clue's reference set it reads
+
+[`b-answer-semantics.md#answer-resolver`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-resolver)
+says `reference_set` is “the bound reference of the task’s clue.” A task can have
+several clues, each with its own reference set. `TaskDefinition` has no
+`reference_clue_id`, no `answer_reference`, and no other field that names the
+clue the answer read. `answer_parameter` is null for a pair answer, and
+`answer_evidence.evidence_refs` names graph references, not the clue identity.
+
+The test contract already assumes the field:
+[`test_03b_distance_reads_the_clue_reference`](pipeline/testing/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md)
+names a three-face set and the nearest member, but the definition cannot say
+which clue bound that set. The edge–edge pair limitation is separate and remains
+`02c` Q1.
+
+**Recommendation.** Add a typed `reference_clue_id` (or `answer_reference`) to
+`TaskDefinition`, include it in `definition_sha256`, and define a `03b` failure
+reason for a pair answer whose definition has no bound reference. The resolver
+reads that clue's bound set; the release does not need the full set.
+
+#### MC-99 — A provenance clue carries a graph entity ID that `04` cannot render
+
+`ProvenanceCheck` is `OperationID *string` or `ProfileID *string`
+([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
+`04` renders the prompt from the `TaskDefinition` and does not carry the graph,
+but the provenance templates need an `operation_label` or `profile_label`
+([`prompts.yaml`](../../../generator/config/prompts.yaml), `dataset.clue.provenance.*`).
+Nothing maps an ID to a label.
+
+The same field makes the definition depend on a graph entity ID. A clue binding
+records its expression, not its members, so a definition’s identity does not
+depend on which entity IDs a graph happened to contain. `BindingRef.Provenance`
+has the same problem if a filtered reference ever names an operation.
+
+**Recommendation.** Store a typed operation or CadQuery profile expression — method,
+argument, program position, or CadQuery profile kind — and render from that. No
+provenance clue should store an operation or profile graph ID.
+
+#### MC-100 — The construction scope constants and the yield metric have no home
+
+[`a-construction.md#cost-budget`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)
+says the four construction constants are measured once, recorded with the
+distribution that produced them, and read by construction rather than recomputed
+per run. No config file, manifest field, or policy document holds them;
+`generator/config/` has only `balance.yaml`, `release-checks.yaml`,
+`tolerance.yaml`, and `prompts.yaml`. The graph and probe constants share the
+`ImplementationScope` record proposed in `MC-84`; this entry adds the four
+construction constants and the yield metric to the same record.
+
+`P0-W4b` says the limits are “measured and either confirmed or replaced,” and
+that “yield per program” is measured on 50–100 real graphs. No document defines
+the yield numerator/denominator (accepted definitions per program, per step, or
+per attempt) or the report artifact; the plan names a “yield report” and
+[`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#pass-3--batch-tour)
+names a batch field, but neither is a contract.
+
+**Recommendation.** Add one scope-constants input (a `scope-constants.yaml` or
+run-manifest fields) carrying `implementation_scope`, the measured constants, the
+distribution/hash that produced them, and the reader. Define yield as accepted
+definitions per program (and per family and step count) over the stated sample,
+plus attempts per accepted task, and name the report location.
+
+#### MC-101 — The P0-W4a owner-review artifact does not exist
+
+The plan says the owner reviews “a dataset browser sample” at `P0-W4a`
+([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#owner-verification-points)).
+The browser requires `--release` or `--oracles`; `--definitions` only supplies
+the ledger key
+([`dataset-browser.md`](devtools/dataset-browser.md#invocation)). At `P0-W4a`
+there is no release, and the plan’s P0-W2 scope table says `03a` emits a
+one-cell plan until `P0-W5`, so the dataset generator cannot produce a multi-cell sample.
+
+**Recommendation.** Add a definitions-only browser input (the `03b` parts plus
+the task review ledger) or define a `P0-W4a` proto-release built from a committed
+test plan. Specify the 15–30 selection — which real graphs, which clue types and
+answer meanings — and record the verdict in the task review ledger.
+
+#### MC-102 — The M2 golden-record set is not enumerated and only one record exists
+
+`P0-W4a` requires “Golden records per M2 task shape.” The only record is
+[`box-with-hole`](pipeline/testing/golden/README.md#7-the-first-record-box-with-hole),
+an edge/length task. The milestone now covers `solid_state`, `face`, and `edge`
+targets with `volume`, `area`, and `length` answers, so the face/area and
+solid-state/volume records are missing. The task-construction oracles are a
+different format and do not substitute for the golden record that pins the
+constructor output.
+
+**Recommendation.** Enumerate the M2 golden-record set (one per target/answer
+pair or per fact kind, as the contract chooses) and commit the records, or record
+a scope cut. Update the golden-record test to discover and compare every record,
+not only `box-with-hole`.
+
+#### MC-103 — The P0-W4a test inventory is not implemented
+
+The canonical test contract names tests that the branch does not implement:
+`test_03b_probe_deficit`, `test_03b_answer_projection_once`,
+`test_03b_clue_capability`, and `test_03b_construction_budget_exhausted`
+([`testing/03b/a-construction.md`](pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md)).
+`test_03b_target_ambiguity` is now implemented and the property test is in the
+contract (`MC-109`/`MC-110`), but the rest remain a gap. The known red
+`Test03bGoldenRecordContract` is different: it waits on the `02b` CadQuery selector
+capture in `P0-W3a`, as the plan records.
+
+**Recommendation.** Implement the named tests or record why a test is covered by
+another one and rename it in the contract. Keep the contract’s test names stable
+so a skipped rule is visible.
+
+#### MC-104 — The Position answer parameter has no `position_point` variant
+
+`AnswerParameter` carries `point` or `category`
+([`03-task-generation.md`](pipeline/streamlined/models/03-task-generation.md)).
+The oracle schema already uses `parameter_kind: position_point` with
+`point_kind: face_centroid`
+([`box-with-hole-top-face-centroid.json`](pipeline/testing/oracles/task-construction/box-with-hole-top-face-centroid.json)),
+and the oracle README explains why the coordinates cannot be the parameter
+([`#4-answer-parameters`](pipeline/testing/oracles/task-construction/README.md#4-answer-parameters)).
+The `03b` field table says “the point for a position,” which reads as the
+coordinates and would render the answer into the prompt.
+
+**Recommendation.** Add a `position_point` variant (or a declared-point variant:
+face centroid, edge midpoint, vertex point, region centroid, solid-state
+centroid) to `AnswerParameter`, include it in `definition_sha256`, and render
+the question from it. This is required for the P0 `Position` meaning.
+
 ## P1
 
 ### Product (P1)
@@ -423,6 +661,44 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-28 P0-W4 audit
+
+- `MC-105` — `TG-9` and `TG-10` now agree on the census. `03a` stores the
+  per-program census in `TaskQuotaPlan.program_census`; `03b` reads its program's
+  entry instead of deriving it again. The decision is
+  [`TG-9`](pipeline/03-task-generation/decisions.md#tg-9--the-capability-census-is-derived-not-emitted)
+  and the reader table in
+  [`program-capability-census.md`](pipeline/03-task-generation/algorithm/program-capability-census.md).
+- `MC-106` — the `P0-W4a` fact vocabulary is back inside the requirements. `TG-13`
+  no longer puts aggregation in `P0-W4b`; aggregation is P1. The vocabulary no
+  longer lists `edge_curve_kind` (a face-only categorical feature is P0), and it
+  emits a categorical value only when `prompts.yaml` has a label, so `other` is
+  not a fact. Relation facts are limited to `adjacent_to` between faces and
+  `has_edge` with the target edge on the contained side; `has_face` and
+  `has_vertex` have no P0 prompt phrase and are not in the vocabulary.
+  `graph.go` and `facts.go` carry the same restriction.
+- `MC-107` — the `03b-M2`/`03b-M3` milestone text in
+  [`03b-task-construction-design.md`](../../../plans/nov-19/03b-task-construction-design.md#milestones)
+  now matches the plan: M2 is `solid_state`/`face`/`edge` × `volume`/`area`/`length`,
+  and M3 is the remaining P0 vocabulary with aggregation at P1. The remaining M2
+  record set is `MC-102`.
+- `MC-108` — two answer-identity sentences are corrected.
+  [`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#multiple-choice-choices)
+  now says `candidate` is the answer value in its native representation and
+  `gold_answer` is the label; it no longer says the candidate is in the same
+  representation as `gold_answer`. [`c-definition-identity.md`](pipeline/03-task-generation/03b-construct-task-definitions/c-definition-identity.md#three-hashes)
+  now says `task_id` clears the clue result and `definition_sha256` covers it, so
+  a graph rebuild keeps the `task_id` and appends a superseding definition
+  revision.
+- `MC-109` — a direct binding that resolves to more than one entity is rejected as
+  `target_binding_unambiguous`, not `no_cover`. The rule is in
+  `construction.go::constructWitness` and `Test03bTargetAmbiguity` pins it.
+- `MC-110` — the property test is in the canonical test contract:
+  [`test_03b_property_over_constructed_definitions`](pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md)
+  asserts answer uniqueness, strict narrowing, and clue truth over the final
+  answer-equivalent set. `Test03bPropertyOverConstructedDefinitions` implements
+  it.
 
 ## Closed in the 2026-11-27 failure-order pass
 

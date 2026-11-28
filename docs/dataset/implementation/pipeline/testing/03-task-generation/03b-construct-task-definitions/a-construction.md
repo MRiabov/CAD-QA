@@ -13,7 +13,9 @@ pinned construction input, and compares it per
 [`../../golden/README.md`](../../golden/README.md).
 
 **Given** the box-with-hole graph and the pinned `constructor_version`,
-`construction_seed`, and schema versions from the record.
+`construction_seed`, and schema versions from the record. The test builds the
+graph from the record's `program.text` through the committed `02a`/`02b`/`02c`
+stages, so the graph under test is 02c's graph and not a checked-in copy.
 
 **When** `03b` constructs the three-step length task.
 
@@ -40,6 +42,13 @@ coverage fixtures in [`../../fixtures/`](../../fixtures/),
 `geometry_required_recorded`, each with outcome `pass`, and an independent
 evaluation of every rule the definition decides agrees with the record. In a P1
 run the set also includes `shortcut_resistance`; a P0 run has no such entry.
+
+`test_03b_property_over_constructed_definitions` — over every definition the
+search accepts in the M2 shapes, assert the three construction properties: the
+answer is unique under `same_answer`, every clue narrows (`after` is smaller
+than `before`), and every clue is true of every member of the final
+answer-equivalent set. This is the property test; the golden record pins one
+chain, and this test checks the search's accepted output.
 
 Two failures are distinguished. A constructor that skips `clue_narrows` fails the
 first assertion. A constructor that records a pass for a clue whose `after` count

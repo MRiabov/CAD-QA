@@ -1,0 +1,174 @@
+package construct_task_definitions
+
+import (
+	"sort"
+
+	"github.com/google/uuid"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+)
+
+// maxCensusSteps is the release maximum task reasoning step count (a-construction).
+const maxCensusSteps = 10
+
+// deriveCensus summarizes what one graph can support. It is a function of the
+// graph, not an artifact (TG-9), and 03a stores the same projection in the plan
+// so 03b reads it instead of deriving it twice.
+func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
+	census := iocontracts.ProgramCapabilityCensus{
+		TargetCategories:          []iocontracts.TargetCategory{},
+		ClueConstructors:          []iocontracts.ClueConstructor{},
+		ClueReductionForms:        map[iocontracts.ClueType][]iocontracts.ClueReductionForm{},
+		Measurements:              map[string][]string{},
+		AnswerMeanings:            []iocontracts.AnswerMeaning{},
+		MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{},
+		EntityCounts:              map[iocontracts.TargetCategory]int{},
+	}
+	categories := []iocontracts.TargetCategory{
+		iocontracts.TargetSolidState,
+		iocontracts.TargetFace,
+		iocontracts.TargetEdge,
+	}
+	answerMeanings := map[iocontracts.AnswerMeaning]struct{}{}
+	for _, category := range categories {
+		members := graph.candidates(category)
+		if len(members) == 0 {
+			continue
+		}
+		census.TargetCategories = append(census.TargetCategories, category)
+		census.EntityCounts[category] = len(members)
+		for _, meaning := range answerMeaningsFor(category) {
+			projection, err := projectAnswers(graph, category, meaning, nativeFormatFor(meaning))
+			if err != nil {
+				continue
+			}
+			answerMeanings[meaning] = struct{}{}
+			census.MaxTaskReasoningStepCount = append(census.MaxTaskReasoningStepCount, iocontracts.TaskStepBound{
+				TargetCategory: category,
+				AnswerMeaning:  meaning,
+				MaxSteps:       maxStepsFor(projection),
+			})
+		}
+		census.Measurements[string(category)] = presentMeasurements(graph, category, members)
+	}
+	census.AnswerMeanings = sortedAnswerMeanings(answerMeanings)
+	census.ClueConstructors = clueConstructors(graph, categories)
+	census.ClueReductionForms[iocontracts.ClueProperty] = nil
+	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered}
+	census.StatesWithPointProbe = 0
+	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
+		if graph.hasRelation(member, iocontracts.RelHasPointProbe) {
+			census.StatesWithPointProbe++
+		}
+	}
+	return census
+}
+
+// nativeFormatFor is the native answer format of one meaning.
+func nativeFormatFor(meaning iocontracts.AnswerMeaning) iocontracts.AnswerFormat {
+	format, err := nativeAnswerFormat(meaning)
+	if err != nil {
+		return ""
+	}
+	return format
+}
+
+// maxStepsFor is the necessary-clue bound: a value answer with `m` distinct
+// answers supports at most `m` task reasoning steps, capped at the release
+// maximum.
+func maxStepsFor(projection *projection) int {
+	distinct := projection.distinctAnswers(projection.all())
+	if distinct > maxCensusSteps {
+		return maxCensusSteps
+	}
+	if distinct < 1 {
+		return 1
+	}
+	return distinct
+}
+
+func presentMeasurements(graph *graphView, category iocontracts.TargetCategory, members []uuid.UUID) []string {
+	present := make([]string, 0, 8)
+	for _, name := range acceptedMeasurementNames(category) {
+		complete := true
+		for _, member := range members {
+			if _, ok := graph.measuredValue(member, name); !ok {
+				complete = false
+				break
+			}
+		}
+		if complete {
+			present = append(present, name)
+		}
+	}
+	return present
+}
+
+func clueConstructors(graph *graphView, categories []iocontracts.TargetCategory) []iocontracts.ClueConstructor {
+	constructors := make([]iocontracts.ClueConstructor, 0, 16)
+	for _, relation := range relationTypes {
+		present := false
+		for _, category := range categories {
+			for _, member := range graph.candidates(category) {
+				if graph.hasRelation(member, relation) {
+					present = true
+					break
+				}
+			}
+			if present {
+				break
+			}
+		}
+		if !present {
+			continue
+		}
+		relationType := string(relation)
+		constructors = append(constructors, iocontracts.ClueConstructor{
+			ClueType:     iocontracts.ClueRelation,
+			RelationType: &relationType,
+		})
+	}
+	for _, category := range categories {
+		for _, name := range acceptedMeasurementNames(category) {
+			measurement := name
+			constructors = append(constructors, iocontracts.ClueConstructor{
+				ClueType:    iocontracts.ClueProperty,
+				Measurement: &measurement,
+			})
+		}
+	}
+	return constructors
+}
+
+func sortedAnswerMeanings(values map[iocontracts.AnswerMeaning]struct{}) []iocontracts.AnswerMeaning {
+	meanings := make([]iocontracts.AnswerMeaning, 0, len(values))
+	for meaning := range values {
+		meanings = append(meanings, meaning)
+	}
+	sort.Slice(meanings, func(left, right int) bool { return meanings[left] < meanings[right] })
+	return meanings
+}
+
+// censusForProgram reads the plan's census entry when it names the graph under
+// test, and derives it otherwise. A stale entry keyed to another graph identity
+// is ignored, so a plan cannot make 03b construct a shape the graph lost.
+func censusForProgram(plan iocontracts.TaskQuotaPlan, programSHA256, graphIdentity string, graph *graphView) iocontracts.ProgramCapabilityCensus {
+	for _, entry := range plan.ProgramCensus {
+		if entry.ProgramSHA256 == programSHA256 && entry.GraphIdentitySHA256 == graphIdentity {
+			return entry.Census
+		}
+	}
+	return deriveCensus(graph)
+}
+
+// censusSupports reports whether the census lets the program attempt a task at
+// the requested step count. An empty bound list is treated as unsupported, so a
+// stale or partial census cannot widen the plan.
+func censusSupports(census iocontracts.ProgramCapabilityCensus, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, steps int) bool {
+	for _, bound := range census.MaxTaskReasoningStepCount {
+		if bound.TargetCategory == category && bound.AnswerMeaning == meaning {
+			return bound.MaxSteps >= steps
+		}
+	}
+	return false
+}

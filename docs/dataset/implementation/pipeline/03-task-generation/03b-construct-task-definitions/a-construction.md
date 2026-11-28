@@ -261,6 +261,12 @@ observation -> clue A -> clue B -> clue C
 A clue that can be removed without losing answer uniqueness is redundant, so the
 achievable step count is the number of necessary clues plus the answer step. A
 quota target above that count is a deficit, not a reason to keep a redundant clue.
+
+The search enforces the distinct-answer bound of
+[`task-structure.md` section 2.2](../../../../requirements/task-structure.md#22-task-clue)
+before it runs: a chain longer than `m - 1` clues over `m` distinct answers is
+`no_cover`, and the census never assigns such a step count to the program in the
+first place.
 `task_reasoning_step_count` is at most 10; a value answer has at most 9 clue
 steps, an identity answer at most 10.
 
@@ -431,6 +437,51 @@ extension: {top circular edge, bottom circular edge}
 Facts are the only origin of clues. A clue sentence is rendered from a fact; it
 is never generated first and checked afterwards.
 
+#### Fact vocabulary
+
+The vocabulary is closed per `constructor_version`, so "supply-driven" has one
+meaning. It is enumerated from the graph, not from a task: a fact exists only
+when the graph asserts it and its measurement is present.
+
+| Fact kind | Clue type | Predicate | Extension |
+|---|---|---|---|
+| Categorical feature | property | `face_surface_kind == value` or `position ∋ extreme`; only a value with a `prompts.yaml` label is a fact | the candidates that hold the same value |
+| Measurement threshold | property | `measurement < t` or `measurement > t` | the candidates whose value compares true |
+| Measurement range | property | `a <= measurement <= b` | the candidates inside the range |
+| Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | the candidates that hold the relation to at least one member of the resolved set |
+
+A **reference set** is one entity category plus at most one condition
+(`DS-REQ-31`). `P0-W4a` implements the face surface kind and face position
+conditions; the direction, measured-value, and earlier-clue conditions are
+`P0-W4b` work. A relation fact is emitted only for a relation whose phrase is in
+`prompts.yaml` and only in the direction that phrase reads: `adjacent_to`
+between faces, and `has_edge` with the target edge on the contained side.
+
+A **threshold** sits between two adjacent distinct candidate values of the
+measurement (`DS-REQ-31`), at their canonical midpoint. Each of the `n - 1` cuts
+between `n` distinct values supplies an `lt` and a `gt` predicate; for one
+witness exactly one side of each cut is true of it, so a measurement supplies at
+most `n - 1` one-sided facts. A threshold closer than the clear-case margin to
+either adjacent value is not a fact: the predicate would be undecided
+(`predicate_margin`), so the constructor never emits it. The two-sided
+range between the candidate's two neighbours is a fact when both neighbours exist.
+
+A fact is kept only when it is true of the witness, its extension contains the
+candidate, and its extension is a proper, non-empty subset of the possible-answer
+set. A fact that selects every candidate narrows nothing and is not a fact.
+
+Facts are ordered by extension size ascending, then by the stable hash of the
+typed check, so `max_construction_facts` drops the least discriminating facts
+first and the truncation is deterministic. The vocabulary and the order are part
+of `constructor_version`.
+
+The `P0-W4a` vocabulary is these four kinds for the target categories
+`solid_state`, `face`, and `edge` and the answer meanings `volume`, `area`, and
+`length`. Comparison, measured-angle relation, provenance, and the direction,
+measured-value, and earlier-clue reference conditions are `P0-W4b` and extend
+this table; a later extension is a new `constructor_version` and a new decision.
+Aggregation is P1 and is not a P0 fact kind.
+
 ### Step 3 — cover search
 
 For each candidate as the witness answer:
@@ -453,6 +504,9 @@ chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_cou
   the search looks for a three-clue cover plus the answer step.
 - No cover at the target step count is a deficit for `03a`/`03c`, not a reason to
   accept a longer or shorter task.
+- The search completes a chain only when every chosen clue passes
+  `clue_necessary`, so a padded chain is never returned; the validity gate
+  rechecks the rule independently.
 - The search runs under the [cost budget](#cost-budget); exhausting it is a
   deficit, not a reason to search longer.
 

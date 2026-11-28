@@ -18,7 +18,8 @@ func TestCanonicalAnswerNumber(t *testing.T) {
 		{0.000012345678, "1.235e-05", "0.000000005"},
 	}
 	for _, testCase := range cases {
-		text, tolerance := canonicalAnswerNumber(testCase.value)
+		text := canonicalAnswerText(testCase.value)
+		tolerance := halfUnitText(text)
 		if text != testCase.text {
 			t.Fatalf("%v formats as %q, want %q", testCase.value, text, testCase.text)
 		}

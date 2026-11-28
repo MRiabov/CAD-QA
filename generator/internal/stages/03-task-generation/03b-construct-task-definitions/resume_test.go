@@ -26,7 +26,7 @@ func TestRowResumeAppendsARevisionAndSupersedes(t *testing.T) {
 	}
 	input := Input{
 		Programs:               programs,
-		Plan:                   iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1},
+		Plan:                   oneCellPlan(programs...),
 		OutputDirectory:        filepath.Join(root, "parts"),
 		FailureDirectory:       filepath.Join(root, "failures"),
 		ShardCount:             2,
@@ -101,7 +101,7 @@ func TestRowResumeSkipsARejectedTask(t *testing.T) {
 	program := writeProgramFixture(t, root, "alpha", 12.5)
 	input := Input{
 		Programs:               []ProgramGraph{program},
-		Plan:                   iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1},
+		Plan:                   oneCellPlan(program),
 		OutputDirectory:        filepath.Join(root, "parts"),
 		FailureDirectory:       filepath.Join(root, "failures"),
 		ShardCount:             1,
@@ -128,6 +128,63 @@ func TestRowResumeSkipsARejectedTask(t *testing.T) {
 	} else if len(rows.PartPaths) != 0 {
 		t.Fatalf("a rejected task was constructed again")
 	}
+}
+
+// oneCellPlan is the M1 cell as a plan: one task per program at step 1, target
+// solid state, answer volume, number format, under the family's attempt budget.
+func oneCellPlan(programs ...ProgramGraph) iocontracts.TaskQuotaPlan {
+	plan := iocontracts.TaskQuotaPlan{
+		PlanVersion:          1,
+		BalancePolicyVersion: 1,
+		QuotaTargets:         oneCellTargets(),
+		Subset:               map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
+	}
+	for _, program := range programs {
+		family := program.CadevolveProgramFamilyID
+		if _, ok := plan.FamilyAssignment[family]; ok {
+			continue
+		}
+		if plan.FamilyAssignment == nil {
+			plan.FamilyAssignment = map[string]iocontracts.FamilyAssignment{}
+		}
+		plan.FamilyAssignment[family] = iocontracts.FamilyAssignment{
+			CadevolveProgramFamilyID: family,
+			Split:                    program.Split,
+			TaskQuota:                1,
+			TaskReasoningStepQuotas:  map[int]int{1: 1},
+			QuotaTargets:             oneCellTargets(),
+		}
+		plan.ConstructionAttemptBudgets = append(plan.ConstructionAttemptBudgets, iocontracts.ConstructionAttemptBudget{
+			CadevolveProgramFamilyID: family,
+			TaskReasoningStepCount:   1,
+			AttemptBudget:            4,
+		})
+	}
+	return plan
+}
+
+func oneCellTargets() []iocontracts.QuotaTarget {
+	dimensions := []struct {
+		dimension iocontracts.QuotaDimension
+		value     string
+	}{
+		{iocontracts.DimensionTargetCategory, string(iocontracts.TargetSolidState)},
+		{iocontracts.DimensionAnswerMeaning, string(iocontracts.AnswerVolume)},
+		{iocontracts.DimensionAnswerFormat, string(iocontracts.FormatNumber)},
+	}
+	targets := make([]iocontracts.QuotaTarget, 0, len(dimensions))
+	for _, entry := range dimensions {
+		targets = append(targets, iocontracts.QuotaTarget{
+			TaskReasoningStepCount: 1,
+			QuotaDimension:         entry.dimension,
+			DimensionValue:         entry.value,
+			Minimum:                1,
+			QuotaTargetCount:       1,
+			Maximum:                1,
+			Priority:               iocontracts.PriorityCoverage,
+		})
+	}
+	return targets
 }
 
 func writeProgramFixture(t *testing.T, root, name string, volume float64) ProgramGraph {

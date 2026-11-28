@@ -428,6 +428,14 @@ vocabulary cell.
 **Pass condition.** The M2 golden records match; the property tests hold for the
 M2 shapes; and the owner accepts the 15–30 constructed definitions.
 
+**Blocked on `02b` CadQuery selector capture.** `02a` now accepts the record's program
+and `02c` records face positions against the state bounding box, so the record's
+`max_z` reference resolves the way the contract says. `02b` still rejects the
+program with `selector capture is not implemented in the walking skeleton`, and
+the golden end-to-end test cannot build the graph. CadQuery selector capture and the
+face-edge mapping are `P0-W3a`'s `02b` scope, not here: this work item is
+otherwise complete and its end-to-end test is red only until that lands.
+
 ### P0-W4b — full P0 vocabulary and yield (`03b-M3`)
 
 - The full-vocabulary milestone (`03b-M3`): comparison, provenance, multiple

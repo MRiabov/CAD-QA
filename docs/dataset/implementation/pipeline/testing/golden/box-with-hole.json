@@ -1,11 +1,11 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "golden_id": "box-with-hole",
   "construction": {
-    "constructor_version": "1",
+    "constructor_version": "03b-m2-v1",
     "construction_seed": 0,
-    "definition_schema_version": "2",
-    "graph_schema_version": "1"
+    "definition_schema_version": "cadqa-task-v1",
+    "graph_schema_version": "cadqa-graph-v1"
   },
   "program": {
     "program_id": "cadqaprog:b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",
@@ -26,23 +26,20 @@
     {
       "order": 1,
       "clue_type": "relation",
-      "clue_operand_form": "named",
-      "statement": "The edge is on the top face of the box.",
+      "clue_reduction_form": "filtered",
+      "statement": "The target edge is an edge of the face touching the top of the axis-aligned bounding box.",
       "subject": {
         "kind": "target"
       },
       "check": {
+        "predicate_kind": "relation",
         "relation_shape": "named",
         "relation_type": "has_edge",
         "direction": "object_to_subject",
         "object": {
-          "kind": "named",
-          "entity": {
-            "category": "face",
-            "filters": {
-              "surface_kind": "plane",
-              "centroid_z": "2.5"
-            }
+          "category": "face",
+          "filters": {
+            "position": "max_z"
           }
         }
       },
@@ -54,22 +51,20 @@
     {
       "order": 2,
       "clue_type": "relation",
-      "clue_operand_form": "named",
-      "statement": "The edge is on the cylindrical face of the hole.",
+      "clue_reduction_form": "filtered",
+      "statement": "The target edge is an edge of the cylindrical face of the hole.",
       "subject": {
         "kind": "target"
       },
       "check": {
+        "predicate_kind": "relation",
         "relation_shape": "named",
         "relation_type": "has_edge",
         "direction": "object_to_subject",
         "object": {
-          "kind": "named",
-          "entity": {
-            "category": "face",
-            "filters": {
-              "surface_kind": "cylinder"
-            }
+          "category": "face",
+          "filters": {
+            "surface_kind": "cylinder"
           }
         }
       },
@@ -81,13 +76,14 @@
   ],
   "answer": {
     "gold_answer": "12.57",
+    "choices": [],
     "tolerance": {
       "kind": "absolute",
-      "value": 0.005,
+      "value_text": "0.005",
       "unit": "millimetre"
     },
     "scoring_rule": "numeric_tolerance",
-    "answer_schema_version": "2",
+    "answer_schema_version": "cadqa-answer-v1",
     "answer_evidence": {
       "evidence_kind": "measured",
       "evidence_rule": "length",

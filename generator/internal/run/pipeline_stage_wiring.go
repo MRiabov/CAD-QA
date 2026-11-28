@@ -808,11 +808,21 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	outputs := map[string]string{
+		"part_count":    fmt.Sprintf("%d", len(result.PartPaths)),
+		"deficit_count": fmt.Sprintf("%d", result.DeficitCount),
+	}
+	for reason, count := range result.RejectionCounts {
+		outputs["rejected_"+reason] = fmt.Sprintf("%d", count)
+	}
+	if result.DeficitCount > 0 {
+		e.logger.Warn("03b left quota targets underfilled", "deficit_count", result.DeficitCount)
+	}
 	return pipelineStageResult{
 		RowCount:     int64(len(result.TaskIDs)),
 		FailureCount: result.FailureCount,
 		FlushCount:   result.FlushCount,
-		Outputs:      map[string]string{"part_count": fmt.Sprintf("%d", len(result.PartPaths))},
+		Outputs:      outputs,
 	}, nil
 }
 

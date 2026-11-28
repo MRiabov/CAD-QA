@@ -184,9 +184,10 @@ that owns them.
   and the census is per-program, so it also has no existing row to extend.
 - **Decision:** The census is a typed function of the graph, derived on demand. It
   is not an artifact and has no schema version of its own. `03a` derives it for
-  all active programs and stores the union per family in
-  `TaskQuotaPlan.family_profiles`; `03b` derives it for the program it is
-  constructing; `03c` reads `family_profiles`.
+  all active programs and stores the per-program census in
+  `TaskQuotaPlan.program_census` and the union per family in
+  `TaskQuotaPlan.family_profiles`; `03b` reads its program's entry from
+  `program_census`; `03c` reads `family_profiles`.
 - **Consequences:** One fewer artifact, schema, and staleness rule, and no change
   to `io-contracts.md` or `artifacts.md`. The cost is one pass per graph batch plus a
   pass over the programs a slow-loop round adds. A replan derives nothing, because
@@ -260,6 +261,42 @@ that owns them.
   release report counts the rejections and records the threshold and topology
   list. The function stays in `03b` until a second consumer appears; only then
   does it move to a shared package.
+
+## TG-13 — The M2 fact vocabulary is closed and its thresholds are midpoints
+
+- **Status:** accepted (2026-11-27).
+- **Context:** "Construction is supply-driven from the facts a graph actually
+  has" (`TG-6`) does not say which facts exist. Without a closed vocabulary two
+  constructors over one graph produce different tasks, `max_construction_facts`
+  truncates an arbitrary order, and there is no rule for the threshold of a
+  property clue about the target itself. `DS-REQ-31` fixes the threshold rule
+  for a reference ("between two candidate values at least the clear-case margin
+  from each") but the constructor applies the same rule to the target's own
+  measurement, and that application was unwritten.
+- **Decision:** The fact vocabulary is closed per `constructor_version` and
+  listed in [`a-construction.md`](03b-construct-task-definitions/a-construction.md#fact-vocabulary):
+  a categorical feature equality, a measurement threshold or range, and a named
+  relation to a filtered reference set. A categorical value is emitted only when
+  `prompts.yaml` has a label for it. A relation fact is emitted only for a
+  relation whose phrase is in the P0 clue vocabulary and only in the direction
+  that phrase reads: `P0-W4a` uses `adjacent_to` between faces and `has_edge` with
+  the target edge on the contained side. A measurement threshold is the canonical
+  midpoint between two adjacent distinct candidate values and is emitted only
+  when it is at least the clear-case margin from both. A fact is kept only when
+  it is true of the witness and its extension is a proper, non-empty subset of
+  the possible set. Facts are ordered by extension size ascending, then by the
+  stable hash of the typed check, so the truncation keeps the most discriminating
+  facts.
+- **Consequences:** A graph with `n` distinct values of one measurement supplies
+  at most `n - 1` one-sided threshold facts per witness, so the fact count is
+  linear in the candidate set and the cover bound stays meaningful. The
+  vocabulary and the order are part of `constructor_version`: adding a fact kind
+  is a new constructor version and a new decision. `P0-W4a` implements the
+  vocabulary for `solid_state`, `face`, and `edge` targets and the `volume`,
+  `area`, and `length` answer meanings, with the face surface kind and face
+  position reference conditions. `P0-W4b` extends it with comparison,
+  measured-angle relation, and provenance facts, and with the direction,
+  measured-value, and earlier-clue reference conditions. Aggregation stays P1.
 
 ## Pending
 

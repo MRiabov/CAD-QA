@@ -751,16 +751,19 @@ row. No clue search yet. The constructor version is `03b-m1-v1`; the proof is
 `generator/internal/run/end_to_end_test.go`, and there is no golden record at
 this milestone.
 
-**`03b-M2` — clue search.** Target = face, answer = area, two to three steps.
-Property and relation clues only. Build the narrowing record, the uniqueness
-check, and the multiple-choice pool from the penultimate set. The first golden
-narrowing record is
+**`03b-M2` — clue search.** Target = solid state, face, or edge; answer =
+volume, area, or length; two to three steps. Property and relation clues only.
+Build the narrowing record, the uniqueness check, and the multiple-choice pool
+from the penultimate set. The committed record is
 [`testing/golden/box-with-hole.json`](../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json),
-rebuilt under the current field names.
+an edge/length task rebuilt under the current field names. The remaining M2
+records are a `P0-W4a` work item.
 
-**`03b-M3` — full vocabulary.** Comparison, aggregation, provenance; multiple
-target categories; distance, angle, region, CadQuery profile (after KI-DS-REQ-02).
-This is where the graph must supply the primitives.
+**`03b-M3` — full vocabulary.** The remaining P0 vocabulary: comparison,
+provenance, multiple target categories, distance, angle, and region, with the
+P0 clue reduction forms. Aggregation is P1. CadQuery profile is P0 but is not
+in the plan's `P0-W4b` list; the full P0 matrix is a missing contract for
+`P0-W4b`. This is where the graph must supply the primitives.
 
 **`03b-M4` — scheduler.** Quota-aware construction, coverage and balance,
 multiple-choice availability, deficits. This is where `03b` meets `03a` and
