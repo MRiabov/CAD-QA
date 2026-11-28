@@ -165,6 +165,7 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	nodes[iocontracts.CADGraphEntityCadQueryPath] = int64(len(records.Paths))
 	nodes[iocontracts.CADGraphEntityRegion] = adds + removes
 	nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] = 0
+	nodes[iocontracts.CADGraphEntityPointProbe] = int64(len(records.Probes))
 
 	consecutive := int64(len(records.Ops) - 1)
 	if consecutive < 0 {
@@ -180,6 +181,7 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	relations[iocontracts.RelAddsMaterial] = adds
 	relations[iocontracts.RelRemovesMaterial] = removes
 	relations[iocontracts.RelPartOf] = adds + removes
+	relations[iocontracts.RelHasPointProbe] = int64(len(records.Probes))
 	for _, relation := range records.Topology {
 		switch relation.RelationKind {
 		case "face_has_edge":
@@ -208,6 +210,11 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 			}
 		case "vertex":
 			measurements[relationKey(iocontracts.CADGraphEntityVertex, iocontracts.MeasureCentroid)]++
+		}
+	}
+	for range records.Probes {
+		for _, valueKind := range probeMeasurementKinds() {
+			measurements[relationKey(iocontracts.CADGraphEntityPointProbe, valueKind)]++
 		}
 	}
 	for _, effect := range records.Effects {
@@ -271,6 +278,13 @@ func solidStateMeasurementKinds() []iocontracts.MeasurementType {
 	}
 }
 
+func probeMeasurementKinds() []iocontracts.MeasurementType {
+	return []iocontracts.MeasurementType{
+		iocontracts.MeasureProbePoint,
+		iocontracts.MeasureDistanceToFaceSurface,
+	}
+}
+
 func faceMeasurementKinds() []iocontracts.MeasurementType {
 	return []iocontracts.MeasurementType{
 		iocontracts.MeasureArea,
@@ -304,6 +318,7 @@ func allRelationKinds() []iocontracts.RelationType {
 		iocontracts.RelAddsMaterial,
 		iocontracts.RelRemovesMaterial,
 		iocontracts.RelPartOf,
+		iocontracts.RelHasPointProbe,
 	}
 }
 
@@ -323,6 +338,9 @@ func allMeasurementKeys() []string {
 		relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureVolumeChange),
 		relationKey(iocontracts.CADGraphEntityOperation, iocontracts.MeasureTopologyChange),
 	)
+	for _, valueKind := range probeMeasurementKinds() {
+		keys = append(keys, relationKey(iocontracts.CADGraphEntityPointProbe, valueKind))
+	}
 	sort.Strings(keys)
 	return keys
 }

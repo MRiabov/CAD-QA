@@ -64,7 +64,10 @@ validate against `CadQueryAstDocument`
 - `effect_deltas`: before/after state pairs and measured deltas;
 - `point_probes`: one or two classified points per **bindable** solid state,
   written as `runtime_point_probes`. An unbindable state is not probed
-  (`EX-26`); its Shape snapshot and entity table are still captured;
+  (`EX-26`); its Shape snapshot and entity table are still captured. A `p0`
+  scope probes the final state only. A `p1` or `p2` scope probes every solid
+  state, because the intermediate state a task binds is chosen when the task is
+  constructed (`DS-REQ-10`), so `02b` cannot name it;
 - `pair_distances`: one row per emitted `distance` pair in each bindable state,
   written as `runtime_pair_distances`;
 - `final_state_id`;

@@ -230,7 +230,7 @@ func componentVersions() iocontracts.ComponentVersions {
 		ExternalDatasetManifestSchema:     "1",
 		ExternalBenchmarkProgramSetSchema: "1",
 		ASTExtractor:                      "1",
-		RuntimeExtractor:                  "1",
+		RuntimeExtractor:                  "2",
 		Canonicalization:                  iocontracts.CanonicalizationVersion,
 		GraphBuilder:                      "1",
 		Planner:                           "1",
@@ -309,40 +309,6 @@ func resolveRunDirectory(
 		return "", manifest, nil, &BlockedError{Message: err.Error()}
 	}
 	return dir, manifest, func() error { return nil }, nil
-}
-
-// loadSupportFixtures hashes the sorted program_sha256 values of the committed
-// pipeline fixture pool when it is present.
-func loadSupportFixtures() (iocontracts.SupportFixtures, error) {
-	return loadSupportFixturesFrom("docs/dataset/implementation/pipeline/testing/fixtures/pipeline-pool.json")
-}
-
-func loadSupportFixturesFrom(path string) (iocontracts.SupportFixtures, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return iocontracts.SupportFixtures{}, nil
-		}
-		return iocontracts.SupportFixtures{}, err
-	}
-	var document struct {
-		Programs []struct {
-			ProgramSHA256 string `json:"program_sha256"`
-		} `json:"programs"`
-	}
-	if err := shared.UnmarshalJSONStrict(data, &document); err != nil {
-		return iocontracts.SupportFixtures{}, fmt.Errorf("decode fixture pool %s: %w", path, err)
-	}
-	hashes := make([]string, 0, len(document.Programs))
-	for _, program := range document.Programs {
-		hashes = append(hashes, program.ProgramSHA256)
-	}
-	sortStrings(hashes)
-	hash, err := shared.SHA256Canonical(hashes)
-	if err != nil {
-		return iocontracts.SupportFixtures{}, err
-	}
-	return iocontracts.SupportFixtures{FixtureSetSHA256: hash, Count: len(hashes)}, nil
 }
 
 func sortStrings(values []string) {

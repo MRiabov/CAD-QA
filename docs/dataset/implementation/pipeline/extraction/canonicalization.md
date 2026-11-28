@@ -71,6 +71,12 @@ where `fields` contains only the fields for that category:
 - edge: `start`, `end`, `length`;
 - face: `centroid`, `area`, `normal`, `bbox`.
 
+An edge's two endpoints are an unordered pair. `start` is the endpoint that
+sorts first by `(x, y, z)` and `end` the other, because the same topological
+edge is traversed in opposite directions when it is read from a face and from
+the shape. Without that order the fingerprint would depend on the traversal and
+one edge would get two IDs.
+
 `fingerprint_json = canonical_json({"category": category, "fields": fields})`.
 
 `fingerprint_sha256 = sha256("cadqa.fingerprint.v1\0" + fingerprint_json)`.

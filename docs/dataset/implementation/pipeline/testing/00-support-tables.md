@@ -93,8 +93,8 @@ establish one.
 
 ## Tier 2 — witness
 
-1. Build the graph for each fixture program. Six programs take seconds, so the
-   tier runs without a cache.
+1. Build the graph for each fixture program. The set is small enough to build in
+   seconds, so the tier runs without a cache.
 2. Fail if a fixture program has no accepted graph, naming the fixture.
 3. Run the constructor over each graph for the cells its census claims.
 4. Record every cell that produced at least one valid task.

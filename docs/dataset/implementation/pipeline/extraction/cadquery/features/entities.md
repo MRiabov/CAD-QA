@@ -20,7 +20,8 @@ Each state has an entity table with one row per face, edge, and vertex.
 | Entity category | Fields |
 |---|---|
 | Vertex | `point: Point3D` |
-| Edge | `start: Point3D`, `end: Point3D`, `length: double` |
+| Edge | `start: Point3D`, `end: Point3D`, `length: double`; the endpoints |
+| are an unordered pair, sorted by `(x, y, z)` in `start` then `end` |  |
 | Face | `centroid: Point3D`, `area: double`, `normal: Vector3D`, `bbox: BoundingBox` |
 
 `fingerprint_sha256` and `entity_id` are derived exactly as defined in

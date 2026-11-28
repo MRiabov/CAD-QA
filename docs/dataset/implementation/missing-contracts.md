@@ -14,11 +14,13 @@ Each technical section opens with a work order, most unblocking first. The order
 is dependency order, not importance: an entry can start once its prerequisite
 lands, and the tests run alongside the milestone they cover.
 
-Thirteen entries are open: `MC-82` and `MC-83` from the `P0-W3a` fixture pass,
-and `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation audit. `MC-77`,
-`MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass, `MC-80` closed
-in the 2026-11-27 failure-order pass, and `MC-81` closed in the 2026-11-27
-`02a`-conformance pass. `MC-75` closed in the 2026-11-27 row-identity pass, the
+Eleven entries are open: `MC-84`–`MC-94` from the 2026-11-27 P0-W3 documentation
+audit. `MC-82` (the clear-case margin's owning stage) closed in the 2026-11-27
+clear-case-margin pass and `MC-83` (what the answer-freedom check covers) closed
+in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
+`MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass,
+`MC-80` closed in the 2026-11-27 failure-order pass, and `MC-81` closed in the
+2026-11-27 `02a`-conformance pass. `MC-75` closed in the 2026-11-27 row-identity pass, the
 first `P0-W3` implementation pass. `MC-76` closed in the 2026-11-27 exit-code
 pass. The 2026-11-27 P0-W2 audit entries closed in the 2026-11-27 W2-scope pass.
 `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in the P0-W2 test-contract
@@ -76,9 +78,6 @@ Work order:
 10. `MC-94` — the rejection contact sheet and per-program oracle render have no
     artifact or tool.
 11. `MC-91` — the residual sample tool and ledger have no operational contract.
-12. `MC-82` — the clear-case margin's owning stage; one rule, and it decides
-    whether the tangent-cut rejection fixture exists at all.
-13. `MC-83` — the answer-freedom check's scope; one rule in the `05` contract.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
 
@@ -414,83 +413,6 @@ the release-identity helper it shares with `05`, plus a test doc for the
 sampling and differential. The seed and the release-id derivation are the
 owner's decision; the rest is technical.
 
-#### MC-82 — the clear-case margin has no owning stage and the tangent-cut rejection fixture has no expected failure
-
-[`graph-content.md`](../requirements/graph-content.md#42-tolerance) states the
-margin: "A predicate used by a task must be decided by at least
-`100 × geometric_tolerance`, default `1e-4` relative. Below that the task is
-rejected." It names "a cut tangent to a face" as the degenerate program the rule
-exists to catch.
-[`pipeline/testing/fixtures/README.md`](pipeline/testing/fixtures/README.md#rejection-fixtures)
-places that program in the rejection set and says the assertion is in
-[`02c`](pipeline/02c-build-cad-graph.md). `02c` has no margin rule: its pair
-emission is per reference class with the tolerance recorded, and the only
-implemented margin filter is `02b`'s point-probe filter
-([`02b-execute-cadquery.md`](pipeline/02b-execute-cadquery.md)).
-
-The chain accepts the program today. Four tangent-cut programs were run end to
-end at `p0` — a cylinder tangent to a face, a bore whose wall is tangent to a
-face, a sphere tangent to a face, and a cylinder unioned tangent to a face — and
-all four passed `01d` to `05` with no failure row. The tangent bore is
-numerically degenerate: cutting a `r = 2` bore at `x = 3` from a 10 mm box
-removes half the cylinder's volume, and `02b` records the resulting shape as a
-solid state. A task can therefore ask for and score a volume derived from a
-tangent cut.
-
-Two readings are consistent with the requirement and they disagree about the
-fixture:
-
-- **Construction rule.** `02c` emits the pair with its tolerance; `03b`
-  reconstructs the predicate's margin and rejects the clue below
-  `100 × geometric_tolerance` with a `03b` reason code. The rejection fixture
-  records `03b-construct-task-definitions` and that reason. This matches the
-  requirement's own sentence and `graph-content.md` §4.1, where an unemitted
-  pair is not a candidate rather than a defect.
-- **Emission rule.** `02c` drops a below-margin pair. Then `02c`'s contract needs
-  the rule and a reason, and the fixture records `02c`, which is what the
-  fixtures README assumed.
-
-The recommendation is the construction rule, so the margin is decided once,
-where the predicate a task uses is built. Either way the rejection fixture stays
-absent rather than recording a guessed failure.
-
-#### MC-83 — the answer-freedom check has no stated boundary around the program text
-
-[`05-validate-and-export-release.md`](pipeline/05-validate-and-export-release.md#validation-modes)
-says "Check that the prompt is answer-free", and
-[`prompt-content.md`](../requirements/prompt-content.md#1-prompt-parts) says "The
-prompt does not contain the answer or any hidden identifier". The prompt is
-defined as the frame line plus the program text, the question, the clues, and
-the choices, so a literal reading makes the program text part of the checked
-region.
-
-`05`'s `answerAppearsInPrompt` searches the whole prompt for the canonical
-answer text. A number therefore matches its own digits inside the program: a
-60-program fixture run produced a volume task whose answer is `0` and whose
-program contains `moveTo(0, 0)`, and `05` blocked the run with "prompt contains
-the gold answer". Nothing in that prompt tells the LLM model the volume; the number
-is part of the input the LLM model must reason about, and any task whose answer
-digits appear among the program's literals is rejected the same way. A
-multiple-choice answer would fail identically, because the label appears in the
-rendered choice list; no P0 row uses choices yet, so that case is unverified.
-
-The same run also binds a zero-volume degenerate solid as a volume target, which
-is what produced the `0`. `02b` now records it as a solid state because
-`geometry-classification.md` defines `is_solid` as "contains at least one
-solid", so that part follows the contract; whether such a state may be a task
-target is a separate question and is not part of this entry.
-
-The decision needed is the checked region and the comparison:
-
-- exclude the fenced program block, or exclude everything before the question,
-  and check the question, clues, and choices — the recommendation, because the
-  program is input rather than authored text;
-- for a multiple-choice row, compare the answer value rather than the label, or
-  exclude the choice list and rely on the separate choice-pool checks.
-
-The `05` contract gains one sentence with the region, and the check keeps its
-meaning: an authored prompt part never states the answer.
-
 ## P1
 
 ### Product (P1)
@@ -543,6 +465,52 @@ closed in the 2026-11-25 benchmark-program-set pass.
   is removed.
 - `MC-79` — with no AST child tables, the program columns live once on
   `ast_program`; the common-column claim has no child-table subject.
+
+## Closed in the 2026-11-27 answer-freedom pass
+
+- `MC-83` — the answer-freedom check had no boundary around the program text.
+  [`prompt-content.md`](../requirements/prompt-content.md#1-prompt-parts) says
+  "the prompt does not contain the answer", and the prompt is defined as the
+  frame line, the program text, the question, the clues, and the choices, so a
+  literal reading made the program text part of the checked region. `05` searched
+  the whole prompt, and a volume task with answer `0` was blocked because the
+  program contains `moveTo(0, 0)`.
+  **Decision: the checked region is the authored prose.** The program text is
+  input the LLM model must reason about, and an answer value that is one of its
+  literals is not a leak; the choice list is answer data, and listing the gold
+  answer among the choices is the task, with `choice_pool_valid` as its own
+  check. The rule is in
+  [`05` validate and export release §Scope](pipeline/05-validate-and-export-release.md#scope):
+  the prompt minus the fenced program block and minus the lines the choice list
+  contributes, which leaves the frame line, the question, and the clues. A label
+  answer is compared by the answer value behind the label, because a label is an
+  index into the choice list and can never be unique in the text.
+  `test_05_answer_freedom` pins the boundary: a literal in the program passes,
+  the same value in the question or a clue blocks, an answer of `12` does not
+  match a `120`, and a prompt with no fence is checked whole.
+
+## Closed in the 2026-11-27 clear-case-margin pass
+
+- `MC-82` — the clear-case margin had no owning stage. `graph-content.md` §4.2
+  says a task built on a below-margin predicate is rejected and names a cut
+  tangent to a face as the case it catches; the fixtures README placed that
+  program in the rejection set with the assertion in `02c`; `02c` has no margin
+  rule, and `03b`'s validity table already carried `predicate_margin`.
+  **Decision: the margin is a construction rule, owned by `03b`.** The rule is
+  now written out at
+  [`03b`/`a-construction.md` §Clear-case margin](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#clear-case-margin):
+  the two bands, the entity size `d` each predicate uses, the zero-tolerance and
+  threshold cases, and that an undecided predicate fails `predicate_margin` with
+  `by_design` rather than rejecting the program. `02c` keeps emitting the pair
+  with its tolerance, so the graph does not hide the fact.
+  The tangent-cut rejection fixture is **withdrawn**, not moved: four tangent-cut
+  programs pass `01d` to `05` unchanged, and the tangent bore's pairs are exactly
+  decided while its geometry is wrong (half the cylinder is cut and a spurious
+  mid-plane face appears). The margin has nothing to reject in that program, so a
+  fixture asserting `predicate_margin` on it would be a promise the constructor
+  cannot keep. The check is tested with constructed relation rows instead, as
+  [`test_03b_predicate_margin`](pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md)
+  names, and the fixtures README records why the program is not there.
 
 ## Closed in the 2026-11-27 row-identity pass
 

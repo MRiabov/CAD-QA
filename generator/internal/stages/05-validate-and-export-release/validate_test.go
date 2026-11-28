@@ -1,0 +1,112 @@
+package validate_and_export_release
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+)
+
+func numberAnswer(value string) iocontracts.AnswerValue {
+	return iocontracts.AnswerValue{ValueKind: "number", NumberText: &value}
+}
+
+func labelAnswer(label string) iocontracts.AnswerValue {
+	return iocontracts.AnswerValue{ValueKind: "label", Label: &label}
+}
+
+func numberRow(prompt, answer string) iocontracts.ReleaseRow {
+	return iocontracts.ReleaseRow{Prompt: prompt, GoldAnswer: numberAnswer(answer)}
+}
+
+const probeProgram = "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.moveTo(0, 0)\n"
+
+func promptWithProgram(question string) string {
+	return "Directions use the program frame: +x is right, +y is back, +z is up.\n\n" +
+		"```python\n" + probeProgram + "```\n\n" + question + "\n"
+}
+
+func TestAnswerInProgramTextIsNotALeak(t *testing.T) {
+	row := numberRow(promptWithProgram("What is the volume of the target solid state?"), "0")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("a zero answer matched the program's own moveTo(0, 0) literal")
+	}
+}
+
+func TestAnswerInQuestionIsALeak(t *testing.T) {
+	row := numberRow(promptWithProgram("What is the volume of the state with volume 0?"), "0")
+
+	if !answerAppearsInPrompt(row) {
+		t.Fatal("a zero answer stated in the question was not found")
+	}
+}
+
+func TestAnswerInClueListIsALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the volume of the target solid state?") +
+		"\n1. Its bounding box is 120 mm wide.\n2. Its volume is 1000 cubic millimetres.\n"
+	row := numberRow(prompt, "1000")
+
+	if !answerAppearsInPrompt(row) {
+		t.Fatal("an answer stated in a clue was not found")
+	}
+}
+
+func TestAnswerMustMatchAWholeNumber(t *testing.T) {
+	row := numberRow(promptWithProgram("What is the volume of the target solid state?"), "12")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("an answer of 12 matched the 120 in the question")
+	}
+}
+
+func TestAnswerInChoiceListIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("Which volume matches every condition below?") +
+		"\nA. 100\nB. 200\nC. 300\nD. 400\nE. 500\n"
+	row := iocontracts.ReleaseRow{
+		Prompt:     prompt,
+		GoldAnswer: labelAnswer("B"),
+		Choices: []iocontracts.ReleaseChoice{
+			{Label: "A", Candidate: "100"},
+			{Label: "B", Candidate: "200"},
+			{Label: "C", Candidate: "300"},
+			{Label: "D", Candidate: "400"},
+			{Label: "E", Candidate: "500"},
+		},
+	}
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the gold label or its choice value was treated as a leak")
+	}
+}
+
+func TestLabelAnswerIsCheckedByItsValue(t *testing.T) {
+	prompt := promptWithProgram("Which volume is 200 cubic millimetres?") +
+		"\nA. 100\nB. 200\nC. 300\nD. 400\nE. 500\n"
+	row := iocontracts.ReleaseRow{
+		Prompt:     prompt,
+		GoldAnswer: labelAnswer("B"),
+		Choices: []iocontracts.ReleaseChoice{
+			{Label: "A", Candidate: "100"},
+			{Label: "B", Candidate: "200"},
+			{Label: "C", Candidate: "300"},
+			{Label: "D", Candidate: "400"},
+			{Label: "E", Candidate: "500"},
+		},
+	}
+
+	if !answerAppearsInPrompt(row) {
+		t.Fatal("the question states the value behind the gold label and was not found")
+	}
+}
+
+func TestPromptWithoutAProgramBlockIsCheckedWhole(t *testing.T) {
+	row := numberRow("Directions use the program frame.\n\nWhat is the volume of 7 states?", "7")
+
+	if !answerAppearsInPrompt(row) {
+		t.Fatal("a prompt with no code block was not checked")
+	}
+	if strings.Contains(authoredPromptText(row), "```") {
+		t.Fatal("the checked region kept a code fence")
+	}
+}

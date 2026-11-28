@@ -2,9 +2,9 @@
 """02b execute CadQuery — runtime captures or a failure tombstone.
 
 The walking skeleton executes the flat program statement by statement in the
-worker process and captures solid states, entity fingerprints, incidence, and
-effects. The 30-second child-process isolation, point probes, and dense pair
-distances are the 02b depth work (P0-W3); see
+worker process and captures solid states, entity fingerprints, incidence,
+effects, and the point probes of the bindable states. The 30-second child-process
+isolation and the dense pair distances are the 02b depth work (P0-W3); see
 ``docs/dataset/implementation/pipeline/02b-execute-cadquery.md``.
 """
 
@@ -45,6 +45,10 @@ from cadqa_dataset_generator.parquet_writer import (
 from cadqa_dataset_generator.s02a_extract_cadquery_ast.extract import (
     AST_SCHEMA_VERSION,
 )
+from cadqa_dataset_generator.s02b_point_probes import (
+    bindable_state_ids,
+    capture_point_probes,
+)
 from cadqa_dataset_generator.schemas import (
     FAILURE_RECORD,
     RUNTIME_TABLES,
@@ -52,7 +56,7 @@ from cadqa_dataset_generator.schemas import (
 
 PIPELINE_STAGE = "02b_execute_cadquery"
 RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v2"
-EXTRACTOR_VERSION = "1"
+EXTRACTOR_VERSION = "2"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -119,6 +123,26 @@ def _vector(value: Any) -> dict[str, float]:
     return point(value.x, value.y, value.z)
 
 
+def _edge_fingerprint_fields(edge: Any) -> dict[str, Any]:
+    """Return the canonical edge fingerprint fields.
+
+    The two endpoints are an unordered pair: a face traverses an edge in the
+    opposite direction from the shape, so the pair is sorted before hashing.
+    Otherwise one topological edge would get two IDs and the face topology
+    would not resolve against the entity table.
+    """
+
+    endpoints = sorted(
+        (_vector(edge.startPoint()), _vector(edge.endPoint())),
+        key=lambda endpoint: (endpoint["x"], endpoint["y"], endpoint["z"]),
+    )
+    return {
+        "start": endpoints[0],
+        "end": endpoints[1],
+        "length": round_double(edge.Length()),
+    }
+
+
 def _version(package: str) -> str:
     try:
         return importlib.metadata.version(package)
@@ -135,8 +159,22 @@ def _ocp_version() -> str:
         return "unknown"
 
 
-def _is_solid_like(value: Any) -> bool:
+def _is_shape_like(value: Any) -> bool:
     return hasattr(value, "Volume") and hasattr(value, "Faces")
+
+
+def _is_solid_state(shape: Any) -> bool:
+    """Return whether a state-producing value is a solid state.
+
+    A solid state contains at least one solid; a shell, face, edge, wire, or
+    vertex does not, even though each is a `cadquery.Shape`
+    (`geometry-classification.md`). Volume is not the test: a degenerate solid
+    can close with zero volume and is still a solid state.
+    """
+
+    if not _is_shape_like(shape):
+        return False
+    return len(shape.Solids()) >= 1
 
 
 def _shape_of(value: Any) -> Any:
@@ -178,13 +216,7 @@ def capture_entities(
             }
         )
     for edge in shape.Edges():
-        start = edge.startPoint()
-        end = edge.endPoint()
-        fields = {
-            "start": _vector(start),
-            "end": _vector(end),
-            "length": round_double(edge.Length()),
-        }
+        fields = _edge_fingerprint_fields(edge)
         fhash = fingerprint_sha256("edge", fields)
         if ("edge", fhash) in seen:
             raise RuntimeFailure(
@@ -297,12 +329,7 @@ def capture_topology(
         face_hash = fingerprint_sha256("face", face_fields)
         face_id = lookup["by_category_hash"][("face", face_hash)]
         for edge in face.Edges():
-            edge_fields = {
-                "start": _vector(edge.startPoint()),
-                "end": _vector(edge.endPoint()),
-                "length": round_double(edge.Length()),
-            }
-            edge_hash = fingerprint_sha256("edge", edge_fields)
+            edge_hash = fingerprint_sha256("edge", _edge_fingerprint_fields(edge))
             edge_id = lookup["by_category_hash"].get(("edge", edge_hash))
             if edge_id is None:
                 raise RuntimeFailure(
@@ -311,13 +338,8 @@ def capture_topology(
             emit("face_has_edge", face_id, edge_id)
             edge_to_faces.setdefault(edge_id, []).append(face_id)
     for edge in shape.Edges():
-        edge_fields = {
-            "start": _vector(edge.startPoint()),
-            "end": _vector(edge.endPoint()),
-            "length": round_double(edge.Length()),
-        }
         edge_id = lookup["by_category_hash"][
-            ("edge", fingerprint_sha256("edge", edge_fields))
+            ("edge", fingerprint_sha256("edge", _edge_fingerprint_fields(edge)))
         ]
         for vertex in edge.Vertices():
             vertex_hash = fingerprint_sha256(
@@ -377,7 +399,7 @@ def _state_shape_snapshot(
             len(shape.Vertices()),
             material,
         ),
-        "is_solid": shape.Volume() > 0,
+        "is_solid": _is_solid_state(shape),
         "is_valid": bool(shape.isValid()),
         "volume": round_double(shape.Volume()),
         "bbox_min": bbox["min"],
@@ -535,6 +557,9 @@ def execute(
 
     rows: dict[str, list[dict[str, Any]]] = {name: [] for name in RUNTIME_TABLES}
     states: list[dict[str, Any]] = []
+    # Probe capture needs the shape after the program finishes, so the state
+    # shapes are kept until then. Only bindable states are probed.
+    state_shapes: list[tuple[str, Any, dict[str, int] | None]] = []
     state_var: dict[str, str] = {}
     operation_by_var = {row["result_var"]: row for row in operations}
 
@@ -576,14 +601,15 @@ def execute(
         if operation is None:
             continue
         value = namespace[variable]
-        result_kind = _classify(value)
+        resolved = _shape_of(value)
+        result_kind = _classify(value, resolved)
         state_id = None
         if operation["is_state_producing"]:
-            shape = _shape_of(value)
-            if not _is_solid_like(shape):
+            shape = resolved
+            if not _is_solid_state(shape):
                 raise RuntimeFailure(
                     "non_solid_result",
-                    f"{operation['method']} returned no solid",
+                    f"{operation['method']} returned no solid state",
                     operation_id=operation["operation_id"],
                     line=statement.lineno,
                 )
@@ -600,6 +626,7 @@ def execute(
             rows["runtime_entities.parquet"].extend(entity_rows)
             rows["runtime_topology.parquet"].extend(topology_rows)
             states.append(shape_snapshot)
+            state_shapes.append((state_id, shape, operation["source_span"]))
             previous = (
                 state_var.get(operation["receiver_var"])
                 if operation["receiver_var"]
@@ -666,6 +693,26 @@ def execute(
             "missing_state", "the final state is not the last shape_snapshot"
         )
 
+    bindable = bindable_state_ids(request.implementation_scope, states)
+    try:
+        for state_id, shape, span in state_shapes:
+            if state_id not in bindable:
+                continue
+            rows["runtime_point_probes.parquet"].extend(
+                capture_point_probes(
+                    program_id=program_id,
+                    program_sha256=program_sha256,
+                    state_id=state_id,
+                    shape=shape,
+                    bbox=_bbox(shape),
+                    span=span,
+                )
+            )
+    except Exception as exc:
+        raise RuntimeFailure(
+            "geometry_capture", f"{type(exc).__name__}: {exc}"
+        ) from exc
+
     program_row = _runtime_program_row(
         program_id=program_id,
         program_sha256=program_sha256,
@@ -703,10 +750,16 @@ def _volume_of(rows: dict[str, list[dict[str, Any]]], state_id: str | None) -> f
     return 0.0
 
 
-def _classify(value: Any) -> str:
+def _classify(value: Any, resolved: Any) -> str:
+    """Classify a runtime result into its `ResultKind`.
+
+    `resolved` is that result with `val()` already applied, so the frame is
+    unwrapped once and not a second time.
+    """
+
+    inner = resolved
     if hasattr(value, "val"):
-        inner = value.val()
-        if _is_solid_like(inner):
+        if _is_shape_like(inner):
             return "shape"
         if inner is None:
             return "none"
@@ -718,7 +771,7 @@ def _classify(value: Any) -> str:
         if name == "Edge":
             return "edge"
         return "workplane"
-    if _is_solid_like(value):
+    if _is_shape_like(value):
         return "shape"
     if isinstance(value, list):
         return "shape_list"

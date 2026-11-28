@@ -69,7 +69,18 @@ omit a check the skeleton skips.
 - Validate the release table schema and row counts. The table is the union of
   `04`'s revision parts; `05` deduplicates by `task_id` and keeps the highest
   revision sequence, so the exported table has one row per task.
-- Check that the prompt is answer-free.
+- Check that the authored prompt text is answer-free. The prompt has parts
+  ([`prompt-content.md` §1](../../requirements/prompt-content.md#1-prompt-parts)):
+  the frame convention, the program text, the question, the clue list, and the
+  choice list. The program text is input the LLM model has to reason about, and a
+  numeric answer that happens to appear among the program's own literals is not
+  a leak; the choice list is answer data, and `choice_pool_valid` is the check
+  that keeps it honest. The checked region is the prompt with the fenced program
+  block removed and with a line the choice list contributes removed, which
+  leaves the frame line, the question, and the clue list. The answer is compared
+  by its canonical text; a label answer is compared by the answer value that
+  label stands for, because a label is an index into the choice list and can
+  never be unique in the text.
 - Check `task_id` uniqueness and exactly one answer set per row.
 - Check the release projection: recompute `prompt_sha256` from the `prompt`
   bytes, check `clue_types` against `clue_reduction_form_profile`, check

@@ -1,0 +1,13 @@
+{
+  "fixture_set_version": 1,
+  "programs": [
+    {
+      "fixture_id": "no-solid-state",
+      "rejects_at": "02b-execute-cadquery",
+      "expected_reason_code": "no_state",
+      "expected_disposition": "corpus_defect",
+      "program_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.circle(5)\nresult = wp2\n",
+      "program_sha256": "039cff6c6c027f7864b7132b00a539c3694de3e0fc95107ec75c25ef4bc1b322"
+    }
+  ]
+}

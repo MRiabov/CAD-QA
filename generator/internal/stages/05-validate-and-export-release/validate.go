@@ -40,7 +40,7 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if !strings.HasPrefix(row.Prompt, "Directions use the program frame:") {
 		return fmt.Errorf("prompt has no frame convention")
 	}
-	if answerAppearsInPrompt(row.Prompt, row.GoldAnswer) {
+	if answerAppearsInPrompt(row) {
 		return fmt.Errorf("prompt contains the gold answer")
 	}
 	if sha256Text(row.Prompt) != row.PromptSHA256 {
@@ -179,16 +179,89 @@ func validateCompleteness(reports []iocontracts.GraphCompletenessReport) error {
 	return nil
 }
 
-func answerAppearsInPrompt(prompt string, answer iocontracts.AnswerValue) bool {
-	text := canonicalAnswerText(answer)
+// authoredPromptText returns the prompt parts the answer must not appear in.
+//
+// The prompt is the frame line, the program text, the question, the clue list,
+// and the choice list (prompt-content.md section 1). The program is input the
+// LLM model reasons about, so a numeric answer that happens to be one of the
+// program's literals is not a leak; the choice list is answer data, and listing
+// the gold answer among the choices is the task rather than a leak. Both are
+// removed, leaving the frame line, the question, and the clues.
+func authoredPromptText(row iocontracts.ReleaseRow) string {
+	return dropChoiceLines(dropFencedBlock(row.Prompt), row.Choices)
+}
+
+// dropFencedBlock removes the first fenced code block, which the prompt shell
+// places the program text in.
+func dropFencedBlock(prompt string) string {
+	open := strings.Index(prompt, "```")
+	if open < 0 {
+		return prompt
+	}
+	body := prompt[open+len("```"):]
+	closing := strings.Index(body, "```")
+	if closing < 0 {
+		return prompt
+	}
+	return prompt[:open] + body[closing+len("```"):]
+}
+
+// dropChoiceLines removes the lines the choice list contributes. The label comes
+// from the release row, so the check never has to guess the renderer's format;
+// a line without a label is left in the checked region.
+func dropChoiceLines(text string, choices []iocontracts.ReleaseChoice) string {
+	if len(choices) == 0 {
+		return text
+	}
+	prefixes := make([]string, 0, len(choices))
+	for _, choice := range choices {
+		prefixes = append(prefixes, choice.Label+". ")
+	}
+	lines := strings.Split(text, "\n")
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		drop := false
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(trimmed, prefix) {
+				drop = true
+				break
+			}
+		}
+		if !drop {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
+}
+
+// answerAppearsInPrompt reports whether the checked region states the answer. A
+// label answer is resolved to the answer value it stands for, because the label is
+// index into the choice list.
+func answerAppearsInPrompt(row iocontracts.ReleaseRow) bool {
+	text := canonicalAnswerText(row.GoldAnswer)
+	if row.GoldAnswer.ValueKind == "label" {
+		text = choiceCandidate(row.Choices, derefString(row.GoldAnswer.Label))
+	}
 	if text == "" {
 		return false
 	}
-	if answer.ValueKind == "number" || answer.ValueKind == "integer" {
+	region := authoredPromptText(row)
+	if row.GoldAnswer.ValueKind == "number" || row.GoldAnswer.ValueKind == "integer" {
 		pattern := regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(text) + `([^0-9.]|$)`)
-		return pattern.MatchString(prompt)
+		return pattern.MatchString(region)
 	}
-	return strings.Contains(prompt, text)
+	return strings.Contains(region, text)
+}
+
+// choiceCandidate returns the answer value one label stands for.
+func choiceCandidate(choices []iocontracts.ReleaseChoice, label string) string {
+	for _, choice := range choices {
+		if choice.Label == label {
+			return choice.Candidate
+		}
+	}
+	return ""
 }
 
 func canonicalAnswerText(answer iocontracts.AnswerValue) string {

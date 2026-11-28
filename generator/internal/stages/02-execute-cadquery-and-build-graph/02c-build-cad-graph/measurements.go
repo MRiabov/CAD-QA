@@ -193,6 +193,22 @@ func (b *builder) operationMeasurements() error {
 	return nil
 }
 
+func (b *builder) probeMeasurements() error {
+	for _, probe := range b.records.Probes {
+		subject, ok := b.entityKeys[probe.ProbeID]
+		if !ok {
+			return fmt.Errorf("point probe %q has no graph node", probe.ProbeID)
+		}
+		if err := b.addMeasurement(subject, nil, iocontracts.MeasureProbePoint, pointValue(probe.Point), iocontracts.UnitMillimetre, "runtime_point_probe"); err != nil {
+			return err
+		}
+		if err := b.addMeasurement(subject, nil, iocontracts.MeasureDistanceToFaceSurface, scalarValue(probe.DistanceToFaceSurface), iocontracts.UnitMillimetre, "runtime_point_probe"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func allEntityTypes() []iocontracts.CADGraphEntityType {
 	return []iocontracts.CADGraphEntityType{
 		iocontracts.CADGraphEntityCadQueryScript,
@@ -208,6 +224,7 @@ func allEntityTypes() []iocontracts.CADGraphEntityType {
 		iocontracts.CADGraphEntityCadQueryPath,
 		iocontracts.CADGraphEntityRegion,
 		iocontracts.CADGraphEntityCadQuerySelectorResult,
+		iocontracts.CADGraphEntityPointProbe,
 	}
 }
 

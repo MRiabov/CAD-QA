@@ -1,12 +1,12 @@
 // Package build_cad_graph implements 02c build CAD graph.
 //
-// The walking skeleton builds the subset of the P0 rule table that the thin
-// 02a/02b records support: the program, operations, features, solid states,
-// entities, endpoints, profiles, workplanes, and regions, with the relations
-// and measurements those records make mandatory. Point probes, pair distances,
-// cadQueryProfile/region metrics, and the P1 relations are P0-W3 work; the rule set is
-// named by GraphRuleSetVersion so a later pass can extend it without changing
-// the graph identity.
+// The builder emits the subset of the P0 rule table that the 02a/02b records
+// support: the program, operations, features, solid states, entities,
+// endpoints, profiles, workplanes, regions, and point probes, with the
+// relations and measurements those records make mandatory. Pair distances,
+// region metrics, and the P1 relations are later work; the rule set is named by
+// GraphRuleSetVersion so extending it changes the graph identity instead of
+// silently reusing one.
 package build_cad_graph
 
 import (
@@ -20,7 +20,7 @@ import (
 )
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
-const GraphRuleSetVersion = "cadqa-graph-rules-w2"
+const GraphRuleSetVersion = "cadqa-graph-rules-w3"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 const GraphSchemaVersion = "cadqa-graph-v1"
@@ -61,6 +61,7 @@ type extraction struct {
 	Entities           []iocontracts.RuntimeEntityRow
 	Topology           []iocontracts.RuntimeTopologyRow
 	RuntimeWP          []iocontracts.RuntimeWorkplaneRow
+	Probes             []iocontracts.RuntimePointProbeRow
 	Effects            []iocontracts.RuntimeEffectRow
 }
 
@@ -134,6 +135,9 @@ func readExtraction(input Input) (extraction, error) {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_workplanes.parquet"), input.ProgramID, func(row iocontracts.RuntimeWorkplaneRow) string { return row.ProgramID }, &records.RuntimeWP); err != nil {
+		return extraction{}, err
+	}
+	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_point_probes.parquet"), input.ProgramID, func(row iocontracts.RuntimePointProbeRow) string { return row.ProgramID }, &records.Probes); err != nil {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_effects.parquet"), input.ProgramID, func(row iocontracts.RuntimeEffectRow) string { return row.ProgramID }, &records.Effects); err != nil {

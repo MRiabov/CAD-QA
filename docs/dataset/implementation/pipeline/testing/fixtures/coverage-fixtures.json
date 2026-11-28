@@ -1,0 +1,107 @@
+{
+  "fixture_set_version": 1,
+  "cache_revision": "cadevolve-sources-2026-11-27",
+  "cache_schema_version": "cadevolve-parquet-v1",
+  "pool_row_count": 1998810,
+  "programs": [
+    {
+      "fixture_id": "circle-loft-bore",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_profile",
+        "cadquery_workplane",
+        "feature_added_region"
+      ],
+      "source_id": "src_f42ec48ab940dd78",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000331_12a935cd9b684f879c0505fe_trimesh_002+r09+s80+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000331_12a935cd9b684f879c0505fe_trimesh_002",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:d9953e938add2bed1095e46fe783e9fdde094b5e9bc7f541c097a2f51ddbca3f",
+      "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(35)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(30)\nwp6 = wp5.workplane(offset=197)\nwp7 = wp6.circle(33)\nwp8 = wp7.loft(combine=1)\nwp9 = wp3.cut(wp8)\nresult = wp9\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(35)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(30)\nwp6 = wp5.workplane(offset=197)\nwp7 = wp6.circle(33)\nwp8 = wp7.loft(combine=1)\nwp9 = wp3.cut(wp8)\nresult = wp9\n",
+      "program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    },
+    {
+      "fixture_id": "polyline-bracket",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_workplane",
+        "feature_added_region"
+      ],
+      "source_id": "src_5ed0da59db758cd2",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000230_a01a91841c8f48a5bf75924b_trimesh_000+r08+s95+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000230_a01a91841c8f48a5bf75924b_trimesh_000",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:114dcef29c2adf320ee63b9569efc485be0cf0ef4611243c0096443077ef8fc9",
+      "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XZ\", origin=(-108, -14, -50))\nwp2 = wp1.polyline([[0, 0], [0, 100], [8, 100], [208, 0]])\nwp3 = wp2.close()\nwp4 = wp3.extrude(27)\nwp5 = cq.Workplane(\"XZ\", origin=(-108, -14, -50))\nwp6 = wp5.polyline([[8, 100], [208, 0], [8, 0]])\nwp7 = wp6.close()\nwp8 = wp7.extrude(-27)\nresult = wp8\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XZ\", origin=(-108, -14, -50))\nwp2 = wp1.polyline([[0, 0], [0, 100], [8, 100], [208, 0]])\nwp3 = wp2.close()\nwp4 = wp3.extrude(27)\nwp5 = cq.Workplane(\"XZ\", origin=(-108, -14, -50))\nwp6 = wp5.polyline([[8, 100], [208, 0], [8, 0]])\nwp7 = wp6.close()\nwp8 = wp7.extrude(-27)\nresult = wp8\n",
+      "program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    },
+    {
+      "fixture_id": "cylinder-loft-counterbore",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_profile",
+        "cadquery_workplane",
+        "feature_added_region"
+      ],
+      "source_id": "src_ba7bfe3d90815dce",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000243_4829bc0645d6414d9b5cec31_trimesh_006+r15+s85+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000243_4829bc0645d6414d9b5cec31_trimesh_006",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:ff251556c394c0ea5dcbaf18748993381af0435c6d97545bbb8f22b4fbc04f58",
+      "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.cylinder(95, 100)\nwp3 = cq.Workplane(\"XY\")\nwp4 = wp3.circle(88)\nwp5 = wp4.workplane(offset=95)\nwp6 = wp5.circle(27)\nwp7 = wp6.loft()\nwp8 = wp2.cut(wp7)\nresult = wp8\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.cylinder(95, 100)\nwp3 = cq.Workplane(\"XY\")\nwp4 = wp3.circle(88)\nwp5 = wp4.workplane(offset=95)\nwp6 = wp5.circle(27)\nwp7 = wp6.loft()\nwp8 = wp2.cut(wp7)\nresult = wp8\n",
+      "program_sha256": "f413c84d79693e756ee55bea533e3392c5bd3c07aac88da955911d964d6d8aad"
+    },
+    {
+      "fixture_id": "box-intersect-extruded-circle",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_profile",
+        "cadquery_workplane",
+        "feature_added_region"
+      ],
+      "source_id": "src_033d4b9df1a9c5ad",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000232_5e5904b362dd41179fc77b86_trimesh_000+r22+s80+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000232_5e5904b362dd41179fc77b86_trimesh_000",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:48d8fb726bdb110d2c71b558231c4a343b1557102348e25d7e4a307a62dc85b9",
+      "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.box(200, 42, 172)\nwp3 = cq.Workplane(\"YZ\")\nwp4 = wp3.circle(28)\nwp5 = wp4.extrude(282)\nwp6 = wp5.translate([-141, 0, 0])\nwp7 = wp2.intersect(wp6)\nresult = wp7\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.box(200, 42, 172)\nwp3 = cq.Workplane(\"YZ\")\nwp4 = wp3.circle(28)\nwp5 = wp4.extrude(282)\nwp6 = wp5.translate([-141, 0, 0])\nwp7 = wp2.intersect(wp6)\nresult = wp7\n",
+      "program_sha256": "979c83f5f66f374a1be68d6d3d672e1d1a3e14223985deebbb17c6ebfe076850"
+    },
+    {
+      "fixture_id": "two-circle-loft",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_profile",
+        "cadquery_workplane",
+        "feature_added_region"
+      ],
+      "source_id": "src_afc0d901bddca22e",
+      "normalized_archive_member_path": "CADEvolve-C/ABC-C/00000105_52f7124261ae4c558f800775_trimesh_002+r13+s100+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ABC-C",
+      "path_family": "CADEvolve-C/ABC-C/00000105_52f7124261ae4c558f800775_trimesh_002",
+      "source_feature_tags": [],
+      "generator_id": "cadevolve_cadevolve_c_abc_c",
+      "normalized_source_code_hash": "sha256:2edf3704081914803eb209618d61e431402251c9b9bcaeb5ff734342a6699337",
+      "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(43)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(43)\nwp6 = wp5.workplane(offset=200)\nwp7 = wp6.circle(43)\nwp8 = wp7.loft()\nresult = wp8\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(43)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(43)\nwp6 = wp5.workplane(offset=200)\nwp7 = wp6.circle(43)\nwp8 = wp7.loft()\nresult = wp8\n",
+      "program_sha256": "e89b1f93bace6c17454c5afb9ade15299235d7f642437228fb318ab88bf5680e"
+    }
+  ]
+}

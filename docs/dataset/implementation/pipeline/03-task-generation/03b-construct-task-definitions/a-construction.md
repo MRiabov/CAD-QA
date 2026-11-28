@@ -137,7 +137,7 @@ evaluated only in a P1 run; a P0 run records no entry for it.
 | `clue_satisfied` | Every task clue is satisfied by the bound entities. |
 | `clue_narrows` | Every task clue narrows the possible answers. |
 | `clue_necessary` | Removing any task clue leaves at least two distinct answers, or changes the answer (`DS-REQ-34`, `TG-1`). |
-| `predicate_margin` | Every predicate a task uses is decided by at least the clear-case margin. |
+| `predicate_margin` | Every predicate a task uses is decided by at least the clear-case margin ([Clear-case margin](#clear-case-margin)). |
 | `answer_equivalence` | Every candidate in the answer-equivalent set produces the same answer under `same_answer`; an identity answer requires a singleton set (`DS-REQ-15`). |
 | `scalar_target_agrees` | For a scalar target, every remaining instance has the same value. |
 | `single_gold_answer` | The answer step produces exactly one gold answer. |
@@ -177,6 +177,47 @@ defect: it means the constructor did not run the rule.
 A P0 run also omits the P1 `shortcut_resistance` check; a P1 run carries it as a
 normal check, with the dependency operation count, the topology flag, and the
 reason in its detail.
+
+### Clear-case margin
+
+`predicate_margin` is decided per predicate, not per program. Two bands come from
+the tolerance, and a value between them is undecided:
+
+```text
+tolerance = geometric_tolerance × d
+margin    = 100 × geometric_tolerance × d
+```
+
+`geometric_tolerance` is the policy entry for the operand's unit
+([`graph-persistence.md`](../../extraction/graph-persistence.md)), so an override
+recorded on the relation or measurement moves both bands. `d` is the size of the
+entity the predicate is about, read from the graph, not from a kernel call: the
+diagonal of the entity's `bounding_box` measurement for a face, edge, or vertex;
+the smaller endpoint's diagonal for a pair; the solid state's diagonal for a state
+property or a point. A point has no size of its own, which is why the state
+supplies the scale.
+
+- **Zero-tolerance predicate.** `coplanar_with`, `coaxial_with`, a parallel or
+  perpendicular relation, and a `distance` compared with zero are true when the
+  operand is within `tolerance` of zero and false when it is at least `margin`
+  from zero. Kernel noise on an exactly degenerate pair stays inside `tolerance`,
+  so an exactly parallel pair and an exact contact remain usable.
+- **Threshold predicate.** A comparison against a stated value is decided when
+  the threshold is at least `margin` from every candidate value it separates, as
+  the threshold rule in [`prompt-content.md`](../../../../requirements/prompt-content.md)
+  requires.
+- **Membership.** The probe carries the margin it was tested against, and a probe
+  that would have been undecided was dropped at `02b`; the constructor reads the
+  recorded margin and does not re-derive it.
+
+An undecided predicate fails `predicate_margin`, and the definition goes to the
+failure record with that reason and disposition `by_design`. The constructor does
+not widen the tolerance to keep the task.
+
+The margin is a definition rule, so the graph keeps the relation or measurement it
+was read from with its tolerance on the row; `02c` does not filter by it. An
+absence caused by the pair-emission bound is a different fact and is not reported
+as `predicate_margin`.
 
 ### Failure reasons
 

@@ -35,7 +35,7 @@ input.
 - `release.parquet` has 12 rows, every column the contract marks required, and
   unique `task_id`;
 - `prompt_sha256` matches the test's recomputation from `prompt` for every row,
-  and no `prompt` contains its gold answer value;
+  and no authored prompt part contains the gold answer;
 - `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
 - every multiple-choice row has at least five entries, labels contiguous from
   `A`, answer values distinct under `same_answer`, `gold_answer.label` among the
@@ -78,6 +78,15 @@ input.
 check: a repeated answer value under `same_answer`, a gap in the labels, a label
 outside `A` to `G`, a gold label absent from the pool, and a correct label whose
 value disagrees with the evidence set.
+
+`test_05_answer_freedom` — the answer-freedom check covers the frame line, the
+question, and the clue list, and not the program text or the choice list. A
+numeric answer that is one of the program's literals passes; the same value in
+the question or in a clue line blocks, with the row named. An answer of `12`
+does not match a `120` in the text. A multiple-choice row passes with its gold
+label and value in the choice list, and blocks when the question states the
+value behind the label. A prompt with no fenced block is checked whole, so the
+rule does not depend on the shell always rendering a program.
 
 `test_05_answer_hash_is_not_recomputed` — changing a non-answer column leaves
 `answer_sha256` unchanged, and changing the answer text changes

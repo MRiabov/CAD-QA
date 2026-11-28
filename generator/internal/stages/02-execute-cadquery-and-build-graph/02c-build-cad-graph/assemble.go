@@ -64,6 +64,9 @@ func assemble(records extraction, input Input) (graph, error) {
 	if err := b.regionNodes(); err != nil {
 		return graph{}, err
 	}
+	if err := b.probeNodes(); err != nil {
+		return graph{}, err
+	}
 	if err := b.provenanceRelations(); err != nil {
 		return graph{}, err
 	}
@@ -80,6 +83,9 @@ func assemble(records extraction, input Input) (graph, error) {
 		return graph{}, err
 	}
 	if err := b.operationMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.probeMeasurements(); err != nil {
 		return graph{}, err
 	}
 	if err := b.finalize(); err != nil {
@@ -567,6 +573,53 @@ func regionSign(featureKind string) (iocontracts.RegionSign, bool) {
 	default:
 		return "", false
 	}
+}
+
+// probeNodes creates one point_probe entity per runtime point probe, the
+// has_point_probe relation from its solid state, and the probe point and
+// distance measurements (graph-construction.md step 8).
+func (b *builder) probeNodes() error {
+	operationByState := map[string]string{}
+	for _, state := range b.records.States {
+		operationByState[state.StateID] = state.OperationID
+	}
+	for _, probe := range b.records.Probes {
+		operationID, ok := operationByState[probe.StateID]
+		if !ok {
+			return fmt.Errorf("point probe %q has no runtime state %q", probe.ProbeID, probe.StateID)
+		}
+		stateID := probe.StateID
+		attributes := &iocontracts.PointProbeAttributes{
+			ProbeIndex: int(probe.ProbeIndex),
+			IsInside:   probe.IsInside,
+			Classifier: iocontracts.ProbeClassifier(probe.Classifier),
+			Margin:     probe.Margin,
+		}
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityPointProbe,
+			probe.ProbeID,
+			probe.ProbeID,
+			&stateID,
+			&operationID,
+			iocontracts.CADGraphEntityAttributes{PointProbe: attributes},
+		); err != nil {
+			return err
+		}
+		stateNode, err := b.stateNode(probe.StateID)
+		if err != nil {
+			return err
+		}
+		if err := b.addRelation(
+			iocontracts.RelHasPointProbe,
+			stateNode,
+			b.entityKeys[probe.ProbeID],
+			"state_has_point_probe",
+			[]iocontracts.EvidenceRef{graphEntityRef(b.entityKeys[probe.ProbeID])},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (b *builder) provenanceRelations() error {

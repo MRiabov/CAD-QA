@@ -45,6 +45,21 @@ Two failures are distinguished. A constructor that skips `clue_narrows` fails th
 first assertion. A constructor that records a pass for a clue whose `after` count
 equals its `before` count fails the second.
 
+`test_03b_predicate_margin` — every accepted definition's `predicate_margin`
+detail names the predicate, its operand, the two bands, and the side it was
+decided on. The test feeds the check constructed relation and measurement rows
+instead of a program, because the margin is a predicate rule: a value inside
+`tolerance` of zero is decided true, a value at `tolerance` is decided true, a
+value between `tolerance` and `margin` is undecided and produces a
+`predicate_margin` failure with disposition `by_design`, and a value at the
+margin and beyond is decided false. A threshold clue whose threshold is inside
+the margin of a candidate value fails the same check, and a membership answer
+reads the margin the probe recorded rather than recomputing it.
+
+The test does not require a degenerate program. A tangent cut is not a witness:
+its pairs are exactly decided, so the check has nothing to reject (see
+[`../../fixtures/README.md`](../../fixtures/README.md#the-margin-is-not-a-program-fixture)).
+
 `test_03b_geometry_required` — `geometry_required` is recomputed from the
 solution sequence and the stored value equals the recomputed value. The
 0-clue 1-step volume and membership records

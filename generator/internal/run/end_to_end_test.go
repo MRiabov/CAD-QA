@@ -201,6 +201,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("fixture program %s normalized text drifted", program.CADEvolveID)
 		}
 	}
+	assertPointProbes(t, runDir, pool)
 
 	release, err := shared.ReadParquet[iocontracts.ReleaseRow](filepath.Join(releaseDir, "release.parquet"))
 	if err != nil {
