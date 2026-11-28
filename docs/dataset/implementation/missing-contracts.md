@@ -90,7 +90,7 @@ unsupported row with `no_valid_construction`
 `coverage` check only requires supported values. An incomplete `P0-W4b` can
 therefore pass every check while shipping less than the P0 vocabulary.
 
-**Recommendation.** Add a P0 vocabulary matrix — every P0 target category ×
+**Recommendation:** Add a P0 vocabulary matrix — every P0 target category ×
 answer meaning × clue type × clue reduction form × answer format — and require
 each row to have either a hand-authored gold record (an oracle or a golden
 record) or a recorded owner scope decision/`known_miss`. Make the `P0-W4b` pass
@@ -498,7 +498,7 @@ lists only the four `P0-W4a` fact kinds and says a later extension is a new
 - the threshold rule for a measured reference and for an angle;
 - the prompt label or template that makes each new fact renderable.
 
-**Recommendation.** Add a `TG-14` decision and a `P0-W4b` fact-vocabulary table
+**Recommendation:** Add a `TG-14` decision and a `P0-W4b` fact-vocabulary table
 with one row per fact kind: clue type, predicate, reference condition, threshold
 rule, and the `prompts.yaml` label/template that renders it. The table must cover
 the `DS-REQ-31` reference conditions; aggregation stays P1.
@@ -521,7 +521,7 @@ seven distinct candidates are kept when the penultimate set has more than seven.
 but no contract maps a typed fact to that text
 ([`prompt-templates.md`](prompt-templates.md#6-template-selection)).
 
-**Recommendation.** Add a typed choice-candidate union or an entity or entity-descriptor
+**Recommendation:** Add a typed choice-candidate union or an entity or entity-descriptor
 `AnswerValue` variant; make `distinguishing_facts` a typed fact union; define the
 selection rule for more than seven real options; and define the `04` mapping
 from a fact to the choice description. The `candidate`/`gold_answer` sentence is
@@ -542,7 +542,7 @@ names a three-face set and the nearest member, but the definition cannot say
 which clue bound that set. The edge–edge pair limitation is separate and remains
 `02c` Q1.
 
-**Recommendation.** Add a typed `reference_clue_id` (or `answer_reference`) to
+**Recommendation:** Add a typed `reference_clue_id` (or `answer_reference`) to
 `TaskDefinition`, include it in `definition_sha256`, and define a `03b` failure
 reason for a pair answer whose definition has no bound reference. The resolver
 reads that clue's bound set; the release does not need the full set.
@@ -561,7 +561,7 @@ records its expression, not its members, so a definition’s identity does not
 depend on which entity IDs a graph happened to contain. `BindingRef.Provenance`
 has the same problem if a filtered reference ever names an operation.
 
-**Recommendation.** Store a typed operation or CadQuery profile expression — method,
+**Recommendation:** Store a typed operation or CadQuery profile expression — method,
 argument, program position, or CadQuery profile kind — and render from that. No
 provenance clue should store an operation or profile graph ID.
 
@@ -583,7 +583,7 @@ per attempt) or the report artifact; the plan names a “yield report” and
 [`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#pass-3--batch-tour)
 names a batch field, but neither is a contract.
 
-**Recommendation.** Add one scope-constants input (a `scope-constants.yaml` or
+**Recommendation:** Add one scope-constants input (a `scope-constants.yaml` or
 run-manifest fields) carrying `implementation_scope`, the measured constants, the
 distribution/hash that produced them, and the reader. Define yield as accepted
 definitions per program (and per family and step count) over the stated sample,
@@ -599,7 +599,7 @@ the ledger key
 there is no release, and the plan’s P0-W2 scope table says `03a` emits a
 one-cell plan until `P0-W5`, so the dataset generator cannot produce a multi-cell sample.
 
-**Recommendation.** Add a definitions-only browser input (the `03b` parts plus
+**Recommendation:** Add a definitions-only browser input (the `03b` parts plus
 the task review ledger) or define a `P0-W4a` proto-release built from a committed
 test plan. Specify the 15–30 selection — which real graphs, which clue types and
 answer meanings — and record the verdict in the task review ledger.
@@ -614,7 +614,7 @@ solid-state/volume records are missing. The task-construction oracles are a
 different format and do not substitute for the golden record that pins the
 constructor output.
 
-**Recommendation.** Enumerate the M2 golden-record set (one per target/answer
+**Recommendation:** Enumerate the M2 golden-record set (one per target/answer
 pair or per fact kind, as the contract chooses) and commit the records, or record
 a scope cut. Update the golden-record test to discover and compare every record,
 not only `box-with-hole`.
@@ -630,7 +630,7 @@ contract (`MC-109`/`MC-110`), but the rest remain a gap. The known red
 `Test03bGoldenRecordContract` is different: it waits on the `02b` CadQuery selector
 capture in `P0-W3a`, as the plan records.
 
-**Recommendation.** Implement the named tests or record why a test is covered by
+**Recommendation:** Implement the named tests or record why a test is covered by
 another one and rename it in the contract. Keep the contract’s test names stable
 so a skipped rule is visible.
 
@@ -646,7 +646,7 @@ and the oracle README explains why the coordinates cannot be the parameter
 The `03b` field table says “the point for a position,” which reads as the
 coordinates and would render the answer into the prompt.
 
-**Recommendation.** Add a `position_point` variant (or a declared-point variant:
+**Recommendation:** Add a `position_point` variant (or a declared-point variant:
 face centroid, edge midpoint, vertex point, region centroid, solid-state
 centroid) to `AnswerParameter`, include it in `definition_sha256`, and render
 the question from it. This is required for the P0 `Position` meaning.
