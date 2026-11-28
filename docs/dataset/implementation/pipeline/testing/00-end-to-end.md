@@ -30,17 +30,20 @@ root; it allocates `run0001`.
 
 **Then** assert:
 
-- every program in the pool either appears in the release or has one failure row
-  naming its pipeline stage and reason, and the counts reconcile at every
-  pipeline stage: the count entering one equals the count leaving it plus the
-  failures recorded there;
+- every program in the pool either contributes at least one constructed task or
+  has one failure row naming its pipeline stage and reason; the program chain
+  reconciles from `01c` to `02c`, and the task chain reconciles from `03b`
+  through `04` to the exported table;
 - every release row has a non-empty answer-free `prompt` whose `prompt_sha256`
   recomputes from its bytes, one `answer_sha256`, and one answer set;
 - each constructed task's release row carries the definition's `gold_answer`
-  unchanged, and that value equals the graph measurement the answer meaning
-  reads — for the `03b-M1` one-step volume task, the final solid state's measured
-  volume — with the definition's `possible_answer_count = 1`,
-  `task_reasoning_step_count = 1`, and no clues;
+  unchanged, and that value equals the graph measurement its target entity
+  carries for the answer meaning: the final solid state's volume, the target
+  face's area, or the target edge's length. Every row is an M2 shape, so its
+  `task_reasoning_step_count` is 1–3 and its clue list accounts for the
+  remaining steps;
+- the constructed set covers the three M2 target/answer groups:
+  `solid_state`/`volume`, `face`/`area`, and `edge`/`length`;
 - each CADEvolve program family sits in exactly one split, and no `task_id`
   appears twice;
 - every multiple-choice row carries a `choices` pool whose correct label denotes
@@ -67,9 +70,10 @@ root; it allocates `run0001`.
   definition part, leaves the accepted definition parts byte-identical, and
   leaves `04` and the release unchanged.
 
-**TDD pin:** pins the chain's count reconciliation, the one-step volume row's
-answer against the graph measurement, split isolation, the skeleton validation mode's
-check set, and the manifest fields before any pipeline stage exists.
+**TDD pin:** pins the program-to-task count reconciliation, the M2 group
+coverage, each M2 answer against its graph measurement, split isolation, the
+skeleton validation mode's check set, and the manifest fields before any
+pipeline stage exists.
 
 ## Failure-mode tests
 

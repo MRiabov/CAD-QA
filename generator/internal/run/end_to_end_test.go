@@ -208,8 +208,8 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read release: %v", err)
 	}
-	if len(release) != len(pool.Programs) {
-		t.Fatalf("release has %d rows, want %d", len(release), len(pool.Programs))
+	if len(release) == 0 {
+		t.Fatalf("release has no rows")
 	}
 	failures, err := shared.ReadParquet[shared.FailureRecord](filepath.Join(releaseDir, "failures.parquet"))
 	if err != nil {
@@ -229,8 +229,13 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 	}
 	definitions := readDefinitions(t, runDir)
+	if len(definitions) != len(release) {
+		t.Fatalf("release has %d rows, %d definitions were constructed", len(release), len(definitions))
+	}
 	seenTasks := map[string]struct{}{}
 	familySplits := map[string]iocontracts.Split{}
+	programsWithTasks := map[string]struct{}{}
+	groups := map[string]struct{}{}
 	for _, row := range release {
 		if strings.TrimSpace(row.Prompt) == "" {
 			t.Fatalf("task %s has an empty prompt", row.TaskID)
@@ -250,36 +255,61 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if !ok {
 			t.Fatalf("task %s has no definition", row.TaskID)
 		}
-		if definition.PossibleAnswerCount != 1 || definition.TaskReasoningStepCount != 1 || len(definition.TaskClues) != 0 {
-			t.Fatalf("task %s definition = %#v", row.TaskID, definition)
+		programsWithTasks[row.ProgramSHA256] = struct{}{}
+		groups[string(definition.TargetCategory)+"/"+string(definition.AnswerMeaning)] = struct{}{}
+		if definition.TaskReasoningStepCount < 1 || definition.TaskReasoningStepCount > 3 {
+			t.Fatalf("task %s has %d reasoning steps, want 1..3", row.TaskID, definition.TaskReasoningStepCount)
+		}
+		if definition.TaskReasoningStepCount != len(definition.TaskClues)+1 {
+			t.Fatalf("task %s step count does not match its clue list", row.TaskID)
+		}
+		if row.TaskReasoningStepCount != definition.TaskReasoningStepCount || len(row.ClueTypes) != len(definition.TaskClues) {
+			t.Fatalf("task %s release step accounting differs from its definition", row.TaskID)
 		}
 		if canonicalAnswer(definition.GoldAnswer) != canonicalAnswer(row.GoldAnswer) {
 			t.Fatalf("task %s release gold answer differs from the definition", row.TaskID)
 		}
-		volume := graphVolume(t, runDir, row.ProgramSHA256)
-		value, err := strconv.ParseFloat(canonicalAnswer(row.GoldAnswer), 64)
+		measurementKind, ok := measurementForAnswer(definition.TargetCategory, definition.AnswerMeaning)
+		if !ok {
+			t.Fatalf("task %s has a non-M2 answer %s/%s", row.TaskID, definition.TargetCategory, definition.AnswerMeaning)
+		}
+		value := graphMeasurement(t, runDir, row.ProgramSHA256, definition.TargetBinding.EntityKey, measurementKind)
+		parsed, err := strconv.ParseFloat(canonicalAnswer(row.GoldAnswer), 64)
 		if err != nil {
 			t.Fatalf("task %s gold answer is not a number: %v", row.TaskID, err)
 		}
-		expectedText := strconv.FormatFloat(volume, 'g', 4, 64)
+		expectedText := strconv.FormatFloat(value, 'g', 4, 64)
 		if canonicalAnswer(row.GoldAnswer) != expectedText {
 			t.Fatalf("task %s answer %q is not the 4-significant-figure %q", row.TaskID, canonicalAnswer(row.GoldAnswer), expectedText)
 		}
-		tolerance := statedTolerance(t, row, volume)
-		if difference := abs(value - volume); difference > tolerance {
-			t.Fatalf("task %s answer %v differs from graph volume %v by more than %v", row.TaskID, value, volume, tolerance)
+		tolerance := statedTolerance(t, row, value)
+		if difference := abs(parsed - value); difference > tolerance {
+			t.Fatalf("task %s answer %v differs from graph measurement %v by more than %v", row.TaskID, parsed, value, tolerance)
 		}
 		if row.AnswerSHA256 == "" || row.AnswerSHA256 != definition.AnswerSHA256 {
 			t.Fatalf("task %s answer_sha256 does not match its definition", row.TaskID)
 		}
-		if row.AnswerEvidence.AnswerEquivalentCount != 1 {
-			t.Fatalf("task %s answer set has %d entries, want 1", row.TaskID, row.AnswerEvidence.AnswerEquivalentCount)
-		}
-		if row.TaskReasoningStepCount != 1 || len(row.ClueTypes) != 0 {
-			t.Fatalf("task %s is not a one-step clue-free row", row.TaskID)
+		if row.AnswerEvidence.AnswerEquivalentCount < 1 ||
+			int(row.AnswerEvidence.AnswerEquivalentCount) != definition.ValidityRecord.AnswerEquivalentSize {
+			t.Fatalf("task %s answer set size %d disagrees with the definition %d",
+				row.TaskID, row.AnswerEvidence.AnswerEquivalentCount, definition.ValidityRecord.AnswerEquivalentSize)
 		}
 	}
-	assertStageCountsReconcile(t, runDir)
+	for _, program := range pool.Programs {
+		if _, ok := programsWithTasks[program.ProgramSHA256]; !ok {
+			t.Fatalf("program %s has no constructed task", program.CADEvolveID)
+		}
+	}
+	for _, group := range []string{
+		string(iocontracts.TargetSolidState) + "/" + string(iocontracts.AnswerVolume),
+		string(iocontracts.TargetFace) + "/" + string(iocontracts.AnswerArea),
+		string(iocontracts.TargetEdge) + "/" + string(iocontracts.AnswerLength),
+	} {
+		if _, ok := groups[group]; !ok {
+			t.Fatalf("the M2 sample has no %s task", group)
+		}
+	}
+	assertStageCountsReconcile(t, runDir, len(release))
 
 	releaseManifestData, err := os.ReadFile(filepath.Join(releaseDir, "manifest.json"))
 	if err != nil {
@@ -740,8 +770,17 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read rejected release: %v", err)
 		}
-		if len(releaseRows) != len(pool.Programs)-1 {
-			t.Fatalf("release has %d rows, want %d", len(releaseRows), len(pool.Programs)-1)
+		if len(releaseRows) == 0 {
+			t.Fatalf("release has no rows for the two accepted programs")
+		}
+		accepted := map[string]struct{}{}
+		for _, program := range pool.Programs[1:] {
+			accepted[program.ProgramSHA256] = struct{}{}
+		}
+		for _, row := range releaseRows {
+			if _, ok := accepted[row.ProgramSHA256]; !ok {
+				t.Fatalf("release row for %s does not belong to an accepted program", row.ProgramSHA256)
+			}
 		}
 		failures, err := shared.ReadParquet[shared.FailureRecord](filepath.Join(rejectedRunDir, "release", "current", "failures.parquet"))
 		if err != nil {

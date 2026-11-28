@@ -114,9 +114,17 @@ The review queue also reads the task reasoning step support table from the run
 release. The clue-coloured scene additionally reads the `TaskDefinition`
 set and the CAD graph: the release row does not carry the clue-to-entity binding.
 The browser matches a graph entity to the shape by the geometric fingerprint —
-face centroid, area, normal, and bounding box; edge endpoints and length; vertex
-point — and two entities in one state and category with the same fingerprint are
-rejected at graph build, so the match is unique.
+face centroid, area, normal, and bounding box; unordered edge endpoints, length,
+and centroid; vertex point — and two entities in one state and category with the
+same fingerprint are rejected at graph build, so the match is unique.
+
+The scene has two toggles, both on by default. **x-ray** draws the target and
+clue-bound entities through the solid, so an occluded target edge or a face
+inside a cavity is visible. The visible part stays opaque; only the occluded
+part is a translucent ghost, so x-ray never makes the entity itself look
+transparent. **smooth** shades tessellated curved faces with a 30-degree crease
+threshold instead of flat triangles, so a cylindrical face reads as curved while
+a sharp edge stays sharp.
 
 When a release has already exported, `release.parquet` and the three ledgers sit
 in the release directory. The browser reads them from there; `--absence-ledger`

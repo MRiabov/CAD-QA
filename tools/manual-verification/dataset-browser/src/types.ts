@@ -154,6 +154,7 @@ export type PrimitiveKind = "triangles" | "lines";
 export interface MeshPart {
   primitive_kind: PrimitiveKind;
   color: Color;
+  key: string | null;
   positions: number[];
 }
 

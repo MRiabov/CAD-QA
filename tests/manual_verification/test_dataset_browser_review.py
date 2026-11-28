@@ -33,7 +33,7 @@ from browser_fixtures import (
 )
 from dataset_browser import LedgerStore, TaskIndex, build_handler
 from task_bindings import GraphIndex, graph_entity_paths, load_task_definitions
-from task_geometry import face_fingerprint
+from task_geometry import edge_fingerprint, face_fingerprint
 from task_ledgers import (
     absence_page,
     load_absence_ledger,
@@ -270,10 +270,46 @@ def test_scene_colours_the_target_and_clue_entities(tmp_path: Path) -> None:
     assert {item.key for item in scene.legend} == {"body", "edge", "target", "clue-1"}
     assert {label.text for label in scene.labels} == {"T", "1"}
     assert {part.color for part in scene.parts} >= {TARGET_COLOR, CLUE_COLORS[0]}
+    assert {part.key for part in scene.parts} == {None, "target", "clue-1"}
     assert scene_digest(scene) == scene_digest(scene)
     cached = list((tmp_path / "cache").glob("*.json"))
     assert len(cached) == 1
     assert "gold" not in cached[0].name
+
+
+def test_scene_colours_an_edge_target(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    edge = max(shape.Edges(), key=lambda candidate: candidate.Length())
+    edge_hash = edge_fingerprint(edge)
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(graph / "nodes.parquet", entities=[("edge", edge_hash)])
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={
+            task[0]: (cad_graph_key("cadqaprog:shared", "edge", edge_hash), [])
+        },
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    assert {item.key for item in scene.legend} == {"body", "edge", "target"}
+    assert [label.text for label in scene.labels] == ["T"]
+    assert TARGET_COLOR in {part.color for part in scene.parts}
+    assert any(part.key == "target" for part in scene.parts)
 
 
 def test_scene_is_neutral_without_a_graph(tmp_path: Path) -> None:

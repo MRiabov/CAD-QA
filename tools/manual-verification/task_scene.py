@@ -48,7 +48,7 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation or payload shape changes, so a stale cache is not
 #: reused.
-SCENE_VERSION = 2
+SCENE_VERSION = 4
 #: Chord tolerance, in the program frame's length unit, for face tessellation.
 FACE_TOLERANCE = 0.1
 #: Samples per edge. A straight edge ignores the extra samples; a curved one
@@ -70,6 +70,7 @@ class MeshPart(BaseModel):
 
     primitive_kind: PrimitiveKind
     color: Color
+    key: str | None = Field(default=None, max_length=16)
     positions: list[float] = Field(min_length=0)
 
 
@@ -309,13 +310,14 @@ def scene_from_shape(
     parts: list[MeshPart] = []
     triangle_count = 0
     segment_count = 0
-    for (primitive_kind, color, _key), positions in groups.items():
+    for (primitive_kind, color, key), positions in groups.items():
         if not positions:
             continue
         parts.append(
             MeshPart(
                 primitive_kind=primitive_kind,
                 color=color,
+                key=key,
                 positions=[_round(value) for value in positions],
             )
         )

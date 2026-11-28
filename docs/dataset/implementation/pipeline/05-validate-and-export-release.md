@@ -174,6 +174,13 @@ must equal the count leaving it plus the failures recorded at that step, counted
 by `disposition`. A mismatch blocks the export and names the step and the counts,
 because a failure row cannot report its own absence.
 
+`03b` is the program-to-task boundary. The program chain ends at `02c`: `01d` to
+`02c` each enter programs and leave programs or one failure row. `03b` enters
+programs and leaves accepted definitions; its failure rows count rejected
+construction attempts, not programs, so they are not subtracted from the
+program count. The task chain starts at `03b`: `04` reconciles its rows against
+`03b`'s accepted count, and `05` checks the exported table against `04`'s rows.
+
 ## Balance policy
 
 `05` reads the same `generator/config/balance.yaml` as `03a` allocate task quotas. It does

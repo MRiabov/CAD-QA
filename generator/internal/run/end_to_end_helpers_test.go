@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
@@ -54,6 +56,14 @@ func readDefinitions(t *testing.T, runDir string) map[string]iocontracts.TaskDef
 
 func graphVolume(t *testing.T, runDir, programSHA256 string) float64 {
 	t.Helper()
+	return graphMeasurement(t, runDir, programSHA256, nil, iocontracts.MeasureVolume)
+}
+
+// graphMeasurement reads one measurement of the definition's target entity from
+// the 02c graph part, so the release answer is checked against the geometry it
+// names.
+func graphMeasurement(t *testing.T, runDir, programSHA256 string, entityKey *uuid.UUID, measurementKind iocontracts.MeasurementType) float64 {
+	t.Helper()
 	programID := "cadqaprog:" + programSHA256
 	graphParts, err := os.ReadDir(filepath.Join(runDir, "02c-build-cad-graph", "parts"))
 	if err != nil {
@@ -95,22 +105,46 @@ func graphVolume(t *testing.T, runDir, programSHA256 string) float64 {
 	}
 	nodes = slices.DeleteFunc(nodes, func(row iocontracts.CADGraphEntity) bool { return row.ProgramID != programID })
 	measurements = slices.DeleteFunc(measurements, func(row iocontracts.GraphMeasurement) bool { return row.ProgramID != programID })
-	final := map[string]struct{}{}
-	for _, graphEntity := range nodes {
-		if graphEntity.EntityType == iocontracts.CADGraphEntitySolidState && graphEntity.Attributes.SolidState != nil && graphEntity.Attributes.SolidState.IsFinal {
-			final[graphEntity.EntityKey.String()] = struct{}{}
+	subject := uuid.Nil
+	if entityKey != nil {
+		subject = *entityKey
+	} else {
+		for _, graphEntity := range nodes {
+			if graphEntity.EntityType == iocontracts.CADGraphEntitySolidState &&
+				graphEntity.Attributes.SolidState != nil && graphEntity.Attributes.SolidState.IsFinal {
+				subject = graphEntity.EntityKey
+				break
+			}
 		}
 	}
+	if subject == uuid.Nil {
+		t.Fatalf("program %s has no final solid state", programSHA256)
+	}
 	for _, measurement := range measurements {
-		if measurement.MeasurementType != iocontracts.MeasureVolume || measurement.Value.Scalar == nil {
+		if measurement.MeasurementType != measurementKind || measurement.Value.Scalar == nil {
 			continue
 		}
-		if _, ok := final[measurement.SubjectEntityKey.String()]; ok {
+		if measurement.SubjectEntityKey == subject {
 			return *measurement.Value.Scalar
 		}
 	}
-	t.Fatalf("program %s has no final volume measurement", programSHA256)
+	t.Fatalf("program %s has no %s measurement on %s", programSHA256, measurementKind, subject)
 	return 0
+}
+
+// measurementForAnswer maps the definition's target and answer meaning to the
+// graph measurement the answer reads.
+func measurementForAnswer(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (iocontracts.MeasurementType, bool) {
+	switch {
+	case category == iocontracts.TargetSolidState && meaning == iocontracts.AnswerVolume:
+		return iocontracts.MeasureVolume, true
+	case category == iocontracts.TargetFace && meaning == iocontracts.AnswerArea:
+		return iocontracts.MeasureArea, true
+	case category == iocontracts.TargetEdge && meaning == iocontracts.AnswerLength:
+		return iocontracts.MeasureLength, true
+	default:
+		return "", false
+	}
 }
 
 func canonicalAnswer(answer iocontracts.AnswerValue) string {
@@ -269,21 +303,20 @@ func releaseIDFromManifest(t *testing.T, releaseDir string) string {
 	return manifest.ReleaseID
 }
 
-// assertStageCountsReconcile checks the happy-path chain: with no failures every
-// pipeline stage passes the same row count forward.
-func assertStageCountsReconcile(t *testing.T, runDir string) {
+// assertStageCountsReconcile checks the happy-path chain. The program chain
+// ends at 02c; 03b is the program-to-task boundary, and the task chain runs from
+// 03b through 04 to the exported release.
+func assertStageCountsReconcile(t *testing.T, runDir string, releaseRows int) {
 	t.Helper()
-	chain := []iocontracts.PipelineStageStem{
+	programChain := []iocontracts.PipelineStageStem{
 		iocontracts.Stem01cFetchProgramPool,
 		iocontracts.Stem01dNormalizePrograms,
 		iocontracts.Stem02aExtractCadQueryAST,
 		iocontracts.Stem02bExecuteCadQuery,
 		iocontracts.Stem02cBuildCADGraph,
-		iocontracts.Stem03bConstructTaskDefinitions,
-		iocontracts.Stem04RenderPromptAndChoices,
 	}
-	rows := make([]int64, len(chain))
-	for index, pipelineStage := range chain {
+	rows := make([]int64, len(programChain))
+	for index, pipelineStage := range programChain {
 		marker, err := shared.ReadPipelineStageMarker(runDir, pipelineStage)
 		if err != nil || marker == nil {
 			t.Fatalf("%s marker = %#v, %v", pipelineStage, marker, err)
@@ -293,9 +326,24 @@ func assertStageCountsReconcile(t *testing.T, runDir string) {
 		}
 		rows[index] = marker.RowCount
 	}
-	for index := 1; index < len(chain); index++ {
+	for index := 1; index < len(programChain); index++ {
 		if rows[index] != rows[index-1] {
-			t.Fatalf("%s carries %d rows, %s carried %d", chain[index], rows[index], chain[index-1], rows[index-1])
+			t.Fatalf("%s carries %d rows, %s carried %d", programChain[index], rows[index], programChain[index-1], rows[index-1])
+		}
+	}
+	for _, pipelineStage := range []iocontracts.PipelineStageStem{
+		iocontracts.Stem03bConstructTaskDefinitions,
+		iocontracts.Stem04RenderPromptAndChoices,
+	} {
+		marker, err := shared.ReadPipelineStageMarker(runDir, pipelineStage)
+		if err != nil || marker == nil {
+			t.Fatalf("%s marker = %#v, %v", pipelineStage, marker, err)
+		}
+		if marker.FailureCount != 0 {
+			t.Fatalf("%s marker has %d failures", pipelineStage, marker.FailureCount)
+		}
+		if marker.RowCount != int64(releaseRows) {
+			t.Fatalf("%s carries %d rows, release has %d", pipelineStage, marker.RowCount, releaseRows)
 		}
 	}
 }

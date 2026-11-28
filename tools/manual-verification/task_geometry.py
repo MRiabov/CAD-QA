@@ -58,12 +58,22 @@ def face_fingerprint(face: Any) -> str:
 
 
 def edge_fingerprint(edge: Any) -> str:
-    """The fingerprint hash of one edge, exactly as ``02b`` computes it."""
+    """The fingerprint hash of one edge, exactly as ``02b`` computes it.
 
+    The endpoints are an unordered pair, as in ``02b``: a face traverses an
+    edge in the opposite direction from the shape, so hashing them in call
+    order would give one topological edge two IDs and no scene colour.
+    """
+
+    endpoints = sorted(
+        (_vector(edge.startPoint()), _vector(edge.endPoint())),
+        key=lambda endpoint: (endpoint["x"], endpoint["y"], endpoint["z"]),
+    )
     fields: dict[str, Any] = {
-        "start": _vector(edge.startPoint()),
-        "end": _vector(edge.endPoint()),
+        "start": endpoints[0],
+        "end": endpoints[1],
         "length": round_double(edge.Length()),
+        "centroid": _vector(edge.Center()),
     }
     return fingerprint_sha256("edge", fields)
 

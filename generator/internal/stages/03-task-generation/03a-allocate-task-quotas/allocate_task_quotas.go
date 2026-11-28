@@ -1,29 +1,21 @@
 // Package allocate_task_quotas implements 03a allocate task quotas.
 //
-// The walking skeleton emits a one-cell plan: one task per fixture program at
-// task reasoning step count 1, target category solid_state, answer meaning
-// volume, answer format number. The plan is typed from the 03a contract; quota
-// competition and the support table are P0-W5 work.
+// This is the first M2-only P0-W5 plan revision. It replaces the W2 one-cell
+// skeleton: it derives the program capability census from the graph tables,
+// stores it in the plan for 03b, and names only the cells the P0-W4a
+// constructor implements (solid_state/volume, face/area, edge/length). The full
+// quota allocation over the W4b vocabulary, the support table, and the
+// expansion/deficit loop remain P0-W5/P0-W4b work.
 package allocate_task_quotas
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
-	"math"
-	"path/filepath"
-	"slices"
 	"sort"
-
-	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
-
-// PlanVersion is the version of the one-cell W2 plan.
-const PlanVersion = 1
 
 // Input is one 03a pass.
 type Input struct {
@@ -53,7 +45,7 @@ type Output struct {
 	EntityCounts map[iocontracts.TargetCategory]int
 }
 
-// Run writes the one-cell task quota plan.
+// Run derives the census and writes the M2-only task quota plan.
 func Run(ctx context.Context, input Input) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -61,64 +53,114 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if len(input.Programs) == 0 {
 		return Output{}, fmt.Errorf("03a needs at least one program graph")
 	}
-	programs := slices.Clone(input.Programs)
-	slices.SortFunc(programs, func(left, right ProgramGraph) int {
-		return compare(proposed(left), proposed(right))
-	})
-	census := make([]iocontracts.ProgramCensusEntry, 0, len(programs))
+	programs, err := orderedPrograms(input.Programs)
+	if err != nil {
+		return Output{}, err
+	}
+	entries := make([]iocontracts.ProgramCensusEntry, 0, len(programs))
+	entriesByProgram := map[string]iocontracts.ProgramCensusEntry{}
+	families := map[string][]ProgramGraph{}
 	for _, program := range programs {
-		entry, err := censusFor(program)
+		graph, err := loadCensusGraph(program)
 		if err != nil {
 			return Output{}, err
 		}
-		census = append(census, entry)
+		census, err := deriveCensus(graph)
+		if err != nil {
+			return Output{}, err
+		}
+		entry := iocontracts.ProgramCensusEntry{
+			ProgramSHA256:       graph.programSHA256,
+			GraphIdentitySHA256: graph.identity,
+			Census:              census,
+		}
+		entries = append(entries, entry)
+		entriesByProgram[entry.ProgramSHA256] = entry
+		families[program.CadevolveProgramFamilyID] = append(families[program.CadevolveProgramFamilyID], program)
 	}
-	families := familiesOf(programs)
-	splitCounts := largestRemainder(len(families), input.Balance.Release.Splits, input.PlanSeed, "split")
-	splitByFamily := assignSplits(families, input.Balance.Release.Splits, input.PlanSeed)
+	familyIDs := make([]string, 0, len(families))
+	for family := range families {
+		familyIDs = append(familyIDs, family)
+	}
+	sort.Strings(familyIDs)
+
+	perProgram := perProgramTaskQuota(input.Balance.Release.TasksMin, len(programs))
 	profiles := map[string]iocontracts.FamilyProfile{}
+	capacities := map[string]int{}
+	for _, family := range familyIDs {
+		members := families[family]
+		capacity := familyTaskCapacity(len(members), perProgram, 1.0)
+		capacities[family] = capacity
+		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, perProgram, capacity)
+	}
+	support := buildSupport(entries, profiles)
+	if len(support.steps) == 0 {
+		return Output{}, fmt.Errorf("03a found no M2 cell the current graphs can construct")
+	}
+	shares, err := stepShares(input.Balance, input.ImplementationScope, support.steps)
+	if err != nil {
+		return Output{}, err
+	}
+	quotas := stepQuotas(input.Balance.Release.TasksMin, shares, input.PlanSeed)
+	targets, clueQuotas, clueOccurrences := globalTargets(input.Balance, support, quotas, input.Balance.Release.TasksMin, input.PlanSeed)
+	releaseSplits := splitTargets(input.Balance, input.Balance.Release.TasksMin, input.PlanSeed)
+	assignment := assignFamilySplits(familyIDs, capacities, releaseSplits, input.PlanSeed)
+	familyQuotas := allocateFamilyQuotas(familyIDs, capacities, assignment, releaseSplits, input.PlanSeed)
+
 	assignments := map[string]iocontracts.FamilyAssignment{}
-	quotaTargets := oneCellTargets()
-	budgets := make([]iocontracts.ConstructionAttemptBudget, 0, len(families))
+	budgets := []iocontracts.ConstructionAttemptBudget{}
 	entityCounts := map[iocontracts.TargetCategory]int{}
-	for _, family := range families {
-		members := programsOf(programs, family)
-		cadQueryProfile := mergeProfiles(family, members, census)
-		split := splitByFamily[family]
-		cadQueryProfile.Split = &split
-		profiles[family] = cadQueryProfile
-		stepQuotas := map[int]int{1: len(members)}
+	plannedTasks := 0
+	for _, family := range familyIDs {
+		familyProfile := profiles[family]
+		split := assignment[family]
+		familyProfile.Split = &split
+		profiles[family] = familyProfile
+		supportedSteps := supportedStepCounts(familyProfile)
+		stepQuotas := familyStepQuotas(family, familyQuotas[family], shares, supportedSteps, input.PlanSeed)
+		familyTaskQuota := 0
+		for _, step := range supportedSteps {
+			familyTaskQuota += stepQuotas[step]
+		}
 		assignments[family] = iocontracts.FamilyAssignment{
 			CadevolveProgramFamilyID: family,
 			Split:                    split,
-			TaskQuota:                len(members),
+			TaskQuota:                familyTaskQuota,
 			TaskReasoningStepQuotas:  stepQuotas,
-			QuotaTargets:             quotaTargets,
+			QuotaTargets:             familyTargets(familyProfile, stepQuotas, input.Balance, input.PlanSeed),
 		}
-		budget := int(math.Ceil(float64(len(members)) * input.Balance.Construction.AttemptMultiplier))
-		if budget < 1 {
-			budget = 1
+		plannedTasks += familyTaskQuota
+		for _, step := range supportedSteps {
+			budget := attemptBudget(stepQuotas[step], input.Balance.Construction.AttemptMultiplier)
+			if budget <= 0 {
+				continue
+			}
+			budgets = append(budgets, iocontracts.ConstructionAttemptBudget{
+				CadevolveProgramFamilyID: family,
+				TaskReasoningStepCount:   step,
+				AttemptBudget:            budget,
+			})
 		}
-		budgets = append(budgets, iocontracts.ConstructionAttemptBudget{
-			CadevolveProgramFamilyID: family,
-			TaskReasoningStepCount:   1,
-			AttemptBudget:            budget,
-		})
-		for category, count := range cadQueryProfile.EntityCounts {
+		for category, count := range familyProfile.EntityCounts {
 			entityCounts[category] += count
 		}
 	}
-	_ = splitCounts
+	subsets := map[int]iocontracts.Subset{}
+	for _, step := range support.steps {
+		subsets[step] = subsetForStep(step)
+	}
+	parent := ParentPlanVersion
 	plan := iocontracts.TaskQuotaPlan{
 		PlanVersion:                   PlanVersion,
+		ParentPlanVersion:             &parent,
 		Seed:                          input.PlanSeed,
 		BalancePolicyVersion:          input.Balance.Version,
 		BalancePolicySHA256:           string(input.BalancePolicySHA256),
-		TaskReasoningStepQuotas:       map[int]int{1: len(programs)},
-		QuotaTargets:                  quotaTargets,
-		ClueQuotas:                    nil,
-		ClueOccurrences:               map[int]int{1: 0},
-		ProgramCensus:                 census,
+		TaskReasoningStepQuotas:       quotas,
+		QuotaTargets:                  targets,
+		ClueQuotas:                    clueQuotas,
+		ClueOccurrences:               clueOccurrences,
+		ProgramCensus:                 entries,
 		FamilyProfiles:                profiles,
 		FamilyAssignment:              assignments,
 		ConstructionAttemptBudgets:    budgets,
@@ -126,7 +168,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		ExpansionTier:                 iocontracts.ExpansionTierC,
 		ExpansionRounds:               input.Balance.Expansion.Rounds,
 		ExpansionGrowthSharePerRound:  input.Balance.Expansion.GrowthSharePerRound,
-		Subset:                        map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
+		Subset:                        subsets,
 	}
 	if err := shared.WriteParquetPart(input.OutputPath, []iocontracts.TaskQuotaPlan{plan}, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
@@ -139,248 +181,154 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}
 	return Output{
 		PartPath:     input.OutputPath,
-		TaskCount:    len(programs),
-		FamilyCount:  len(families),
+		TaskCount:    plannedTasks,
+		FamilyCount:  len(familyIDs),
 		EntityCounts: entityCounts,
 	}, nil
 }
 
-func oneCellTargets() []iocontracts.QuotaTarget {
-	count := 1
-	return []iocontracts.QuotaTarget{
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionTargetCategory,
-			DimensionValue:         string(iocontracts.TargetSolidState),
-			Minimum:                count,
-			QuotaTargetCount:       count,
-			Maximum:                count,
-			Priority:               iocontracts.PriorityCoverage,
-		},
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionAnswerMeaning,
-			DimensionValue:         string(iocontracts.AnswerVolume),
-			Minimum:                count,
-			QuotaTargetCount:       count,
-			Maximum:                count,
-			Priority:               iocontracts.PriorityCoverage,
-		},
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionAnswerFormat,
-			DimensionValue:         string(iocontracts.FormatNumber),
-			Minimum:                count,
-			QuotaTargetCount:       count,
-			Maximum:                count,
-			Priority:               iocontracts.PriorityCoverage,
-		},
-	}
-}
-
-func censusFor(program ProgramGraph) (iocontracts.ProgramCensusEntry, error) {
-	nodes, err := shared.ReadParquet[iocontracts.CADGraphEntity](filepath.Join(program.GraphDirectory, "nodes.parquet"))
-	if err != nil {
-		return iocontracts.ProgramCensusEntry{}, err
-	}
-	measurements, err := shared.ReadParquet[iocontracts.GraphMeasurement](filepath.Join(program.GraphDirectory, "measurements.parquet"))
-	if err != nil {
-		return iocontracts.ProgramCensusEntry{}, err
-	}
-	nodes = slices.DeleteFunc(nodes, func(row iocontracts.CADGraphEntity) bool {
-		return row.ProgramID != program.ProgramID
+// orderedPrograms sorts programs by program hash and rejects a program that
+// appears under two families, because one task cannot sit in two splits.
+func orderedPrograms(programs []ProgramGraph) ([]ProgramGraph, error) {
+	ordered := append([]ProgramGraph(nil), programs...)
+	sort.Slice(ordered, func(left, right int) bool {
+		if ordered[left].ProgramSHA256 != ordered[right].ProgramSHA256 {
+			return ordered[left].ProgramSHA256 < ordered[right].ProgramSHA256
+		}
+		return ordered[left].CadevolveProgramFamilyID < ordered[right].CadevolveProgramFamilyID
 	})
-	measurements = slices.DeleteFunc(measurements, func(row iocontracts.GraphMeasurement) bool {
-		return row.ProgramID != program.ProgramID
-	})
-	graphIdentity := ""
-	counts := map[iocontracts.TargetCategory]int{}
-	for _, graphEntity := range nodes {
-		counts[iocontracts.TargetCategory(graphEntity.EntityType)]++
-		if graphEntity.EntityType == iocontracts.CADGraphEntityCadQueryScript && graphEntity.Attributes.CadQueryScript != nil {
-			graphIdentity = graphEntity.Attributes.CadQueryScript.GraphIdentitySHA256
-		}
-	}
-	if graphIdentity == "" {
-		return iocontracts.ProgramCensusEntry{}, fmt.Errorf("program %s graph has no identity", program.ProgramSHA256)
-	}
-	stateNodes := map[uuid.UUID]struct{}{}
-	for _, graphEntity := range nodes {
-		if graphEntity.EntityType == iocontracts.CADGraphEntitySolidState {
-			stateNodes[graphEntity.EntityKey] = struct{}{}
-		}
-	}
-	stateMeasurements := map[string]struct{}{}
-	for _, measurement := range measurements {
-		if _, ok := stateNodes[measurement.SubjectEntityKey]; ok {
-			stateMeasurements[string(measurement.MeasurementType)] = struct{}{}
-		}
-	}
-	values := make([]string, 0, len(stateMeasurements))
-	for value := range stateMeasurements {
-		values = append(values, value)
-	}
-	sort.Strings(values)
-	return iocontracts.ProgramCensusEntry{
-		ProgramSHA256:       program.ProgramSHA256,
-		GraphIdentitySHA256: graphIdentity,
-		Census: iocontracts.ProgramCapabilityCensus{
-			TargetCategories: []iocontracts.TargetCategory{iocontracts.TargetSolidState},
-			AnswerMeanings:   []iocontracts.AnswerMeaning{iocontracts.AnswerVolume},
-			MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{{
-				TargetCategory: iocontracts.TargetSolidState,
-				AnswerMeaning:  iocontracts.AnswerVolume,
-				MaxSteps:       1,
-			}},
-			Measurements: map[string][]string{
-				string(iocontracts.TargetSolidState): values,
-			},
-			EntityCounts: map[iocontracts.TargetCategory]int{
-				iocontracts.TargetSolidState: counts[iocontracts.TargetSolidState],
-			},
-		},
-	}, nil
-}
-
-func familiesOf(programs []ProgramGraph) []string {
-	seen := map[string]struct{}{}
-	families := make([]string, 0)
-	for _, program := range programs {
-		if _, ok := seen[program.CadevolveProgramFamilyID]; ok {
+	result := make([]ProgramGraph, 0, len(ordered))
+	seen := map[string]ProgramGraph{}
+	for _, program := range ordered {
+		if previous, ok := seen[program.ProgramSHA256]; ok {
+			if previous.CadevolveProgramFamilyID != program.CadevolveProgramFamilyID {
+				return nil, fmt.Errorf(
+					"program %s appears in families %s and %s",
+					program.ProgramSHA256,
+					previous.CadevolveProgramFamilyID,
+					program.CadevolveProgramFamilyID,
+				)
+			}
 			continue
 		}
-		seen[program.CadevolveProgramFamilyID] = struct{}{}
-		families = append(families, program.CadevolveProgramFamilyID)
+		seen[program.ProgramSHA256] = program
+		result = append(result, program)
 	}
-	sort.Strings(families)
-	return families
+	return result, nil
 }
 
-func programsOf(programs []ProgramGraph, family string) []ProgramGraph {
-	var members []ProgramGraph
-	for _, program := range programs {
-		if program.CadevolveProgramFamilyID == family {
-			members = append(members, program)
-		}
+// supportedStepCounts is the step counts one family's census can construct.
+func supportedStepCounts(familyProfile iocontracts.FamilyProfile) []int {
+	byStep := cellsByStep(familyProfile.EntityCounts, familyProfile.MaxTaskReasoningStepCount)
+	steps := make([]int, 0, len(byStep))
+	for step := range byStep {
+		steps = append(steps, step)
 	}
-	return members
+	sort.Ints(steps)
+	return steps
 }
 
-func mergeProfiles(family string, members []ProgramGraph, census []iocontracts.ProgramCensusEntry) iocontracts.FamilyProfile {
-	byProgram := map[string]iocontracts.ProgramCapabilityCensus{}
-	for _, entry := range census {
-		byProgram[entry.ProgramSHA256] = entry.Census
-	}
-	cadQueryProfile := iocontracts.FamilyProfile{
-		CadevolveProgramFamilyID: family,
-		ProgramCount:             len(members),
-		TargetCategories:         []iocontracts.TargetCategory{iocontracts.TargetSolidState},
-		AnswerMeanings:           []iocontracts.AnswerMeaning{iocontracts.AnswerVolume},
-		AnswerFormats:            []iocontracts.AnswerFormat{iocontracts.FormatNumber},
-		MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{{
-			TargetCategory: iocontracts.TargetSolidState,
-			AnswerMeaning:  iocontracts.AnswerVolume,
-			MaxSteps:       1,
-		}},
-		EntityCounts:                 map[iocontracts.TargetCategory]int{},
+// mergeFamilyProfile unions the member programs' capabilities and sums their
+// entity counts (03a c-quota-allocation.md#family-profiles).
+func mergeFamilyProfile(family string, members []ProgramGraph, entries map[string]iocontracts.ProgramCensusEntry, perProgram, capacity int) iocontracts.FamilyProfile {
+	familyProfile := iocontracts.FamilyProfile{
+		CadevolveProgramFamilyID:     family,
+		ProgramCount:                 len(members),
+		ClueReductionForms:           map[iocontracts.ClueType][]iocontracts.ClueReductionForm{},
 		Measurements:                 map[string][]string{},
+		EntityCounts:                 map[iocontracts.TargetCategory]int{},
+		TaskQuotaPerProgram:          perProgram,
+		FamilyTaskCapacity:           capacity,
+		ProbeSuccessRate:             1.0,
 		QuotaTargetProbeSuccessRates: map[string]float64{},
-		TaskQuotaPerProgram:          1,
-		FamilyTaskCapacity:           len(members),
 	}
+	stepBounds := map[string]iocontracts.TaskStepBound{}
 	for _, member := range members {
-		cadQueryProfile.EntityCounts[iocontracts.TargetSolidState] += byProgram[member.ProgramSHA256].EntityCounts[iocontracts.TargetSolidState]
-	}
-	cadQueryProfile.Measurements[string(iocontracts.TargetSolidState)] = []string{
-		string(iocontracts.MeasureVolume),
-		string(iocontracts.MeasureBoundingBox),
-		string(iocontracts.MeasureCentroid),
-	}
-	return cadQueryProfile
-}
-
-func assignSplits(families []string, shares map[shared.Split]float64, seed int64) map[string]iocontracts.Split {
-	order := []shared.Split{shared.SplitTrain, shared.SplitValidation, shared.SplitTest}
-	counts := largestRemainder(len(families), shares, seed, "split")
-	assignment := map[string]iocontracts.Split{}
-	index := 0
-	for _, split := range order {
-		for range counts[split] {
-			if index >= len(families) {
-				break
-			}
-			assignment[families[index]] = iocontracts.Split(split)
-			index++
+		census := entries[member.ProgramSHA256].Census
+		for _, category := range census.TargetCategories {
+			familyProfile.TargetCategories = appendUniqueValue(familyProfile.TargetCategories, category)
 		}
+		for _, meaning := range census.AnswerMeanings {
+			familyProfile.AnswerMeanings = appendUniqueValue(familyProfile.AnswerMeanings, meaning)
+			format, ok := nativeAnswerFormat(meaning)
+			if ok {
+				familyProfile.AnswerFormats = appendUniqueValue(familyProfile.AnswerFormats, format)
+			}
+		}
+		for _, constructor := range census.ClueConstructors {
+			familyProfile.ClueConstructors = appendConstructor(familyProfile.ClueConstructors, constructor)
+		}
+		for clueType, forms := range census.ClueReductionForms {
+			for _, form := range forms {
+				familyProfile.ClueReductionForms[clueType] = appendUniqueValue(familyProfile.ClueReductionForms[clueType], form)
+			}
+		}
+		for category, names := range census.Measurements {
+			for _, name := range names {
+				familyProfile.Measurements[category] = appendUniqueValue(familyProfile.Measurements[category], name)
+			}
+		}
+		for _, bound := range census.MaxTaskReasoningStepCount {
+			key := string(bound.TargetCategory) + "|" + string(bound.AnswerMeaning)
+			if existing, ok := stepBounds[key]; !ok || bound.MaxSteps > existing.MaxSteps {
+				stepBounds[key] = bound
+			}
+		}
+		for category, count := range census.EntityCounts {
+			familyProfile.EntityCounts[category] += count
+		}
+		familyProfile.StatesWithPointProbe += census.StatesWithPointProbe
 	}
-	for ; index < len(families); index++ {
-		assignment[families[index]] = iocontracts.SplitTrain
+	for _, bound := range stepBounds {
+		familyProfile.MaxTaskReasoningStepCount = append(familyProfile.MaxTaskReasoningStepCount, bound)
 	}
-	return assignment
-}
-
-func largestRemainder(total int, weights map[shared.Split]float64, seed int64, key string) map[shared.Split]int {
-	order := []shared.Split{shared.SplitTrain, shared.SplitValidation, shared.SplitTest}
-	counts := map[shared.Split]int{}
-	if total == 0 {
-		return counts
-	}
-	sum := 0.0
-	for _, split := range order {
-		sum += weights[split]
-	}
-	if sum == 0 {
-		counts[order[0]] = total
-		return counts
-	}
-	type remainder struct {
-		split    shared.Split
-		fraction float64
-		tieBreak string
-	}
-	remainders := make([]remainder, 0, len(order))
-	assigned := 0
-	for _, split := range order {
-		exact := float64(total) * weights[split] / sum
-		floor := int(math.Floor(exact))
-		counts[split] = floor
-		assigned += floor
-		remainders = append(remainders, remainder{
-			split:    split,
-			fraction: exact - float64(floor),
-			tieBreak: tieBreak(seed, key+"|"+string(split)),
+	sort.Slice(familyProfile.MaxTaskReasoningStepCount, func(left, right int) bool {
+		if familyProfile.MaxTaskReasoningStepCount[left].TargetCategory != familyProfile.MaxTaskReasoningStepCount[right].TargetCategory {
+			return familyProfile.MaxTaskReasoningStepCount[left].TargetCategory < familyProfile.MaxTaskReasoningStepCount[right].TargetCategory
+		}
+		return familyProfile.MaxTaskReasoningStepCount[left].AnswerMeaning < familyProfile.MaxTaskReasoningStepCount[right].AnswerMeaning
+	})
+	sort.Slice(familyProfile.TargetCategories, func(left, right int) bool {
+		return familyProfile.TargetCategories[left] < familyProfile.TargetCategories[right]
+	})
+	sort.Slice(familyProfile.AnswerMeanings, func(left, right int) bool {
+		return familyProfile.AnswerMeanings[left] < familyProfile.AnswerMeanings[right]
+	})
+	sort.Slice(familyProfile.AnswerFormats, func(left, right int) bool {
+		return familyProfile.AnswerFormats[left] < familyProfile.AnswerFormats[right]
+	})
+	sort.Slice(familyProfile.ClueConstructors, func(left, right int) bool {
+		return constructorKey(familyProfile.ClueConstructors[left]) < constructorKey(familyProfile.ClueConstructors[right])
+	})
+	for clueType := range familyProfile.ClueReductionForms {
+		sort.Slice(familyProfile.ClueReductionForms[clueType], func(left, right int) bool {
+			return familyProfile.ClueReductionForms[clueType][left] < familyProfile.ClueReductionForms[clueType][right]
 		})
 	}
-	slices.SortFunc(remainders, func(left, right remainder) int {
-		if left.fraction != right.fraction {
-			if left.fraction > right.fraction {
-				return -1
-			}
-			return 1
-		}
-		return compare(left.tieBreak, right.tieBreak)
-	})
-	for index := 0; assigned < total; index++ {
-		counts[remainders[index%len(remainders)].split]++
-		assigned++
+	for category := range familyProfile.Measurements {
+		sort.Strings(familyProfile.Measurements[category])
 	}
-	return counts
+	return familyProfile
 }
 
-func tieBreak(seed int64, key string) string {
-	digest := sha256.Sum256([]byte(fmt.Sprintf("%d|%s", seed, key)))
-	return hex.EncodeToString(digest[:])
+func appendConstructor(constructors []iocontracts.ClueConstructor, constructor iocontracts.ClueConstructor) []iocontracts.ClueConstructor {
+	key := constructorKey(constructor)
+	for _, existing := range constructors {
+		if constructorKey(existing) == key {
+			return constructors
+		}
+	}
+	return append(constructors, constructor)
 }
 
-func proposed(program ProgramGraph) string { return program.ProgramSHA256 }
-
-func compare(left, right string) int {
-	switch {
-	case left < right:
-		return -1
-	case left > right:
-		return 1
+// nativeAnswerFormat is the answer meaning's native format. It mirrors the 03b
+// answer projection for the M2 meanings and is total over the meanings the
+// census can carry.
+func nativeAnswerFormat(meaning iocontracts.AnswerMeaning) (iocontracts.AnswerFormat, bool) {
+	switch meaning {
+	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength:
+		return iocontracts.FormatNumber, true
 	default:
-		return 0
+		return "", false
 	}
 }

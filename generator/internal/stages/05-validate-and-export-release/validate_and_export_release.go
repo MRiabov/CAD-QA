@@ -245,34 +245,42 @@ func reconcile(input Input, table iocontracts.ReleaseTable, failures []shared.Fa
 		}
 		pipelineStageRows[pipelineStage] = marker.RowCount
 	}
-	chain := []iocontracts.PipelineStageStem{
+	// The program chain ends at 02c: each pipeline stage enters programs and leaves
+	// programs or a failure row.
+	programChain := []iocontracts.PipelineStageStem{
 		iocontracts.Stem01dNormalizePrograms,
 		iocontracts.Stem02aExtractCadQueryAST,
 		iocontracts.Stem02bExecuteCadQuery,
 		iocontracts.Stem02cBuildCADGraph,
-		iocontracts.Stem03bConstructTaskDefinitions,
-		iocontracts.Stem04RenderPromptAndChoices,
 	}
 	previous := pipelineStageRows[iocontracts.Stem01cFetchProgramPool]
-	poolCount := previous
-	for _, pipelineStage := range chain {
-		marker, err := shared.ReadPipelineStageMarker(input.RunDir, pipelineStage)
-		if err != nil {
-			return err
-		}
+	for _, pipelineStage := range programChain {
 		recordedFailures := countFailuresAt(failures, pipelineStage)
-		if marker.RowCount+int64(recordedFailures) != previous {
+		if pipelineStageRows[pipelineStage]+int64(recordedFailures) != previous {
 			return fmt.Errorf(
 				"failure reconciliation at %s: %d entered, %d left, %d recorded",
-				pipelineStage, previous, marker.RowCount, recordedFailures,
+				pipelineStage, previous, pipelineStageRows[pipelineStage], recordedFailures,
 			)
 		}
-		previous = marker.RowCount
+		previous = pipelineStageRows[pipelineStage]
 	}
-	if int64(len(table))+int64(distinctFailedPrograms(failures)) != poolCount {
+	// 03b is the program-to-task boundary. Its marker counts accepted
+	// definitions, and its failure rows count rejected construction attempts,
+	// so neither is subtracted from the entering program count. The task chain
+	// starts at 03b and runs through 04 to the exported table.
+	taskRows := pipelineStageRows[iocontracts.Stem03bConstructTaskDefinitions]
+	renderFailures := countFailuresAt(failures, iocontracts.Stem04RenderPromptAndChoices)
+	if pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices]+int64(renderFailures) != taskRows {
 		return fmt.Errorf(
-			"release has %d tasks and %d rejected programs, pool has %d programs",
-			len(table), distinctFailedPrograms(failures), poolCount,
+			"task reconciliation at %s: %d constructed, %d rendered, %d recorded",
+			iocontracts.Stem04RenderPromptAndChoices, taskRows,
+			pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices], renderFailures,
+		)
+	}
+	if int64(len(table)) != pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices] {
+		return fmt.Errorf(
+			"release has %d tasks, 04 rendered %d",
+			len(table), pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices],
 		)
 	}
 	return nil
@@ -303,14 +311,6 @@ func pipelineStageFailureName(pipelineStage iocontracts.PipelineStageStem) strin
 	default:
 		return ""
 	}
-}
-
-func distinctFailedPrograms(failures []shared.FailureRecord) int {
-	seen := map[string]struct{}{}
-	for _, failure := range failures {
-		seen[failure.ProgramID] = struct{}{}
-	}
-	return len(seen)
 }
 
 func replaceCurrent(root, releaseID string) error {

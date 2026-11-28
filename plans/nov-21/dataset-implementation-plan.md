@@ -5,7 +5,9 @@ Walking skeleton (`P0-W2`) is closed. Extraction and execution depth (`P0-W3`)
 is in progress: extraction and execution depth on a 100-program slice
 (`P0-W3a`) and graph completeness and oracle calibration on the full program
 pool (`P0-W3b`) are done, and absence, rejection, and residual accounting
-(`P0-W3c`) is next. The contract close-out that preceded `P0-W2` is documentation
+(`P0-W3c`) is next. The first M2-only plan revision of `P0-W5` is implemented
+and the `P0-W4a` owner sample awaits a verdict; `P0-W4a` stays open until that
+`pass`. The contract close-out that preceded `P0-W2` is documentation
 work recorded in the owner docs, not a work item in this plan.
 
 This document owns the order in which the replacement dataset generator is
@@ -554,6 +556,21 @@ revision supplies the sample; it is not a throwaway tool and not the full expans
 revision; the full `P0-W5` plan and the expansion/deficit loop follow the full
 `P0-W4b` vocabulary.
 
+**State.** The M2-only `03a` revision (`plan_version` 2, parent 1, seed 7) is
+implemented. It derives the program capability census from the graph tables and
+writes only the M2 cells. It plans the `task_reasoning_step_share_p0_fallback`
+mix over the step counts those cells support (1–3); the 6–10 tail is P1. The
+sample run uses the eight deterministic fixtures (three `pipeline-pool.json`
+programs and five `coverage-fixtures.json` programs) through `01a`–`05` in
+`skeleton` mode with the production `balance.yaml`. The plan's per-program
+census matches the eight graphs, and the accepted set is 97 definitions: 8
+`solid_state`/`volume`, 44 `face`/`area`, and 45 `edge`/`length`.
+The sample rule selects 30 rows (8 volume, 11 area, 11 length); there is no
+shortfall. The run is under
+`runs/manual_verification/p0-w4a-sample/` with the selected task IDs in
+`sample.json`; the browser serves the release in its Tasks view, and the owner's
+verdict writes the task review ledger. The sample awaits that `pass`.
+
 **CadQuery selector capture landed.** `02a` accepts the record's program, `02b`
 now evaluates the CadQuery selector at its call point and records the selected
 entity IDs against the receiver state, and `02c` records face positions against
@@ -623,6 +640,11 @@ A plan revision that names a cell `03b` does not implement yet produces
 
 **Pass condition.** A planned release over the real pool with counts reconciled
 at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
+
+**State.** The first M2-only plan revision is implemented and supplies the
+`P0-W4a` sample; the full allocation over the W4b vocabulary, the support table
+and its `support/support.parquet` artifact, the deficit ledger, and the exercised
+slow-loop round remain open. This item does not close with the M2 revision.
 
 ## P0-W6 — `04`, `05`, and the release contracts
 
