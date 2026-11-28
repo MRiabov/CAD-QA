@@ -165,9 +165,10 @@ partial:
 | `relation_kinds` | Relation kinds the record pins. |
 | `measurement_kinds` | Measurement kinds the record pins. |
 
-An entity kind outside the list is outside the record's scope. It is not an
-orphan. The record must name the missing capability in `excluded`, so the scope
-cannot shrink silently.
+A CAD graph entity type outside the list is outside the record's scope. It is
+not an orphan. The record must name the missing capability in `excluded`, so the scope
+cannot shrink silently. `covers` lists categories, not cells, at P0; a
+cell-level list is deferred to `P2-W4` (§10.1).
 
 ## 5. Descriptors
 
@@ -285,6 +286,27 @@ not pin the rest of the P0 vocabulary:
 Each record's `covers` list is the machine-readable form of this table. A record
 that adds a capability adds the entity kinds to `covers` and removes the matching
 `excluded` entry.
+
+### 10.1 Per-cell verification is P2
+
+At P0 the set is calibration data. `covers` names kinds, and no release gate
+requires a `verified` record for every must-extract cell. The release gate over
+realized cells is `extraction_capability_coverage` in
+[`05`](../../../05-validate-and-export-release/release-checks.md#extraction-capability-coverage).
+
+Per-cell coverage is `P2-W4` in the
+[implementation plan](../../../../../../../plans/nov-21/dataset-implementation-plan.md#p2-work-list).
+When it is promoted, a record gains a `cells` list carrying the must-extract cell
+identity from
+[`validation.md`](../../../extraction/validation.md#the-must-extract-capability-set),
+and `verified` means the emission rule, the count identities, and the named
+witnesses were checked — not that every row of a graph with tens of thousands of
+relations was read. A cell is a capability kind, not a graph row, so it has no
+UUID; the string is its rendering.
+
+Promotion is triggered by persistent, recurring extraction failures found by
+owner or agent manual review: the same cell wrong or absent across programs. A
+one-off defect is fixed as a defect and does not promote `P2-W4`.
 
 ## 11. What this proves
 

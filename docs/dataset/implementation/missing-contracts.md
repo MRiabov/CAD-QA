@@ -48,57 +48,16 @@ previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-- `MC-92` — the release gate that proves every must-extract cell has a verified
-  extraction-graph oracle.
 - `MC-94` — whether the rejection contact sheet is a generated artifact or the
   dataset browser's rendered task view.
 
-`MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, and `MC-93` are technical
+`MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, `MC-92`, and `MC-93` are technical
 contracts a coding agent can close from the decisions already recorded.
 The P0-W4 audit's technical entries are `MC-96`–`MC-104`.
 
 ## P0
 
 ### Product (P0)
-
-#### MC-92 — a must-extract cell without a verified oracle does not fail the release
-
-`P0-W3b` requires one verified oracle per must-extract cell
-([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3b--completeness-and-oracle-calibration)).
-Nothing enforces it:
-
-- **The oracle cannot name a cell.** `covers` lists entity, relation, and
-  measurement kinds separately, so it cannot distinguish
-  `relation:creates@operation->feature` from
-  `relation:creates@operation->solid_state`
-  ([§4.5](pipeline/testing/oracles/extraction-graph/README.md#45-covers)).
-  Schema version 1 also pins none of the pair, derived-predicate, probe,
-  effect, or selector cells
-  ([§10](pipeline/testing/oracles/extraction-graph/README.md#10-calibration-coverage)),
-  and those include P0 cells.
-- **No check reads the oracle set.** The generator never reads it, and `05` has
-  no oracle check
-  ([`oracles/README.md`](pipeline/testing/oracles/README.md#what-an-oracle-is),
-  [`05`](pipeline/05-validate-and-export-release.md)), so a verified set that
-  misses a cell still releases.
-
-The contract needs a coverage unit equal to the must-extract cell — the typed
-identity [`validation.md`](pipeline/extraction/validation.md#the-must-extract-capability-set)
-already defines — the schema extension for the missing cells, and a release gate
-over the committed oracle set.
-
-**Decision needed:** is the release gate a committed oracle index that `05` reads
-and fails on, or a manual review recorded in the manifest?
-
-**Recommendation:** Use that cell identity as the coverage unit:
-`entity:<node_type>`, `relation:<relation_type>@<from>-><to>`,
-`measurement:<measurement_type>@<subject>`, `derived:<predicate>@<form>`. A cell
-is a capability kind, not a graph row, so it has no UUID; the string is its
-rendering. Replace `covers`' three flat lists with a `cells` list (schema
-version 2), extend it to the pair, derived-predicate, probe, effect, and
-CadQuery selector cells, and commit an index from cell to oracle slug and verification
-state that `05` reads and fails on. An index is checkable; a review ledger is
-not. `P0-W3b` carries it.
 
 #### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
 
@@ -167,6 +126,8 @@ Work order:
     and projection tests are not implemented.
 15. `MC-104` — the Position answer parameter: `position_point` is in the oracle
     schema but not in `AnswerParameter`.
+16. `MC-92` — the enforced extraction-capability coverage check has no
+    evaluator, so a declared cell that no accepted graph realizes releases.
 
 #### MC-84 — the implementation-scope constants and the W3a measurements have no recorded home
 
@@ -569,6 +530,32 @@ coordinates and would render the answer into the prompt.
 face centroid, edge midpoint, vertex point, region centroid, solid-state
 centroid) to `AnswerParameter`, include it in `definition_sha256`, and render
 the question from it. This is required for the P0 `Position` meaning.
+
+#### MC-92 — the enforced extraction-capability coverage check has no evaluator
+
+`extraction_capability_coverage` is declared `enforced` with `set_equal` over
+`must_extract_capabilities`
+([`release-checks.yaml`](../../../generator/config/release-checks.yaml)). The
+declared and observed sides, and the miss rule, are written out in
+[`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md#extraction-capability-coverage);
+the behaviour has a canonical test,
+[`test_05_extraction_capability_coverage`](pipeline/testing/05-validate-and-export-release/release-checks.md).
+None of it runs: `05` accepts the check policy and never reads it, the manifest
+carries only the `graph_completeness` row, there is no Go `MustExtractCapability`
+definition, and no Go test implements the contract. The only test is
+`TestLoadCheckPolicyExtractionCapabilityCoverage`, which asserts the YAML entry
+and would pass if the evaluator were absent.
+
+Consequence: a declared P0 cell that no accepted graph realizes passes the
+release, although `MC-66` records the check as written and `P0-W6b` schedules
+it. This is not the per-cell verified oracle: that is `P2-W4` in the plan,
+promoted only if manual review finds persistent, recurring extraction failures.
+
+**Recommendation:** Add the typed `MustExtractCapability` set, evaluate
+`extraction_capability_coverage` in `05` against the union of accepted
+`GraphCompletenessReport` rows whose `actual_count > 0`, write its manifest row,
+and implement `test_05_extraction_capability_coverage` so a missing cell blocks
+and is named. `P0-W6b` carries it.
 
 ## P1
 

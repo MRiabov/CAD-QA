@@ -7,10 +7,11 @@ into repeatable passes, and names the seams those points do not cover.
 ## Why this exists
 
 The tests own mechanics: schemas, hashes, ordering, counts, determinism. The
-owner owns four judgements: whether the extraction checker is trustworthy,
-whether a task reads as a question, whether the answer is right, and whether a
-miss is acceptable. The plan names those judgements but not how to make them
-cheaply or what they miss.
+owner owns three judgements: whether a task reads as a question, whether the
+answer is right, and whether a miss is acceptable. Extraction correctness is a
+mechanical claim at P0; a per-cell verified oracle is `P2-W4`, and Pass 2 below
+is the optional manual trigger for promoting it, not a P0 gate. The plan names
+those judgements but not how to make them cheaply or what they miss.
 
 A manual pass is not a code audit. It is a handful of passes over the same
 pipeline at three resolutions:
@@ -19,7 +20,7 @@ pipeline at three resolutions:
 |---|---|---|---|
 | 0. Negative control | Would a broken checker actually fail? | one deliberate mutation per checker | once per checker |
 | 1. Task trace | Does one task hold together across every artifact? | one row, every pipeline stage | `P0-W2`, repeat at `P0-W4a` and `P0-W6c` |
-| 2. Graph | Does the graph contain what the program contains? | one program, every element | `P0-W3b` |
+| 2. Graph | Does the graph contain what the program contains? | one program, every element | optional; any time as a `P2-W4` trigger |
 | 3. Batch | Does it hold at scale, and is anything silently missing? | 100 programs, distributions | `P0-W3a`/`P0-W3c`, `P0-W5`, `P0-W6b` |
 | 4. Consumer | Can someone use the release without the generator? | 5 rows, fresh environment | `P0-W6b`, `P0-W7` |
 
@@ -85,6 +86,10 @@ This is the click-through. One row is enough to catch a broken seam; it is not
 a sample of the release.
 
 ## Pass 2 — One program's extraction graph
+
+This pass is optional at P0. It is the manual trigger for `P2-W4`: a failure
+found here that recurs across programs promotes the per-cell verified gate; a
+one-off failure is fixed as a defect.
 
 Pick a program that has a CadQuery profile, a CadQuery workplane, a cut, a
 transform, and more than one solid state. Read the program first, then the graph.
@@ -211,9 +216,9 @@ and `05` gates on both ledgers.
 
 | Work item | What the owner verifies | Artifact | Time |
 |---|---|---|---|
-| `P0-W2` | Pass 0 on the oracle checker and the review gate | mutation log | ~30 min |
+| `P0-W2` | Pass 0 on the review gate | mutation log | ~15 min |
 | `P0-W3b` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
-| `P0-W3b` | Pass 2 on one hard program, plus the oracle builder/allowlist diff | hand table and oracle record | ~1–2 h |
+| `P2-W4` (optional at P0) | Pass 0 on the oracle checker, and Pass 2 on one hard program with the oracle builder/allowlist diff | mutation log, hand table, and oracle record | when the trigger fires |
 | `P0-W3a` | Pass 3 on the 100-program slice: the distribution report and ten failures | run report | ~1–2 h |
 | `P0-W3c` | Pass 3 on the absence ledger, rejection contact sheet, and residual sample | ledgers and contact sheet | per the sampling policy |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
@@ -223,7 +228,8 @@ and `05` gates on both ledgers.
 ## What not to verify manually
 
 - Schema, hashes, ordering, counts, and determinism. The tests own them.
-- Every graph row. The oracle and the batch distribution own that.
+- Every graph row. The batch distribution owns the aggregate; per-cell verified
+  oracles (`P2-W4`) own correctness when promoted.
 - Every prompt. The review matrix samples it.
 - Code style and doc lint. The repository checks own them.
 

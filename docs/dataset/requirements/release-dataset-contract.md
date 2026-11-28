@@ -210,8 +210,9 @@ The differential compares the persisted graph with a plain CadQuery and OCP
 recomputation of the final solid state: entity counts by entity kind, incidence,
 and the P0 measurements in the measurement catalog, under the run tolerance
 policy. It does not compare AST provenance, feature effects, selectors, or pair
-relations; those are owned by the extraction-graph oracle set and the
-completeness report.
+relations; the completeness report owns their presence, the extraction-graph
+oracle set calibrates the rule table, and a per-cell verified set is deferred to
+`P2-W4` in the implementation plan.
 
 With `sample_kind = sample` and no mismatch, the 95% upper confidence bound on
 the share of the pinned dataset release program pool with a detectable

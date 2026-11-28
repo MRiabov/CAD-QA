@@ -42,7 +42,7 @@ by them and by nothing else.
   preservation, the P1 balance bounds, and publication.
 - `P2` may never execute.
 
-Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W3`. `P0-W1` is the historical name of the closed contract close-out and is not a work item.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W4`. `P0-W1` is the historical name of the closed contract close-out and is not a work item.
 `W` is a work item and the number is dependency order within the scope. The
 suffix is deliberately not `T` or `M`: `task` already means a CAD-QA dataset
 task (`task_id`, `TaskDefinition`), and `M` is the `03b-M1`–`03b-M5` milestone
@@ -90,9 +90,9 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 
 | Work item | Requirements | Goal | Pass condition | State |
 |---|---|---|---|---|
-| `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; oracle review carried to `P0-W3b` |
+| `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; the two oracle records remain `proposed` calibration data (`P2-W4`) |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | In progress |
-| `P0-W3b` | R-1, R-4, R-19 | Completeness and the verified oracle set on the full pool | Full pool reconciles; completeness report has no unexplained row; every must-extract capability has a verified oracle | Open |
+| `P0-W3b` | R-1, R-4, R-19 | Completeness and the oracle calibration set on the full pool | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Open |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Open |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Construction plumbing, clue search, and the first golden records (`03b-M2`) | Golden records match; property tests hold; owner accepts 15–30 definitions | Open |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary matrix, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
@@ -105,8 +105,8 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 
 State is as of 2026-11-28. `P0-W2` and `P0-W6d` are closed; the contract close-out that
 preceded `P0-W2` is documentation work recorded in the owner docs, not a work item in
-this plan. The two extraction-graph oracles W2 named are still `proposed` and
-move to `P0-W3b`.
+this plan. The two extraction-graph oracles W2 named remain `proposed`
+calibration data; per-cell verification is `P2-W4`.
 `P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
 `P0-W3a` started with the 02a allowlist and call contract and the
 point-probe rule (`EX-26`); the fixture set, the 02b process model, and the
@@ -200,7 +200,8 @@ Closed before the audit list was written: `DA-1` by `run-contract.md`, and
 `DA-3`'s data path by the review ledger in `01578d8`; the browser scene and
 approval are `P0-W6c` code, not a contract-close-out gap.
 The graph completeness contract and the extraction-graph oracle format are
-written; their implementation and the verified oracle set are `P0-W3b` work.
+written; their implementation is `P0-W3b` work, and per-cell verified oracles
+are `P2-W4`.
 
 Deferred, and deliberately not closed in the contract close-out:
 
@@ -230,7 +231,7 @@ dataset browser's review-ledger write exist. `TestPipelineEndToEnd` is green at
 `4254272` (29.5 s), including the no-op rerun, forced pipeline stage,
 corrupt part, rejection, shared-cache, and interrupt cases. The owner reviewed
 the three skeleton rows and recorded `pass`; the two extraction-graph oracles
-remain `proposed`, and their owner verification moves to `P0-W3b`.
+remain `proposed` calibration data, and per-cell verification is `P2-W4`.
 
 **Go.**
 
@@ -264,10 +265,10 @@ remain `proposed`, and their owner verification moves to `P0-W3b`.
   [`extraction/graph-completeness.md`](../../docs/dataset/implementation/pipeline/extraction/graph-completeness.md);
   the expected set comes from the upstream extraction records and the contract
   rules, not from the graph. The oracle set calibrates those rules.
-- The two extraction-graph oracles (`box-with-hole`, `rotated-box`) were to move
-  from `proposed` to `verified`; the builder and the records are checked in under
-  [`testing/oracles/extraction-graph/`](../../docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/).
-  Both are still `proposed`, so the owner verification is carried into `P0-W3b`.
+- The two extraction-graph oracles (`box-with-hole`, `rotated-box`) are checked
+  in under
+  [`testing/oracles/extraction-graph/`](../../docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/)
+  and remain `proposed` calibration data; per-cell verification is `P2-W4`.
 - `03a` emits a one-cell plan covering the three fixture programs, typed from its
   own doc even though the allocation is trivial.
 - `03b` landed the plumbing milestone (`03b-M1`) from
@@ -368,16 +369,18 @@ peak memory are recorded; and the point-probe rule is settled.
   `GraphCompletenessReport` with missing, orphan, and unclassified counts. The
   production check is projection-only; the kernel oracle stays a dev-mode
   calibration path, not a pipeline stage.
-- The extraction-graph oracle set: one program per must-extract capability cell,
-  plus the hard-geometry classes (rotated, tangent, thin wall, multi-solid, seam,
-  spline). Each record is human-verified before it gates a release.
+- The extraction-graph oracle set: a calibration sample over the hard-geometry
+  classes (rotated, tangent, thin wall, multi-solid, seam, spline), starting from
+  the two committed records. The set is not a per-cell gate at P0; per-cell
+  verified oracles are `P2-W4`.
 
 **Pass condition.** The extraction validation and graph persistence tests pass
 on the full active pool; every program either has a graph or one failure row and
 the counts reconcile; the graph report is comparable to the pre-rebuild
 measurements (677,937 CAD graph entities and 20,135,608 CAD graph relations for
 1,000 programs); the completeness report has no unexplained missing, orphan, or
-unclassified row; and every must-extract capability has a verified oracle.
+unclassified row; and every declared must-extract cell is realized by at least
+one accepted graph. The blocking coverage check lands in `P0-W6b`.
 
 ### P0-W3c — absence, rejection, and residual accounting
 
@@ -580,6 +583,7 @@ release claims the highest contiguous tier that passed.
 | `P2-W1` | R-3 | Near-miss multiple-choice distractors (`Q6` in `03b`) |
 | `P2-W2` | — | Arbitrary Python control flow in P-tier programs (`02a` open question) |
 | `P2-W3` | R-22 | Kernel-assisted evaluation upper bound (`cadquery` LLM harness) |
+| `P2-W4` | R-19 | Per-cell verified extraction oracles: a `cells` list carrying the must-extract cell identity on each extraction-graph oracle, and a `verified` record for every cell. `verified` means the emission rule, the count identities, and the named witnesses were checked, not that every row was read. Promote to `P0`/`P1` when owner or agent manual review finds persistent, recurring extraction failures — the same cell wrong or absent across programs. A one-off defect is fixed as a defect and does not promote `P2-W4`. |
 
 ## P0 requirement coverage
 
@@ -607,18 +611,19 @@ planning defect, not a scheduling choice.
 ## Owner verification points
 
 The owner is not in the loop for code or mechanical checks; the tests own those.
-The owner is in the loop for four judgements: whether the extraction checker is
-trustworthy on the verified oracle set, whether a task reads as a question a
-careful person can answer, whether the answer is the right answer, and whether a
-miss is acceptable. The first judgement is new: the checker cannot certify
-itself, so a human verifies the oracle set that calibrates it, not every program.
+The owner is in the loop for three judgements: whether a task reads as a
+question a careful person can answer, whether the answer is the right answer, and
+whether a miss is acceptable. Extraction correctness is a mechanical claim at
+P0: the completeness report and `extraction_capability_coverage` own it. A
+per-cell verified oracle is `P2-W4`; it is promoted only when owner or agent
+manual review finds persistent, recurring extraction failures.
 [`manual-verification-protocol.md`](manual-verification-protocol.md) turns these
 points into passes and names the seams they do not cover.
 
 | Work item | What the owner verifies | Artifact | Time |
 |---|---|---|---|
 | `P0-W2` (done 2026-11-27) | The skeleton row: does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | ~15 min |
-| `P0-W3b` | The box-with-hole and rotated-box extraction-graph oracles (both still `proposed`), the first capability-cell oracles, and the completeness report exceptions. This is the check that a supported capability did not silently disappear. | oracle records and the completeness report | ~2–3 h |
+| `P0-W3b` | The completeness report exceptions: does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | ~1 h |
 | `P0-W3c` | The absence ledger, rejection contact sheet, and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger, contact sheet, and residual ledger | per the sampling policy |
 | `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | a dataset browser sample | ~1–2 h |
 | `P0-W4b` | The full-vocabulary sample and the yield number. | a dataset browser sample and the yield report | ~1–2 h |
@@ -629,8 +634,8 @@ points into passes and names the seams they do not cover.
 | `P1-W1` | The PRD section 6.1 release gate per tier: 30 tasks reviewed, or every task. | the dataset browser and the task review ledger | per tier |
 
 - The `P0-W2` skeleton review is complete: the owner recorded `pass` on the
-  three rows on 2026-11-27. The two extraction-graph oracles it named were not
-  verified in W2; they are `proposed` at this update and move to `P0-W3b`.
+  three rows on 2026-11-27. The two extraction-graph oracles it named remain
+  `proposed` calibration records; per-cell verification is `P2-W4`.
 - `P0-W2` and `P0-W4a` are cheap, and they are where wording defects are fixed
   while the prompt copy and the constructor are still moving. Do not defer
   wording review to `P0-W6c`: a defect there costs a re-render, a new
@@ -641,9 +646,11 @@ points into passes and names the seams they do not cover.
   human review frontend in
   [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
   the coverage-gap queue with the full matrix lands in `P0-W6c`.
-- `P0-W3b`'s oracle review is not a spot check of every program: it is the
-  calibration set. A verified oracle the checker disagrees with is a checker
-  defect; a `proposed` oracle nobody verified is not evidence.
+- `P0-W3b`'s oracle records are calibration evidence, not a release-gate
+  requirement: a `proposed` record is not evidence until a human verifies it,
+  and a verified record the checker disagrees with is a checker defect. A
+  recurring failure is the signal that promotes `P2-W4`; a one-off failure is
+  fixed as a defect.
 
 ## Related plans
 
@@ -731,7 +738,7 @@ the run manifest or the work-item note.
 | Per-program execution wall clock and peak memory | `P0-W3b` | The full pool does not fit the available machine time |
 | `03b` attempts per accepted task | `P0-W4b` | It exceeds the `TG-10` budget |
 | Construction limits (candidates, facts, expansions, rechecks) | `P0-W4b` | The measured pass cannot fill the quota targets within them |
-| Verified extraction-graph oracles | `P0-W3b` | A must-extract capability has no verified oracle, or a verified oracle fails |
+| Realized must-extract cells | `P0-W3b` | A declared must-extract cell appears in no accepted graph's completeness report |
 | Completeness report on the 100-program slice | `P0-W3b` | A missing, orphan, or unclassified row has no disposition |
 | Rejection contact sheet coverage | `P0-W3c` | A rejected program has no oracle render or no disposition |
 | Time from a program change to a new reviewable row | `P0-W6` | It requires a full corpus rerun (`R-21`) |

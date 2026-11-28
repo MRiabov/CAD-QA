@@ -61,10 +61,11 @@ and the report must say so.
 
 **Capture gap.** The production check cannot detect extractor capture loss,
 because its expected side is the extraction records and its actual side is the
-graph built from them. It detects graph-builder loss. Capture loss is covered
-only by the verified oracle set and the optional dev-mode kernel oracle. A
-release that relies on the production check alone must state that; the report
-does not claim capture completeness.
+graph built from them. It detects graph-builder loss. Capture loss is not
+covered at P0: the extraction-graph oracle set is calibration data, and the
+per-cell verified set that would cover it is `P2-W4`. The optional dev-mode
+kernel oracle can sample it. A release that relies on the production check alone
+must state that; the report does not claim capture completeness.
 
 ## 3. CAD graph entity completeness
 
@@ -290,9 +291,9 @@ and a render with the endpoints highlighted.
 
 The [dataset release absence ledger](../../../requirements/release-dataset-contract.md#dataset-release-absence-ledger)
 covers whole-program drops. This report covers the graph builder. Capture loss — the extraction records themselves missing a row —
-is not visible here; the verified oracle set and the optional dev-mode kernel
-oracle own it. The two-pane graph viewer locates an exception on the shape; it
-does not replace the report.
+is not visible here; the per-cell verified oracle set (`P2-W4`) would own it,
+and the optional dev-mode kernel oracle can sample it. The two-pane graph viewer
+locates an exception on the shape; it does not replace the report.
 
 ## 10. What this does not prove
 
@@ -308,5 +309,5 @@ does not replace the report.
 - That a measurement value is correct. That is the oracle comparison, not the
   completeness count.
 - That the upstream extraction is complete. The production report cannot prove
-  that; the verified oracle set and the optional dev-mode kernel oracle cover it
-  on a sample.
+  that; the per-cell verified oracle set (`P2-W4`) would cover it, and at P0 only
+  the optional dev-mode kernel oracle samples it.

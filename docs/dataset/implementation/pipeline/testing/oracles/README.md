@@ -26,7 +26,9 @@ Different pipeline stages answer different questions, so each has its own oracle
 
 `extraction-graph` and `task-construction` exist. An oracle kind is added when
 its pipeline stage has a checker; a record gates a release only when a human
-verifies it.
+verifies it. The extraction-graph set is calibration data at P0; a per-cell
+verified gate is `P2-W4`
+([§10.1](extraction-graph/README.md#101-per-cell-verification-is-p2)).
 
 ## Naming and layout
 
