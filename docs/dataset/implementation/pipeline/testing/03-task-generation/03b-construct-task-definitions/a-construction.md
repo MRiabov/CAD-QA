@@ -136,6 +136,15 @@ pass reads each candidate's answer once per answer meaning, not once per witness
 or comparison. The count is at most candidates times meanings, independent of
 the number of witnesses.
 
+`test_03b_decodes_one_shard_part_per_pass` — a decoded part holding two
+programs partitions into two independent views, each with its own graph identity
+and final state, and the pass groups its input by part directory while keeping
+each program's input index. `TestPipelineEndToEnd` compares the release bytes at
+`--jobs 2` with the serial run, which pins the schedule-independent merge. The
+benchmark `BenchmarkShardGraphViews` (skipped unless `CADQA_GRAPH_SHARD_DIR`
+names a `02c` part) reports the part's decode cost and allocation, so a
+per-program re-decode regression is visible.
+
 ## Failure-mode tests
 
 - `test_03b_probe_deficit` — a state with no surviving point probe yields a
@@ -168,6 +177,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_prompt_ambiguous` | `TestPromptIdentityGroupsEqualAnswerWitnesses` covers the equal-answer group; `Test03bPromptAmbiguousDisagreeingAnswers` covers the disagreeing-answer group. |
 | `test_03b_necessary_clue_bound` | `Test03bNecessaryClueBound` covers the `m`-distinct-answer bound; `TestCoverSearchRefusesToPad` covers the no-pad rule. |
 | `test_03b_answer_projection_once` | `Test03bAnswerProjectionOnce`. |
+| `test_03b_decodes_one_shard_part_per_pass` | `TestPartitionGraphRowsGroupsOneShardByProgram`, `TestGroupProgramsByShardKeepsInputIndexes`, and `BenchmarkShardGraphViews`. |
 | `test_03b_probe_deficit` | `Test03bProbeDeficit`. |
 | `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
 | `test_03b_construction_budget_exhausted` | `TestCoverSearchReportsBudgetExhaustion`. |

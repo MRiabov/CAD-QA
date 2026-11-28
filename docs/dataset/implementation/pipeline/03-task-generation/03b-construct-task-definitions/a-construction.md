@@ -7,9 +7,12 @@ and the search that satisfies it.
 
 ## Graph input boundary
 
-`03b` reads the CAD graph and the `TaskQuotaPlan`. Every task target, clue
-reference, answer value, and piece of answer evidence must resolve to a graph
-entity, a graph relation, or a measurement. A task definition that needs a
+`03b` reads the CAD graph and the `TaskQuotaPlan`. A `02c` part holds many
+programs, so a pass decodes the part once, partitions its rows by
+`program_id`, and builds every program's view from that decode (`TG-16`); a
+program never re-reads its siblings' rows. Every task target, clue reference,
+answer value, and piece of answer evidence must resolve to a graph entity, a
+graph relation, or a measurement. A task definition that needs a
 missing graph element is rejected; it is not softened or filled with
 program-text heuristics.
 

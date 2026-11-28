@@ -41,13 +41,18 @@ is accepted and recorded.
 ## Language and parallelism
 
 - **Go:** `03a`, `03b`, `03c`; no Python is needed after graph construction.
-- `03a` task-quota allocation is a global allocation and is not parallelizable.
-  Family profile building may be parallel per family, with one merge step.
-- `03b` task-definition construction is parallel per shard. A pass processes the
-  programs of its shard one at a time in stable `program_sha256` order; the
-  pass loads each program's graph and census once and fills every quota target
-  assigned to that program. Accepted definitions are merged with deterministic
-  ordering.
+- `03a` task-quota allocation is one global reduction pass and is not
+  parallelizable. The capability census that feeds it is a per-program map:
+  each `02c` shard part is decoded once and yields the census of every program
+  it holds, and shard parts run concurrently up to `min(--jobs, part count)`.
+  Family profile building may be parallel per family, with one merge step. The
+  merge order is `program_sha256`, so the plan does not depend on the schedule.
+- `03b` task-definition construction is parallel per program. A pass decodes
+  its `02c` part once and runs up to `--jobs` programs of that part against the
+  decode; one pass holds one part at a time because the decoded rows are the
+  memory bound. A program's census, projection, clues, and answer read the same
+  view, which fills every quota target assigned to the program. Accepted
+  definitions are merged with deterministic ordering.
 - `03c` is a serial controller. Its delegated `01b`/`01c`/`01d`/`02` work is
   parallel inside those stages.
 

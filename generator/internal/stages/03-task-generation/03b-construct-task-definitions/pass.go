@@ -71,20 +71,10 @@ func (b *promptBookkeeping) offer(definition iocontracts.TaskDefinition) (prompt
 	return promptDecision{accepted: true}, nil
 }
 
-// constructProgram runs one program pass: the graph and census are loaded once
-// and every request assigned to the program is filled from the same pass
-// (TG-10).
-func constructProgram(program ProgramGraph, input Input, members, memberIndex int) (programOutcome, error) {
-	graph, err := loadGraph(program.GraphDirectory, program.ProgramID, program.ProgramSHA256)
-	if err != nil {
-		return programOutcome{}, err
-	}
-	return constructProgramOnGraph(program, input, graph, members, memberIndex)
-}
-
-// constructProgramOnGraph is the program pass over an already loaded graph. The
-// loader is the only difference from constructProgram, so a pass-level test can
-// use a synthetic graph without writing Parquet parts.
+// constructProgramOnGraph runs one program pass over the graph view the shard
+// decode produced: the census and every request assigned to the program read
+// the same view (TG-10). A pass-level test can build the view from a synthetic
+// graph without writing Parquet parts.
 func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, members, memberIndex int) (programOutcome, error) {
 	census := censusForProgram(input.Plan, program.ProgramSHA256, graph.identity, graph)
 	share := planShare(input.Plan, program.CadevolveProgramFamilyID, members, memberIndex)

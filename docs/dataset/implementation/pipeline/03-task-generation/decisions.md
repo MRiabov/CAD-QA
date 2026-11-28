@@ -335,6 +335,60 @@ that owns them.
   the three reference conditions are covered by a fact kind rather than by a
   per-task exception.
 
+## TG-15 — A census read is per shard part, not per program
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `02c` writes one part per shard, with many programs in the same
+  `nodes`, `relations`, and `measurements` files
+  ([`run-contract.md#42-flush-rule`](../../run-contract.md#42-flush-rule)).
+  `03a` receives one program entry per program, each naming its shard part, and
+  decoded that part once per program before filtering rows by `program_id`. On
+  the `P0-W4b` full pool (1,222 programs in 16 parts, 3.0 GB of graph Parquet)
+  that decoded 239.7 GB; one 226 MB part measured 4.39 s and 4.21 GB of
+  allocations, so the census alone was a 65-minute single-core stage at 84% of
+  one core. The census is a per-program function; only the allocation is
+  global.
+- **Decision:** `03a` groups programs by their `02c` part, decodes each part
+  once, and derives every held program's census from that decode. Parts decode
+  concurrently up to `min(--jobs, part count, floor(available_memory / 1.3
+  GiB))`; entries merge in `program_sha256` order, so the plan is byte-identical
+  to a serial read. The row type names only the columns the census reads.
+  Cancellation is checked between parts and between programs. `03b` has the
+  same read shape; extending the rule to its pass is a separate change because
+  its pass keeps a program's full graph view, not only the census indexes.
+- **Consequences:** A full-pool census decodes 3.0 GB instead of 239.7 GB, at
+  the same decode rate about 50 seconds single-core and less in parallel. One
+  decoded part measured 1.23 GiB peak RSS, so the decode concurrency is
+  `min(--jobs, part count, floor(available_memory / 1.3 GiB))`. This is a
+  conformance fix to `TG-10` ("each program graph is read once per revision"),
+  not a performance proposal under `DS-ADR-15`: it changes no graph row and no
+  graph contract, and it cites the measured reduction. The remaining cost is
+  Parquet decode itself, which the row projection bounds.
+
+## TG-16 — A construction pass decodes its 02c part once
+
+- **Status:** accepted (2026-11-28).
+- **Context:** `TG-15` fixed the census read, but `03b` still called
+  `loadGraph` once per program, and each call decoded the program's whole shard
+  part. On the same 1,222-program pool that is another 239.7 GB of decode. The
+  part holds about 80 programs, so holding a decoded part is a real memory
+  bound, while the construction search is the CPU work that must stay parallel.
+- **Decision:** `03b` groups its input by `02c` part, decodes one part at a
+  time, partitions the rows by `program_id`, and runs up to `--jobs` programs
+  of that part against the shared decode. A program's census, projection,
+  clues, and answer read the view built from its partition; the decoded part is
+  released before the next part starts. A shard read failure becomes an
+  `internal` failure for each program in that part, and each program keeps its
+  input index so accepted definitions merge in the deterministic order
+  [`TG-3`](#tg-3--definition-identity-excludes-assignment) defines.
+- **Consequences:** One 226 MB part measured 4.28 s, 5.2 GB allocated, and
+  2.0 GB peak RSS with all 88 views live. The pool decodes 3.0 GB instead of
+  239.7 GB. Parts do not decode concurrently: the decoded rows are the memory
+  bound, so a second part would double the live set. Construction still uses up
+  to `--jobs` cores within the part, and the next part starts only after the
+  current one finishes. This changes 03b's scheduling rule, so
+  `run-contract.md` §4.5 names the one-part-at-a-time decode.
+
 ## Pending
 
 The module-scoped decisions are accepted, and no module-scoped question is

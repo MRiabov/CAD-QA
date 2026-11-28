@@ -2,7 +2,6 @@ package allocate_task_quotas
 
 import (
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -10,21 +9,25 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
-	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// censusGraph is the loaded and indexed form of one program's CAD graph. 03a
-// reads the graph once per program pass and derives the program capability
-// census from these indexes (program-capability-census.md).
+// censusGraph is the loaded and indexed form of one program's CAD graph. The
+// shard loader decodes a 02c part once and builds one censusGraph per program
+// it holds (a-support-derivation.md).
 type censusGraph struct {
 	programID     string
 	programSHA256 string
 	identity      string
-	nodes         map[uuid.UUID]iocontracts.CADGraphEntity
-	byEntityType  map[iocontracts.CADGraphEntityType][]uuid.UUID
-	finalState    iocontracts.CADGraphEntity
-	relations     map[relationKey]struct{}
-	measurements  map[measurementKey]iocontracts.GraphMeasurement
+	// stateIDs maps an entity to its state scope. An entity with no state row
+	// has no entry.
+	stateIDs     map[uuid.UUID]string
+	byEntityType map[iocontracts.CADGraphEntityType][]uuid.UUID
+	finalState   uuid.UUID
+	// finalStateScope is the final state's state id, or its local id when the
+	// row carries no state id.
+	finalStateScope string
+	relations       map[relationKey]struct{}
+	measurements    map[measurementKey]censusMeasurement
 }
 
 type relationKey struct {
@@ -37,96 +40,43 @@ type measurementKey struct {
 	measurementKind iocontracts.MeasurementType
 }
 
-// loadCensusGraph reads one program's graph tables and indexes the entities,
-// relations, and measurements the census derivation reads.
-func loadCensusGraph(program ProgramGraph) (*censusGraph, error) {
-	nodes, err := shared.ReadParquet[iocontracts.CADGraphEntity](filepath.Join(program.GraphDirectory, "nodes.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("program %s: read graph nodes: %w", program.ProgramSHA256, err)
-	}
-	relations, err := shared.ReadParquetIfExists[iocontracts.GraphRelation](filepath.Join(program.GraphDirectory, "relations.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("program %s: read graph relations: %w", program.ProgramSHA256, err)
-	}
-	measurements, err := shared.ReadParquet[iocontracts.GraphMeasurement](filepath.Join(program.GraphDirectory, "measurements.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("program %s: read graph measurements: %w", program.ProgramSHA256, err)
-	}
-	graph := &censusGraph{
+// censusMeasurement is the part of a graph measurement the census reads. The
+// value is a tagged union; the loader keeps only the arms a task-level reading
+// can return.
+type censusMeasurement struct {
+	scalar  *float64
+	integer *int64
+	point   *iocontracts.Point3D
+}
+
+// newCensusGraph returns the empty indexes for one program in a shard.
+func newCensusGraph(program ProgramGraph) *censusGraph {
+	return &censusGraph{
 		programID:     program.ProgramID,
 		programSHA256: program.ProgramSHA256,
-		nodes:         map[uuid.UUID]iocontracts.CADGraphEntity{},
+		stateIDs:      map[uuid.UUID]string{},
 		byEntityType:  map[iocontracts.CADGraphEntityType][]uuid.UUID{},
 		relations:     map[relationKey]struct{}{},
-		measurements:  map[measurementKey]iocontracts.GraphMeasurement{},
+		measurements:  map[measurementKey]censusMeasurement{},
 	}
-	for _, entity := range nodes {
-		if entity.ProgramID != program.ProgramID {
-			continue
-		}
-		graph.nodes[entity.EntityKey] = entity
-		graph.byEntityType[entity.EntityType] = append(graph.byEntityType[entity.EntityType], entity.EntityKey)
-		switch {
-		case entity.EntityType == iocontracts.CADGraphEntityCadQueryScript && entity.Attributes.CadQueryScript != nil:
-			graph.identity = entity.Attributes.CadQueryScript.GraphIdentitySHA256
-			if graph.programSHA256 == "" {
-				graph.programSHA256 = entity.Attributes.CadQueryScript.ProgramSHA256
-			}
-		case entity.EntityType == iocontracts.CADGraphEntitySolidState &&
-			entity.Attributes.SolidState != nil && entity.Attributes.SolidState.IsFinal:
-			graph.finalState = entity
-		}
-	}
-	if graph.identity == "" {
-		return nil, fmt.Errorf("program %s graph has no identity", program.ProgramSHA256)
-	}
-	if graph.finalState.EntityKey == uuid.Nil {
-		return nil, fmt.Errorf("program %s graph has no final solid state", program.ProgramSHA256)
-	}
-	for _, relation := range relations {
-		if relation.ProgramID != program.ProgramID {
-			continue
-		}
-		graph.relations[relationKey{entity: relation.FromEntityKey, relation: relation.RelationType}] = struct{}{}
-		graph.relations[relationKey{entity: relation.ToEntityKey, relation: relation.RelationType}] = struct{}{}
-	}
-	for _, measurement := range measurements {
-		if measurement.ProgramID != program.ProgramID {
-			continue
-		}
-		key := measurementKey{subject: measurement.SubjectEntityKey, measurementKind: measurement.MeasurementType}
-		if _, ok := graph.measurements[key]; !ok {
-			graph.measurements[key] = measurement
-		}
-	}
-	for entityType := range graph.byEntityType {
-		sort.Slice(graph.byEntityType[entityType], func(left, right int) bool {
-			return graph.byEntityType[entityType][left].String() < graph.byEntityType[entityType][right].String()
-		})
-	}
-	return graph, nil
 }
 
 // finalStateID is the state id every candidate belongs to.
 func (g *censusGraph) finalStateID() string {
-	if g.finalState.StateID != nil {
-		return *g.finalState.StateID
-	}
-	return g.finalState.LocalID
+	return g.finalStateScope
 }
 
 // candidates returns the entities of one target category in the final state
 // scope. The solid state category binds the single final state.
 func (g *censusGraph) candidates(category iocontracts.TargetCategory) []uuid.UUID {
 	if category == iocontracts.TargetSolidState {
-		return []uuid.UUID{g.finalState.EntityKey}
+		return []uuid.UUID{g.finalState}
 	}
 	entityType := iocontracts.CADGraphEntityType(category)
 	result := make([]uuid.UUID, 0, len(g.byEntityType[entityType]))
 	state := g.finalStateID()
 	for _, key := range g.byEntityType[entityType] {
-		entity := g.nodes[key]
-		if entity.StateID != nil && *entity.StateID != state {
+		if stateID, ok := g.stateIDs[key]; ok && stateID != state {
 			continue
 		}
 		result = append(result, key)
@@ -148,16 +98,16 @@ func (g *censusGraph) measuredValue(entity uuid.UUID, name string) (float64, boo
 	switch name {
 	case measurementCentroidX, measurementCentroidY, measurementCentroidZ:
 		row, ok := g.measurement(entity, iocontracts.MeasureCentroid)
-		if !ok || row.Value.Point == nil {
+		if !ok || row.point == nil {
 			return 0, false
 		}
 		switch name {
 		case measurementCentroidX:
-			return row.Value.Point.X, true
+			return row.point.X, true
 		case measurementCentroidY:
-			return row.Value.Point.Y, true
+			return row.point.Y, true
 		default:
-			return row.Value.Point.Z, true
+			return row.point.Z, true
 		}
 	case measurementArea:
 		return g.scalarMeasurement(entity, iocontracts.MeasureArea)
@@ -176,25 +126,25 @@ func (g *censusGraph) measuredValue(entity uuid.UUID, name string) (float64, boo
 	}
 }
 
-func (g *censusGraph) measurement(subject uuid.UUID, measurementKind iocontracts.MeasurementType) (iocontracts.GraphMeasurement, bool) {
+func (g *censusGraph) measurement(subject uuid.UUID, measurementKind iocontracts.MeasurementType) (censusMeasurement, bool) {
 	row, ok := g.measurements[measurementKey{subject: subject, measurementKind: measurementKind}]
 	return row, ok
 }
 
 func (g *censusGraph) scalarMeasurement(entity uuid.UUID, measurementKind iocontracts.MeasurementType) (float64, bool) {
 	row, ok := g.measurement(entity, measurementKind)
-	if !ok || row.Value.Scalar == nil {
+	if !ok || row.scalar == nil {
 		return 0, false
 	}
-	return *row.Value.Scalar, true
+	return *row.scalar, true
 }
 
 func (g *censusGraph) integerMeasurement(entity uuid.UUID, measurementKind iocontracts.MeasurementType) (float64, bool) {
 	row, ok := g.measurement(entity, measurementKind)
-	if !ok || row.Value.Integer == nil {
+	if !ok || row.integer == nil {
 		return 0, false
 	}
-	return float64(*row.Value.Integer), true
+	return float64(*row.integer), true
 }
 
 // m2AnswerMeanings is the answer meaning the P0-W4a constructor resolves for

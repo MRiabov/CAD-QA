@@ -11,10 +11,14 @@ one function, called here and in `03b` construct task definitions.
 
 For each active program the census answers which target categories, clue
 constructors, clue reduction forms, measurements, answer meanings, and point
-probes the graph has. `03a` derives it once per graph batch, stores the
-per-program census in `program_census` and the union per family in
-`family_profiles`, and assigns quota targets from that projection. `03b` reads
-the program's entry rather than deriving the census again.
+probes the graph has. A `02c` part is a shard that holds many programs, so
+`03a` decodes each shard part once and derives the census of every program it
+holds; a program never re-decodes its siblings' rows. Shard parts decode
+concurrently up to `min(--jobs, part count)`, and the per-program entries merge
+in `program_sha256` order. `03a` stores the per-program census in
+`program_census` and the union per family in `family_profiles`, and assigns
+quota targets from that projection. `03b` reads the program's entry rather than
+deriving the census again.
 
 A fast-loop replan does not derive the census again: the graph batch has not
 changed and both `program_census` and `family_profiles` are already in the plan.

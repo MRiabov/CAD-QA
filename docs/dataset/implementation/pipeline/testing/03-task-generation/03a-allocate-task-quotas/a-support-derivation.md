@@ -20,6 +20,14 @@ family's profile and leaves the others byte-identical.
 unchanged keeps its entry. `03b` reads the entry instead of deriving the census
 again, and a stale entry is not used.
 
+`test_03a_census_reads_each_shard_part_once` — a fixture writes two programs
+with different capabilities into one `02c` shard part. Both programs get their
+own census entry and their own step bounds from that one part, and a plan built
+with `--jobs 1` is byte-identical to one built with `--jobs 8` over several
+parts. The benchmark `BenchmarkShardCensus` (skipped unless
+`CADQA_GRAPH_SHARD_DIR` names a `02c` part) reports the decode cost of the part
+so a per-program re-decode regression is visible.
+
 `test_03a_support_values_come_from_the_derivation` — the plan uses the
 `supported_values` the support-table derivation returns for the implementation
 scope, not a scope file or a second grammar typed model. A value above the

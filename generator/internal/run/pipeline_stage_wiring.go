@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -136,9 +137,8 @@ func (e *environment) pipelineStage01d(ctx context.Context) (pipelineStageResult
 	if shardCount < 1 {
 		shardCount = 1
 	}
-	worker := e.pythonWorker("01d_normalize_programs")
-	defer func() { _ = worker.Close() }()
 	partsDirectory := shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem01dNormalizePrograms)
+	pending := make([]int, 0, shardCount)
 	for shard := 0; shard < shardCount; shard++ {
 		if isInterrupted(e.options.Interrupt) {
 			return pipelineStageResult{}, context.Canceled
@@ -147,11 +147,15 @@ func (e *environment) pipelineStage01d(ctx context.Context) (pipelineStageResult
 		if metadata, err := shared.ReadPartMetadata(part); err == nil && metadata["cadqa.artifact_identity_sha256"] == string(identity) && metadata["cadqa.complete"] == "true" {
 			continue
 		}
+		pending = append(pending, shard)
+	}
+	if err := e.runShardWorkers(ctx, "01d_normalize_programs", pending, e.options.PipelineStageConcurrency(iocontracts.Stem01dNormalizePrograms), func(ctx context.Context, worker *shared.PythonWorker, shard int) error {
+		part := filepath.Join(partsDirectory, fmt.Sprintf("shard-%02d-%s.parquet", shard, identity))
 		cacheIdentity := shared.SHA256Bytes([]byte(fmt.Sprintf("%s\x00%d", identity, shard)))
 		if hit, cacheErr := e.cache.RestoreFile(iocontracts.Stem01dNormalizePrograms, cacheIdentity, part); cacheErr != nil {
 			e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem01dNormalizePrograms, "shard", shard, "error", cacheErr)
 		} else if hit {
-			continue
+			return nil
 		}
 		var result shared.S01dNormalizeProgramsResult
 		if err := worker.Run(ctx, shared.S01dNormalizeProgramsRequest{
@@ -164,13 +168,16 @@ func (e *environment) pipelineStage01d(ctx context.Context) (pipelineStageResult
 			ArtifactIdentitySha256: string(identity),
 			GeneratorVersion:       e.manifest.GeneratorVersion,
 		}, &result); err != nil {
-			return pipelineStageResult{}, err
+			return err
 		}
 		if result.NormalizedPartPath != "" {
 			if err := e.cache.StoreFile(iocontracts.Stem01dNormalizePrograms, cacheIdentity, result.NormalizedPartPath); err != nil {
 				e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem01dNormalizePrograms, "shard", shard, "error", err)
 			}
 		}
+		return nil
+	}); err != nil {
+		return pipelineStageResult{}, err
 	}
 	normalized, err := e.normalizedPrograms()
 	if err != nil {
@@ -237,9 +244,8 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 	if shardCount < 1 {
 		shardCount = 1
 	}
-	worker := e.pythonWorker("02a_extract_cadquery_ast")
-	defer func() { _ = worker.Close() }()
 	partsDirectory := shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem02aExtractCadQueryAST)
+	pending := make([]int, 0, shardCount)
 	for shard := 0; shard < shardCount; shard++ {
 		if isInterrupted(e.options.Interrupt) {
 			return pipelineStageResult{}, context.Canceled
@@ -248,11 +254,15 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 		if metadata, err := shared.ReadPartMetadata(part); err == nil && metadata["cadqa.artifact_identity_sha256"] == string(identity) && metadata["cadqa.complete"] == "true" {
 			continue
 		}
+		pending = append(pending, shard)
+	}
+	if err := e.runShardWorkers(ctx, "02a_extract_cadquery_ast", pending, e.options.PipelineStageConcurrency(iocontracts.Stem02aExtractCadQueryAST), func(ctx context.Context, worker *shared.PythonWorker, shard int) error {
+		part := filepath.Join(partsDirectory, fmt.Sprintf("shard-%02d-%s", shard, identity))
 		cacheIdentity := shared.SHA256Bytes([]byte(fmt.Sprintf("%s\x00%d", identity, shard)))
 		if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02aExtractCadQueryAST, cacheIdentity, part); cacheErr != nil {
 			e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02aExtractCadQueryAST, "shard", shard, "error", cacheErr)
 		} else if hit {
-			continue
+			return nil
 		}
 		var result shared.S02aExtractCadqueryAstResult
 		if err := worker.Run(ctx, shared.S02aExtractCadqueryAstRequest{
@@ -265,13 +275,16 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 			ArtifactIdentitySHA256: string(identity),
 			GeneratorVersion:       e.manifest.GeneratorVersion,
 		}, &result); err != nil {
-			return pipelineStageResult{}, err
+			return err
 		}
 		if result.ASTPartDirectory != "" {
 			if err := e.cache.StoreDirectory(iocontracts.Stem02aExtractCadQueryAST, cacheIdentity, result.ASTPartDirectory); err != nil {
 				e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02aExtractCadQueryAST, "shard", shard, "error", err)
 			}
 		}
+		return nil
+	}); err != nil {
+		return pipelineStageResult{}, err
 	}
 	successes, err := e.astSuccessCount()
 	if err != nil {
@@ -287,6 +300,12 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 		Outputs:      map[string]string{"part_count": fmt.Sprintf("%d", successes)},
 	}, nil
 }
+
+// censusShardResidentBytes is one decoded 02c part's measured peak footprint.
+// An 88-program, 226 MB part measured 1.23 GiB peak RSS while its census was
+// derived; the decode bound uses 1.3 GiB per concurrent part so the census
+// cannot outgrow the host's available memory.
+const censusShardResidentBytes = 1300 << 20
 
 func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult, error) {
 	normalized, err := e.normalizedPrograms()
@@ -319,6 +338,17 @@ func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult
 		return pipelineStageResult{}, err
 	}
 	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), fmt.Sprintf("task-quota-plan-%d.parquet", allocate_task_quotas.PlanVersion))
+	jobs := e.options.PipelineStageConcurrency(iocontracts.Stem03aAllocateTaskQuotas)
+	// 02c can leave a large heap reserved; return it before reading the bound,
+	// or the census sees the previous stage's footprint instead of the host's.
+	debug.FreeOSMemory()
+	if available := shared.AvailableMemoryBytes(); available > 0 {
+		if bound := MemoryBoundJobs(available, censusShardResidentBytes, 0); bound < 1 {
+			jobs = 1
+		} else if bound < jobs {
+			jobs = bound
+		}
+	}
 	result, err := allocate_task_quotas.Run(ctx, allocate_task_quotas.Input{
 		Programs:               programs,
 		Balance:                balance,
@@ -328,6 +358,8 @@ func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult
 		OutputPath:             output,
 		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
 		GeneratorVersion:       e.manifest.GeneratorVersion,
+		Jobs:                   jobs,
+		Logger:                 e.logger,
 	})
 	if err != nil {
 		return pipelineStageResult{}, err

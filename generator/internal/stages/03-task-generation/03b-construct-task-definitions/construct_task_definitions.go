@@ -54,6 +54,88 @@ type Input struct {
 	ConstructionSeed          int64
 }
 
+// programBuild is one program's construction result. index is the program's
+// position in Input.Programs, so result order never depends on the schedule.
+type programBuild struct {
+	index       int
+	definitions []iocontracts.TaskDefinition
+	failures    []shared.FailureRecord
+	deficits    []iocontracts.DeficitEntry
+}
+
+// indexedProgram pairs a program with its position in the pass input.
+type indexedProgram struct {
+	index   int
+	program ProgramGraph
+}
+
+// programShard is one 02c part's programs. A pass decodes the part once and
+// runs its programs against the shared decode (shard_graph.go).
+type programShard struct {
+	directory string
+	programs  []indexedProgram
+}
+
+// groupProgramsByShard groups the pass input by 02c part in directory order.
+func groupProgramsByShard(programs []ProgramGraph) []programShard {
+	byDirectory := map[string]*programShard{}
+	order := make([]string, 0, len(programs))
+	for index, program := range programs {
+		shard, ok := byDirectory[program.GraphDirectory]
+		if !ok {
+			shard = &programShard{directory: program.GraphDirectory}
+			byDirectory[program.GraphDirectory] = shard
+			order = append(order, program.GraphDirectory)
+		}
+		shard.programs = append(shard.programs, indexedProgram{index: index, program: program})
+	}
+	sort.Strings(order)
+	shards := make([]programShard, 0, len(order))
+	for _, directory := range order {
+		shards = append(shards, *byDirectory[directory])
+	}
+	return shards
+}
+
+// processShard decodes one part once and constructs its programs against that
+// decode. Programs of the shard run up to Jobs at a time; the part's rows stay
+// live until the shard's programs finish, then the next shard starts.
+func processShard(ctx context.Context, shard programShard, input Input, members, memberIndex map[string]int, semaphore chan struct{}, results chan<- programBuild) {
+	tables, err := readGraphTables(shard.directory)
+	if err != nil {
+		for _, item := range shard.programs {
+			results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+		}
+		return
+	}
+	rows := partitionGraphRows(tables)
+	var wait sync.WaitGroup
+	for _, item := range shard.programs {
+		wait.Add(1)
+		go func(item indexedProgram) {
+			defer wait.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+			if err := ctx.Err(); err != nil {
+				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+				return
+			}
+			graph, err := rows.view(item.program.ProgramID, item.program.ProgramSHA256)
+			if err != nil {
+				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+				return
+			}
+			outcome, err := constructProgramOnGraph(item.program, input, graph, members[item.program.CadevolveProgramFamilyID], memberIndex[item.program.ProgramSHA256])
+			if err != nil {
+				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+				return
+			}
+			results <- programBuild{index: item.index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits}
+		}(item)
+	}
+	wait.Wait()
+}
+
 // ProgramGraph is one program's graph location and assignment.
 type ProgramGraph struct {
 	ProgramID                string
@@ -106,33 +188,16 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		}
 	}
 
-	type built struct {
-		index       int
-		definitions []iocontracts.TaskDefinition
-		failures    []shared.FailureRecord
-		deficits    []iocontracts.DeficitEntry
-	}
-	results := make(chan built, 2*jobs)
+	results := make(chan programBuild, 2*jobs)
 	semaphore := make(chan struct{}, jobs)
-	var wait sync.WaitGroup
-	for index, program := range programs {
-		wait.Add(1)
-		go func(index int, program ProgramGraph) {
-			defer wait.Done()
-			semaphore <- struct{}{}
-			defer func() { <-semaphore }()
-			outcome, err := constructProgram(program, input, members[program.CadevolveProgramFamilyID], memberIndex[program.ProgramSHA256])
-			if err != nil {
-				failure := failureRecord(program, "internal", err.Error())
-				results <- built{index: index, failures: []shared.FailureRecord{failure}}
+	go func() {
+		defer close(results)
+		for _, shard := range groupProgramsByShard(programs) {
+			if err := ctx.Err(); err != nil {
 				return
 			}
-			results <- built{index: index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits}
-		}(index, program)
-	}
-	go func() {
-		wait.Wait()
-		close(results)
+			processShard(ctx, shard, input, members, memberIndex, semaphore, results)
+		}
 	}()
 
 	shardCount := input.ShardCount

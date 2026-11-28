@@ -38,16 +38,34 @@ func fixtureKey(name string) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(name))
 }
 
-func writeGraphFixture(t *testing.T, root string, spec graphSpec) (ProgramGraph, graphKeys) {
-	t.Helper()
-	programID := spec.programID
-	if programID == "" {
-		programID = "cadqaprog:" + spec.programSHA
+func fixtureProgramID(spec graphSpec) string {
+	if spec.programID != "" {
+		return spec.programID
 	}
-	identity := spec.identity
-	if identity == "" {
-		identity = "graph-" + spec.programSHA
+	return "cadqaprog:" + spec.programSHA
+}
+
+func fixtureIdentity(spec graphSpec) string {
+	if spec.identity != "" {
+		return spec.identity
 	}
+	return "graph-" + spec.programSHA
+}
+
+// programGraphFor names the shard directory a fixture program lives in.
+func programGraphFor(spec graphSpec, directory string) ProgramGraph {
+	return ProgramGraph{
+		ProgramID:                fixtureProgramID(spec),
+		ProgramSHA256:            spec.programSHA,
+		CadevolveProgramFamilyID: spec.family,
+		GraphDirectory:           directory,
+	}
+}
+
+// graphFixtureRows builds the three graph tables of one synthetic program.
+func graphFixtureRows(spec graphSpec) ([]iocontracts.CADGraphEntity, []iocontracts.GraphRelation, []iocontracts.GraphMeasurement, graphKeys) {
+	programID := fixtureProgramID(spec)
+	identity := fixtureIdentity(spec)
 	stateID := "state-" + spec.programSHA
 	state := fixtureKey(spec.programSHA + "|state")
 	keys := graphKeys{state: state}
@@ -108,16 +126,40 @@ func writeGraphFixture(t *testing.T, root string, spec graphSpec) (ProgramGraph,
 		})
 		relations = append(relations, graphRelation(programID, state, probe, iocontracts.RelHasPointProbe))
 	}
+	return nodes, relations, measurements, keys
+}
+
+// writeGraphFixture writes one program into its own 02c-style part.
+func writeGraphFixture(t *testing.T, root string, spec graphSpec) (ProgramGraph, graphKeys) {
+	t.Helper()
+	nodes, relations, measurements, keys := graphFixtureRows(spec)
 	directory := filepath.Join(root, spec.programSHA)
 	writeGraphPart(t, filepath.Join(directory, "nodes.parquet"), nodes)
 	writeGraphPart(t, filepath.Join(directory, "relations.parquet"), relations)
 	writeGraphPart(t, filepath.Join(directory, "measurements.parquet"), measurements)
-	return ProgramGraph{
-		ProgramID:                programID,
-		ProgramSHA256:            spec.programSHA,
-		CadevolveProgramFamilyID: spec.family,
-		GraphDirectory:           directory,
-	}, keys
+	return programGraphFor(spec, directory), keys
+}
+
+// writeGraphShardFixture writes several programs into one 02c-style shard part,
+// which is how 02c lays out a full pool.
+func writeGraphShardFixture(t *testing.T, root, name string, specs []graphSpec) (string, []ProgramGraph) {
+	t.Helper()
+	directory := filepath.Join(root, name)
+	var nodes []iocontracts.CADGraphEntity
+	var relations []iocontracts.GraphRelation
+	var measurements []iocontracts.GraphMeasurement
+	programs := make([]ProgramGraph, 0, len(specs))
+	for _, spec := range specs {
+		specNodes, specRelations, specMeasurements, _ := graphFixtureRows(spec)
+		nodes = append(nodes, specNodes...)
+		relations = append(relations, specRelations...)
+		measurements = append(measurements, specMeasurements...)
+		programs = append(programs, programGraphFor(spec, directory))
+	}
+	writeGraphPart(t, filepath.Join(directory, "nodes.parquet"), nodes)
+	writeGraphPart(t, filepath.Join(directory, "relations.parquet"), relations)
+	writeGraphPart(t, filepath.Join(directory, "measurements.parquet"), measurements)
+	return directory, programs
 }
 
 func scalarMeasurement(programID string, subject uuid.UUID, measurementKind iocontracts.MeasurementType, value float64) iocontracts.GraphMeasurement {
@@ -226,11 +268,11 @@ func TestCensusDerivation(t *testing.T) {
 		edgeLengths: []float64{4, 5, 6},
 		pointProbe:  true,
 	})
-	graph, err := loadCensusGraph(program)
+	graphs, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
 	if err != nil {
 		t.Fatalf("load census graph: %v", err)
 	}
-	census, err := deriveCensus(graph)
+	census, err := deriveCensus(graphs[program.ProgramSHA256])
 	if err != nil {
 		t.Fatalf("derive census: %v", err)
 	}

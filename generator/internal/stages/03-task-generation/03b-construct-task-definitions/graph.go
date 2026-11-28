@@ -2,14 +2,12 @@ package construct_task_definitions
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"sort"
 
 	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
-	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 // graphView is the loaded and indexed form of one program's CAD graph. 03b
@@ -56,20 +54,19 @@ type seriesKey struct {
 	name   string
 }
 
-// loadGraph reads the three graph tables and indexes the trees 03b reads.
+// loadGraph reads the three graph tables of one part and indexes the trees 03b
+// reads. A pass reads the part once and builds every program's view from that
+// decode (shard_graph.go); this entry point is for one-program callers.
 func loadGraph(directory, programID, programSHA256 string) (*graphView, error) {
-	nodes, err := shared.ReadParquet[iocontracts.CADGraphEntity](filepath.Join(directory, "nodes.parquet"))
+	tables, err := readGraphTables(directory)
 	if err != nil {
-		return nil, fmt.Errorf("read graph nodes: %w", err)
+		return nil, err
 	}
-	relations, err := shared.ReadParquetIfExists[iocontracts.GraphRelation](filepath.Join(directory, "relations.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("read graph relations: %w", err)
-	}
-	measurements, err := shared.ReadParquet[iocontracts.GraphMeasurement](filepath.Join(directory, "measurements.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("read graph measurements: %w", err)
-	}
+	return buildGraphView(programID, programSHA256, tables.nodes, tables.relations, tables.measurements)
+}
+
+// buildGraphView indexes one program's rows into the trees 03b reads.
+func buildGraphView(programID, programSHA256 string, nodes []iocontracts.CADGraphEntity, relations []iocontracts.GraphRelation, measurements []iocontracts.GraphMeasurement) (*graphView, error) {
 	view := &graphView{
 		programID:     programID,
 		programSHA256: programSHA256,

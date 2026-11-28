@@ -24,6 +24,8 @@ READ:
 
 TRANSFORM:
 
+- decode each `02c` shard part once for every program it holds; parts decode
+  concurrently up to `min(--jobs, part count)`
 - derive the program capability census from each active graph: available target
   categories, clue constructors, clue reduction forms, measurements, answer
   meanings, point probes, `max_task_reasoning_step_count`, and `entity_counts`

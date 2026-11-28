@@ -11,7 +11,12 @@ package allocate_task_quotas
 import (
 	"context"
 	"fmt"
+	"io"
+	"log/slog"
+	"path/filepath"
 	"sort"
+	"sync"
+	"time"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -27,6 +32,11 @@ type Input struct {
 	OutputPath             string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
+	// Jobs bounds how many 02c shard parts decode at once. Zero or negative
+	// decodes one part at a time.
+	Jobs int
+	// Logger records shard progress. A nil logger discards.
+	Logger *slog.Logger
 }
 
 // ProgramGraph is one program's graph location and family.
@@ -57,25 +67,14 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	entriesByProgram, err := censusPrograms(ctx, input, programs)
+	if err != nil {
+		return Output{}, err
+	}
 	entries := make([]iocontracts.ProgramCensusEntry, 0, len(programs))
-	entriesByProgram := map[string]iocontracts.ProgramCensusEntry{}
 	families := map[string][]ProgramGraph{}
 	for _, program := range programs {
-		graph, err := loadCensusGraph(program)
-		if err != nil {
-			return Output{}, err
-		}
-		census, err := deriveCensus(graph)
-		if err != nil {
-			return Output{}, err
-		}
-		entry := iocontracts.ProgramCensusEntry{
-			ProgramSHA256:       graph.programSHA256,
-			GraphIdentitySHA256: graph.identity,
-			Census:              census,
-		}
-		entries = append(entries, entry)
-		entriesByProgram[entry.ProgramSHA256] = entry
+		entries = append(entries, entriesByProgram[program.ProgramSHA256])
 		families[program.CadevolveProgramFamilyID] = append(families[program.CadevolveProgramFamilyID], program)
 	}
 	familyIDs := make([]string, 0, len(families))
@@ -185,6 +184,96 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		FamilyCount:  len(familyIDs),
 		EntityCounts: entityCounts,
 	}, nil
+}
+
+// censusPrograms groups programs by their 02c part and derives every census
+// from one decode per part. A part holds many programs, so grouping is what
+// turns per-program reads into a per-part read (TG-15). Parts decode
+// concurrently up to Jobs and the resulting entries merge in program order, so
+// the plan does not depend on the schedule.
+func censusPrograms(ctx context.Context, input Input, programs []ProgramGraph) (map[string]iocontracts.ProgramCensusEntry, error) {
+	byShard := map[string][]ProgramGraph{}
+	shardOrder := make([]string, 0, len(programs))
+	for _, program := range programs {
+		if _, ok := byShard[program.GraphDirectory]; !ok {
+			shardOrder = append(shardOrder, program.GraphDirectory)
+		}
+		byShard[program.GraphDirectory] = append(byShard[program.GraphDirectory], program)
+	}
+	sort.Strings(shardOrder)
+	jobs := input.Jobs
+	if jobs < 1 {
+		jobs = 1
+	}
+	if jobs > len(shardOrder) {
+		jobs = len(shardOrder)
+	}
+	logger := input.Logger
+	if logger == nil {
+		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	type shardOutcome struct {
+		entries map[string]iocontracts.ProgramCensusEntry
+		err     error
+	}
+	outcomes := make([]shardOutcome, len(shardOrder))
+	semaphore := make(chan struct{}, jobs)
+	var wait sync.WaitGroup
+	for index, shard := range shardOrder {
+		wait.Add(1)
+		go func(index int, shard string) {
+			defer wait.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+			if err := ctx.Err(); err != nil {
+				outcomes[index].err = err
+				return
+			}
+			started := time.Now()
+			members := byShard[shard]
+			graphs, err := loadShardCensusGraphs(ctx, shard, members)
+			if err != nil {
+				outcomes[index].err = fmt.Errorf("03a shard %s: %w", filepath.Base(shard), err)
+				return
+			}
+			entries := make(map[string]iocontracts.ProgramCensusEntry, len(members))
+			for _, program := range members {
+				if err := ctx.Err(); err != nil {
+					outcomes[index].err = err
+					return
+				}
+				census, err := deriveCensus(graphs[program.ProgramSHA256])
+				if err != nil {
+					outcomes[index].err = err
+					return
+				}
+				entries[program.ProgramSHA256] = iocontracts.ProgramCensusEntry{
+					ProgramSHA256:       program.ProgramSHA256,
+					GraphIdentitySHA256: graphs[program.ProgramSHA256].identity,
+					Census:              census,
+				}
+			}
+			logger.Info("03a census shard decoded",
+				"shard", filepath.Base(shard),
+				"programs", len(members),
+				"duration", time.Since(started))
+			outcomes[index].entries = entries
+		}(index, shard)
+	}
+	wait.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	merged := make(map[string]iocontracts.ProgramCensusEntry, len(programs))
+	for index := range shardOrder {
+		if outcomes[index].err != nil {
+			return nil, outcomes[index].err
+		}
+		for programSHA256, entry := range outcomes[index].entries {
+			merged[programSHA256] = entry
+		}
+	}
+	return merged, nil
 }
 
 // orderedPrograms sorts programs by program hash and rejects a program that
