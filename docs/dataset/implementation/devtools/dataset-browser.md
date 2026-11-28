@@ -16,7 +16,8 @@ is a Vite+ app that lists, filters, and opens tasks; the 3D view is three.js.
 It is the one human frontend for dataset review. A sample is a view over the
 release, not a second tool: the browser selects and orders the tasks and records
 the verdicts, and `05` reads the same ledger. There is no separate batch
-renderer, contact sheet, or per-task PNG.
+renderer and no static image export: the browser draws the final solid state as
+a live three.js scene.
 
 ## Views
 

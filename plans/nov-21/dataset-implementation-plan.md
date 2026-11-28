@@ -384,17 +384,17 @@ one accepted graph. The blocking coverage check lands in `P0-W6b`.
 
 ### P0-W3c — absence, rejection, and residual accounting
 
-- The rejection contact sheet and the absence review: every absent program,
-  capability, or capacity gets a row in the dataset release absence ledger; a
-  program row also gets an oracle render, its failure reason, and a disposition.
+- The absence review: every absent program, capability, or capacity gets a row
+  in the dataset release absence ledger; a program row carries its failure
+  reason and disposition.
 - The residual random sample: `min(pool_size, 300)` programs at `bound_p = 0.01`,
   drawn uniformly from the pinned dataset release program pool and run through
   the kernel-oracle differential; `residual_sample.py` writes the ledger.
 
 **Pass condition.** Every absent program, capability, or capacity has a dataset
-release absence ledger row; every program row has an oracle render, its failure
-reason, and a disposition; and the residual sample meets `min(pool_size, 300)`
-at `bound_p = 0.01` and records no residual defect.
+release absence ledger row; every program row carries its failure reason and
+disposition; and the residual sample meets `min(pool_size, 300)` at
+`bound_p = 0.01` and records no residual defect.
 
 ## P0-W4 — `03b` depth
 
@@ -624,7 +624,7 @@ points into passes and names the seams they do not cover.
 |---|---|---|---|
 | `P0-W2` (done 2026-11-27) | The skeleton row: does the prompt read as a question, and is the answer defensible? This is the first point at which the wording pipeline can be judged. | the dataset browser on the skeleton row, and the recorded `pass` rows in the dataset release task review ledger | ~15 min |
 | `P0-W3b` | The completeness report exceptions: does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | ~1 h |
-| `P0-W3c` | The absence ledger, rejection contact sheet, and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger, contact sheet, and residual ledger | per the sampling policy |
+| `P0-W3c` | The absence ledger and residual sample: does every absence account for an upstream subject, and does the sample contain a residual defect? | absence ledger and residual ledger | per the sampling policy |
 | `P0-W4a` | The quality gate before scale: 15–30 constructed definitions on real graphs, across clue types and answer meanings. This is where ambiguous wording is cheapest to fix. | a dataset browser sample | ~1–2 h |
 | `P0-W4b` | The full-vocabulary sample and the yield number. | a dataset browser sample and the yield report | ~1–2 h |
 | `P0-W5` | The deficit ledger: accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | ~30 min |
@@ -740,7 +740,7 @@ the run manifest or the work-item note.
 | Construction limits (candidates, facts, expansions, rechecks) | `P0-W4b` | The measured pass cannot fill the quota targets within them |
 | Realized must-extract cells | `P0-W3b` | A declared must-extract cell appears in no accepted graph's completeness report |
 | Completeness report on the 100-program slice | `P0-W3b` | A missing, orphan, or unclassified row has no disposition |
-| Rejection contact sheet coverage | `P0-W3c` | A rejected program has no oracle render or no disposition |
+| Absence ledger rows | `P0-W3c` | An absent program has no ledger row or no disposition |
 | Time from a program change to a new reviewable row | `P0-W6` | It requires a full corpus rerun (`R-21`) |
 | Import cost as a share of the execution budget | `P0-W3a` | It stays at 7–9% per program after `EX-22` |
 | P0 requirement coverage | Contract close-out, then the work list | A P0 requirement has no work item in the coverage table |

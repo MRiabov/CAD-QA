@@ -21,17 +21,18 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Seventeen entries are open: eight (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-94`)
+Sixteen entries are open: seven (`MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93`)
 from the 2026-11-27 P0-W3 documentation audit and nine more (`MC-96`–`MC-104`)
 from the 2026-11-28 P0-W4 audit; `MC-105`–`MC-110` are its directly resolved
-minor items. `MC-95` (the P0 vocabulary enumeration and its carrier rule) closed
-in the 2026-11-28 P0-vocabulary pass. `MC-90` (the absence ledger's subjects and
-its blocking rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the
-angle representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
-clear-case margin's owning stage)
-closed in the 2026-11-27 clear-case-margin pass and `MC-83` (what the
-answer-freedom check covers) closed
-in the 2026-11-27 answer-freedom pass, both filed by the `P0-W3a` fixture pass.
+minor items. `MC-94` (the absence review) closed in the 2026-11-28
+absence-review pass, and `MC-95` (the P0 vocabulary enumeration and its carrier
+rule) closed in the 2026-11-28 P0-vocabulary pass. `MC-90` (the absence
+ledger's subjects and its blocking rule) closed in the 2026-11-28
+absence-ledger pass. `MC-87` (the angle representation) closed in the 2026-11-28
+derived-angle pass. `MC-82` (the clear-case margin's owning stage) closed in the
+2026-11-27 clear-case-margin pass and `MC-83` (what the answer-freedom check
+covers) closed in the 2026-11-27 answer-freedom pass, both filed by the
+`P0-W3a` fixture pass.
 `MC-88` (the CadQuery selector result's priority and expression) closed on
 2026-11-28 with `DS-REQ-40`.
 `MC-77`, `MC-78`, and `MC-79` closed in the 2026-11-27 AST-document pass,
@@ -48,8 +49,7 @@ previously closed entries below are unchanged.
 
 ## Decisions needed from the owner
 
-- `MC-94` — whether the rejection contact sheet is a generated artifact or the
-  dataset browser's rendered task view.
+None.
 
 `MC-84`, `MC-85`, `MC-86`, `MC-89`, `MC-91`, `MC-92`, and `MC-93` are technical
 contracts a coding agent can close from the decisions already recorded.
@@ -59,39 +59,7 @@ The P0-W4 audit's technical entries are `MC-96`–`MC-104`.
 
 ### Product (P0)
 
-#### MC-94 — the rejection contact sheet and per-program oracle render have no artifact or tool
-
-`P0-W3c` requires "the rejection contact sheet and the absence review"; every
-absent program row "also gets an oracle render, its failure reason, and a
-disposition"
-([`dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md#p0-w3c--absence-rejection-and-residual-accounting)),
-and the manual-verification protocol schedules "Pass 3 on the absence ledger,
-rejection contact sheet, and residual sample"
-([`manual-verification-protocol.md`](../../../plans/nov-21/manual-verification-protocol.md#additions-to-the-owner-verification-table)).
-
-No such artifact or tool is contracted. The absence ledger has no render column
-([`release-dataset-contract.md`](../requirements/release-dataset-contract.md#dataset-release-absence-ledger)),
-the dataset browser's ledger views are read-only text, and the browser doc says
-"There is no separate batch renderer, contact sheet, or per-task PNG"
-([`dataset-browser.md`](devtools/dataset-browser.md)). The devtools README has
-no contact-sheet or rejection-render tool ([`devtools/README.md`](devtools/README.md#tools)).
-A program that was never fetched has no state to render, and `01c` records only
-the missing ID and the cache revision
-([`01c`](pipeline/01c-fetch-program-pool.md#missing-ids)).
-
-The owner has to decide whether the contact sheet is a generated devtool
-artifact (with a format, inputs, output path, and test contract) or whether the
-browser's rendered task view is the oracle render (in which case the plan and
-protocol drop the contact-sheet wording and the absence ledger states how a
-program row is opened). As written, `P0-W3c` cannot be reviewed.
-
-**Recommendation:** Make the contact sheet a generated devtool artifact:
-`rejection_sheet.py` writes one page per absent program — its oracle render when
-the program was fetched, its missing-ID and cache-revision record when it was not
-— plus the failure reason and disposition, under
-`runs/manual_verification/rejection-sheet/`, with a stated input set and a test
-that every ledger row appears once. The browser keeps the read-only view. Owner
-decision; `P0-W3c` carries it.
+None.
 
 ### Technical (P0)
 
@@ -567,6 +535,17 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-28 absence-review pass
+
+- `MC-94` — the absence review is the dataset release absence ledger. `P0-W3c`
+  now requires one ledger row per absent program, capability, or capacity, with
+  its failure reason and disposition on a program row, and the
+  manual-verification protocol reviews the absence and residual ledgers. The
+  browser draws the final solid state as a live three.js scene, and its ledger
+  views stay read-only; no per-program review artifact is added. A program that
+  was never fetched has no state to show and gets no absence row, so the absence
+  review does not attempt to picture it.
 
 ## Closed in the 2026-11-28 P0-vocabulary pass
 

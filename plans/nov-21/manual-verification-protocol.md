@@ -70,7 +70,7 @@ report that produced it.
 | 6 | Graph row | The measurement value and unit match the evidence; the subject is the clue's entity |
 | 7 | Runtime row | CAD topology entity identity, state, and effect agree with the graph row |
 | 8 | AST row | Operation order, method, CadQuery profile, and CadQuery workplane agree with the program text |
-| 9 | Render | Each highlighted entity is the one its clue names; the target is distinct |
+| 9 | Final solid state scene | Each highlighted entity is the one its clue names; the target is distinct |
 | 10 | Manifest and card | The row is counted in the right step, split, format, and meaning |
 
 Then answer the task yourself from the prompt, and recompute the answer with a
@@ -98,8 +98,8 @@ transform, and more than one solid state. Read the program first, then the graph
 2. Compare the graph's CAD graph entity counts and `before`/`after` chain with
    that list.
 3. For the final state, write a table of faces (face surface kind, area,
-   centroid) and edges (length, endpoints). Compare with a render or a ten-line
-   CadQuery script.
+   centroid) and edges (length, endpoints). Compare with a ten-line CadQuery
+   script that computes the same values.
 4. Check incidence: every non-seam edge belongs to two faces; every vertex
    belongs to its edges; `adjacent_to` is the unordered shared-edge set.
 5. Check provenance: `uses` and `derived_from` exist for the CadQuery profile
@@ -220,7 +220,7 @@ and `05` gates on both ledgers.
 | `P0-W3b` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
 | `P2-W4` (optional at P0) | Pass 0 on the oracle checker, and Pass 2 on one hard program with the oracle builder/allowlist diff | mutation log, hand table, and oracle record | when the trigger fires |
 | `P0-W3a` | Pass 3 on the 100-program slice: the distribution report and ten failures | run report | ~1–2 h |
-| `P0-W3c` | Pass 3 on the absence ledger, rejection contact sheet, and residual sample | ledgers and contact sheet | per the sampling policy |
+| `P0-W3c` | Pass 3 on the absence ledger and residual sample | the two ledgers | per the sampling policy |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
 | `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | run report and release trace | ~2 h |
 | `P1-W5` | The shortcut-resistance view — reviewed 2026-11-25; re-check if the threshold or topology list changes | [`views/shortcut-resistance.md`](../../docs/dataset/requirements/views/shortcut-resistance.md) | ~30 min |
