@@ -75,8 +75,7 @@ All three use the UUID v5 namespace
 |---|---|---|---|
 | `task_id` | string | no | The reviewed task. |
 | `definition_sha256` | string | no | The definition content the reviewer saw. |
-| `prompt_sha256` | string | yes | The rendered prompt the reviewer read. Null only for a `definition` review, which has no prompt yet. |
-| `review_kind` | enum `release_task`, `definition` | no | Which review the row records. `05` reads only `release_task` rows. |
+| `prompt_sha256` | string | no | The rendered prompt the reviewer read. |
 | `verdict` | enum `pending`, `pass`, `defect` | no | `pending` is not an approval. |
 | `reviewer` | string | no | Who made the judgement. |
 | `reviewed_at` | timestamp | no | When. Human provenance, not release identity. |
@@ -84,18 +83,14 @@ All three use the UUID v5 namespace
 | `scene_sha256` | string | yes | SHA-256 of the canonical scene payload the reviewer saw. |
 | `scene_version` | integer | yes | The tessellation version that produced the scene. |
 
-A **definition review** is the `P0-W4a` owner gate. It reviews a constructed
-`TaskDefinition` before `04` renders a prompt, so `prompt_sha256` is null and the
-key is `(task_id, definition_sha256, review_kind=definition)`. A release row's
-review keeps `review_kind=release_task` and its `prompt_sha256`, so the release
-release gate's key is unchanged. The two review kinds share one ledger and one browser; a
-definition row never covers a release cell.
+The key is `(task_id, definition_sha256, prompt_sha256)`. A row with a different
+key is a different review. The ledger is append-only within a run; a later row
+supersedes an earlier row with the same key, and the latest row wins. `pending`
+never satisfies the review gate.
 
-The key is `(task_id, definition_sha256, prompt_sha256)` for a release row and
-`(task_id, definition_sha256, review_kind=definition)` for a definition row. A
-row with a different key is a different review. The ledger is append-only within
-a run; a later row supersedes an earlier row with the same key, and the latest
-row wins. `pending` never satisfies the review gate.
+The `P0-W4a` owner gate writes the same row for its rendered sample: the sample
+is an ordinary set of task rows, so a row covers a release cell exactly when the
+same definition and prompt survive to the release.
 
 `definition_sha256` covers the answer and `answer_evidence`; `prompt_sha256`
 covers the rendered wording. A task whose content or wording changes gets a new

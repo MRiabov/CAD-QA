@@ -134,10 +134,11 @@ closed in the 2026-11-25 benchmark-program-set pass.
   per program, per family, and per step count on a 50–100-program draw, with
   attempts per accepted task. The report artifact and tool are
   [`yield-report.md`](devtools/yield-report.md).
-- `MC-101` — the `P0-W4a` owner review is the dataset browser's
-  definitions-only input, with the 15–30 selection rule, a
-  `review_kind=definition` task-review-ledger row, and a nullable
-  `prompt_sha256` for that row. The browser, ledger, plan, and protocol agree.
+- `MC-101` — the `P0-W4a` owner review is a 15–30 definition sample rendered
+  through `04` and the `05` `skeleton` export, reviewed as ordinary task rows in
+  the dataset browser. There is no separate definitions input and no separate
+  review kind; the sample rows are keyed like every release row. The browser,
+  ledger, plan, and protocol agree.
 - `MC-102` — the M2 golden-record set is enumerated in
   [`golden/README.md`](pipeline/testing/golden/README.md#7-the-m2-record-set) and
   the three records exist: `box-volume`, `box-with-hole-top-face-area`, and

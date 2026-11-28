@@ -231,9 +231,9 @@ browser records the scene hash rather than a render file.
 **Dataset release task review ledger.** `05` blocks the export unless every
 required cell has a current `pass` whose `(definition_sha256, prompt_sha256)`
 matches the release row. A `defect` blocks until the task is re-reviewed. `05`
-reads only `review_kind=release_task` rows; the `P0-W4a` definition review uses
-`review_kind=definition`, a null `prompt_sha256`, and the `(task_id,
-definition_sha256)` key, and it never covers a release cell.
+reads every row. A row covers a cell only when its `(definition_sha256,
+prompt_sha256)` matches the release row, so the `P0-W4a` sample's rows count
+exactly when the same definition and prompt survive to the release.
 
 **Dataset release absence ledger.** `05` derives the expected absence key set
 from the failure partitions, the `GraphCompletenessReport` set, and the deficit

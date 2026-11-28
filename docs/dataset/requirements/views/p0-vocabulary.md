@@ -133,7 +133,7 @@ one. They are requirements, not this view's rules.
 
 ## The `P0-W4b` pass condition
 
-[`P0-W4b`](../../../../plans/nov-21/dataset-implementation-plan.md#p0-w4b--full-p0-vocabulary-and-yield-03b-m3)
+[`P0-W4b`](../../../../plans/nov-21/dataset-implementation-plan.md#p0-w4b--full-p0-vocabulary-multiple-choice-and-yield-03b-m3)
 passes the vocabulary half when every row above has its carrier: a verified
 task-construction oracle, or the recorded deferral. An uncovered row is a
 missing P0 capability, not a release `known_miss`, and no support-table row

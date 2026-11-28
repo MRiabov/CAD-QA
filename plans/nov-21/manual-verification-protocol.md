@@ -257,7 +257,7 @@ and `05` gates on both ledgers.
 | `P2-W4` (optional at P0) | Pass 0 on the oracle checker, and Pass 2 on one hard program with the oracle builder/allowlist diff | mutation log, hand table, and oracle record | when the trigger fires |
 | `P0-W3a` | Pass 3 on the 100-program slice: the timing table, the scope-constant distributions, and ten failures | `02b` timing table, scope-constants record, and failure rows | ~1–2 h |
 | `P0-W3c` | Pass 3 on the absence ledger and residual sample | the two ledgers | per the sampling policy |
-| `P0-W4a` | The definitions-only review: 15–30 constructed definitions, at least one per M2 target/answer group | the definition review rows in the task review ledger | ~1–2 h |
+| `P0-W4a` | The rendered definition sample: 15–30 constructed definitions, at least one per M2 target/answer group | the Tasks view over the rendered sample and its task review rows | ~1–2 h |
 | `P0-W6a` | Pass 1 on one rendered row: the prompt reads as a question, the answer is absent, and the clue-bound entities resolve | the dataset browser and one task review row | ~1 h |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
 | `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | timing table, yield report, and release trace | ~2 h |
