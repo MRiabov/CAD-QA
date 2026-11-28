@@ -203,29 +203,9 @@ type pipelineStageIdentityDocument struct {
 }
 
 func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineStageStem) (iocontracts.Sha256, error) {
-	inputs := map[string]string{
-		"external_dataset_revision": e.manifest.ExternalDataset.Revision,
-		"external_dataset_uri":      e.manifest.ExternalDataset.URI,
-		"external_dataset_schema":   e.manifest.ExternalDataset.SchemaVersion,
-		"plan_seed":                 fmt.Sprintf("%d", e.manifest.PlanSeed),
-		"release_seed":              fmt.Sprintf("%d", e.manifest.ReleaseSeed),
-		"journal_shard_count":       fmt.Sprintf("%d", e.manifest.JournalShardCount),
-		"implementation_scope":      string(e.manifest.ImplementationScope),
-		"selection_policy_sha256":   string(e.manifest.Selection.PolicySHA256),
-	}
-	for _, prerequisite := range prerequisiteStages[pipelineStage] {
-		hash, err := e.pipelineStagePartsHash(prerequisite)
-		if err != nil {
-			return "", err
-		}
-		inputs[string(prerequisite)] = string(hash)
-	}
-	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
-		environmentHash, err := shared.SHA256Canonical(e.manifest.ExecutionEnvironment)
-		if err != nil {
-			return "", err
-		}
-		inputs["execution_environment"] = string(environmentHash)
+	inputs, err := e.pipelineStageInputs(pipelineStage)
+	if err != nil {
+		return "", err
 	}
 	if pipelineStage == iocontracts.Stem02cBuildCADGraph {
 		// The graph rule set is part of every unit's graph identity. Without it
@@ -238,10 +218,108 @@ func (e *environment) pipelineStageIdentity(pipelineStage iocontracts.PipelineSt
 		PipelineStage:     pipelineStage,
 		SchemaVersion:     pipelineStageSchemaVersion(pipelineStage),
 		InputHashes:       inputs,
-		ComponentVersions: componentVersionMap(e.manifest.ComponentVersions),
+		ComponentVersions: pipelineStageComponentVersions(pipelineStage, e.manifest.ComponentVersions),
 		PolicyHashes:      policyHashes,
 	}
 	return shared.SHA256Canonical(document)
+}
+
+// pipelineStageInputs returns the run-level inputs one pipeline stage's identity
+// names, plus the hashes of its prerequisite parts. The `01a`-`02a` identities
+// name only what their rows read ([run-contract.md#6]); a release seed, a plan
+// seed, or an unrelated component version does not re-run a pipeline stage whose rows
+// cannot change.
+func (e *environment) pipelineStageInputs(pipelineStage iocontracts.PipelineStageStem) (map[string]string, error) {
+	inputs := map[string]string{}
+	if pipelineStageNarrowsToContractInputs(pipelineStage) {
+		// `01d` and `02a` are sharded, and their shard cache key is the
+		// identity plus the shard index. Two shard counts would collide on
+		// `shard-00`, so the count stays until the shard key is the shard's
+		// sorted unit identities ([DS-ADR-08]).
+		switch pipelineStage {
+		case iocontracts.Stem01aReadCADEvolveMetadata:
+			inputs["external_dataset_revision"] = e.manifest.ExternalDataset.Revision
+			inputs["external_dataset_schema"] = e.manifest.ExternalDataset.SchemaVersion
+		case iocontracts.Stem01cFetchProgramPool:
+			inputs["external_dataset_revision"] = e.manifest.ExternalDataset.Revision
+		case iocontracts.Stem01bSelectProgramPool:
+			inputs["selection_policy_sha256"] = string(e.manifest.Selection.PolicySHA256)
+		case iocontracts.Stem01dNormalizePrograms, iocontracts.Stem02aExtractCadQueryAST:
+			inputs["journal_shard_count"] = fmt.Sprintf("%d", e.manifest.JournalShardCount)
+		}
+	} else {
+		inputs["external_dataset_revision"] = e.manifest.ExternalDataset.Revision
+		inputs["external_dataset_uri"] = e.manifest.ExternalDataset.URI
+		inputs["external_dataset_schema"] = e.manifest.ExternalDataset.SchemaVersion
+		inputs["plan_seed"] = fmt.Sprintf("%d", e.manifest.PlanSeed)
+		inputs["release_seed"] = fmt.Sprintf("%d", e.manifest.ReleaseSeed)
+		inputs["journal_shard_count"] = fmt.Sprintf("%d", e.manifest.JournalShardCount)
+		inputs["implementation_scope"] = string(e.manifest.ImplementationScope)
+		inputs["selection_policy_sha256"] = string(e.manifest.Selection.PolicySHA256)
+	}
+	for _, prerequisite := range prerequisiteStages[pipelineStage] {
+		hash, err := e.pipelineStagePartsHash(prerequisite)
+		if err != nil {
+			return nil, err
+		}
+		inputs[string(prerequisite)] = string(hash)
+	}
+	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
+		environmentHash, err := shared.SHA256Canonical(e.manifest.ExecutionEnvironment)
+		if err != nil {
+			return nil, err
+		}
+		inputs["execution_environment"] = string(environmentHash)
+	}
+	return inputs, nil
+}
+
+// pipelineStageNarrowsToContractInputs reports whether a pipeline stage's
+// identity names only the inputs its rows read, per the `run-contract.md#6`
+// table. The later stages keep the full run-level input set until their rows are
+// audited the same way.
+func pipelineStageNarrowsToContractInputs(pipelineStage iocontracts.PipelineStageStem) bool {
+	switch pipelineStage {
+	case iocontracts.Stem01aReadCADEvolveMetadata,
+		iocontracts.Stem01bSelectProgramPool,
+		iocontracts.Stem01cFetchProgramPool,
+		iocontracts.Stem01dNormalizePrograms,
+		iocontracts.Stem01eWriteExternalDatasetManifest,
+		iocontracts.Stem02aExtractCadQueryAST:
+		return true
+	default:
+		return false
+	}
+}
+
+// pipelineStageComponentVersions returns the component versions whose code one
+// pipeline stage reads. A version bump that cannot change its rows does not
+// re-run it.
+func pipelineStageComponentVersions(
+	pipelineStage iocontracts.PipelineStageStem,
+	versions iocontracts.ComponentVersions,
+) map[string]string {
+	switch pipelineStage {
+	case iocontracts.Stem01aReadCADEvolveMetadata:
+		return map[string]string{"metadata_reader": versions.MetadataReader}
+	case iocontracts.Stem01bSelectProgramPool:
+		return map[string]string{"selection": versions.Selection}
+	case iocontracts.Stem01cFetchProgramPool:
+		return map[string]string{"fetcher": versions.Fetcher}
+	case iocontracts.Stem01dNormalizePrograms:
+		return map[string]string{"normalization": versions.Normalization}
+	case iocontracts.Stem01eWriteExternalDatasetManifest:
+		return map[string]string{
+			"external_dataset_manifest_schema": versions.ExternalDatasetManifestSchema,
+		}
+	case iocontracts.Stem02aExtractCadQueryAST:
+		return map[string]string{
+			"ast_extractor":    versions.ASTExtractor,
+			"canonicalization": versions.Canonicalization,
+		}
+	default:
+		return componentVersionMap(versions)
+	}
 }
 
 // pipelineStagePolicyHashes returns the policy-file hashes the run-contract

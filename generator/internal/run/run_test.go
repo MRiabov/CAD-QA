@@ -512,3 +512,169 @@ func TestStageIdentityNamesOnlyItsPolicyFiles(t *testing.T) {
 	}
 	_ = planBefore
 }
+
+// TestStageIdentityNamesOnlyTheInputsItsRowsRead pins the `01a`-`02a` identity
+// inputs against `run-contract.md#6`. A release seed, a plan seed, the
+// implementation scope, or an unrelated component version must not re-run a
+// pipeline stage whose rows cannot change.
+func TestStageIdentityNamesOnlyTheInputsItsRowsRead(t *testing.T) {
+	stages := []iocontracts.PipelineStageStem{
+		iocontracts.Stem01aReadCADEvolveMetadata,
+		iocontracts.Stem01bSelectProgramPool,
+		iocontracts.Stem01cFetchProgramPool,
+		iocontracts.Stem01dNormalizePrograms,
+		iocontracts.Stem01eWriteExternalDatasetManifest,
+		iocontracts.Stem02aExtractCadQueryAST,
+	}
+	fixture := func() *environment {
+		return &environment{
+			runDir: t.TempDir(),
+			logger: newLogger(LogLevelError, &bytes.Buffer{}),
+			manifest: iocontracts.RunManifest{
+				ExternalDataset: iocontracts.ExternalDatasetRef{
+					URI:           "file:///dataset.parquet",
+					Revision:      "sha256:revision-1",
+					SchemaVersion: "cadevolve-parquet-v1",
+				},
+				Selection: iocontracts.SelectionRef{
+					PolicySHA256: iocontracts.Sha256("a" + strings.Repeat("0", 63)),
+				},
+				PlanSeed:            7,
+				ReleaseSeed:         11,
+				JournalShardCount:   4,
+				ImplementationScope: "p0",
+				ComponentVersions: iocontracts.ComponentVersions{
+					MetadataReader:                "1",
+					Selection:                     "2",
+					Fetcher:                       "3",
+					Normalization:                 "4",
+					ExternalDatasetManifestSchema: "5",
+					ASTExtractor:                  "6",
+					Canonicalization:              iocontracts.CanonicalizationVersion,
+					Renderer:                      "7",
+				},
+			},
+		}
+	}
+	identities := func(environment *environment) map[iocontracts.PipelineStageStem]iocontracts.Sha256 {
+		values := map[iocontracts.PipelineStageStem]iocontracts.Sha256{}
+		for _, pipelineStage := range stages {
+			value, err := environment.pipelineStageIdentity(pipelineStage)
+			if err != nil {
+				t.Fatalf("%s identity: %v", pipelineStage, err)
+			}
+			values[pipelineStage] = value
+		}
+		return values
+	}
+
+	unrelated := []struct {
+		name   string
+		mutate func(*environment)
+	}{
+		{"release seed", func(e *environment) { e.manifest.ReleaseSeed++ }},
+		{"plan seed", func(e *environment) { e.manifest.PlanSeed++ }},
+		{"implementation scope", func(e *environment) { e.manifest.ImplementationScope = "p1" }},
+		{"external dataset URI", func(e *environment) { e.manifest.ExternalDataset.URI = "file:///other.parquet" }},
+		{"renderer version", func(e *environment) { e.manifest.ComponentVersions.Renderer = "99" }},
+	}
+	for _, testCase := range unrelated {
+		environment := fixture()
+		before := identities(environment)
+		testCase.mutate(environment)
+		after := identities(environment)
+		for _, pipelineStage := range stages {
+			if before[pipelineStage] != after[pipelineStage] {
+				t.Errorf("%s changed the %s identity, which does not read it", testCase.name, pipelineStage)
+			}
+		}
+	}
+
+	named := []struct {
+		name    string
+		mutate  func(*environment)
+		changes []iocontracts.PipelineStageStem
+	}{
+		{
+			"external dataset revision",
+			func(e *environment) { e.manifest.ExternalDataset.Revision = "sha256:revision-2" },
+			[]iocontracts.PipelineStageStem{
+				iocontracts.Stem01aReadCADEvolveMetadata,
+				iocontracts.Stem01cFetchProgramPool,
+			},
+		},
+		{
+			"external dataset schema",
+			func(e *environment) { e.manifest.ExternalDataset.SchemaVersion = "cadevolve-parquet-v2" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01aReadCADEvolveMetadata},
+		},
+		{
+			"selection policy hash",
+			func(e *environment) {
+				e.manifest.Selection.PolicySHA256 = iocontracts.Sha256("b" + strings.Repeat("0", 63))
+			},
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01bSelectProgramPool},
+		},
+		{
+			"journal shard count",
+			func(e *environment) { e.manifest.JournalShardCount = 8 },
+			[]iocontracts.PipelineStageStem{
+				iocontracts.Stem01dNormalizePrograms,
+				iocontracts.Stem02aExtractCadQueryAST,
+			},
+		},
+		{
+			"metadata reader version",
+			func(e *environment) { e.manifest.ComponentVersions.MetadataReader = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01aReadCADEvolveMetadata},
+		},
+		{
+			"selection version",
+			func(e *environment) { e.manifest.ComponentVersions.Selection = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01bSelectProgramPool},
+		},
+		{
+			"fetcher version",
+			func(e *environment) { e.manifest.ComponentVersions.Fetcher = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01cFetchProgramPool},
+		},
+		{
+			"normalization version",
+			func(e *environment) { e.manifest.ComponentVersions.Normalization = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01dNormalizePrograms},
+		},
+		{
+			"external dataset manifest schema version",
+			func(e *environment) { e.manifest.ComponentVersions.ExternalDatasetManifestSchema = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem01eWriteExternalDatasetManifest},
+		},
+		{
+			"ast extractor version",
+			func(e *environment) { e.manifest.ComponentVersions.ASTExtractor = "9" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem02aExtractCadQueryAST},
+		},
+		{
+			"canonicalization version",
+			func(e *environment) { e.manifest.ComponentVersions.Canonicalization = "cadqa-v2" },
+			[]iocontracts.PipelineStageStem{iocontracts.Stem02aExtractCadQueryAST},
+		},
+	}
+	for _, testCase := range named {
+		environment := fixture()
+		before := identities(environment)
+		testCase.mutate(environment)
+		after := identities(environment)
+		changed := map[iocontracts.PipelineStageStem]bool{}
+		for _, pipelineStage := range testCase.changes {
+			changed[pipelineStage] = true
+		}
+		for _, pipelineStage := range stages {
+			if changed[pipelineStage] && before[pipelineStage] == after[pipelineStage] {
+				t.Errorf("%s did not change the %s identity, which reads it", testCase.name, pipelineStage)
+			}
+			if !changed[pipelineStage] && before[pipelineStage] != after[pipelineStage] {
+				t.Errorf("%s changed the %s identity, which does not read it", testCase.name, pipelineStage)
+			}
+		}
+	}
+}

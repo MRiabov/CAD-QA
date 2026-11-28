@@ -22,15 +22,41 @@ what a selective rerun reused and recomputed. They are working labels in this
 plan; if a label enters a contract, it needs a glossary entry and the owner's
 approval first.
 
-**Implementation state, 2026-11-28** (branch `p0-rerun-optimization`): `O1`,
-`O2`, `O3a`, and `O7a`–`O7c` are implemented; `O3b`, `O4`–`O6`, `O7d`, and
-`O8` are open. `O5a` was filed by the `P0-W3c` pool run: that run selected a cold
-cache while the W3b run's 1,628-entry cache sat under its own runs root, so it
-re-executed 1,304 byte-identical `02b` units and 38 of them timed out. On the full pool, at the mechanics commit, `02c` fell from
+**Implementation state, 2026-11-28** (branches `p0-rerun-optimization` and
+`p0-rerun-o4-o8`): `O1`, `O2`, `O3a`, `O7a`–`O7c`, and `O8` are implemented;
+`O3b`, `O5`, `O5a`, `O6`, and `O7d` are open; `O4` is a measured no-go
+([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
+`O5a` was filed by the `P0-W3c` pool run: that run selected a cold cache
+while the W3b run's 1,628-entry cache sat under its own runs root, so it
+re-executed 1,304 byte-identical `02b` units and 38 of them timed out. On the
+full pool, at the mechanics commit, `02c` fell from
 1,052,885 ms to 286,993 ms for the same 1,311 graphs, and all 64 part files
 were byte-identical to the serial implementation. `O3a` then moves
 `graph_builder` 4 → 5, a declared graph revision, because the stored
 `graph_identity_sha256` changes.
+
+`O8` narrows the `01a`–`02a` identities to the inputs their rows read: a
+release seed, a plan seed, the implementation scope, the external-dataset URI,
+and an unrelated component version no longer re-run them. The `01d` and `02a`
+identities keep `journal_shard_count` because their shard cache key is the identity
+plus the shard index; without it, two shard counts would collide on `shard-00`
+until a shard is keyed by its sorted unit identities. The
+2.5-minute release-seed term should disappear on the next seed; that pass is not
+measured yet.
+
+`O4` is a no-go. On the full `P0-W3a` slice, 99 programs passed the AST
+extractor and 95 executed and re-projected; 85 of the 95 produced at least one
+different shape-derived table, and only 10 matched the executed capture.
+`runtime_pair_distances` differed in 72 programs, `runtime_states` in 52,
+`runtime_effects` in 45, `runtime_regions` in 39, `runtime_point_probes` in 22,
+and `runtime_entities` and `runtime_topology` in 18 each. One further program
+failed re-projection outright: its region boolean difference produced no solid
+from the read-back shapes. The read-back changes `Volume()` and `Center()` at
+the 1e-9 rounding quantum, and a seeded point-probe draw can land on a different
+face because the read-back reorders them. The cost measurements in §8 stand;
+they are not a determinism result. The decision is
+[`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture),
+and the reproduction is [`devtools/brep-projection.md`](../../docs/dataset/implementation/devtools/brep-projection.md).
 
 Measured after the revision, on the same 1,500-program pool:
 
@@ -155,8 +181,8 @@ Per-family versioning was the first idea. It is weaker than it looks. On the
 Almost every program exercises almost every runtime family. A family vector
 removes unrelated invalidations and gives the rerun ledger a truthful record,
 but it cannot turn a geometry fix into a small rerun. The shape projection in
-`O4` removes the execution term; `O7` owns the `02c` term, which is now the
-larger one.
+`O4` was the execution term and is a no-go; `O7` owns the `02c` term, which is
+now the larger one.
 
 ## 4. Work items
 
@@ -166,7 +192,7 @@ larger one.
 | `O2` | Make the `P0-W3a` 100-program slice the standing extraction iteration pass, and make a full-pool pass a certification pass recorded once per extraction revision. Iteration runs `--to 02c` on the slice; the pool runs only at certification. A pool-only defect reruns the failing program plus its feature class, not the pool. | [`dataset-implementation-plan.md`](../nov-21/dataset-implementation-plan.md) `P0-W3b` pass condition and a new iteration/certification paragraph; [`manual-verification-protocol.md`](../nov-21/manual-verification-protocol.md) Pass 3 | The plan names the slice as the iteration pass and the pool as the certification pass; a second full-pool pass in one work item requires a recorded pool-only defect or an owner waiver; the `P0-W3b` condition counts a captured unit at the pinned revision as done | — |
 | `O3a` | Make the `02c` cache key the program's graph identity, not the run-level identity: the program, AST and runtime result hashes, graph schema and rule-set versions, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. A shard's key is the hash of its sorted unit identities. | [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); [`02c-build-cad-graph.md#input--output`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#input--output) | A changed `release_seed`, `plan_seed`, external-dataset revision, or unrelated component version reuses every graph; a changed tolerance, scope constant, AST result, or runtime result invalidates exactly the affected programs; a test pins the shard key to its sorted unit identities | — |
 | `O3b` | Replace the whole-file scope-constants hash and the global implementation scope in the `02b` unit identity with a digest of the five constants `02b` reads and a capture-plan digest. Keep the AST extractor and schema global. | [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching); [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) for the runtime/construction split | A `max_state_entities` bump and a construction-constant bump leave every `02b` unit identity unchanged; a test pins the runtime digest to the five constants; a P1 capture-plan change invalidates only the programs whose plan changed. The change costs one cold `02b` pass, so it lands with the next capture revision | — |
-| `O4` | Spike a shape projection: persist each state's BREP, compressed, in the shared cache under an execution key that excludes the extractor version; re-derive the shape-derived runtime tables from it without running the program. Adopt only after a determinism and cost check. | A new decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) before adoption; then [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching) | Re-projecting the 100-slice from BREP produces byte-identical capture tables; BREP write and read stay inside the measured range; compressed storage for the pool is recorded; the decision records go or no-go | `O1` |
+| `O4` | **Spike completed 2026-11-28 — no-go.** Spike a shape projection: persist each state's BREP, compressed, in the shared cache under an execution key that excludes the extractor version; re-derive the shape-derived runtime tables from it without running the program. Adopt only after a determinism and cost check. | A new decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) before adoption; then [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching) | Re-projecting the 100-slice from BREP produces byte-identical capture tables; BREP write and read stay inside the measured range; compressed storage for the pool is recorded; the decision records go or no-go. Measured: 85 of 95 programs differ and one re-projection failed, so the decision is no-go and `02b` stays execution-bound. | `O1` |
 | `O5` | Add a selective rerun path and a rerun ledger: the affected units come from the recorded capture plan and the failing feature class, not a hand-written list; the ledger records the changed input, old and new digest, units reused, and units recomputed. Share one cache directory across the manual-verification runs. | [`run-contract.md#9-command-line-interface`](../../docs/dataset/implementation/run-contract.md#9-command-line-interface); [`artifacts.md`](../../docs/dataset/implementation/artifacts.md) for the ledger as a run artifact | A CadQuery selector-only revision recomputes only the programs whose capture plan includes CadQuery selectors; the ledger reconciles reused plus recomputed to the pool; `P0-W3a` and `P0-W3b` share captures through the existing `--cache-dir` | `O3b` |
 | `O5a` | **TODO (filed 2026-11-28 by `P0-W3c`).** Record the effective `--cache-dir` in the run manifest. When a unit misses in that cache but another run under the same runs root has it, name the warm path and stop instead of silently re-executing; manual-verification runs default to one shared cache. | [`run-contract.md#9-command-line-interface`](../../docs/dataset/implementation/run-contract.md#9-command-line-interface), [`run-contract.md#8-cache`](../../docs/dataset/implementation/run-contract.md#8-cache) | A run either reuses the warm unit or fails with the path to the cache that has it; a test starts a run against a cold cache beside a warm one and asserts that it does not re-execute | `O1` |
 | `O6` | Split `runtime_extractor` and `runtime_schema` into a capture-family version vector, conditional on `O4` being a no-go. | [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching); a decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) | A CadQuery selector-only bump recomputes at most 60% of the pool; no unrelated family invalidates a capture; a test proves the AST predicate over-approximates the recorded vector | `O3b`, `O4` no-go |
@@ -174,7 +200,7 @@ larger one.
 | `O7b` | Assemble each program in memory and write its shard once: no per-program scratch write, cache copy, read-back, or mid-shard partial part. The per-program cache entry is dropped; a resume recomputes at most the in-flight shard. | [`02c-build-cad-graph.md#language-and-parallelism`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#language-and-parallelism); [`run-contract.md#8-cache`](../../docs/dataset/implementation/run-contract.md#8-cache) | The pass has no per-program part on its path; the shard part is written once, complete; rows are byte-identical; the cache is only the complete shard entry | `O7a` |
 | `O7c` | Replace the allocating string comparators in `sortShard` and the graph finalizer with non-allocating ones. | [`02c-build-cad-graph.md`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md) | Row order and all rows are byte-identical; the sort allocates no `[]byte` per comparison | `O7b` |
 | `O7d` | Replace the whole-graph canonical JSON hash with a streaming typed hash. Measured at 312 s serial over the pool (30% of the `02c` pipeline stage). Deferred: the change alters every recorded `graph_artifact_sha256`, so it needs its own scheme-version decision and must not ride an identity fix. | [`02c-build-cad-graph.md#memory`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory); a decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) | The decision records the scheme and its versioning; re-hashing the 100-slice reproduces the stored value under the new scheme; the plan's measurement is the baseline | `O7b` |
-| `O8` | Narrow the identity of each `01a`–`02a` pipeline stage to the inputs that pipeline stage reads, as `run-contract.md#6` already does for policy files: a release seed, a plan seed, or an unrelated component version must not re-run a pipeline stage whose rows cannot change. | [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); the `01a`–`02a` step docs for the input each pipeline stage reads | A changed `release_seed` reuses every `01a`–`02a` part; a changed `plan_seed` still invalidates the selection it names; a changed component version invalidates only those pipeline stages that read it; a test pins each pipeline stage's input set | `O3a` |
+| `O8` | **Implemented 2026-11-28.** Narrow the identity of each `01a`–`02a` pipeline stage to the inputs that pipeline stage reads, as `run-contract.md#6` already does for policy files: a release seed, a plan seed, or an unrelated component version must not re-run a pipeline stage whose rows cannot change. | [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); the `01a`–`02a` step docs for the input each pipeline stage reads | A changed `release_seed` reuses every `01a`–`02a` part; a changed `plan_seed` still invalidates the selection it names; a changed component version invalidates only those pipeline stages that read it; a test pins each pipeline stage's input set. The test and the identity change land; the next release-seed pass measures the reuse. | `O3a` |
 
 `O7a` and `O7b` own the largest measured `02c` term, so they are fixed first.
 The hash (`O7d`) is measured and deferred: it is 30% of the serial stage, but it
@@ -202,11 +228,12 @@ it.
    it removes a 17.5-minute rebuild on every new release seed. **`O3b`** lands
    with the next capture revision, because changing the `02b` unit identity
    costs one cold pass; it should ride an invalidation that is unavoidable.
-4. **`O8`** after `O3a`. It is the release-loop lever: a seed change currently
-   re-runs `01a`–`02a` for about 2.5 minutes even though no row changes.
-5. **`O4`** as a one-day spike before the next geometry-fix cycle. The
-   measurements are already promising enough to justify the spike; they are
-   not enough to adopt without the determinism check.
+4. **`O8`** after `O3a`. Implemented 2026-11-28. It is the release-loop lever: a
+   seed change re-ran `01a`–`02a` for about 2.5 minutes even though no row
+   changed; the next seed measures the reuse.
+5. **`O4`** spike ran 2026-11-28: no-go. The cost was affordable, but the
+   BREP round-trip is not byte-identical, so a shape-derived revision stays a
+   full execution pass. `O6` becomes the fallback; do not add a shape cache.
 6. **`O5`** after `O3b`. It is the operational path for a pool-only defect.
 7. **`O6`** only if `O4` is a no-go. The measured selectivity does not justify
    it otherwise.
@@ -222,9 +249,9 @@ Rows marked *measured* ran on the `P0-W3b` pool; the rest are targets.
 | New run directory, `02b` warm and `02c` cold (graph revision) | 17.5 min | 4.5 min | measured |
 | New release seed at the same revision | 17.5 min graph rebuild | 02b 13.8 s + 02c 19.0 s reused; about 2.5 min with `01a`–`02a` | measured |
 | Cold capture pass (`02b` + `02c`) | about 54 min | about 40 min | target |
-| Full-pool re-projection after a geometry fix | about 54 min | 4–7 min | target, `O4` |
+| Full-pool re-projection after a geometry fix | about 40 min | no-go: unchanged | withdrawn, `O4` ([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)) |
 | Full-pool passes across P0 and P1 | 20–30 at pool scale | 3–5 | target |
-| Extra cache storage for shapes | none | 30–200 MB compressed | target, `O4`; the graph is 3.5 GiB |
+| Extra cache storage for shapes | none | 6.18 MB compressed for 1,306 states on the 100-slice, about 98 MB scaled to 1,500 programs | withdrawn, `O4` no-go; the graph is 3.5 GiB |
 
 The 7.1-minute "before" is the `02b` restore (7.0 min) plus a `02c` build; the
 `02c` restore was never paid in that pass. The 36-minute cold `02b` figure is
@@ -280,7 +307,12 @@ committed measurement, so the rows are `exists`, not `verified`.
 A full pool of 1,500 programs at two to four states each is roughly 30–200 MB
 compressed, against 510 MB for the `02b` cache, 7.8 GB for the `02c` cache
 (3.5 GB shard entries and 4.3 GB per-program entries), and 3.5 GiB for the
-graph. The storage objection is not the blocker; the `fsync` copy was.
+graph. The full-slice determinism run measured 1,306 state BREPs at 30.3 MB raw
+and 6.18 MB at zstd-19. A clean 5-program run measured 69 state BREPs at 1.56 MB
+raw and 0.30 MB compressed, with 75 ms of write and 38 ms of read; the
+full-slice timing totals are an upper bound because another extraction ran
+concurrently. The storage objection is not the blocker; the `fsync` copy was,
+and the round-trip determinism is the blocker.
 
 The projection covers what is a function of the shape: fingerprints,
 topology, entities, regions, effects, point probes, pair distances, and state
@@ -291,16 +323,21 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
 
 - Do not change the `P0-W3b` pool size or its reconciliation rule.
 - Do not change the runtime schema or the graph schema as part of this plan.
-- Do not adopt the shape cache before the determinism check passes.
-- Do not use the shape cache for a CadQuery selector, CadQuery workplane, or
-  CadQuery profile revision that the cache cannot reproduce.
+- Do not add a shape cache: the determinism check failed, and
+  [`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)
+  rejects the projection.
+- A later shape cache needs a canonical shape normalization and a tolerance
+  rule, each a determinism-contract change, recorded as a new decision before
+  any implementation.
 - Do not add a second progress index. Resume still reads its own Parquet
-  parts (`DS-ADR-06`); the shape cache is a cache entry, not a resume index.
+  parts (`DS-ADR-06`); a shape cache, if one is ever decided, would be a cache
+  entry, not a resume index.
 
 ## 10. Risks
 
-- **BREP round-trip determinism.** The spike's first check is byte equality of
-  the re-projected tables. If OCP changes a float on read, the approach stops.
+- **BREP round-trip determinism.** Realized 2026-11-28: OCP changes the shape
+  on read, so the re-projected tables are not byte-identical and the approach
+  stops ([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 - **OCP version.** A BREP is kernel-version-bound. The execution key must
   include the OCP version, and a kernel bump is a full execution pass anyway.
 - **Hardlink and cache immutability.** The parts are immutable and written
@@ -319,9 +356,8 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
 - **Q1.** Is the 100-program `P0-W3a` slice representative enough for
   extraction iteration, or does the iteration pass need a 30-program
   stratification over the hard-geometry classes?
-- **Q2.** Does the shape cache persist every state, or the final state plus
-  the region solids? Every state is the general answer; the final state plus
-  regions is smaller and covers the observed fix classes.
+- **Q2.** Resolved by the `O4` no-go: there is no shape cache, so the question
+  of which states to persist does not arise.
 - **Q3.** Does the rerun ledger belong in the run directory as Parquet (it is
   bulk state, not a control document) or in the run manifest as a small
   control record? This plan assumes Parquet in the run directory, not the
@@ -355,9 +391,11 @@ tools/ci_cd/dont-say --ratchet tools/ci_cd/dont_say_baseline.txt \
 # O3a and O5: unit identity, stale-part, and resume tests
 (cd generator && go test -count=1 ./internal/run/ ./internal/stages/02-execute-cadquery-and-build-graph/...)
 
-# O4: the projection check is a dev-mode comparison over the 100-slice;
-# it fails if any of the 11 runtime tables differ byte for byte.
-uv run pytest -q generator/python/tests
+# O4: the projection check is the devtool; it measures the slice and reports
+# the first differing table and field. A no-go is recorded in DS-ADR-25.
+uv run python tools/manual-verification/brep_projection.py \
+  --run-dir runs/manual_verification/p0-w3a-slice/runs/run0004
+uv run pytest -q tests/manual_verification/test_brep_projection.py
 
 # O7a-O7c: the stage timing is the run.log finish line, which records
 # duration_ms, row_count, flush_count, units_reused, and units_recomputed.
@@ -379,10 +417,11 @@ uv run pytest -q generator/python/tests
 | `O3b` | `docs/dataset/implementation/scope-constants.md` | Runtime and construction constants have separate readers and identities |
 | `O3a` | `docs/dataset/implementation/decisions.md` | `DS-ADR-15` measured update: `02c` concurrency is conformance |
 | `O7a`-`O7c` | `docs/dataset/implementation/pipeline/02c-build-cad-graph.md` | Language and parallelism: pass bound, one program in memory, shard written once |
-| `O8` | `docs/dataset/implementation/run-contract.md` | Section 6: a pipeline stage's identity names only the inputs its rows depend on |
-| `O8` | `docs/dataset/implementation/pipeline/01a`–`02a` step docs | The input set each pipeline stage's identity names |
-| `O4` | `docs/dataset/implementation/decisions.md` | A decision for or against the shape projection |
-| `O4` | `docs/dataset/implementation/pipeline/02b-execute-cadquery.md` | Caching section if adopted |
+| `O8` | `docs/dataset/implementation/run-contract.md` | Section 6: a pipeline stage's identity names only the inputs its rows depend on (implemented 2026-11-28); the `journal_shard_count` cache-key caveat is recorded |
+| `O8` | `docs/dataset/implementation/pipeline/01a`–`02a` step docs | The input set each pipeline stage's identity names; no edit was needed, their `Input / output` and `Identity and resume` sections already name it |
+| `O4` | `docs/dataset/implementation/decisions.md` | `DS-ADR-25`: the shape projection is a no-go |
+| `O4` | `docs/dataset/implementation/devtools/brep-projection.md` | The determinism and cost tool |
+| `O4` | `docs/dataset/implementation/pipeline/02b-execute-cadquery.md` | No edit: not adopted |
 | `O5` | `docs/dataset/implementation/run-contract.md` | Selective rerun flag and rerun ledger |
 | `O5` | `docs/dataset/implementation/artifacts.md` | Rerun ledger as a run artifact |
 | `O6` | `docs/dataset/implementation/decisions.md` | Capture-family vector decision if adopted |

@@ -707,3 +707,47 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   captured. The residual sample can meet its bound without inventing a
   curved-edge box. A future extent clue on a non-solid entity would need a new
   decision and a runtime field.
+
+## DS-ADR-25 — A persisted shape does not re-project the runtime capture
+
+- **Status:** accepted (2026-11-28). `O4` of
+  [`extraction-rerun-optimization.md`](../../../plans/nov-28/extraction-rerun-optimization.md)
+  is a no-go.
+- **Context:** `02b` derives a state's rows from the live OCC shape and discards
+  the shape when the child exits. The plan proposed persisting each state's BREP,
+  compressed, under an execution key that excludes the extractor version, and
+  re-deriving the shape-derived tables without executing the program. The cost
+  side was measured: a final state is 29-577 KB raw, 3.8-51.8 KB at zstd-19, with
+  5-29 ms write and 1.2-13 ms read. The determinism check was byte equality of
+  the shape-derived tables on the `P0-W3a` slice.
+- **Decision:** Do not persist a per-state shape as a `02b` capture input and do
+  not add a BREP re-projection path. The measured round-trip is not
+  byte-identical. On the full 100-program slice, 99 programs passed the AST
+  extractor and 95 executed and re-projected; 85 of the 95 produced at least one
+  different table, and only 10 matched the executed capture. Per table,
+  `runtime_pair_distances` differed in 72 programs, `runtime_states` in 52,
+  `runtime_effects` in 45, `runtime_regions` in 39, `runtime_point_probes` in 22,
+  and `runtime_entities` and `runtime_topology` in 18 each. One further program
+  failed re-projection outright: the boolean difference that produces its region
+  solid produced no solid from the read-back shapes. The reproduction is the
+  devtool in [`devtools/brep-projection.md`](devtools/brep-projection.md).
+- **Why:** The read-back is not the same shape to the capture. `Volume()` and
+  `Center()` drift at the 1e-9 rounding quantum; a point-probe draw can move by
+  tens of millimetres because the read-back reorders faces and the seeded draw
+  selects a different one; pair distances differ in the last bit (0 against
+  4.8e-8). Cost was never the objection: the full slice wrote 1,306 state BREPs,
+  30.3 MB raw and 6.18 MB at zstd-19, and a clean 5-program run wrote 69 state
+  BREPs (1.56 MB raw, 0.30 MB compressed) in 75 ms of write and 38 ms of read.
+  The full-slice timing totals are an upper bound: another extraction ran
+  concurrently. The plan pre-committed that a float change on read stops the
+  approach, and the determinism contract is byte equality, not tolerance
+  equality.
+- **Consequences:** An extraction revision that changes a shape-derived table is
+  a full execution pass. `O2` bounds it to one certification pass per revision,
+  with the 100-program slice as the iteration pass. `O6`, the capture-family
+  version vector, is the remaining invalidation lever, and it is weak: CadQuery
+  selectors are in 59.0% of programs, profiles 88.5%, and state operations and
+  workplanes 100%. A future shape cache would need a canonical shape
+  normalization and a tolerance rule, each a determinism-contract change; that
+  is a new decision, not a revival of `O4`. The BREP sizes and read/write times
+  remain a measured fact in the plan; they are not a cache contract.

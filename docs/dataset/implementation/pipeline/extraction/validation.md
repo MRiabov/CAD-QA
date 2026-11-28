@@ -110,7 +110,7 @@ drop a subset of the records.
 `02b` records a solid whose `isValid()` is false with `is_valid = false`; it does
 not reject it. `02c` copies that state into the graph. The state cannot support an
 answer ([`features/states.md`](cadquery/features/states.md#capture-rules)), but no
-stage removes it from the accepted-graph set.
+pipeline stage removes it from the accepted-graph set.
 
 The P0-W3c pool run measured 82 of 1,273 accepted graphs with an invalid final
 state. One of them, `cadqaprog:407908b5…`, returns 100–103 faces on fresh
@@ -118,7 +118,7 @@ executions of the same canonical text while edges, vertices, and volume stay
 fixed; `02b` recorded one split and the residual differential reproduced another.
 That is kernel nondeterminism on an invalid solid, not a graph-assembly defect.
 
-**Status:** `missing`. The gate that rejects an invalid final state, or the rule
+**Status:** `missing`. The release check that rejects an invalid final state, or the rule
 that excludes it from the accepted-graph and residual pools, is not written.
 Until it is, the residual differential does not compare `is_valid`, so an invalid
 state with stable topology passes the sample silently.
