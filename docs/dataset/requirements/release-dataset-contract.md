@@ -436,7 +436,8 @@ The release dataset is one artifact, but consumers read different columns:
 
 If a consumer needs a file without answers, derive a prompt-only view from the
 release table. That view is a serving artifact, not the canonical release
-dataset.
+dataset. The shipped view, the harness response interface, and the grader are
+[`evaluation.md`](../implementation/evaluation.md).
 
 ## 6. One table is enough
 

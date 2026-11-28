@@ -543,3 +543,30 @@ grouping is editorial; the numbers are the citation keys and never change meanin
   skeleton and the first P0 release can run without a P1 artifact. The P0 release
   makes no R-16 claim; R-16 is measured in the P1 release. The benchmark fields
   remain excluded from `release_id` and included in `run_id` at P1.
+
+## DS-ADR-20 — The repository ships the prompt-only view and the grader, not the LLM model-invocation harness
+
+- **Status:** accepted (2026-11-27).
+- **Context:** `DA-2` found the P0 evaluation material, its prompt-only view, and
+  the shipped scoring predicate unowned. The release contract says the harness
+  passes only `prompt` and the scorer reads the answer columns, `DS-REQ-24` says
+  the harness owns the system prompt and answer instruction, and the
+  pre-rebuild harness was deleted with `train_and_eval/`. Leaving the grader to
+  an external stack makes R-1 and R-2 claims rest on an unspecified comparison,
+  while shipping the harness would put LLM model selection and compute modes in the
+  dataset tree.
+- **Decision:** The repository ships two evaluation artifacts and one
+  interface. `generator eval prompt-only` projects the answer-free prompt columns
+  into `prompt-only.parquet`. `generator eval grade` parses a harness response
+  file and writes `grades.parquet` using `same_answer` as the comparison. The
+  harness remains external: it owns LLM model invocation, prompts, submit tools,
+  and the responses file in the shape defined by
+  [`evaluation.md`](evaluation.md#3-harness-interface). LLM model-invocation modes,
+  including the three harness compute modes, stay outside the dataset pipeline.
+- **Consequences:** R-1 and R-2 get one repository-owned scoring predicate that
+  construction and scoring share, and the P0 deliverable has an owner and a
+  test. The prompt-only view is a serving artifact, not a release file, and it
+  is excluded from `release_id`. A changed answer parse or tolerance rule is a
+  grader version change; a changed LLM model loop is not. The PRD's accuracy by
+  relation family and measurement scope remains unreported until the release
+  carries those dimensions or a derivation exists.

@@ -591,6 +591,8 @@ the old generator.
 generator run [--run-dir <runs_root>/run<NNNN>] [flags]
 generator status --run-dir <runs_root>/run<NNNN>
 generator list [--runs-root <path>]
+generator eval prompt-only --release <release.parquet> --out <prompt-only.parquet>
+generator eval grade --release <release.parquet> --responses <responses.jsonl> --out <grades.parquet>
 ```
 
 ### 9.1 `run`
@@ -681,7 +683,16 @@ exit 1. A `run_number` that disagrees with the directory name is also
 `invalid`. A directory that does not match the name is ignored. `list` takes no
 lock.
 
-### 9.4 Exit codes
+### 9.4 `eval`
+
+`eval prompt-only` and `eval grade` read an exported `release.parquet` and take
+no run lock; they are evaluation tools, not pipeline stages. The prompt-only
+view, the responses file, the grade columns, and the scoring rules are owned by
+[`evaluation.md`](evaluation.md). Both commands exit 0 when they produce their
+artifact, even when a graded answer is incorrect; a malformed invocation or a
+release-definition defect exits 1.
+
+### 9.5 Exit codes
 
 | Code | Meaning |
 |---|---|
@@ -689,7 +700,7 @@ lock.
 | 1 | Any failure: a malformed invocation (unknown command, flag, or pipeline stage; missing required input; `--from` after `--to`; a missing prerequisite; a `--run-dir` path that is missing or names another run; `--new-run` with `--run-dir`) or a blocked run (manifest mismatch, `run_number` mismatch, missing or corrupt part, lock held, integrity error, forced recompute differs, or a blocking release check). A usage error writes a `usage:` prefix to stderr. |
 | 130 | Interrupted by `SIGINT`. Partial state is resumable. |
 
-### 9.5 Logging
+### 9.6 Logging
 
 The binary logs with `log/slog` as JSON to standard error. It emits one line per
 pipeline stage start, skip, and finish; per unit start, skip, finish, and

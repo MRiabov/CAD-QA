@@ -145,6 +145,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return statusCommand(ctx, args[1:], stdout, stderr)
 	case "list":
 		return listCommand(ctx, args[1:], stdout, stderr)
+	case "eval":
+		return evalCommand(ctx, args[1:], stdout, stderr)
 	case "version", "--version", "-version":
 		fmt.Fprintf(stdout, "generator %s\n", Version)
 		return ExitOK
@@ -543,5 +545,7 @@ func printUsage(output io.Writer) {
   generator run [flags]
   generator status --run-dir <runs_root>/run<NNNN>
   generator list [--runs-root <path>]
+  generator eval prompt-only --release <release.parquet> --out <prompt-only.parquet>
+  generator eval grade --release <release.parquet> --responses <responses.jsonl> --out <grades.parquet>
   generator version`)
 }

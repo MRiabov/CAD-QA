@@ -100,17 +100,19 @@ a week later, so `02c`'s schema is real before `03b` depends on it.
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection | Prompt and choice tests pass; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
 | `P0-W6c` | R-14, R-17, R-19 | Review gate and ledgers | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
-| `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Open |
+| `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
 | `P0-W7` | R-14, R-17–R-19 | First real `P0` release | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
 
-State is as of 2026-11-27. `P0-W2` is closed; the contract close-out that
-preceded it is documentation work recorded in the owner docs, not a work item in
+State is as of 2026-11-28. `P0-W2` and `P0-W6d` are closed; the contract close-out that
+preceded `P0-W2` is documentation work recorded in the owner docs, not a work item in
 this plan. The two extraction-graph oracles W2 named are still `proposed` and
 move to `P0-W3b`.
 `P0-W3` is in progress: `MC-75`'s row-level resume landed in `aab1512`, and
 `P0-W3a` started with the 02a allowlist and call contract and the
 point-probe rule (`EX-26`); the fixture set, the 02b process model, and the
-02c pair emission remain.
+02c pair emission remain. `P0-W6d` landed the prompt-only view and grader in
+`generator/internal/evaluation/`, with the contract in
+[`evaluation.md`](../../docs/dataset/implementation/evaluation.md).
 
 The five `03b` construction milestones in
 [`plans/nov-19/03b-task-construction-design.md`](../nov-19/03b-task-construction-design.md#milestones)
@@ -532,6 +534,11 @@ It is not a dataset work item and does not belong under `generator/` or
   answer parsing per format, and the tolerance semantics from `DA-4`.
 
 **Pass condition.** The grader scores a gold row and a near-miss correctly.
+
+**Landed.** `generator eval prompt-only` and `generator eval grade` read an
+exported release table without a run lock. The contract is
+[`evaluation.md`](../../docs/dataset/implementation/evaluation.md); the LLM model
+invocation harness stays external (`DS-ADR-20`).
 
 ## P0-W7 — first `P0` release
 

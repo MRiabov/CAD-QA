@@ -1,8 +1,9 @@
 # Prompt templates for the CAD-QA dataset generator.
 #
-# `04` render prompt and choices reads the `dataset` namespace. The evaluation
-# harness reads the `evaluation` namespace. Both namespaces use the same schema;
-# the schema is in `docs/dataset/implementation/prompt-templates.md`.
+# `04` render prompt and choices reads the `dataset` namespace; it is the only
+# namespace. The evaluation harness owns its own prompts and reads no template
+# here (`DS-REQ-24`). The schema is in
+# `docs/dataset/implementation/prompt-templates.md`.
 #
 # This file is answer-free. It contains no gold answer, answer value, hidden
 # identifier, variable name, or task reasoning step count.

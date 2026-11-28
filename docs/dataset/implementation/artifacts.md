@@ -38,6 +38,9 @@ this document owns ownership, lifecycle, and format, not field definitions.
 | Tolerance policy | Release authoring | Orchestrator, `02c` | Policy version plus file hash | YAML | `generator/config/tolerance.yaml`; the six `TolerancePolicy` entries. Copied into the run manifest with `tolerance_policy_version` and `tolerance_policy_sha256`. |
 | Run cache | Orchestrator | Pipeline stages | `artifact_identity_sha256` | Parquet parts | Optional shared cache under `<runs_root>/cache`. Not a release artifact and not part of `run_id`. |
 | Release artifacts | `05` | Dataset consumers | `release_id` | Parquet, JSON, Markdown | `release.parquet`, `failures.parquet`, `manifest.json`, `dataset-card.md`, and the three review ledgers. |
+| Prompt-only view | `generator eval prompt-only` | Evaluation harness, auditors | `release_table_sha256` plus the prompt-only schema version | Parquet | Answer-free projection of `release.parquet`: `task_id`, `split`, `prompt`, `prompt_sha256`, `answer_format`, `answer_meaning`, and `answer_schema_version`. A serving artifact, never copied into the release and excluded from `release_id`. Contract in [`evaluation.md`](evaluation.md#2-prompt-only-view). |
+| Evaluation responses | Evaluation harness | `generator eval grade` | Harness run | JSONL | One `{task_id, response}` per task; the harness owns production. Not a release artifact. |
+| Evaluation grades | `generator eval grade` | Evaluators, auditors | Release table hash plus responses hash plus the grader version | Parquet | One row per release task with `status`, `detail`, and the parsed `submitted_answer`. Not a release artifact. Contract in [`evaluation.md`](evaluation.md#6-grader-output). |
 
 `Failures` is one partition per rejecting pipeline stage. Each pipeline stage
 writes its own partition, and `05` merges the partitions into

@@ -11,12 +11,13 @@ terms every code name spells out.
 
 ## Scope
 
-This document covers the dataset generator and the tools a person runs against
-its output. It does not cover the training and evaluation stack
-([`../../train-and-eval/`](../../train-and-eval/)), the evaluation harness and
-grader, or repository CI tools
+This document covers the dataset generator, the evaluation material and grader
+it ships, and the tools a person runs against its output. It does not cover the
+external model-invocation harness, the training stack
+([`../../train-and-eval/`](../../train-and-eval/)), or repository CI tools
 ([`../../general-architecture/ci-cd.md`](../../general-architecture/ci-cd.md)).
-Those are separate trees with separate owners.
+The evaluation contract is [`evaluation.md`](evaluation.md); the harness is
+external by `DS-ADR-20`.
 
 ## Rules
 
@@ -125,9 +126,18 @@ generator/
       release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport, TaskReasoningStepSupportRow
       cross_cutting.go                     FailureRecord, RunManifest, StageCompletionMarker, TolerancePolicy, shared enums
       iocontracts_test.go
+    evaluation/                            package evaluation
+      models.go                            prompt-only, response, grade, and summary models
+      prompt_only.go                       answer-free release projection and writer
+      answer.go                            submission envelope and per-format parsing
+      grade.go                             same_answer comparison, response reading, grade writer
+      grade_test.go
+      answer_test.go
+      prompt_only_test.go
     run/                                   package run
       run.go                               orchestrator entry, pipeline stage selection, exit codes
-      cli.go                               `run`, `status`, and `list` flag parsing
+      cli.go                               `run`, `status`, `list`, and `eval` flag parsing
+      evaluation.go                        `eval prompt-only` and `eval grade` commands
       resume.go                            resume, force, part scan, stale-part removal
       status.go                            `status` command
       list.go                              `list` command
@@ -470,7 +480,6 @@ artifact.
 |---|---|---|
 | `family_split_registry` | `missing`; `DA-8` records that [`artifacts.md`](artifacts.md) has no row. | Add the artifact row first. `05` writes it after a release; `03a` reads the previous release's registry. Choose whether it is a release control document or a run-level artifact, and record its hash in the release manifest. |
 | `run_report` | `missing`; the manual-verification protocol and [`graph-completeness.md`](pipeline/extraction/graph-completeness.md#8-report) both refer to it. | Choose `generator report` or `tools/manual-verification/run_report.py`. It is evidence, not a release file. |
-| Evaluation material and grader | Out of scope for this tree. | [`docs/train-and-eval/`](../../train-and-eval/) owns the harness, grader, prompt-only view, answer parsing, and scoring. `04` only renders the release prompt. |
 
 `family_split_registry` is the durable
 `cadevolve_program_family_id -> split` record. `03a` assigns splits by
@@ -528,6 +537,9 @@ This section is the file and package bootstrap order within those work items.
 6. `dataset_browser.py`, `run_report.py`, `residual_sample.py`, and the
    geometry residual ledger it writes, as the owner verification points need
    them. `05` writes the derived absence ledger.
+7. `internal/evaluation/` and the `generator eval` commands, because the
+   prompt-only view and grader are the P0 evaluation deliverable and read only
+   the exported release table.
 
 ## Pre-rebuild trees removed from the working tree
 
@@ -569,10 +581,10 @@ current contract instead.
 
 ## Not here
 
-- Evaluation harness, grader, prompt-only view, and scoring:
-  [`../../train-and-eval/`](../../train-and-eval/).
-- Training and evaluation code:
-  [`../../train-and-eval/`](../../train-and-eval/).
+- External model-invocation harness and evaluation prompts: `DS-ADR-20` leaves
+  them outside the repository. The shipped prompt-only view and grader are
+  [`evaluation.md`](evaluation.md).
+- Training code: [`../../train-and-eval/`](../../train-and-eval/).
 - Repository CI and pre-commit tools:
   [`../../general-architecture/ci-cd.md`](../../general-architecture/ci-cd.md).
 - Pipeline stage behaviour: [`pipeline/`](pipeline/00-end-to-end.md).

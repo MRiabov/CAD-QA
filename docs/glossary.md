@@ -826,6 +826,31 @@ stated precision, which is the same comparison the release grader performs.
 
 ---
 
+### Evaluation material
+
+The answer-free prompt-only view, the grader, and the submission contract needed
+to score an LLM model on a release. The model-invocation harness is external
+(`DS-ADR-20`). Contract: [`dataset/implementation/evaluation.md`](dataset/implementation/evaluation.md).
+
+---
+
+### Prompt-only view
+
+The typed column projection of `release.parquet` that omits every answer column:
+`task_id`, `split`, `prompt`, `prompt_sha256`, `answer_format`,
+`answer_meaning`, and `answer_schema_version`. A serving artifact, not a release
+file. `In code:` `PromptOnlyRow`.
+
+---
+
+### Grader
+
+The deterministic program that parses a submitted answer under its
+`answer_format` and compares it with the gold answer using `same_answer`. It
+owns the score; it never calls an LLM model. `In code:` `evaluation.Grade`.
+
+---
+
 ### Prompt identity
 
 The fields that decide whether two definitions render one task: the CadQuery
@@ -946,6 +971,6 @@ evidence tier · prompt template · clue map · release-ready · split / split g
 geometry-critical · geometry-hop-positive · shortcut resistance · answer dependency chain · stop gate · candidate
 label · source variable · path point / path segment / edge endpoint · tool declaration ·
 native tool-call format · curriculum · compaction · held-out row · tool-valid · baseline ·
-grader · harness (the runner, distinct from **LLM harness mode**) · Harbor task ·
+harness (the runner, distinct from **LLM harness mode**) · Harbor task ·
 slice (rc10 / release10k / clean-100) · tool-assisted upper bound · reference form ·
 gold query (the task-construction oracle query, distinct from **Gold query program**).

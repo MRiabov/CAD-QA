@@ -1,15 +1,16 @@
 # Evaluation
 
-**Status:** `stale` for code, 2026-10-09. The evaluation code this directory
-describes was removed from the working tree with `train_and_eval/` on
-2026-11-21. The tree remains the owner of the evaluation contract: the harness
-mechanics, grader, prompt-only view, answer parsing, and scoring. It is design
-input for the owner's later rewrite, not a scrapped design.
+**Status:** `stale` for the removed evaluation code, 2026-10-09. The evaluation
+code this directory describes was removed from the working tree with
+`train_and_eval/` on 2026-11-21. The tree remains design input for the owner's
+later rewrite, not a scrapped design. The shipped prompt-only view and grader
+are
+[`dataset/implementation/evaluation.md`](../../dataset/implementation/evaluation.md);
+the LLM model-invocation harness and evaluation prompts stay external
+(`DS-ADR-20`).
 
 This directory documents how CAD-QA is evaluated: the harnesses that run an LLM model
-over dataset rows, and the baselines those results are compared against. It is the
-canonical home for the evaluation contract's mechanics; the evaluation contract's
-intent (targets, metrics, definition of done) stays in `PRD.md`.
+over dataset rows, and the baselines those results are compared against.
 
 ## Reading order
 
