@@ -532,15 +532,15 @@ together.
 
 ## 8. Open questions
 
-- **Which direction words may a rank clue use?** A rank needs a stated order.
-  The ordering measurement and the direction words are not yet defined. Until
-  they are, a P1 rank task is not generated.
-- **May a provenance clue point at a second set?** A provenance clue names one
-  operation or one CadQuery profile. Whether it may name a reference set is
-  open.
-- **Is a target vertex a geometric corner or any B-rep vertex?** A B-rep can
-  carry seam, split, and smooth tangency vertices whose presence depends on the
-  kernel and its tolerances, so a task that targets one is not stable across
+- **Q6.** *Which direction words may a rank clue use?* A rank needs a stated
+  order. The ordering measurement and the direction words are not yet defined.
+  Until they are, a P1 rank task is not generated.
+- **Q7.** *May a provenance clue point at a second set?* A provenance clue
+  names one operation or one CadQuery profile. Whether it may name a reference
+  set is open.
+- **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?* A B-rep
+  can carry seam, split, and smooth tangency vertices whose presence depends on
+  the kernel and its tolerances, so a task that targets one is not stable across
   kernels. The question is whether task construction should filter them, and,
   because the LLM model cannot see the B-rep, how the prompt should define the
   target vertex. The P2-W6 work item carries the graph flag, the filter, and the
