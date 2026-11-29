@@ -604,6 +604,7 @@ func (e *environment) graphPrograms() ([]graphProgram, error) {
 type astAcceptedProgram struct {
 	ExtractionResultSHA256 string
 	CapturePlan            runtimeCapturePlan
+	Selection              runtimeSelection
 }
 
 // astAcceptedPrograms returns the programs whose 02a extraction succeeded,
@@ -630,16 +631,19 @@ func (e *environment) astAcceptedPrograms() (map[string]astAcceptedProgram, erro
 			// It still reaches 02b with a zero plan so the rejection is
 			// recorded there rather than silently dropped here.
 			plan := runtimeCapturePlan{}
+			selection := runtimeSelection{}
 			if row.ASTJSON != nil {
 				var document iocontracts.ASTDocument
 				if err := json.Unmarshal([]byte(*row.ASTJSON), &document); err != nil {
 					return nil, fmt.Errorf("decode ast_json for %s: %w", row.ProgramID, err)
 				}
 				plan = capturePlan(document, e.manifest.ImplementationScope)
+				selection = runtimeSelectionFromDocument(document, plan)
 			}
 			accepted[row.ProgramSHA256] = astAcceptedProgram{
 				ExtractionResultSHA256: *row.ASTExtractionResultSHA256,
 				CapturePlan:            plan,
+				Selection:              selection,
 			}
 		}
 	}

@@ -91,6 +91,37 @@ probe constants, or the capture plan changes it. The runtime digest names
 exactly those five constants, and the capture plan's probed-state count moves
 only where the scope makes another state bindable.
 
+`TestRuntimeDevKeyNamesOnlyTheStructuralInputs`,
+`TestDevCacheBootstrapPromotesExactAndLegacy`, and
+`TestDevCacheReplaceSupersedesAnOlderResult` — the dev key is unchanged by an
+extractor version, a scope-constants value, an execution limit, the execution
+environment, or the implementation scope, and changes with the program, the AST
+result, the runtime schema, or canonicalization. A dev miss promotes an existing
+exact entry and a legacy `O3b` entry into the dev namespace without
+recomputation; a missing legacy entry is a miss, not an error. A selected
+recompute replaces the old dev entry. `--exact` never reads a dev entry.
+
+`TestLoadInvalidationsReadsAKnownRule`,
+`TestLoadInvalidationsRejectsMalformedRules`,
+`TestInvalidationRuleMatchesAtomAndCriteria`,
+`TestDevRecomputeDecisionReadsTheProvenanceAndStates`, and
+`TestDevRecomputeDecisionReportsUndeclaredChange` — a rule loads and validates,
+a malformed rule is an input error, the atom's old and new values must match,
+and the AST, capture-family, state-count, status, and any-state criteria select
+the unit. A matching rule demands a recompute; no match reuses, and an atom
+transition no rule names is reported as undeclared.
+
+`TestDevReusePlanSelectsTheDeclaredTwoHundredOfAThousand`,
+`TestDevReusePlanWritesTheReportAndCountsAMiss`,
+`TestDevReusePlanReusesACommittedRunPart`,
+`TestRuntimeDevProvenanceRecordsTheSelection`, and
+`TestDryRunStagesEndAtThePlanStage` — a rule that affects 200 of 1,000 entries
+plans 200 recomputes and 800 reuses, and reports all 1,000 as undeclared when
+no rule and no rule transition names the change; a rule with an inert `from`
+declares nothing and selects nothing; a committed run part is a reuse; the
+provenance records the selection a later rule reads; and a dry run ends at
+`02b` whatever `--to` asks for.
+
 `test_02b_cadquery_profile_area_is_the_enclosed_area` — four programs draw the
 same sketch in different ways and each yields one `profile_areas` row at the
 closing call: `circle(2)` then `circle(1)` on one CadQuery workplane is a ring

@@ -37,6 +37,9 @@ type environment struct {
 	// come from. It is loaded once per run from the policy file named in the
 	// manifest.
 	scopeConstants shared.ScopeConstants
+	// invalidationRules are the declared dev cache rules this run reads. They
+	// are a work list, not content: they never enter a unit identity.
+	invalidationRules []invalidationRule
 	// committedPartsDirectory and committedFailuresDirectory are set while a
 	// forced append-only pipeline stage runs: the live directories are moved
 	// aside, so that pipeline stage reads the committed rows and part layout from
@@ -119,13 +122,18 @@ func newEnvironment(
 	if err != nil {
 		return nil, err
 	}
+	rules, err := loadInvalidations(options.Invalidations)
+	if err != nil {
+		return nil, err
+	}
 	return &environment{
-		runDir:         runDir,
-		manifest:       manifest,
-		options:        options,
-		logger:         logger,
-		cache:          shared.Cache{Root: cacheRoot, Disabled: options.NoCache},
-		scopeConstants: scopeConstants,
+		runDir:            runDir,
+		manifest:          manifest,
+		options:           options,
+		logger:            logger,
+		cache:             shared.Cache{Root: cacheRoot, Disabled: options.NoCache},
+		scopeConstants:    scopeConstants,
+		invalidationRules: rules,
 	}, nil
 }
 
@@ -133,6 +141,13 @@ func (e *environment) selectedStages() []iocontracts.PipelineStageStem {
 	from, to := e.options.rangeBounds()
 	fromIndex, _ := selectableIndex(from)
 	toIndex, _ := selectableIndex(to)
+	// A dry run plans 02b and stops there, whatever --to asks for.
+	if e.options.DryRun {
+		toIndex, _ = selectableIndex(iocontracts.Stem02bExecuteCadQuery)
+		if fromIndex > toIndex {
+			return nil
+		}
+	}
 	return append([]iocontracts.PipelineStageStem{}, iocontracts.SelectableStages[fromIndex:toIndex+1]...)
 }
 

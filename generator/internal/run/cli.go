@@ -70,6 +70,7 @@ type RunOptions struct {
 	TolerancePolicy           string
 	ScopeConstants            string
 	CoverageFixtures          string
+	Invalidations             string
 	ExternalBenchmark         string
 	ExternalBenchmarkID       string
 	ExternalBenchmarkRevision string
@@ -96,8 +97,14 @@ type RunOptions struct {
 	// does not retry a committed unit.
 	observeUnitExecution func(iocontracts.NormalizedProgram)
 	CacheDir             string
-	NoCache              bool
-	LogLevel             LogLevel
+	// CacheMode selects the dev cache. The empty value is exact, so a caller
+	// that does not opt in keeps the exact identity; `generator run` sets dev.
+	CacheMode CacheMode
+	NoCache   bool
+	// DryRun plans the 02b dev reuse set and stops after 02b, without
+	// executing a unit or writing a pipeline stage marker.
+	DryRun   bool
+	LogLevel LogLevel
 }
 
 // UsageError is a command-line or input-contract error. It exits 2.
@@ -174,14 +181,17 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 		TolerancePolicy:  "generator/config/tolerance.yaml",
 		ScopeConstants:   "generator/config/scope-constants.yaml",
 		CoverageFixtures: DefaultCoverageFixturesPath,
+		Invalidations:    "generator/config/invalidations",
 		Jobs:             runtime.NumCPU(),
 		ShardCount:       DefaultShardCount,
 		FlushInterval:    30 * time.Second,
 		FlushRows:        10000,
+		CacheMode:        CacheModeDev,
 		LogLevel:         LogLevelInfo,
 	}
 	var planSeed, releaseSeed int64
 	var force string
+	var exact bool
 	flags.StringVar(&options.RunsRoot, "runs-root", options.RunsRoot, "root for new runs and for list")
 	flags.StringVar(&options.RunDir, "run-dir", "", "resume an existing run directory")
 	flags.BoolVar(&options.NewRun, "new-run", false, "allocate a new run directory even on a run_id match")
@@ -197,6 +207,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.TolerancePolicy, "tolerance-policy", options.TolerancePolicy, "tolerance policy file")
 	flags.StringVar(&options.ScopeConstants, "scope-constants", options.ScopeConstants, "implementation-scope constants file")
 	flags.StringVar(&options.CoverageFixtures, "coverage-fixtures", options.CoverageFixtures, "committed coverage fixture set the support table is derived over")
+	flags.StringVar(&options.Invalidations, "invalidations", options.Invalidations, "declared dev cache invalidation rules directory")
 	flags.StringVar(&options.ExternalBenchmark, "external-benchmark", "", "pinned external benchmark program set")
 	flags.StringVar(&options.ExternalBenchmarkID, "external-benchmark-id", "", "benchmark name")
 	flags.StringVar(&options.ExternalBenchmarkRevision, "external-benchmark-revision", "", "benchmark revision")
@@ -211,6 +222,8 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.DurationVar(&options.FlushInterval, "flush-interval", options.FlushInterval, "maximum interval between Parquet commits")
 	flags.Int64Var(&options.FlushRows, "flush-rows", options.FlushRows, "maximum rows between Parquet commits")
 	flags.StringVar(&options.CacheDir, "cache-dir", "", "shared cache directory")
+	flags.BoolVar(&exact, "exact", false, "use the exact unit identity; never read a dev entry")
+	flags.BoolVar(&options.DryRun, "dry-run", false, "write the 02b dev reuse plan and stop, without executing a unit")
 	flags.BoolVar(&options.NoCache, "no-cache", false, "disable the shared cache")
 	flags.StringVar((*string)(&options.LogLevel), "log-level", string(options.LogLevel), "debug, info, warn, or error")
 
@@ -228,6 +241,9 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	}
 	if visited["release-seed"] {
 		options.ReleaseSeed = &releaseSeed
+	}
+	if exact {
+		options.CacheMode = CacheModeExact
 	}
 	options.Force = splitForce(force)
 

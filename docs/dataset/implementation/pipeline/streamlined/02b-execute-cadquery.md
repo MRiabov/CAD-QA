@@ -26,6 +26,13 @@ TRANSFORM:
   plan is the captured state count plus whether the program exercises a CadQuery
   selector, CadQuery workplane, or CadQuery profile; a hit returns the stored
   result
+- `generator run` defaults to a dev cache keyed by program, AST result, and
+  structural schema; `--exact` uses the full key above and never reads a dev
+  entry
+- a declared invalidation rule in `generator/config/invalidations/` forces a
+  matching dev unit to recompute; `--invalidations` names another directory
+- `--dry-run` writes the `02b` reuse/recompute plan and stops after `02b`
+  without executing a unit
 - run each program in a child Python process (`EX-14`); 30 seconds wall clock
   and 2 GiB address space; a changed limit is a new execution environment and a
   new cache key

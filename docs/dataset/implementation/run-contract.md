@@ -604,14 +604,32 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
 - A cache entry is a directory
   `<cache_dir>/<pipeline_stage>/<artifact_identity_sha256>/` holding the same
   part files as the run. The directory name is the index; the Parquet metadata
-  inside each file is the identity check. There is no JSON index.
+  inside each file is the identity check. There is no JSON index; a
+  `provenance.json` beside a dev entry is a per-entry control document, not an
+  index.
+- `generator run` defaults to a dev cache. A dev entry is a directory
+  `<cache_dir>/<pipeline_stage>/dev/<dev_key>/entry/` with a
+  `provenance.json` beside it. The dev key names the program, its AST result,
+  the structural schema versions, and the canonicalization version; it does not
+  name extractor versions, scope-constants values, execution limits, the
+  execution environment, or `implementation_scope`. A dev miss tries the exact
+  key and a bounded legacy exact key and promotes a hit into the dev namespace.
+  An exact run (`--exact`) never reads a dev entry. A pipeline stage opts in
+  only when its measured cold pass exceeds 30 seconds; `02b` is the first.
+  [`02b`](pipeline/02b-execute-cadquery.md#dev-cache) owns the 02b dev key.
+- `--dry-run` writes `<run_dir>/02b-execute-cadquery/dev-reuse-plan.json` and
+  stops after `02b`. It starts no worker and writes no part, no cache entry, and
+  no `02b` pipeline stage marker, so the plan costs no execution time and the
+  planned `02b` still runs afterwards. The document is JSON because it is a
+  per-run control report, not bulk state.
 - Lookup order is the run part, then the cache. A cache hit hardlinks the files
   into the run directory when the cache and the run directory are on the same
   filesystem, and copies them otherwise; a hit is logged. Part files are
   immutable and written through a temporary name and a rename, so a hardlinked
   cache entry and its run part share bytes without either being rewritten in
-  place. A hit must be byte-identical to a fresh computation; the test asserts
-  it.
+  place. An exact hit must be byte-identical to a fresh computation; the test
+  asserts it. A dev hit is a declared reuse under the dev key, not that
+  guarantee.
 - A part is written to the cache after its run part is committed. A cache write
   is a hardlink when the cache and run directory are on the same filesystem;
   otherwise it is a copy performed off the writer's critical path. A copy into
@@ -678,6 +696,9 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--flush-rows` | no | `10000` | Maximum rows between Parquet commits. |
 | `--shard-count` | no | `16` | Journal shards. A unit belongs to `sha256(pass_key) mod shard_count`. A sharded stage runs at most one pass per shard, so this is also its concurrency ceiling. Recorded in `run.json` as `journal_shard_count`; part of `run_id`. |
 | `--cache-dir` | no | `<runs_root>/cache` | Shared cache directory. |
+| `--exact` | no | false | Use the exact unit identity; a dev entry is never read. The default is a dev run. |
+| `--invalidations` | no | `generator/config/invalidations` | Declared dev cache invalidation rules directory. |
+| `--dry-run` | no | false | Write the `02b` dev reuse plan and stop after `02b`, without executing a unit, writing a part, or writing a pipeline stage marker. |
 | `--no-cache` | no | false | Disable the shared cache. |
 | `--log-level` | no | `info` | `debug`, `info`, `warn`, or `error`. |
 

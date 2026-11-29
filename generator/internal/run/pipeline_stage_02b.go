@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -19,9 +20,6 @@ func (e *environment) pipelineStage02b(ctx context.Context) (pipelineStageResult
 		return pipelineStageResult{}, err
 	}
 	inputDirectory := filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem02bExecuteCadQuery), "inputs")
-	if err := os.MkdirAll(inputDirectory, 0o755); err != nil {
-		return pipelineStageResult{}, err
-	}
 	completed, err := e.completedUnitKeys(iocontracts.Stem02bExecuteCadQuery)
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -35,6 +33,32 @@ func (e *environment) pipelineStage02b(ctx context.Context) (pipelineStageResult
 		if _, ok := accepted[program.ProgramSHA256]; ok {
 			programs = append(programs, program)
 		}
+	}
+	// A dry run reports the reuse/recompute set and stops. It starts no worker,
+	// creates no input part, and leaves the cache and the run directory as they
+	// were, so the next real run plans nothing anew.
+	if e.options.DryRun {
+		plan, err := e.planDevReuse(programs, accepted, completed)
+		if err != nil {
+			return pipelineStageResult{}, err
+		}
+		e.logger.Info(
+			"dev reuse plan",
+			"pipeline_stage", iocontracts.Stem02bExecuteCadQuery,
+			"path", e.planFilePath(),
+			"reuse", plan.Reuse,
+			"recompute", plan.Recompute,
+			"undeclared", plan.Undeclared,
+			"miss", plan.Miss,
+		)
+		return pipelineStageResult{
+			RowCount:        int64(len(plan.Entries)),
+			UnitsReused:     plan.Reuse,
+			UnitsRecomputed: plan.Recompute,
+		}, nil
+	}
+	if err := os.MkdirAll(inputDirectory, 0o755); err != nil {
+		return pipelineStageResult{}, err
 	}
 	workers, err := e.executeCadqueryWorkers(ctx, len(programs))
 	if err != nil {
@@ -225,25 +249,66 @@ func (e *environment) executeCadqueryUnit(
 	if err != nil {
 		return "", false, timing, err
 	}
-	if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, partDirectory); cacheErr != nil {
+	scope, err := e.cadqueryScopeConstants()
+	if err != nil {
+		return "", false, timing, err
+	}
+	var devKey iocontracts.Sha256
+	var lookup runtimeDevLookup
+	if e.options.CacheMode == CacheModeDev {
+		devKey, err = e.runtimeDevKey(program.ProgramSHA256, ast.ExtractionResultSHA256)
+		if err != nil {
+			return "", false, timing, err
+		}
+		recompute, ruleID, atom, undeclared, decisionErr := e.devRecomputeDecision(program.ProgramSHA256, ast.Selection, devKey)
+		if decisionErr != nil {
+			e.logger.Warn("dev cache decision failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", decisionErr)
+		}
+		if recompute {
+			e.logger.Info("dev cache recompute", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "rule", ruleID, "atom", atom)
+		} else {
+			if len(undeclared) > 0 {
+				e.logger.Warn("dev cache reuse with undeclared change", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "atoms", strings.Join(undeclared, ","))
+			}
+			lookup, err = e.restoreRuntimeDev(program.ProgramSHA256, ast.ExtractionResultSHA256, devKey, unitIdentity, partDirectory)
+			if err != nil {
+				e.logger.Warn("dev cache restore failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+				lookup = runtimeDevLookup{}
+			}
+		}
+	} else if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, partDirectory); cacheErr != nil {
 		e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", cacheErr)
 	} else if hit {
+		lookup = runtimeDevLookup{Hit: true, From: "exact", FromExactKey: unitIdentity}
+	}
+	if lookup.Hit {
 		// A cached tombstone is a result for the same key: restore the part and
 		// the rejection row, and report the failure it recorded.
 		succeeded, statusErr := runtimeSucceeded(partDirectory)
 		if statusErr != nil {
 			return "", false, timing, statusErr
 		}
-		timing.CacheStatus = "cache_hit"
+		status := iocontracts.RuntimeStatusFailure
 		if succeeded {
-			timing.Status = string(iocontracts.RuntimeStatusSuccess)
-			return partDirectory, true, timing, nil
+			status = iocontracts.RuntimeStatusSuccess
 		}
-		if restoreErr := e.restoreRuntimeFailure(program, unitIdentity); restoreErr != nil {
-			return "", false, timing, restoreErr
+		timing.CacheStatus = "cache_hit"
+		timing.Status = string(status)
+		if e.options.CacheMode == CacheModeDev {
+			if lookup.From != "dev" {
+				e.writeRuntimeDevProvenance(devKey, program.ProgramSHA256, ast.ExtractionResultSHA256, status, scope, ast.CapturePlan, ast.Selection, lookup.From, lookup.FromExactKey)
+			}
+			if !succeeded {
+				if restoreErr := e.restoreRuntimeDevFailure(program, devKey, lookup); restoreErr != nil {
+					return "", false, timing, restoreErr
+				}
+			}
+		} else if !succeeded {
+			if restoreErr := e.restoreRuntimeFailure(program, unitIdentity); restoreErr != nil {
+				return "", false, timing, restoreErr
+			}
 		}
-		timing.Status = string(iocontracts.RuntimeStatusFailure)
-		return partDirectory, false, timing, nil
+		return partDirectory, succeeded, timing, nil
 	}
 	inputPath := filepath.Join(inputDirectory, program.ProgramSHA256+".parquet")
 	if err := shared.WriteParquetPart(inputPath, []iocontracts.NormalizedProgram{program}, shared.PartMetadata{
@@ -262,10 +327,6 @@ func (e *environment) executeCadqueryUnit(
 	}
 	if e.options.observeUnitExecution != nil {
 		e.options.observeUnitExecution(program)
-	}
-	scope, err := e.cadqueryScopeConstants()
-	if err != nil {
-		return "", false, timing, err
 	}
 	var response shared.S02bExecuteCadqueryResult
 	if err := worker.Run(ctx, shared.S02bExecuteCadqueryRequest{
@@ -299,10 +360,25 @@ func (e *environment) executeCadqueryUnit(
 		if err := e.storeRuntimeFailure(program, unitIdentity, tombstone, response.FailurePartPath); err != nil {
 			e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
 		}
+		if e.options.CacheMode == CacheModeDev {
+			if err := e.cache.StoreDevDirectory(iocontracts.Stem02bExecuteCadQuery, devKey, tombstone, true); err != nil {
+				e.logger.Warn("dev cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+			}
+			if err := e.cache.StoreDevFailure(iocontracts.Stem02bExecuteCadQuery, devKey, response.FailurePartPath); err != nil {
+				e.logger.Warn("dev cache failure store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+			}
+			e.writeRuntimeDevProvenance(devKey, program.ProgramSHA256, ast.ExtractionResultSHA256, iocontracts.RuntimeStatusFailure, scope, ast.CapturePlan, ast.Selection, "", "")
+		}
 		return "", false, timing, nil
 	}
 	if err := e.cache.StoreDirectory(iocontracts.Stem02bExecuteCadQuery, unitIdentity, response.RuntimePartDirectory); err != nil {
 		e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+	}
+	if e.options.CacheMode == CacheModeDev {
+		if err := e.cache.StoreDevDirectory(iocontracts.Stem02bExecuteCadQuery, devKey, response.RuntimePartDirectory, true); err != nil {
+			e.logger.Warn("dev cache store failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)
+		}
+		e.writeRuntimeDevProvenance(devKey, program.ProgramSHA256, ast.ExtractionResultSHA256, iocontracts.RuntimeStatusSuccess, scope, ast.CapturePlan, ast.Selection, "", "")
 	}
 	return response.RuntimePartDirectory, true, timing, nil
 }

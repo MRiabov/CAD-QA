@@ -106,6 +106,57 @@ pass = setup + Σ(recomputed units × execution) + cache I/O + 02c close-out
 | Host | 8 cores, 14 GB RAM, about 8 GB available; the `02b` admission rule admits 3–4 children | `nproc`; `free -g`; [`run-contract.md#45-concurrency`](../../docs/dataset/implementation/run-contract.md#45-concurrency) |
 | Slice | 100 programs, about 4 min per iteration pass, `02c` included | `runs/manual_verification/p0-w3a-slice/` |
 
+### The dev-cache pass, 2026-11-29
+
+The first pass with the `02b` dev cache enabled and the W5 cache migrated:
+`run0002` of `runs/manual_verification/w5-plan-full-pool/`,
+`--to 04-render-prompt-and-choices`, `--jobs 4`, shared cache `runs/cache`.
+1,500 programs were selected, 1,475 accepted, and 829 of the 1,475 `02b` units
+were reused from the previous run's cache, so only 646 executed. Each figure is
+the finish line's `duration_ms`; `03c` is the controller between `03b` and `04`
+and has no finish line of its own.
+
+| Pipeline stage | Wall | Rows | Reused | Recomputed |
+|---|---:|---:|---:|---:|
+| `01a` read CADEvolve metadata | 15.7 s | 1,998,810 | — | — |
+| `01b` select program pool | 14.5 s | 1,500 | — | — |
+| `01c` fetch program pool | 16.9 s | 1,950 | — | — |
+| `01d` normalize programs | 0.8 s | 1,500 | — | — |
+| `01e` write external dataset manifest | 11.4 s | 1,500 | — | — |
+| `02a` extract CadQuery AST | 1.6 s | 1,475 | — | — |
+| `02b` execute CadQuery | 905.6 s | 1,290 | 829 | 646 |
+| `02c` build CAD graph | 227.2 s | 1,214 | 0 | 1,214 |
+| `03a` allocate task quotas | 60.2 s | 10,000 | — | — |
+| `03b` construct task definitions | 384.8 s | 8,250 | — | — |
+| `03c` resolve deficits (controller) | 420.1 s | 1,492 deficits, 0 rounds | — | — |
+| `04` render prompt and choices | 7.4 s to abort | 8,225 partial | — | — |
+
+About 36 minutes from `01a` start to the `04` abort. What this pass says about
+the terms above:
+
+- **`02b` is now the remainder, not the pool.** 646 executions cost 905.6 s,
+  1.40 s per executed unit at four workers. At that rate the 829 reuses removed
+  about 19 minutes of execution from the pass; a per-unit dev key is what turns
+  a cold pass into this one, which is why `DR1`–`DR2b` exist
+  ([`dev-reuse-and-declared-invalidation.md`](../nov-29/dev-reuse-and-declared-invalidation.md)).
+- **`02c` scaled.** 227.2 s for 1,214 graphs is 5.3 graphs/s at `--jobs 4`,
+  against the 1,052.9 s one-core figure above, so `O7a` is in place and the
+  shard pass is no longer serial. Its cache is still 9.3 GB over 101 entries —
+  250 MB shards beside 1–15 MB per-program entries — so the per-program cache
+  term this plan calls out is still on disk.
+- **`03b` is the second-largest stage and has no term in this plan.** 384.8 s
+  built 8,250 of 10,000 quota rows and left 1,492 deficits.
+- **`03c` is the largest unexplained block.** 420.1 s, `expansion_round 0`, and
+  the deficit count unchanged: seven minutes that produced nothing, larger than
+  the `03b` pass that created the deficits. It has no per-round line in the log,
+  so a run cannot say what it did.
+- **Setup is cheap.** `01a`–`02a` together are 61 s and every one of them is
+  under 30 s, so none qualifies for its own dev namespace under the `DR3`
+  threshold.
+- **`04` failed, not slow.** It aborted 7.4 s in on
+  `prompts.yaml has no cadquery_profile_kind label for "other"` after writing
+  8,225 of 8,250 rows. The 7.4 s is a defect, not a pipeline stage cost.
+
 The `02c` artifact is far larger than the earlier estimate of 163 KB per
 program: 3.5 GiB for 1,311 accepted graphs, about 2.9 MiB per program, dominated
 by `measurements.parquet` (about 102 MB per shard). Its cache is 7.8 GB — 3.5 GB

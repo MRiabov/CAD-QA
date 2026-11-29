@@ -24,6 +24,136 @@ func (c Cache) EntryDirectory(pipelineStage iocontracts.PipelineStageStem, ident
 	return filepath.Join(c.Root, string(pipelineStage), string(identity))
 }
 
+// DevEntryDirectory returns the directory of one dev entry. The part directory
+// is entry/ beneath it; provenance.json and failure.parquet sit beside it.
+func (c Cache) DevEntryDirectory(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256) string {
+	return filepath.Join(c.Root, string(pipelineStage), "dev", string(devKey))
+}
+
+// DevEntryPartDirectory returns the part directory of one dev entry.
+func (c Cache) DevEntryPartDirectory(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256) string {
+	return filepath.Join(c.DevEntryDirectory(pipelineStage, devKey), "entry")
+}
+
+// DevProvenancePath returns the provenance document beside one dev entry.
+func (c Cache) DevProvenancePath(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256) string {
+	return filepath.Join(c.DevEntryDirectory(pipelineStage, devKey), "provenance.json")
+}
+
+// HasDevEntry reports whether a dev entry exists for one dev key. It is the
+// non-destructive check a dry run uses to plan without restoring.
+func (c Cache) HasDevEntry(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256) bool {
+	return c.hasDirectory(c.DevEntryPartDirectory(pipelineStage, devKey))
+}
+
+// HasEntry reports whether a part is cached under one exact identity.
+func (c Cache) HasEntry(pipelineStage iocontracts.PipelineStageStem, identity iocontracts.Sha256) bool {
+	return c.hasDirectory(c.EntryDirectory(pipelineStage, identity))
+}
+
+func (c Cache) hasDirectory(path string) bool {
+	if c.Disabled || c.Root == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// StoreDevDirectory links or copies a part directory into a dev entry. A
+// replace write removes the previous dev entry first, so a unit a declared rule
+// selected supersedes an older dev result for the same dev key.
+func (c Cache) StoreDevDirectory(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, partDir string, replace bool) error {
+	if c.Disabled || c.Root == "" {
+		return nil
+	}
+	parent := c.DevEntryDirectory(pipelineStage, devKey)
+	if replace {
+		if err := os.RemoveAll(parent); err != nil {
+			return fmt.Errorf("replace dev cache entry %s: %w", parent, err)
+		}
+	}
+	entry := c.DevEntryPartDirectory(pipelineStage, devKey)
+	if _, err := os.Stat(entry); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return fmt.Errorf("create dev cache entry %s: %w", parent, err)
+	}
+	tmp, err := os.MkdirTemp(parent, ".tmp-dev-*")
+	if err != nil {
+		return fmt.Errorf("create dev cache temp: %w", err)
+	}
+	if err := linkOrCopyDirectory(partDir, tmp, false); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, entry); err != nil {
+		_ = os.RemoveAll(tmp)
+		return fmt.Errorf("publish dev cache entry %s: %w", entry, err)
+	}
+	return nil
+}
+
+// RestoreDevDirectory links a dev entry into the run. A missing entry returns
+// false.
+func (c Cache) RestoreDevDirectory(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, target string) (bool, error) {
+	if c.Disabled || c.Root == "" {
+		return false, nil
+	}
+	entry := c.DevEntryPartDirectory(pipelineStage, devKey)
+	if _, err := os.Stat(entry); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := ValidatePart(entry); err != nil {
+		_ = os.RemoveAll(c.DevEntryDirectory(pipelineStage, devKey))
+		return false, fmt.Errorf("dev cache entry %s is corrupt: %w", entry, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return false, err
+	}
+	if err := linkOrCopyDirectory(entry, target, true); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// StoreDevFailure links a failure row into a dev entry.
+func (c Cache) StoreDevFailure(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, failurePath string) error {
+	if c.Disabled || c.Root == "" || failurePath == "" {
+		return nil
+	}
+	parent := c.DevEntryDirectory(pipelineStage, devKey)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return fmt.Errorf("create dev cache entry %s: %w", parent, err)
+	}
+	target := filepath.Join(parent, "failure.parquet")
+	return linkOrCopy(failurePath, target, false)
+}
+
+// RestoreDevFailure links the failure row of a dev entry into the run.
+func (c Cache) RestoreDevFailure(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, target string) (bool, error) {
+	if c.Disabled || c.Root == "" {
+		return false, nil
+	}
+	cachedFailure := filepath.Join(c.DevEntryDirectory(pipelineStage, devKey), "failure.parquet")
+	if _, err := os.Stat(cachedFailure); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return false, err
+	}
+	if err := linkOrCopy(cachedFailure, target, true); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // StoreFile links or copies one single-file part into the cache. A cache write
 // failure is a warning at the caller, not a run failure.
 func (c Cache) StoreFile(pipelineStage iocontracts.PipelineStageStem, identity iocontracts.Sha256, partPath string) error {

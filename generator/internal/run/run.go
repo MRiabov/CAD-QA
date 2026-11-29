@@ -95,7 +95,15 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 		pipelineStageCtx, cancelPipelineStage := context.WithCancel(ctx)
 		pipelineStageDone := make(chan struct{})
 		go watchInterrupt(options.Interrupt, pipelineStageDone, environment.interruptBudget(pipelineStage), cancelPipelineStage)
-		result, err := environment.runPipelineStageWithForce(pipelineStageCtx, pipelineStage, forced)
+		planStage := options.DryRun && pipelineStage == iocontracts.Stem02bExecuteCadQuery
+		var result pipelineStageResult
+		if planStage {
+			// The plan is not a result: it must not delete a stale part or
+			// commit a part, so it skips the forced/stale handling entirely.
+			result, err = environment.runPipelineStage(pipelineStageCtx, pipelineStage)
+		} else {
+			result, err = environment.runPipelineStageWithForce(pipelineStageCtx, pipelineStage, forced)
+		}
 		close(pipelineStageDone)
 		cancelPipelineStage()
 		if err != nil {
@@ -104,8 +112,10 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			}
 			return &BlockedError{Message: fmt.Sprintf("pipeline stage %s: %v", pipelineStage, err)}
 		}
-		if err := environment.writeMarker(pipelineStage, identity, result); err != nil {
-			return &BlockedError{Message: err.Error()}
+		if !planStage {
+			if err := environment.writeMarker(pipelineStage, identity, result); err != nil {
+				return &BlockedError{Message: err.Error()}
+			}
 		}
 		logger.Info(
 			"pipeline stage finish",
@@ -117,6 +127,9 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			"units_reused", result.UnitsReused,
 			"units_recomputed", result.UnitsRecomputed,
 		)
+		if planStage {
+			return nil
+		}
 		if pipelineStage == iocontracts.Stem03bConstructTaskDefinitions {
 			if err := environment.resolveDeficits(ctx, environment.options.isForced(iocontracts.Stem03cResolveDeficits)); err != nil {
 				return &BlockedError{Message: fmt.Sprintf("03c resolve deficits: %v", err)}

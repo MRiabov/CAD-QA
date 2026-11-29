@@ -289,6 +289,77 @@ capture-plan digest, not the whole policy-file hash and the global
 bump, or a P0 → P1 change that leaves a program's captured state set unchanged
 does not rewrite its unit key.
 
+### Dev cache
+
+`generator run` defaults to a dev cache; `--exact` selects the exact key above.
+The dev key is the canonical hash of the program, the AST extraction result, the
+`runtime_schema` and `canonicalization` versions, and a dev-key schema version.
+It does not name the extractor versions, the scope-constants values, the
+execution limits, the execution environment, or `implementation_scope`.
+
+A dev entry is stored under
+`<cache_dir>/02b-execute-cadquery/dev/<dev_key>/entry/`, with a
+`provenance.json` beside it recording the run, component versions, the five
+scope constants, the capture plan, and the runtime status. A dev lookup tries
+the dev key, then the exact key, then a bounded legacy exact key for the
+pre-`O3b` composition. A hit at the second or third step is promoted into the
+dev namespace; the exact entry is not rewritten. A missing legacy entry is a
+miss, not an error.
+
+A dev hit reuses the entry unless a declared invalidation rule demands a
+recompute; the rules are a separate change, so with no rule a dev run reuses. A
+dev hit is a declared reuse under the dev key, not the exact-mode byte-identical
+recompute guarantee. An exact run never reads a dev entry. The dev key is not
+part of `runtime_extraction_result_sha256` and does not rewrite the part
+identity.
+
+### Declared invalidation
+
+A change ships its declaration in `generator/config/invalidations/<id>.yaml`;
+`--invalidations` names the directory. A rule names a `pipeline_stage`, a
+`change.atom` with `from` and `to`, and `when` criteria. The atoms are the
+component and schema versions, the execution environment, the implementation
+scope, and the five scope constants; the criteria are the AST methods,
+operation kinds, feature kinds, capture families, state count, runtime status,
+and the topology counts of any captured state. CadQuery workplane, CadQuery
+selector, and CadQuery profile are capture-family values.
+
+A rule matches a unit when the entry's provenance has `from`, the run has `to`,
+and the selection record satisfies `when`; the unit is recomputed on a match.
+An atom transition a rule names is declared: the units the rule's `when`
+excludes are reused with no report. An atom transition no rule names is
+undeclared: the unit is reused and the finish line names the atoms, so a code
+change cannot pass unrecorded. A rule is a work list, not content: it changes
+which units recompute, never a unit's rows. A malformed rule is an input error.
+A missing rule directory is no rules.
+
+```yaml
+schema_version: 1
+id: probe-curved-faces
+pipeline_stage: 02b-execute-cadquery
+change:
+  atom: runtime_extractor
+  from: "5"
+  to: "6"
+when:
+  ast_methods_any: [cutBlind]
+  any_state:
+    face_count_gte: 8
+reason: point-probe sampling changed for curved faces
+```
+
+### Dry run
+
+`--dry-run` stops after `02b` and writes `dev-reuse-plan.json` into the `02b`
+run directory. It starts no worker and writes no part, cache entry, or pipeline
+stage marker, so the plan costs no execution time and leaves the next run's
+work unchanged. Each entry names the program, its decision (`reuse`,
+`recompute`, or `undeclared`), the origin of a reuse (`run`, `dev`, `exact`, or
+`legacy`), the declared rule and atom of a recompute, and the changed atoms of
+an undeclared reuse. The document carries the same totals as the finish line:
+`reuse` includes `undeclared`, and `miss` counts a recompute no rule caused.
+The plan always describes a dev run, whatever the cache mode.
+
 A failure tombstone is reusable for the same key. A change to the CadQuery
 program AST extraction result, either schema version, or canonicalization is a
 cache miss.
