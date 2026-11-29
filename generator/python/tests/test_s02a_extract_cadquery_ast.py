@@ -321,14 +321,87 @@ def test_02a_cadquery_profile_dimensions_and_points() -> None:
         program(
             'wp = cq.Workplane("XY")',
             "hole = wp.circle(2)",
-            "points = wp.pushPoints([(0, 0), (1, 2)])",
-            "result = points",
+            'flat = cq.Workplane("XY")',
+            "shape = flat.polygon(6, 4)",
+            "result = shape",
         )
     )
-    circle, points = extractor.ast.profiles
+    circle, polygon = extractor.ast.profiles
     assert circle["dimensions"]["radius"]["literal_value"] == 2
-    assert points["points"] == [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 2.0}]
-    assert points["dimensions"]["pntList"]["expression_kind"] == "list"
+    assert polygon["dimensions"]["nSides"]["literal_value"] == 6
+    assert polygon["dimensions"]["diameter"]["literal_value"] == 4
+    assert polygon["points"] == []
+
+
+def test_02a_cadquery_profile_is_one_sketch_run() -> None:
+    run = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.circle(2)",
+            "b = a.circle(1)",
+            "result = b.extrude(1)",
+        )
+    )
+    assert [row["profile_id"] for row in run.ast.profiles] == ["op:000002:0"]
+    assert run.ast.profiles[0]["profile_kind"] == "circle"
+    assert run.ast.profiles[0]["dimensions"]["radius"]["literal_value"] == 1
+
+    mixed = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.rect(5, 5)",
+            "b = a.center(5, 0)",
+            "c = b.circle(1)",
+            "result = c.extrude(1)",
+        )
+    )
+    assert [row["profile_id"] for row in mixed.ast.profiles] == ["op:000003:0"]
+    assert mixed.ast.profiles[0]["profile_kind"] == "other"
+
+    unused = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.circle(1)",
+            "result = a",
+        )
+    )
+    assert [row["profile_id"] for row in unused.ast.profiles] == ["op:000001:0"]
+
+    construction_offset = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.rect(5, 5)",
+            "b = a.offset2D(1, forConstruction=True)",
+            "c = b.circle(1)",
+            "result = c.extrude(1)",
+        )
+    )
+    assert [row["profile_id"] for row in construction_offset.ast.profiles] == [
+        "op:000003:0"
+    ]
+    assert construction_offset.ast.profiles[0]["profile_kind"] == "circle"
+
+    point_set = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.pushPoints([(0, 0)])",
+            "b = a.circle(1)",
+            "result = b",
+        )
+    )
+    assert [row["profile_id"] for row in point_set.ast.profiles] == ["op:000002:0"]
+
+    path = extract(
+        program(
+            'wp = cq.Workplane("XY")',
+            "a = wp.polyline([(0, 0), (1, 0), (1, 1)])",
+            "b = a.close()",
+            "result = b.extrude(1)",
+        )
+    )
+    assert [row["profile_id"] for row in path.ast.profiles] == ["op:000002:0"]
+    assert path.ast.profiles[0]["profile_kind"] == "other"
+    assert path.ast.profiles[0]["is_closed"] is True
 
 
 def test_02a_alias_target_expression() -> None:

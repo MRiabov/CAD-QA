@@ -1,14 +1,20 @@
-"""02b CadQuery profile-area capture for one sketch operation.
+"""02b CadQuery profile-area capture for one sketch run.
 
-A CadQuery profile area is the area of the planar face or faces the sketch
-operation draws on its CadQuery workplane, before the solid-producing operation
-consumes it (``docs/dataset/implementation/pipeline/02b-execute-cadquery.md``).
+A CadQuery profile is the pending wire set a sketch draws, measured at the
+sketch's last call that adds a wire, before the solid-producing operation
+consumes it (``docs/dataset/implementation/pipeline/02b-execute-cadquery.md``,
+``EX-33``).
+
+The area is the region the whole wire set encloses: the kernel builds the faces
+from all wires and the faces are fused, so an overlapping wire counts once and a
+contained wire is a hole. Summing the faces instead would double-count an
+overlap, and the consuming solid cannot supply it because ``extrude`` of the two
+overlapping rectangles adds 46 while ``cutBlind`` removes 50.
 
 `02c` is Go and cannot import CadQuery, so it cannot measure this; it copies the
-rows. A closed CadQuery profile that draws no live pending wire is a `geometry_capture`
-failure: the CadQuery profile exists in the AST extraction result, so the kernel must have
-produced the wire it promised. An open point set (`pushPoints`) draws no face by
-design and has no row.
+rows. A closed CadQuery profile whose pending wires do not form a face is a
+``geometry_capture`` failure: the AST recorded the run, so the kernel must have
+produced the wires it promised. An open run has no row.
 """
 
 from __future__ import annotations
@@ -17,30 +23,9 @@ from typing import Any
 
 from cadqa_dataset_generator.canonicalization import round_double
 
-# Kernel operation that produces the number: CadQuery builds the face from the
-# pending wire, and `Face.Area()` reads it through this OCP call.
+# Kernel operation that produces the number: the area of each fused face is read
+# through this OCP call.
 KERNEL_CALL = "BRepGProp.SurfaceProperties"
-
-
-def _live_wire_objects(value: Any) -> list[Any]:
-    """Return the wires this sketch call added to its CadQuery workplane's pending set.
-
-    CadQuery marks construction geometry by keeping the drawn wire out of
-    `pendingWires`, so membership is the construction test. The CadQuery workplane wraps
-    the same kernel wire in a new Python object, so the comparison is `isSame`,
-    not `is`.
-    """
-
-    import cadquery as cq
-
-    pending = list(value.ctx.pendingWires)
-    live: list[Any] = []
-    for obj in value.objects:
-        if not isinstance(obj, cq.Wire):
-            continue
-        if any(obj.isSame(wire) for wire in pending):
-            live.append(obj)
-    return live
 
 
 def capture_profile_area(
@@ -50,23 +35,30 @@ def capture_profile_area(
     cadquery_profile: dict[str, Any],
     value: Any,
 ) -> dict[str, Any] | None:
-    """Return one CadQuery profile area row, or None for an open point set."""
+    """Return one CadQuery profile area row, or None for an open run."""
 
     if not cadquery_profile["is_closed"]:
         return None
-    live = _live_wire_objects(value)
-    if not live:
+    import cadquery as cq
+
+    wires = list(value.ctx.pendingWires)
+    if not wires:
         raise ValueError(
             f"closed CadQuery profile {cadquery_profile['profile_id']} drew no pending wire"
         )
-    import cadquery as cq
-
-    area = sum(cq.Face.makeFromWires(wire).Area() for wire in live)
+    faces = cq.Face.makeFromWires(wires[0], wires[1:]).Faces()
+    if not faces:
+        raise ValueError(
+            f"closed CadQuery profile {cadquery_profile['profile_id']} encloses no face"
+        )
+    fused = faces[0]
+    for face in faces[1:]:
+        fused = fused.fuse(face)
     return {
         "program_id": program_id,
         "program_sha256": program_sha256,
         "profile_id": cadquery_profile["profile_id"],
         "operation_id": cadquery_profile["operation_id"],
-        "area": round_double(area),
+        "area": round_double(fused.Area()),
         "kernel_call": KERNEL_CALL,
     }

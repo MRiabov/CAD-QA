@@ -98,6 +98,9 @@ class Binding:
     selected_category: str | None = None
     cadquery_selector_id: str | None = None
     tag: str | None = None
+    # The CadQuery workplane constructor a binding descends from. Its pending
+    # wire set is per context, not per frame, so a sketch run is keyed by it.
+    ctx_id: str | None = None
 
 
 class _SignatureOptions(TypedDict, total=False, closed=True):

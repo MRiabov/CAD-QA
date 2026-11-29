@@ -51,7 +51,28 @@ from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
 
 PIPELINE_STAGE = "02a_extract_cadquery_ast"
 AST_SCHEMA_VERSION = "cadqa-ast-v2"
-EXTRACTOR_VERSION = "3"
+EXTRACTOR_VERSION = "4"
+# Calls that consume the pending wire set: `_extrude`, `_revolve`, `_sweep`,
+# `cutThruAll`, and `loft` pop it in CadQuery 2.8. A primitive such as `box`
+# does not.
+SKETCH_CONSUMING_METHODS = frozenset(
+    {"extrude", "cutBlind", "cutThruAll", "revolve", "sweep", "twistExtrude", "loft"}
+)
+# Path methods that queue an edge. `wire` and `close` turn the queued edges into
+# one pending wire; `moveTo` only moves the current point.
+PATH_EDGE_METHODS = frozenset(
+    {
+        "lineTo",
+        "hLine",
+        "vLine",
+        "threePointArc",
+        "polyline",
+        "line",
+        "spline",
+        "splineApprox",
+    }
+)
+WIRE_FINALIZING_METHODS = frozenset({"wire", "close"})
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -81,6 +102,19 @@ class AstRejection(Exception):
         self.reason = reason
         self.detail = detail
         self.line = line
+
+
+@dataclass
+class SketchRun:
+    """One open sketch run: the wires one context has drawn, not yet consumed."""
+
+    operation_id: str
+    dimensions: dict[str, Any]
+    points: list[dict[str, Any]] | None
+    is_closed: bool
+    cadquery_workplane_id: str | None
+    call_span: dict[str, Any]
+    cadquery_profile_kinds: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -166,6 +200,8 @@ class Extractor:
         self.normalization_version = normalization_version
         self.ast = ProgramAst(program_id, program_sha256, normalization_version)
         self.bindings: dict[str, Binding] = {MODULE_ALIAS: Binding(BindingKind.MODULE)}
+        self.open_runs: dict[str, SketchRun] = {}
+        self.pending_edges: dict[str, int] = {}
 
     def reject(self, reason: str, detail: str, line: int | None = None) -> NoReturn:
         """Reject the program and never return: callers rely on the stop.
@@ -550,10 +586,13 @@ class Extractor:
         if signature.qualifier == MODULE_ALIAS and signature.method == "Workplane":
             row = self._constructor_workplane(call, operation_id, statement)
             self.ast.workplanes.append(row)
+            ctx_id = f"ctx:{operation_id}"
+            self.pending_edges[ctx_id] = 0
             self.bindings[target] = Binding(
                 BindingKind.CADQUERY_WORKPLANE,
                 cadquery_workplane_id=row["workplane_id"],
                 cadquery_workplane=row,
+                ctx_id=ctx_id,
             )
             return
         if signature.method in {"workplane", "workplaneFromTagged", "transformed"}:
@@ -565,34 +604,65 @@ class Extractor:
                 BindingKind.CADQUERY_WORKPLANE,
                 cadquery_workplane_id=row["workplane_id"],
                 cadquery_workplane=row,
+                ctx_id=receiver_binding.ctx_id if receiver_binding else None,
             )
             return
         if signature.result == BindingKind.CADQUERY_WORKPLANE:
             binding = _inherit(receiver_binding)
         else:
             binding = Binding(signature.result)
-        if signature.method in CADQUERY_PROFILE_KINDS and not _is_construction(
-            call, signature
+        ctx_id = binding.ctx_id
+        if ctx_id is not None and signature.method in PATH_EDGE_METHODS:
+            self.pending_edges[ctx_id] = self.pending_edges.get(ctx_id, 0) + 1
+        if ctx_id is not None and signature.method == "offset2D":
+            # `offset2D` replaces the pending wire set and clears pending edges;
+            # a construction offset clears the wires instead of replacing them.
+            self.pending_edges[ctx_id] = 0
+            if _is_construction(call, signature):
+                self.open_runs.pop(ctx_id, None)
+        if (
+            ctx_id is not None
+            and signature.method in CADQUERY_PROFILE_KINDS
+            and signature.method != "pushPoints"
+            and not _is_construction(call, signature)
         ):
             cadquery_profile_kind, is_closed = CADQUERY_PROFILE_KINDS[signature.method]
-            self.ast.profiles.append(
-                {
-                    "program_id": self.program_id,
-                    "program_sha256": self.program_sha256,
-                    "profile_id": f"{operation_id}:0",
-                    "operation_id": operation_id,
-                    "profile_kind": cadquery_profile_kind,
-                    "dimensions": self._cadquery_profile_dimensions(call, signature),
-                    "points": literal_points(call, signature),
-                    "is_closed": is_closed,
-                    "workplane_id": (
-                        receiver_binding.cadquery_workplane_id
-                        if receiver_binding
-                        else None
-                    ),
-                    "source_span": span(call),
-                }
+            self._extend_sketch_run(
+                ctx_id=ctx_id,
+                operation_id=operation_id,
+                cadquery_profile_kind=cadquery_profile_kind,
+                dimensions=self._cadquery_profile_dimensions(call, signature),
+                points=literal_points(call, signature),
+                is_closed=is_closed,
+                cadquery_workplane_id=(
+                    receiver_binding.cadquery_workplane_id
+                    if receiver_binding
+                    else None
+                ),
+                call_span=span(call),
             )
+        elif (
+            ctx_id is not None
+            and signature.method in WIRE_FINALIZING_METHODS
+            and self.pending_edges.get(ctx_id, 0) > 0
+        ):
+            self.pending_edges[ctx_id] = 0
+            self._extend_sketch_run(
+                ctx_id=ctx_id,
+                operation_id=operation_id,
+                cadquery_profile_kind="other",
+                dimensions={},
+                points=None,
+                is_closed=signature.method == "close",
+                cadquery_workplane_id=(
+                    receiver_binding.cadquery_workplane_id
+                    if receiver_binding
+                    else None
+                ),
+                call_span=span(call),
+            )
+        if ctx_id is not None and signature.method in SKETCH_CONSUMING_METHODS:
+            self._finish_sketch_run(ctx_id)
         if signature.method in PATH_KINDS:
             path_kind, is_closed = PATH_KINDS[signature.method]
             self.ast.paths.append(
@@ -651,6 +721,71 @@ class Extractor:
             if isinstance(tag_node, ast.Constant) and isinstance(tag_node.value, str):
                 binding.tag = tag_node.value
         self.bindings[target] = binding
+
+    def _extend_sketch_run(
+        self,
+        *,
+        ctx_id: str,
+        operation_id: str,
+        cadquery_profile_kind: str,
+        dimensions: dict[str, Any],
+        points: list[dict[str, Any]] | None,
+        is_closed: bool,
+        cadquery_workplane_id: str | None,
+        call_span: dict[str, Any],
+    ) -> None:
+        """Add one wire to the context's open run, or start the run.
+
+        The record is emitted only when the run ends, because its identity is
+        the last call that adds a wire: a consumer or the end of the program.
+        """
+
+        run = self.open_runs.get(ctx_id)
+        if run is None:
+            run = SketchRun(
+                operation_id=operation_id,
+                dimensions=dimensions,
+                points=points,
+                is_closed=is_closed,
+                cadquery_workplane_id=cadquery_workplane_id,
+                call_span=call_span,
+            )
+            self.open_runs[ctx_id] = run
+        run.operation_id = operation_id
+        run.dimensions = dimensions
+        run.points = points
+        run.is_closed = run.is_closed and is_closed
+        run.cadquery_workplane_id = cadquery_workplane_id
+        run.call_span = call_span
+        run.cadquery_profile_kinds.add(cadquery_profile_kind)
+
+    def _finish_sketch_run(self, ctx_id: str) -> None:
+        run = self.open_runs.pop(ctx_id, None)
+        if run is None:
+            return
+        self.ast.profiles.append(
+            {
+                "program_id": self.program_id,
+                "program_sha256": self.program_sha256,
+                "profile_id": f"{run.operation_id}:0",
+                "operation_id": run.operation_id,
+                "profile_kind": (
+                    next(iter(run.cadquery_profile_kinds))
+                    if len(run.cadquery_profile_kinds) == 1
+                    else "other"
+                ),
+                "dimensions": run.dimensions,
+                "points": run.points,
+                "is_closed": run.is_closed,
+                "workplane_id": run.cadquery_workplane_id,
+                "source_span": run.call_span,
+            }
+        )
+
+    def _finish_all_sketch_runs(self) -> None:
+        for ctx_id in list(self.open_runs):
+            self._finish_sketch_run(ctx_id)
+        self.ast.profiles.sort(key=lambda row: row["profile_id"])
 
     def _record_cadquery_selector(
         self,
@@ -964,6 +1099,7 @@ class Extractor:
     def _finalize(self) -> None:
         if "result" not in self.bindings:
             self.reject("missing_result", "the final assignment must be `result`")
+        self._finish_all_sketch_runs()
         document = self.ast.document()
         program_row: dict[str, Any] = {
             "program_id": self.program_id,
@@ -1012,6 +1148,7 @@ def _inherit(receiver: Binding | None) -> Binding:
         selected_category=receiver.selected_category,
         cadquery_selector_id=receiver.cadquery_selector_id,
         tag=receiver.tag,
+        ctx_id=receiver.ctx_id,
     )
 
 

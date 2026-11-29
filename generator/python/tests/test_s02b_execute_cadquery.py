@@ -15,6 +15,7 @@ from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 
 from cadqa_dataset_generator import s02b_execute_cadquery as stage
 from cadqa_dataset_generator import s02b_point_probes as probes
@@ -486,6 +487,24 @@ def _execute(text: str, tmp_path: Path) -> dict[str, list[dict[str, Any]]]:
             probe_attempt_limit=32,
         ),
     )
+
+
+def test_profile_area_has_one_row_per_sketch_run(tmp_path: Path) -> None:
+    """A two-call sketch is one CadQuery profile measured as the enclosed area."""
+
+    rows = _execute(
+        "import cadquery as cq\n"
+        "\n"
+        'wp = cq.Workplane("XY")\n'
+        "a = wp.circle(2)\n"
+        "b = a.circle(1)\n"
+        "result = b.extrude(1)\n",
+        tmp_path,
+    )
+
+    areas = rows["runtime_profile_areas.parquet"]
+    assert [row["profile_id"] for row in areas] == ["op:000002:0"]
+    assert areas[0]["area"] == pytest.approx(9.4247779608)
 
 
 def test_selector_after_a_modifier_binds_to_the_modifier_state(tmp_path: Path) -> None:

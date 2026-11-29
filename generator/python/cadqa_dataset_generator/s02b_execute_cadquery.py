@@ -60,7 +60,7 @@ from cadqa_dataset_generator.schemas import (
 
 PIPELINE_STAGE = "02b_execute_cadquery"
 RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v3"
-EXTRACTOR_VERSION = "5"
+EXTRACTOR_VERSION = "6"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -747,27 +747,24 @@ def execute(
                             "source_span": cadquery_workplane["source_span"],
                         }
                     )
-        elif operation["operation_kind"] == "sketch":
-            cadquery_profile = cadquery_profile_by_operation.get(
-                operation["operation_id"]
-            )
-            if cadquery_profile is not None:
-                try:
-                    cadquery_profile_row = capture_profile_area(
-                        program_id=program_id,
-                        program_sha256=program_sha256,
-                        cadquery_profile=cadquery_profile,
-                        value=value,
-                    )
-                except Exception as exc:
-                    raise RuntimeFailure(
-                        "geometry_capture",
-                        f"{type(exc).__name__}: {exc}",
-                        operation_id=operation["operation_id"],
-                        line=statement.lineno,
-                    ) from exc
-                if cadquery_profile_row is not None:
-                    rows["runtime_profile_areas.parquet"].append(cadquery_profile_row)
+        elif operation["operation_id"] in cadquery_profile_by_operation:
+            cadquery_profile = cadquery_profile_by_operation[operation["operation_id"]]
+            try:
+                cadquery_profile_row = capture_profile_area(
+                    program_id=program_id,
+                    program_sha256=program_sha256,
+                    cadquery_profile=cadquery_profile,
+                    value=value,
+                )
+            except Exception as exc:
+                raise RuntimeFailure(
+                    "geometry_capture",
+                    f"{type(exc).__name__}: {exc}",
+                    operation_id=operation["operation_id"],
+                    line=statement.lineno,
+                ) from exc
+            if cadquery_profile_row is not None:
+                rows["runtime_profile_areas.parquet"].append(cadquery_profile_row)
         elif operation["operation_kind"] == "cadquery_selector":
             cadquery_selector = cadquery_selector_by_operation.get(
                 operation["operation_id"]

@@ -159,7 +159,7 @@ ALLOWED_NESTED_CALLS = frozenset(
 
 
 def literal_points(call: ast.Call, signature: Signature) -> list[dict[str, float]]:
-    """Return a pushPoints literal point list, or none when it is not literal."""
+    """Return a `pushPoints` literal point list, or none when it is not literal."""
 
     names = signature.required + signature.optional
     if "pntList" not in names:

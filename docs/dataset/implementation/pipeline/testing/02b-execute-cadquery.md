@@ -79,15 +79,16 @@ not fail the program. A state outside the implementation scope carries no pair
 rows even though it has faces and edges, and a run with a different scope is a
 cache miss.
 
-`test_02b_profile_area_is_the_enclosed_area` — four programs draw the same
-sketch in different ways and each yields one `profile_areas` row at the closing
-call: `circle(2)` then `circle(1)` on one CadQuery workplane is a ring of
-`9.42`; `rect(5,5)` then a disjoint `circle(1)` is `28.14`; two overlapping
+`test_02b_cadquery_profile_area_is_the_enclosed_area` — four programs draw the
+same sketch in different ways and each yields one `profile_areas` row at the
+closing call: `circle(2)` then `circle(1)` on one CadQuery workplane is a ring
+of `9.42`; `rect(5,5)` then a disjoint `circle(1)` is `28.14`; two overlapping
 `rect` calls are `46`; and a single `circle(2)` is `12.57`. The area is the face
 built from the whole pending wire set, not the sum of the calls' faces and not
 the volume the consumer adds or removes: the overlapping rectangles extrude
 `46`, while a `cutBlind` removes `50`. A sketch no operation consumes still has
-one CadQuery profile and its area row.
+one CadQuery profile and its area row. The two-call program through `_execute`
+writes one row (`test_profile_area_has_one_row_per_sketch_run`).
 
 **TDD pin:** pins the emitted pair set, the class composition, the dedupe across
 classes, and the zero-on-touch rule before `02b` emits the table.

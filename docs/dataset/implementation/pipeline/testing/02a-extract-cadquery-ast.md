@@ -71,7 +71,8 @@ keyword expressions, and each of those is a vector call carrying three literals.
 The operation count stays one: nested constructors are expressions, not
 operations. The test asserts the tree shape, never a resolved coordinate.
 
-`test_02a_expression_projection`, `test_02a_profile_dimensions_and_points`, and
+`test_02a_expression_projection`,
+`test_02a_cadquery_profile_dimensions_and_points`, and
 `test_02a_alias_target_expression` assert the projected receiver, argument,
 keyword, dimension, point, and alias-subscript trees. A nested call outside the
 closed nested-call set rejects as `unsupported_expression`; it is never
@@ -99,12 +100,13 @@ none resolves the CadQuery selector to an entity, because evaluation belongs to
 operation is `op:000002`. `result = alias` satisfies the final-`result` rule and
 carries the copied category and frame status.
 
-`test_02a_profile_is_one_sketch_run` — `a = wp.circle(2); b = a.circle(1)`
-yields one `AstProfile` keyed by `b`'s operation, CadQuery profile kind
-`circle`; `rect` then `circle` in one run yields CadQuery profile kind `other`;
-a run no solid operation consumes still yields a CadQuery profile; `pushPoints`
-yields none; and a `forConstruction=True` call yields none (`EX-28`).
-`profile_id`'s ordinal is `0`.
+`test_02a_cadquery_profile_is_one_sketch_run` — the two-call program
+`a = wp.circle(2); b = a.circle(1)` yields one `AstProfile` keyed by `b`'s
+operation, CadQuery profile kind `circle`; `rect` then `circle` in one run
+yields CadQuery profile kind `other`; a run no solid operation consumes still
+yields a CadQuery profile; `pushPoints` yields none; and a
+`forConstruction=True` call yields none (`EX-28`). `profile_id`'s ordinal is
+`0`.
 
 **TDD pin:** pins the six-operation golden extraction, the state-producing pair,
 the CadQuery selector and workplane records, the expression tree, and the alias

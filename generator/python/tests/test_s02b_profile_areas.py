@@ -1,8 +1,8 @@
 """02b CadQuery profile-area tests.
 
-A CadQuery profile area is a kernel measurement of the wire the sketch drew, so
-the closed path runs the real kernel; the open and construction decisions are
-pure and are pinned without one.
+A CadQuery profile area is a kernel measurement of the sketch's whole pending
+wire set, so the closed runs execute the real kernel; the open decision is pure
+and is pinned without one.
 """
 
 from __future__ import annotations
@@ -40,6 +40,33 @@ def test_closed_cadquery_profile_area_is_the_drawn_face() -> None:
     assert row["profile_id"] == "op:000001:0"
     assert row["area"] == pytest.approx(12.566370614)
     assert row["kernel_call"] == "BRepGProp.SurfaceProperties"
+
+
+def test_02b_cadquery_profile_area_is_the_enclosed_area() -> None:
+    import cadquery as cq
+
+    ring = cq.Workplane("XY")
+    outer = ring.circle(2)
+    inner = outer.circle(1)
+    ring_row = capture(CADQUERY_PROFILE, inner)
+    assert ring_row is not None
+    assert ring_row["area"] == pytest.approx(9.4247779608)
+
+    overlap = cq.Workplane("XY")
+    first_rect = overlap.rect(5, 5)
+    moved = first_rect.center(3, 3)
+    second_rect = moved.rect(5, 5)
+    overlap_row = capture(CADQUERY_PROFILE, second_rect)
+    assert overlap_row is not None
+    assert overlap_row["area"] == pytest.approx(46.0)
+
+    disjoint = cq.Workplane("XY")
+    plate = disjoint.rect(5, 5)
+    offset = plate.center(5, 0)
+    disk = offset.circle(1)
+    disjoint_row = capture(CADQUERY_PROFILE, disk)
+    assert disjoint_row is not None
+    assert disjoint_row["area"] == pytest.approx(28.1415926536)
 
 
 def test_open_point_set_has_no_area() -> None:
