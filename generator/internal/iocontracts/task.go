@@ -395,13 +395,13 @@ type ClueReductionFormEntry struct {
 	ClueReductionForm *ClueReductionForm `json:"clue_reduction_form"  parquet:"clue_reduction_form,optional"`
 }
 
-// EntityAnswer is the identity answer's entity group: the CAD graph entity, its
-// entity type, and the canonical descriptor text the consumer sees. The entity
-// key is audit data; the descriptor is the answer (b-answer-semantics.md).
+// EntityAnswer is the identity answer's entity group: the CAD graph entity and
+// its entity type. It is audit identity, not the answer: an identity answer is
+// the multiple-choice label, and the option text is the description 04 renders
+// from the entry's typed facts (b-answer-semantics.md, DS-REQ-44).
 type EntityAnswer struct {
 	EntityKey  uuid.UUID          `json:"node_id"    parquet:"node_id"`
 	EntityType CADGraphEntityType `json:"node_type"  parquet:"node_type"`
-	Descriptor string             `json:"descriptor" parquet:"descriptor"`
 }
 
 // AnswerValue is a tagged union; exactly one group matches ValueKind.

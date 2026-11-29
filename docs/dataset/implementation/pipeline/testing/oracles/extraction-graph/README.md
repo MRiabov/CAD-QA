@@ -109,7 +109,7 @@ fails.
 |---|---|---|
 | `local_id` | string | A within-file handle. It is not an identity and is never compared across files. |
 | `entity_kind` | string | The CAD graph entity kind, for example `operation`, `solid_state`, `face`. |
-| `descriptor` | object | The resolution target in the actual graph. |
+| `descriptor` | object | The resolution target in the actual graph: an entity reference, a category plus equality filters, with the shape in [`golden/README.md` §4](../../golden/README.md#4-entity-references). The record key keeps its historical name; it is not the release answer field removed by `DS-REQ-44`. |
 | `attributes` | object | String-valued facts the CAD graph entity must carry, for example `method` or `is_final`. |
 
 `local_id` is referenced by relations and measurements. It is stable within the

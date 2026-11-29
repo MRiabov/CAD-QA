@@ -43,16 +43,17 @@ A pool entry is typed:
 | Field | Meaning |
 |---|---|
 | `label` | The position label, `A` to `G`. |
-| `candidate` | The answer value, in the canonical representation of the answer meaning. For an identity answer the candidate is an **entity answer**: the graph entity itself, not a label, a descriptor, or a free-text name. For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
+| `candidate` | The answer value, in the canonical representation of the answer meaning. For an identity answer the candidate is an **entity answer**: the graph entity's ID and type, which is audit data. The text the option shows is the entry's rendered description, produced by `04` from `distinguishing_facts` the same way a clue statement is produced from its typed check (`TG-8`). For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
 | `subject_entity_key` | The entity the candidate describes, when the candidate is a value computed from an entity. It is null for a scalar target. Two numeric candidates with no distinct subject cannot be distinguished by a fact. |
 | `distinguishing_facts` | The typed graph facts the choice description is rendered from. |
 | `error_mode` | Why a P2 near-miss is wrong. Null in P0 and P1. |
 
-`AnswerValue` has an `entity` group for an identity candidate: a CAD graph
-entity ID, its entity type, and its canonical descriptor text. The group is what
-lets an identity option be represented at all; a label is a position, and a
-number is not an entity. The descriptor is the consumer-facing value; the entity
-ID is audit data. `same_answer` on two entity answers compares the entity
+`AnswerValue` has an `entity` group for an identity candidate: the CAD graph
+entity ID and its entity type. The group is what lets an identity option be
+represented at all; a label is a position, and a number is not an entity. It
+carries no text: the option's consumer-facing text is the description `04`
+renders from the entry's typed facts, and the answer a consumer reads is the
+label (`DS-REQ-44`). `same_answer` on two entity answers compares the entity
 identity.
 
 `distinguishing_facts` is a typed `ChoiceFact` union, not free text. Its groups

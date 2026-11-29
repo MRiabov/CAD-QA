@@ -46,7 +46,7 @@ one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
 the correct label. The gold label appears exactly once in `prompt`, in its own
 choice line, and nothing marks it as correct. A pool that is reordered,
 relabelled, or trimmed fails. An identity pool's candidate in `choices` is the
-entity descriptor text, not the entity ID.
+description rendered for that option, not the entity ID.
 
 `test_04_choice_fact_rendering` — each typed `ChoiceFact` group selects its
 `dataset.choice.fact.<kind>` template, the rendered descriptions are distinct,

@@ -411,14 +411,15 @@ space.
 ### Pass structure
 
 One pass projects the candidate rows once (`TG-11`): a stable row order, the
-entity descriptor, the fact bitsets, and, for each answer meaning in the plan,
-the canonical answer and its `same_answer` group. The witness loop and the cover
-search read masks over the same rows: a fact applies as an intersection, the
-wrong-answer set is the rows outside the witness's answer group, `clue_narrows`
-is a count comparison, and answer uniqueness and necessity are group counts over
-the surviving mask. `answer(candidate)` is projected once per pass; it is never
-recomputed inside the witness or cover loop. The cost is linear in candidates
-per answer meaning, and the [Cost budget](#cost-budget) is unchanged.
+candidate's canonical answer text, the fact bitsets, and, for each answer
+meaning in the plan, the canonical answer and its `same_answer` group. The
+witness loop and the cover search read masks over the same rows: a fact applies
+as an intersection, the wrong-answer set is the rows outside the witness's
+answer group, `clue_narrows` is a count comparison, and answer uniqueness and
+necessity are group counts over the surviving mask. `answer(candidate)` is
+projected once per pass; it is never recomputed inside the witness or cover
+loop. The cost is linear in candidates per answer meaning, and the
+[Cost budget](#cost-budget) is unchanged.
 
 ### Step 1 — possible-answer set
 

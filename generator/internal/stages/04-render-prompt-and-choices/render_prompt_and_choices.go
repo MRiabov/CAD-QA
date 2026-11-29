@@ -427,9 +427,13 @@ func project(
 	}
 	choices := make([]iocontracts.ReleaseChoice, 0, len(definition.ChoicePool))
 	for _, choice := range definition.ChoicePool {
+		candidate, err := choiceCandidateText(choice)
+		if err != nil {
+			return iocontracts.ReleaseRow{}, err
+		}
 		choices = append(choices, iocontracts.ReleaseChoice{
 			Label:     choice.Label,
-			Candidate: canonicalAnswerText(choice.Candidate),
+			Candidate: candidate,
 		})
 	}
 	evidence := iocontracts.ReleaseAnswerEvidence{
@@ -593,6 +597,21 @@ func taskSeed(releaseSeed iocontracts.RenderSeed, taskID string) uint64 {
 	return value
 }
 
+// choiceCandidateText is the choices[].candidate text of one pool entry. A
+// numeric or label candidate is canonical text. An identity candidate is an
+// entity, and its consumer-facing text is the description 04 renders from the
+// entry's distinguishing facts; that renderer is P0-W6a. Until it lands, 04
+// refuses the pool rather than projecting an empty candidate (DS-REQ-44).
+func choiceCandidateText(choice iocontracts.ChoicePoolEntry) (string, error) {
+	if choice.Candidate.ValueKind == "entity" {
+		return "", fmt.Errorf(
+			"identity choice %s has no rendered description; the choice-description renderer is P0-W6a",
+			choice.Label,
+		)
+	}
+	return canonicalAnswerText(choice.Candidate), nil
+}
+
 func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 	switch answer.ValueKind {
 	case "label":
@@ -614,6 +633,10 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 			return ""
 		}
 		return fmt.Sprintf("%g %g %g", answer.Point.X, answer.Point.Y, answer.Point.Z)
+	case "entity":
+		// An identity answer carries no text: the answer is the label, and the
+		// option text is the rendered choice description (DS-REQ-44).
+		return ""
 	default:
 		return deref(answer.Structured)
 	}

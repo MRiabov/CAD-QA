@@ -27,7 +27,7 @@ import (
 const ConstructorVersion = "03b-m3-v1"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
-const TaskDefinitionSchemaVersion = "cadqa-task-v1"
+const TaskDefinitionSchemaVersion = "cadqa-task-v2"
 
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v1"

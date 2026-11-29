@@ -955,8 +955,9 @@ numbers are the citation keys and never change meaning.
   the P0 scope and are P1. Their P0 task vocabulary evidence is removed; a
   later release adds them with a feature measurement, for example "which
   feature removed the most volume", over a program whose features differ in
-  that measurement. `Identity` and `Multiple choice` stay P0 through
-  `box-identity-top-face`, which answers about a face from a property clue.
+  that measurement. `Identity` and `Multiple choice` stay P0 through the
+  constructed golden record at `P0-W6a`, which carries the pool cell
+  (`DS-REQ-42`).
 - **Consequences:** The
   [P0 task vocabulary matrix](views/p0-task-vocabulary.md) moves both rows to
   the deferral table. `P0-W4b` records one fewer record and can
@@ -965,3 +966,35 @@ numbers are the citation keys and never change meaning.
   graph keeps feature entities and the `creates` relation; only the task
   vocabulary moves, so material-change and topology-change answers are
   unaffected.
+
+---
+
+## DS-REQ-44 — An identity answer is the choice label, and the option text is its rendered description
+
+- **Status:** accepted (2026-11-29).
+- **Context:** The release answer value carried an entity group with a third
+  part, "the canonical descriptor text", and required it to be the
+  consumer-facing value while forbidding the entity ID. Nothing defined that
+  text. `03b` filled it from the graph entity's label, which is its opaque
+  `ent:<sha256>` key, so the field could only hold the text the same sentence
+  forbade. `04` had no projection for an entity value, so every identity option
+  became the empty string and `05` rejected the pool as not distinct. The
+  question looked like a product decision because it was filed as one, but the
+  dataset requirement never asked for a second text: an identity answer is a
+  multiple-choice label, and `prompt-content.md` §5 already requires each option
+  to be described by a distinguishing geometric or construction property.
+- **Decision:** An identity answer is the label the LLM model returns. The
+  option text is the choice description the prompt shows for that label,
+  rendered by `04` from the entry's typed `distinguishing_facts`, exactly as a
+  clue statement is rendered from its typed check. The release `entity` group is
+  audit identity only: the CAD graph entity ID and its entity type, with no
+  text. `choices[].candidate` is the rendered description. No document defines,
+  and no pipeline stage produces, a separate canonical descriptor text.
+- **Consequences:** `b-answer-semantics.md`, the release contract, the `04` step
+  doc, and the golden-record README carry the rule. A golden record pins each
+  option's label, entity reference, and typed facts; the description is pinned
+  by the `04` render test, so it is not hashed into `definition_sha256` and a
+  template change does not re-construct a definition. `05` keeps the pool size,
+  label, distinctness, and gold-label checks, and applies the
+  gold-candidate-versus-evidence equality only when the evidence answer is text.
+  The `box-identity-top-face` oracle stays review history. `MC-114` closes.

@@ -483,11 +483,12 @@ type AnswerValue struct { // exactly one group is non-null, matching Kind
 	Entity       *EntityAnswerValue `parquet:"entity"`
 }
 
-// EntityAnswerValue is an identity candidate: the entity itself, not its label.
+// EntityAnswerValue is an identity candidate's audit identity: the entity
+// itself, not its label. It carries no text; the option description is rendered
+// by 04 from the entry's typed facts.
 type EntityAnswerValue struct {
 	NodeID     uuid.UUID          `parquet:"node_id"`
 	EntityType CADGraphEntityType `parquet:"node_type"`
-	Descriptor string             `parquet:"descriptor"` // canonical entity descriptor text; the consumer-facing value
 }
 
 type AnswerTolerance struct { // answer scoring, not a measurement tolerance

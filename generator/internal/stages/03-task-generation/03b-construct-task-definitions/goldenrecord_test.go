@@ -92,9 +92,14 @@ type goldenAnswer struct {
 	AnswerEvidence      goldenEvidence   `json:"answer_evidence"`
 }
 
+// goldenChoice is one option of a multiple-choice pool. A numeric pool carries
+// canonical decimal text. An identity pool names the option entity in subject,
+// because the option description is rendered text and belongs to the 04 render
+// test (golden/README.md §3.5).
 type goldenChoice struct {
-	Label     string `json:"label"`
-	Candidate string `json:"candidate"`
+	Label     string            `json:"label"`
+	Candidate *string           `json:"candidate,omitempty"`
+	Subject   *goldenDescriptor `json:"subject,omitempty"`
 }
 
 type goldenTolerance struct {

@@ -146,7 +146,7 @@ no direction.
 | Key | Field type | Meaning |
 |---|---|---|
 | `gold_answer` | string | Canonical text; the same text `TaskDefinition.gold_answer` holds. |
-| `choices` | list of struct `{label, candidate}`, both strings | The multiple-choice pool; empty unless the answer format is multiple choice. |
+| `choices` | list of struct `{label, candidate}` or `{label, subject}` | The multiple-choice pool; empty unless the answer format is multiple choice. A numeric pool's `candidate` is canonical decimal text. An identity pool's `subject` is the option entity's reference (§4), because the option description the LLM model reads is rendered text and belongs to the `04` render test, not this record. |
 | `tolerance` | object or null | Decoded tolerance with `kind`, `value_text`, and `unit`; null for an exact answer. `unit` is the graph measurement unit the tolerance policy keys on. |
 | `scoring_rule` | string | `exact`, `numeric_tolerance`, or `structured_exact`. |
 | `answer_schema_version` | string | The answer representation version. |
@@ -168,22 +168,22 @@ so the record and the definition format numbers the same way.
 | `point_probe` | object or null | The point probe for a membership answer; null otherwise. |
 
 Every `answer_equivalent_set` entry has exactly `subject` and `answer`. The
-`subject` is an entity descriptor; the `answer` is canonical text. The set is
+`subject` is an entity reference; the `answer` is canonical text. The set is
 non-empty, every entry gives the answer value under `same_answer`, and an
 identity answer requires exactly one entry (`DS-REQ-15`).
 
 An `evidence_refs` entry names a graph reference the same way the record names
 an entity, because a graph entity ID is an implementation detail: `kind` is
 `measurement`, `node`, `operation`, `source_line`, or `runtime_artifact`; a
-`measurement` carries `subject` (an entity descriptor), an optional `object`
-descriptor, and the `measurement` name; a `node` carries `subject`; the other
+`measurement` carries `subject` (an entity reference), an optional `object`
+reference, and the `measurement` name; a `node` carries `subject`; the other
 reference kinds carry their own identifier. The end-to-end test resolves the
-descriptors against the graph and compares the resolved rows.
+references against the graph and compares the resolved rows.
 
-## 4. Entity descriptors
+## 4. Entity references
 
 The record never stores a CAD graph entity ID. A graph entity is written as a
-descriptor:
+reference:
 
 ```json
 {
@@ -210,19 +210,19 @@ new record needs it.
 | `length` | The `length` measurement. |
 | `area` | The `area` measurement. |
 
-A descriptor must resolve to exactly one entity in the state scope. Zero
+A reference must resolve to exactly one entity in the state scope. Zero
 matches or several matches is a record defect, not a reason to pick one. The
-end-to-end test resolves the descriptor and compares the resolved entity, so a
+end-to-end test resolves the reference and compares the resolved entity, so a
 change to an entity ID does not change the record.
 
-Descriptors are used because a CAD graph entity ID is an implementation detail.
+References are used because a CAD graph entity ID is an implementation detail.
 A record that stored one would fail on a harmless ID change and would not
 explain which entity it meant.
 
 ## 5. Versioning and change rules
 
 `schema_version` is the record format version. Bump it when a required key, a
-field type, or a descriptor rule changes. A schema change is a new record
+field type, or a reference rule changes. A schema change is a new record
 revision; the old record is not edited in place.
 
 A record's expected values change only with a deliberate construction change:
@@ -252,9 +252,12 @@ the pinned construction input, and compares it field by field:
 - the answer's `gold_answer`, `choices`, `tolerance`, `scoring_rule`,
   `answer_schema_version`, and `answer_evidence`. `choices` compares because a
   constructed golden record carries the identity and multiple-choice matrix cell
-  (`DS-REQ-42`), so the pool it pins is a contract, not a rendering detail.
+  (`DS-REQ-42`), so the pool it pins is a contract, not a rendering detail. The
+  record pins each option's label, its entity reference, and its typed
+  distinguishing facts; the option description the LLM model reads is rendered
+  by `04` and is pinned by the `04` render test.
 
-The test compares a descriptor by resolving it against the graph and comparing
+The test compares a reference by resolving it against the graph and comparing
 the resolved entity's canonical identity. It does not compare a CAD graph entity
 ID.
 

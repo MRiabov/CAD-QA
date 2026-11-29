@@ -55,7 +55,8 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if row.AnswerEvidence.AnswerEquivalentCount < 1 {
 		return fmt.Errorf("answer evidence has no answer-equivalent entry")
 	}
-	if canonicalAnswerText(row.AnswerEvidence.AnswerEquivalentAnswer) != canonicalAnswerText(row.GoldAnswer) {
+	if canonicalAnswerText(row.AnswerEvidence.AnswerEquivalentAnswer) != canonicalAnswerText(row.GoldAnswer) &&
+		row.AnswerFormat != iocontracts.FormatMultipleChoice {
 		return fmt.Errorf("answer evidence disagrees with gold_answer")
 	}
 	derivedClueTypes := make([]iocontracts.ClueType, 0, len(row.ClueReductionFormProfile))
@@ -130,6 +131,9 @@ func validateChoices(row iocontracts.ReleaseRow) error {
 			return fmt.Errorf("choice label %s repeats", choice.Label)
 		}
 		seenLabels[choice.Label] = struct{}{}
+		if choice.Candidate == "" {
+			return fmt.Errorf("choice %s has no candidate text", choice.Label)
+		}
 		if _, duplicate := seenCandidates[choice.Candidate]; duplicate {
 			return fmt.Errorf("choice answer values are not distinct")
 		}
@@ -140,6 +144,22 @@ func validateChoices(row iocontracts.ReleaseRow) error {
 	}
 	if _, ok := seenLabels[*row.GoldAnswer.Label]; !ok {
 		return fmt.Errorf("gold answer label %q is not in the choices pool", *row.GoldAnswer.Label)
+	}
+	if row.AnswerMeaning == iocontracts.AnswerIdentity {
+		// An identity choice's candidate is the rendered description and the
+		// evidence answer is the entity, so the two are not comparable as text.
+		// The pool checks above are the release rule; the description is pinned
+		// by the 04 render test (DS-REQ-44).
+		if row.AnswerEvidence.AnswerEquivalentAnswer.ValueKind != "entity" {
+			return fmt.Errorf("identity pool has a non-entity answer evidence")
+		}
+		if row.AnswerEvidence.AnswerEquivalentCount != 1 {
+			return fmt.Errorf(
+				"identity answer has %d answer-equivalent entries, want 1",
+				row.AnswerEvidence.AnswerEquivalentCount,
+			)
+		}
+		return nil
 	}
 	if goldCandidate != canonicalAnswerText(row.AnswerEvidence.AnswerEquivalentAnswer) {
 		return fmt.Errorf("gold choice candidate disagrees with the answer evidence")
@@ -207,15 +227,16 @@ func dropFencedBlock(prompt string) string {
 }
 
 // dropChoiceLines removes the lines the choice list contributes. The label comes
-// from the release row, so the check never has to guess the renderer's format;
-// a line without a label is left in the checked region.
+// from the release row, so the check never has to guess the renderer's wording;
+// the separators are the ones the choice-description templates use. A line
+// without a label is left in the checked region.
 func dropChoiceLines(text string, choices []iocontracts.ReleaseChoice) string {
 	if len(choices) == 0 {
 		return text
 	}
-	prefixes := make([]string, 0, len(choices))
+	prefixes := make([]string, 0, 3*len(choices))
 	for _, choice := range choices {
-		prefixes = append(prefixes, choice.Label+". ")
+		prefixes = append(prefixes, choice.Label+". ", choice.Label+": ", choice.Label+") ")
 	}
 	lines := strings.Split(text, "\n")
 	kept := make([]string, 0, len(lines))

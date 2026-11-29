@@ -57,10 +57,11 @@ TRANSFORM:
 - check `gold_answer` against `answer_format`; require `tolerance` for every
   non-exact answer
 - for a multiple-choice row, recheck `choices`: at least five entries, labels
-  contiguous from `A` with no repeat, answer values distinct under
-  `same_answer`, `gold_answer.label` one of the labels, and that label's answer
-  value equal to `answer_evidence.answer_equivalent_answer`; every other row has
-  an empty `choices` pool
+  contiguous from `A` with no repeat, candidates non-empty and distinct,
+  `gold_answer.label` one of the labels, and, when the evidence answer is text,
+  that label's candidate equal to `answer_evidence.answer_equivalent_answer`;
+  an identity row instead requires exactly one answer-equivalent entry
+  (`DS-REQ-44`); every other row has an empty `choices` pool
 - do not recompute `answer_sha256`; `release_table_sha256` covers the answer
   columns
 - recheck split isolation by `cadevolve_program_family_id` on the final table
