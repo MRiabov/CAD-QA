@@ -478,4 +478,3 @@ func project(
 		AnswerEvidence:           evidence,
 	}, nil
 }
-

@@ -56,7 +56,6 @@ type factSpec struct {
 	clueType  iocontracts.ClueType
 	check     iocontracts.ClueCheck
 	reference *iocontracts.BindingRef
-	statement string
 }
 
 // evaluateCheck resolves one typed check to the mask of candidates it selects.

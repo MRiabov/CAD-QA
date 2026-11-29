@@ -71,7 +71,8 @@ TRANSFORM:
   form; the set size is the number of entity references the clue result
   carries, so a one-member set is definite and a larger set takes the
   indefinite article (`a` or `an`, by the first sound of the phrase); a set
-  bound by an earlier clue is plural
+  bound by an earlier clue is plural; the determiner and connector vocabulary is
+  the renderer's (`DS-ADR-26`)
 - a pair answer's `reference` names the set its `reference_clue_id` clue bound,
   or the directed axis of a face-axis angle
 - a missing label table or key is a task defect that names what is missing;

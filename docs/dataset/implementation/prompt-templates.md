@@ -7,11 +7,13 @@ evaluation harness owns its own prompts and does not read this file.
 
 ## 1. What the file is
 
-`prompts.yaml` is the only place for dataset prompt copy. It holds the prompt
-shell, question templates, clue templates, choice descriptions, and label
-tables. In the generator this document specifies, Go and Python code select a
-template ID and fill typed placeholders; they do not contain question, clue, or
-choice strings.
+`prompts.yaml` is the place for dataset prompt copy. It holds the prompt shell,
+question templates, clue sentence templates, choice descriptions, and label
+tables. Go and Python code select a template ID and fill typed placeholders.
+One phrase is composed rather than templated: the reference phrase
+(section 4), because its shape is chosen by the typed binding and the bound set
+size. `04` builds that phrase in Go from the label tables and a closed connector
+vocabulary; every other question, clue, or choice string is a template.
 
 The file has one namespace, `dataset`: read by `04` render prompt and choices
 when it renders a `TaskDefinition` into a release row. `03b` construct task
@@ -25,8 +27,11 @@ The file is answer-free. It contains no gold answer, answer value, hidden
 identifier, variable name, or task reasoning step count. `05` validate and
 export release checks the rendered prompt against the same rule.
 
-The file is data, not code. A wording change edits this file and bumps its
-`version`; it does not edit Go or Python.
+The file is data, not code. A wording change to a template edits this file and
+bumps its `version`; it does not edit Go or Python. The reference phrase is the
+exception: its determiners and connectors are listed in section 4 and pinned
+by the `04` render test, so a change to that phrase edits `04` and its test, not
+this file (`DS-ADR-26`).
 
 The relevant decisions are `DS-REQ-05` (no variable names), `TG-7` (canonical
 clue order and presentation order), and `DS-REQ-24` (the prompt is the user
@@ -224,6 +229,14 @@ the phrase, as `edge` takes `an` and `face` takes `a`. It uses the presentation
 position, not the canonical position, for that plural (`TG-7`). A reference
 never uses a position as a proper noun ("the top face"); the touching form above
 is the condition. The template never builds a reference from a graph identifier.
+
+The phrase grammar is renderer code, not a template group (`DS-ADR-26`). The
+determiner, the condition connector, and the `from clue N` form are a closed
+vocabulary in `04`, because the phrase is assembled from the typed `BindingRef`
+and the bound set size; a template group would need one entry per condition and
+set-size pair. The forms are listed above and pinned by the `04` render test. A
+wording change to one of them edits `04`, not `prompts.yaml`; the label tables
+still supply the noun, axis, position, metric, comparator, and threshold words.
 
 A pair-answer question follows the citation rule in
 [`prompt-content.md`](../requirements/prompt-content.md#3-question): it may use

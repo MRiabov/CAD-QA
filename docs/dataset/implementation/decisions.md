@@ -760,3 +760,32 @@ meaning.
   normalization and a tolerance rule, each a determinism-contract change; that
   is a new decision, not a revival of `O4`. The BREP sizes and read/write times
   remain a measured fact in the plan; they are not a cache contract.
+
+## DS-ADR-26 — `04` composes the reference phrase, it does not template it
+
+- **Status:** accepted (2026-11-29). Resolves `B10` of
+  [`first-dataset-bugs-review.md`](../../../plans/nov-29/first-dataset-bugs-review.md).
+- **Context:** The prompt-copy rule put every LLM-facing string in
+  `prompts.yaml`, and a review of run0007 found two escapes: `04` built a
+  reference phrase as `determiner + noun + " facing " + axis`, and `03b` had an
+  unused second prose builder. A reference is not a sentence; it is a noun
+  phrase assembled from a category label, one condition phrase chosen by the
+  binding variant, and the determiner chosen by the bound set size. A template
+  group would need one ID per condition and set-size pair, or Jinja-style
+  conditionals, to express the same grammar. Both are harder to validate than
+  the typed switch `04` already runs, and the article rule would still live in
+  the composition (the `a edge` defect of `B5`).
+- **Decision:** `04` composes the reference phrase in Go. The closed
+  vocabulary is the determiner (`the`, `a`, `an`) and the condition connectors
+  (`facing`, `touching the … of the axis-aligned bounding box`, `whose`, and the
+  earlier-clue plural). `prompt-templates.md` section 4 lists the forms and the
+  `04` render test pins them. Every other LLM-facing string remains a
+  `prompts.yaml` template, and the label tables still supply the noun, axis,
+  position, metric, comparator, and threshold words. A change to a reference
+  form edits `04` and its test, not `prompts.yaml`. `03b` stores typed facts
+  only and composes no prose.
+- **Consequences:** "Prompt copy is data" is scoped to sentence, choice, and
+  label copy; the reference grammar is renderer code with a documented form
+  list. `B10` is resolved without a `dataset.reference.*` template group. A new
+  reference shape needs a code branch, a row in the form list, and a render
+  test.

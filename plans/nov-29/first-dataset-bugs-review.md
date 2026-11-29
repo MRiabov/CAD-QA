@@ -361,6 +361,15 @@ neither in the data nor checked by the template validator.
 template group and render them from there. That also puts B5's fix under the
 version bump.
 
+**Resolution (2026-11-29).** The owner keeps reference-phrase composition in
+Go: a template group would need one ID per condition and set-size pair, or
+Jinja-style composition, which is harder to write and validate than the typed
+switch in `04`. The phrase grammar is now a documented closed vocabulary in
+`prompt-templates.md` section 4 and is pinned by the `04` render test
+([`DS-ADR-26`](../../docs/dataset/implementation/decisions.md#ds-adr-26--04-composes-the-reference-phrase-it-does-not-template-it)).
+The rest of "prompt copy is data" is unchanged. `03b`'s unused prose builder was
+removed so it stores typed facts only; it composed no LLM-facing string.
+
 ### B11 — the answer-equivalent set reaches 184 entities
 
 **Observed.** 2,386 tasks have an answer-equivalent set larger than one

@@ -59,7 +59,10 @@ does not fall back to an identifier.
 `test_04_reference_article` — a filtered reference that selects several members
 takes `an` before a vowel sound (`an edge`) and `a` before a consonant sound
 (`a face`), while a one-member set stays definite (`the edge`). No rendered clue
-text matches `a [aeiou]`; the regression is the article, not the set size.
+text matches `a [aeiou]`; the regression is the article, not the set size. The
+clue-render tests pin the closed connector vocabulary of `DS-ADR-26`: a change
+to `facing`, the touching form, `whose`, or the earlier-clue plural is a
+renderer change and shows up there, not in a `prompts.yaml` template.
 
 `test_04_provenance_label` — a provenance clue's typed operation or a CadQuery
 profile expression renders `dataset.provenance.operation_label` or

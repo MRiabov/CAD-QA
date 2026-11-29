@@ -5,7 +5,6 @@ import (
 	"math"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 
@@ -62,7 +61,6 @@ func directionSpecs(graph *graphView, projection *projection) []factSpec {
 			}
 			axisText := axis
 			spec.check.Property.Axis = &axisText
-			spec.statement = fmt.Sprintf("the angle between the target's outward normal and %s is %s %s degrees", axis, spec.check.Property.Comparator, *spec.check.Property.Threshold)
 			specs = append(specs, spec)
 		}
 	}
@@ -92,14 +90,12 @@ func thresholdSpecsFromValues(name string, values []float64) []factSpec {
 				check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
 					Measurement: name, Comparator: comparatorLT, Threshold: &text,
 				}},
-				statement: fmt.Sprintf("the target's %s is less than %s", displayMeasurement(name), text),
 			},
 			factSpec{
 				clueType: iocontracts.ClueProperty,
 				check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
 					Measurement: name, Comparator: comparatorGT, Threshold: &text,
 				}},
-				statement: fmt.Sprintf("the target's %s is greater than %s", displayMeasurement(name), text),
 			})
 	}
 	for index := 1; index+1 < len(distinct); index++ {
@@ -114,7 +110,6 @@ func thresholdSpecsFromValues(name string, values []float64) []factSpec {
 			check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
 				Measurement: name, Comparator: comparatorBetween, Range: &rangeCheck,
 			}},
-			statement: fmt.Sprintf("the target's %s is between %s and %s", displayMeasurement(name), lower, upper),
 		})
 	}
 	return specs
@@ -137,7 +132,6 @@ func comparisonSpecs(graph *graphView, projection *projection) []factSpec {
 					clueType:  iocontracts.ClueComparison,
 					check:     iocontracts.ClueCheck{Comparison: &check},
 					reference: &binding,
-					statement: fmt.Sprintf("the target's %s is %s the %s of %s", displayMeasurement(name), comparator, displayMeasurement(name), describeObjectSet(set)),
 				})
 			}
 		}
@@ -186,7 +180,6 @@ func angleRelationSpecs(graph *graphView, projection *projection) []factSpec {
 				clueType:  iocontracts.ClueRelation,
 				check:     iocontracts.ClueCheck{AngleRelation: &check},
 				reference: &binding,
-				statement: fmt.Sprintf("the angle between the target and %s is %s %s degrees", describeObjectSet(set), check.Comparator, check.Threshold),
 			})
 		}
 	}
@@ -210,27 +203,24 @@ func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
 					ProgramLine:   operation.ProgramLine,
 				}
 				specs = append(specs, factSpec{
-					clueType:  iocontracts.ClueProvenance,
-					check:     iocontracts.ClueCheck{Provenance: &check},
-					statement: fmt.Sprintf("the target was created by the %s operation on program line %d", operation.Method, operation.ProgramLine),
+					clueType: iocontracts.ClueProvenance,
+					check:    iocontracts.ClueCheck{Provenance: &check},
 				})
 			}
 		}
 		if entity.EntityType == iocontracts.CADGraphEntityCadQueryProfile {
 			if cadqueryProfile, ok := graph.cadqueryProfileExpression(entity.EntityKey); ok {
 				specs = append(specs, factSpec{
-					clueType:  iocontracts.ClueProvenance,
-					check:     iocontracts.ClueCheck{Provenance: &cadqueryProfile},
-					statement: fmt.Sprintf("the target is the %s CadQuery profile on program line %d", derefText(cadqueryProfile.CadQueryProfileKind), cadqueryProfile.ProgramLine),
+					clueType: iocontracts.ClueProvenance,
+					check:    iocontracts.ClueCheck{Provenance: &cadqueryProfile},
 				})
 			}
 		}
 		for _, cadqueryProfileKey := range graph.targets(entity.EntityKey, iocontracts.RelUses) {
 			if cadqueryProfile, ok := graph.cadqueryProfileExpression(cadqueryProfileKey); ok {
 				specs = append(specs, factSpec{
-					clueType:  iocontracts.ClueProvenance,
-					check:     iocontracts.ClueCheck{Provenance: &cadqueryProfile},
-					statement: fmt.Sprintf("the target uses the %s CadQuery profile on program line %d", derefText(cadqueryProfile.CadQueryProfileKind), cadqueryProfile.ProgramLine),
+					clueType: iocontracts.ClueProvenance,
+					check:    iocontracts.ClueCheck{Provenance: &cadqueryProfile},
 				})
 			}
 		}
@@ -295,7 +285,6 @@ func categoricalSpecs(graph *graphView, projection *projection) []factSpec {
 				Feature: featureFaceSurfaceKind,
 				Value:   faceSurfaceKind,
 			}},
-			statement: fmt.Sprintf("the target face's surface kind is %s", faceSurfaceKind),
 		})
 	}
 	for _, position := range sortedKeys(positions) {
@@ -305,7 +294,6 @@ func categoricalSpecs(graph *graphView, projection *projection) []factSpec {
 				Feature: featurePosition,
 				Value:   position,
 			}},
-			statement: fmt.Sprintf("the target face touches the %s side of the bounding box", position),
 		})
 	}
 	return specs
@@ -348,7 +336,6 @@ func measurementSpecs(graph *graphView, projection *projection) ([]factSpec, err
 						Comparator:  comparatorLT,
 						Threshold:   &text,
 					}},
-					statement: fmt.Sprintf("the target's %s is less than %s", displayMeasurement(name), text),
 				},
 				factSpec{
 					clueType: iocontracts.ClueProperty,
@@ -357,7 +344,6 @@ func measurementSpecs(graph *graphView, projection *projection) ([]factSpec, err
 						Comparator:  comparatorGT,
 						Threshold:   &text,
 					}},
-					statement: fmt.Sprintf("the target's %s is greater than %s", displayMeasurement(name), text),
 				})
 		}
 		// A range around an interior value states equality as an interval, the form
@@ -376,15 +362,10 @@ func measurementSpecs(graph *graphView, projection *projection) ([]factSpec, err
 					Comparator:  comparatorBetween,
 					Range:       &rangeCheck,
 				}},
-				statement: fmt.Sprintf("the target's %s is between %s and %s", displayMeasurement(name), lower, upper),
 			})
 		}
 	}
 	return specs, nil
-}
-
-func displayMeasurement(name string) string {
-	return strings.ReplaceAll(name, "_", " ")
 }
 
 // numericAnswerText returns the printed text of a numeric answer, or the empty
@@ -514,7 +495,6 @@ func relationSpecs(graph *graphView, projection *projection) []factSpec {
 						Object:       binding,
 					}},
 					reference: &reference,
-					statement: fmt.Sprintf("the target %s a %s", relationPhrase(relation, direction), describeObjectSet(set)),
 				})
 			}
 		}
@@ -534,49 +514,6 @@ func relationDirections(relation iocontracts.RelationType) []string {
 		return []string{"subject_to_object"}
 	default:
 		return nil
-	}
-}
-
-func relationPhrase(relation iocontracts.RelationType, direction string) string {
-	switch relation {
-	case iocontracts.RelHasEdge:
-		return "is an edge of"
-	case iocontracts.RelAdjacentTo:
-		return "is adjacent to"
-	default:
-		return string(relation)
-	}
-}
-
-func describeObjectSet(set objectSet) string {
-	noun := nounForCategory(set.category)
-	if set.faceSurfaceKind != "" {
-		return fmt.Sprintf("%s %s face", noun, set.faceSurfaceKind)
-	}
-	if set.position != "" {
-		return fmt.Sprintf("%s touching the %s side of the bounding box", noun, set.position)
-	}
-	if set.axis != "" {
-		return fmt.Sprintf("%s facing %s", noun, set.axis)
-	}
-	if set.predicate != nil {
-		return fmt.Sprintf("%s whose %s is %s", noun, displayMeasurement(set.predicate.Measurement), set.predicate.Comparator)
-	}
-	return noun
-}
-
-func nounForCategory(category iocontracts.TargetCategory) string {
-	switch category {
-	case iocontracts.TargetFace:
-		return "face"
-	case iocontracts.TargetEdge:
-		return "edge"
-	case iocontracts.TargetVertex:
-		return "vertex"
-	case iocontracts.TargetSolidState:
-		return "solid state"
-	default:
-		return string(category)
 	}
 }
 

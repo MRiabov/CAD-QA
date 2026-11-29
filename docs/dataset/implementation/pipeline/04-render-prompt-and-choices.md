@@ -120,18 +120,26 @@ rendering provenance (`TG-7`). The release row carries the rendered `prompt` and
 `prompt_sha256`; it does not carry a separate seed column because the release
 seed plus `task_id` reproduces the task seed.
 
-## Prompt copy comes from YAML
+## Prompt copy comes from YAML, the reference phrase from the renderer
 
-LLM-facing wording is data, not Go code. Pipeline stage `04` renders from the
-`generator/config/prompts.yaml`; it does not contain hardcoded question, clue,
-or choice strings. The file's schema, template IDs, placeholder forms, label
-tables, and validation rules are in
+LLM-facing sentence and label copy is data, not Go code. Pipeline stage `04`
+renders from the `generator/config/prompts.yaml`; it does not contain hardcoded
+question, clue, or choice sentences. The file's schema, template IDs,
+placeholder forms, label tables, and validation rules are in
 [`../prompt-templates.md`](../prompt-templates.md).
 
 - `04` reads the `dataset` namespace. The evaluation harness owns its own
   prompts and does not read this file.
-- Templates cover the question, each clue type, choice descriptions and their
-  typed fact phrases, and the operation and CadQuery profile provenance labels.
+- Templates cover the question, each clue sentence, choice descriptions and
+  their typed fact phrases, and the operation and CadQuery profile provenance
+  labels.
+- The reference phrase is the one composition `04` builds in Go: the
+  determiner, the condition connector, and the `from clue N` form are a closed
+  vocabulary selected by the typed `BindingRef` and the bound set size
+  (`prompt-templates.md` section 4, `DS-ADR-26`). The label tables still supply
+  the noun and every axis, position, metric, comparator, and threshold word the
+  phrase fills. The render test pins the forms, so a wording change edits `04`
+  rather than `prompts.yaml`.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
