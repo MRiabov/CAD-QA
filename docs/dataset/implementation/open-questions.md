@@ -10,7 +10,6 @@ owning document. Absent contracts are tracked separately in
 |---|---|---|---|
 | [`02a`](pipeline/02a-extract-cadquery-ast.md) | — | P2 | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md) | Q6 | P2 | How are plausible, deterministic near-miss choices generated and validated? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Is a count a clue at all? It removes no candidate on its own, so it may belong to the answer meaning rather than to a clue. |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Which direction words may a rank clue use, and does a set need a stated order before it can be ranked? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | When is the target a scalar value rather than the entity? Both definitions describe a measurement answer and no rule chooses between them. |

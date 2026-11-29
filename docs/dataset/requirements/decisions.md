@@ -998,3 +998,33 @@ numbers are the citation keys and never change meaning.
   label, distinctness, and gold-label checks, and applies the
   gold-candidate-versus-evidence equality only when the evidence answer is text.
   The `box-identity-top-face` oracle stays review history. `MC-114` closes.
+
+---
+
+## DS-REQ-45 — A count is an answer meaning, not a task clue
+
+- **Status:** accepted (2026-11-29).
+- **Context:** `task-structure.md` §8 asked whether a count is a clue. A count
+  can narrow: the edge count of a face selects the annular top face of a box
+  with a through-hole, and the graph already observes a face's edge and vertex
+  count (`measurement:edge_count@face`, `measurement:vertex_count@face` in
+  `pipeline/extraction/validation.md`), so extraction is not the obstacle. The
+  obstacle is yield. A count is constant across the candidate category on the
+  pool's prismatic programs, so the condition is usually rejected by
+  `clue_narrows` and `clue_necessary`; where it does narrow, the face surface
+  kind, position, `adjacent_to`, or area already selects the same set. A clue
+  type is also a P0 vocabulary value, and `DS-REQ-42` requires a verified
+  golden record, a support-table row, a coverage cell at every task reasoning
+  step count, and a balance share for each one.
+- **Decision:** Count is an answer meaning, not a task clue. It leaves the
+  property-clue measurement list in `task-structure.md` §2.2 and is not the
+  metric a comparison or an aggregation clue orders by, so no P0 or P1 task
+  states a count as a condition on the target. `Count`, `Topology change`, and
+  `Material change` keep reading count measurements as answers.
+  `clue-list.md` has no count row by design, and `prompt-templates.md` keeps
+  the `counted_entity` label table for the Count answer without gaining a clue
+  template.
+- **Consequences:** `task-structure.md` §2.2 and §9 `Q5` carry the rule, and the
+  open-questions inventory drops the row. A later release that wants a count
+  condition reopens this with a pool program where the count narrows a
+  multi-entity category and no existing clue selects the same set.

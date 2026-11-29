@@ -16,6 +16,9 @@ The full precedence rule is in [`README.md`](../README.md#precedence).
 This list owns no rule and no open question. A missing row is a question for
 `task-structure.md` or `prompt-content.md`, not a rule to add here.
 
+Count has no row by design: a count is an answer meaning, not a task clue
+(`DS-REQ-45`).
+
 A clue string appears under the release scope that defines it. P0 is the first
 release; P1 and P2 are defined but have not shipped.
 

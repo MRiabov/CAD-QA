@@ -123,10 +123,11 @@ Every task clue has one of these clue types:
 A property clue has one of two shapes:
 
 - a **measurement** — a number with a unit, compared with a comparator: area,
-  length, distance, angle, count, volume, volume change, topology change, a
+  length, distance, angle, volume, volume change, topology change, a
   centroid coordinate, or perimeter (P1). A direction is measured as the angle
   between the outward normal and a program axis (`DS-REQ-30`); it is not a
-  categorical value;
+  categorical value. A count is not a property clue: it is an answer meaning
+  (`DS-REQ-45`);
 - a **categorical feature** — a closed value compared for equality. Both
   categorical features apply to a face. Their values and meanings are defined in
   [`graph-content.md`](graph-content.md) section 2.1 and are not repeated here:
@@ -181,7 +182,9 @@ exist, so no task uses one:
 | `cross_state` in P0 and P1 | It needs a second solid state, and P0 and P1 use the final state only (`DS-REQ-08`). |
 
 A comparison task clue compares the target with a filtered reference set
-(`DS-REQ-07`). If the reference set has several members, the clue is read
+(`DS-REQ-07`). Its metric is a measurement a property clue may state, so a
+count is not a comparison metric either (`DS-REQ-45`). If the reference set has
+several members, the clue is read
 existentially unless it says "every remaining entity". It does not compare with
 the set an earlier clue left: with that reference the existential reading says
 only that the target is not the maximum, and the "every" reading says it is
@@ -529,9 +532,6 @@ together.
 
 ## 8. Open questions
 
-- **Is a count a clue?** A count removes no candidate on its own, so it may be
-  an answer meaning rather than a clue. Until the question is resolved, a count
-  is an answer step and not a task clue, and `clue-list.md` has no count row.
 - **Which direction words may a rank clue use?** A rank needs a stated order.
   The ordering measurement and the direction words are not yet defined. Until
   they are, a P1 rank task is not generated.
@@ -606,3 +606,11 @@ together.
   program axis, with no CadQuery workplane scope. The row therefore leaves P0
   until an answer meaning reads the frame and a question template names it
   (`DS-REQ-42`).
+
+- **Q5.** *Is a count a clue?* *Resolved 2026-11-29: no.* A count can narrow,
+  so the question is not whether it can remove a candidate but whether it earns
+  what a clue type costs. It does not: on the pool's programs a count is usually
+  constant across the candidate category, and where it narrows it duplicates an
+  existing clue, while a clue type owes a verified golden record and a coverage
+  cell at every task reasoning step count (`DS-REQ-42`). `Count` stays an answer
+  meaning, and `clue-list.md` has no count row by design (`DS-REQ-45`).
