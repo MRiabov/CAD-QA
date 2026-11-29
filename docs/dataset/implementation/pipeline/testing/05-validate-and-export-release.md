@@ -39,9 +39,10 @@ gate. No external benchmark set is supplied: it is a P1 input.
   and no authored prompt part contains the gold answer;
 - `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
 - every multiple-choice row has at least five entries, labels contiguous from
-  `A`, answer values distinct under `same_answer`, `gold_answer.label` among the
-  labels, and that label's answer value equal to
-  `answer_evidence.answer_equivalent_answer`;
+  `A`, candidates non-empty and distinct, `gold_answer.label` among the labels,
+  and, when the evidence answer is text, that label's candidate equal to
+  `answer_evidence.answer_equivalent_answer`; an identity row instead requires
+  exactly one answer-equivalent entry (`DS-REQ-44`);
 - every other row has an empty `choices` pool;
 - each CADEvolve program family appears in exactly one split;
 - `failures.parquet` groups by `failure_id`, sums `occurrence_count`, keeps the

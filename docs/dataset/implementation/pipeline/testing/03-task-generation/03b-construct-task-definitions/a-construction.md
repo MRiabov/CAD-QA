@@ -28,7 +28,7 @@ stages, so the graph under test is 02c's graph and not a checked-in copy.
   counts;
 - the answer fields, including `choices`, `gold_answer`, `tolerance`,
   `scoring_rule`, and `answer_evidence`;
-- each entity descriptor by resolving it against the graph and comparing the
+- each entity reference by resolving it against the graph and comparing the
   resolved entity, never an entity identifier.
 
 Also assert the counts against the graph: `possible_answer_count` is the number

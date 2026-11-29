@@ -295,8 +295,7 @@ AnswerValue = STRUCT<
   structured: STRING | NULL,
   entity: STRUCT<
     node_id: UUID,
-    node_type: STRING,
-    descriptor: STRING
+    node_type: STRING
   > | NULL
 >
 
@@ -330,9 +329,11 @@ AnswerEvidence = STRUCT<
   binary float, so Go and Python cannot disagree on formatting.
 - `integer` carries `integer`; `boolean` carries `boolean`.
 - `point` carries `point`; `bounding_box` carries `bounding_box`.
-- `entity` carries an identity answer: the CAD graph entity ID, its entity type,
-  and its canonical descriptor text. The descriptor is the consumer-facing
-  value; the entity ID is audit data and is never rendered into the prompt.
+- `entity` carries the audit identity of an identity answer: the CAD graph
+  entity ID and its entity type. It holds no text. The answer the LLM model
+  returns is the multiple-choice label, and the option text it read is the
+  `choices` column (`DS-REQ-44`). The entity ID is audit data and is never
+  rendered into the prompt.
 - `structured` carries `structured`, canonical JSON text for the
   CadQuery workplane-state answer. It is the only JSON text in the answer
   columns, and its shape is versioned by `answer_schema_version`.
@@ -362,7 +363,7 @@ it from there when it needs to recheck uniqueness.
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
 | `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
-| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the answer value it denotes, as canonical text. An identity choice's `candidate` is the entity descriptor text, not the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and answer value |
+| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
 | `geometry_required` | boolean | yes | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. | `TaskDefinition.geometry_required` |
 | `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. | `TaskDefinition.gold_answer` |

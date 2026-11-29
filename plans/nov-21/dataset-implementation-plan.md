@@ -43,8 +43,8 @@ and
 implementation order for requirements and generation inputs. This plan is keyed
 by them and by nothing else.
 
-- `P0` is the first release: task reasoning steps 1–5, the P0 vocabulary, and
-  the P0 checks. It ends with a release that meets the PRD's P0 targets or
+- `P0` is the first release: task reasoning steps 1–5, the P0 task vocabulary,
+  and the P0 checks. It ends with a release that meets the PRD's P0 targets or
   records each miss as a `known_miss`.
 - `P1` starts only after that release exists. It adds the 6–10 tiers behind the
   PRD section 6.1 release gate, the transfer benchmark set, cumulative split
@@ -82,7 +82,7 @@ The name is what a person reads and says.
 | `P0-W3b` | Graph completeness and oracle calibration on the full program pool |
 | `P0-W3c` | Absence, rejection, and residual accounting |
 | `P0-W4a` | Clue search and the first golden records (`03b-M2`) |
-| `P0-W4b` | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) |
+| `P0-W4b` | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) |
 | `P0-W5` | Quota allocation and deficit accounting (`03a`, `03c`) |
 | `P0-W6a` | `04` full projection: prompts, choices, and the evaluation prompt |
 | `P0-W6b` | `05` full validation and release contracts |
@@ -160,7 +160,7 @@ depends on it.
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample's face mismatch is an invalid final solid, and the owner ruled that degenerate corpus input is a `corpus_defect` rejection (`invalid_final_state`), not a block: the accepted-graph and residual pools carry only valid final states at the new rule set; the 82 rejections are above the 5% budget and are owner-waived; the `03b` capacity half waits on the task layer |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
-| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
+| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
@@ -725,7 +725,7 @@ answer's, and `02b` classified a CadQuery workplane from its `val()` instead of
 from the runtime value. The remaining `P0-W3a` CadQuery selector scope is the
 `filter`/`transformed` expression projection, which the record does not use.
 
-### P0-W4b — full P0 vocabulary, multiple choice, and yield (`03b-M3`)
+### P0-W4b — full P0 task vocabulary, multiple choice, and yield (`03b-M3`)
 
 **Entry.** The owner waived the full `P0-W4a` definition review on 2026-11-28
 after a partial scene check; see the W4a waiver. The M2 mechanical evidence
@@ -733,7 +733,7 @@ stands, and the deferred definition review moves to the `P0-W6a`/`P0-W6c`
 checkpoints, so this item may proceed.
 
 - The full-vocabulary milestone (`03b-M3`): every P0 value in the
-  [P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md)
+  [P0 task vocabulary matrix](../../docs/dataset/requirements/views/p0-task-vocabulary.md)
   — 12 answer meanings, 6 answer formats, 3 clue types, 2 clue reduction forms,
   7 target categories, at task reasoning step counts 1–5. Aggregation is P1 and
   the P2 extras stay out; `CadQuery workplane`, `Scalar value`, `Feature`, and
@@ -756,16 +756,16 @@ checkpoints, so this item may proceed.
 - **Yield per program is measured on 50–100 real graphs** by the
   [`yield report`](../../docs/dataset/implementation/devtools/yield-report.md).
   That number, not a schedule estimate, decides whether 10,000 tasks are
-  reachable, how much expansion `03c` must do, and whether the P0 vocabulary
-  needs to shrink.
+  reachable, how much expansion `03c` must do, and whether the P0 task
+  vocabulary needs to shrink.
 
 **State.** The vocabulary half is implemented: `03b` resolves every P0 answer
 meaning on the category set in
 [`capability-coverage.md`](../../docs/dataset/requirements/views/capability-coverage.md),
 builds the multiple-choice pool from the penultimate answer candidate set, and
 reads the four construction limits from the scope-constants record; `03a` plans
-the full P0 vocabulary from the census. The twenty-one records carry every matrix
-row (fourteen verified, seven proposed), and
+the full P0 task vocabulary from the census. The twenty-one records carry every
+matrix row (fourteen verified, seven proposed), and
 `Test03bTaskConstructionOracleRecords` asserts `same_answer`, narrowing, and
 clue truth over each constructed task.
 
@@ -789,9 +789,9 @@ The owner rejected the third clue of `box-with-hole-edge-length-earlier-clue`
 on 2026-11-29: a comparison against the set the earlier clue left is the
 ordering predicate "not the maximum", so it is P1 aggregation and not a P0
 comparison. The P0 `selected_in_earlier_clue` row moves to
-`box-with-hole-face-area-earlier-clue`, a four-step face-area task whose relation
-clue reads the set the first clue left through `adjacent_to`. The rejected
-record stays checked in as review history.
+`box-with-hole-face-area-earlier-clue`, a four-step face-area task whose
+relation clue reads the set the first clue left through `adjacent_to`. The
+rejected record stays checked in as review history.
 
 The 2026-11-28 measurement run over the 100-program `P0-W3a` pool (89 accepted
 graphs, plan version 3) accepted 4,190 definitions: **47.1 per program**, at
@@ -822,20 +822,21 @@ mode's `Oracle verdict` control
 writes `accept` and `reject` into the record's `verification` block through the
 same `accept_oracle`/`reject_oracle` helpers the CLI uses, and its review queue
 lists the unreviewed records first, so a set this size is reviewed without one
-CLI call per record. A rejection writes
-`verification.rejection` and leaves the record `proposed`. `box-identity-top-face`
-was rejected on 2026-11-29: its answer value is `max_z`, the `position` value of
-its own clue, not a reader-facing option. The identity answer needs an entity
-candidate, and the A–G label is a `03b` construction output, so the record is not
-a carrier. `Identity` and `Multiple choice` move to the constructed golden
-record at `P0-W6a` under the `DS-REQ-42` exception, where the pool is constructed
-and its `choices` compared; the rejected oracle stays as review history.
+CLI call per record. A rejection writes `verification.rejection` and leaves the
+record `proposed`. `box-identity-top-face` was rejected on 2026-11-29: its
+answer value is `max_z`, the `position` value of its own clue, not a
+reader-facing option. The identity answer needs an entity
+candidate, and the A–G label is a `03b` construction output, so the record is
+not P0 task vocabulary evidence. `Identity` and `Multiple choice` move to the
+constructed golden record at `P0-W6a` under the `DS-REQ-42` exception, where the
+pool is constructed and its `choices` compared; the rejected oracle stays as
+review history.
 
-**Pass condition.** Every row of the P0 vocabulary matrix carries a verified
-task-construction oracle, the `P0-W6a` constructed golden record, or a recorded
-deferral; the property tests hold; the construction limits are measured and
-either confirmed or replaced; and yield per program is measured on 50–100 real
-graphs.
+**Pass condition.** Every row of the P0 task vocabulary matrix carries a
+verified task-construction oracle, the `P0-W6a` constructed golden record, or a
+recorded deferral; the property tests hold; the construction limits are measured
+and either confirmed or replaced; and yield per program is measured on 50–100
+real graphs.
 
 ## P0-W5 — quota allocation and deficit accounting (`03a`, `03c`)
 
@@ -852,10 +853,10 @@ This is the scheduler milestone (`03b-M4`) from the `03b` design doc, where
 **The M2-only revision was the `P0-W4a` sample.** Its first `03a` revision
 named only `solid_state`/`volume`, `face`/`area`, and `edge`/`length`, because a
 plan revision that names a cell `03b` does not implement produces `internal`
-failure rows, not tasks. `P0-W4b` implements the full P0 vocabulary, so the plan
-revision now names every P0 cell the census supports at step counts 1–5
-(`PlanVersion` 3). It still does not close `P0-W5`: the support table and its
-`support/support.parquet` artifact, the deficit ledger, and the exercised
+failure rows, not tasks. `P0-W4b` implements the full P0 task vocabulary, so
+the plan revision now names every P0 cell the census supports at step counts
+1–5 (`PlanVersion` 3). It still does not close `P0-W5`: the support table and
+its `support/support.parquet` artifact, the deficit ledger, and the exercised
 slow-loop round remain the W5 pass condition.
 
 **Pass condition.** A planned release over the real pool with counts reconciled

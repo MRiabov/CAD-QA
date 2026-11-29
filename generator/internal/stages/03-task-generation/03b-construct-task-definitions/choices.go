@@ -330,15 +330,17 @@ func choiceFactSignature(facts []iocontracts.ChoiceFact) (string, error) {
 	return string(hash), nil
 }
 
-// choiceAnswerText is the canonical text of a choice candidate, used when the
-// choice is rendered or compared.
+// choiceAnswerText is the canonical text of a choice candidate, used for
+// construction-time comparison. An identity candidate compares by its entity
+// key, which is audit data and is never rendered: the option text is the
+// description 04 renders from the entry's typed facts (DS-REQ-44).
 func choiceAnswerText(answer iocontracts.AnswerValue) string {
 	switch answer.ValueKind {
 	case "entity":
 		if answer.Entity == nil {
 			return ""
 		}
-		return answer.Entity.Descriptor
+		return answer.Entity.EntityKey.String()
 	case "number":
 		return derefText(answer.NumberText)
 	case "integer":

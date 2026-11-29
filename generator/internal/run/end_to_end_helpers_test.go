@@ -455,7 +455,7 @@ func replanTaskQuotaPlan(t *testing.T, runDir string) {
 // choice answer are checked structurally.
 func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow, definition iocontracts.TaskDefinition) {
 	t.Helper()
-	// The plan now names the full P0 vocabulary, so a row is checked by the
+	// The plan now names the full P0 task vocabulary, so a row is checked by the
 	// answer kind it declares rather than as an M2 measurement.
 	switch definition.AnswerMeaning {
 	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength:

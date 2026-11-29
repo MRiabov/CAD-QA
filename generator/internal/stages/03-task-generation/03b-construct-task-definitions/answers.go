@@ -410,7 +410,6 @@ func projectIdentity(graph *graphView, category iocontracts.TargetCategory, form
 				Entity: &iocontracts.EntityAnswer{
 					EntityKey:  entity.EntityKey,
 					EntityType: entity.EntityType,
-					Descriptor: entity.Label,
 				},
 			},
 			subject: member,

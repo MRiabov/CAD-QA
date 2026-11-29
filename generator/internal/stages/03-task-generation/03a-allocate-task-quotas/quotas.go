@@ -14,8 +14,9 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// PlanVersion is the full P0 vocabulary plan revision. It replaces the M2-only
-// revision (version 2) and names every cell the P0 constructor implements.
+// PlanVersion is the full P0 task vocabulary plan revision. It replaces the
+// M2-only revision (version 2) and names every cell the P0 constructor
+// implements.
 const PlanVersion = 3
 
 // ParentPlanVersion is the M2-only plan this revision replaces.

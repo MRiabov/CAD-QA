@@ -761,7 +761,7 @@ an edge/length task rebuilt under the current field names. The remaining M2
 records are a `P0-W4a` work item.
 
 **`03b-M3` — full vocabulary.** The remaining P0 vocabulary from the
-[P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md):
+[P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-task-vocabulary.md):
 comparison, provenance, distance, angle, region, identity with a multiple-choice
 answer, `selected_in_earlier_clue`, the feature, vertex, CadQuery profile, and
 region targets, and task reasoning step counts 4 and 5. Aggregation is P1, as

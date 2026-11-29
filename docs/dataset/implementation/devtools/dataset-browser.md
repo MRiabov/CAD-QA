@@ -369,8 +369,8 @@ that way across task switches.
 
 The 3D view renders the record's program and colours the entities the record
 names. A record stores no CAD graph entity ID, so the browser resolves the
-record's descriptors against the executed final solid with the filters in
-[`golden/README.md` §4](../pipeline/testing/golden/README.md#4-entity-descriptors):
+record's entity references against the executed final solid with the filters in
+[`golden/README.md` §4](../pipeline/testing/golden/README.md#4-entity-references):
 `surface_kind`, `curve_kind`, `position`, `centroid_x`, `centroid_y`,
 `centroid_z`, `length`, and `area`, plus the record extensions `axis` (the
 face's outward normal) and `clue_id` (the set an earlier clue left).
@@ -395,8 +395,8 @@ stays visible. Labels keep one screen size as the camera zooms, so a label does
 not cover the shape the reviewer is looking at, and a long merged label shrinks
 to fit its card.
 
-Only a `face`, `edge`, or `vertex` descriptor has an entity on the final solid.
-A `solid_state`, `region`, `feature`, CadQuery-profile, or operation descriptor
+Only a `face`, `edge`, or `vertex` reference has an entity on the final solid.
+A `solid_state`, `region`, `feature`, CadQuery-profile, or operation reference
 stays in the clue text and is not coloured: the final solid does not carry those
 entities. A record whose target is one of them keeps the neutral scene, and the
 `Target category` row in the `Other` group says why.
@@ -427,7 +427,7 @@ accepted; the record stays `proposed`.
   [`../pipeline/03-task-generation/03b-construct-task-definitions/README.md`](../pipeline/03-task-generation/03b-construct-task-definitions/README.md);
 - that the prompt is natural or unambiguous;
 - that a coloured entity is the one the clue means; the browser resolves the
-  record's descriptor, and the reviewer still checks the statement against the
+  record's reference, and the reviewer still checks the statement against the
   shape;
 - that the sample is representative beyond the matrix;
 - that the reviewer looked at the scene `scene_sha256` names; the hash proves

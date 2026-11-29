@@ -411,14 +411,15 @@ space.
 ### Pass structure
 
 One pass projects the candidate rows once (`TG-11`): a stable row order, the
-entity descriptor, the fact bitsets, and, for each answer meaning in the plan,
-the canonical answer and its `same_answer` group. The witness loop and the cover
-search read masks over the same rows: a fact applies as an intersection, the
-wrong-answer set is the rows outside the witness's answer group, `clue_narrows`
-is a count comparison, and answer uniqueness and necessity are group counts over
-the surviving mask. `answer(candidate)` is projected once per pass; it is never
-recomputed inside the witness or cover loop. The cost is linear in candidates
-per answer meaning, and the [Cost budget](#cost-budget) is unchanged.
+candidate's canonical answer text, the fact bitsets, and, for each answer
+meaning in the plan, the canonical answer and its `same_answer` group. The
+witness loop and the cover search read masks over the same rows: a fact applies
+as an intersection, the wrong-answer set is the rows outside the witness's
+answer group, `clue_narrows` is a count comparison, and answer uniqueness and
+necessity are group counts over the surviving mask. `answer(candidate)` is
+projected once per pass; it is never recomputed inside the witness or cover
+loop. The cost is linear in candidates per answer meaning, and the
+[Cost budget](#cost-budget) is unchanged.
 
 ### Step 1 — possible-answer set
 
@@ -532,8 +533,8 @@ The `P0-W4a` vocabulary is the first four kinds for the target categories
 `length`. The `P0-W4b` extension keeps those categories and meanings and adds
 the remaining P0 target categories, answer meanings, clue types, and reference
 conditions from the
-[P0 vocabulary matrix](../../../../requirements/views/p0-vocabulary.md). A later
-extension is a new `constructor_version` and a new decision.
+[P0 task vocabulary matrix](../../../../requirements/views/p0-task-vocabulary.md).
+A later extension is a new `constructor_version` and a new decision.
 
 ### Step 3 — cover search
 

@@ -6,7 +6,7 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored identity task. The only clue leaves the top face; the six faces are the choice pool and the position facts distinguish them. The owner rejected the record on 2026-11-29 because the answer value renders as max_z, which is not a reader-facing option. The record is not a carrier: Identity and Multiple choice are carried by the constructed golden record at P0-W6a (DS-REQ-42), because the lettered pool is a construction output.",
+    "rationale": "Hand-authored identity task. The only clue leaves the top face; the six faces are the choice pool and the position facts distinguish them. The owner rejected the record on 2026-11-29 because the answer value renders as max_z, which is not a reader-facing option. The record is not P0 task vocabulary evidence: Identity and Multiple choice are carried by the constructed golden record at P0-W6a (DS-REQ-42), because the lettered pool is a construction output.",
     "gold_query": {
       "status": "passed",
       "stdout": "max_z",

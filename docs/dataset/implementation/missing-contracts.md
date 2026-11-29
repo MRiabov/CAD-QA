@@ -1,13 +1,13 @@
 # Missing contracts
 
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
-2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit,
-closed 2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29
-for the CadQuery profile granularity and area, the region target-binding, and
-the identity-choice descriptor questions. This is not the contract. Each entry
-names an absent or contradictory contract. When the contract is written into
-its owner doc, delete the entry. Open questions remain in
-[`open-questions.md`](open-questions.md).
+2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit, closed
+2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29 for the
+CadQuery profile granularity and area and the region target-binding questions.
+The identity-choice question opened and closed in the 2026-11-29 candidate-text
+pass. This is not the contract. Each entry names an absent or contradictory
+contract. When the contract is written into its owner doc, delete the entry.
+Open questions remain in [`open-questions.md`](open-questions.md).
 
 The **Product** sections are the decisions only the owner can make: they change
 what the release claims or ships, what a task may ask, or what evidence the
@@ -25,20 +25,20 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Two entries are open: `MC-113`, the region target binding and candidate set; and
-`MC-114`, which the `P0-W6a` render pass opens because an identity choice's
-`candidate` has no defined descriptor text, and every producer today writes the
-entity ID the release contract forbids. The 2026-11-29 CadQuery-profile pass
-closed `MC-112`, the CadQuery profile granularity and area question. The
+One entry is open: `MC-113`, the region target binding and candidate set. The
+2026-11-29 CadQuery-profile pass closed `MC-112`, the CadQuery profile
+granularity and area question. `MC-114` closed in the 2026-11-29 candidate-text
+pass: an identity choice's `candidate` is the description `04` renders, not a
+separate text, so no descriptor contract is needed (`DS-REQ-44`). The
 2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
 open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the 2026-11-27 P0-W3
 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28 P0-W4 audit.
 `MC-105`–`MC-110` were their directly resolved minor items. `MC-94` (the absence
-review) closed in the 2026-11-28 absence-review pass, and `MC-95` (the P0
-vocabulary enumeration and its carrier rule) closed in the 2026-11-28
-P0-vocabulary pass. `MC-90` (the absence ledger's subjects and its blocking
-rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the angle
-representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
+review) closed in the 2026-11-28 absence-review pass, and `MC-95` (the P0 task
+vocabulary enumeration and the rule that every value has evidence) closed in
+the 2026-11-28 P0-vocabulary pass. `MC-90` (the absence ledger's subjects and
+its blocking rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the
+angle representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
 clear-case margin's owning stage) closed in the 2026-11-27 clear-case-margin
 pass and `MC-83` (what the answer-freedom check covers) closed in the 2026-11-27
 answer-freedom pass, both filed by the `P0-W3a` fixture pass. `MC-88` (the
@@ -59,8 +59,6 @@ are unchanged.
 
 - `MC-113` — which regions are candidates for a region target, and what phrase
   or clue binds or references one?
-- `MC-114` — what text does an identity choice's `candidate` carry, given that
-  the graph entity's label is its opaque `ent:<sha256>` key?
 
 ## P0
 
@@ -120,82 +118,11 @@ material the `cutBlind` operation removes?" If P0 cannot add the reference
 form, use the property clue instead: "The target region has a volume below
 `100`", which narrows the `1000` construction region and the `25.13` removed
 region to the removed one and makes the record two steps. Until one of these
-lands, the region target is uncovered, `box-with-hole-region-volume` is not a
-carrier, and `stacked-vertex-position-step-5` is not a carrier while its region
-clues are undefined. Update `reference-forms.md`, `capability-coverage.md`,
-`task-structure.md`, the region oracle, and the stacked vertex oracle.
-
-#### MC-114 — an identity choice's candidate has no descriptor text
-
-[`release-dataset-contract.md`](../requirements/release-dataset-contract.md)
-§4 says an identity choice's `candidate` is "the entity descriptor text, not the
-entity ID", and
-[`04-render-prompt-and-choices.md`](pipeline/04-render-prompt-and-choices.md)
-repeats it for the release projection. The `entity` group of `AnswerValue` has
-three parts: "the CAD graph entity ID, its entity type, and its canonical
-descriptor text. The descriptor is the consumer-facing value; the entity ID is
-audit data"
-([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md)).
-No document defines that descriptor text, and nothing produces one.
-
-`03b` sets it from the graph entity's `Label`
-([`answers.go::projectIdentity`](../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/answers.go)),
-and every CAD graph entity's `Label` is its local ID
-([`assemble.go::addEntity`](../../../generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph/assemble.go)),
-which for a face is `ent:<sha256>`
-([`canonicalization.py::entity_key`](../../../generator/python/cadqa_dataset_generator/canonicalization.py)).
-So the text the contract calls the descriptor is byte for byte the entity ID
-the same sentence forbids. The hand-authored
-[`box-identity-top-face`](pipeline/testing/oracles/task-construction/box-identity-top-face.json)
-record wrote the descriptor as the `position` value `max_z`; the owner rejected
-it on 2026-11-29 because `max_z` is not a reader-facing answer, and the record's
-README says the label kind "holds an identity answer's descriptor text, while
-the release's `label` is the `A`–`G` choice position"
-([`oracles/task-construction/README.md`](pipeline/testing/oracles/task-construction/README.md)
-§3.6). So the only carrier of `Identity` and `Multiple choice` is the
-constructed golden record at `P0-W6a`, whose `choices` the golden-record test
-compares ([`golden/README.md`](pipeline/testing/golden/README.md) §3.5).
-
-Because the descriptor has no contract, `04` cannot project an identity row.
-Its choice-candidate text has no `entity` case, so it writes an empty string for
-every option; `05` then rejects the row in the second pool entry as
-`choice answer values are not distinct`
-([`validate.go::validateChoices`](../../../generator/internal/stages/05-validate-and-export-release/validate.go)).
-The constructed record would pin `ent:<sha256>` strings if the empty-string
-defect were fixed without a decision, and `ent:<sha256>` is not a
-consumer-facing value any more than `max_z` is.
-
-The contract needs to choose what `candidate` carries:
-
-- a typed descriptor text built by `03b` from the entity's category and the
-  graph attributes the entity carries (face surface kind, position set, curve
-  kind, coordinates), stable per entity and unique within its category in a
-  state, and never the entity key;
-- the rendered choice description `04` writes into the prompt, which is unique
-  across the pool and reader-facing, but then the answer value depends on the
-  pool and on prompt copy, `03b` has to render prose (against `TG-8`), and
-  `05`'s rule that the gold candidate equals the answer-evidence answer value
-  has to change;
-- the graph entity label, which keeps today's code but states the opposite of
-  the release contract.
-
-The choice also fixes `EntityAnswer.Descriptor`'s producer, whether it enters
-`answer_sha256` and `definition_sha256` (it does today, as part of
-`GoldAnswer` and `answer_equivalent_set`), the `choices` row of the release
-contract, the `04` projection, and the `P0-W6a` golden record.
-
-**Recommendation:** Define the descriptor as a typed, task-independent text that
-`03b` renders from the entity's category and its graph attributes, with a fixed
-grammar and a version, and copy it into `choices[].candidate`; for a face,
-`surface_kind` plus the position set, then the other stored attributes that make
-it unique in the state. Keep it out of the prompt (the prompt keeps the
-fact-rendered description), so the identity option's consumer-facing answer is
-the `A`–`G` label and the descriptor only makes the release row recoverable.
-Write the definition in `b-answer-semantics.md`, `release-dataset-contract.md`,
-`golden/README.md`, and the `03b` README, add the `entity` case to the canonical
-answer text `04` and `05` share, and land the constructed `P0-W6a` record with
-its `choices` compared. Until this lands, the `Identity` and `Multiple choice`
-rows have no carrier.
+lands, the region target is uncovered, `box-with-hole-region-volume` is not
+P0 task vocabulary evidence, and `stacked-vertex-position-step-5` is not P0
+task vocabulary evidence while its region clues are undefined. Update
+`reference-forms.md`, `capability-coverage.md`, `task-structure.md`, the region
+oracle, and the stacked vertex oracle.
 
 ### Technical (P0)
 
@@ -212,6 +139,25 @@ None.
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## Closed in the 2026-11-29 identity-choice candidate-text pass
+
+- `MC-114` — an identity choice's `candidate` is the description `04` renders
+  from the entry's typed distinguishing facts, not a separate canonical text.
+  The release `AnswerValue.entity` group loses its third part and becomes audit
+  identity only: the graph entity ID and its entity type. The answer a consumer
+  reads is the `A`–`G` label, and the option text is the description already in
+  the prompt. `04` renders one description per entry and copies it into
+  `choices[].candidate`, so the prompt and the release row cannot disagree and
+  no entity ID reaches either. A golden record pins each option's label, entity
+  reference, and typed facts; the description belongs to the `04` render test
+  and is not hashed into `definition_sha256`. `05` keeps the pool size, label,
+  distinctness, and gold-label checks and applies the
+  gold-candidate-versus-evidence equality only when the evidence answer is text.
+  The decision is `DS-REQ-44`; the rule is in `b-answer-semantics.md`, the
+  release contract, the `04` step doc, and `golden/README.md`. The
+  `box-identity-top-face` oracle stays review history, and `Identity` and
+  `Multiple choice` remain carried by the constructed `P0-W6a` record.
 
 ## Closed in the 2026-11-28 P0-technical-contracts pass
 
@@ -314,15 +260,15 @@ closed in the 2026-11-25 benchmark-program-set pass.
 
 ## Closed in the 2026-11-28 P0-vocabulary pass
 
-- `MC-95` — the P0 vocabulary is enumerated and every value has a carrier. The
-  [P0 vocabulary matrix](../requirements/views/p0-vocabulary.md) lists every P0
-  value of the five task dimensions and steps 1–5, with each row carried by a
-  verified task-construction oracle or a recorded deferral. `DS-REQ-42` records
-  the rule that the support table's `no_valid_construction` is an observation,
-  not scope, and that a golden record cannot carry a row. `CadQuery workplane`
-  and `Scalar value` are P1. The `P0-W4b` pass condition now names the matrix,
-  so an uncovered P0 value blocks the milestone instead of passing as an
-  unsupported support-table row.
+- `MC-95` — the P0 task vocabulary is enumerated and every value has evidence.
+  The [P0 task vocabulary matrix](../requirements/views/p0-task-vocabulary.md)
+  lists every P0 value of the five task dimensions and steps 1–5, with each row
+  carried by a verified task-construction oracle or a recorded deferral.
+  `DS-REQ-42` records the rule that the support table's `no_valid_construction`
+  is an observation, not scope, and that a golden record cannot carry a row.
+  `CadQuery workplane` and `Scalar value` are P1. The `P0-W4b` pass condition
+  now names the matrix, so an uncovered P0 value blocks the milestone instead of
+  passing as an unsupported support-table row.
 
 ## Closed in the 2026-11-28 P0-W4 audit
 
@@ -343,7 +289,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
 - `MC-107` — the `03b-M2`/`03b-M3` milestone text in
   [`03b-task-construction-design.md`](../../../plans/nov-19/03b-task-construction-design.md#milestones)
   now matches the plan: M2 is `solid_state`/`face`/`edge` ×
-  `volume`/`area`/`length`, and M3 is the remaining P0 vocabulary with
+  `volume`/`area`/`length`, and M3 is the remaining P0 task vocabulary with
   aggregation at P1. The remaining M2 record set is `MC-102`.
 - `MC-108` — two answer-identity sentences are corrected.
   [`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#multiple-choice-choices)

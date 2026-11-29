@@ -4,8 +4,8 @@
 
 **Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28, and
 2026-11-29. Defines the hand-authored gold task format, the gold records that
-carry the P0 vocabulary matrix, and the coverage table. The gold queries pass.
-Every record validates against `schema_version` 3. The owner reviewed and
+carry the P0 task vocabulary matrix, and the coverage table. The gold queries
+pass. Every record validates against `schema_version` 3. The owner reviewed and
 accepted the first thirteen records on 2026-11-25 and 2026-11-27; the
 2026-11-28 `P0-W4b` revision added nine records (two identity records, a
 provenance record, vertex position at step counts 4 and 5, region volume,
@@ -23,9 +23,10 @@ are under owner review; each record's `verification` block is the current
 verdict, and the owner accepted `box-chamfer-slant-angle`,
 `box-membership-outside`, and `box-vertex-position` on 2026-11-29 while
 reviewing the browser. The owner rejected `box-identity-top-face` on 2026-11-29
-because its answer value is the descriptor token `max_z`, which is not a
-reader-facing option. It is not a carrier: `Identity` and `Multiple choice` are
-carried by the constructed golden record at `P0-W6a` (`DS-REQ-42`), and the
+because its answer value is the graph value `max_z`, which is not a
+reader-facing option. It is not P0 task vocabulary evidence: `Identity` and
+`Multiple choice` are carried by the constructed golden record at `P0-W6a`
+(`DS-REQ-42`), and the
 rejected record stays checked in as review history. The owner also rejected the
 third clue of `box-with-hole-edge-length-earlier-clue` on 2026-11-29: a
 comparison against the set clue 2 left is the ordering predicate "not the
@@ -41,8 +42,8 @@ pool is a `03b` construction output
 stored on the golden record after construction
 ([`golden/README.md`](../../golden/README.md#35-answer)) and rendered by `04`.
 The reviewer can check the target entity and the clue chain, but not the
-lettered options, so the constructed golden record is the carrier and the
-oracle is not.
+lettered options, so the constructed golden record is the P0 task vocabulary
+evidence and the oracle is not.
 
 ## 1. What a task-construction oracle is
 
@@ -65,8 +66,8 @@ constructor.
 
 The set answers two questions:
 
-1. **What cases do we intend to support?** The [P0 vocabulary
-   matrix](../../../../../requirements/views/p0-vocabulary.md) is the P0
+1. **What cases do we intend to support?** The [P0 task vocabulary
+   matrix](../../../../../requirements/views/p0-task-vocabulary.md) is the P0
    vocabulary; the coverage table in section 9 is its record set. A cell with no
    record is a work item, not a silent absence.
 2. **Are those cases supported independently?** When `03b` lands, it constructs
@@ -241,14 +242,14 @@ set.
 | `answer_equivalent_set` | One entry per remaining candidate, with its subject and value. |
 
 A numeric answer is canonical decimal text at 4 significant figures, and its
-tolerance is explicit. An integer, boolean, or label answer is exact. The
-oracle's `label` value kind holds an identity answer's descriptor text, while
-the release's `label` is the `A`–`G` choice position. The schema only requires a
-non-empty string, so a graph value validates at the record level even when it is
-not a reader-facing option; that is why `box-identity-top-face` validates and is
-still rejected. The pool cell is carried by the constructed golden record
-(`DS-REQ-42`). The answer-equivalent set is non-empty, and every entry gives the
-answer value under `same_answer`.
+tolerance is explicit. An integer or boolean answer is exact. An identity answer
+is a multiple-choice label, and the label is a construction output: a
+pre-construction oracle has no choice pool, so it cannot carry an identity
+answer, and its `label` value kind holds no identity text. The record that
+answered with a graph value (`box-identity-top-face`) is review history, not P0
+task vocabulary evidence. The pool cell is carried by the constructed golden
+record (`DS-REQ-42`). The answer-equivalent set is non-empty, and every entry
+gives the answer value under `same_answer`.
 
 ### 3.7 `gold_query`
 
@@ -281,11 +282,11 @@ query's output.
 canonical text. If the two languages disagree about a rounding tie, that is a
 contract defect, not a reason to loosen the oracle.
 
-### 3.8 Entity descriptors
+### 3.8 Entity references
 
 A `subject`, `object`, `reference`, or `parameter.subject` is an entity
-descriptor with the shape and resolution rule in
-[`golden/README.md` §4](../../golden/README.md#4-entity-descriptors). The oracle
+reference with the shape and resolution rule in
+[`golden/README.md` §4](../../golden/README.md#4-entity-references). The oracle
 records use these filters:
 
 | Filter | Graph field |
@@ -298,10 +299,9 @@ records use these filters:
 | `method` | The operation's method. |
 | `is_final` | Whether the solid state is the final state. |
 
-A descriptor resolves to exactly one entity in the state scope. A clue
-reference states one condition (`prompt-content.md` §4.2), so a clue's
-descriptor uses one filter; an evidence descriptor may need more than one to
-name the answer entity.
+A reference resolves to exactly one entity in the state scope. A clue reference
+states one condition (`prompt-content.md` §4.2), so a clue's reference uses one
+filter; an evidence reference may need more than one to name the answer entity.
 
 ## 4. Answer parameters
 
@@ -386,9 +386,8 @@ unit = 1 mm, areas mm², volumes mm³, angles degrees. Display spellings such as
    [dataset browser](../../../../devtools/dataset-browser.md#gold-oracles) opens
    every record with its program render, answer, clue chain, gold query,
    coverage, and exclusions. The render colours the target and each clue
-   reference whose descriptor names a face, edge, or vertex on the final solid,
-   and leaves a region, feature, CadQuery-profile, or operation reference to the
-   clue text
+   reference that names a face, edge, or vertex on the final solid, and leaves a
+   region, feature, CadQuery-profile, or operation reference to the clue text
    ([`dataset browser`](../../../../devtools/dataset-browser.md#gold-oracles)).
    The browser's review queue puts a record with no verdict first, then a
    rejected record, then a stale one, then a verified one, so the next record to
@@ -477,9 +476,10 @@ review history.
 
 The P0 answer meanings and formats. A cell with a record is pinned; a gap is a
 work item before the release claims that cell. This section records what the
-record set covers. The vocabulary and each value's carrier are owned by the
-[P0 vocabulary matrix](../../../../../requirements/views/p0-vocabulary.md), and
-a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
+record set covers. The vocabulary and each value's P0 task vocabulary evidence
+are owned by the
+[P0 task vocabulary matrix](../../../../../requirements/views/p0-task-vocabulary.md),
+and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|

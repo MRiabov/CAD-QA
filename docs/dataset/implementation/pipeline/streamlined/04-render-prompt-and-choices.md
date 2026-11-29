@@ -98,9 +98,9 @@ TRANSFORM:
 - copy `gold_answer`, `tolerance`, and `answer_evidence` as typed values; never
   re-serialize or recompute an answer value
 - copy `answer_sha256`; never recompute it
-- copy the label and the answer value of every choice-pool entry into `choices`;
-  the descriptions stay in the prompt and `distinguishing_facts` stay in the
-  definition
+- copy the label and the rendered description of every choice-pool entry into
+  `choices`; an identity choice's candidate is the option description `04`
+  writes into the prompt, and `distinguishing_facts` stay in the definition
 - `choices` is empty for every answer format other than multiple choice
 - derive `clue_types` from `clue_reduction_form_profile`, in the same order
 - `prompt_sha256 = SHA-256(prompt UTF-8 bytes)` after rendering

@@ -358,13 +358,40 @@ workplane. It is a coverage dimension, not a balance dimension. `In code:`
 
 ---
 
-### P0 vocabulary matrix
+### Task vocabulary
 
-The enumeration of the P0 values of the five task dimensions and the carrier of
-each value: a verified task-construction oracle or a recorded deferral. It is
-the owner-reviewed view in `requirements/views/p0-vocabulary.md` (`DS-REQ-42`).
-`Distinct from:` the **task reasoning step support table**, which records what
-the constructor produced; the matrix records what the P0 vocabulary requires.
+The closed value sets of the five dimensions that describe a task: task target
+category, task clue, answer format, answer meaning, and task reasoning step
+count (`task-structure.md` section 2). `Distinct from:` the CAD graph
+vocabulary, which is the CAD graph entity, relation, and measurement kinds, and
+from the clue vocabulary, which is one of the five dimensions.
+
+---
+
+### P0 task vocabulary
+
+The P0-marked values of the task vocabulary, at task reasoning step counts 1–5.
+`Distinct from:` the P1 task vocabulary, which later releases add, and the P0
+CAD graph inputs, which are the graph kinds the first release extracts.
+
+---
+
+### P0 task vocabulary evidence
+
+The artifact showing that one P0 task vocabulary value can be built: a verified
+task-construction oracle, the constructed golden record for the one cell whose
+expected artifact exists only after construction, or a recorded deferral naming
+the release that adds the value. `Distinct from:` answer evidence, which
+supports an answer value, and the task reasoning step support table, which
+records what the constructor produced.
+
+---
+
+### P0 task vocabulary matrix
+
+The enumeration of the P0 task vocabulary and the P0 task vocabulary evidence
+for each value: the owner-reviewed view in
+`requirements/views/p0-task-vocabulary.md` (`DS-REQ-42`).
 
 ---
 
