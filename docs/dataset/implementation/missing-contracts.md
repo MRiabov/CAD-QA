@@ -3,10 +3,11 @@
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
 2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit,
 closed 2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29
-for the CadQuery profile granularity, area, and region target-binding
-questions. This is not the contract. Each entry names an absent or
-contradictory contract. When the contract is written into its owner doc, delete
-the entry. Open questions remain in [`open-questions.md`](open-questions.md).
+for the CadQuery profile granularity, area, the region target-binding, and the
+identity-choice descriptor questions. This is not the contract. Each entry
+names an absent or contradictory contract. When the contract is written into
+its owner doc, delete the entry. Open questions remain in
+[`open-questions.md`](open-questions.md).
 
 The **Product** sections are the decisions only the owner can make: they change
 what the release claims or ships, what a task may ask, or what evidence the
@@ -24,8 +25,11 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Two entries are open: `MC-112`, the CadQuery profile granularity and area
-question, and `MC-113`, the region target binding and candidate set.
+Three entries are open: `MC-112`, the CadQuery profile granularity and area
+question; `MC-113`, the region target binding and candidate set; and `MC-114`,
+which the `P0-W6a` render pass opens because an identity choice's `candidate`
+has no defined descriptor text, and every producer today writes the entity ID
+the release contract forbids.
 The 2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
 open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
 2026-11-27 P0-W3 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28
@@ -57,6 +61,8 @@ are unchanged.
   set, and is its area the sum of the faces or the area the wires enclose?
 - `MC-113` — which regions are candidates for a region target, and what phrase
   or clue binds or references one?
+- `MC-114` — what text does an identity choice's `candidate` carry, given that
+  the graph entity's label is its opaque `ent:<sha256>` key?
 
 ## P0
 
@@ -182,6 +188,78 @@ lands, the region target is uncovered, `box-with-hole-region-volume` is not a
 carrier, and `stacked-vertex-position-step-5` is not a carrier while its region
 clues are undefined. Update `reference-forms.md`, `capability-coverage.md`,
 `task-structure.md`, the region oracle, and the stacked vertex oracle.
+
+#### MC-114 — an identity choice's candidate has no descriptor text
+
+[`release-dataset-contract.md`](../requirements/release-dataset-contract.md)
+§4 says an identity choice's `candidate` is "the entity descriptor text, not the
+entity ID", and
+[`04-render-prompt-and-choices.md`](pipeline/04-render-prompt-and-choices.md)
+repeats it for the release projection. The `entity` group of `AnswerValue` has
+three parts: "the CAD graph entity ID, its entity type, and its canonical
+descriptor text. The descriptor is the consumer-facing value; the entity ID is
+audit data"
+([`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md)).
+No document defines that descriptor text, and nothing produces one.
+
+`03b` sets it from the graph entity's `Label`
+([`answers.go::projectIdentity`](../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/answers.go)),
+and every CAD graph entity's `Label` is its local ID
+([`assemble.go::addEntity`](../../../generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph/assemble.go)),
+which for a face is `ent:<sha256>`
+([`canonicalization.py::entity_key`](../../../generator/python/cadqa_dataset_generator/canonicalization.py)).
+So the text the contract calls the descriptor is byte for byte the entity ID
+the same sentence forbids. The hand-authored
+[`box-identity-top-face`](pipeline/testing/oracles/task-construction/box-identity-top-face.json)
+record wrote the descriptor as the `position` value `max_z`; the owner rejected
+it on 2026-11-29 because `max_z` is not a reader-facing answer, and the record's
+README says the label kind "holds an identity answer's descriptor text, while
+the release's `label` is the `A`–`G` choice position"
+([`oracles/task-construction/README.md`](pipeline/testing/oracles/task-construction/README.md)
+§3.6). So the only carrier of `Identity` and `Multiple choice` is the
+constructed golden record at `P0-W6a`, whose `choices` the golden-record test
+compares ([`golden/README.md`](pipeline/testing/golden/README.md) §3.5).
+
+Because the descriptor has no contract, `04` cannot project an identity row.
+Its choice-candidate text has no `entity` case, so it writes an empty string for
+every option; `05` then rejects the row in the second pool entry as
+`choice answer values are not distinct`
+([`validate.go::validateChoices`](../../../generator/internal/stages/05-validate-and-export-release/validate.go)).
+The constructed record would pin `ent:<sha256>` strings if the empty-string
+defect were fixed without a decision, and `ent:<sha256>` is not a
+consumer-facing value any more than `max_z` is.
+
+The contract needs to choose what `candidate` carries:
+
+- a typed descriptor text built by `03b` from the entity's category and the
+  graph attributes the entity carries (face surface kind, position set, curve
+  kind, coordinates), stable per entity and unique within its category in a
+  state, and never the entity key;
+- the rendered choice description `04` writes into the prompt, which is unique
+  across the pool and reader-facing, but then the answer value depends on the
+  pool and on prompt copy, `03b` has to render prose (against `TG-8`), and
+  `05`'s rule that the gold candidate equals the answer-evidence answer value
+  has to change;
+- the graph entity label, which keeps today's code but states the opposite of
+  the release contract.
+
+The choice also fixes `EntityAnswer.Descriptor`'s producer, whether it enters
+`answer_sha256` and `definition_sha256` (it does today, as part of
+`GoldAnswer` and `answer_equivalent_set`), the `choices` row of the release
+contract, the `04` projection, and the `P0-W6a` golden record.
+
+**Recommendation:** Define the descriptor as a typed, task-independent text that
+`03b` renders from the entity's category and its graph attributes, with a fixed
+grammar and a version, and copy it into `choices[].candidate`; for a face,
+`surface_kind` plus the position set, then the other stored attributes that make
+it unique in the state. Keep it out of the prompt (the prompt keeps the
+fact-rendered description), so the identity option's consumer-facing answer is
+the `A`–`G` label and the descriptor only makes the release row recoverable.
+Write the definition in `b-answer-semantics.md`, `release-dataset-contract.md`,
+`golden/README.md`, and the `03b` README, add the `entity` case to the canonical
+answer text `04` and `05` share, and land the constructed `P0-W6a` record with
+its `choices` compared. Until this lands, the `Identity` and `Multiple choice`
+rows have no carrier.
 
 ### Technical (P0)
 
