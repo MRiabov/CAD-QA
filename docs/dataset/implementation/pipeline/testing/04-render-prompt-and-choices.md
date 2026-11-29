@@ -56,6 +56,11 @@ operation or CadQuery profile label from the same template a provenance clue
 uses. A fact with no template stops the render before a row is written; `04`
 does not fall back to an identifier.
 
+`test_04_reference_article` — a filtered reference that selects several members
+takes `an` before a vowel sound (`an edge`) and `a` before a consonant sound
+(`a face`), while a one-member set stays definite (`the edge`). No rendered clue
+text matches `a [aeiou]`; the regression is the article, not the set size.
+
 `test_04_provenance_label` — a provenance clue's typed operation or a CadQuery
 profile expression renders `dataset.provenance.operation_label` or
 `.profile_label` with the method or CadQuery profile kind and its program line.

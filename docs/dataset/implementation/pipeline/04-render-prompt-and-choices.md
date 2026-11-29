@@ -73,9 +73,10 @@ decision.
   A reference clue's `reference` is a noun phrase built from its `BindingRef`
   and clue reduction form. `04` has no graph: the reference set's size is the
   number of entity references the clue result carries, one per bound member,
-  and the determiner follows it. A set bound by an earlier clue is plural; an
-  `aggregated` or `cross_state` reference is not a P0 render and stops the
-  render.
+  and the determiner follows it: `the` for one member, the indefinite article
+  (`a` or `an`, by the first sound of the phrase) for several. A set bound by an
+  earlier clue is plural; an `aggregated` or `cross_state` reference is not a P0
+  render and stops the render.
 - A provenance clue's operation or CadQuery profile label is rendered from the
   typed expression by `dataset.provenance.operation_label` or `.profile_label`.
   The label is definite because the expression names the program line.

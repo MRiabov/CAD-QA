@@ -199,9 +199,10 @@ therefore not a clue. A threshold sits between two candidate values, at least
 the clear-case margin from each (`graph-content.md` section 4.2).
 
 Every rendered noun phrase takes its determiner from what its description
-selects in the program: `the` for exactly one element, `a` for a condition that
-selects several, and the plural for a set bound by an earlier clue. No template
-supplies an article.
+selects in the program: `the` for exactly one element, the indefinite article
+(`a` or `an`, by the first sound of the phrase) for a condition that selects
+several, and the plural for a set bound by an earlier clue. No template supplies
+an article.
 
 An operation, CadQuery profile, or CadQuery workplane description takes `the`
 only when it selects exactly one element of its category in the program. Two

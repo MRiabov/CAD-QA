@@ -185,17 +185,19 @@ a template never adds an article before `{{subject}}` or `{{reference}}`. The
 renderer builds it from the `BindingRef` and the clue reduction form
 (`filtered`, `selected_in_earlier_clue`, `aggregated`, or `cross_state`). It
 chooses `the` when the condition selects exactly one element of the category in
-the program, and `a` when it selects several; a set bound by an earlier clue is
-plural. A clue sentence begins with its subject, so the renderer capitalizes the
-first character of the rendered sentence.
+the program, the indefinite article (`a` or `an`) when it selects several, and
+`the` plus a plural for a set bound by an earlier clue. The indefinite article
+follows the first sound of the rendered phrase, not its first letter: `edge`
+takes `an`, and `face` takes `a`. A clue sentence begins with its subject, so
+the renderer capitalizes the first character of the rendered sentence.
 
 `04` has no graph, so the set size comes from the definition: `03b` records the
 reference set as one entity evidence reference per bound member, and the
 renderer counts them. A clue whose reference set carries one member renders
-`the`; a larger set renders `a`. A choice description's fact phrase is the
-exception: a fact states an existential condition over its reference set, so the
-phrase is indefinite whatever the set size, and an earlier-clue reference stays
-plural.
+`the`; a larger set renders the indefinite article. A choice description's fact
+phrase is the exception: a fact states an existential condition over its
+reference set, so the phrase is indefinite whatever the set size, and an
+earlier-clue reference stays plural.
 The allowed forms are:
 
 - `target <category>` for the task target;
@@ -214,12 +216,14 @@ The allowed forms are:
   (P1).
 
 A filtered reference is a set, and its article follows the set size: `the` for
-one element ("the cylindrical face" when the program has one), `a` for several
-("a face facing +z" when several do). A set bound by an earlier clue is plural
-("the faces from clue 1"). It uses the presentation position,
-not the canonical position, for that plural (`TG-7`). A reference never uses a
-position as a proper noun ("the top face"); the touching form above is the
-condition. The template never builds a reference from a graph identifier.
+one element ("the cylindrical face" when the program has one), the indefinite
+article for several ("a face facing +z" when several do, "an edge whose centroid
+Z coordinate is less than -2.505"), and the plural for an earlier clue ("the
+faces from clue 1"). The indefinite article is `a` or `an` by the first sound of
+the phrase, as `edge` takes `an` and `face` takes `a`. It uses the presentation
+position, not the canonical position, for that plural (`TG-7`). A reference
+never uses a position as a proper noun ("the top face"); the touching form above
+is the condition. The template never builds a reference from a graph identifier.
 
 A pair-answer question follows the citation rule in
 [`prompt-content.md`](../requirements/prompt-content.md#3-question): it may use

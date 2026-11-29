@@ -21,7 +21,8 @@ P1 and P2 are defined but have not shipped. `missing: …` means no phrase exist
 at that scope, and the entry names what is absent.
 
 **Reading the phrase column.** The article is chosen at render time from what
-the description selects in the program: `the` for exactly one element, `a` for a
+the description selects in the program: `the` for exactly one element, the
+indefinite article (`a` or `an`, by the first sound of the phrase) for a
 condition that selects several. The examples use `a` because they are forms, not
 program text. A set bound by an earlier clue is plural. The target table is the
 question shell, not a condition: a task with no clue names the condition in the

@@ -63,10 +63,7 @@ func filteredPhrase(
 	if err != nil {
 		return "", err
 	}
-	determiner := "a"
-	if boundCount == 1 && !existential {
-		determiner = "the"
-	}
+	var body string
 	switch {
 	case binding.FaceSurfaceKind != nil:
 		if category != iocontracts.TargetFace {
@@ -76,7 +73,7 @@ func filteredPhrase(
 		if err != nil {
 			return "", err
 		}
-		return determiner + " " + faceSurfaceKind + " " + noun, nil
+		body = faceSurfaceKind + " " + noun
 	case binding.Position != nil:
 		if category != iocontracts.TargetFace {
 			return "", fmt.Errorf("a position condition names category %q", category)
@@ -85,7 +82,7 @@ func filteredPhrase(
 		if err != nil {
 			return "", err
 		}
-		return determiner + " " + noun + " touching the " + position + " of the axis-aligned bounding box", nil
+		body = noun + " touching the " + position + " of the axis-aligned bounding box"
 	case binding.Axis != nil:
 		if category != iocontracts.TargetFace {
 			return "", fmt.Errorf("a direction condition names category %q", category)
@@ -94,15 +91,49 @@ func filteredPhrase(
 		if err != nil {
 			return "", err
 		}
-		return determiner + " " + noun + " facing " + axis, nil
+		body = noun + " facing " + axis
 	case binding.Predicate != nil:
 		predicate, err := predicatePhrase(dataset, *binding.Predicate)
 		if err != nil {
 			return "", err
 		}
-		return determiner + " " + noun + " whose " + predicate, nil
+		body = noun + " whose " + predicate
 	default:
-		return determiner + " " + noun, nil
+		body = noun
+	}
+	if boundCount == 1 && !existential {
+		return "the " + body, nil
+	}
+	return indefiniteArticle(body) + " " + body, nil
+}
+
+// indefiniteArticle returns the indefinite article for a rendered noun phrase.
+// The article follows the first sound, not the first letter
+// (prompt-templates.md section 4): "an edge", but "a uniform face". The label
+// tables are a closed vocabulary, so only the silent `h` and the consonant
+// sounds of a leading vowel need an exception to the spelling.
+func indefiniteArticle(phrase string) string {
+	word := strings.ToLower(phrase)
+	if space := strings.IndexAny(word, " \t"); space >= 0 {
+		word = word[:space]
+	}
+	if word == "" {
+		return "a"
+	}
+	switch {
+	case strings.HasPrefix(word, "hour"), strings.HasPrefix(word, "honest"),
+		strings.HasPrefix(word, "honor"), strings.HasPrefix(word, "heir"):
+		return "a"
+	case strings.HasPrefix(word, "uni"), strings.HasPrefix(word, "use"),
+		strings.HasPrefix(word, "usu"), strings.HasPrefix(word, "eu"),
+		strings.HasPrefix(word, "one"), strings.HasPrefix(word, "once"):
+		return "a"
+	}
+	switch word[0] {
+	case 'a', 'e', 'i', 'o', 'u':
+		return "an"
+	default:
+		return "a"
 	}
 }
 
