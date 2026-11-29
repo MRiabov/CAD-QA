@@ -18,8 +18,9 @@ import (
 // Test03bTaskConstructionOracleRecords implements the oracle contract: every
 // accepted gold task is constructed from its program and typed task
 // description, and the answer and clue chain must match. A rejected record is
-// schema-checked but not constructed: it is review history, not a carrier, and
-// the rejection names the work item that must land before it can be accepted.
+// schema-checked but not constructed: it is review history, not P0 task
+// vocabulary evidence, and the rejection names the work item that must land
+// before it can be accepted.
 // A hand-authored record is the independent expectation; a mismatch is a defect
 // in the graph, the constructor, or the contract.
 func Test03bTaskConstructionOracleRecords(t *testing.T) {

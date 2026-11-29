@@ -91,7 +91,7 @@ work lists, exit criteria, and the requirement-to-item mapping are in
 [`plans/nov-21/dataset-implementation-plan.md`](../plans/nov-21/dataset-implementation-plan.md).
 
 - The `P0` list ends with the first real release: task reasoning steps 1–5, the
-  P0 vocabulary, and the P0 checks.
+  P0 task vocabulary, and the P0 checks.
 - The `P1` list adds the 6–10 tiers behind the section 6.1 release gate, the
   transfer benchmark set, cumulative split preservation, the P1 balance bounds,
   and publication.

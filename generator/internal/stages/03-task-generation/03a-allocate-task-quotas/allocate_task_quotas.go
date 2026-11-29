@@ -1,6 +1,6 @@
 // Package allocate_task_quotas implements 03a allocate task quotas.
 //
-// This is the full P0 vocabulary plan revision. It replaces the M2-only
+// This is the full P0 task vocabulary plan revision. It replaces the M2-only
 // revision: it derives the program capability census from the graph tables,
 // stores it in the plan for 03b, and names every P0 cell the census supports
 // through task reasoning step 5. The support table and the expansion/deficit

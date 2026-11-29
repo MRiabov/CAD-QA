@@ -225,7 +225,7 @@ numbers are the citation keys and never change meaning.
   that no reference form exists, and `prompt-content.md` section 4 no longer
   offers a CadQuery workplane as a way to select an operation. `uses` and
   `derived_from` stay in the graph. A CadQuery workplane is a P1 task target
-  (`DS-REQ-42`), so it is not part of the P0 vocabulary.
+  (`DS-REQ-42`), so it is not part of the P0 task vocabulary.
 
 ## DS-REQ-33 — A probe is a point next to the state, on either side
 
@@ -878,33 +878,34 @@ numbers are the citation keys and never change meaning.
 
 ---
 
-## DS-REQ-42 — Every P0 vocabulary value has a carrier
+## DS-REQ-42 — Every P0 task vocabulary value has evidence
 
 - **Status:** accepted (2026-11-28; amended 2026-11-29). Closes `MC-95`.
-- **Context:** `P0-W4b` calls itself the full P0 vocabulary, but its list named
-  only comparison, provenance, distance, angle, and region, and the
+- **Context:** `P0-W4b` calls itself the full P0 task vocabulary, but its list
+  named only comparison, provenance, distance, angle, and region, and the
   task-construction gold set named only some of the P0 values. Nothing failed
   when a P0 value had neither: the task reasoning step support table is
   observational, so a value the constructor never produces becomes a
   `no_valid_construction` row, and the `coverage` check requires only supported
   values. An incomplete `P0-W4b` could therefore pass every release check while
-  shipping less than the P0 vocabulary. Two target categories marked P0 could
-  not produce a P0 task at all. A `CadQuery workplane` question reads the frame
-  the program declares rather than the built shape, so it counts against the
-  shape-required target `R-4`, and the answer meanings that could read a frame
-  are P1 or absent; `task-structure.md` section 8 already carried it as an open
-  question and no task used it. `Scalar value` is recorded as defined but
-  deferred: P0 records the entity as the target, and a scalar target is a second
-  category of task target. The remaining dimensions also had no owned
+  shipping less than the P0 task vocabulary. Two target categories marked P0
+  could not produce a P0 task at all. A `CadQuery workplane` question reads the
+  frame the program declares rather than the built shape, so it counts against
+  the shape-required target `R-4`, and the answer meanings that could read a
+  frame are P1 or absent; `task-structure.md` section 8 already carried it as
+  an open question and no task used it. `Scalar value` is recorded as defined
+  but deferred: P0 records the entity as the target, and a scalar target is a
+  second category of task target. The remaining dimensions also had no owned
   enumeration, so a value could leave the release without a record.
-- **Decision:** The P0 vocabulary is the P0-marked values of the five task
+- **Decision:** The P0 task vocabulary is the P0-marked values of the five task
   dimensions in `task-structure.md` section 2, at task reasoning step counts
   1–5, with `CadQuery workplane` and `Scalar value` at P1. `Feature` and
   `Provenance` joined them on 2026-11-29 (`DS-REQ-43`). The enumeration and the
-  carrier of every value are the
-  [P0 vocabulary matrix](views/p0-vocabulary.md), which the owner reviews. Each
-  row carries either a verified task-construction oracle, which is the
-  expectation the constructor must reproduce, or a recorded deferral naming the
+  P0 task vocabulary evidence for every value are the
+  [P0 task vocabulary matrix](views/p0-task-vocabulary.md), which the owner
+  reviews. Each row carries either a verified task-construction oracle, which
+  is the expectation the constructor must reproduce, or a recorded deferral
+  naming the
   release that adds that vocabulary value. A golden record does not carry a row:
   it pins what the constructor did, so it cannot witness what the vocabulary
   requires. The one exception, added 2026-11-29, is a cell whose expected
@@ -925,8 +926,8 @@ numbers are the citation keys and never change meaning.
   profile, and region targets, and task reasoning step counts 4 and 5.
   `Identity` and `Multiple choice` are the pool cell: the constructed golden
   record at `P0-W6a` carries them, and the rejected `box-identity-top-face`
-  oracle stays as review history rather than a carrier. `Feature` and
-  `Provenance` leave this list when `DS-REQ-43` moves them to P1.
+  oracle stays as review history rather than P0 task vocabulary evidence.
+  `Feature` and `Provenance` leave this list when `DS-REQ-43` moves them to P1.
   The matrix names each one. The support table keeps its observational
   role: `no_valid_construction` still means the coverage fixture set produced no
   definition, and it is not a scope statement, so it cannot close a matrix row.
@@ -951,13 +952,14 @@ numbers are the citation keys and never change meaning.
   edge, or vertex, so provenance cannot be moved to another target category
   without changing extraction.
 - **Decision:** `Feature` as a task target and `Provenance` as a clue type leave
-  the P0 scope and are P1. The P0 carriers are removed; a later release adds
-  them with a feature measurement, for example "which feature removed the most
-  volume", over a program whose features differ in that measurement. `Identity`
-  and `Multiple choice` stay P0 through `box-identity-top-face`, which answers
-  about a face from a property clue.
-- **Consequences:** The [P0 vocabulary matrix](views/p0-vocabulary.md) moves
-  both rows to the deferral table. `P0-W4b` records one fewer record and can
+  the P0 scope and are P1. Their P0 task vocabulary evidence is removed; a
+  later release adds them with a feature measurement, for example "which
+  feature removed the most volume", over a program whose features differ in
+  that measurement. `Identity` and `Multiple choice` stay P0 through
+  `box-identity-top-face`, which answers about a face from a property clue.
+- **Consequences:** The
+  [P0 task vocabulary matrix](views/p0-task-vocabulary.md) moves both rows to
+  the deferral table. `P0-W4b` records one fewer record and can
   close on the remaining review. `DS-REQ-42`'s P1 target list gains `Feature`,
   and the `P0-W4b` consequence list loses feature identity and provenance. The
   graph keeps feature entities and the `creates` relation; only the task

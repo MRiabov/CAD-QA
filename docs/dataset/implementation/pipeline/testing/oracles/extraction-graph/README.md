@@ -272,7 +272,7 @@ helper would inherit the builder's blind spots.
 ## 10. Calibration coverage
 
 Schema version 1 pins final-state topology and per-entity measurements. It does
-not pin the rest of the P0 vocabulary:
+not pin the rest of the P0 task vocabulary:
 
 | Capability | Pinned by schema v1 | Needs |
 |---|---|---|

@@ -139,8 +139,8 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
   is reached by containment or by its own centroid.
 - Vertex, CadQuery profile, and region are P0 and have no constructed task yet;
   the target questions are written, the construction is `03b` work, and the
-  [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. A feature
-  target is P1
+  [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record. A
+  feature target is P1
   ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
   and a CadQuery workplane is P1 (`DS-REQ-42`).
 - `distance_to_face_surface` is evidence, not an answer: membership reads its

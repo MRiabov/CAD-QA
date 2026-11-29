@@ -4,8 +4,8 @@
 
 **Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28, and
 2026-11-29. Defines the hand-authored gold task format, the gold records that
-carry the P0 vocabulary matrix, and the coverage table. The gold queries pass.
-Every record validates against `schema_version` 3. The owner reviewed and
+carry the P0 task vocabulary matrix, and the coverage table. The gold queries
+pass. Every record validates against `schema_version` 3. The owner reviewed and
 accepted the first thirteen records on 2026-11-25 and 2026-11-27; the
 2026-11-28 `P0-W4b` revision added nine records (two identity records, a
 provenance record, vertex position at step counts 4 and 5, region volume,
@@ -24,8 +24,9 @@ verdict, and the owner accepted `box-chamfer-slant-angle`,
 `box-membership-outside`, and `box-vertex-position` on 2026-11-29 while
 reviewing the browser. The owner rejected `box-identity-top-face` on 2026-11-29
 because its answer value is the descriptor token `max_z`, which is not a
-reader-facing option. It is not a carrier: `Identity` and `Multiple choice` are
-carried by the constructed golden record at `P0-W6a` (`DS-REQ-42`), and the
+reader-facing option. It is not P0 task vocabulary evidence: `Identity` and
+`Multiple choice` are carried by the constructed golden record at `P0-W6a`
+(`DS-REQ-42`), and the
 rejected record stays checked in as review history. The owner also rejected the
 third clue of `box-with-hole-edge-length-earlier-clue` on 2026-11-29: a
 comparison against the set clue 2 left is the ordering predicate "not the
@@ -41,8 +42,8 @@ pool is a `03b` construction output
 stored on the golden record after construction
 ([`golden/README.md`](../../golden/README.md#35-answer)) and rendered by `04`.
 The reviewer can check the target entity and the clue chain, but not the
-lettered options, so the constructed golden record is the carrier and the
-oracle is not.
+lettered options, so the constructed golden record is the P0 task vocabulary
+evidence and the oracle is not.
 
 ## 1. What a task-construction oracle is
 
@@ -65,8 +66,8 @@ constructor.
 
 The set answers two questions:
 
-1. **What cases do we intend to support?** The [P0 vocabulary
-   matrix](../../../../../requirements/views/p0-vocabulary.md) is the P0
+1. **What cases do we intend to support?** The [P0 task vocabulary
+   matrix](../../../../../requirements/views/p0-task-vocabulary.md) is the P0
    vocabulary; the coverage table in section 9 is its record set. A cell with no
    record is a work item, not a silent absence.
 2. **Are those cases supported independently?** When `03b` lands, it constructs
@@ -477,9 +478,10 @@ review history.
 
 The P0 answer meanings and formats. A cell with a record is pinned; a gap is a
 work item before the release claims that cell. This section records what the
-record set covers. The vocabulary and each value's carrier are owned by the
-[P0 vocabulary matrix](../../../../../requirements/views/p0-vocabulary.md), and
-a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
+record set covers. The vocabulary and each value's P0 task vocabulary evidence
+are owned by the
+[P0 task vocabulary matrix](../../../../../requirements/views/p0-task-vocabulary.md),
+and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|

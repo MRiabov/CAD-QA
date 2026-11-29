@@ -186,8 +186,8 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}
 
 	// The tag minima pass reserves seats for every declared tag. A program may
-	// count toward several tags, so an already-active carrier counts before any
-	// new row is taken.
+	// count toward several tags, so an already-selected program counts before
+	// any new row is taken.
 	for _, tag := range input.Policy.TagList {
 		taken := activeWithTag(tag)
 		for _, collection := range input.Policy.Scope.Collections {

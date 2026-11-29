@@ -29,13 +29,13 @@ Three entries are open: `MC-112`, the CadQuery profile granularity and area
 question; `MC-113`, the region target binding and candidate set; and `MC-114`,
 which the `P0-W6a` render pass opens because an identity choice's `candidate`
 has no defined descriptor text, and every producer today writes the entity ID
-the release contract forbids.
-The 2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
-open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
-2026-11-27 P0-W3 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28
-P0-W4 audit. `MC-105`–`MC-110` were their directly resolved minor items. `MC-94`
-(the absence review) closed in the 2026-11-28 absence-review pass, and `MC-95`
-(the P0 vocabulary enumeration and its carrier rule) closed in the 2026-11-28
+the release contract forbids. The 2026-11-28 P0-technical-contracts pass closed
+the sixteen entries that were open: `MC-84`–`MC-86`, `MC-89`, and
+`MC-91`–`MC-93` from the 2026-11-27 P0-W3 documentation audit, and
+`MC-96`–`MC-104` from the 2026-11-28 P0-W4 audit. `MC-105`–`MC-110` were their
+directly resolved minor items. `MC-94` (the absence review) closed in the
+2026-11-28 absence-review pass, and `MC-95` (the P0 task vocabulary enumeration
+and the rule that every value has evidence) closed in the 2026-11-28
 P0-vocabulary pass. `MC-90` (the absence ledger's subjects and its blocking
 rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the angle
 representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
@@ -114,7 +114,8 @@ The contract needs to choose the unit of a CadQuery profile:
 The choice fixes `graph-content.md` §2, `profiles-paths.md`,
 `runtime-schema.md`, `02b-execute-cadquery.md`, `EX-28`, and `validation.md`,
 and adds a test that the two-call overlap yields the chosen area while the
-single `circle(2)` still yields `12.57`. It also decides the P0 carrier: the
+single `circle(2)` still yields `12.57`. It also decides which record can be the
+P0 task vocabulary evidence for a CadQuery profile target: the
 `box-with-hole-profile-area` record is a single `circle(2)`, so it does not
 exercise the gap.
 
@@ -126,9 +127,9 @@ points is `6.28`. Measure the enclosed area from the wires, not by summing the
 faces and not from the solid operation, because `extrude` and `cutBlind`
 disagree. If P0 cannot take the sketch-level change, keep the per-call
 contract, record the multi-call case as an explicit exclusion in
-`validation.md` and the CadQuery profile reference forms, and re-carrier the P0
-CadQuery profile target on a complex single-call profile (`polyline`) rather
-than the single `circle(2)` record.
+`validation.md` and the CadQuery profile reference forms, and move the P0
+CadQuery profile target's evidence to a complex single-call profile (`polyline`)
+rather than the single `circle(2)` record.
 
 #### MC-113 — a region target has no reference form and no candidate-set rule
 
@@ -184,10 +185,11 @@ material the `cutBlind` operation removes?" If P0 cannot add the reference
 form, use the property clue instead: "The target region has a volume below
 `100`", which narrows the `1000` construction region and the `25.13` removed
 region to the removed one and makes the record two steps. Until one of these
-lands, the region target is uncovered, `box-with-hole-region-volume` is not a
-carrier, and `stacked-vertex-position-step-5` is not a carrier while its region
-clues are undefined. Update `reference-forms.md`, `capability-coverage.md`,
-`task-structure.md`, the region oracle, and the stacked vertex oracle.
+lands, the region target is uncovered, `box-with-hole-region-volume` is not
+P0 task vocabulary evidence, and `stacked-vertex-position-step-5` is not P0
+task vocabulary evidence while its region clues are undefined. Update
+`reference-forms.md`, `capability-coverage.md`, `task-structure.md`, the region
+oracle, and the stacked vertex oracle.
 
 #### MC-114 — an identity choice's candidate has no descriptor text
 
@@ -216,9 +218,10 @@ it on 2026-11-29 because `max_z` is not a reader-facing answer, and the record's
 README says the label kind "holds an identity answer's descriptor text, while
 the release's `label` is the `A`–`G` choice position"
 ([`oracles/task-construction/README.md`](pipeline/testing/oracles/task-construction/README.md)
-§3.6). So the only carrier of `Identity` and `Multiple choice` is the
-constructed golden record at `P0-W6a`, whose `choices` the golden-record test
-compares ([`golden/README.md`](pipeline/testing/golden/README.md) §3.5).
+§3.6). So the only P0 task vocabulary evidence for `Identity` and `Multiple
+choice` is the constructed golden record at `P0-W6a`, whose `choices` the
+golden-record test compares
+([`golden/README.md`](pipeline/testing/golden/README.md) §3.5).
 
 Because the descriptor has no contract, `04` cannot project an identity row.
 Its choice-candidate text has no `entity` case, so it writes an empty string for
@@ -259,7 +262,7 @@ Write the definition in `b-answer-semantics.md`, `release-dataset-contract.md`,
 `golden/README.md`, and the `03b` README, add the `entity` case to the canonical
 answer text `04` and `05` share, and land the constructed `P0-W6a` record with
 its `choices` compared. Until this lands, the `Identity` and `Multiple choice`
-rows have no carrier.
+rows have no P0 task vocabulary evidence.
 
 ### Technical (P0)
 
@@ -378,15 +381,15 @@ closed in the 2026-11-25 benchmark-program-set pass.
 
 ## Closed in the 2026-11-28 P0-vocabulary pass
 
-- `MC-95` — the P0 vocabulary is enumerated and every value has a carrier. The
-  [P0 vocabulary matrix](../requirements/views/p0-vocabulary.md) lists every P0
-  value of the five task dimensions and steps 1–5, with each row carried by a
-  verified task-construction oracle or a recorded deferral. `DS-REQ-42` records
-  the rule that the support table's `no_valid_construction` is an observation,
-  not scope, and that a golden record cannot carry a row. `CadQuery workplane`
-  and `Scalar value` are P1. The `P0-W4b` pass condition now names the matrix,
-  so an uncovered P0 value blocks the milestone instead of passing as an
-  unsupported support-table row.
+- `MC-95` — the P0 task vocabulary is enumerated and every value has evidence.
+  The [P0 task vocabulary matrix](../requirements/views/p0-task-vocabulary.md)
+  lists every P0 value of the five task dimensions and steps 1–5, with each row
+  carried by a verified task-construction oracle or a recorded deferral.
+  `DS-REQ-42` records the rule that the support table's `no_valid_construction`
+  is an observation, not scope, and that a golden record cannot carry a row.
+  `CadQuery workplane` and `Scalar value` are P1. The `P0-W4b` pass condition
+  now names the matrix, so an uncovered P0 value blocks the milestone instead of
+  passing as an unsupported support-table row.
 
 ## Closed in the 2026-11-28 P0-W4 audit
 
@@ -407,7 +410,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
 - `MC-107` — the `03b-M2`/`03b-M3` milestone text in
   [`03b-task-construction-design.md`](../../../plans/nov-19/03b-task-construction-design.md#milestones)
   now matches the plan: M2 is `solid_state`/`face`/`edge` ×
-  `volume`/`area`/`length`, and M3 is the remaining P0 vocabulary with
+  `volume`/`area`/`length`, and M3 is the remaining P0 task vocabulary with
   aggregation at P1. The remaining M2 record set is `MC-102`.
 - `MC-108` — two answer-identity sentences are corrected.
   [`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#multiple-choice-choices)

@@ -532,8 +532,8 @@ The `P0-W4a` vocabulary is the first four kinds for the target categories
 `length`. The `P0-W4b` extension keeps those categories and meanings and adds
 the remaining P0 target categories, answer meanings, clue types, and reference
 conditions from the
-[P0 vocabulary matrix](../../../../requirements/views/p0-vocabulary.md). A later
-extension is a new `constructor_version` and a new decision.
+[P0 task vocabulary matrix](../../../../requirements/views/p0-task-vocabulary.md).
+A later extension is a new `constructor_version` and a new decision.
 
 ### Step 3 — cover search
 
