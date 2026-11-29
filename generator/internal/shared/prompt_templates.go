@@ -63,7 +63,19 @@ var requiredDatasetTemplates = []string{
 	"dataset.clue.comparison",
 	"dataset.clue.provenance.operation",
 	"dataset.clue.provenance.profile",
+	"dataset.provenance.operation_label",
+	"dataset.provenance.profile_label",
 	"dataset.choice.description",
+	"dataset.choice.fact.categorical.face_surface_kind",
+	"dataset.choice.fact.categorical.position",
+	"dataset.choice.fact.property.threshold",
+	"dataset.choice.fact.property.range",
+	"dataset.choice.fact.property.direction",
+	"dataset.choice.fact.comparison",
+	"dataset.choice.fact.relation",
+	"dataset.choice.fact.relation.angle",
+	"dataset.choice.fact.provenance.operation",
+	"dataset.choice.fact.provenance.profile",
 }
 
 // LoadPromptTemplates reads and validates prompts.yaml.

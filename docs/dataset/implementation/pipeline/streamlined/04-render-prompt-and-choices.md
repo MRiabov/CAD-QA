@@ -17,11 +17,11 @@ READ:
 TRANSFORM:
 
 - validate `prompts.yaml` per the template sub-document: exactly the known
-  top-level, namespace, and template keys; namespaces exactly `dataset` and
-  `evaluation`; a template ID starts with its namespace; no duplicate ID; at
-  least one non-empty string variant; every placeholder used, declared, and
-  typed; every `label.<table>` table present; every required P0 dataset ID
-  present
+  top-level, namespace, and template keys; exactly the `dataset` namespace, so
+  the evaluation harness's own prompts stay outside this file (`DS-REQ-24`);
+  a template ID starts with its namespace; no duplicate ID; at least one
+  non-empty string variant; every placeholder used, declared, and typed; every
+  `label.<table>` table present; every required P0 dataset ID present
 - the first line of `dataset.prompt_shell` is the frame convention from the
   prompt-content sub-document and is the same for every task
 - the file is answer-free and contains no gold answer, hidden identifier,
@@ -51,6 +51,9 @@ TRANSFORM:
   - provenance clue: `dataset.clue.provenance.operation | profile` by the check
     field
   - choice description: `dataset.choice.description`, once per choice
+  - choice fact phrase: `dataset.choice.fact.<shape>` by the fact's check
+    shape, such as `categorical.position` or `provenance.profile` (the
+    CadQuery profile expression)
 - fill a question's placeholders from typed definition fields, never from the
   answer text:
   - `target_label` from `target_category`;
@@ -64,9 +67,14 @@ TRANSFORM:
     rule without its `_change` suffix;
   - `category_label_plural` from `label.counted_entity`, keyed by the topology
     change's `answer_parameter.category`.
+- fill a reference placeholder from the check's `BindingRef` and clue reduction
+  form; the set size is the number of entity references the clue result
+  carries, so a one-member set is definite and a larger set is indefinite; a set
+  bound by an earlier clue is plural
+- a pair answer's `reference` names the set its `reference_clue_id` clue bound,
+  or the directed axis of a face-axis angle
 - a missing label table or key is a task defect that names what is missing;
-  never fall back to an identifier. A pair answer's `reference` placeholder is
-  `P0-W6a` work, and `03a` does not plan a pair-answer cell.
+  never fall back to an identifier
 - render the question, the numbered clue list, and the choice list first; fill
   `dataset.prompt_shell` in this order: frame line, program text, question, clue
   list, choice list
@@ -77,6 +85,9 @@ TRANSFORM:
 - multiple choice: render `choice_pool` in its recorded order with its recorded
   labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
   answer
+- a choice description is one fact phrase per typed fact, joined with ` and ` in
+  the entry's recorded order, then wrapped by `dataset.choice.description`; a
+  fact phrase's reference is indefinite because the fact is existential
 - the rendered choice block has one line per pool entry, in pool order, with
   pool labels; a mismatch stops the render before any row is written; never
   reorder, relabel, or drop an entry to make it fit
@@ -101,6 +112,7 @@ TRANSFORM:
 - copy the label and the rendered description of every choice-pool entry into
   `choices`; an identity choice's candidate is the option description `04`
   writes into the prompt, and `distinguishing_facts` stay in the definition
+  (`DS-REQ-44`)
 - `choices` is empty for every answer format other than multiple choice
 - derive `clue_types` from `clue_reduction_form_profile`, in the same order
 - `prompt_sha256 = SHA-256(prompt UTF-8 bytes)` after rendering

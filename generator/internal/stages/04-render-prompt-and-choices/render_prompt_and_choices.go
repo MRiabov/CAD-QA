@@ -1,21 +1,16 @@
 // Package render_prompt_and_choices implements 04 render prompt and choices.
 //
-// It renders the question from the definition's typed answer parameter and
-// projects the definition into one release row. The clue list and choice block
-// in the prompt shell are still empty; the full projection, including clue and
-// choice descriptions, is P0-W6a.
+// It renders the question, the numbered clue list, and the multiple-choice
+// block from the definition's typed fields, fills the prompt shell, and
+// projects the definition into one release row.
 package render_prompt_and_choices
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -23,8 +18,9 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// RendererVersion is the 04 renderer version.
-const RendererVersion = "1"
+// RendererVersion is the 04 renderer version. Version 2 renders the clue list
+// and the choice descriptions; version 1 rendered the question only.
+const RendererVersion = "2"
 
 // Input is one 04 pass. Sequence is the revision part to write and
 // ArtifactIdentitySHA256 is that revision's stage identity, which names the
@@ -402,7 +398,16 @@ func project(
 	if !ok || programText == "" {
 		return iocontracts.ReleaseRow{}, fmt.Errorf("program %s has no normalized text", definition.ProgramSHA256)
 	}
-	question, err := renderQuestion(definition, input, dataset)
+	seed := taskSeed(input.ReleaseSeed, definition.TaskID)
+	question, err := renderQuestion(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
+	clueList, err := renderClueList(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
+	choiceLines, descriptions, err := renderChoiceBlock(dataset, definition, seed)
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
@@ -410,11 +415,13 @@ func project(
 	if !ok {
 		return iocontracts.ReleaseRow{}, fmt.Errorf("prompts.yaml has no dataset.prompt_shell template")
 	}
-	prompt, err := renderTemplate(shell, "dataset.prompt_shell", taskSeed(input.ReleaseSeed, definition.TaskID), map[string]string{
-		"program_text": programText,
-		"question":     question,
-		"clue_list":    "",
-		"choices":      "",
+	prompt, err := renderTemplate(shell, "dataset.prompt_shell", seed, map[string]placeholderValue{
+		// The program text ends with one newline by contract; the shell supplies
+		// the line break before the closing fence.
+		"program_text": codeValue(strings.TrimSuffix(programText, "\n")),
+		"question":     textValue(question),
+		"clue_list":    numberedListValue(clueList),
+		"choices":      listValue(choiceLines),
 	})
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
@@ -426,15 +433,17 @@ func project(
 		clueTypes = append(clueTypes, entry.ClueType)
 	}
 	choices := make([]iocontracts.ReleaseChoice, 0, len(definition.ChoicePool))
-	for _, choice := range definition.ChoicePool {
-		candidate, err := choiceCandidateText(choice)
-		if err != nil {
-			return iocontracts.ReleaseRow{}, err
+	if definition.AnswerFormat == iocontracts.FormatMultipleChoice {
+		for index, entry := range definition.ChoicePool {
+			candidate, err := choiceCandidateText(entry, descriptions[index])
+			if err != nil {
+				return iocontracts.ReleaseRow{}, err
+			}
+			choices = append(choices, iocontracts.ReleaseChoice{
+				Label:     entry.Label,
+				Candidate: candidate,
+			})
 		}
-		choices = append(choices, iocontracts.ReleaseChoice{
-			Label:     choice.Label,
-			Candidate: candidate,
-		})
 	}
 	evidence := iocontracts.ReleaseAnswerEvidence{
 		EvidenceKind:           definition.AnswerEvidence.EvidenceKind,
@@ -470,186 +479,3 @@ func project(
 	}, nil
 }
 
-func renderQuestion(
-	definition iocontracts.TaskDefinition,
-	input Input,
-	dataset iocontracts.PromptNamespace,
-) (string, error) {
-	templateID := "dataset.question." + string(definition.AnswerMeaning)
-	template, ok := dataset.Templates[templateID]
-	if !ok {
-		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
-	}
-	values, err := questionValues(definition, dataset)
-	if err != nil {
-		return "", err
-	}
-	return renderTemplate(template, templateID, taskSeed(input.ReleaseSeed, definition.TaskID), values)
-}
-
-// questionValues fills a question template's placeholders from the definition's
-// typed answer parameter and evidence rule (prompt-templates.md#5). It never
-// reads the answer text, so the gold answer cannot leak into the question.
-func questionValues(definition iocontracts.TaskDefinition, dataset iocontracts.PromptNamespace) (map[string]string, error) {
-	values := make(map[string]string, 2)
-	target, err := labelValue(dataset, "target_category", string(definition.TargetCategory))
-	if err != nil {
-		return nil, err
-	}
-	values["target_label"] = target
-	parameter := definition.AnswerParameter
-	switch definition.AnswerMeaning {
-	case iocontracts.AnswerPosition:
-		if parameter == nil || parameter.PointKind == nil {
-			return nil, errors.New("position answer has no point kind")
-		}
-		label, err := labelValue(dataset, "position_parameter", *parameter.PointKind)
-		if err != nil {
-			return nil, err
-		}
-		values["parameter_label"] = label
-	case iocontracts.AnswerMembership:
-		if parameter == nil || parameter.Point == nil {
-			return nil, errors.New("membership answer has no point")
-		}
-		values["point"] = coordinateText(*parameter.Point)
-	case iocontracts.AnswerCount:
-		entity := strings.TrimSuffix(definition.AnswerEvidence.EvidenceRule, "_count")
-		label, err := labelValue(dataset, "counted_entity", entity)
-		if err != nil {
-			return nil, err
-		}
-		values["counted_label"] = label
-	case iocontracts.AnswerMaterialChange:
-		metric := strings.TrimSuffix(definition.AnswerEvidence.EvidenceRule, "_change")
-		label, err := labelValue(dataset, "metric", metric)
-		if err != nil {
-			return nil, err
-		}
-		values["change_label"] = label
-	case iocontracts.AnswerTopologyChange:
-		if parameter == nil || parameter.Category == nil {
-			return nil, errors.New("topology-change answer has no category")
-		}
-		label, err := labelValue(dataset, "counted_entity", *parameter.Category)
-		if err != nil {
-			return nil, err
-		}
-		values["category_label_plural"] = label
-	}
-	return values, nil
-}
-
-// labelValue looks one display label up. A missing table or key is a task
-// defect and names what is missing; there is no identifier fallback.
-func labelValue(dataset iocontracts.PromptNamespace, table, key string) (string, error) {
-	labels, ok := dataset.Labels[table]
-	if !ok {
-		return "", fmt.Errorf("prompts.yaml has no %s label table", table)
-	}
-	value, ok := labels[key]
-	if !ok || value == "" {
-		return "", fmt.Errorf("prompts.yaml has no %s label for %q", table, key)
-	}
-	return value, nil
-}
-
-// coordinateText renders a point in the program frame without re-rounding its
-// recorded decimal text (prompt-templates.md#5).
-func coordinateText(point iocontracts.Point3D) string {
-	format := func(value float64) string { return strconv.FormatFloat(value, 'g', -1, 64) }
-	return "(" + format(point.X) + ", " + format(point.Y) + ", " + format(point.Z) + ")"
-}
-
-func renderTemplate(
-	template iocontracts.PromptTemplate,
-	id string,
-	seed uint64,
-	values map[string]string,
-) (string, error) {
-	if len(template.Variants) == 0 {
-		return "", fmt.Errorf("template %s has no variants", id)
-	}
-	variant := template.Variants[seed%uint64(len(template.Variants))]
-	for placeholder := range template.Placeholders {
-		if _, ok := values[placeholder]; !ok {
-			return "", fmt.Errorf("template %s placeholder %q has no value", id, placeholder)
-		}
-	}
-	for name := range values {
-		if _, ok := template.Placeholders[name]; !ok {
-			return "", fmt.Errorf("template %s has no placeholder %q", id, name)
-		}
-	}
-	rendered := variant
-	for name, value := range values {
-		rendered = strings.ReplaceAll(rendered, "{{"+name+"}}", value)
-	}
-	return rendered, nil
-}
-
-func taskSeed(releaseSeed iocontracts.RenderSeed, taskID string) uint64 {
-	digest := sha256.Sum256([]byte(fmt.Sprintf("%d|%s", releaseSeed, taskID)))
-	var value uint64
-	for _, item := range digest[:8] {
-		value = value<<8 | uint64(item)
-	}
-	return value
-}
-
-// choiceCandidateText is the choices[].candidate text of one pool entry. A
-// numeric or label candidate is canonical text. An identity candidate is an
-// entity, and its consumer-facing text is the description 04 renders from the
-// entry's distinguishing facts; that renderer is P0-W6a. Until it lands, 04
-// refuses the pool rather than projecting an empty candidate (DS-REQ-44).
-func choiceCandidateText(choice iocontracts.ChoicePoolEntry) (string, error) {
-	if choice.Candidate.ValueKind == "entity" {
-		return "", fmt.Errorf(
-			"identity choice %s has no rendered description; the choice-description renderer is P0-W6a",
-			choice.Label,
-		)
-	}
-	return canonicalAnswerText(choice.Candidate), nil
-}
-
-func canonicalAnswerText(answer iocontracts.AnswerValue) string {
-	switch answer.ValueKind {
-	case "label":
-		return deref(answer.Label)
-	case "number":
-		return deref(answer.NumberText)
-	case "integer":
-		if answer.Integer == nil {
-			return ""
-		}
-		return fmt.Sprintf("%d", *answer.Integer)
-	case "boolean":
-		if answer.Boolean == nil {
-			return ""
-		}
-		return fmt.Sprintf("%t", *answer.Boolean)
-	case "point":
-		if answer.Point == nil {
-			return ""
-		}
-		return fmt.Sprintf("%g %g %g", answer.Point.X, answer.Point.Y, answer.Point.Z)
-	case "entity":
-		// An identity answer carries no text: the answer is the label, and the
-		// option text is the rendered choice description (DS-REQ-44).
-		return ""
-	default:
-		return deref(answer.Structured)
-	}
-}
-
-func deref(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
-func sha256Text(value string) string {
-	digest := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(digest[:])
-}

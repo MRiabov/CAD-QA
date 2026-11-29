@@ -162,8 +162,12 @@ metric name, a relation name, a comparator, and a target category are
 CadQuery profile description from the typed provenance expression and the
 `dataset.provenance.operation_label` or `.profile_label` template, and it
 renders a choice description from the entry's typed `ChoiceFact` list and the
-`dataset.choice.fact.<kind>` templates. A typed fact with no template is a
-render-time task defect; `04` does not fall back to an identifier.
+`dataset.choice.fact.<shape>` templates. The shape is the fact's check shape,
+selected exactly as a clue selects its template: a categorical fact names its
+feature, a property fact names its predicate, a relation fact names a named or
+measured-angle relation, and a provenance fact names its expression. A typed
+fact with no template is a render-time task defect; `04` does not fall back to
+an identifier.
 
 A `text` placeholder that names an entity is a full noun phrase with its
 determiner, for example `the box operation` or `the circular CadQuery profile`.
@@ -183,7 +187,16 @@ renderer builds it from the `BindingRef` and the clue reduction form
 chooses `the` when the condition selects exactly one element of the category in
 the program, and `a` when it selects several; a set bound by an earlier clue is
 plural. A clue sentence begins with its subject, so the renderer capitalizes the
-first character of the rendered sentence. The allowed forms are:
+first character of the rendered sentence.
+
+`04` has no graph, so the set size comes from the definition: `03b` records the
+reference set as one entity evidence reference per bound member, and the
+renderer counts them. A clue whose reference set carries one member renders
+`the`; a larger set renders `a`. A choice description's fact phrase is the
+exception: a fact states an existential condition over its reference set, so the
+phrase is indefinite whatever the set size, and an earlier-clue reference stays
+plural.
+The allowed forms are:
 
 - `target <category>` for the task target;
 - `<face surface kind> <category>`, such as `cylindrical face`;
@@ -275,8 +288,21 @@ field. The selection is deterministic; it does not use an LLM.
 | Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
 | Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
 | CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text. |
-| Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice. |
-| Choice fact phrase | `dataset.choice.fact.<kind>` | One per typed `ChoiceFact`: `categorical`, `measurement`, `relation`, or `provenance`. A provenance fact's `provenance_label` is rendered from `dataset.provenance.operation_label` or `.profile_label`, the same as a provenance clue. |
+| Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice, after its facts are joined. |
+| Choice fact, face position | `dataset.choice.fact.categorical.position` | `ChoiceFact.categorical` with feature `position`. |
+| Choice fact, face surface kind | `dataset.choice.fact.categorical.face_surface_kind` | `ChoiceFact.categorical` with feature `face_surface_kind`. |
+| Choice fact, measurement threshold | `dataset.choice.fact.property.threshold` | `ChoiceFact.measurement` with `threshold`. |
+| Choice fact, measurement range | `dataset.choice.fact.property.range` | `ChoiceFact.measurement` with `range`. |
+| Choice fact, direction | `dataset.choice.fact.property.direction` | `ChoiceFact.measurement` with the derived `angle` predicate and an `axis`. |
+| Choice fact, comparison | `dataset.choice.fact.comparison` | `ChoiceFact.comparison`. |
+| Choice fact, named relation | `dataset.choice.fact.relation` | `ChoiceFact.relation` with a named relation. |
+| Choice fact, measured-angle relation | `dataset.choice.fact.relation.angle` | `ChoiceFact.angle_relation`. |
+| Choice fact, operation provenance | `dataset.choice.fact.provenance.operation` | `ChoiceFact.provenance` with the typed `operation` expression. |
+| Choice fact, CadQuery profile provenance | `dataset.choice.fact.provenance.profile` | `ChoiceFact.provenance` with the typed `cadquery_profile` expression. |
+
+A provenance choice fact's `provenance_label` is rendered from
+`dataset.provenance.operation_label` or `.profile_label`, the same as a
+provenance clue.
 
 The P0 question IDs are `identity`, `volume`, `area`, `length`, `distance`,
 `angle`, `count`, `membership`, `position`, `extent`, `material_change`, and

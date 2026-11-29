@@ -224,8 +224,12 @@ generator/
           classify.go                      allocation detail to deficit class
           resolve_deficits_test.go
       04-render-prompt-and-choices/        package render_prompt_and_choices
-        render_prompt_and_choices.go
-        render_prompt_and_choices_test.go
+        render_prompt_and_choices.go       entry point, parts, release row
+        render_template.go                 typed placeholder values and filling
+        render_question.go                 question templates and values
+        render_clue.go                     clue templates and values
+        render_reference.go                reference noun phrases and determiners
+        render_choice.go                   choice facts, descriptions, candidates
       05-validate-and-export-release/      package validate_and_export_release
         validate_and_export_release.go     entry point
         release_checks.go                  release-checks.md

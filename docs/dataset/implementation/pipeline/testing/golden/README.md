@@ -167,10 +167,13 @@ so the record and the definition format numbers the same way.
 | `answer_equivalent_set` | list | One entry per remaining candidate, with its subject and answer. |
 | `point_probe` | object or null | The point probe for a membership answer; null otherwise. |
 
-Every `answer_equivalent_set` entry has exactly `subject` and `answer`. The
-`subject` is an entity reference; the `answer` is canonical text. The set is
-non-empty, every entry gives the answer value under `same_answer`, and an
-identity answer requires exactly one entry (`DS-REQ-15`).
+Every `answer_equivalent_set` entry has `subject` and, except for an identity
+answer, `answer`. The `subject` is an entity reference; `answer` is canonical
+text. For an identity answer the entry carries no `answer`: the subject is the
+answer value, because `same_answer` compares entity identity and an entity has
+no answer text (`DS-REQ-44`). The set is non-empty, every entry gives the answer
+value under `same_answer`, and an identity answer requires exactly one entry
+(`DS-REQ-15`).
 
 An `evidence_refs` entry names a graph reference the same way the record names
 an entity, because a graph entity ID is an implementation detail: `kind` is
@@ -289,10 +292,16 @@ cut.
 | `box-volume` | `box-volume` | `solid_state` | `volume` | none, 1 step | exists |
 | `box-with-hole-top-face-area` | box with hole | `face` | `area` | one property range clue, 2 steps | exists |
 | `box-with-hole` | box with hole | `edge` | `length` | two relation clues, 3 steps | exists |
+| `box-identity-top-face` | `box-identity-top-face` | `face` | `identity` | one property position clue, 1 step | exists |
 
-The identity and multiple-choice cell has no record in this set. Its constructed
-golden record lands at `P0-W6a` and carries those two P0 matrix rows
-(`DS-REQ-42`), because the lettered pool exists only after construction.
+`box-identity-top-face` is the constructed golden record
+([`P0-W6a`](../../../../../../plans/nov-21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-choices-and-the-evaluation-prompt)):
+it carries the `Identity` and `Multiple choice` P0 task-vocabulary cells
+(`DS-REQ-42`) because the lettered pool exists only after construction. Its
+`choices` pin the option labels and the six face references; its `gold_answer`
+is the correct label. The option text the LLM model reads is the description
+`04` renders from each entry's typed facts, and it is pinned by the `04` render
+test (`DS-REQ-44`).
 
 The first two are built from the verified task-construction oracles of the same
 slug

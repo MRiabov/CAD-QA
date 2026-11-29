@@ -19,6 +19,7 @@ TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
 sys.path.insert(0, str(TOOLS))
 
 from browser_fixtures import (
+    TASKS,
     post_json,
     prompt,
     write_definitions,
@@ -147,6 +148,39 @@ def test_prompt_preview_strips_the_program_fence() -> None:
     assert preview == "How long is the target edge?"
     assert "Directions" not in preview
     assert "import cadquery" not in preview
+
+
+def test_point_and_box_answers_read_the_release_numbers(tmp_path: Path) -> None:
+    """A coordinate and a bounding box are numbers in the release, not text.
+
+    The release stores `Point3D` the way the CAD graph does, so the browser has
+    to read floats and print them at the answer precision (`DS-REQ-14`); a
+    reader that expects text rejects every coordinate row.
+    """
+
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        tasks=TASKS[:2],
+        answer_formats=["coordinate", "bounding_box"],
+        answers=[
+            {"kind": "point", "point": {"x": -100.0, "y": 0.0, "z": 90120.0}},
+            {
+                "kind": "bounding_box",
+                "bounding_box": {
+                    "min": {"x": 0.0, "y": -0.0, "z": 1e-12},
+                    "max": {"x": 1.0, "y": 2.0, "z": 3.0},
+                },
+            },
+        ],
+    )
+    rows = load_release_rows(table)
+    assert [row.answer for row in rows] == [
+        "(-100, 0, 9.012e+04)",
+        "min (0, 0, 0) max (1, 2, 3)",
+    ]
+    index = TaskIndex(rows, tmp_path / "cache", "release")
+    assert index.detail(TASKS[0][0]).answer == "(-100, 0, 9.012e+04)"
 
 
 def test_page_filters_and_paginates(index: TaskIndex) -> None:

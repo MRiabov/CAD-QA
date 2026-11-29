@@ -43,13 +43,14 @@ labels, and placeholders are all declared.
 `test_04_multiple_choice_pool` — a five-entry pool renders five choice lines in
 the pool's recorded order with its labels `A` to `E`, the `choices` column holds
 one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
-the correct label. The gold label appears exactly once in `prompt`, in its own
-choice line, and nothing marks it as correct. A pool that is reordered,
-relabelled, or trimmed fails. An identity pool's candidate in `choices` is the
-description rendered for that option, not the entity ID.
+the correct label. Exactly one choice line is prefixed with the gold label, and
+nothing marks it as correct. A pool that is reordered, relabelled, or trimmed
+fails. An identity pool's candidate in `choices` is the description rendered for
+that option, not the entity ID (`DS-REQ-44`).
 
-`test_04_choice_fact_rendering` — each typed `ChoiceFact` group selects its
-`dataset.choice.fact.<kind>` template, the rendered descriptions are distinct,
+`test_04_choice_fact_rendering` — each typed `ChoiceFact` selects its
+`dataset.choice.fact.<shape>` template (the check shape, not only the union
+group), the rendered descriptions are distinct,
 and no description states the answer value. A provenance fact renders the
 operation or CadQuery profile label from the same template a provenance clue
 uses. A fact with no template stops the render before a row is written; `04`
@@ -79,9 +80,9 @@ answer keeps the `task_id` and appends a superseding row in the next revision
 part. The part's `cadqa.artifact_identity_sha256` is the hash of its sorted
 `(task_id, row content identity)` pairs.
 
-`test_04_newline_collapse` — a task with an empty choice list leaves exactly one
-blank line at the end of the prompt, and a rendered part containing three
-newlines collapses to two.
+`test_04_newline_collapse` — a rendered part containing three newlines collapses
+to two, and the prompt ends with one newline after its last part whether or not
+the choice list is empty.
 
 **TDD pin:** pins the prompt layout order, the answer-free prompt, the
 `prompt_sha256` bytes, the copied answer text, the choice block, the
@@ -97,8 +98,9 @@ seed-selected variant, and the newline rule before `04` exists.
 - `test_04_definition_field_missing` — a definition missing a field the template
   needs stops the render and reports a `03b` defect. It does not drop the task,
   because rendering must not reject a definition.
-- `test_04_namespace_isolation` — a change to an `evaluation` template changes
-  no prompt, because the dataset release reads the `dataset` namespace only.
+- `test_04_namespace_isolation` — the file's only namespace is `dataset`; an
+  `evaluation` namespace is a validation error, because the evaluation harness
+  owns its own prompts (`DS-REQ-24`).
 - `test_04_no_partial_release` — a failure on the last of ten tasks leaves no
   release table at all, not nine rows.
 

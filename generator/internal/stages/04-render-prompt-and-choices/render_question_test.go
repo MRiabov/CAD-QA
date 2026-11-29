@@ -8,12 +8,13 @@ import (
 )
 
 // questionFixture builds a namespace with one question template and the label
-// tables the P0 questions read.
+// tables the P0 questions read. Each placeholder is declared with its real
+// form, so the renderer's typed-value check is exercised.
 func questionFixture(t *testing.T, meaning iocontracts.AnswerMeaning, template string) iocontracts.PromptNamespace {
 	t.Helper()
 	placeholders := map[string]iocontracts.PlaceholderForm{}
 	for _, name := range placeholderNames(template) {
-		placeholders[name] = iocontracts.PlaceholderText
+		placeholders[name] = placeholderForm(name)
 	}
 	return iocontracts.PromptNamespace{
 		Labels: map[string]map[string]string{
@@ -36,10 +37,50 @@ func questionFixture(t *testing.T, meaning iocontracts.AnswerMeaning, template s
 			"metric": {
 				"volume": "volume",
 			},
+			"axis": {
+				"+z": "+z",
+			},
+			"face_surface_kind": {
+				"plane": "planar",
+			},
+			"frame_position": {
+				"max_z": "top",
+			},
+			"comparator": {
+				"lt": "less than",
+			},
 		},
 		Templates: map[string]iocontracts.PromptTemplate{
 			"dataset.question." + string(meaning): {Variants: []string{template}, Placeholders: placeholders},
 		},
+	}
+}
+
+// placeholderForm is the form one placeholder name carries in the P0 templates.
+func placeholderForm(name string) iocontracts.PlaceholderForm {
+	switch name {
+	case "target_label":
+		return "label.target_category"
+	case "parameter_label":
+		return "label.position_parameter"
+	case "counted_label", "category_label_plural":
+		return "label.counted_entity"
+	case "change_label", "measurement_label":
+		return "label.metric"
+	case "axis_label":
+		return "label.axis"
+	case "surface_kind_label":
+		return "label.face_surface_kind"
+	case "position_label":
+		return "label.frame_position"
+	case "comparator_label":
+		return "label.comparator"
+	case "point":
+		return iocontracts.PlaceholderCoordinate
+	case "reference":
+		return iocontracts.PlaceholderReference
+	default:
+		return iocontracts.PlaceholderText
 	}
 }
 
@@ -63,7 +104,7 @@ func placeholderNames(template string) []string {
 
 func questionText(t *testing.T, definition iocontracts.TaskDefinition, namespace iocontracts.PromptNamespace) string {
 	t.Helper()
-	text, err := renderQuestion(definition, Input{ReleaseSeed: 7}, namespace)
+	text, err := renderQuestion(namespace, definition, taskSeed(7, definition.TaskID))
 	if err != nil {
 		t.Fatalf("render question: %v", err)
 	}
@@ -137,6 +178,47 @@ func TestQuestionRendersTheMaterialChangeMetric(t *testing.T) {
 		AnswerEvidence: iocontracts.AnswerEvidence{EvidenceRule: "volume_change"},
 	}
 	if text := questionText(t, definition, namespace); text != "What is the signed change in volume caused by the target operation?" {
+		t.Fatalf("material-change question = %q", text)
+	}
+}
+
+// TestQuestionRendersThePairReference pins the pair answer's reference phrase:
+// it names the set the reference clue bound, with the set's determiner.
+func TestQuestionRendersThePairReference(t *testing.T) {
+	namespace := questionFixture(t, iocontracts.AnswerDistance, "What is the shortest distance between the target {{target_label}} and {{reference}}?")
+	clueID := "clue-1"
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:   iocontracts.AnswerDistance,
+		TargetCategory:  iocontracts.TargetFace,
+		ReferenceClueID: &clueID,
+		TaskClues: []iocontracts.TaskClue{{
+			ClueID: clueID,
+			Check: iocontracts.ClueCheck{Relation: &iocontracts.RelationCheck{
+				RelationType: "has_edge",
+				Direction:    "object_to_subject",
+				Object:       filteredFace("position", "max_z"),
+			}},
+			Result: iocontracts.ClueResult{EvidenceRefs: oneEvidenceRef()},
+		}},
+	}
+	text := questionText(t, definition, namespace)
+	want := "What is the shortest distance between the target face and the face touching the top of the axis-aligned bounding box?"
+	if text != want {
+		t.Fatalf("question = %q, want %q", text, want)
+	}
+}
+
+// TestQuestionRendersTheFaceAxisAngle pins the face-axis angle reference: it
+// names the program axis, not a bound set.
+func TestQuestionRendersTheFaceAxisAngle(t *testing.T) {
+	namespace := questionFixture(t, iocontracts.AnswerAngle, "What is the angle between the target {{target_label}} and {{reference}}?")
+	axis := "+z"
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:   iocontracts.AnswerAngle,
+		TargetCategory:  iocontracts.TargetFace,
+		AnswerParameter: &iocontracts.AnswerParameter{ValueKind: "angle_axis", Axis: &axis},
+	}
+	if text := questionText(t, definition, namespace); text != "What is the angle between the target face and the +z axis?" {
 		t.Fatalf("question = %q", text)
 	}
 }
@@ -151,7 +233,30 @@ func TestQuestionRejectsAMissingLabel(t *testing.T) {
 		TargetCategory: iocontracts.TargetSolidState,
 		AnswerEvidence: iocontracts.AnswerEvidence{EvidenceRule: "face_count"},
 	}
-	if _, err := renderQuestion(definition, Input{ReleaseSeed: 7}, namespace); err == nil {
+	if _, err := renderQuestion(namespace, definition, taskSeed(7, definition.TaskID)); err == nil {
 		t.Fatal("a missing counted_entity label rendered")
 	}
+}
+
+// filteredFace is a filtered face reference with one condition.
+func filteredFace(filter, value string) iocontracts.BindingRef {
+	category := "face"
+	form := string(iocontracts.ReductionFiltered)
+	binding := iocontracts.BindingRef{
+		ValueKind:         "filtered",
+		Category:          &category,
+		ClueReductionForm: &form,
+	}
+	switch filter {
+	case "position":
+		binding.Position = &value
+	case "surface_kind":
+		binding.FaceSurfaceKind = &value
+	}
+	return binding
+}
+
+// oneEvidenceRef is one bound reference member.
+func oneEvidenceRef() []iocontracts.EvidenceRef {
+	return []iocontracts.EvidenceRef{{ValueKind: iocontracts.EvidenceRefGraphEntity, GraphEntity: &iocontracts.EntityEvidenceRef{}}}
 }

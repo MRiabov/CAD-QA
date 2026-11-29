@@ -53,13 +53,49 @@ one row per column, so it is written once.
   fields in a canonical form, and a second implementation would make a mismatch
   ambiguous between a changed answer column and two serializers that drifted.
 
-The identity choice description renderer is `P0-W6a` work and is `missing`
-today: `04` refuses an identity choice pool rather than projecting an empty
-candidate.
+The identity choice description renderer is `exists`: `04` renders the option
+description from the entry's typed facts and copies that text into
+`choices[].candidate`, so an identity pool carries no entity ID
+([`b-answer-semantics.md`](03-task-generation/03b-construct-task-definitions/b-answer-semantics.md),
+`DS-REQ-44`).
 
 Rendering may not invent a value. A projection that needs a field the definition
 does not carry is a `03b` construct task definitions defect, not a rendering
 decision.
+
+## Rendering the clue list and the choice block
+
+- The clue list is one numbered item per `TaskClue`, in the definition's
+  canonical order. The template is selected by the clue's typed check shape
+  (the selection table in [`../prompt-templates.md`](../prompt-templates.md)
+  section 6), and every placeholder is filled from typed definition fields.
+- A clue subject is the task target, rendered as `the target <category>`.
+  A reference clue's `reference` is a noun phrase built from its `BindingRef`
+  and clue reduction form. `04` has no graph: the reference set's size is the
+  number of entity references the clue result carries, one per bound member,
+  and the determiner follows it. A set bound by an earlier clue is plural; an
+  `aggregated` or `cross_state` reference is not a P0 render and stops the
+  render.
+- A provenance clue's operation or CadQuery profile label is rendered from the
+  typed expression by `dataset.provenance.operation_label` or `.profile_label`.
+  The label is definite because the expression names the program line.
+- A choice description is the entry's typed `ChoiceFact` list: one
+  `dataset.choice.fact.<shape>` phrase per fact, selected by the fact's check
+  shape, joined with ` and ` in the entry's recorded fact order, then wrapped by
+  `dataset.choice.description` with the entry's label. A fact phrase's reference
+  is indefinite: the fact states an existential condition over its set.
+- The choice block is one line per pool entry, in the recorded order, with the
+  recorded label. The render stops if two entries render the same description,
+  if a line carries a newline, or if a line does not start with its label.
+  A description that needs a fact template the file does not carry stops the
+  render; `04` does not fall back to an identifier.
+- For an identity pool, the joined description text is also the release
+  `choices[].candidate`. For every other format the candidate is the answer
+  value's canonical text.
+- The prompt shell is filled last, in the order frame line, program text,
+  question, clue list, choice list. The program text's single trailing newline
+  is removed so the closing fence follows it; everything else is inserted
+  unchanged.
 
 ## Rendering inputs
 

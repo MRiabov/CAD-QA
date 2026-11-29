@@ -18,8 +18,8 @@ the largest-hash others; two runs produce the same seven and the same labels. A
 pool whose entries share every admissible fact is rejected by
 `choice_pool_valid` rather than given prose.
 
-`test_03b_choice_fact_rendering` — every `ChoiceFact` group selects its
-`dataset.choice.fact.<kind>` template, the rendered description is distinct
+`test_03b_choice_fact_rendering` — every `ChoiceFact` selects its
+`dataset.choice.fact.<shape>` template, the rendered description is distinct
 across entries, no fact is a variable name or states the answer value, and a
 fact with no template is a render-time task defect. The test reads the template
 IDs from `prompts.yaml`, not from a Go map.
@@ -71,7 +71,7 @@ expression before `03b` exists.
 | Contract test | Implementation |
 |---|---|
 | `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a typed fact per entry, and a distinct fact signature per entry. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor. |
-| `test_03b_choice_fact_rendering` | missing — the fact construction is covered, but the template rendering is `04` work (`P0-W6a`). |
+| `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |

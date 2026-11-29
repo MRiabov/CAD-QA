@@ -117,10 +117,11 @@ is a defect in the template or the renderer, not a reason to reject the task.
 
 `04` renders a description from the entry's typed facts, one fact phrase per
 fact, joined with " and " in the entry's recorded fact order, then wrapped by
-`dataset.choice.description`. The fact phrase templates are
-`dataset.choice.fact.categorical`, `.measurement`, `.relation`, and
-`.provenance`; the renderer selects the template from the `ChoiceFact` group,
-exactly as it selects a clue template from the clue check. A provenance fact's
+`dataset.choice.description`. The fact phrase template is
+`dataset.choice.fact.<shape>`, where the shape is the fact's check shape,
+exactly as a clue selects its template: the categorical feature, the property
+predicate, the named or measured-angle relation, or the provenance expression. A
+provenance fact's
 `provenance_label` comes from `dataset.provenance.operation_label` or
 `.profile_label`, so both expression kinds render. `03b` does not render prose
 and does not pre-render the description. A fact with no template is a

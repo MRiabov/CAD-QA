@@ -67,6 +67,7 @@ type goldenCheck struct {
 	Measurement   string            `json:"measurement"`
 	Comparator    string            `json:"comparator"`
 	Threshold     *string           `json:"threshold"`
+	Axis          *string           `json:"axis"`
 	Feature       string            `json:"feature"`
 	Value         string            `json:"value"`
 	RangeMinimum  *string           `json:"range_min"`
@@ -125,7 +126,7 @@ type goldenEvidenceRef struct {
 
 type goldenEquivalentEntry struct {
 	Subject goldenDescriptor `json:"subject"`
-	Answer  string           `json:"answer"`
+	Answer  *string          `json:"answer"`
 }
 
 type goldenPointProbe struct {

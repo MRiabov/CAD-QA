@@ -43,15 +43,35 @@ func Test03bGoldenRecords(t *testing.T) {
 	}
 }
 
-// Test03bGoldenRecordContract constructs the box-with-hole definition from the
-// record's program and pinned construction input and compares it field by
+// Test03bGoldenRecordContract constructs every checked-in golden definition
+// from its program and pinned construction input and compares it field by
 // field. It builds the graph through 02a/02b/02c, so this is the construction
 // end-to-end test.
 func Test03bGoldenRecordContract(t *testing.T) {
 	root := repositoryRoot(t)
-	record := decodeGoldenRecord(t, filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "golden", "box-with-hole.json"), "box-with-hole")
-	validateGoldenRecord(t, record)
+	directory := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "golden")
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatalf("read golden directory: %v", err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		slug := strings.TrimSuffix(entry.Name(), ".json")
+		t.Run(slug, func(t *testing.T) {
+			record := decodeGoldenRecord(t, filepath.Join(directory, entry.Name()), slug)
+			validateGoldenRecord(t, record)
+			constructGoldenRecord(t, record)
+		})
+	}
+}
 
+// constructGoldenRecord builds one record's graph and definition and compares
+// them. A record whose definition is not a P0 construction input is a record
+// defect.
+func constructGoldenRecord(t *testing.T, record goldenRecord) {
+	t.Helper()
 	graphDirectory, program := buildGraph(t, record.Program.Text)
 	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)
 	if err != nil {
@@ -126,9 +146,13 @@ func validateGoldenRecord(t *testing.T, record goldenRecord) {
 	if record.Task.StateScope != string(iocontracts.StateScopeFinal) {
 		t.Fatalf("state_scope = %q, want final", record.Task.StateScope)
 	}
-	steps := len(record.Clues) + 1
+	answerStep := 1
+	if iocontracts.AnswerMeaning(record.Task.AnswerMeaning) == iocontracts.AnswerIdentity {
+		answerStep = 0
+	}
+	steps := len(record.Clues) + answerStep
 	if record.Task.TaskReasoningStepCount != steps {
-		t.Fatalf("task_reasoning_step_count = %d, want %d clue steps plus the answer", record.Task.TaskReasoningStepCount, steps)
+		t.Fatalf("task_reasoning_step_count = %d, want %d clue steps plus %d answer", record.Task.TaskReasoningStepCount, len(record.Clues), answerStep)
 	}
 	before := record.Task.PossibleAnswerCount
 	for index, clue := range record.Clues {
@@ -158,16 +182,30 @@ func validateGoldenRecord(t *testing.T, record goldenRecord) {
 		if clue.Check.PredicateKind != clue.ClueType {
 			t.Fatalf("clue %d predicate_kind %q does not equal clue_type %q", index+1, clue.Check.PredicateKind, clue.ClueType)
 		}
+		if clue.Check.PropertyShape == "categorical_feature" && clue.ClueReductionForm != nil {
+			t.Fatalf("a categorical feature clue %d carries a reduction form", index+1)
+		}
 		before = clue.Narrows.After
 	}
 	if len(record.Answer.AnswerEvidence.AnswerEquivalentSet) != before {
 		t.Fatalf("the last clue leaves %d candidates, the answer-equivalent set holds %d", before, len(record.Answer.AnswerEvidence.AnswerEquivalentSet))
 	}
+	identity := iocontracts.AnswerMeaning(record.Task.AnswerMeaning) == iocontracts.AnswerIdentity
 	for _, entry := range record.Answer.AnswerEvidence.AnswerEquivalentSet {
-		if entry.Answer != record.Answer.GoldAnswer {
-			t.Fatalf("answer-equivalent entry %q disagrees with the gold answer %q", entry.Answer, record.Answer.GoldAnswer)
+		if identity {
+			if entry.Answer != nil {
+				t.Fatalf("an identity answer-equivalent entry carries answer text %q", *entry.Answer)
+			}
+			if entry.Subject.Category == "" {
+				t.Fatalf("an identity answer-equivalent entry has no subject reference")
+			}
+			continue
+		}
+		if entry.Answer == nil || *entry.Answer != record.Answer.GoldAnswer {
+			t.Fatalf("answer-equivalent entry disagrees with the gold answer %q", record.Answer.GoldAnswer)
 		}
 	}
+	validateGoldenChoices(t, record)
 	if len(record.Answer.AnswerEvidence.EvidenceRefs) == 0 {
 		t.Fatalf("the answer has no evidence reference")
 	}
@@ -230,6 +268,21 @@ func goldenClues(t *testing.T, record goldenRecord) []iocontracts.TaskClue {
 			t.Fatalf("clue %d subject kind %q is not target", clue.Order, clue.Subject.SubjectKind)
 		}
 		check := iocontracts.ClueCheck{}
+		if clue.Check.PropertyShape != "" {
+			converted, err := propertyCheckFromRecord(clue.Check)
+			if err != nil {
+				t.Fatalf("clue %d property check: %v", clue.Order, err)
+			}
+			check = converted
+			clues = append(clues, iocontracts.TaskClue{
+				ClueID:   fmt.Sprintf("clue-%d", clue.Order),
+				Order:    clue.Order,
+				ClueType: iocontracts.ClueType(clue.ClueType),
+				Subject:  iocontracts.BindingRef{ValueKind: "target"},
+				Check:    check,
+			})
+			continue
+		}
 		switch clue.Check.RelationShape {
 		case "named":
 			if clue.Check.Object == nil {
@@ -416,9 +469,7 @@ func compareGoldenDefinition(t *testing.T, graph *graphView, record goldenRecord
 			t.Fatalf("clue %d check = %+v, record says %+v", index+1, got.Check, expectedCheck)
 		}
 	}
-	if definition.GoldAnswer.NumberText == nil || *definition.GoldAnswer.NumberText != record.Answer.GoldAnswer {
-		t.Fatalf("gold_answer = %v, record says %q", definition.GoldAnswer.NumberText, record.Answer.GoldAnswer)
-	}
+	compareGoldenAnswer(t, record, definition)
 	if record.Answer.Tolerance != nil {
 		if definition.Tolerance == nil {
 			t.Fatalf("definition has no tolerance")
@@ -443,6 +494,12 @@ func compareGoldenDefinition(t *testing.T, graph *graphView, record goldenRecord
 		resolved := resolveDescriptor(t, graph, want.Subject)
 		found := false
 		for _, got := range definition.AnswerEvidence.EvidenceRefs {
+			if want.Measurement == "" {
+				if got.GraphEntity != nil && got.GraphEntity.EntityKey == resolved.EntityKey {
+					found = true
+				}
+				continue
+			}
 			if got.Measurement == nil {
 				continue
 			}
@@ -464,10 +521,176 @@ func compareGoldenDefinition(t *testing.T, graph *graphView, record goldenRecord
 		if got.Subject != resolved.EntityKey.String() {
 			t.Fatalf("answer-equivalent entry %d subject = %s, record resolves to %s", index+1, got.Subject, resolved.EntityKey)
 		}
-		if got.Answer.NumberText == nil || *got.Answer.NumberText != want.Answer {
-			t.Fatalf("answer-equivalent entry %d answer = %v, record says %q", index+1, got.Answer.NumberText, want.Answer)
+		if want.Answer == nil {
+			if got.Answer.ValueKind != "entity" || got.Answer.Entity == nil || got.Answer.Entity.EntityKey != resolved.EntityKey {
+				t.Fatalf("answer-equivalent entry %d = %+v, record resolves to %s", index+1, got.Answer, resolved.EntityKey)
+			}
+			continue
+		}
+		if got.Answer.NumberText == nil || *got.Answer.NumberText != *want.Answer {
+			t.Fatalf("answer-equivalent entry %d answer = %v, record says %q", index+1, got.Answer.NumberText, *want.Answer)
 		}
 	}
+	compareGoldenChoices(t, graph, record, definition)
+}
+
+// validateGoldenChoices checks the optional multiple-choice pool: size, labels,
+// and the identity/numeric candidate shape (golden/README.md section 3.5).
+func validateGoldenChoices(t *testing.T, record goldenRecord) {
+	t.Helper()
+	format := iocontracts.AnswerFormat(record.Task.AnswerFormat)
+	if format != iocontracts.FormatMultipleChoice {
+		if len(record.Answer.Choices) != 0 {
+			t.Fatalf("a %s record carries a choice pool", format)
+		}
+		return
+	}
+	identity := iocontracts.AnswerMeaning(record.Task.AnswerMeaning) == iocontracts.AnswerIdentity
+	if len(record.Answer.Choices) < 5 || len(record.Answer.Choices) > len(choiceLabels) {
+		t.Fatalf("choice pool holds %d entries, want 5 to %d", len(record.Answer.Choices), len(choiceLabels))
+	}
+	gold := false
+	for index, choice := range record.Answer.Choices {
+		if choice.Label != choiceLabels[index] {
+			t.Fatalf("choice %d label = %q, want %q", index+1, choice.Label, choiceLabels[index])
+		}
+		if choice.Label == record.Answer.GoldAnswer {
+			gold = true
+		}
+		if identity {
+			if choice.Subject == nil || choice.Subject.Category == "" || choice.Candidate != nil {
+				t.Fatalf("identity choice %s must carry a subject reference and no candidate text", choice.Label)
+			}
+			continue
+		}
+		if choice.Candidate == nil || choice.Subject != nil {
+			t.Fatalf("choice %s must carry candidate text and no subject reference", choice.Label)
+		}
+	}
+	if !gold {
+		t.Fatalf("gold label %q is not in the choice pool", record.Answer.GoldAnswer)
+	}
+}
+
+// propertyCheckFromRecord turns a record's property check into the typed check.
+func propertyCheckFromRecord(check goldenCheck) (iocontracts.ClueCheck, error) {
+	switch check.PropertyShape {
+	case "categorical_feature":
+		if check.Feature == "" || check.Value == "" {
+			return iocontracts.ClueCheck{}, fmt.Errorf("categorical feature has no feature or value")
+		}
+		return iocontracts.ClueCheck{Categorical: &iocontracts.CategoricalCheck{
+			Feature: check.Feature,
+			Value:   check.Value,
+		}}, nil
+	case "measurement":
+		property := iocontracts.PropertyCheck{
+			Measurement: check.Measurement,
+			Comparator:  check.Comparator,
+			Axis:        check.Axis,
+		}
+		switch {
+		case check.Threshold != nil:
+			property.Threshold = check.Threshold
+		case check.RangeMinimum != nil && check.RangeMaximum != nil:
+			property.Range = &iocontracts.ValueRange{
+				Minimum: *check.RangeMinimum,
+				Maximum: *check.RangeMaximum,
+			}
+		default:
+			return iocontracts.ClueCheck{}, fmt.Errorf("measurement check has no threshold or range")
+		}
+		return iocontracts.ClueCheck{Property: &property}, nil
+	default:
+		return iocontracts.ClueCheck{}, fmt.Errorf("property shape %q is not in the golden-record vocabulary", check.PropertyShape)
+	}
+}
+
+// compareGoldenAnswer compares the constructed gold answer with the record's
+// canonical text, by answer meaning.
+func compareGoldenAnswer(t *testing.T, record goldenRecord, definition iocontracts.TaskDefinition) {
+	t.Helper()
+	answer := definition.GoldAnswer
+	switch iocontracts.AnswerMeaning(record.Task.AnswerMeaning) {
+	case iocontracts.AnswerIdentity:
+		if answer.Label == nil || *answer.Label != record.Answer.GoldAnswer {
+			t.Fatalf("gold label = %v, record says %q", answer.Label, record.Answer.GoldAnswer)
+		}
+	case iocontracts.AnswerCount, iocontracts.AnswerTopologyChange:
+		want, err := strconv.ParseInt(record.Answer.GoldAnswer, 10, 64)
+		if err != nil {
+			t.Fatalf("record gold answer %q is not an integer", record.Answer.GoldAnswer)
+		}
+		if answer.Integer == nil || *answer.Integer != want {
+			t.Fatalf("gold integer = %v, record says %d", answer.Integer, want)
+		}
+	case iocontracts.AnswerMembership:
+		want := record.Answer.GoldAnswer == "true"
+		if answer.Boolean == nil || *answer.Boolean != want {
+			t.Fatalf("gold boolean = %v, record says %q", answer.Boolean, record.Answer.GoldAnswer)
+		}
+	case iocontracts.AnswerPosition:
+		if answer.Point == nil || pointText(*answer.Point) != record.Answer.GoldAnswer {
+			t.Fatalf("gold point = %v, record says %q", answer.Point, record.Answer.GoldAnswer)
+		}
+	case iocontracts.AnswerExtent:
+		if answer.BoundingBox == nil || boxText(*answer.BoundingBox) != record.Answer.GoldAnswer {
+			t.Fatalf("gold bounding box = %v, record says %q", answer.BoundingBox, record.Answer.GoldAnswer)
+		}
+	default:
+		if answer.NumberText == nil || *answer.NumberText != record.Answer.GoldAnswer {
+			t.Fatalf("gold_answer = %v, record says %q", answer.NumberText, record.Answer.GoldAnswer)
+		}
+	}
+}
+
+// compareGoldenChoices compares the constructed pool with the record: labels,
+// the identity subjects, or the numeric candidate text.
+func compareGoldenChoices(t *testing.T, graph *graphView, record goldenRecord, definition iocontracts.TaskDefinition) {
+	t.Helper()
+	if iocontracts.AnswerFormat(record.Task.AnswerFormat) != iocontracts.FormatMultipleChoice {
+		if len(definition.ChoicePool) != 0 {
+			t.Fatalf("the definition carries a choice pool the record does not")
+		}
+		return
+	}
+	if len(definition.ChoicePool) != len(record.Answer.Choices) {
+		t.Fatalf("definition pool holds %d entries, record says %d", len(definition.ChoicePool), len(record.Answer.Choices))
+	}
+	identity := iocontracts.AnswerMeaning(record.Task.AnswerMeaning) == iocontracts.AnswerIdentity
+	var goldEntity uuid.UUID
+	if identity {
+		goldEntity = resolveDescriptor(t, graph, record.Answer.AnswerEvidence.AnswerEquivalentSet[0].Subject).EntityKey
+	}
+	for index, want := range record.Answer.Choices {
+		got := definition.ChoicePool[index]
+		if got.Label != want.Label {
+			t.Fatalf("choice %d label = %q, record says %q", index+1, got.Label, want.Label)
+		}
+		if !identity {
+			if want.Candidate == nil || choiceAnswerText(got.Candidate) != *want.Candidate {
+				t.Fatalf("choice %s candidate = %q, record says %v", got.Label, choiceAnswerText(got.Candidate), want.Candidate)
+			}
+			continue
+		}
+		resolved := resolveDescriptor(t, graph, *want.Subject)
+		if got.Candidate.ValueKind != "entity" || got.Candidate.Entity == nil || got.Candidate.Entity.EntityKey != resolved.EntityKey {
+			t.Fatalf("choice %s does not name the record's %s entity", got.Label, describeFilters(*want.Subject))
+		}
+		if got.Label == record.Answer.GoldAnswer && resolved.EntityKey != goldEntity {
+			t.Fatalf("the gold label %s names %s, the answer-equivalent subject is %s", got.Label, resolved.EntityKey, goldEntity)
+		}
+	}
+}
+
+// pointText is the record's canonical point text.
+func pointText(point iocontracts.Point3D) string {
+	return "{\"x\": \"" + canonicalAnswerText(point.X) + "\", \"y\": \"" + canonicalAnswerText(point.Y) + "\", \"z\": \"" + canonicalAnswerText(point.Z) + "\"}"
+}
+
+// boxText is the record's canonical bounding-box text.
+func boxText(box iocontracts.BoundingBox) string {
+	return "{\"min\": " + pointText(box.Min) + ", \"max\": " + pointText(box.Max) + "}"
 }
 
 // positionHint names the reference that decides whether a face-position clue

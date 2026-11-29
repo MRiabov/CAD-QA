@@ -84,7 +84,7 @@ The name is what a person reads and says.
 | `P0-W4a` | Clue search and the first golden records (`03b-M2`) |
 | `P0-W4b` | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) |
 | `P0-W5` | Quota allocation and deficit accounting (`03a`, `03c`) |
-| `P0-W6a` | `04` full projection: prompts, choices, and the evaluation prompt |
+| `P0-W6a` | `04` full projection: prompts and choices |
 | `P0-W6b` | `05` full validation and release contracts |
 | `P0-W6c` | Review queue, ledgers, and the export gate |
 | `P0-W6d` | Evaluation material and grader |
@@ -162,7 +162,7 @@ depends on it.
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | In progress — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and one exercised slow-loop round are implemented; the full-pool plan cost is measured and fixed (`03a` census bounded and filtered, `O9` of the nov-28 rerun plan); the end-to-end plan run over the real pool is deferred to the revision after `O3b`, whose identity change re-executes `02b` anyway |
-| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | Open |
+| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts and choices | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | In progress — clue, reference, provenance, and choice-description rendering and their tests landed; the constructed identity golden record is pinned and compared; the item closes on the owner's pool review against `prompt-content.md` §5 |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
@@ -901,19 +901,23 @@ close these before a balanced release.
 
 ## P0-W6 — `04`, `05`, and the release contracts
 
-### P0-W6a — `04` full projection: prompts, choices, and the evaluation prompt
+### P0-W6a — `04` full projection: prompts and choices
 
-- `04`: the full projection, choices, and the evaluation-namespace prompt.
+- `04`: the full projection — the question, the clue list, the provenance
+  labels, and the multiple-choice block; only the `dataset` namespace exists.
 - The constructed identity golden record: `03b` constructs the identity task
-  from `box-identity-top-face`'s program and task description, and the record
-  pins the pool. It carries the `Identity` and `Multiple choice` matrix rows
-  (`DS-REQ-42`), and the golden-record test compares its `choices` and
-  `gold_answer`.
+  from `box-identity-top-face`'s program and task description and pins the pool.
+  It carries the `Identity` and `Multiple choice` rows (`DS-REQ-42`), and the
+  golden-record test compares its `choices` and `gold_answer`.
 
 **Pass condition.** The prompt and choice tests pass; the constructed identity
 golden record's `choices` are compared, and the owner checks the pool against
 `prompt-content.md` §5; a sample row is answer-free and its `prompt_sha256`
 recomputes from the rendered bytes.
+
+**State.** The renderer and its tests are implemented, the
+`box-identity-top-face` golden record is checked in, and the construction test
+iterates every record; the owner's pool review is the remaining pass item.
 
 ### P0-W6b — `05` full validation and release contracts
 

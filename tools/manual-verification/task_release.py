@@ -53,13 +53,13 @@ class AnswerValueKind(StrEnum):
 
 
 class Point3D(BaseModel):
-    """A point in the program frame, as canonical decimal text."""
+    """A point in the program frame, as the release stores it: three numbers."""
 
     model_config = ConfigDict(extra="ignore")
 
-    x: str
-    y: str
-    z: str
+    x: float
+    y: float
+    z: float
 
 
 class BoundingBox(BaseModel):
@@ -327,6 +327,34 @@ def execute_program(text: str) -> Any:
     raise RuntimeError("program defined no Workplane or Shape to render")
 
 
+def canonical_number(value: float) -> str:
+    """One number as canonical decimal text (`DS-REQ-14`).
+
+    The answer precision is four significant figures, and a value inside the
+    clear-case margin of zero prints as `0` rather than as a signed zero.
+    """
+
+    if abs(value) < 1e-9:
+        return "0"
+    return format(value, ".4g")
+
+
+def point_text(point: Point3D) -> str:
+    """A point as `(x, y, z)`."""
+
+    return (
+        f"({canonical_number(point.x)}, "
+        f"{canonical_number(point.y)}, "
+        f"{canonical_number(point.z)})"
+    )
+
+
+def box_text(box: BoundingBox) -> str:
+    """A bounding box as `min (x, y, z) max (x, y, z)`."""
+
+    return f"min {point_text(box.min)} max {point_text(box.max)}"
+
+
 def answer_display(row: ReleaseRow) -> str:
     """Render the gold answer as the reviewer should read it."""
 
@@ -341,9 +369,9 @@ def answer_display(row: ReleaseRow) -> str:
         case AnswerValueKind.BOOLEAN:
             return str(answer.boolean)
         case AnswerValueKind.POINT:
-            return str(answer.point)
+            return point_text(answer.point) if answer.point is not None else ""
         case AnswerValueKind.BOUNDING_BOX:
-            return str(answer.bounding_box)
+            return box_text(answer.bounding_box) if answer.bounding_box is not None else ""
         case AnswerValueKind.STRUCTURED:
             return str(answer.structured)
     raise ValueError(f"unsupported answer kind: {answer.answer_kind}")

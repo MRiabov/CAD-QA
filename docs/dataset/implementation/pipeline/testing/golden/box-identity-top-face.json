@@ -1,0 +1,134 @@
+{
+  "schema_version": 3,
+  "golden_id": "box-identity-top-face",
+  "construction": {
+    "constructor_version": "03b-m3-v1",
+    "construction_seed": 0,
+    "definition_schema_version": "cadqa-task-v2",
+    "graph_schema_version": "cadqa-graph-v2"
+  },
+  "program": {
+    "program_id": "cadqaprog:8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "program_sha256": "8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "state_scope": "final",
+    "possible_answer_count": 6,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "identity",
+    "native_answer_format": "multiple_choice",
+    "answer_format": "multiple_choice",
+    "geometry_required": true
+  },
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The target face touches the top of the axis-aligned bounding box.",
+      "subject": {
+        "kind": "target"
+      },
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "categorical_feature",
+        "feature": "position",
+        "value": "max_z"
+      },
+      "narrows": {
+        "before": 6,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "gold_answer": "D",
+    "choices": [
+      {
+        "label": "A",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "min_z"
+          }
+        }
+      },
+      {
+        "label": "B",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "max_y"
+          }
+        }
+      },
+      {
+        "label": "C",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "max_x"
+          }
+        }
+      },
+      {
+        "label": "D",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "max_z"
+          }
+        }
+      },
+      {
+        "label": "E",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "min_y"
+          }
+        }
+      },
+      {
+        "label": "F",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "min_x"
+          }
+        }
+      }
+    ],
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "answer_schema_version": "cadqa-answer-v1",
+    "answer_evidence": {
+      "evidence_kind": "measured",
+      "evidence_rule": "identity",
+      "evidence_refs": [
+        {
+          "kind": "node",
+          "subject": {
+            "category": "face",
+            "filters": {
+              "position": "max_z"
+            }
+          }
+        }
+      ],
+      "answer_equivalent_set": [
+        {
+          "subject": {
+            "category": "face",
+            "filters": {
+              "position": "max_z"
+            }
+          }
+        }
+      ],
+      "point_probe": null
+    }
+  }
+}

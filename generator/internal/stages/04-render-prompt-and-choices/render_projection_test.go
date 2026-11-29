@@ -1,0 +1,264 @@
+package render_prompt_and_choices
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+)
+
+const testProgramText = "import cadquery as cq\n\nresult = cq.Workplane(\"XY\").box(10, 20, 5)\n"
+
+func volumeDefinition() iocontracts.TaskDefinition {
+	value := "1000"
+	tolerance := iocontracts.AnswerTolerance{
+		ValueKind: iocontracts.ToleranceAbsolute,
+		ValueText: stringPointer("0.5"),
+		Unit:      stringPointer(string(iocontracts.UnitCubicMillimetre)),
+	}
+	return iocontracts.TaskDefinition{
+		TaskID:                   "cadqatask:volume",
+		DefinitionSHA256:         "definition",
+		AnswerSHA256:             "answer",
+		ProgramID:                "cadqaprog:program",
+		ProgramSHA256:            "program",
+		CadevolveProgramFamilyID: "family",
+		Split:                    iocontracts.SplitTrain,
+		Subset:                   iocontracts.SubsetWarmup,
+		TargetCategory:           iocontracts.TargetSolidState,
+		AnswerMeaning:            iocontracts.AnswerVolume,
+		AnswerFormat:             iocontracts.FormatNumber,
+		NativeAnswerFormat:       iocontracts.FormatNumber,
+		GoldAnswer:               iocontracts.AnswerValue{ValueKind: "number", NumberText: &value},
+		Tolerance:                &tolerance,
+		ScoringRule:              iocontracts.ScoringNumericTolerance,
+		AnswerSchemaVersion:      "cadqa-answer-v1",
+		TaskReasoningStepCount:   3,
+		TaskClueStepCount:        2,
+		PossibleAnswerCount:      1,
+		GeometryRequired:         true,
+		TargetBinding:            iocontracts.TargetBinding{ValueKind: "entity"},
+		TaskClues: []iocontracts.TaskClue{
+			targetClue(iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+				Measurement: "volume", Comparator: "lt", Threshold: stringPointer("995"),
+			}}, 0),
+			{
+				ClueID: "clue-2", Order: 2, ClueType: iocontracts.ClueProperty,
+				Subject: iocontracts.BindingRef{ValueKind: "target"},
+				Check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+					Measurement: "volume", Comparator: "gt", Threshold: stringPointer("5"),
+				}},
+			},
+		},
+		ClueReductionFormProfile: []iocontracts.ClueReductionFormEntry{
+			{ClueType: iocontracts.ClueProperty},
+			{ClueType: iocontracts.ClueProperty},
+		},
+		AnswerEvidence: iocontracts.AnswerEvidence{
+			EvidenceKind: iocontracts.EvidenceMeasured,
+			EvidenceRule: "volume",
+			AnswerEquivalentSet: []iocontracts.AnswerEquivalentEntry{{
+				Subject: "final",
+				Answer:  iocontracts.AnswerValue{ValueKind: "number", NumberText: &value},
+			}},
+		},
+	}
+}
+
+// TestProjectRendersThePromptLayout pins the frame line, the fenced program,
+// the question, the numbered clues in canonical order, the answer-free prompt,
+// the recomputed hash, and the copied answer columns.
+func TestProjectRendersThePromptLayout(t *testing.T) {
+	dataset := testDataset(t)
+	definition := volumeDefinition()
+
+	row, err := project(definition, Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project: %v", err)
+	}
+
+	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up.\n") {
+		t.Fatalf("prompt does not start with the frame line: %q", firstLine(row.Prompt))
+	}
+	programBlock := "```python\n" + strings.TrimSuffix(testProgramText, "\n") + "\n```"
+	if !strings.Contains(row.Prompt, programBlock) {
+		t.Fatalf("prompt does not carry the program in a fenced block:\n%s", row.Prompt)
+	}
+	questionIndex := strings.Index(row.Prompt, "What is the volume of the target solid state?")
+	firstClueIndex := strings.Index(row.Prompt, "1. The volume of the target solid state is less than 995.")
+	secondClueIndex := strings.Index(row.Prompt, "2. The volume of the target solid state is greater than 5.")
+	if questionIndex < 0 || firstClueIndex < 0 || secondClueIndex < 0 {
+		t.Fatalf("prompt does not carry the question and both clues in order:\n%s", row.Prompt)
+	}
+	if !(questionIndex < firstClueIndex && firstClueIndex < secondClueIndex) {
+		t.Fatalf("prompt parts are out of order:\n%s", row.Prompt)
+	}
+	if strings.Contains(row.Prompt, "1000") {
+		t.Fatalf("the prompt states the gold answer:\n%s", row.Prompt)
+	}
+	if row.PromptSHA256 != sha256Text(row.Prompt) || len(row.PromptSHA256) != 64 {
+		t.Fatalf("prompt_sha256 = %q does not recompute", row.PromptSHA256)
+	}
+	if len(row.Choices) != 0 {
+		t.Fatalf("a numeric task carries %d choices", len(row.Choices))
+	}
+	if len(row.ClueTypes) != 2 || row.ClueTypes[0] != iocontracts.ClueProperty {
+		t.Fatalf("clue_types = %v", row.ClueTypes)
+	}
+	if row.GoldAnswer.NumberText == nil || *row.GoldAnswer.NumberText != "1000" {
+		t.Fatalf("gold_answer = %+v", row.GoldAnswer)
+	}
+	if row.AnswerEvidence.AnswerEquivalentCount != 1 || row.AnswerSHA256 != definition.AnswerSHA256 {
+		t.Fatalf("answer columns were not copied: %+v", row.AnswerEvidence)
+	}
+	if strings.Contains(row.Prompt, "\n\n\n") {
+		t.Fatalf("the prompt keeps a run of three newlines:\n%s", row.Prompt)
+	}
+}
+
+// TestProjectRendersTheIdentityChoices pins the identity row: the lettered
+// descriptions are the release candidates and the gold label is copied.
+func TestProjectRendersTheIdentityChoices(t *testing.T) {
+	dataset := testDataset(t)
+	positions := []string{"max_z", "min_z", "max_x", "min_x", "max_y"}
+	pool := make([]iocontracts.ChoicePoolEntry, 0, len(positions))
+	for index, position := range positions {
+		pool = append(pool, iocontracts.ChoicePoolEntry{
+			Label:     choiceLabel(index),
+			Candidate: iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
+			DistinguishingFacts: []iocontracts.ChoiceFact{{
+				ValueKind:   "categorical",
+				Categorical: &iocontracts.CategoricalCheck{Feature: "position", Value: position},
+			}},
+		})
+	}
+	gold := "C"
+	definition := volumeDefinition()
+	definition.TaskID = "cadqatask:identity"
+	definition.TargetCategory = iocontracts.TargetFace
+	definition.AnswerMeaning = iocontracts.AnswerIdentity
+	definition.AnswerFormat = iocontracts.FormatMultipleChoice
+	definition.NativeAnswerFormat = iocontracts.FormatMultipleChoice
+	definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "label", Label: &gold}
+	definition.Tolerance = nil
+	definition.ScoringRule = iocontracts.ScoringExact
+	definition.ChoicePool = pool
+	definition.AnswerEvidence = iocontracts.AnswerEvidence{
+		EvidenceKind: iocontracts.EvidenceMeasured,
+		EvidenceRule: "identity",
+		AnswerEquivalentSet: []iocontracts.AnswerEquivalentEntry{{
+			Subject: "face",
+			Answer:  iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
+		}},
+	}
+
+	row, err := project(definition, Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project: %v", err)
+	}
+
+	if len(row.Choices) != len(pool) {
+		t.Fatalf("choices = %d entries, want %d", len(row.Choices), len(pool))
+	}
+	for index, choice := range row.Choices {
+		if choice.Label != pool[index].Label {
+			t.Fatalf("choice %d label = %q, want %q", index+1, choice.Label, pool[index].Label)
+		}
+		if choice.Candidate == "" || strings.HasPrefix(choice.Candidate, pool[index].Label+". ") {
+			t.Fatalf("choice %d candidate = %q", index+1, choice.Candidate)
+		}
+		if !strings.Contains(row.Prompt, pool[index].Label+". "+choice.Candidate) {
+			t.Fatalf("prompt does not carry the %s option %q:\n%s", pool[index].Label, choice.Candidate, row.Prompt)
+		}
+	}
+	if row.GoldAnswer.Label == nil || *row.GoldAnswer.Label != gold {
+		t.Fatalf("gold label = %v, want %q", row.GoldAnswer.Label, gold)
+	}
+	if strings.Count(row.Prompt, gold+". ") != 1 {
+		t.Fatalf("the gold label does not appear exactly once in its choice line:\n%s", row.Prompt)
+	}
+}
+
+// TestRenderIsByteIdenticalAcrossJobs pins the parallel merge: the same
+// definitions written by one worker and by four produce the same part bytes.
+func TestRenderIsByteIdenticalAcrossJobs(t *testing.T) {
+	definitions := make([]iocontracts.TaskDefinition, 0, 3)
+	for index := 0; index < 3; index++ {
+		definition := volumeDefinition()
+		definition.TaskID = "cadqatask:" + string(rune('a'+index))
+		definitions = append(definitions, definition)
+	}
+	render := func(jobs int) map[string][]byte {
+		parts := t.TempDir()
+		input := Input{
+			Definitions:            definitions,
+			ProgramText:            map[string]string{"program": testProgramText},
+			Templates:              testTemplates(t),
+			ReleaseSeed:            7,
+			PartsDirectory:         parts,
+			ShardCount:             1,
+			Jobs:                   jobs,
+			ArtifactIdentitySHA256: renderFirstRevision,
+			GeneratorVersion:       "test",
+		}
+		if _, err := Run(context.Background(), input); err != nil {
+			t.Fatalf("run with %d jobs: %v", jobs, err)
+		}
+		files := map[string][]byte{}
+		entries, err := os.ReadDir(parts)
+		if err != nil {
+			t.Fatalf("read parts: %v", err)
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(parts, entry.Name()))
+			if err != nil {
+				t.Fatalf("read %s: %v", entry.Name(), err)
+			}
+			files[entry.Name()] = data
+		}
+		return files
+	}
+
+	sequential := render(1)
+	parallel := render(4)
+
+	if len(sequential) == 0 || len(sequential) != len(parallel) {
+		t.Fatalf("sequential wrote %d parts, parallel wrote %d", len(sequential), len(parallel))
+	}
+	for name, data := range sequential {
+		if !bytes.Equal(data, parallel[name]) {
+			t.Fatalf("%s differs between the sequential and parallel render", name)
+		}
+	}
+}
+
+// testTemplates loads the committed templates for a Run test.
+func testTemplates(t *testing.T) iocontracts.PromptTemplateSet {
+	t.Helper()
+	templates, err := shared.LoadPromptTemplates(filepath.Join("..", "..", "..", "config", "prompts.yaml"))
+	if err != nil {
+		t.Fatalf("load prompts: %v", err)
+	}
+	return templates
+}
+
+func firstLine(text string) string {
+	if index := strings.IndexByte(text, '\n'); index >= 0 {
+		return text[:index]
+	}
+	return text
+}

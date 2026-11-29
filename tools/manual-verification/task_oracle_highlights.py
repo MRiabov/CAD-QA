@@ -29,6 +29,7 @@ from task_geometry import (
     face_fingerprint,
     vertex_fingerprint,
 )
+from task_release import canonical_number
 from task_oracle_schema import (
     AngleRelationCheck,
     AnswerMeaning,
@@ -120,9 +121,7 @@ class SolidIndex:
 def _text(value: float) -> str:
     """The canonical four-significant-figure text a record filter carries."""
 
-    if abs(value) < 1e-9:
-        return "0"
-    return format(value, ".4g")
+    return canonical_number(value)
 
 
 def _matches_number(value: float, text: str) -> bool:

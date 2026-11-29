@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 5
-version: cadqa_prompt_v15
+version: cadqa_prompt_v16
 
 namespaces:
   dataset:
@@ -275,9 +275,7 @@ namespaces:
 
       dataset.clue.property.threshold:
         variants:
-          - "{{subject}} has a {{measurement_label}} {{comparator_label}} {{value}}."
           - "The {{measurement_label}} of {{subject}} is {{comparator_label}} {{value}}."
-          - "{{subject}} satisfies a {{measurement_label}} that is {{comparator_label}} {{value}}."
         placeholders:
           subject: reference
           measurement_label: label.metric
@@ -312,7 +310,6 @@ namespaces:
 
       dataset.clue.property.range:
         variants:
-          - "{{subject}} has a {{measurement_label}} between {{range_min}} and {{range_max}}."
           - "The {{measurement_label}} of {{subject}} lies between {{range_min}} and {{range_max}}."
         placeholders:
           subject: reference
@@ -341,7 +338,6 @@ namespaces:
       dataset.clue.comparison:
         variants:
           - "The {{measurement_label}} of {{subject}} is {{comparator_label}} the {{reference_measurement_label}} of {{reference}}."
-          - "{{subject}} has a {{measurement_label}} that is {{comparator_label}} the {{reference_measurement_label}} of {{reference}}."
         placeholders:
           subject: reference
           measurement_label: label.metric
@@ -379,7 +375,7 @@ namespaces:
           profile_kind_label: label.cadquery_profile_kind
           line: integer
 
-      dataset.choice.fact.categorical:
+      dataset.choice.fact.categorical.face_surface_kind:
         variants:
           - "the {{surface_kind_label}} {{target_label}}"
           - "the {{target_label}} with a {{surface_kind_label}} surface"
@@ -387,7 +383,15 @@ namespaces:
           surface_kind_label: label.face_surface_kind
           target_label: label.target_category
 
-      dataset.choice.fact.measurement:
+      dataset.choice.fact.categorical.position:
+        variants:
+          - "the {{target_label}} touching the {{position_label}} of the axis-aligned bounding box"
+          - "the {{target_label}} at the {{position_label}} of the axis-aligned bounding box"
+        placeholders:
+          target_label: label.target_category
+          position_label: label.frame_position
+
+      dataset.choice.fact.property.threshold:
         variants:
           - "the {{target_label}} whose {{measurement_label}} is {{comparator_label}} {{value}}"
         placeholders:
@@ -396,17 +400,61 @@ namespaces:
           comparator_label: label.comparator
           value: number
 
+      dataset.choice.fact.property.range:
+        variants:
+          - "the {{target_label}} whose {{measurement_label}} is between {{range_min}} and {{range_max}}"
+        placeholders:
+          target_label: label.target_category
+          measurement_label: label.metric
+          range_min: number
+          range_max: number
+
+      dataset.choice.fact.property.direction:
+        variants:
+          - "the {{target_label}} whose outward normal is {{comparator_label}} {{value}} degrees from {{axis_label}}"
+        placeholders:
+          target_label: label.target_category
+          axis_label: label.axis
+          comparator_label: label.comparator
+          value: number
+
+      dataset.choice.fact.comparison:
+        variants:
+          - "the {{target_label}} whose {{measurement_label}} is {{comparator_label}} the {{reference_measurement_label}} of {{reference}}"
+        placeholders:
+          target_label: label.target_category
+          measurement_label: label.metric
+          comparator_label: label.comparator
+          reference_measurement_label: label.metric
+          reference: reference
+
       dataset.choice.fact.relation:
         variants:
-          - "the {{target_label}} {{relation_label}} {{reference}}"
+          - "the {{target_label}} that is {{relation_label}} {{reference}}"
         placeholders:
           target_label: label.target_category
           relation_label: label.relation
           reference: reference
 
-      dataset.choice.fact.provenance:
+      dataset.choice.fact.relation.angle:
+        variants:
+          - "the {{target_label}} at an angle {{comparator_label}} {{value}} degrees from {{reference}}"
+        placeholders:
+          target_label: label.target_category
+          comparator_label: label.comparator
+          value: number
+          reference: reference
+
+      dataset.choice.fact.provenance.operation:
         variants:
           - "the {{target_label}} created by {{provenance_label}}"
+        placeholders:
+          target_label: label.target_category
+          provenance_label: text
+
+      dataset.choice.fact.provenance.profile:
+        variants:
+          - "the {{target_label}} built from {{provenance_label}}"
         placeholders:
           target_label: label.target_category
           provenance_label: text
@@ -414,8 +462,6 @@ namespaces:
       dataset.choice.description:
         variants:
           - "{{label}}. {{description}}"
-          - "{{label}}: {{description}}"
         placeholders:
           label: label.choice_label
           description: text
-
