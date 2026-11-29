@@ -2,7 +2,8 @@
 
 # First dataset release — bug review, 2026-11-29
 
-**Status:** review record, 2026-11-29. It logs what a review of the
+**Status:** review record, 2026-11-29, updated the same day after `B2`, `B3`,
+and `B5` landed and `B7` was reproduced. It logs what a review of the
 `w5-plan-full-pool` `run0007` release found, the evidence for each finding,
 and the code or document that owns it. It owns order and state; it owns no
 contract. A behaviour change named here is written into its owner document
@@ -39,20 +40,20 @@ checks. The defects are in presentation, grading tolerance, and acceptance of
 degenerate geometry, and one of them (B1) makes every multiple-choice row
 unusable for training.
 
-| ID | Finding | Scope | Class | Blocks the release |
-|---|---|---|---|---|
-| B1 | A choice option is a conjunction of every distinguishing fact | 962 | design defect | yes |
-| B2 | The correct choice is the last option 48% of the time | 962 | code defect | yes |
-| B3 | Grading tolerance is up to 50% of the answer | 640 | code defect | yes |
-| B4 | Scientific notation in prompt prose and `number_text` | 1,388 | code defect | no, but shipped |
-| B5 | `a edge` instead of `an edge` | 1,708 | code + doc gap | no |
-| B6 | Degenerate geometry accepted as a task target | 4 | missing gate | yes |
-| B7 | Region centroid is the origin in all but three rows | 19 | open question | unknown |
-| B8 | P1 provenance vocabulary in a P0 release | 155 | scope leak | yes |
-| B9 | `facing ±x` is decided by a `1 - 1e-9` dot product | 1,496 clues | open question | unknown |
-| B10 | Prompt copy is hardcoded in Go | all | contract breach | no |
-| B11 | The answer-equivalent set reaches 184 entities | 78 | by design, revisit | no |
-| B12 | The release mix misses the balance policy | all | expected in skeleton | no |
+| ID | Finding | Scope | Class | Blocks the release | State |
+|---|---|---|---|---|---|
+| B1 | A choice option is a conjunction of every distinguishing fact | 962 | design defect | yes | open |
+| B2 | The correct choice is the last option 48% of the time | 962 | code defect | yes | fixed, `ef16d47` |
+| B3 | Grading tolerance is up to 50% of the answer | 640 | code defect | yes | fixed, `dba14be` |
+| B4 | Scientific notation in prompt prose and `number_text` | 1,388 | code defect | no, but shipped | open |
+| B5 | `a edge` instead of `an edge` | 1,708 | code + doc gap | no | fixed, `1cd8a07` |
+| B6 | Degenerate geometry accepted as a task target | 4 | missing gate | yes | open |
+| B7 | Region centroid is the origin in all but three rows | 19 | task-selection defect | no | open: 18 trivial, 1 degenerate, 1 tool body |
+| B8 | P1 provenance vocabulary in a P0 release | 155 | scope leak | yes | open |
+| B9 | `facing ±x` is decided by a `1 - 1e-9` dot product | 1,496 clues | open question | unknown | open |
+| B10 | Prompt copy is hardcoded in Go | all | contract breach | no | open |
+| B11 | The answer-equivalent set reaches 184 entities | 78 | by design, revisit | no | open |
+| B12 | The release mix misses the balance policy | all | expected in skeleton | no | open |
 
 B1–B3 and B6 are the ones I would fix before the owner's manual pass, because
 the manual pass cannot judge a row whose options are 6 kB of run-on text, whose
@@ -74,10 +75,11 @@ A. the edge whose centroid Y coordinate is greater than -15.5 and the edge whose
    centroid Z coordinate is greater than -3.319 and ... (up to 150,033 chars)
 ```
 
-**Evidence.** 961 of the 962 multiple-choice rows carry at least three
-repeated `the <category>` phrases in one option. Distinguishing facts per
-option: median 42, 90th percentile 117, maximum 1,463. Median rendered option
-6,352 chars, maximum 150,033. Median prompt for an identity row 36,686 chars
+**Evidence.** 904 of the 962 multiple-choice rows repeat the target noun
+phrase more than twice inside one option. Distinguishing facts per option:
+median 42, 90th percentile 117, maximum 1,463. Rendered option: median 3,782
+characters, mean 6,352, maximum 150,033, and 6,307 options exceed 500
+characters. Median prompt for an identity row 36,686 chars
 against 1,414 for every other answer format; 41 prompts exceed 100,000 chars
 and the largest is 893,177. The release table is 106 MB, of which 55 MB is
 prompt text and most of that is choice copy.
@@ -167,8 +169,17 @@ same position for the majority of identity rows, and a model can learn that
 prior. This is a leak of the answer into the answer space, not a cosmetic
 ordering issue.
 
-**What to do.** Assign labels after the pool is final, from a hash that is
-independent of selection: for example sort the kept entries by
+**Fixed 2026-11-29 in `ef16d47`.** The final pool now sorts by a
+domain-separated label hash, `sha256(task_id, "choice-label", candidate)`,
+while selection keeps its original hash, so the kept set is unchanged and the
+gold position is uniform. `Test03bGoldLabelDoesNotTrackSelection` pins it. The
+check is re-run with the `census` subcommand in section 5, which reports the
+position distribution per pool size; the row is `clear` when no position holds
+more than a quarter of its pool size.
+
+The original recommendation, kept for the record: assign labels after the pool
+is final, from a hash that is independent of selection: for example sort the
+kept entries by
 `sha256(task_id || "\x00" || label_salt || "\x00" || answer_text)` with a salt
 fixed per task, or insert the gold entry and re-derive its position from the
 task's construction seed. Add a release check on the label distribution: no
@@ -195,7 +206,16 @@ tolerance is `0.0005`, a thousand times tighter than what ships. A scorer that
 accepts 0.5 on a length of 1 accepts "0.5 to 1.5" as correct, and a
 one-clue warmup row with that tolerance is answerable by guessing.
 
-**What to do.** Derive the tolerance from the significant-figure count, not
+**Fixed 2026-11-29 in `dba14be`.** The place is now read from the value
+rounded to four significant figures, so `2` states `0.0005` and `1e4` states
+`5`, and a point or bounding box takes the coarsest component. `DS-REQ-14` now
+says the last stated place is a property of the stated precision, not of the
+printed text. The `census` subcommand recomputes the rule and reports how many
+rows still disagree with it; it reads `clear` when that count and the share
+above 1% are both zero.
+
+The original recommendation, kept for the record: derive the tolerance from the
+significant-figure count, not
 from the printed digits: `0.5 × 10^(floor(log10(|value|)) - 3)` for four
 significant figures, with the same rule `halfUnitText` already implements,
 applied to the *stated precision* rather than the *printed text*. Keep
@@ -240,9 +260,11 @@ release.
 
 **Why it matters.** Wording quality in training data; nothing depends on it.
 
-**What to do.** The renderer picks the article form from the rendered noun's
-first sound, and the doc states the three forms. A render-time check on
-`a [aeiou]` in clue text makes it a regression test.
+**Fixed 2026-11-29 in `1cd8a07`.** The renderer picks the indefinite article
+from the reference phrase's first sound, `prompt-templates.md` states the three
+forms, and `render_reference_test.go` pins the choice. `census` counts
+`a edge` again on a re-export; run0007 predates the fix, so it still reads
+open there.
 
 ### B6 — degenerate geometry accepted as a task target
 
@@ -280,28 +302,76 @@ a profile whose wire does not bound a valid face is not a target. This is a new
 gate, so it lands in `02b-execute-cadquery.md` and `02c-build-cad-graph.md`
 before the code.
 
-### B7 — region centroid is the origin
+### B7 — region centroid is the origin: reproduced, one row is a tool body
 
-**Observed.** 19 of the 22 region-position tasks answer exactly `(0, 0, 0)`,
+**Question.** 19 of the 22 region-position tasks answer exactly `(0, 0, 0)`,
 all of them `warmup` with one reasoning step; the other three answer
-`(0, 34.126, 0)`, `(-10, 89, -14)`, and `(0, 0, -1)`.
+`(0, 34.126, 0)`, `(-10, 89, -14)`, and `(0, 0, -1)`. Is that the correct
+centre of mass of the material the feature adds or removes, or is it an
+unimplemented centroid that falls back to the origin?
 
-**Where.** The region node carries a sign in the graph
-(`attributes.region.region_sign`) but no shape; the centroid comes from the
-measurement on the region. If the region is the material a feature removes from
-a body centred on the origin, `(0,0,0)` is the correct centre of mass and the
-cell is merely low-diversity. If the region is the tool body, the answer is
-wrong.
+**Where the region comes from.** `runtime.md` and `s02b_regions.py` define a
+region as the material one operation changes: the whole after state for a
+construction, `after - before` for added material, `before - after` for removed
+material, and nothing for `modify`. The region node carries only the sign; the
+centroid is the region row's `centroid` column in `02b`.
 
-**Why it matters.** A cell whose answer is the origin in 86% of its rows is
-guessable, and a reviewer cannot tell a correct answer from an unimplemented
-one.
+**Reproduced.** `check_release_findings.py region` resolves the target region's
+operation from the graph, re-executes the program, and compares the gold with
+the body the operation creates and with the material delta. The 22 rows fall
+into four groups:
 
-**What to do.** Confirm which body the region measurement reads, by taking one
-of these rows, drawing both bodies, and comparing. If the answer is correct,
-cap the cell: the warmup subset should not spend 19 rows on a constant answer.
-This is the one item I would raise to the owner as a question rather than a
-defect.
+| Group | Rows | Target region | Gold vs recomputed | Verdict |
+|---|---|---|---|---|
+| Warmup, origin primitive | 18 | the construction body (`box`/`cylinder`), centred on the origin | exact | correct, trivial |
+| Warmup, zero-volume revolve | 1 (`37ee2ccf…`) | the construction body of `b1fe9cc7…`, volume `0` | exact but meaningless | B6 defect |
+| Main, removed material | 1 (`5233e2c1…`) | `wp29.cut(...)`, `899.95` at `(0,34.126,0)` | exact | correct |
+| Main, tool body | 1 (`57a83abd…`) | `wp31.extrude(-4)`, the cylindrical cutter at `(-10,89,-14)` | exact | wrong premise |
+
+Representative recomputations:
+
+| Task | Region sign | Operation | Gold | Creates | Delta |
+|---|---|---|---|---|---|
+| `0274c3f5…` | added | `wp1.cylinder(...)` | `(0,0,0)` | `4.96e6` at `(0,0,0)` | previous state is not a body |
+| `57a83abd…` | added | `wp31.extrude(-4)` | `(-10,89,-14)` | `2123.72` at `(-10,89,-14)` | previous state is not a body |
+| `5233e2c1…` | removed | `wp29.cut(...)` | `(0,34.126,0)` | `6.05e5` at `(-0.043,0.043,0)` | `899.95` at `(0,34.126,0)` |
+
+So the measurement is not a fallback. For an added region the answer is the
+centre of mass of the body the operation creates; for a removed region it is
+the material delta. Eighteen zero rows are `box`/`cylinder` primitives whose
+construction region is the whole body, centred on the origin; `(0,0,-1)` is a
+box with asymmetric z extents `[-4,2]`, also correct.
+
+**The one real defect.** `57a83abd…` targets the *tool body* of a cutter.
+`wp32 = wp31.extrude(-4)` builds a cylinder that `wp35 = wp29.cut(wp34)` is
+meant to subtract from a 1 mm tube. All twelve cutter bodies have a
+zero-volume intersection with the tube (`intersect` is `0` for `wp10`, …,
+`wp76`), so every cut is a no-op: the state after each cut and the final
+`wp77` all measure `34730.306785 mm³`, exactly the tube volume, and the states
+agree to twelve digits. The graph therefore has 13 `added` regions and no
+`removed` one, and the target is a floating cylinder that is never material of
+the part. This is exactly the case B7 asked about ("if the region is the tool
+body, the answer is wrong"), and it is not a measurement bug: the binding
+accepts a construction region that no final state contains.
+
+**Why it still matters.** A cell whose answer is the origin in 86% of its rows
+is guessable, and nothing in the release marks it as a warmup. The
+`57a83abd…` row is worse than low diversity: its premise is wrong, and the
+region candidate set is `MC-113`, which is still open.
+
+**What to do.** No measurement change.
+
+- Cap the warmup cell so the subset does not spend 19 rows on one constant
+  answer.
+- Remove the degenerate `37ee2ccf…` row with B6's gate.
+- Settle `MC-113`: a region candidate must be a region of the final state, or a
+  clue must name the operation, and a construction region of a tool body that
+  no later operation uses is not a target. `57a83abd…` is the concrete
+  counterexample that keeps this open.
+- The no-op cuts in `57a83abd…` are a program question, not a region question:
+  the cutter and the tube do not intersect. Decide whether such an operation is
+  a failure record or a legitimate zero-change operation before treating the
+  empty removed-region set as correct.
 
 ### B8 — P1 provenance vocabulary in a P0 release
 
@@ -330,24 +400,27 @@ be removed in either case, because it collapses the task reasoning step count.
 
 **Observed.** 1,496 clue references are a direction phrase (`a face facing -y`).
 `graph.go::facesAxis` accepts a face whose outward normal satisfies
-`dot(normal, axis) > 1 - 1e-9`, so a face tilted by about `4.5e-5` radians is
-already not facing that axis.
+`dot(normal, axis) > 1 - 1e-9`, so a normal off the axis by about `4.5e-5`
+radians is already not facing that axis.
 
-**Evidence.** Task `cadqatask:06f8bbe4…` asks for the length of an edge with
-`centroid X > -1.25` that is an edge of a face facing `-y`. My independent
-reading of the prompt keeps 56 edges (lengths 5, 5.000766, 16, 24, 200.15,
-200.17); the pipeline keeps 19, all length 5, because the x=100 faces carry a
-1° tilt and fail the test. The task is correct under the implementation, but a
-reader cannot tell a 1° face from a `-y` face.
+**Reproduced.** `check_release_findings.py facing` on
+`cadqatask:06f8bbe4…`, the task whose target is an edge of a `-y` face: the
+program has 90 faces. Twelve pass the exact test at `0.000000°`; the next two
+(areas 3,237 and 1,800, the x=100 walls) sit at **`1.002574°`**. Nothing lies
+between. So the reference set is 12 faces and would be 14 under any rule with a
+margin of about `1.003°`, and no threshold between `0` and `1.003°` changes
+the answer. The task is correct under the implementation; a reader cannot tell
+whether "facing `-y`" includes a wall tilted by one degree, and the pipeline
+decides it with a `1e-9` cliff.
 
 **Why it matters.** `predicate_margin` covers measurement predicates, not
 categorical direction. A boolean operation that leaves a normal with a `1e-8`
-error changes the reference set with no margin, so the same program can produce
-a different task across kernel builds. That is also a rerun-determinism risk,
-though not one I observed in this release.
+error moves a face across the cliff with no margin, so the same program can
+produce a different task across kernel builds. That is also a rerun-determinism
+risk, though not one I observed in this release.
 
 **What to do.** Give the direction predicate a stated margin (for example a
-1° band, or the same clear-case margin scaled by the solid diagonal), and say
+1° margin, or the same clear-case margin scaled by the solid diagonal), and say
 in the clue text what "facing" means. This is a contract question for
 `task-structure.md` section 2.2 and `graph-content.md`, so it is an open
 question for the owner before code.
@@ -437,27 +510,48 @@ already tracked by the plan.
 
 ## 4. Proposed order
 
-1. **B2** first: it is a five-line change in one function and it removes an
-   answer leak from every identity row.
-2. **B3** next: a tolerance change is local and it changes the scores of rows
-   that currently pass with half an answer.
-3. **B6**: a gate, so it is a document change first, then `02b`/`02c`.
-4. **B1** needs the owner's rule before code; it is the largest change and the
+1. **B6**: a gate, so it is a document change first, then `02b`/`02c`.
+2. **B1** needs the owner's rule before code; it is the largest change and the
    only one that rewrites a contract sentence.
-5. **B4**, **B5**, **B10** together: one renderer pass over number text and
+3. **B4** and **B10** together: one renderer pass over number text and
    reference phrases, with the template group move in the same change.
-6. **B7** and **B9** are owner questions, not work items.
+4. **B8** is a scope decision: drop provenance from a P0 construction, or say
+   the release is not P0.
+5. **B9** is an owner question, not a work item.
 
 ## 5. Reproduction
 
-```bash
-# 100-row stratified sample, compact form
-uv run python runs/manual_verification/w5-plan-full-pool/review/sample.py
+The release-wide numbers are recomputed by
+`tools/manual-verification/check_release_findings.py`; the contract is
+[`check-release-findings.md`](../../docs/dataset/implementation/devtools/check-release-findings.md).
 
-# independent answer check over the sample: re-executes each program and
-# recomputes the answer with CadQuery/OCP, then reports mismatches
-uv run python runs/manual_verification/w5-plan-full-pool/review/verify_answers.py
+```bash
+RELEASE=runs/manual_verification/w5-plan-full-pool/runs/run0007/release/current
+GRAPH=runs/manual_verification/w5-plan-full-pool/runs/run0007/02c-build-cad-graph/parts
+CHECK="uv run python tools/manual-verification/check_release_findings.py"
+
+# B1, B2, B3, B4, B5, B6, B8, B11, B12 in one pass, with task IDs
+$CHECK census --release $RELEASE
+
+# B7: the region answer against the created body and the material delta
+$CHECK region --release $RELEASE --graph $GRAPH --task cadqatask:0274c3f5...
+
+# B9: the facing predicate's margin, face by face
+$CHECK facing --release $RELEASE --task cadqatask:06f8bbe4... --axis=-y
+
+# B6: what the program that shipped a zero answer actually builds
+$CHECK program --release $RELEASE --task cadqatask:89253be4...
 ```
 
-The flagged task IDs in section 2 open in the dataset browser by pasting them
-into the search box; `search` matches `task_id`, `program_id`, and prompt text.
+`run0007` was exported before `dba14be`, `ef16d47`, and `1cd8a07` landed, so
+`census` on it still reports `B2`, `B3`, and `B5` open: the table predates the
+fixes. Re-export a run at the current generator and the same command should
+report all three `clear`.
+A `clear` means the number changed, not that the row-level review passed. The
+100-row sample and the independent answer check are written for this run under
+`runs/manual_verification/w5-plan-full-pool/review/`, which is not committed:
+`sample.py` writes `sample-100.txt`, and `verify_answers.py` re-executes each
+sampled program and recomputes the answer with CadQuery/OCP.
+
+Task IDs open in the dataset browser by pasting them into the search box;
+`search` matches `task_id`, `program_id`, and prompt text.

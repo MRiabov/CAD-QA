@@ -77,4 +77,5 @@ never asks for a verdict on them.
 | [`brep-projection.md`](brep-projection.md) | Re-derives the shape-derived runtime tables from persisted BREP and compares them with the executed capture, as the `O4` determinism and cost check. | `available`; the result is a no-go (`DS-ADR-25`) |
 | [`residual-sample.md`](residual-sample.md) | Draws the pinned pool sample, runs the CAD graph kernel-oracle differential, and writes the dataset release geometry residual ledger. | `planned`; the contract is written |
 | [`yield-report.md`](yield-report.md) | Measures accepted definitions per program, per family, and per step count on a 50–100-program draw, and writes the construction yield report. | `available` |
+| [`check-release-findings.md`](check-release-findings.md) | Recomputes a review record's release-wide numbers and, for one task, the region, direction, and program geometry behind them. | `available` |
 | Don't-say checker | Enforces the glossary's Don't-say table and the identifier renames. | `available`; see [`../../../docs-conventions.md`](../../../docs-conventions.md) |
