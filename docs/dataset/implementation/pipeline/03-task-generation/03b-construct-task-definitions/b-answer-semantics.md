@@ -65,11 +65,14 @@ whose measurement is the answer measurement is not admissible: it would state
 the answer value. A choice whose entries share every admissible fact is rejected
 by `choice_pool_valid`; it is not padded with prose.
 
-`03b` orders the pool by a stable hash of `(task_id, candidate)` and assigns
-labels from the fixed alphabet `A` to `G` in that order. The order and the
-labels are therefore construction output: the correct answer is not always in
-the same position, no render step chooses a position, and the pool is hashed
-with its labels.
+`03b` orders the pool by a stable *label* hash of
+`(task_id, label_salt, candidate)`, where `label_salt` is the fixed ASCII
+string `choice-label`, and assigns labels from the fixed alphabet `A` to `G` in
+that order. The label hash is domain-separated from the selection hash below,
+so a candidate's position does not depend on whether it was kept directly or
+inserted to retain the gold candidate. The order and the labels are therefore
+construction output: the correct answer is not always in the same position, no
+render step chooses a position, and the pool is hashed with its labels.
 
 **More than seven real options.** The penultimate answer candidate set can hold
 more than seven entries. The selection is deterministic and keeps the gold
@@ -80,9 +83,14 @@ candidate:
 3. otherwise sort by `sha256(task_id, canonical_answer)` ascending and keep the
    first seven;
 4. if the gold candidate is not among the seven, replace the kept candidate with
-   the largest hash with the gold candidate;
-5. re-sort the kept seven by `sha256(task_id, canonical_answer)` and assign
-   labels `A` to `G`.
+   the largest selection hash with the gold candidate;
+5. sort the kept seven by `sha256(task_id, "choice-label", canonical_answer)`
+   and assign labels `A` to `G`.
+
+Selection and labelling use different hashes: the selection hash decides which
+candidates are kept, and the label hash decides their positions. Re-sorting the
+kept set by the selection hash would put an inserted gold candidate last by
+construction, because the candidate it replaced held the largest kept hash.
 
 The replacement is visible in the ledger only as the pool the definition
 carries; the dropped real options are not padding and are not an error. A set

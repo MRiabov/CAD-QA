@@ -44,14 +44,14 @@
     }
   ],
   "answer": {
-    "gold_answer": "D",
+    "gold_answer": "B",
     "choices": [
       {
         "label": "A",
         "subject": {
           "category": "face",
           "filters": {
-            "position": "min_z"
+            "position": "min_y"
           }
         }
       },
@@ -60,7 +60,7 @@
         "subject": {
           "category": "face",
           "filters": {
-            "position": "max_y"
+            "position": "max_z"
           }
         }
       },
@@ -78,7 +78,7 @@
         "subject": {
           "category": "face",
           "filters": {
-            "position": "max_z"
+            "position": "min_x"
           }
         }
       },
@@ -87,7 +87,7 @@
         "subject": {
           "category": "face",
           "filters": {
-            "position": "min_y"
+            "position": "max_y"
           }
         }
       },
@@ -96,7 +96,7 @@
         "subject": {
           "category": "face",
           "filters": {
-            "position": "min_x"
+            "position": "min_z"
           }
         }
       }

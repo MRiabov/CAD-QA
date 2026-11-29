@@ -14,7 +14,9 @@ label present, and descriptions rendered from distinct typed facts. An identity
 pool entry's candidate is an entity answer, not a label or a number. A pool of
 five that repeats an answer value is rejected, not trimmed to four. A pool with
 more than seven real candidates keeps seven, keeps the gold candidate, and drops
-the largest-hash others; two runs produce the same seven and the same labels. A
+the largest-hash others; two runs produce the same seven and the same labels,
+and an inserted gold candidate is not forced into the last label because the
+label order uses a hash independent of the selection hash. A
 pool whose entries share every admissible fact is rejected by
 `choice_pool_valid` rather than given prose.
 
@@ -74,7 +76,7 @@ expression before `03b` exists.
 
 | Contract test | Implementation |
 |---|---|
-| `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a typed fact per entry, and a distinct fact signature per entry. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor. |
+| `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bGoldLabelDoesNotTrackSelection` covers a gold candidate inserted after falling outside the kept seven, which must not take the last label more often than the label hash dictates; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a typed fact per entry, and a distinct fact signature per entry. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor. |
 | `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |

@@ -19,13 +19,19 @@ const (
 
 var choiceLabels = []string{"A", "B", "C", "D", "E", "F", "G"}
 
+// choiceLabelSalt domain-separates the hash that orders the final pool from the
+// hash that selects it. Without it an inserted gold candidate, whose selection
+// hash is larger than every kept hash by construction, always sorts last.
+const choiceLabelSalt = "choice-label"
+
 // choiceGroup is one distinct answer in the penultimate set.
 type choiceGroup struct {
-	text     string
-	answer   iocontracts.AnswerValue
-	subject  uuid.UUID
-	rowIndex int
-	hash     string
+	text      string
+	answer    iocontracts.AnswerValue
+	subject   uuid.UUID
+	rowIndex  int
+	hash      string
+	labelHash string
 }
 
 // buildChoicePool builds the P0 multiple-choice pool from the penultimate
@@ -97,11 +103,13 @@ func (p *constructionPass) buildChoicePool(projected *projection, chain []evalua
 
 // selectChoiceGroups applies the >7 rule: it hashes each group by the task and
 // the group's answer text, keeps the seven smallest hashes, and replaces the
-// largest kept hash with the gold group when the gold group fell outside. The
-// returned order is the label order, so the selection is deterministic.
+// largest kept hash with the gold group when the gold group fell outside. It
+// then orders the final pool by a domain-separated label hash, so the selected
+// order and the label order are independent and the gold position is uniform.
 func selectChoiceGroups(groups []choiceGroup, taskID, goldText string) []choiceGroup {
 	for index := range groups {
 		groups[index].hash = string(shared.SHA256Bytes([]byte(taskID + "\x00" + groups[index].text)))
+		groups[index].labelHash = string(shared.SHA256Bytes([]byte(taskID + "\x00" + choiceLabelSalt + "\x00" + groups[index].text)))
 	}
 	if len(groups) > choiceMaximum {
 		sort.SliceStable(groups, func(left, right int) bool { return groups[left].hash < groups[right].hash })
@@ -123,7 +131,7 @@ func selectChoiceGroups(groups []choiceGroup, taskID, goldText string) []choiceG
 		}
 		groups = kept
 	}
-	sort.SliceStable(groups, func(left, right int) bool { return groups[left].hash < groups[right].hash })
+	sort.SliceStable(groups, func(left, right int) bool { return groups[left].labelHash < groups[right].labelHash })
 	return groups
 }
 

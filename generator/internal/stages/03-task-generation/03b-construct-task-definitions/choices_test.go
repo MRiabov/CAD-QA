@@ -38,6 +38,48 @@ func Test03bMultipleChoicePoolSelection(t *testing.T) {
 	}
 }
 
+// Test03bGoldLabelDoesNotTrackSelection pins the label-order rule: the final
+// pool is ordered by a label hash that is independent of the selection hash, so
+// a gold candidate inserted after falling outside the kept set is not forced
+// into the last label. With 40 candidates the gold group falls outside the kept
+// seven in most draws, which is the case that used to make G the usual answer.
+func Test03bGoldLabelDoesNotTrackSelection(t *testing.T) {
+	groups := make([]choiceGroup, 0, 40)
+	for index := 0; index < 40; index++ {
+		groups = append(groups, choiceGroup{text: fmt.Sprintf("candidate-%02d", index), rowIndex: index})
+	}
+	goldText := groups[len(groups)-1].text
+	const draws = 200
+	last := 0
+	labels := map[string]struct{}{}
+	for draw := 0; draw < draws; draw++ {
+		selected := selectChoiceGroups(append([]choiceGroup{}, groups...), fmt.Sprintf("task-%d", draw), goldText)
+		if len(selected) != choiceMaximum {
+			t.Fatalf("selected %d groups, want %d", len(selected), choiceMaximum)
+		}
+		found := false
+		for index, group := range selected {
+			if group.text != goldText {
+				continue
+			}
+			found = true
+			labels[choiceLabels[index]] = struct{}{}
+			if index == len(selected)-1 {
+				last++
+			}
+		}
+		if !found {
+			t.Fatalf("draw %d dropped the gold group", draw)
+		}
+	}
+	if last*100 > draws*40 {
+		t.Fatalf("the gold group took the last label in %d of %d draws, want at most 40%%", last, draws)
+	}
+	if len(labels) < choiceMaximum-2 {
+		t.Fatalf("the gold group took only %d distinct labels over %d draws", len(labels), draws)
+	}
+}
+
 // Test03bChoicePoolRejectsSmallPenultimate pins the five-choice floor: a
 // penultimate set of four distinct answers is a rejection, not a shorter pool.
 func Test03bChoicePoolRejectsSmallPenultimate(t *testing.T) {

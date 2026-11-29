@@ -32,8 +32,11 @@ WRITE:
 
 TRANSFORM:
 
-- the pool has 5-7 entries, ordered by a stable hash of `(task_id, candidate)`
-  and labelled `A` to `G` in that order
+- the pool has 5-7 entries; the selection hash `sha256(task_id, candidate)`
+  chooses the seven and the kept set retains the gold candidate, while the
+  label hash `sha256(task_id, "choice-label", candidate)` orders them and
+  labels `A` to `G`, so the gold position does not track whether it was
+  inserted
 - each entry is `label, candidate, distinguishing_facts, error_mode`
 - every candidate comes from the penultimate answer candidate set and no two are
   equal under `same_answer`; identity uses entities, a numeric answer uses
