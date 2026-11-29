@@ -20,7 +20,7 @@ func Test03bValidityRecordIsComplete(t *testing.T) {
 		ProgramSHA256:            graph.programSHA256,
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 7, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 7, 0, testConstructionLimits)
 	projected := mustProject(t, graph, iocontracts.TargetFace, iocontracts.AnswerArea)
 	accepted := 0
 	for witness := range projected.rows {
@@ -127,7 +127,7 @@ func assertValidityRecordComplete(t *testing.T, graph *graphView, projected *pro
 	// predicate_margin and its detail.
 	marginDetail := checks["predicate_margin"].Detail
 	for index, clue := range definition.TaskClues {
-		ok, margin, err := satisfiesMargin(graph, projected, clue.Check)
+		ok, margin, err := satisfiesMargin(graph, projected, clue.Check, nil)
 		if err != nil {
 			t.Fatalf("clue %d margin: %v", index+1, err)
 		}

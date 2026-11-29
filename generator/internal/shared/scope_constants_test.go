@@ -17,8 +17,8 @@ func TestLoadScopeConstants(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if version != 4 {
-		t.Fatalf("version = %d, want the committed revision 4", version)
+	if version != 5 {
+		t.Fatalf("version = %d, want the committed revision 5", version)
 	}
 	if hash == "" {
 		t.Fatalf("file hash is empty")

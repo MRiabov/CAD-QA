@@ -2,19 +2,47 @@
 
 **Parent:** [`../README.md`](../README.md).
 
-**Status:** draft, 2026-11-22; rebuilt 2026-11-25 and 2026-11-27. Defines the
-hand-authored gold task format, the first thirteen records, and the coverage
-gaps. The gold queries pass. Every record was rebuilt against the 2026-11-24
-requirement revisions — categorical features and the measured direction,
-one-condition references, the clue reduction form rename, the provenance
-workplane removal, and the pair-angle relation — and validates against
-`schema_version` 3. The owner reviewed and accepted the set on 2026-11-25 and
-accepted the three re-verified records on 2026-11-27. The later center-naming
-and distance-copy change altered two questions, and the 2026-11-27 pair-answer
-rebuild moved `box-top-bottom-distance` and `box-top-front-angle` onto a
-clue-bound reference (the angle record now runs on the box-with-hole program so
-both of its clues are necessary). All thirteen records are `verified`; a record
-added later starts as `proposed`.
+**Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28, and
+2026-11-29. Defines the hand-authored gold task format, the gold records that
+carry the P0 vocabulary matrix, and the coverage table. The gold queries pass.
+Every record validates against `schema_version` 3. The owner reviewed and
+accepted the first thirteen records on 2026-11-25 and 2026-11-27; the
+2026-11-28 `P0-W4b` revision added nine records (two identity records, a
+provenance record, vertex position at step counts 4 and 5, region volume,
+CadQuery profile area, hole-floor area, and the `selected_in_earlier_clue`
+chain), replaced `box-top-front-angle` with `box-chamfer-slant-angle`, and
+rewrote seven programs from a chained CadQuery call into the two top-level
+assignments `02a` accepts. The owner checked the six program rewrites and
+accepted them. The owner rejected `box-six-features-identity` on 2026-11-29: it
+answered a question about a program line, had no shape-dependent step, and a
+fair feature question needs a feature measurement and an aggregation. `Feature`
+and `Provenance` moved to P1
+([`DS-REQ-43`](../../../../../requirements/decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
+and the record was removed. The records whose task content is new or changed
+are under owner review; each record's `verification` block is the current
+verdict, and the owner accepted `box-chamfer-slant-angle`,
+`box-membership-outside`, and `box-vertex-position` on 2026-11-29 while
+reviewing the browser. The owner rejected `box-identity-top-face` on 2026-11-29
+because its answer value is the descriptor token `max_z`, which is not a
+reader-facing option. It is not a carrier: `Identity` and `Multiple choice` are
+carried by the constructed golden record at `P0-W6a` (`DS-REQ-42`), and the
+rejected record stays checked in as review history. The owner also rejected the
+third clue of `box-with-hole-edge-length-earlier-clue` on 2026-11-29: a
+comparison against the set clue 2 left is the ordering predicate "not the
+maximum", which is P1 aggregation. Its `selected_in_earlier_clue` cell moves to
+`box-with-hole-face-area-earlier-clue`, a face-area task whose relation clue
+reads the set the first clue left; the rejected record stays checked in as
+review history.
+
+The identity record is not reviewable as multiple choice in gold mode. The
+task-construction oracle is pre-construction and carries no choice pool: the
+pool is a `03b` construction output
+([`b-answer-semantics.md`](../../../03-task-generation/03b-construct-task-definitions/b-answer-semantics.md)),
+stored on the golden record after construction
+([`golden/README.md`](../../golden/README.md#35-answer)) and rendered by `04`.
+The reviewer can check the target entity and the clue chain, but not the
+lettered options, so the constructed golden record is the carrier and the
+oracle is not.
 
 ## 1. What a task-construction oracle is
 
@@ -92,11 +120,18 @@ The top-level mapping has twelve keys:
 | `verified_by`, `verified_at` | The human who approved a `verified` record, and when. |
 | `rationale` | Why the record is trustworthy, or what is still unchecked. |
 | `gold_query` | `status` (`passed`, `failed`, `not_run`), the observed `stdout`, and `checked_at`. |
+| `rejection` | `null`, or the rejection: `reason`, `rejected_by`, and `rejected_at`. |
 
 `proposed` means the record is machine-checked but a human has not read it. A
 `proposed` oracle cannot gate a release. `verified` requires a named human.
 `stale` means the environment or the contract moved; the record is re-derived
 and re-verified, not reused.
+
+`rejection` is not a fourth status. A rejected record stays `proposed`, so it
+still cannot gate a release, and the rejection names the work that must happen
+before it can be accepted; only an `accept` clears it. The browser's `accept`
+and `reject` controls and the `--accept`/`--reject` verbs write the same block.
+A `verified` record has no rejection.
 
 The `gold_query` block is the machine check. The test re-runs the query and
 compares its output with `expected_stdout`; a passing block with a different
@@ -178,7 +213,10 @@ A relation check is one of two shapes, discriminated by `relation_shape`:
 | `angle` | `measurement` (`angle`), `comparator`, `threshold`, `object` | The derived `Angle` predicate between the target and the reference. |
 
 A comparison check carries `measurement`, `comparator`, and `reference`; a
-provenance check carries exactly one of `operation` or `cadquery_profile`.
+provenance check carries exactly one of `operation` or `cadquery_profile`. A
+comparison reference is a filtered set: a `clue_id` reference on a comparison is
+an ordering clue, and `03b` rejects it as `unsupported_clue_combination`
+(`DS-REQ-07`, `task-structure.md` section 2.2).
 
 The first clue starts at `possible_answer_count`; each clue ends where the next
 one starts; every clue strictly narrows and is necessary, so dropping it from
@@ -204,8 +242,13 @@ set.
 
 A numeric answer is canonical decimal text at 4 significant figures, and its
 tolerance is explicit. An integer, boolean, or label answer is exact. The
-answer-equivalent set is non-empty, and every entry gives the answer value under
-`same_answer`.
+oracle's `label` value kind holds an identity answer's descriptor text, while
+the release's `label` is the `A`–`G` choice position. The schema only requires a
+non-empty string, so a graph value validates at the record level even when it is
+not a reader-facing option; that is why `box-identity-top-face` validates and is
+still rejected. The pool cell is carried by the constructed golden record
+(`DS-REQ-42`). The answer-equivalent set is non-empty, and every entry gives the
+answer value under `same_answer`.
 
 ### 3.7 `gold_query`
 
@@ -337,30 +380,48 @@ unit = 1 mm, areas mm², volumes mm³, angles degrees. Display spellings such as
    records that pass, and rewrites only the files whose bytes change. It never
    changes the answer; a query that prints something else is a failure.
 6. Read the record as a reviewer: is the task unambiguous, is the clue chain
-   true, is the answer the one a careful human would give? The
+   true, is the answer the one a careful human would give? For a vertex target,
+   the answer must be a real three-edge corner of the solid, not a seam or split
+   endpoint that exists only in the B-rep topology. The
    [dataset browser](../../../../devtools/dataset-browser.md#gold-oracles) opens
    every record with its program render, answer, clue chain, gold query,
-   coverage, and exclusions. Accept the record when the answer is yes:
+   coverage, and exclusions. The render colours the target and each clue
+   reference whose descriptor names a face, edge, or vertex on the final solid,
+   and leaves a region, feature, CadQuery-profile, or operation reference to the
+   clue text
+   ([`dataset browser`](../../../../devtools/dataset-browser.md#gold-oracles)).
+   The browser's review queue puts a record with no verdict first, then a
+   rejected record, then a stale one, then a verified one, so the next record to
+   read is at the top. Record the verdict in the detail panel, or with the CLI:
 
    ```bash
    uv run python tools/manual-verification/verify_task_oracles.py --record <slug> \
      --accept --by <your name>
+   uv run python tools/manual-verification/verify_task_oracles.py --record <slug> \
+     --reject --by <your name> --note "the question restates the clue"
    ```
 
-   `--accept` writes `verified`, `verified_by`, and `verified_at` and runs no
-   gold query, so acceptance costs one kernel import for the version stamp
-   rather than one per record. It refuses a record whose gold-query check is not
-   `passed`, whose recorded stdout differs from `expected_stdout`, or whose
-   recorded environment differs from the current one; those need a `--write`
-   first. It does not rewrite `rationale`: that sentence is the reviewer's
-   argument for the record, not a restatement of the audit fields. Edit it in
-   the same commit when it still says the review is pending.
+   `--accept` writes `verified`, `verified_by`, and `verified_at`, clears any
+   rejection, and runs no gold query, so acceptance costs one kernel import for
+   the version stamp rather than one per record. It refuses a record whose
+   gold-query check is not `passed`, whose recorded stdout differs from
+   `expected_stdout`, or whose recorded environment differs from the current
+   one; those need a `--write` first. It does not rewrite `rationale`: that
+   sentence is the reviewer's argument for the record, not a restatement of the
+   audit fields. Edit it in the same commit when it still says the review is
+   pending.
+
+   `--reject` writes `verification.rejection` (`reason`, `rejected_by`,
+   `rejected_at`) and leaves the record `proposed`, so a rejected record still
+   cannot gate a release. The reason is the work item that must be done before
+   the record can be accepted. Both verbs write the record atomically and are
+   the same code path the browser's `accept` and `reject` controls call.
 
 ## 7. What the test proves
 
-**Status:** `missing`. The `03b` Go test
-(`generator/internal/stages/03-task-generation/03b-construct-task-definitions/03b_construct_task_definitions_test.go`)
-lands with the constructor and proves:
+**Status:** `exists` (`Test03bTaskConstructionOracleRecords` in
+`generator/internal/stages/03-task-generation/03b-construct-task-definitions/oracle_test.go`).
+The test proves:
 
 - every record is discoverable and its slug matches the file stem;
 - the record has exactly the documented shape; a misspelled or extra field
@@ -372,16 +433,19 @@ lands with the constructor and proves:
   internally consistent;
 - the answer value, tolerance, scoring rule, parameter, and equivalent set are
   consistent with the answer meaning and format;
-- when CadQuery is installed, every gold query prints its `expected_stdout`.
+- when CadQuery is installed, every gold query prints its `expected_stdout`;
+- an accepted record is constructed by `03b` and its answer and clue chain
+  match; a rejected record is schema-checked but not constructed, because it is
+  review history and the rejection names the work item that must land first.
 
-The last check needs CadQuery and OCP; it is skipped when the Python
+The gold-query check needs CadQuery and OCP; it is skipped when the Python
 interpreter or CadQuery is absent. Run `verify_task_oracles.py` by hand before a
 release.
 
-It does not prove that `03b` reproduces the record. That test is a TDD pin in
-[`03b-construct-task-definitions`](../../03-task-generation/03b-construct-task-definitions/README.md)
-and lands with the constructor. It also does not prove that the record is the
-only valid reading of the task; that is the owner review.
+It does not prove that the record is the only valid reading of the task; that is
+the owner review. The construction half deliberately skips a rejected record: a
+rejection is not a task shape to pin, and the record stays checked in only as
+review history.
 
 ## 8. Records
 
@@ -390,14 +454,22 @@ only valid reading of the task; that is the owner review.
 | [`box-volume`](box-volume.json) | What is the volume of the target solid state? | `1000` |
 | [`box-face-count`](box-face-count.json) | How many faces does the target solid state have? | `6` |
 | [`box-membership-inside`](box-membership-inside.json) | Is the point `(0, 0, 0)` inside the target solid state? | `true` |
-| [`box-membership-outside`](box-membership-outside.json) | Is the point `(1, 1, 3)` inside the target solid state? | `false` |
+| [`box-membership-outside`](box-membership-outside.json) | Is the point `(1.2, -5.5, 3.1)` inside the target solid state? | `false` |
 | [`box-extent`](box-extent.json) | What is the bounding box of the target solid state? | `(-5, -10, -2.5)`–`(5, 10, 2.5)` |
+| [`box-identity-top-face`](box-identity-top-face.json) | Which face satisfies the condition below? | `max_z` (rejected) |
 | [`box-with-hole-top-face-area`](box-with-hole-top-face-area.json) | What is the area of the target face? | `187.4` |
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |
+| [`box-with-hole-hole-floor-area`](box-with-hole-hole-floor-area.json) | What is the area of the target face? | `12.57` |
+| [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the target CadQuery profile? | `12.57` <!-- dont-say: allow --> |
+| [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target region? | `25.13` |
 | [`box-top-bottom-distance`](box-top-bottom-distance.json) | What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box? | `5` |
-| [`box-top-front-angle`](box-top-front-angle.json) | What is the angle between the target face and the face touching the left of the axis-aligned bounding box? | `90` |
+| [`box-chamfer-slant-angle`](box-chamfer-slant-angle.json) | What is the angle between the target face and the face touching the back of the axis-aligned bounding box? | `45` |
 | [`box-bottom-face-area-by-angle`](box-bottom-face-area-by-angle.json) | What is the area of the target face? | `200` |
+| [`box-vertex-position`](box-vertex-position.json) | What is the position of the target vertex? | `(-5, -10, -2.5)` |
 | [`box-with-hole-edge-length`](box-with-hole-edge-length.json) | What is the length of the target edge? | `12.57` |
+| [`box-with-hole-edge-length-earlier-clue`](box-with-hole-edge-length-earlier-clue.json) | What is the length of the target edge? | `10` (rejected) |
+| [`box-with-hole-face-area-earlier-clue`](box-with-hole-face-area-earlier-clue.json) | What is the area of the target face? | `25.13` |
+| [`stacked-vertex-position-step-5`](stacked-vertex-position-step-5.json) | What is the position of the target vertex? | `(10, -9, 5)` |
 | [`box-with-hole-material-change`](box-with-hole-material-change.json) | What volume does the `cutBlind` operation remove? | `-25.13` |
 | [`box-with-hole-topology-change`](box-with-hole-topology-change.json) | How many faces does the `cutBlind` operation add? | `2` |
 
@@ -411,15 +483,15 @@ a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|
-| Identity | Multiple choice | — | **Gap.** Needs a program whose penultimate candidate set has at least five real candidates. A two-clue identity task on the box leaves fewer than five. |
-| Volume | Number | `box-volume` | Covered |
-| Area | Number | `box-with-hole-top-face-area` | Covered |
+| Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
+| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected (`MC-113`) |
+| Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered; the `box-with-hole-profile-area` record is rejected (`MC-112`) |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
-| Angle | Number | `box-top-front-angle` | Covered |
+| Angle | Number | `box-chamfer-slant-angle` | Covered |
 | Count | Integer | `box-face-count` | Covered |
 | Membership | Yes or no | `box-membership-inside`, `box-membership-outside` | Covered, both labels |
-| Position | 3D coordinate | `box-with-hole-top-face-centroid` | Covered |
+| Position | 3D coordinate | `box-with-hole-top-face-centroid`, `box-vertex-position`, `stacked-vertex-position-step-5` | Covered |
 | Extent | Bounding box | `box-extent` | Covered |
 | Material change | Number | `box-with-hole-material-change` | Covered |
 | Topology change | Integer | `box-with-hole-topology-change` | Covered |
@@ -432,28 +504,31 @@ Target categories:
 | Category | Records | Status |
 |---|---|---|
 | Solid state | volume, face count, membership (both labels), extent | Covered |
-| Face | area, position, distance, angle | Covered |
+| Face | area (measured value, range, and categorical feature), position, distance, angle, earlier-clue adjacency | Covered |
 | Edge | length | Covered |
+| Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is rejected because its region clues are undefined (`MC-113`) |
 | Operation | material change, topology change | Covered |
-| Feature, vertex, CadQuery profile, region | — | **Gap.** Each needs at least one record; the matrix names them as `P0-W4b` work items. |
+| Feature | — | P1 (`DS-REQ-43`) |
+| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected (`MC-112`) |
+| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected (`MC-113`) |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:
 
 | Clue type | Records | Status |
 |---|---|---|
-| Property | area (measurement range), position (categorical feature), angle (measured direction) | Covered |
-| Relation | edge length (named `has_edge`), bottom-face area (pair angle), top-bottom distance (pair angle) | Covered |
-| Comparison | front-face angle (area below the left face) | Covered |
-| Provenance | — | **Gap.** |
+| Property | area, centroid, centroid threshold, angle (measured direction), categorical `position` | Covered |
+| Relation | edge length (named `has_edge`), bottom-face area (pair angle), top-bottom distance (pair angle), chamfer slant (pair angle) | Covered |
+| Comparison | hole floor (area below a filtered face), stacked vertex position | Covered |
+| Provenance | — | P1 (`DS-REQ-43`) |
 | Aggregation | — | P1 |
 
 Clue reduction forms:
 
 | Form | Records | Status |
 |---|---|---|
-| `filtered` | edge length, bottom-face area, top-bottom distance, front-face angle | Covered |
-| `selected_in_earlier_clue` | — | **Gap.** |
+| `filtered` | edge length, bottom-face area, top-bottom distance, chamfer angle, hole floor, stacked vertex position | Covered |
+| `selected_in_earlier_clue` | earlier-clue face adjacency | Covered |
 | `aggregated` | — | P1 |
 | `cross_state` | — | P2 |
 
@@ -464,9 +539,9 @@ Answer formats:
 | Number | volume, area, length, distance, angle, material change | Covered |
 | Integer | count, topology change | Covered |
 | Yes or no | membership (both labels) | Covered |
-| 3D coordinate | position | Covered |
+| 3D coordinate | face centroid, vertex position at step counts 4 and 5 | Covered |
 | Bounding box | extent | Covered |
-| Multiple choice | — | **Gap.** Carried by the identity record. |
+| Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
 | Structured object | — | P1 |
 
 Task reasoning step count:
@@ -474,9 +549,10 @@ Task reasoning step count:
 | Steps | Records | Status |
 |---|---|---|
 | 1 | volume, count, membership (both labels), extent, material change, topology change | Covered |
-| 2 | area (pair angle), position, distance | Covered |
-| 3 | edge length, angle | Covered |
-| 4–5 | — | **Gap.** `P0-W4b` work items; the `selected_in_earlier_clue` record carries them. |
+| 2 | top-face area, top-face centroid, distance, bottom-face area | Covered |
+| 3 | edge length, chamfer angle, hole-floor area | Covered |
+| 4 | vertex position, earlier-clue face area | Covered |
+| 5 | stacked vertex position | Uncovered: the record is rejected; its region clues are undefined (`MC-113`) |
 | 6–10 | — | P1, gated by the dataset PRD section 6.1 |
 
 ## 10. What this set does not do

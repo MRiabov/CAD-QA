@@ -551,8 +551,8 @@ How a task clue's reference set is reduced from the entities of the graph:
 
 - `filtered` — the entities of a category that satisfy conditions, such as "a
   cylindrical face";
-- `selected_in_earlier_clue` — the set an earlier task clue bound, such as "the
-  faces from clue 1";
+- `selected_in_earlier_clue` — the set an earlier task clue left, such as "the
+  faces from clue 1"; in P0 that is the surviving possible-answer set;
 - `aggregated` — a set reduced to one entity by an extreme or rank;
 - `cross_state` — the before/after solid state pair.
 

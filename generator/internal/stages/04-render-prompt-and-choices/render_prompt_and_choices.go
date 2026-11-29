@@ -1,18 +1,21 @@
 // Package render_prompt_and_choices implements 04 render prompt and choices.
 //
-// The walking skeleton renders the volume question from prompts.yaml and
-// projects the definition into one release row. There are no clues and no
-// multiple-choice pool in the 03b-M1 definition.
+// It renders the question from the definition's typed answer parameter and
+// projects the definition into one release row. The clue list and choice block
+// in the prompt shell are still empty; the full projection, including clue and
+// choice descriptions, is P0-W6a.
 package render_prompt_and_choices
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -473,16 +476,85 @@ func renderQuestion(
 	if !ok {
 		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
 	}
-	label := ""
-	if labels, ok := dataset.Labels["target_category"]; ok {
-		label = labels[string(definition.TargetCategory)]
+	values, err := questionValues(definition, dataset)
+	if err != nil {
+		return "", err
 	}
-	if label == "" {
-		return "", fmt.Errorf("prompts.yaml has no target_category label for %q", definition.TargetCategory)
+	return renderTemplate(template, templateID, taskSeed(input.ReleaseSeed, definition.TaskID), values)
+}
+
+// questionValues fills a question template's placeholders from the definition's
+// typed answer parameter and evidence rule (prompt-templates.md#5). It never
+// reads the answer text, so the gold answer cannot leak into the question.
+func questionValues(definition iocontracts.TaskDefinition, dataset iocontracts.PromptNamespace) (map[string]string, error) {
+	values := make(map[string]string, 2)
+	target, err := labelValue(dataset, "target_category", string(definition.TargetCategory))
+	if err != nil {
+		return nil, err
 	}
-	return renderTemplate(template, templateID, taskSeed(input.ReleaseSeed, definition.TaskID), map[string]string{
-		"target_label": label,
-	})
+	values["target_label"] = target
+	parameter := definition.AnswerParameter
+	switch definition.AnswerMeaning {
+	case iocontracts.AnswerPosition:
+		if parameter == nil || parameter.PointKind == nil {
+			return nil, errors.New("position answer has no point kind")
+		}
+		label, err := labelValue(dataset, "position_parameter", *parameter.PointKind)
+		if err != nil {
+			return nil, err
+		}
+		values["parameter_label"] = label
+	case iocontracts.AnswerMembership:
+		if parameter == nil || parameter.Point == nil {
+			return nil, errors.New("membership answer has no point")
+		}
+		values["point"] = coordinateText(*parameter.Point)
+	case iocontracts.AnswerCount:
+		entity := strings.TrimSuffix(definition.AnswerEvidence.EvidenceRule, "_count")
+		label, err := labelValue(dataset, "counted_entity", entity)
+		if err != nil {
+			return nil, err
+		}
+		values["counted_label"] = label
+	case iocontracts.AnswerMaterialChange:
+		metric := strings.TrimSuffix(definition.AnswerEvidence.EvidenceRule, "_change")
+		label, err := labelValue(dataset, "metric", metric)
+		if err != nil {
+			return nil, err
+		}
+		values["change_label"] = label
+	case iocontracts.AnswerTopologyChange:
+		if parameter == nil || parameter.Category == nil {
+			return nil, errors.New("topology-change answer has no category")
+		}
+		label, err := labelValue(dataset, "counted_entity", *parameter.Category)
+		if err != nil {
+			return nil, err
+		}
+		values["category_label_plural"] = label
+	}
+	return values, nil
+}
+
+// labelValue looks one display label up. A missing table or key is a task
+// defect and names what is missing; there is no identifier fallback.
+func labelValue(dataset iocontracts.PromptNamespace, table, key string) (string, error) {
+	labels, ok := dataset.Labels[table]
+	if !ok {
+		return "", fmt.Errorf("prompts.yaml has no %s label table", table)
+	}
+	value, ok := labels[key]
+	if !ok || value == "" {
+		return "", fmt.Errorf("prompts.yaml has no %s label for %q", table, key)
+	}
+	return value, nil
+}
+
+// coordinateText renders a point in the program frame without re-rounding its
+// recorded decimal text (prompt-templates.md#5).
+func coordinateText(point iocontracts.Point3D) string {
+	format := func(value float64) string { return strconv.FormatFloat(value, 'g', -1, 64) }
+	return "(" + format(point.X) + ", " + format(point.Y) + ", " + format(point.Z) + ")"
 }
 
 func renderTemplate(

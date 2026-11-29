@@ -10,6 +10,7 @@ package construct_task_definitions
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sort"
 	"sync"
@@ -20,9 +21,10 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// ConstructorVersion is the 03b-M2 constructor version. The fact vocabulary and
-// the cost constants are part of it (TG-13).
-const ConstructorVersion = "03b-m2-v1"
+// ConstructorVersion is the 03b-M3 constructor version. The fact vocabulary, the
+// answer vocabulary, the choice-pool rule, and the cost constants are part of it
+// (TG-13).
+const ConstructorVersion = "03b-m3-v1"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
 const TaskDefinitionSchemaVersion = "cadqa-task-v1"
@@ -52,6 +54,9 @@ type Input struct {
 	ArtifactIdentitySHA256    iocontracts.Sha256
 	GeneratorVersion          string
 	ConstructionSeed          int64
+	// Limits are the four search bounds from the scope-constants record. Run
+	// rejects a zero bound rather than falling back to a code default.
+	Limits shared.ConstructionLimits
 }
 
 // programBuild is one program's construction result. index is the program's
@@ -61,6 +66,7 @@ type programBuild struct {
 	definitions []iocontracts.TaskDefinition
 	failures    []shared.FailureRecord
 	deficits    []iocontracts.DeficitEntry
+	costs       []constructionCost
 }
 
 // indexedProgram pairs a program with its position in the pass input.
@@ -130,7 +136,7 @@ func processShard(ctx context.Context, shard programShard, input Input, members,
 				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
 				return
 			}
-			results <- programBuild{index: item.index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits}
+			results <- programBuild{index: item.index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits, costs: outcome.costs}
 		}(item)
 	}
 	wait.Wait()
@@ -158,6 +164,21 @@ type Output struct {
 	Deficits []iocontracts.DeficitEntry
 	// RejectionCounts counts rejected attempts per closed failure reason.
 	RejectionCounts map[string]int
+	// Costs is the per-attempt search size of this pass, written as the run's
+	// construction cost sample so the scope-constants limits can be measured.
+	Costs []ConstructionCostSample
+}
+
+// ConstructionCostSample is one attempt's observed search size.
+type ConstructionCostSample struct {
+	ProgramSHA256          string                     `json:"program_sha256"`
+	TargetCategory         iocontracts.TargetCategory `json:"target_category"`
+	AnswerMeaning          iocontracts.AnswerMeaning  `json:"answer_meaning"`
+	TaskReasoningStepCount int                        `json:"task_reasoning_step_count"`
+	Candidates             int                        `json:"candidates"`
+	Facts                  int                        `json:"facts"`
+	Expansions             int                        `json:"expansions"`
+	Rechecks               int                        `json:"rechecks"`
 }
 
 // Run constructs definitions for every program into the plan's quota targets.
@@ -168,6 +189,9 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	programs := input.Programs
 	if len(programs) == 0 {
 		return Output{}, fmt.Errorf("03b needs at least one program graph")
+	}
+	if input.Limits.Candidates < 1 || input.Limits.Facts < 1 || input.Limits.Expansions < 1 || input.Limits.Rechecks < 1 {
+		return Output{}, fmt.Errorf("03b needs positive construction limits, got %+v", input.Limits)
 	}
 	output := Output{RejectionCounts: map[string]int{}}
 	jobs := input.Jobs
@@ -272,6 +296,18 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			}
 		}
 		output.Deficits = append(output.Deficits, result.deficits...)
+		for _, cost := range result.costs {
+			output.Costs = append(output.Costs, ConstructionCostSample{
+				ProgramSHA256:          programs[result.index].ProgramSHA256,
+				TargetCategory:         cost.Category,
+				AnswerMeaning:          cost.Meaning,
+				TaskReasoningStepCount: cost.Steps,
+				Candidates:             cost.Candidates,
+				Facts:                  cost.Facts,
+				Expansions:             cost.Expansions,
+				Rechecks:               cost.Rechecks,
+			})
+		}
 		for _, definition := range result.definitions {
 			taskIDs[result.index] = append(taskIDs[result.index], definition.TaskID)
 			if loadErr != nil {
@@ -345,6 +381,29 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}
 	if submitErr != nil {
 		return Output{}, submitErr
+	}
+	if len(output.Costs) > 0 {
+		sort.Slice(output.Costs, func(left, right int) bool {
+			a, b := output.Costs[left], output.Costs[right]
+			if a.ProgramSHA256 != b.ProgramSHA256 {
+				return a.ProgramSHA256 < b.ProgramSHA256
+			}
+			if a.TargetCategory != b.TargetCategory {
+				return a.TargetCategory < b.TargetCategory
+			}
+			if a.AnswerMeaning != b.AnswerMeaning {
+				return a.AnswerMeaning < b.AnswerMeaning
+			}
+			return a.TaskReasoningStepCount < b.TaskReasoningStepCount
+		})
+		document := map[string]any{
+			"plan_version":        input.Plan.PlanVersion,
+			"constructor_version": ConstructorVersion,
+			"samples":             output.Costs,
+		}
+		if err := shared.WriteJSONAtomic(filepath.Join(filepath.Dir(input.OutputDirectory), "costs.json"), document); err != nil {
+			return Output{}, err
+		}
 	}
 	return output, nil
 }

@@ -33,7 +33,10 @@ from task_oracle_schema import (
     SLUG,
     TOOL_VERSION,
     Environment,
+    GoldQueryStatus,
+    Rejection,
     TaskOracle,
+    VerificationStatus,
 )
 
 PRELUDE = """\
@@ -275,13 +278,73 @@ def record_text(oracle: TaskOracle) -> str:
 
 
 def write_record(path: Path, oracle: TaskOracle) -> bool:
-    """Write the record when its bytes change; return whether it did."""
+    """Write the record when its bytes change; return whether it did.
+
+    The write is atomic: a crash leaves the old record in place, never a
+    half-written one. The browser accepts and rejects records, so a write can
+    happen while another reader has the directory open.
+    """
 
     text = record_text(oracle)
     if path.read_text(encoding="utf-8") == text:
         return False
-    path.write_text(text, encoding="utf-8")
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
     return True
+
+
+def acceptance_blocker(
+    oracle: TaskOracle,
+    environment: Environment | None = None,
+) -> str | None:
+    """Why this record cannot be accepted, or ``None``."""
+
+    check = oracle.verification.gold_query
+    if check.status != GoldQueryStatus.PASSED:
+        return f"the gold query is {check.status.value}; run --write first"
+    if check.stdout != oracle.gold_query.expected_stdout:
+        return "the recorded stdout differs from expected_stdout; run --write first"
+    current = environment if environment is not None else current_environment()
+    if oracle.environment != current:
+        return (
+            "the recorded environment differs from the current one; run --write first"
+        )
+    return None
+
+
+def accept_oracle(
+    oracle: TaskOracle,
+    *,
+    by: str,
+    at: str,
+    environment: Environment | None = None,
+) -> None:
+    """Record a human acceptance, clearing any earlier rejection."""
+
+    blocker = acceptance_blocker(oracle, environment)
+    if blocker is not None:
+        raise ValueError(blocker)
+    oracle.verification.status = VerificationStatus.VERIFIED
+    oracle.verification.verified_by = by
+    oracle.verification.verified_at = at
+    oracle.verification.rejection = None
+
+
+def reject_oracle(oracle: TaskOracle, *, by: str, at: str, reason: str) -> None:
+    """Reject a record, keeping it proposed and naming the blocking reason."""
+
+    reason = reason.strip()
+    if not reason:
+        raise ValueError("a rejection needs a reason")
+    oracle.verification.status = VerificationStatus.PROPOSED
+    oracle.verification.verified_by = None
+    oracle.verification.verified_at = None
+    oracle.verification.rejection = Rejection(
+        reason=reason,
+        rejected_by=by,
+        rejected_at=at,
+    )
 
 
 if __name__ == "__main__":

@@ -145,6 +145,16 @@ benchmark `BenchmarkShardGraphViews` (skipped unless `CADQA_GRAPH_SHARD_DIR`
 names a `02c` part) reports the part's decode cost and allocation, so a
 per-program re-decode regression is visible.
 
+`test_03b_task_construction_oracles` — every checked-in record in
+[`oracles/task-construction/`](../../oracles/task-construction/README.md) is
+constructed from its program and typed task description through the record's
+pinned clue chain, and the definition matches the record's clues, answer,
+parameter, and evidence. Over the constructed set the test asserts the
+properties that make the record evidence: every accepted task is answer-unique
+under `same_answer`, every clue narrows its candidate set, and every clue is
+true of all final answer-equivalent candidates. A mismatch is a constructor,
+graph, or contract defect; the record is not edited to match the constructor.
+
 ## Failure-mode tests
 
 - `test_03b_probe_deficit` — a state with no surviving point probe yields a
@@ -181,15 +191,19 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_probe_deficit` | `Test03bProbeDeficit`. |
 | `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
 | `test_03b_construction_budget_exhausted` | `TestCoverSearchReportsBudgetExhaustion`. |
+| `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
 
-`P0-W4a` closes only when every `missing` row in this table has a passing test
-or a recorded contract rename. The table has one remaining `missing` row,
-`test_03b_shortcut_resistance`, which is a P1 rule and is not part of this
-milestone. The five tests the milestone closed — validity record completeness,
-geometry requirement, clue capability, answer projection once, and probe deficit
-— are the rows that were `missing` for `P0-W4a`; the constructed-row margin,
-disagreeing-answer prompt, and `m`-distinct-answer bound rows are no longer
-partial.
+`P0-W4b` adds the oracle-record row; the vocabulary half is the twenty
+records in
+[`oracles/task-construction/`](../../oracles/task-construction/README.md), and
+the property half is `assertOracleProperties`. `P0-W4a` closes only when every
+`missing` row in this table has a passing test or a recorded contract rename.
+The table has one remaining `missing` row, `test_03b_shortcut_resistance`, which
+is a P1 rule and is not part of this milestone. The five tests the milestone
+closed — validity record completeness, geometry requirement, clue capability,
+answer projection once, and probe deficit — are the rows that were `missing` for
+`P0-W4a`; the constructed-row margin, disagreeing-answer prompt, and
+`m`-distinct-answer bound rows are no longer partial.
 
 ## What this does not prove
 

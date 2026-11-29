@@ -2,7 +2,10 @@ package construct_task_definitions
 
 import (
 	"fmt"
+	"math"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
@@ -40,6 +43,7 @@ type validityContext struct {
 	subset         iocontracts.Subset
 	expectedSubset iocontracts.Subset
 	answerEvidence iocontracts.AnswerEvidence
+	bindings       map[string][]uuid.UUID
 }
 
 // validityResult is the record and the first failed rule, if any.
@@ -87,8 +91,13 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	checks = append(checks, pass("clue_narrows", ""))
 
 	// clue_necessary: removing a clue leaves at least two distinct answers, or
-	// changes the answer (DS-REQ-34, TG-1).
+	// changes the answer (DS-REQ-34, TG-1). A clue whose set a later
+	// selected_in_earlier_clue reads is necessary by the exception: removing it
+	// changes that reference set, which is the "or changes the answer" half.
 	for index := range context.chain {
+		if context.chainReferencedFrom(index) {
+			continue
+		}
 		remaining := context.possible.clone()
 		for other, clue := range context.chain {
 			if other != index {
@@ -112,16 +121,16 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	// predicate_margin: every predicate is decided by the clear-case margin.
 	marginDetails := make([]string, 0, len(context.chain))
 	for index, clue := range context.chain {
-		if clue.fact.check.Property == nil {
-			// A categorical or relation clue is exact; it has no measurement
-			// threshold to place between the clear-case ranges.
+		ok, margin, err := satisfiesMargin(context.graph, context.projection, clue.fact.check, context.bindings)
+		if err != nil {
+			return validityResult{}, err
+		}
+		if math.IsInf(margin, 1) {
+			// A categorical, relation, or provenance clue is exact; it has no
+			// measurement threshold to place between the clear-case ranges.
 			marginDetails = append(marginDetails, fmt.Sprintf("clue %d %s %s is exact",
 				index+1, predicateKind(clue.fact.check), checkOperand(clue.fact.check)))
 			continue
-		}
-		ok, margin, err := satisfiesMargin(context.graph, context.projection, clue.fact.check)
-		if err != nil {
-			return validityResult{}, err
 		}
 		if !ok {
 			return fail("predicate_margin", fmt.Sprintf("clue %d %s %s is decided by %g relative, below the margin %g (tolerance %g)",
@@ -176,8 +185,14 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	}
 	checks = append(checks, pass("answer_evidence_present", ""))
 
-	// choice_pool_valid: P0-W4a builds no multiple-choice pool.
-	checks = append(checks, pass("choice_pool_valid", "no multiple-choice pool"))
+	// choice_pool_valid: the pool is built after this record, and its build
+	// rejects the definition on a violated row. A non-multiple-choice task has
+	// no pool, which the rule allows.
+	if context.projection.format == iocontracts.FormatMultipleChoice {
+		checks = append(checks, pass("choice_pool_valid", "pool built from the penultimate answer candidate set"))
+	} else {
+		checks = append(checks, pass("choice_pool_valid", "no multiple-choice pool"))
+	}
 
 	result.record = iocontracts.ValidityRecord{
 		Checks:               checks,
@@ -185,6 +200,26 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 		SameAnswerHolds:      true,
 	}
 	return result, nil
+}
+
+// chainReferencedFrom reports whether a later clue's selected_in_earlier_clue
+// reference reads a set that depends on the clue at index. Removing any clue up
+// to the referenced clue changes that set.
+func (context validityContext) chainReferencedFrom(index int) bool {
+	for _, clue := range context.chain {
+		reference, ok := referenceOfCheck(clue.fact.check)
+		if !ok || reference.ClueID == nil {
+			continue
+		}
+		var referenced int
+		if _, err := fmt.Sscanf(*reference.ClueID, "clue-%d", &referenced); err != nil {
+			continue
+		}
+		if index+1 <= referenced {
+			return true
+		}
+	}
+	return false
 }
 
 func pass(name, detail string) iocontracts.ValidityCheck {

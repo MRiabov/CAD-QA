@@ -1,0 +1,117 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "box-identity-top-face",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Hand-authored identity task. The only clue leaves the top face; the six faces are the choice pool and the position facts distinguish them. The owner rejected the record on 2026-11-29 because the answer value renders as max_z, which is not a reader-facing option. The record is not a carrier: Identity and Multiple choice are carried by the constructed golden record at P0-W6a (DS-REQ-42), because the lettered pool is a construction output.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "max_z",
+      "checked_at": "2026-11-28"
+    },
+    "rejection": {
+      "reason": "max_z? how is a model supposed to understand the output format? is it a multichoice or something? max_z is not a valid answer - I never specced it? if I did, this is questionable. confirm with me.",
+      "rejected_by": "MRiabov",
+      "rejected_at": "2026-11-29"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "program_sha256": "8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "Which face satisfies the condition below?",
+    "state_scope": "final",
+    "possible_answer_count": 6,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "identity",
+    "native_answer_format": "multiple_choice",
+    "answer_format": "multiple_choice",
+    "geometry_required": true,
+    "uniqueness": "The position clue leaves the top face. Removing it leaves six distinct entities, so it is necessary."
+  },
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The target face touches the top of the axis-aligned bounding box.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "categorical_feature",
+        "feature": "position",
+        "value": "max_z"
+      },
+      "narrows": {
+        "before": 6,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "label",
+    "value": "max_z",
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "identity",
+    "evidence_refs": [
+      {
+        "reference_kind": "node",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "max_z"
+          }
+        },
+        "object": null,
+        "measurement": null
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "position": "max_z"
+          }
+        },
+        "value": "max_z"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "face = result.faces(\">Z\").val()\nprint(\"max_z\" if canon(face.Center().z) == \"2.5\" else \"other\")",
+    "expected_stdout": "max_z",
+    "sha256": "a9eede223d7b62249a97cbf52525c493ec57662900cceb8064d47f0cb0ccfdda"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "identity",
+    "answer_format": "multiple_choice",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "Identity answers are multiple choice; the six face entities are the penultimate set, and the position facts separate them."
+  ]
+}

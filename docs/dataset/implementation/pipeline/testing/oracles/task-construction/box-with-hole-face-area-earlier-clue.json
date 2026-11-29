@@ -1,0 +1,167 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "box-with-hole-face-area-earlier-clue",
+  "verification": {
+    "status": "verified",
+    "verified_by": "MRiabov",
+    "verified_at": "2026-11-29",
+    "rationale": "Hand-authored face area task whose second clue reads the set the first clue left. Clue 1 keeps the four faces smaller than 90 mm^2: the two 50 mm^2 sides, the cylindrical hole wall (25.13), and the hole floor (12.57). Within that set only the cylinder and the floor share an edge, so the adjacency clue leaves those two; the area threshold then leaves the cylinder. The task replaces the rejected comparison chain, whose third clue was the ordering predicate \"not the maximum\" over the set clue 2 left. Each clue narrows (8 to 4 to 2 to 1), and clues 2 and 3 are necessary without the referenced-set exception: removing clue 2 leaves the two 50 mm^2 faces and the cylinder, and removing clue 3 leaves the cylinder and the floor. The owner accepted it on 2026-11-29.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "25.13",
+      "checked_at": "2026-11-29"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",
+    "program_sha256": "b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\nplane = top.workplane()\nhole = plane.circle(2)\nresult = hole.cutBlind(-2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "What is the area of the target face?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 4,
+    "answer_meaning": "area",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "Clue 1 leaves the faces with area below 90: the two 50 mm^2 sides, the cylinder (25.13), and the floor (12.57). The cylinder and the floor are the only survivors that share an edge, so clue 2 leaves those two, and the area threshold leaves the cylinder. The answer is the cylinder's lateral area, 25.13."
+  },
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is less than 90.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "90",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 4
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "relation",
+      "clue_reduction_form": "selected_in_earlier_clue",
+      "statement": "The target face is adjacent to a face from clue 1.",
+      "check": {
+        "predicate_kind": "relation",
+        "relation_shape": "named",
+        "relation_type": "adjacent_to",
+        "direction": "subject_to_object",
+        "object": {
+          "category": "face",
+          "filters": {
+            "clue_id": "clue-1"
+          }
+        }
+      },
+      "narrows": {
+        "before": 4,
+        "after": 2
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is greater than 20.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "gt",
+        "axis": null,
+        "threshold": "20",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "25.13",
+    "unit": "square_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "area",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "surface_kind": "cylinder"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "surface_kind": "cylinder"
+          }
+        },
+        "value": "25.13"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "cylinder = result.faces(\"%CYLINDER\").val()\nprint(canon(cylinder.Area()))",
+    "expected_stdout": "25.13",
+    "sha256": "f0e725b87865720df592cbb9ef1dfdabfe44e3ae57d01da9b6b9400404e427b1"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property",
+      "relation",
+      "property"
+    ],
+    "clue_reduction_forms": [
+      "selected_in_earlier_clue"
+    ],
+    "answer_meaning": "area",
+    "answer_format": "number",
+    "task_reasoning_step_count": 4
+  },
+  "excluded": [],
+  "notes": [
+    "The answer-equivalent set holds one face, the cylindrical hole wall; its lateral area is 2 * pi * 2 * 2 = 25.1327, rounded to 25.13.",
+    "This record is the replacement for the rejected box-with-hole-edge-length-earlier-clue. A comparison against the set clue 2 left would be the ordering predicate \"not the maximum\", which is P1 aggregation; the relation reads the surviving set as a structural neighbor set instead."
+  ]
+}

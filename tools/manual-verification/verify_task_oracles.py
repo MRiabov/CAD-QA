@@ -6,6 +6,8 @@ Run by hand from the repository root:
     uv run python tools/manual-verification/verify_task_oracles.py --record box-volume
     uv run python tools/manual-verification/verify_task_oracles.py --write
     uv run python tools/manual-verification/verify_task_oracles.py --accept --by MRiabov
+    uv run python tools/manual-verification/verify_task_oracles.py --reject \
+      --by MRiabov --note "the question restates the clue"
 
 The check executes every selected record's gold query and compares the printed
 line with ``expected_stdout``. It writes nothing, and it never changes the
@@ -13,7 +15,8 @@ answer. ``--write`` records the environment, the observed stdout, and the date
 on the records that pass, rewriting only the files whose bytes change.
 ``--accept`` records a human acceptance and runs no gold query, so accepting a
 reviewed record costs one kernel import for the version stamp rather than one
-query per record.
+query per record. ``--reject`` records a blocking reason and keeps the record
+``proposed``; the dataset browser writes the same two verdicts.
 """
 
 from __future__ import annotations
@@ -24,9 +27,11 @@ import sys
 from pathlib import Path
 
 from task_oracle_runner import (
+    accept_oracle,
     current_environment,
     load_oracles,
     query_sha256,
+    reject_oracle,
     run_gold_queries,
     write_record,
 )
@@ -67,6 +72,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.accept:
         return _accept(records, by=args.by, at=args.at or _today())
+    if args.reject:
+        return _reject(
+            records,
+            by=args.by,
+            at=args.at or _today(),
+            reason=args.note,
+        )
     return _check(records, write=args.write, timeout=args.timeout)
 
 
@@ -121,33 +133,33 @@ def _accept(records: list[Record], *, by: str, at: str) -> int:
     environment = current_environment()
     failures = 0
     for path, oracle in records:
-        blocker = _acceptance_blocker(oracle, environment)
-        if blocker is not None:
+        try:
+            accept_oracle(oracle, by=by, at=at, environment=environment)
+        except ValueError as error:
             failures += 1
-            print(f"FAIL {oracle.slug}: {blocker}")
+            print(f"FAIL {oracle.slug}: {error}")
             continue
-        oracle.verification.status = VerificationStatus.VERIFIED
-        oracle.verification.verified_by = by
-        oracle.verification.verified_at = at
         print(f"ok   {oracle.slug}: accepted by {by} on {at}")
         written = write_record(path, oracle)
         print(f"     {'wrote' if written else 'unchanged'} {path}")
     return 1 if failures else 0
 
 
-def _acceptance_blocker(oracle: TaskOracle, environment: Environment) -> str | None:
-    """Why this record cannot be accepted yet, or ``None``."""
+def _reject(records: list[Record], *, by: str, at: str, reason: str) -> int:
+    """Record a blocking rejection and leave the record proposed."""
 
-    check = oracle.verification.gold_query
-    if check.status != GoldQueryStatus.PASSED:
-        return f"the gold query is {check.status.value}; run --write first"
-    if check.stdout != oracle.gold_query.expected_stdout:
-        return "the recorded stdout differs from expected_stdout; run --write first"
-    if oracle.environment != environment:
-        return (
-            "the recorded environment differs from the current one; run --write first"
-        )
-    return None
+    failures = 0
+    for path, oracle in records:
+        try:
+            reject_oracle(oracle, by=by, at=at, reason=reason)
+        except ValueError as error:
+            failures += 1
+            print(f"FAIL {oracle.slug}: {error}")
+            continue
+        print(f"ok   {oracle.slug}: rejected by {by} on {at}")
+        written = write_record(path, oracle)
+        print(f"     {'wrote' if written else 'unchanged'} {path}")
+    return 1 if failures else 0
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:
@@ -172,9 +184,17 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="record a human acceptance; runs no gold query",
     )
-    parser.add_argument("--by", help="the person accepting the record")
     parser.add_argument(
-        "--at", help="the acceptance date, YYYY-MM-DD; defaults to today"
+        "--reject",
+        action="store_true",
+        help="record a blocking rejection; runs no gold query",
+    )
+    parser.add_argument("--by", help="the person accepting or rejecting the record")
+    parser.add_argument(
+        "--at", help="the verdict date, YYYY-MM-DD; defaults to today"
+    )
+    parser.add_argument(
+        "--note", help="the rejection reason; required with --reject"
     )
     parser.add_argument(
         "--timeout",
@@ -185,14 +205,20 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         ),
     )
     args = parser.parse_args(argv)
-    if args.write and args.accept:
-        parser.error("--write and --accept are separate steps")
-    if args.accept and not args.by:
-        parser.error("--accept needs --by")
-    if args.by and not args.accept:
-        parser.error("--by only applies to --accept")
-    if args.at and not args.accept:
-        parser.error("--at only applies to --accept")
+    if args.write and (args.accept or args.reject):
+        parser.error("--write is a separate step from --accept and --reject")
+    if args.accept and args.reject:
+        parser.error("--accept and --reject are separate steps")
+    if (args.accept or args.reject) and not args.by:
+        parser.error("--accept and --reject need --by")
+    if args.by and not (args.accept or args.reject):
+        parser.error("--by only applies to --accept and --reject")
+    if args.at and not (args.accept or args.reject):
+        parser.error("--at only applies to --accept and --reject")
+    if args.note and not args.reject:
+        parser.error("--note only applies to --reject")
+    if args.reject and not args.note:
+        parser.error("--reject needs --note")
     if args.by is not None and not 1 <= len(args.by) <= 200:
         parser.error("--by needs 1 to 200 characters")
     if args.at is not None:

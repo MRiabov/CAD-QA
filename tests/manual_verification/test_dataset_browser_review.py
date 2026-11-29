@@ -293,9 +293,7 @@ def test_scene_colours_an_edge_target(tmp_path: Path) -> None:
     write_definitions(
         definitions,
         tasks=(task,),
-        bindings={
-            task[0]: (cad_graph_key("cadqaprog:shared", "edge", edge_hash), [])
-        },
+        bindings={task[0]: (cad_graph_key("cadqaprog:shared", "edge", edge_hash), [])},
     )
     index = TaskIndex(
         load_release_rows(table),

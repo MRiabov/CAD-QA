@@ -17,7 +17,7 @@ from uuid import UUID
 
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
-from task_scene import CLUE_COLORS, TARGET_COLOR, Highlight
+from task_scene import CLUE_COLORS, TARGET_COLOR, Highlight, merge_highlight
 
 ENTITY_CATEGORIES = frozenset({"face", "edge", "vertex"})
 
@@ -218,7 +218,10 @@ def build_highlights(
         entity = entities.get(cad_graph_key)
         if entity is None:
             return
-        highlights[entity] = highlight
+        existing = highlights.get(entity)
+        highlights[entity] = (
+            highlight if existing is None else merge_highlight(existing, highlight)
+        )
 
     for clue in sorted(definition.task_clues, key=lambda item: item.order):
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]

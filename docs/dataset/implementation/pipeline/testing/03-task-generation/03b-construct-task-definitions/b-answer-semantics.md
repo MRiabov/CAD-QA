@@ -63,6 +63,22 @@ definition that stores an ID is a schema error.
 parameters, `same_answer`, the pair-answer reference clue, and the provenance
 expression before `03b` exists.
 
+## Implementation map
+
+`03b-M3` constructs the full answer vocabulary, so the rows below are carried by
+`03b` tests or recorded as a later milestone's work.
+
+| Contract test | Implementation |
+|---|---|
+| `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a typed fact per entry, and a distinct fact signature per entry. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor. |
+| `test_03b_choice_fact_rendering` | missing — the fact construction is covered, but the template rendering is `04` work (`P0-W6a`). |
+| `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
+| `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
+| `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
+| `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and tolerance; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
+| `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set. |
+| `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or profile expression. |
+
 ## What this does not prove
 
 - That the chain covers the wrong answers. That is

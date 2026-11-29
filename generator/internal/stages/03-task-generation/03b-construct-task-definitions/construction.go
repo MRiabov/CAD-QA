@@ -12,15 +12,6 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// Cost-budget constants (a-construction.md#cost-budget, TG-10). They are counts,
-// so the search stays deterministic, and they are part of ConstructorVersion.
-const (
-	MaxConstructionCandidates = 200
-	MaxConstructionFacts      = 64
-	MaxCoverExpansions        = 20000
-	MaxValidityRechecks       = 64
-)
-
 // errConstructionBudget reports that a cost constant stopped an attempt. It is
 // a deficit with detail `construction_budget`, not a failure row.
 var errConstructionBudget = errors.New("construction budget exhausted")
@@ -43,6 +34,34 @@ type constructionPass struct {
 	factSet      map[projectionKey][]evaluatedClue
 	attempts     int
 	attemptLimit int
+	limits       shared.ConstructionLimits
+	costs        []constructionCost
+}
+
+// constructionCost is one attempt's observed search size, so the cost constants
+// can be measured against the graph pool instead of guessed.
+type constructionCost struct {
+	Category   iocontracts.TargetCategory
+	Meaning    iocontracts.AnswerMeaning
+	Steps      int
+	Candidates int
+	Facts      int
+	Expansions int
+	Rechecks   int
+}
+
+// recordCost updates the current attempt's cost sample.
+func (p *constructionPass) recordCost(update func(*constructionCost)) {
+	if len(p.costs) == 0 {
+		return
+	}
+	update(&p.costs[len(p.costs)-1])
+}
+
+// costSamples returns the attempts' observed search sizes for the measurement
+// pass.
+func (p *constructionPass) costSamples() []constructionCost {
+	return append([]constructionCost{}, p.costs...)
 }
 
 type projectionKey struct {
@@ -51,7 +70,7 @@ type projectionKey struct {
 	format   iocontracts.AnswerFormat
 }
 
-func newConstructionPass(graph *graphView, program ProgramGraph, plan iocontracts.TaskQuotaPlan, seed int64, attemptLimit int) *constructionPass {
+func newConstructionPass(graph *graphView, program ProgramGraph, plan iocontracts.TaskQuotaPlan, seed int64, attemptLimit int, limits shared.ConstructionLimits) *constructionPass {
 	return &constructionPass{
 		graph:        graph,
 		program:      program,
@@ -61,6 +80,7 @@ func newConstructionPass(graph *graphView, program ProgramGraph, plan iocontract
 		specs:        map[projectionKey][]factSpec{},
 		factSet:      map[projectionKey][]evaluatedClue{},
 		attemptLimit: attemptLimit,
+		limits:       limits,
 	}
 }
 
@@ -128,6 +148,15 @@ func (p *constructionPass) takeAttempt() {
 // constructWitness searches for a chain of exactly clueCount clues and returns
 // the definition, a rejection, or errConstructionBudget.
 func (p *constructionPass) constructWitness(projected *projection, witness, clueCount int) (iocontracts.TaskDefinition, *rejection, error) {
+	p.costs = append(p.costs, constructionCost{
+		Category:   projected.category,
+		Meaning:    projected.meaning,
+		Steps:      clueCount + answerStepCount(projected.meaning),
+		Candidates: projected.size(),
+	})
+	if projected.rows[witness].text == unmeasuredAnswerText {
+		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: "the witness has no measurable answer"}, nil
+	}
 	possible := projected.all()
 	group := projected.answerGroup(witness)
 	if clueCount > maximumClueSteps(projected) {
@@ -150,11 +179,13 @@ func (p *constructionPass) constructWitness(projected *projection, witness, clue
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
-	facts := factsTrueOf(factSet, witness, MaxConstructionFacts)
+	facts := factsTrueOf(factSet, witness, p.limits.Facts)
+	p.recordCost(func(sample *constructionCost) { sample.Facts = len(facts) })
 	if len(facts) < clueCount {
 		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount)}, nil
 	}
-	chain, exhausted := searchChain(possible, group, facts, projected, witness, clueCount, MaxCoverExpansions)
+	chain, exhausted, expansions := searchChain(possible, group, facts, projected, witness, clueCount, p.limits.Expansions)
+	p.recordCost(func(sample *constructionCost) { sample.Expansions = expansions })
 	if exhausted {
 		return iocontracts.TaskDefinition{}, nil, errConstructionBudget
 	}
@@ -164,10 +195,30 @@ func (p *constructionPass) constructWitness(projected *projection, witness, clue
 	return p.definitionFor(projected, witness, canonicalChain(possible, chain), possible)
 }
 
+// rejectUnsupportedClueCombinations rejects a pinned chain that uses a
+// combination the census does not support. A comparison against the set an
+// earlier clue left is the ordering predicate "not the maximum" (or, for gt,
+// "not the minimum"), so it is P1 aggregation and not a P0 comparison
+// (task-structure.md section 2.2, DS-REQ-07).
+func rejectUnsupportedClueCombinations(clues []iocontracts.TaskClue) *rejection {
+	for _, clue := range clues {
+		if clue.Check.Comparison != nil && clue.Check.Comparison.Reference.ClueID != nil {
+			return &rejection{
+				reason: "unsupported_clue_combination",
+				detail: fmt.Sprintf("clue %s: a comparison against the set an earlier clue left is an ordering clue (P1 aggregation), not a P0 comparison", clue.ClueID),
+			}
+		}
+	}
+	return nil
+}
+
 // constructGiven evaluates a task description's clue chain instead of searching
 // for one. The golden record and the oracles pin the chain this way, so a
 // mismatch is a constructor or contract defect and not a different task.
 func (p *constructionPass) constructGiven(projected *projection, clues []iocontracts.TaskClue) (iocontracts.TaskDefinition, *rejection, error) {
+	if rejected := rejectUnsupportedClueCombinations(clues); rejected != nil {
+		return iocontracts.TaskDefinition{}, rejected, nil
+	}
 	possible := projected.all()
 	if len(clues) > maximumClueSteps(projected) {
 		return iocontracts.TaskDefinition{}, &rejection{
@@ -176,19 +227,30 @@ func (p *constructionPass) constructGiven(projected *projection, clues []iocontr
 		}, nil
 	}
 	evaluated := make([]evaluatedClue, 0, len(clues))
+	bindings := map[string][]uuid.UUID{}
+	bound := possible.clone()
 	for _, clue := range clues {
-		extension, err := evaluateCheck(p.graph, projected, clue.Check)
+		extension, err := evaluateCheckFor(p.graph, projected, clue.Check, bindings)
 		if err != nil {
 			return iocontracts.TaskDefinition{}, &rejection{reason: "internal", detail: err.Error()}, nil
 		}
 		spec := factSpec{clueType: clue.ClueType, check: clue.Check}
-		if clue.Check.Relation != nil {
-			reference := clue.Check.Relation.Object
+		if reference, ok := referenceOfCheck(clue.Check); ok {
 			spec.reference = &reference
 		}
+		bound = bound.with(extension)
+		members := make([]uuid.UUID, 0, bound.count())
+		for _, index := range bound.indices() {
+			members = append(members, projected.rows[index].entityKey)
+		}
+		bindings[clue.ClueID] = members
 		evaluated = append(evaluated, evaluatedClue{fact: spec, extension: extension, hash: clueHash(clue.Check)})
 	}
-	ordered := canonicalChain(possible, evaluated)
+	// A pinned chain is already in canonical order, and an earlier-clue
+	// reference makes the order dependency-bearing: re-sorting it would break
+	// the reference. The golden and oracle records are therefore evaluated in
+	// the order they state.
+	ordered := evaluated
 	_, _, final := applyChain(possible, ordered)
 	if final.empty() {
 		return iocontracts.TaskDefinition{}, &rejection{reason: "clue_satisfied", detail: "the clue chain leaves no candidate"}, nil
@@ -199,15 +261,22 @@ func (p *constructionPass) constructGiven(projected *projection, clues []iocontr
 
 // definitionFor builds the typed definition from a decided chain.
 func (p *constructionPass) definitionFor(projected *projection, witness int, chain []evaluatedClue, possible mask) (iocontracts.TaskDefinition, *rejection, error) {
+	// The validity gates run one clue-removal recheck per chain clue, so a
+	// chain longer than the budget stops the attempt as budget exhaustion.
+	if len(chain) > p.limits.Rechecks {
+		return iocontracts.TaskDefinition{}, nil, errConstructionBudget
+	}
+	p.recordCost(func(sample *constructionCost) { sample.Rechecks = len(chain) })
 	before, after, final := applyChain(possible, chain)
 	evidence, err := projected.answerEvidence(p.graph, witness, final)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
-	steps, subset, err := p.stepAssignment(len(chain))
+	steps, subset, err := p.stepAssignment(len(chain) + answerStepCount(projected.meaning))
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
+	bindings := chainBindings(projected, possible, chain)
 	validity, err := evaluateValidity(validityContext{
 		graph:          p.graph,
 		projection:     projected,
@@ -220,6 +289,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		subset:         subset,
 		expectedSubset: subset,
 		answerEvidence: evidence,
+		bindings:       bindings,
 	})
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
@@ -233,13 +303,17 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 
 	taskClues := make([]iocontracts.TaskClue, 0, len(chain))
 	current := possible.clone()
+	penultimate := possible.clone()
 	for index, clue := range chain {
+		if index == len(chain)-1 {
+			penultimate = current.clone()
+		}
 		current = current.with(clue.extension)
 		bound := make([]uuid.UUID, 0, current.count())
 		for _, row := range current.indices() {
 			bound = append(bound, projected.rows[row].entityKey)
 		}
-		taskClues = append(taskClues, taskClue(index+1, clue, before[index], after[index], bound, p.clueEvidence(projected, witness, clue), clue.fact.clueReductionForm()))
+		taskClues = append(taskClues, taskClue(index+1, clue, before[index], after[index], bound, p.clueEvidenceWithBindings(projected, witness, clue, bindings), clue.fact.clueReductionForm()))
 	}
 	reductionProfile := make([]iocontracts.ClueReductionFormEntry, 0, len(taskClues))
 	for _, clue := range taskClues {
@@ -251,6 +325,14 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	}
 	binding := iocontracts.TargetBinding{ValueKind: "entity", EntityKey: pointerTo(projected.rows[witness].entityKey)}
 	native := projected.format
+	referenceClueID := p.referenceClueID(chain, projected, bindings)
+	answerParameter := p.answerParameter(projected, witness)
+	goldAnswer := projected.answerValue(witness)
+	scoring := projected.scoring
+	tolerance := pointerTo(projected.tolerance(witness))
+	if scoring != iocontracts.ScoringNumericTolerance {
+		tolerance = nil
+	}
 	definition := iocontracts.TaskDefinition{
 		ProgramID:                p.program.ProgramID,
 		ProgramSHA256:            p.program.ProgramSHA256,
@@ -267,11 +349,13 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		ClueReductionFormProfile: reductionProfile,
 		AnswerMeaning:            projected.meaning,
 		TaskAnswerStep:           answerStepCount(projected.meaning),
+		ReferenceClueID:          referenceClueID,
+		AnswerParameter:          answerParameter,
 		NativeAnswerFormat:       native,
 		AnswerFormat:             projected.format,
-		GoldAnswer:               projected.answerValue(witness),
-		Tolerance:                pointerTo(projected.tolerance(witness)),
-		ScoringRule:              projected.scoring,
+		GoldAnswer:               goldAnswer,
+		Tolerance:                tolerance,
+		ScoringRule:              scoring,
 		AnswerSchemaVersion:      AnswerSchemaVersion,
 		AnswerEvidence:           evidence,
 		TaskClueStepCount:        len(taskClues),
@@ -294,7 +378,22 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
-	answerHash, err := answerSHA256(definition.GoldAnswer, *definition.Tolerance, definition.ScoringRule)
+	if definition.AnswerFormat == iocontracts.FormatMultipleChoice {
+		pool, goldLabel, rejected := p.buildChoicePool(projected, chain, witness, penultimate, taskID)
+		if rejected != nil {
+			return iocontracts.TaskDefinition{}, rejected, nil
+		}
+		definition.ChoicePool = pool
+		label := goldLabel
+		definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "label", Label: &label}
+		definition.Tolerance = nil
+		definition.ScoringRule = iocontracts.ScoringExact
+	}
+	toleranceValue := iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
+	if definition.Tolerance != nil {
+		toleranceValue = *definition.Tolerance
+	}
+	answerHash, err := answerSHA256(definition.GoldAnswer, toleranceValue, definition.ScoringRule)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
@@ -309,8 +408,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 }
 
 // stepAssignment returns the task reasoning step count and the planned subset.
-func (p *constructionPass) stepAssignment(clueCount int) (int, iocontracts.Subset, error) {
-	steps := clueCount + 1
+func (p *constructionPass) stepAssignment(steps int) (int, iocontracts.Subset, error) {
 	if steps < 1 {
 		return 0, "", fmt.Errorf("task reasoning step count %d is below the minimum", steps)
 	}
@@ -323,11 +421,46 @@ func (p *constructionPass) stepAssignment(clueCount int) (int, iocontracts.Subse
 	return steps, iocontracts.SubsetMain, nil
 }
 
+// chainBindings records the set each clue leaves, keyed by its clue ID. The
+// set an earlier selected_in_earlier_clue reads is the set the earlier clue
+// left, which is also what bound_entities records.
+func chainBindings(projected *projection, possible mask, chain []evaluatedClue) map[string][]uuid.UUID {
+	bindings := make(map[string][]uuid.UUID, len(chain))
+	current := possible.clone()
+	for index, clue := range chain {
+		current = current.with(clue.extension)
+		members := make([]uuid.UUID, 0, current.count())
+		for _, row := range current.indices() {
+			members = append(members, projected.rows[row].entityKey)
+		}
+		bindings[fmt.Sprintf("clue-%d", index+1)] = members
+	}
+	return bindings
+}
+
+// referenceOfCheck returns the set expression a clue names, if it names one.
+func referenceOfCheck(check iocontracts.ClueCheck) (iocontracts.BindingRef, bool) {
+	switch {
+	case check.Relation != nil:
+		return check.Relation.Object, true
+	case check.Comparison != nil:
+		return check.Comparison.Reference, true
+	case check.AngleRelation != nil:
+		return check.AngleRelation.Object, true
+	default:
+		return iocontracts.BindingRef{}, false
+	}
+}
+
 // clueEvidence names the graph rows one clue read, so the definition is
 // auditable without the graph being re-read.
 func (p *constructionPass) clueEvidence(projected *projection, witness int, clue evaluatedClue) []iocontracts.EvidenceRef {
-	if clue.fact.check.Relation != nil {
-		members, err := p.graph.referenceSet(clue.fact.check.Relation.Object)
+	return p.clueEvidenceWithBindings(projected, witness, clue, nil)
+}
+
+func (p *constructionPass) clueEvidenceWithBindings(projected *projection, witness int, clue evaluatedClue, bindings map[string][]uuid.UUID) []iocontracts.EvidenceRef {
+	if reference, ok := referenceOfCheck(clue.fact.check); ok {
+		members, err := p.graph.referenceSetFor(reference, bindings)
 		if err != nil {
 			return nil
 		}
@@ -344,6 +477,74 @@ func (p *constructionPass) clueEvidence(projected *projection, witness int, clue
 		}
 	}
 	return nil
+}
+
+// referenceClueID names the clue whose bound set a pair answer reads. The
+// definition content carries it, so the answer cannot silently change which
+// clue supplied the set.
+func (p *constructionPass) referenceClueID(chain []evaluatedClue, projected *projection, bindings map[string][]uuid.UUID) *string {
+	if len(projected.referenceMembers) == 0 {
+		return nil
+	}
+	want := map[uuid.UUID]struct{}{}
+	for _, member := range projected.referenceMembers {
+		want[member] = struct{}{}
+	}
+	for index, clue := range chain {
+		reference, ok := referenceOfCheck(clue.fact.check)
+		if !ok {
+			continue
+		}
+		members, err := p.graph.referenceSetFor(reference, bindings)
+		if err != nil || len(members) != len(want) {
+			continue
+		}
+		matches := true
+		for _, member := range members {
+			if _, ok := want[member]; !ok {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			clueID := fmt.Sprintf("clue-%d", index+1)
+			return &clueID
+		}
+	}
+	return nil
+}
+
+// answerParameter is the question parameter a meaning declares (b-answer-semantics).
+func (p *constructionPass) answerParameter(projected *projection, witness int) *iocontracts.AnswerParameter {
+	switch projected.meaning {
+	case iocontracts.AnswerPosition:
+		pointKind := projected.support.pointKind
+		return &iocontracts.AnswerParameter{ValueKind: "position_point", PointKind: &pointKind}
+	case iocontracts.AnswerMembership:
+		entity := projected.rows[witness].entityKey
+		evidence, ok := p.graph.pointProbeEvidenceNear(entity, projected.probePoint)
+		if !ok {
+			return nil
+		}
+		point := evidence.point
+		return &iocontracts.AnswerParameter{ValueKind: "membership_point", Point: &point}
+	case iocontracts.AnswerTopologyChange:
+		entity := projected.rows[witness].entityKey
+		delta, ok := p.graph.topologyDelta(entity)
+		if !ok {
+			return nil
+		}
+		_, category := topologyComponent(delta)
+		return &iocontracts.AnswerParameter{ValueKind: "topology_category", Category: &category}
+	case iocontracts.AnswerAngle:
+		if projected.axis == "" {
+			return nil
+		}
+		axis := projected.axis
+		return &iocontracts.AnswerParameter{ValueKind: "angle_axis", Axis: &axis}
+	default:
+		return nil
+	}
 }
 
 func measureForName(name string) iocontracts.MeasurementType {

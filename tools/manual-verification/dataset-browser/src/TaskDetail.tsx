@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Code } from "./Code";
+import { PromptCode } from "./PromptCode";
 import type {
+  GoldVerdict,
   OracleRecord,
   ReviewVerdict,
   ScenePayload,
@@ -17,6 +19,7 @@ interface TaskDetailProps {
   reviewEnabled: boolean;
   reviewReason: string | null;
   onReview: (verdict: ReviewVerdict, note: string) => Promise<void>;
+  onGoldVerdict: (verdict: GoldVerdict, note: string) => Promise<void>;
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -208,11 +211,86 @@ function CoverageContent({ oracle }: { oracle: OracleRecord }) {
   );
 }
 
+// The fixed prompt prefix from `prompt-content.md` section 1.1. A gold record
+// has no `04` render, so the review pane states the same convention the model
+// receives; if the prefix changes, this line and the doc change together.
+const FRAME_CONVENTION = "Directions use the program frame: +x is right, +y is back, +z is up.";
+
+function GoldReviewContent({
+  oracle,
+  onVerdict,
+}: {
+  oracle: OracleRecord;
+  onVerdict: (verdict: GoldVerdict, note: string) => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const verification = oracle.verification;
+  const rejection = verification.rejection;
+
+  const submit = async (verdict: GoldVerdict) => {
+    if (verdict === "reject" && note.trim() === "") {
+      setError("A rejection needs a reason.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onVerdict(verdict, note.trim());
+      setNote("");
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const status =
+    rejection !== null
+      ? `Rejected by ${rejection.rejected_by} at ${rejection.rejected_at}`
+      : verification.status === "verified"
+        ? `Verified by ${verification.verified_by} at ${verification.verified_at}`
+        : "Not reviewed yet.";
+
+  return (
+    <section className="answer-block">
+      <h2>Oracle verdict</h2>
+      <p className="meta">{status}</p>
+      {rejection !== null ? <p className="review-note-text">{rejection.reason}</p> : null}
+      <textarea
+        className="review-note"
+        value={note}
+        onChange={(event) => setNote(event.currentTarget.value)}
+        placeholder="Rejection reason (required to reject)"
+        rows={3}
+      />
+      <div className="review-actions">
+        <button type="button" disabled={busy} onClick={() => void submit("accept")}>
+          accept
+        </button>
+        <button type="button" disabled={busy} onClick={() => void submit("reject")}>
+          reject
+        </button>
+      </div>
+      {error === null ? null : <p className="review-error">{error}</p>}
+    </section>
+  );
+}
+
 function fullPrompt(detail: TaskDetailType): string {
   if (detail.prompt !== null) return detail.prompt;
   const oracle = detail.oracle;
   if (oracle === null) return detail.program;
-  const lines = ["```python", detail.program.trimEnd(), "```", "", oracle.task.question];
+  const lines = [
+    FRAME_CONVENTION,
+    "",
+    "```python",
+    detail.program.trimEnd(),
+    "```",
+    "",
+    oracle.task.question,
+  ];
   if (oracle.clues.length > 0) {
     lines.push("", ...oracle.clues.map((clue) => `${clue.order}. ${clue.statement}`));
   }
@@ -287,6 +365,7 @@ export function TaskDetail({
   reviewEnabled,
   reviewReason,
   onReview,
+  onGoldVerdict,
 }: TaskDetailProps) {
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({
     verification: true,
@@ -316,7 +395,7 @@ export function TaskDetail({
   return (
     <aside className="detail-pane">
       <Group title="Task">
-        {panel("full-prompt", "Full prompt", <pre>{fullPrompt(detail)}</pre>)}
+        {panel("full-prompt", "Full prompt", <PromptCode prompt={fullPrompt(detail)} />)}
         {oracle === null
           ? null
           : panel("question", "Question", <p className="question">{oracle.task.question}</p>)}
@@ -332,7 +411,9 @@ export function TaskDetail({
           <p className="answer">{detail.answer}</p>
           {oracle === null ? null : <OracleStatus oracle={oracle} />}
         </section>
-        {reviewEnabled ? (
+        {oracle !== null && reviewEnabled ? (
+          <GoldReviewContent oracle={oracle} onVerdict={onGoldVerdict} />
+        ) : oracle === null && reviewEnabled ? (
           <ReviewContent review={review} onReview={onReview} />
         ) : (
           <p className="meta">Review unavailable: {reviewReason ?? "read-only input"}</p>

@@ -179,6 +179,13 @@ select {
   background: #eef5fd;
 }
 
+.task-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .task-card-meta {
   color: var(--muted);
   font-size: 11px;
@@ -206,9 +213,13 @@ select {
 }
 
 .verdict-badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
   border-radius: 999px;
-  padding: 1px 7px;
+  padding: 1px 6px;
+  font-size: 10px;
   font-weight: 600;
+  line-height: 1.5;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -416,6 +427,10 @@ h2.group-title {
     SFMono-Regular,
     Menlo,
     monospace;
+}
+
+.prompt-fence {
+  color: #0451a5;
 }
 
 .panel dl {

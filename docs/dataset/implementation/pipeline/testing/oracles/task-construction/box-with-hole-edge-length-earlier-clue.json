@@ -1,0 +1,198 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "box-with-hole-edge-length-earlier-clue",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Hand-authored edge length task whose third clue reads the set the second clue left. Clue 1 keeps the 20, 12.57, and 10 mm edges; clue 2 removes the 20 mm edges. The comparison is existential against that set: the 12.57 mm circular edge is longer than the 10 mm edges, so the four 10 mm edges remain, while neither 12.57 mm edge has a longer member. The second clue is necessary by the selected_in_earlier_clue exception: removing it changes the reference set. Owner review is pending.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "10",
+      "checked_at": "2026-11-28"
+    },
+    "rejection": {
+      "reason": "I reject clue three. if we defer ordering, and I mean \"from the clue 2, this is a second largest\", which we did to p1... than this is just just the ordering clue masking as this.\n\nand you know - it is a valid question and answer, but why distinguish it to be such a construction? the current construction is akward. Make this an ordering prompt?\n\nor should we? what do you think?",
+      "rejected_by": "MRiabov",
+      "rejected_at": "2026-11-29"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",
+    "program_sha256": "b406dfd4f70e422e066b9dbf2d1c545d69cb9020a604fcd6872945b57890fb24",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\nplane = top.workplane()\nhole = plane.circle(2)\nresult = hole.cutBlind(-2)\n"
+  },
+  "task": {
+    "target_category": "edge",
+    "question": "What is the length of the target edge?",
+    "state_scope": "final",
+    "possible_answer_count": 15,
+    "task_reasoning_step_count": 4,
+    "answer_meaning": "length",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The comparison is read existentially: the four 10 mm edges are shorter than the 12.57 mm circular edge in the clue-2 set, while neither 12.57 mm edge is shorter than any member of that set, so only the 10 mm edges remain."
+  },
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The length of the target edge is greater than 6.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "length",
+        "comparator": "gt",
+        "axis": null,
+        "threshold": "6",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 15,
+        "after": 10
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The length of the target edge is less than 15.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "length",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "15",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 10,
+        "after": 6
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "comparison",
+      "clue_reduction_form": "selected_in_earlier_clue",
+      "statement": "The length of the target edge is less than the length of at least one edge from clue 2.",
+      "check": {
+        "predicate_kind": "comparison",
+        "measurement": "length",
+        "comparator": "lt",
+        "reference": {
+          "category": "edge",
+          "filters": {
+            "clue_id": "clue-2"
+          }
+        }
+      },
+      "narrows": {
+        "before": 6,
+        "after": 4
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "10",
+    "unit": "millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.5"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "length",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "length": "10",
+            "centroid_y": "-10",
+            "centroid_z": "2.5"
+          }
+        },
+        "object": null,
+        "measurement": "length"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "length": "10"
+          }
+        },
+        "value": "10"
+      },
+      {
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "length": "10"
+          }
+        },
+        "value": "10"
+      },
+      {
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "length": "10"
+          }
+        },
+        "value": "10"
+      },
+      {
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "length": "10"
+          }
+        },
+        "value": "10"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "edge = [e for e in result.edges().vals() if canon(e.Length()) == \"10\"][0]\nprint(canon(edge.Length()))",
+    "expected_stdout": "10",
+    "sha256": "c5a507786208d5223c1d17c799641be3fd21b6651488a10143ac35b9c6e46984"
+  },
+  "covers": {
+    "target_category": "edge",
+    "clue_types": [
+      "property",
+      "property",
+      "comparison"
+    ],
+    "clue_reduction_forms": [
+      "selected_in_earlier_clue"
+    ],
+    "answer_meaning": "length",
+    "answer_format": "number",
+    "task_reasoning_step_count": 4
+  },
+  "excluded": [],
+  "notes": [
+    "The answer-equivalent set holds the four 10 mm edges; the survey answer is the shared length."
+  ]
+}

@@ -46,7 +46,7 @@ func TestCoverSearchFindsExactLength(t *testing.T) {
 		syntheticFact("b", 6, 0, 4, 5),
 		syntheticFact("c", 6, 0, 1),
 	}
-	chain, exhausted := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000)
+	chain, exhausted, _ := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000)
 	if exhausted {
 		t.Fatalf("a two-clue chain exists but the search exhausted its budget")
 	}
@@ -68,7 +68,7 @@ func TestCoverSearchKeepsAnswerEquivalentCandidates(t *testing.T) {
 		syntheticFact("a", 6, 0, 1, 2, 3),
 		syntheticFact("b", 6, 0, 2, 4, 5),
 	}
-	chain, exhausted := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000)
+	chain, exhausted, _ := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000)
 	if exhausted || len(chain) != 2 {
 		t.Fatalf("chain = %d clues, exhausted = %v; want an exact two-clue chain", len(chain), exhausted)
 	}
@@ -89,7 +89,7 @@ func TestCoverSearchRefusesToPad(t *testing.T) {
 		syntheticFact("covers", 4, 0),
 		syntheticFact("weak", 4, 0, 1),
 	}
-	if chain, exhausted := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000); chain != nil || exhausted {
+	if chain, exhausted, _ := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1000); chain != nil || exhausted {
 		t.Fatalf("chain = %v, exhausted = %v; want no exact two-clue chain", chain, exhausted)
 	}
 }
@@ -102,7 +102,7 @@ func TestCoverSearchReportsBudgetExhaustion(t *testing.T) {
 		syntheticFact("a", 6, 0, 1, 2, 3),
 		syntheticFact("b", 6, 0, 4, 5),
 	}
-	if _, exhausted := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1); !exhausted {
+	if _, exhausted, _ := searchChain(possible, group, facts, testProjection(6, "0"), 0, 2, 1); !exhausted {
 		t.Fatalf("a one-expansion budget did not report exhaustion")
 	}
 }

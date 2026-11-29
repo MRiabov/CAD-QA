@@ -126,7 +126,7 @@ func TestMeasurementFactsUseMarginSafeMidpoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("evaluated fact set: %v", err)
 	}
-	facts := factsTrueOf(factSet, witness, MaxConstructionFacts)
+	facts := factsTrueOf(factSet, witness, testConstructionLimits.Facts)
 	if len(facts) == 0 {
 		t.Fatalf("no facts are true of the witness")
 	}
@@ -143,7 +143,7 @@ func TestMeasurementFactsUseMarginSafeMidpoints(t *testing.T) {
 		if fact.extension.empty() || fact.extension.equal(projected.all()) {
 			t.Fatalf("a fact that does not narrow was kept")
 		}
-		ok, margin, err := satisfiesMargin(graph, projected, fact.fact.check)
+		ok, margin, err := satisfiesMargin(graph, projected, fact.fact.check, nil)
 		if err != nil {
 			t.Fatalf("margin: %v", err)
 		}
@@ -226,7 +226,7 @@ func TestNonNarrowingClueIsRejected(t *testing.T) {
 		ProgramSHA256:            "synthetic-program",
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
 
 	threshold := "150"
 	wide := iocontracts.TaskClue{
@@ -263,7 +263,7 @@ func TestPromptIdentityGroupsEqualAnswerWitnesses(t *testing.T) {
 		ProgramSHA256:            "synthetic-program",
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
 	identities := map[string]string{}
 	for witness := range projected.rows {
 		definition, rejected, err := pass.constructWitness(projected, witness, 1)

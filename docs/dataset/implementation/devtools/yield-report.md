@@ -1,8 +1,10 @@
 # Yield report tool
 
-**Status:** `planned`, contract written 2026-11-28. The tool measures
-construction yield for `P0-W4b`. It closes the report half of `MC-100`; the
-scope constants it reports against are owned by
+**Status:** `available`, contract written 2026-11-28. The tool measures
+construction yield for `P0-W4b`; the tests in
+`tests/manual_verification/test_yield_report.py` cover the draw, the counts, the
+plan-version filter, budget exhaustion, and the sample-size gate. It closes the
+report half of `MC-100`; the scope constants it reports against are owned by
 [`scope-constants.md`](../scope-constants.md#5-construction-yield-report).
 
 ## 1. What the tool measures

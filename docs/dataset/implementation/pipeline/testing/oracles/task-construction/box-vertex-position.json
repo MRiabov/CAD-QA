@@ -1,0 +1,177 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "box-vertex-position",
+  "verification": {
+    "status": "verified",
+    "verified_by": "MRiabov",
+    "verified_at": "2026-11-29",
+    "rationale": "Hand-authored vertex position task. The three centroid thresholds leave the vertex at (-5, -10, -2.5); each removes a distinct half of the remaining vertices, so each is necessary. Owner review is pending.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "{\"x\": \"-5\", \"y\": \"-10\", \"z\": \"-2.5\"}",
+      "checked_at": "2026-11-28"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "program_sha256": "8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n"
+  },
+  "task": {
+    "target_category": "vertex",
+    "question": "What is the position of the target vertex?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 4,
+    "answer_meaning": "position",
+    "native_answer_format": "coordinate",
+    "answer_format": "coordinate",
+    "geometry_required": true,
+    "uniqueness": "Each centroid threshold halves the remaining vertices; the chain leaves the vertex with x < 0, y < 0, and z < 0."
+  },
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The X coordinate of the target vertex is less than 0.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "centroid_x",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "0",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 4
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The Y coordinate of the target vertex is less than 0.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "centroid_y",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "0",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 4,
+        "after": 2
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The Z coordinate of the target vertex is less than 0.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "centroid_z",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "0",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "point",
+    "value": {
+      "x": "-5",
+      "y": "-10",
+      "z": "-2.5"
+    },
+    "unit": "millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.05"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": {
+      "parameter_kind": "position_point",
+      "point_kind": "vertex_point"
+    },
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "centroid",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "vertex",
+          "filters": {
+            "centroid_x": "-5",
+            "centroid_y": "-10",
+            "centroid_z": "-2.5"
+          }
+        },
+        "object": null,
+        "measurement": "centroid"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "vertex",
+          "filters": {
+            "centroid_x": "-5",
+            "centroid_y": "-10",
+            "centroid_z": "-2.5"
+          }
+        },
+        "value": {
+          "x": "-5",
+          "y": "-10",
+          "z": "-2.5"
+        }
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "vertex = [v for v in result.vertices().vals() if canon(v.Center().x) == \"-5\" and canon(v.Center().y) == \"-10\" and canon(v.Center().z) == \"-2.5\"][0]\nprint(json.dumps({\"x\": canon(vertex.Center().x), \"y\": canon(vertex.Center().y), \"z\": canon(vertex.Center().z)}, sort_keys=True))",
+    "expected_stdout": "{\"x\": \"-5\", \"y\": \"-10\", \"z\": \"-2.5\"}",
+    "sha256": "c4dea3c7be4c38a604ba6eb1984cde7b44a45c694445e0525a6dd9874b049131"
+  },
+  "covers": {
+    "target_category": "vertex",
+    "clue_types": [
+      "property",
+      "property",
+      "property"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "position",
+    "answer_format": "coordinate",
+    "task_reasoning_step_count": 4
+  },
+  "excluded": [],
+  "notes": [
+    "Eight vertices; the three bounding-box signs leave one. The answer is the vertex point, not the centroid of a face."
+  ]
+}

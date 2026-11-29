@@ -20,7 +20,9 @@ from task_geometry import edge_fingerprint, face_fingerprint, vertex_fingerprint
 REPO = Path(__file__).resolve().parents[2]
 POLICY = sample.load_tolerance_policy(REPO / "generator" / "config" / "tolerance.yaml")
 
-RELEASE_ID_WANT = "cadqarel:6cfcaead5e485a749e24beb5f1cbcfe2d9bf7f522b3be5ff17a82eb2aee33aab"
+RELEASE_ID_WANT = (
+    "cadqarel:6cfcaead5e485a749e24beb5f1cbcfe2d9bf7f522b3be5ff17a82eb2aee33aab"
+)
 EXTERNAL_MANIFEST: dict[str, Any] = {
     "manifest_version": 1,
     "created_at": "",
@@ -151,9 +153,11 @@ def test_residual_sample_release_id_agrees_with_export(tmp_path: Path) -> None:
     run_dir = tmp_path / "run0001"
     (run_dir / "01e-write-external-dataset-manifest").mkdir(parents=True)
     (run_dir / "run.json").write_text(json.dumps(RUN_MANIFEST), encoding="utf-8")
-    (run_dir / "01e-write-external-dataset-manifest" / "external-dataset-manifest.json").write_text(
-        json.dumps(EXTERNAL_MANIFEST), encoding="utf-8"
-    )
+    (
+        run_dir
+        / "01e-write-external-dataset-manifest"
+        / "external-dataset-manifest.json"
+    ).write_text(json.dumps(EXTERNAL_MANIFEST), encoding="utf-8")
 
     # Pinned in release_id_fixture_test.go in the 05 package: the same inputs
     # produce the same id in both implementations.
@@ -274,7 +278,11 @@ def graph_for_shape(shape: Any) -> sample.GraphProgram:
             {"kind": "point", "point": point_tuple(edge.Center())},
         )
     for fingerprint, vertex in ((vertex_fingerprint(v), v) for v in shape.Vertices()):
-        put(vertices[fingerprint], "centroid", {"kind": "point", "point": point_tuple(vertex.Center())})
+        put(
+            vertices[fingerprint],
+            "centroid",
+            {"kind": "point", "point": point_tuple(vertex.Center())},
+        )
 
     has_edge = {
         (faces[face_fingerprint(face)], edges[edge_fingerprint(edge)])

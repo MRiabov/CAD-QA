@@ -8,6 +8,7 @@ import {
   fetchScene,
   fetchTask,
   fetchTasks,
+  submitGoldVerdict,
   submitReview,
 } from "./api";
 import type { TaskQuery } from "./api";
@@ -19,6 +20,7 @@ import { TaskList } from "./TaskList";
 import type {
   AbsenceLedgerRow,
   Facets,
+  GoldVerdict,
   LedgerPage,
   ResidualLedgerRow,
   ReviewQueuePage,
@@ -87,7 +89,9 @@ export default function App() {
   const [view, setView] = useState<View>("tasks");
   const [query, setQuery] = useState<TaskQuery>(INITIAL_QUERY);
   const [queueMode, setQueueMode] = useState(false);
+  const [queueDefaulted, setQueueDefaulted] = useState(false);
   const [queueVersion, setQueueVersion] = useState(0);
+  const [pageVersion, setPageVersion] = useState(0);
   const [page, setPage] = useState<TaskPage | null>(null);
   const [queue, setQueue] = useState<ReviewQueuePage | null>(null);
   const [ledgerOffset, setLedgerOffset] = useState(0);
@@ -114,6 +118,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (queueDefaulted) return;
+    if (facets?.input_kind !== "gold" || !facets.review_queue_enabled) return;
+    setQueueMode(true);
+    setQueueDefaulted(true);
+    setActiveId(null);
+  }, [facets, queueDefaulted]);
+
+  useEffect(() => {
     let cancelled = false;
     fetchTasks(query)
       .then((next) => {
@@ -135,7 +147,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [query, queueMode]);
+  }, [query, queueMode, pageVersion]);
 
   useEffect(() => {
     if (!queueMode) return;
@@ -228,6 +240,23 @@ export default function App() {
     setQueueVersion((current) => current + 1);
   };
 
+  const handleGoldVerdict = async (verdict: GoldVerdict, note: string) => {
+    const taskId = activeId;
+    if (taskId === null) return;
+    const updated = await submitGoldVerdict({
+      task_id: taskId,
+      verdict,
+      note: note.trim() === "" ? null : note.trim(),
+    });
+    setLoadedDetail({ taskId, value: updated });
+    setPageVersion((current) => current + 1);
+    setQueueVersion((current) => current + 1);
+    setError(null);
+    fetchFacets()
+      .then(setFacets)
+      .catch((reason: unknown) => setError(String(reason)));
+  };
+
   const chooseView = (next: View) => {
     setView(next);
     setLedgerOffset(0);
@@ -244,12 +273,23 @@ export default function App() {
       : gold
         ? `${facets.task_count} gold ${facets.task_count === 1 ? "record" : "records"}`
         : `${facets.task_count} ${facets.task_count === 1 ? "task" : "tasks"}`;
+  const progress = gold ? (facets?.gold_progress ?? null) : null;
+  const progressLabel =
+    progress === null
+      ? null
+      : [
+          `${progress.verified} verified`,
+          `${progress.proposed} proposed`,
+          ...(progress.rejected > 0 ? [`${progress.rejected} rejected`] : []),
+          ...(progress.stale > 0 ? [`${progress.stale} stale`] : []),
+        ].join(" · ");
 
   return (
     <div className="app">
       <header className="topbar">
         <h1>{title}</h1>
         <span className="topbar-meta">{countLabel}</span>
+        {progressLabel === null ? null : <span className="topbar-meta">{progressLabel}</span>}
         <nav className="topbar-nav">
           <button
             type="button"
@@ -301,6 +341,7 @@ export default function App() {
             reviewEnabled={facets?.review_enabled ?? false}
             reviewReason={facets?.review_reason ?? null}
             onReview={handleReview}
+            onGoldVerdict={handleGoldVerdict}
           />
         </main>
       ) : (

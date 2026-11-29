@@ -5,13 +5,14 @@
   "verification": {
     "status": "verified",
     "verified_by": "MRiabov",
-    "verified_at": "2026-11-25",
-    "rationale": "The task description and answer were written by hand. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Rebuilt 2026-11-25 against the settled clue-reduction-form, categorical-feature, and measured-direction contract. Owner accepted this record after reviewing the current set in the task browser on 2026-11-25.",
+    "verified_at": "2026-11-28",
+    "rationale": "The task description and answer were written by hand. The program was rewritten on 2026-11-28 from one chained CadQuery call into the two top-level assignments 02a accepts at P0; the geometry is unchanged. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Owner checked the 2026-11-28 program rewrite on 2026-11-28: the old and new programs produce the same volume, area, bounding box, and face, edge, and vertex counts, and the gold query prints the recorded answer.",
     "gold_query": {
       "status": "passed",
       "stdout": "6",
-      "checked_at": "2026-11-25"
-    }
+      "checked_at": "2026-11-28"
+    },
+    "rejection": null
   },
   "environment": {
     "cadquery_version": "2.8.0",
@@ -20,9 +21,9 @@
     "oracle_tool_version": "1"
   },
   "program": {
-    "program_id": "cadqaprog:c68e7eeee7b9f5c26a3e418976cd6f2056a636742379d3cafaf2bfda433316e3",
-    "program_sha256": "c68e7eeee7b9f5c26a3e418976cd6f2056a636742379d3cafaf2bfda433316e3",
-    "text": "import cadquery as cq\n\nresult = cq.Workplane(\"XY\").box(10, 20, 5)\n"
+    "program_id": "cadqaprog:8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "program_sha256": "8f07043169d815042226b54035ed5d9174cb30d13db01db5a822049d96e3c066",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n"
   },
   "task": {
     "target_category": "solid_state",

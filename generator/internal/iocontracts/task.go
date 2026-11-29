@@ -292,12 +292,15 @@ type BindingRef struct {
 	Literal           *string           `json:"literal"            parquet:"literal,optional"`
 }
 
-// PropertyCheck is a measurement comparator.
+// PropertyCheck is a measurement comparator. Axis is the directed program axis
+// a direction property measures against, and is null for every other
+// measurement.
 type PropertyCheck struct {
 	Measurement string      `json:"measurement" parquet:"measurement"`
 	Comparator  string      `json:"comparator"  parquet:"comparator"`
 	Threshold   *string     `json:"threshold"   parquet:"threshold,optional"`
 	Range       *ValueRange `json:"range"       parquet:"range,optional"`
+	Axis        *string     `json:"axis"        parquet:"axis,optional"`
 }
 
 // CategoricalCheck is a feature value condition.
@@ -343,10 +346,17 @@ type AggregationCheck struct {
 	Extreme         *string `json:"extreme"          parquet:"extreme,optional"`
 }
 
-// ProvenanceCheck names the operation or cadQueryProfile that produced the subject.
+// ProvenanceCheck names the operation or CadQuery profile that produced the
+// subject by its typed expression, never by a graph entity key (MC-99). The
+// expression fields are the ones the operation and profile nodes carry, so the
+// constructor can match the expression to the graph and `04` can render it.
 type ProvenanceCheck struct {
-	OperationID       *string `json:"operation_id" parquet:"operation_id,optional"`
-	CadQueryProfileID *string `json:"profile_id"   parquet:"profile_id,optional"`
+	ValueKind           string  `json:"kind"                 parquet:"kind"`
+	Method              *string `json:"method"               parquet:"method,optional"`
+	OperationKind       *string `json:"operation_kind"       parquet:"operation_kind,optional"`
+	CadQueryProfileKind *string `json:"profile_kind"         parquet:"profile_kind,optional"`
+	Order               int64   `json:"order"                parquet:"order"`
+	ProgramLine         int64   `json:"source_line"          parquet:"source_line"`
 }
 
 // ClueCheck is a tagged union of clue checks.
@@ -385,16 +395,26 @@ type ClueReductionFormEntry struct {
 	ClueReductionForm *ClueReductionForm `json:"clue_reduction_form"  parquet:"clue_reduction_form,optional"`
 }
 
+// EntityAnswer is the identity answer's entity group: the CAD graph entity, its
+// entity type, and the canonical descriptor text the consumer sees. The entity
+// key is audit data; the descriptor is the answer (b-answer-semantics.md).
+type EntityAnswer struct {
+	EntityKey  uuid.UUID          `json:"node_id"    parquet:"node_id"`
+	EntityType CADGraphEntityType `json:"node_type"  parquet:"node_type"`
+	Descriptor string             `json:"descriptor" parquet:"descriptor"`
+}
+
 // AnswerValue is a tagged union; exactly one group matches ValueKind.
 type AnswerValue struct {
-	ValueKind   string       `json:"kind"         parquet:"kind"`
-	Label       *string      `json:"label"        parquet:"label,optional"`
-	NumberText  *string      `json:"number_text"  parquet:"number_text,optional"`
-	Integer     *int64       `json:"integer"      parquet:"integer,optional"`
-	Boolean     *bool        `json:"boolean"      parquet:"boolean,optional"`
-	Point       *Point3D     `json:"point"        parquet:"point,optional"`
-	BoundingBox *BoundingBox `json:"bounding_box" parquet:"bounding_box,optional"`
-	Structured  *string      `json:"structured"   parquet:"structured,optional"`
+	ValueKind   string        `json:"kind"         parquet:"kind"`
+	Label       *string       `json:"label"        parquet:"label,optional"`
+	NumberText  *string       `json:"number_text"  parquet:"number_text,optional"`
+	Integer     *int64        `json:"integer"      parquet:"integer,optional"`
+	Boolean     *bool         `json:"boolean"      parquet:"boolean,optional"`
+	Point       *Point3D      `json:"point"        parquet:"point,optional"`
+	BoundingBox *BoundingBox  `json:"bounding_box" parquet:"bounding_box,optional"`
+	Structured  *string       `json:"structured"   parquet:"structured,optional"`
+	Entity      *EntityAnswer `json:"entity"       parquet:"entity,optional"`
 }
 
 // AnswerTolerance is answer scoring, not a measurement tolerance.
@@ -404,11 +424,15 @@ type AnswerTolerance struct {
 	Unit      *string       `json:"unit"       parquet:"unit,optional"`
 }
 
-// AnswerParameter is the question parameter for position or membership.
+// AnswerParameter is the question parameter for position, membership, topology
+// change, or a face-axis angle. A position carries the point kind, never the
+// coordinates, so the question does not render the answer.
 type AnswerParameter struct {
-	ValueKind string   `json:"kind"     parquet:"kind"`
-	Point     *Point3D `json:"point"    parquet:"point,optional"`
-	Category  *string  `json:"category" parquet:"category,optional"`
+	ValueKind string   `json:"kind"       parquet:"kind"`
+	Point     *Point3D `json:"point"      parquet:"point,optional"`
+	Category  *string  `json:"category"   parquet:"category,optional"`
+	PointKind *string  `json:"point_kind" parquet:"point_kind,optional"`
+	Axis      *string  `json:"axis"       parquet:"axis,optional"`
 }
 
 // AnswerEquivalentEntry is one remaining candidate and its answer.
@@ -435,12 +459,26 @@ type AnswerEvidence struct {
 	PointProbe          *AnswerPointProbe       `json:"point_probe"           parquet:"point_probe,optional"`
 }
 
+// ChoiceFact is one typed fact a choice description is rendered from. The
+// groups are the typed checks a clue uses; a raw identifier or free text is not
+// a choice fact (b-answer-semantics.md).
+type ChoiceFact struct {
+	ValueKind     string              `json:"kind"          parquet:"kind"`
+	Categorical   *CategoricalCheck   `json:"categorical"   parquet:"categorical,optional"`
+	Measurement   *PropertyCheck      `json:"measurement"   parquet:"measurement,optional"`
+	Comparison    *ComparisonCheck    `json:"comparison"    parquet:"comparison,optional"`
+	Relation      *RelationCheck      `json:"relation"      parquet:"relation,optional"`
+	AngleRelation *AngleRelationCheck `json:"angle_relation" parquet:"angle_relation,optional"`
+	Provenance    *ProvenanceCheck    `json:"provenance"    parquet:"provenance,optional"`
+}
+
 // ChoicePoolEntry is one labeled multiple-choice option.
 type ChoicePoolEntry struct {
-	Label               string      `json:"label"                parquet:"label"`
-	Candidate           AnswerValue `json:"candidate"            parquet:"candidate"`
-	DistinguishingFacts []string    `json:"distinguishing_facts" parquet:"distinguishing_facts"`
-	ErrorMode           *string     `json:"error_mode"           parquet:"error_mode,optional"`
+	Label               string       `json:"label"                parquet:"label"`
+	Candidate           AnswerValue  `json:"candidate"            parquet:"candidate"`
+	SubjectEntityKey    *uuid.UUID   `json:"node_id"              parquet:"node_id,optional"`
+	DistinguishingFacts []ChoiceFact `json:"distinguishing_facts" parquet:"distinguishing_facts"`
+	ErrorMode           *string      `json:"error_mode"           parquet:"error_mode,optional"`
 }
 
 // ValidityCheck is one validity rule outcome.
@@ -487,6 +525,7 @@ type TaskDefinition struct {
 	ClueReductionFormProfile []ClueReductionFormEntry `json:"clue_reduction_form_profile"    parquet:"clue_reduction_form_profile"`
 	AnswerMeaning            AnswerMeaning            `json:"answer_meaning"                parquet:"answer_meaning"`
 	TaskAnswerStep           int                      `json:"task_answer_step"              parquet:"task_answer_step"`
+	ReferenceClueID          *string                  `json:"reference_clue_id"             parquet:"reference_clue_id,optional"`
 	AnswerParameter          *AnswerParameter         `json:"answer_parameter"              parquet:"answer_parameter,optional"`
 	NativeAnswerFormat       AnswerFormat             `json:"native_answer_format"          parquet:"native_answer_format"`
 	AnswerFormat             AnswerFormat             `json:"answer_format"                 parquet:"answer_format"`

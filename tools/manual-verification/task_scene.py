@@ -48,7 +48,13 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation or payload shape changes, so a stale cache is not
 #: reused.
-SCENE_VERSION = 4
+SCENE_VERSION = 11
+#: The label of a pair answer's reference end: the entity the question names,
+#: which the answer is measured against.
+QUESTION_REF = "Q-ref"
+#: The label suffix that marks a clue reference, so it never reads as the set
+#: the clue leaves (which the release scene labels with the bare order).
+REF_SUFFIX = "-ref"
 #: Chord tolerance, in the program frame's length unit, for face tessellation.
 FACE_TOLERANCE = 0.1
 #: Samples per edge. A straight edge ignores the extra samples; a curved one
@@ -71,6 +77,10 @@ class MeshPart(BaseModel):
     primitive_kind: PrimitiveKind
     color: Color
     key: str | None = Field(default=None, max_length=16)
+    #: A marker locates an entity that has no geometry of its own (a vertex
+    #: cross or a membership probe), so the viewer can hide the answer cue
+    #: without hiding the solid.
+    marker: bool = False
     positions: list[float] = Field(min_length=0)
 
 
@@ -90,7 +100,7 @@ class SceneLabel(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(min_length=1, max_length=16)
+    text: str = Field(min_length=1, max_length=32)
     detail: str = Field(default="", max_length=120)
     position: Point
     color: Color
@@ -120,6 +130,108 @@ class Highlight:
     detail: str
     color: Color
     rank: int
+    #: Set for a probe point, which the shape has no entity for.
+    center: Point | None = None
+
+
+def _label_order(token: str) -> tuple[int, int]:
+    """Sort the target, then the question reference, then the clue roles."""
+
+    if token == "T":
+        return (0, 0)
+    if token == QUESTION_REF:
+        return (1, 0)
+    if token.endswith(REF_SUFFIX):
+        return (3, int(token.removesuffix(REF_SUFFIX)))
+    return (2, int(token))
+
+
+def _clue_text(singular: str, plural: str, orders: list[str]) -> str:
+    """Name one clue or a list of clues under one role."""
+
+    if len(orders) == 1:
+        return f"{singular} clue {orders[0]}"
+    return f"{plural} clues {', '.join(orders)}"
+
+
+def _binding_detail(tokens: list[str]) -> str:
+    """Name the bindings a shared entity carries."""
+
+    parts: list[str] = []
+    if "T" in tokens:
+        parts.append("the answer entity")
+    if QUESTION_REF in tokens:
+        parts.append("the reference the question names")
+    sets = [
+        token
+        for token in tokens
+        if token not in {"T", QUESTION_REF} and not token.endswith(REF_SUFFIX)
+    ]
+    references = [
+        token.removesuffix(REF_SUFFIX)
+        for token in tokens
+        if token.endswith(REF_SUFFIX) and token != QUESTION_REF
+    ]
+    if sets:
+        parts.append(_clue_text("the set after", "the sets after", sets))
+    if references:
+        parts.append(_clue_text("the reference of", "the references of", references))
+    return " and ".join(parts)
+
+
+def _token_colour_priority(token: str) -> tuple[int, int]:
+    """The role that sets a shared entity's fill.
+
+    The answer roles beat every clue role; among clue roles the later step
+    wins, so an entity that survives step 2 does not stay in step 1's colour.
+    """
+
+    if token == "T":
+        return (0, 0)
+    if token == QUESTION_REF:
+        return (1, 0)
+    order = int(token.removesuffix(REF_SUFFIX))
+    return (2, -order)
+
+
+def _colour_priority(label: str) -> tuple[int, int]:
+    """The best colour role a merged label carries."""
+
+    return min(_token_colour_priority(token) for token in label.split(","))
+
+
+def merge_highlight(existing: Highlight, incoming: Highlight) -> Highlight:
+    """Combine two bindings of one entity into one colour and one label.
+
+    A face can be the target and a clue reference, or the reference of two
+    clues. It is still one face, so it keeps one fill and one label: the answer
+    roles beat the clue roles and the latest clue step sets the clue colour,
+    while the label names every binding, such as ``1-ref,2-ref`` or ``T,1``.
+    """
+
+    key_binding = existing if existing.rank <= incoming.rank else incoming
+    colour_binding = min(
+        (existing, incoming),
+        key=lambda item: _colour_priority(item.label),
+    )
+    tokens: list[str] = []
+    for binding in (existing, incoming):
+        for token in binding.label.split(","):
+            if token not in tokens:
+                tokens.append(token)
+    tokens.sort(key=_label_order)
+    return Highlight(
+        key=key_binding.key,
+        label=",".join(tokens),
+        detail=_binding_detail(tokens),
+        color=colour_binding.color,
+        rank=key_binding.rank,
+        center=(
+            key_binding.center
+            if key_binding.center is not None
+            else colour_binding.center
+        ),
+    )
 
 
 def _round(value: float) -> float:
@@ -195,9 +307,12 @@ def _marker(center: Point, size: float) -> list[float]:
     ]
 
 
+GroupKey: TypeAlias = tuple[PrimitiveKind, Color, str | None, bool]
+
+
 def _merge(
-    groups: dict[tuple[PrimitiveKind, Color, str | None], list[float]],
-    key: tuple[PrimitiveKind, Color, str | None],
+    groups: dict[GroupKey, list[float]],
+    key: GroupKey,
     positions: list[float],
 ) -> None:
     if positions:
@@ -244,8 +359,11 @@ def scene_from_shape(
     """
 
     highlights = highlights or {}
-    groups: dict[tuple[PrimitiveKind, Color, str | None], list[float]] = {}
+    groups: dict[GroupKey, list[float]] = {}
     labels: list[SceneLabel] = []
+    # Every highlighted entity gets its own sprite. A label can still be shared
+    # by several entities, so ``used`` keeps one legend row per distinct label
+    # rather than one row per entity.
     used: dict[str, Highlight] = {}
     box = shape.BoundingBox()
     extent = max(box.xmax - box.xmin, box.ymax - box.ymin, box.zmax - box.zmin, 0.5)
@@ -257,11 +375,10 @@ def scene_from_shape(
         key = highlight.key if highlight is not None else None
         _merge(
             groups,
-            (PrimitiveKind.TRIANGLES, color, key),
+            (PrimitiveKind.TRIANGLES, color, key, False),
             _face_triangles(face),
         )
         if highlight is not None:
-            used[highlight.key] = highlight
             labels.append(
                 SceneLabel(
                     text=highlight.label,
@@ -270,14 +387,14 @@ def scene_from_shape(
                     color=highlight.color,
                 )
             )
+            used[highlight.label] = highlight
 
     for edge in shape.Edges():
         highlight = highlights.get(("edge", edge_fingerprint(edge)))
         color = highlight.color if highlight is not None else EDGE_COLOR
         key = highlight.key if highlight is not None else None
-        _merge(groups, (PrimitiveKind.LINES, color, key), _edge_segments(edge))
+        _merge(groups, (PrimitiveKind.LINES, color, key, False), _edge_segments(edge))
         if highlight is not None:
-            used[highlight.key] = highlight
             labels.append(
                 SceneLabel(
                     text=highlight.label,
@@ -286,6 +403,7 @@ def scene_from_shape(
                     color=highlight.color,
                 )
             )
+            used[highlight.label] = highlight
 
     for vertex in shape.Vertices():
         highlight = highlights.get(("vertex", vertex_fingerprint(vertex)))
@@ -294,10 +412,10 @@ def scene_from_shape(
         center = vertex_center(vertex)
         _merge(
             groups,
-            (PrimitiveKind.LINES, highlight.color, highlight.key),
+            (PrimitiveKind.LINES, highlight.color, highlight.key, True),
             _marker(center, marker_size),
         )
-        used[highlight.key] = highlight
+        used[highlight.label] = highlight
         labels.append(
             SceneLabel(
                 text=highlight.label,
@@ -307,10 +425,44 @@ def scene_from_shape(
             )
         )
 
+    for (category, _), highlight in highlights.items():
+        if category != "point" or highlight.center is None:
+            continue
+        _merge(
+            groups,
+            (PrimitiveKind.LINES, highlight.color, highlight.key, True),
+            _marker(highlight.center, marker_size * 2.0),
+        )
+        used[highlight.label] = highlight
+        x, y, z = highlight.center
+        label_position = (x, y, z + marker_size * 8.0)
+        # A leader line keeps the label clear of the solid while still naming
+        # the point it belongs to.
+        _merge(
+            groups,
+            (PrimitiveKind.LINES, highlight.color, highlight.key, True),
+            [
+                _round(x),
+                _round(y),
+                _round(z),
+                _round(label_position[0]),
+                _round(label_position[1]),
+                _round(label_position[2]),
+            ],
+        )
+        labels.append(
+            SceneLabel(
+                text=highlight.label,
+                detail=highlight.detail,
+                position=label_position,
+                color=highlight.color,
+            )
+        )
+
     parts: list[MeshPart] = []
     triangle_count = 0
     segment_count = 0
-    for (primitive_kind, color, key), positions in groups.items():
+    for (primitive_kind, color, key, marker), positions in groups.items():
         if not positions:
             continue
         parts.append(
@@ -318,6 +470,7 @@ def scene_from_shape(
                 primitive_kind=primitive_kind,
                 color=color,
                 key=key,
+                marker=marker,
                 positions=[_round(value) for value in positions],
             )
         )

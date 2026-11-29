@@ -12,6 +12,7 @@ manual-verification devtool; the generator never imports it.
 
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -108,3 +109,77 @@ def vertex_center(vertex: Any) -> Point:
 
     center = vertex.Center()
     return (round_double(center.x), round_double(center.y), round_double(center.z))
+
+
+def vertex_is_real_corner(shape: Any, vertex: Any) -> bool:
+    """Whether a vertex is a geometric corner, not a seam or split endpoint.
+
+    A B-rep vertex can sit in the middle of a straight edge, or at the seam of a
+    closed edge or periodic face. Such a vertex is a topological artifact: a
+    task that asks for its position has no geometric answer a human would give.
+    A real corner has at least two incident edges; every incident edge has two
+    distinct adjacent faces and is not closed at the vertex; and no two
+    incident edges are collinear through the vertex.
+    """
+
+    from OCP.BRepAdaptor import BRepAdaptor_Curve  # pyrefly: ignore[missing-module-attribute]
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE  # pyrefly: ignore[missing-module-attribute]
+    from OCP.TopExp import TopExp  # pyrefly: ignore[missing-module-attribute]
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape  # pyrefly: ignore[missing-module-attribute]
+
+    box = shape.BoundingBox()
+    extent = max(
+        box.xmax - box.xmin,
+        box.ymax - box.ymin,
+        box.zmax - box.zmin,
+        1.0,
+    )
+    tolerance = extent * 1e-6
+    center = vertex.Center()
+
+    incident: list[Any] = []
+    for edge in shape.Edges():
+        start = edge.startPoint()
+        end = edge.endPoint()
+        if (start - center).Length <= tolerance or (end - center).Length <= tolerance:
+            incident.append(edge)
+    if len(incident) < 2:
+        return False
+
+    edge_faces = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_EDGE, TopAbs_FACE, edge_faces)
+    tangents: list[tuple[float, float, float]] = []
+    for edge in incident:
+        start = edge.startPoint()
+        end = edge.endPoint()
+        if (start - end).Length <= tolerance:
+            return False
+        faces = list(edge_faces.FindFromIndex(edge_faces.FindIndex(edge.wrapped)))
+        if len(faces) != 2 or faces[0].IsSame(faces[1]):
+            return False
+        adaptor = BRepAdaptor_Curve(edge.wrapped)
+        parameter = (
+            adaptor.FirstParameter()
+            if (start - center).Length <= tolerance
+            else adaptor.LastParameter()
+        )
+        derivative = adaptor.DN(parameter, 1)
+        length = math.sqrt(
+            derivative.X() ** 2 + derivative.Y() ** 2 + derivative.Z() ** 2
+        )
+        if length <= tolerance:
+            return False
+        tangents.append(
+            (
+                derivative.X() / length,
+                derivative.Y() / length,
+                derivative.Z() / length,
+            )
+        )
+
+    for index, first in enumerate(tangents):
+        for second in tangents[index + 1 :]:
+            dot = sum(left * right for left, right in zip(first, second, strict=True))
+            if abs(dot) > 1.0 - 1e-9:
+                return False
+    return True

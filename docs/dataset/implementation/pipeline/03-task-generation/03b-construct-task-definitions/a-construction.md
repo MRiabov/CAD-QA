@@ -64,7 +64,7 @@ carries `clue_reduction_form` (`DS-REQ-04`):
 | Clue reduction form | Reference | Example |
 |---|---|---|
 | `filtered` | the entities of a category that satisfy conditions | "adjacent to a cylindrical face" |
-| `selected_in_earlier_clue` | the set an earlier task clue bound | "adjacent to the faces from clue 1" |
+| `selected_in_earlier_clue` | the set an earlier task clue left | "adjacent to the faces from clue 1" |
 | `aggregated` | a set reduced to one entity by an extreme or rank | "adjacent to the largest of the faces from clue 1" |
 | `cross_state` | the before/after solid state pair | P2 only |
 
@@ -106,9 +106,14 @@ The definition also records `clue_reduction_form_profile`, the ordered
 export release checks that its clue types match `clue_types` and uses the forms
 for clue reduction form coverage.
 
-A comparison may name both entities or refer to a set bound by an earlier task
-clue. The reference is a set; the comparison is read existentially unless it
-says "every remaining entity".
+A comparison compares the target with a **filtered** reference set. It does not
+compare with the set an earlier clue left: that set is the target's own
+surviving candidate set, so the existential reading says only that the target is
+not the maximum (or, for `gt`, not the minimum), which is the P1 aggregation
+predicate. The reference form is therefore `filtered` only;
+`selected_in_earlier_clue` is read by a relation, and `adjacent_to` is the P0
+case. The comparison is read existentially unless it says "every remaining
+entity".
 
 ## Clue capability
 
@@ -236,6 +241,7 @@ reported as `predicate_margin`.
 | `no_cover` | `by_design` | The cover search found no chain at the target task reasoning step count. |
 | `answer_reference_missing` | `by_design` | A pair answer has no `reference_clue_id`, or the named clue bound no reference set. |
 | `provenance_expression_missing` | `by_design` | A provenance clue names no typed operation or CadQuery profile expression, or the expression matches no program element. |
+| `unsupported_clue_combination` | `by_design` | A pinned clue chain uses a combination the census does not support, such as a comparison against the set an earlier clue left. |
 | `prompt_ambiguous` | `by_design` | Two definitions share a prompt identity but disagree on the gold answer. |
 | `internal` | `extractor_gap` | The constructor raised an unexpected exception or panic. |
 
@@ -337,12 +343,13 @@ rejections; the accepted set is all-pass by construction.
 
 Use the plan's `construction_attempt_budgets` (`TG-10`). Each entry is one batch
 for a family and task reasoning step count; `03a` computes it from the remaining
-step quota. On resume, reconcile the `DeficitLedger` accepted counts from the
-committed `TaskDefinition` parts, then construct only the remaining target
-count. A `task_id` already present in the parts or the failure partition is
-skipped when its `definition_sha256` agrees; a changed hash means an upstream
-content input moved, and the later revision supersedes the row. A later revision
-appends a new shard part instead of rewriting an accepted one, and the plan
+task reasoning step quota. On resume, reconcile the `DeficitLedger` accepted
+counts from the committed `TaskDefinition` parts, then construct only the
+remaining target count. A `task_id` already present in the parts or the
+failure partition is skipped when its `definition_sha256` agrees; a changed
+hash means an upstream content input moved, and the later revision supersedes
+the row. A later revision appends a new shard part instead of rewriting an
+accepted one, and the plan
 version is not part of the row identity
 ([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
 Accepted definitions are not regenerated or revalidated while the input versions
@@ -478,14 +485,16 @@ A **reference set** is one entity category plus at most one condition
 | Face position | a face touching one bounding-box extreme | `P0-W4a` |
 | Face direction | a face facing an axis, or whose outward normal is a stated angle from it | `P0-W4b` |
 | Measured value | a face or edge whose stated measurement compares to a stated value or range | `P0-W4b` |
-| Earlier clue | the set an earlier clue bound (`selected_in_earlier_clue`) | `P0-W4b` |
+| Earlier clue | the set an earlier clue left (`selected_in_earlier_clue`) | `P0-W4b` |
 
 A relation fact is emitted only for a relation whose phrase is in
 `prompts.yaml` and only in the direction that phrase reads: `adjacent_to`
-between faces, and `has_edge` with the target edge on the contained side. A
-provenance fact names an operation or CadQuery profile by its typed expression,
-never by a graph entity ID (`MC-99`); a later reference form that names an
-operation carries the same expression, not an ID.
+between faces, and `has_edge` with the target edge on the contained side.
+`adjacent_to` is symmetric: the stored row's orientation is an artifact of the
+topology emission, so one direction is emitted and evaluation reads both the
+forward and reverse indexes. A provenance fact names an operation or CadQuery
+profile by its typed expression, never by a graph entity ID (`MC-99`); a later
+reference form that names an operation carries the same expression, not an ID.
 
 A **threshold** sits between two adjacent distinct candidate values of the
 measurement (`DS-REQ-31`), at their canonical midpoint. Each of the `n - 1` cuts
@@ -588,11 +597,13 @@ The search is bounded by counts, not by `max_state_entities` alone. The
 constants are implementation-scope constants like `max_state_entities`: they
 live in the [`scope-constants`](../../../scope-constants.md) record, are
 measured once from the selected pool, recorded with the distribution that
-produced them, and read by construction rather than recomputed per run. `03b`
-reads the four construction entries from that record; it does not carry a second
-set of defaults.
+produced them (the raw sample is the run's
+[`costs.json`](../../../scope-constants.md#51-construction-cost-sample)), and
+read by construction rather than recomputed per run. `03b` reads the four
+construction entries from that record; it does not carry a second set of
+defaults.
 
-| Constant | Meaning | Provisional default |
+| Constant | Meaning | Measured value |
 |---|---|---|
 | `max_construction_candidates` | Candidate witnesses examined per attempt. | 200 |
 | `max_construction_facts` | Facts considered per candidate. | 64 |

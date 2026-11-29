@@ -1,19 +1,31 @@
 """Load checked-in gold task oracles as dataset-browser rows.
 
 A gold record has no rendered prompt and no split, so the row records its input
-as ``gold``/``oracle`` and keeps the record itself for the detail panel. The
-browser only reads records; the reviewer changes a record through the procedure
-in the oracle README, not through the API.
+as ``gold``/``oracle`` and keeps the record itself for the detail panel. Gold
+mode writes one thing: the reviewer's verdict. Accept and reject update the
+record's verification block through the same helpers the CLI uses, and
+``write_record`` replaces the JSON atomically.
 """
 
 from __future__ import annotations
 
+import datetime as dt
+import threading
+from enum import StrEnum
 from pathlib import Path
 
-from task_oracle_runner import load_oracles
+from pydantic import BaseModel, ConfigDict, Field
+from task_oracle_runner import (
+    accept_oracle,
+    current_environment,
+    load_oracles,
+    reject_oracle,
+    write_record,
+)
 from task_oracle_schema import (
     Answer,
     BoundingBox,
+    Environment,
     Point3D,
     TaskOracle,
     ValueKind,
@@ -23,6 +35,72 @@ from task_release import DiagnosticEntry, TaskRow
 
 GOLD_SPLIT = "gold"
 GOLD_SUBSET = "oracle"
+
+
+class GoldVerdict(StrEnum):
+    """The two verdicts gold mode records on a record."""
+
+    ACCEPT = "accept"
+    REJECT = "reject"
+
+
+class GoldVerdictRequest(BaseModel):
+    """One POST /api/gold-verdict body."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str = Field(min_length=1)
+    verdict: GoldVerdict
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class GoldStore:
+    """Write accept and reject verdicts into the checked-in record JSON."""
+
+    def __init__(self, directory: Path, reviewer: str) -> None:
+        self.directory = directory
+        self.reviewer = reviewer
+        self._lock = threading.Lock()
+        self._paths = {
+            oracle.slug: path for path, oracle in load_oracles(directory)
+        }
+        self._environment: Environment | None = None
+
+    def verdict(
+        self,
+        slug: str,
+        verdict: GoldVerdict,
+        note: str | None,
+    ) -> TaskOracle:
+        """Apply one verdict and return the record as written."""
+
+        path = self._paths.get(slug)
+        if path is None:
+            raise KeyError(slug)
+        with self._lock:
+            # Re-read the file: another writer may have touched it since the
+            # browser loaded its rows.
+            oracle = TaskOracle.model_validate_json(path.read_text(encoding="utf-8"))
+            at = dt.date.today().isoformat()
+            match verdict:
+                case GoldVerdict.ACCEPT:
+                    if self._environment is None:
+                        self._environment = current_environment()
+                    accept_oracle(
+                        oracle,
+                        by=self.reviewer,
+                        at=at,
+                        environment=self._environment,
+                    )
+                case GoldVerdict.REJECT:
+                    reject_oracle(
+                        oracle,
+                        by=self.reviewer,
+                        at=at,
+                        reason=note or "",
+                    )
+            write_record(path, oracle)
+            return oracle
 
 
 def _display_value(answer: Answer) -> str:
@@ -67,7 +145,7 @@ def _gold_query_line(oracle: TaskOracle) -> str:
     return " ".join(parts)
 
 
-def _diagnostics(oracle: TaskOracle) -> tuple[DiagnosticEntry, ...]:
+def oracle_diagnostics(oracle: TaskOracle) -> tuple[DiagnosticEntry, ...]:
     return (
         DiagnosticEntry(label="record", value=oracle.slug),
         DiagnosticEntry(label="verification", value=oracle.verification.status.value),
@@ -112,7 +190,7 @@ def oracle_row(oracle: TaskOracle) -> TaskRow:
         program=oracle.program.text,
         prompt=None,
         choices=[],
-        diagnostics=list(_diagnostics(oracle)),
+        diagnostics=list(oracle_diagnostics(oracle)),
         oracle=oracle,
     )
 

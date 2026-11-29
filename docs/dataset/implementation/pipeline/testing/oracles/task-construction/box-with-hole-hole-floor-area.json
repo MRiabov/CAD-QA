@@ -1,17 +1,18 @@
 {
   "schema_version": 3,
   "oracle_kind": "task-construction",
-  "slug": "box-top-front-angle",
+  "slug": "box-with-hole-hole-floor-area",
   "verification": {
     "status": "verified",
     "verified_by": "MRiabov",
-    "verified_at": "2026-11-27",
-    "rationale": "The task description and answer were written by hand. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Rebuilt 2026-11-27 against MC-67 and DS-REQ-34: the comparison clue binds the left face and the direction clue leaves the hole floor, and each clue alone leaves at least two candidates. The angle answer reads the bound reference set with no answer parameter. Owner accepted this record after reviewing it in the dataset browser on 2026-11-27.",
+    "verified_at": "2026-11-29",
+    "rationale": "The task description and answer were written by hand. The target is the hole floor (the planar face at z = 0.5). The comparison clue binds the face touching the left of the bounding box and leaves the four faces smaller than it; the direction clue leaves the hole floor, the only face among them at less than 45 degrees to +z. Rebuilt 2026-11-28 from the earlier angle task, whose comparison clue was not necessary for the angle answer because the top face and the hole floor share the same angle to the left face. The gold query executes the program with plain CadQuery and prints the hole floor's area.",
     "gold_query": {
       "status": "passed",
-      "stdout": "90",
-      "checked_at": "2026-11-27"
-    }
+      "stdout": "12.57",
+      "checked_at": "2026-11-28"
+    },
+    "rejection": null
   },
   "environment": {
     "cadquery_version": "2.8.0",
@@ -26,15 +27,15 @@
   },
   "task": {
     "target_category": "face",
-    "question": "What is the angle between the target face and the face touching the left of the axis-aligned bounding box?",
+    "question": "What is the area of the target face?",
     "state_scope": "final",
     "possible_answer_count": 8,
     "task_reasoning_step_count": 3,
-    "answer_meaning": "angle",
+    "answer_meaning": "area",
     "native_answer_format": "number",
     "answer_format": "number",
     "geometry_required": true,
-    "uniqueness": "The comparison clue binds the left face and leaves the four faces smaller than it; the direction clue leaves the hole floor, the only face at less than 45 degrees to +z."
+    "uniqueness": "The comparison clue binds the left face and leaves the four faces smaller than it; the direction clue leaves the hole floor, the only face at less than 45 degrees to +z. Removing the comparison leaves the top and hole floor, whose areas differ, so it is necessary."
   },
   "clues": [
     {
@@ -81,17 +82,17 @@
   ],
   "answer": {
     "value_kind": "number",
-    "value": "90",
-    "unit": "degree",
+    "value": "12.57",
+    "unit": "square_millimetre",
     "tolerance": {
       "tolerance_kind": "absolute",
-      "value_text": "0.5"
+      "value_text": "0.005"
     },
     "scoring_rule": "numeric_tolerance",
     "parameter": null,
     "point_probe": null,
     "evidence_kind": "measured",
-    "evidence_rule": "angle",
+    "evidence_rule": "area",
     "evidence_refs": [
       {
         "reference_kind": "measurement",
@@ -103,18 +104,7 @@
           }
         },
         "object": null,
-        "measurement": "angle"
-      },
-      {
-        "reference_kind": "node",
-        "subject": {
-          "category": "face",
-          "filters": {
-            "position": "min_x"
-          }
-        },
-        "object": null,
-        "measurement": null
+        "measurement": "area"
       }
     ],
     "answer_equivalent_set": [
@@ -126,15 +116,15 @@
             "centroid_z": "0.5"
           }
         },
-        "value": "90"
+        "value": "12.57"
       }
     ]
   },
   "gold_query": {
     "language": "python",
-    "code": "floor = result.faces(cq.selectors.NearestToPointSelector((0, 0, 0.5))).val()\nleft = result.faces(\"<X\").val()\nfloor_normal = floor.normalAt(floor.Center())\nleft_normal = left.normalAt(left.Center())\ncosine = max(-1.0, min(1.0, floor_normal.dot(left_normal)))\nprint(canon(math.degrees(math.acos(cosine))))",
-    "expected_stdout": "90",
-    "sha256": "aad199a8070f5f3bbfb7266ceb76ee171d516e741ef578de248ff2d6a081921c"
+    "code": "floor = result.faces(cq.selectors.NearestToPointSelector((0, 0, 0.5))).val()\nprint(canon(floor.Area()))",
+    "expected_stdout": "12.57",
+    "sha256": "daf10f9c8e30a9153150fea25c8bcf56924e2b24890b3dd1d18edd13dc4d662d"
   },
   "covers": {
     "target_category": "face",
@@ -145,12 +135,17 @@
     "clue_reduction_forms": [
       "filtered"
     ],
-    "answer_meaning": "angle",
+    "answer_meaning": "area",
     "answer_format": "number",
     "task_reasoning_step_count": 3
   },
-  "excluded": [],
+  "excluded": [
+    {
+      "exclusion_kind": "answer_execution",
+      "reason": "The answer is the kernel area of the selected face; the gold query reads it with plain CadQuery."
+    }
+  ],
   "notes": [
-    "Eight faces: six box faces, the cylindrical hole, and the hole floor. Dropping the comparison clue leaves the two faces at 0 degrees to +z (top and hole floor), so it is necessary; dropping the direction clue leaves the four faces smaller than the left face, so it is necessary. The hole floor's normal is +z and the left face's is -x, so the angle is 90 degrees."
+    "Eight faces: six box faces, the cylindrical hole, and the hole floor. Dropping the comparison cue leaves the top and hole floor; the top is 187.4 mm^2 and the hole floor is 12.57 mm^2, so the answer changes. Dropping the direction cue leaves four faces with different areas, so it is necessary."
   ]
 }

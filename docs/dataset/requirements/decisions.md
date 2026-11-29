@@ -115,23 +115,30 @@ numbers are the citation keys and never change meaning.
 
 ---
 
-## DS-REQ-07 — Comparison clues may name an entity or reuse one selected earlier
+## DS-REQ-07 — A comparison clue names a filtered reference
 
-- **Status:** accepted (2026-10-21); revised 2026-11-24.
+- **Status:** accepted (2026-10-21); revised 2026-11-24, 2026-11-29.
 - **Context:** `requirements/task-structure.md` Q1 asked whether a comparison
   task clue must name both entities. BrowseComp-style composition lets a later
   step use a result from an earlier step, and the dataset needs the same freedom
-  without ambiguous references.
-- **Decision:** A comparison task clue may name both entities or refer to one
-  entity selected by an earlier task clue. Every reference is either filtered
-  from the graph or selected earlier. The rule that a reference must resolve to
-  exactly one entity is superseded by `DS-REQ-29` (2026-11-24). The reference
-  does not add a task reasoning step.
-- **Consequences:** A task is evaluated over one CAD graph per program. The
-  per-task evaluation carries the current set of possible answers and bindings
-  for entities selected by earlier clues. It does not need one graph per clue or
-  one graph per solid state; earlier and later solid states and their
-  relationships already live in the same graph.
+  without ambiguous references. The 2026-11-29 revision records why the
+  earlier-clue half of that freedom is not a comparison in P0: the set an
+  earlier clue left is the target's own surviving candidate set, so a comparison
+  against it is the ordering predicate "not the maximum" (or "not the
+  minimum"), which is P1 aggregation.
+- **Decision:** A comparison task clue may name both entities or refer to a
+  **filtered** set selected by an earlier task clue. It does not refer to the
+  set an earlier clue left. Every reference is either filtered from the graph
+  or selected earlier. The rule that a reference must resolve to exactly one
+  entity is superseded by `DS-REQ-29` (2026-11-24). The reference does not add a
+  task reasoning step.
+- **Consequences:** `03a` and `03b` list comparison with `filtered` only; a
+  pinned clue chain that compares against `selected_in_earlier_clue` is rejected
+  with `unsupported_clue_combination`. A task is evaluated over one CAD graph
+  per program. The per-task evaluation carries the current set of possible
+  answers and bindings for entities selected by earlier clues. It does not need
+  one graph per clue or one graph per solid state; earlier and later solid
+  states and their relationships already live in the same graph.
 
 ---
 
@@ -873,7 +880,7 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-42 — Every P0 vocabulary value has a carrier
 
-- **Status:** accepted (2026-11-28). Closes `MC-95`.
+- **Status:** accepted (2026-11-28; amended 2026-11-29). Closes `MC-95`.
 - **Context:** `P0-W4b` calls itself the full P0 vocabulary, but its list named
   only comparison, provenance, distance, angle, and region, and the
   task-construction gold set named only some of the P0 values. Nothing failed
@@ -892,23 +899,35 @@ numbers are the citation keys and never change meaning.
   enumeration, so a value could leave the release without a record.
 - **Decision:** The P0 vocabulary is the P0-marked values of the five task
   dimensions in `task-structure.md` section 2, at task reasoning step counts
-  1–5, with two target categories at P1: `CadQuery workplane` and
-  `Scalar value`. The enumeration and the carrier of every value are the
+  1–5, with `CadQuery workplane` and `Scalar value` at P1. `Feature` and
+  `Provenance` joined them on 2026-11-29 (`DS-REQ-43`). The enumeration and the
+  carrier of every value are the
   [P0 vocabulary matrix](views/p0-vocabulary.md), which the owner reviews. Each
   row carries either a verified task-construction oracle, which is the
   expectation the constructor must reproduce, or a recorded deferral naming the
   release that adds that vocabulary value. A golden record does not carry a row:
   it pins what the constructor did, so it cannot witness what the vocabulary
-  requires. The matrix is not a Cartesian product, because `DS-REQ-03` rejects
+  requires. The one exception, added 2026-11-29, is a cell whose expected
+  artifact exists only after construction. The multiple-choice pool is a `03b`
+  construction output (`b-answer-semantics.md`), so `Identity` and `Multiple
+  choice` are carried by the constructed golden record at `P0-W6a`: its
+  `choices` and `gold_answer` are compared by the golden-record test, and the
+  owner checks the pool against `prompt-content.md` §5. No other row uses the
+  exception, because no other answer value is a construction output. The matrix
+  is not a Cartesian product, because `DS-REQ-03` rejects
   enumerated combinations as generation paths and `task-structure.md` forbids
   some combinations outright. A record covers one task cell and may carry
   several rows. The `P0-W4b` pass condition names the matrix and fails on an
   uncovered row. An uncovered row is a missing P0 capability, not a
   `known_miss`, and not a reason to shrink the vocabulary.
 - **Consequences:** `P0-W4b` gains the uncovered records: identity with a
-  multiple-choice answer, provenance, `selected_in_earlier_clue`, the feature,
-  vertex, CadQuery profile, and region targets, and task reasoning step counts 4
-  and 5. The matrix names each one. The support table keeps its observational
+  multiple-choice answer, `selected_in_earlier_clue`, the vertex, CadQuery
+  profile, and region targets, and task reasoning step counts 4 and 5.
+  `Identity` and `Multiple choice` are the pool cell: the constructed golden
+  record at `P0-W6a` carries them, and the rejected `box-identity-top-face`
+  oracle stays as review history rather than a carrier. `Feature` and
+  `Provenance` leave this list when `DS-REQ-43` moves them to P1.
+  The matrix names each one. The support table keeps its observational
   role: `no_valid_construction` still means the coverage fixture set produced no
   definition, and it is not a scope statement, so it cannot close a matrix row.
   `CadQuery workplane` and `Scalar value` leave the P0 implementation scope, so
@@ -917,3 +936,30 @@ numbers are the citation keys and never change meaning.
   change.
 
 ---
+
+## DS-REQ-43 — Feature identity and the provenance clue are P1
+
+- **Status:** accepted (2026-11-29).
+- **Context:** `P0-W4b` carried the `Feature` target and the `Provenance` clue
+  with one record, `box-six-features-identity`, whose question asked which
+  feature the `cutBlind` call on program line 21 created. The record had no
+  shape-dependent step and a fixed gold query, so it measured reading the
+  program, not reading the built shape, and the owner rejected it. A fair
+  feature identity answer needs a geometric clue, which means a feature
+  measurement and an aggregation over the feature set, and aggregation is P1.
+  The graph also carries a creating operation only on a feature, not on a face,
+  edge, or vertex, so provenance cannot be moved to another target category
+  without changing extraction.
+- **Decision:** `Feature` as a task target and `Provenance` as a clue type leave
+  the P0 scope and are P1. The P0 carriers are removed; a later release adds
+  them with a feature measurement, for example "which feature removed the most
+  volume", over a program whose features differ in that measurement. `Identity`
+  and `Multiple choice` stay P0 through `box-identity-top-face`, which answers
+  about a face from a property clue.
+- **Consequences:** The [P0 vocabulary matrix](views/p0-vocabulary.md) moves
+  both rows to the deferral table. `P0-W4b` records one fewer record and can
+  close on the remaining review. `DS-REQ-42`'s P1 target list gains `Feature`,
+  and the `P0-W4b` consequence list loses feature identity and provenance. The
+  graph keeps feature entities and the `creates` relation; only the task
+  vocabulary moves, so material-change and topology-change answers are
+  unaffected.

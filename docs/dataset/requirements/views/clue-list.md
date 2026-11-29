@@ -33,8 +33,6 @@ release; P1 and P2 are defined but have not shipped.
 | Relation | Relation, named | `The <target> is <relation> <reference>.` | The target face is adjacent to a face facing +z. |
 | Relation | Angle | `The angle between the <target> and <reference> is <comparator> <value> degrees.` | The angle between the target face and the face touching the top of the axis-aligned bounding box is 180 degrees. |
 | Comparison | Comparison | `The <metric> of the <target> is <comparator> the <metric> of <reference>.` | The area of the target face is greater than the area of a face touching the bottom of the axis-aligned bounding box. |
-| Provenance | Operation | `The <target> was created by the <operation>.` | The target face was created by a cutBlind operation. |
-| Provenance | CadQuery profile | `The <target> uses the <CadQuery profile>.` | The target face uses a circular CadQuery profile. |
 
 ### Containment
 
@@ -56,10 +54,18 @@ edge whose length is greater than 10`.
 | Clue type | Clue | String | Example |
 |---|---|---|---|
 | Aggregation | Extreme | `Among the remaining <categories>, choose the one with the <extreme> <metric>.` | Among the remaining faces, choose the one with the largest area. |
+| Provenance | Operation | `The <target> was created by the <operation>.` | The target feature was created by a cutBlind operation. |
+| Provenance | CadQuery profile | `The <target> uses the <CadQuery profile>.` | The target feature uses a circular CadQuery profile. |
 
 Aggregation is P1, so no aggregation template ships in the first release. A rank
 clue has no string yet: `task-structure.md` section 8 leaves its ordering
 measurement and direction words open.
+
+Provenance is P1 by
+[`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1):
+the graph carries a creating operation on a feature, not on a face, edge, or
+vertex, and a fair feature identity answer needs a feature measurement and an
+aggregation, which is P1.
 
 ### Phrases for a second entity
 

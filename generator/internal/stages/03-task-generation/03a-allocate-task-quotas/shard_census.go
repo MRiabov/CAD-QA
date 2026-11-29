@@ -21,12 +21,13 @@ const shardRowsPerCancelCheck = 8192
 // holds every program of its shard, so the projection is what keeps one part's
 // decode small (TG-15).
 type shardNodeRow struct {
-	ProgramID  string                         `parquet:"program_id"`
-	EntityKey  uuid.UUID                      `parquet:"node_id"`
-	EntityType iocontracts.CADGraphEntityType `parquet:"node_type"`
-	LocalID    string                         `parquet:"local_id"`
-	StateID    *string                        `parquet:"state_id,optional"`
-	Attributes shardNodeAttributes            `parquet:"attributes"`
+	ProgramID   string                         `parquet:"program_id"`
+	EntityKey   uuid.UUID                      `parquet:"node_id"`
+	EntityType  iocontracts.CADGraphEntityType `parquet:"node_type"`
+	LocalID     string                         `parquet:"local_id"`
+	StateID     *string                        `parquet:"state_id,optional"`
+	OperationID *string                        `parquet:"operation_id,optional"`
+	Attributes  shardNodeAttributes            `parquet:"attributes"`
 }
 
 type shardNodeAttributes struct {
@@ -51,12 +52,16 @@ type shardMeasurementRow struct {
 }
 
 // shardMeasurementValue is the tagged-union arm set a task-level reading can
-// return: a scalar, an integer count, or a point.
+// return: a scalar, an integer count, a point, a bounding box, or a topology
+// delta. A value answer reads the arm of its answer meaning, so every arm
+// `03b` compares with `same_answer` survives the projection.
 type shardMeasurementValue struct {
-	ValueKind iocontracts.MeasurementValueKind `parquet:"kind"`
-	Scalar    *float64                         `parquet:"scalar,optional"`
-	Integer   *int64                           `parquet:"integer,optional"`
-	Point     *iocontracts.Point3D             `parquet:"point,optional"`
+	ValueKind     iocontracts.MeasurementValueKind `parquet:"kind"`
+	Scalar        *float64                         `parquet:"scalar,optional"`
+	Integer       *int64                           `parquet:"integer,optional"`
+	Point         *iocontracts.Point3D             `parquet:"point,optional"`
+	BoundingBox   *iocontracts.BoundingBox         `parquet:"bounding_box,optional"`
+	TopologyDelta *iocontracts.TopologyDelta       `parquet:"topology_delta,optional"`
 }
 
 // loadShardCensusGraphs decodes one 02c shard part once and returns the census
@@ -92,6 +97,9 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 		}
 		if row.StateID != nil {
 			graph.stateIDs[row.EntityKey] = *row.StateID
+		}
+		if row.OperationID != nil {
+			graph.hasOperation = true
 		}
 		graph.byEntityType[row.EntityType] = append(graph.byEntityType[row.EntityType], row.EntityKey)
 		switch {
@@ -161,9 +169,11 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 			continue
 		}
 		graph.measurements[key] = censusMeasurement{
-			scalar:  row.Value.Scalar,
-			integer: row.Value.Integer,
-			point:   row.Value.Point,
+			scalar:        row.Value.Scalar,
+			integer:       row.Value.Integer,
+			point:         row.Value.Point,
+			boundingBox:   row.Value.BoundingBox,
+			topologyDelta: row.Value.TopologyDelta,
 		}
 	}
 	for _, graph := range graphsBySHA {

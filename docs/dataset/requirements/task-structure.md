@@ -45,7 +45,7 @@ The task target is the entity or value the task asks about.
 |---|---|---|
 | CadQuery program | The program as a whole. | P1 |
 | Operation | One modeling call in the program. | P0 |
-| Feature | The modeling feature an operation creates or changes. | P0 |
+| Feature | The modeling feature an operation creates or changes. | P1 |
 | Solid state | The shape after an operation, including the final shape. | P0 |
 | Face | A face of a solid state. | P0 |
 | Edge | An edge of a solid state. | P0 |
@@ -106,7 +106,7 @@ Every task clue has one of these clue types:
 | Relation | The task target stands in a named relation to another entity, or in a measured angle to one. | P0 |
 | Comparison | The task target's measurement compares to a reference measurement. | P0 |
 | Aggregation | The task target is the extreme or the rank of a set. | P1 |
-| Provenance | The task target was created by an operation or uses a CadQuery profile. | P0 |
+| Provenance | The task target was created by an operation or uses a CadQuery profile. | P1 |
 
 A property clue has one of two shapes:
 
@@ -148,7 +148,7 @@ alone.
 | Clue reduction form | Reference | Priority |
 |---|---|---|
 | `filtered` | The entities of a category that satisfy conditions. | P0 |
-| `selected_in_earlier_clue` | The set an earlier task clue bound. | P0 |
+| `selected_in_earlier_clue` | The set an earlier task clue left. | P0 |
 | `aggregated` | A set reduced to one entity by an extreme or rank. | P1 |
 | `cross_state` | The before/after solid state pair. | P2 |
 
@@ -163,13 +163,17 @@ exist, so no task uses one:
 | Combination | Why it cannot exist |
 |---|---|
 | property with any form | A property clue is about the target alone and has no reference. |
+| comparison with `selected_in_earlier_clue` | The set an earlier clue left makes the comparison the ordering predicate "not the maximum" (or, for `gt`, "not the minimum"); that is a P1 aggregation clue, not a comparison clue. |
 | aggregation with `aggregated` | That is an aggregation over an aggregate, and it is written as two clues. |
 | `selected_in_earlier_clue` at task reasoning step count 1 | It needs an earlier task clue. |
 | `cross_state` in P0 and P1 | It needs a second solid state, and P0 and P1 use the final state only (`DS-REQ-08`). |
 
-A comparison task clue may filter both entities, or it may refer to a set bound
-by an earlier task clue (`DS-REQ-07`). If the reference set has several members,
-the clue is read existentially unless it says "every remaining entity".
+A comparison task clue compares the target with a filtered reference set
+(`DS-REQ-07`). If the reference set has several members, the clue is read
+existentially unless it says "every remaining entity". It does not compare with
+the set an earlier clue left: with that reference the existential reading says
+only that the target is not the maximum, and the "every" reading says it is
+below the minimum, so the clue is ordering and belongs to P1 aggregation.
 
 A task clue states one condition. A list item that combines a named relation
 with a property is two task clues and is split into two list items; a
@@ -522,6 +526,13 @@ together.
 - **May a provenance clue point at a second set?** A provenance clue names one
   operation or one CadQuery profile. Whether it may name a reference set is
   open.
+- **Is a target vertex a geometric corner or any B-rep vertex?** A B-rep can
+  carry seam, split, and smooth tangency vertices whose presence depends on the
+  kernel and its tolerances, so a task that targets one is not stable across
+  kernels. The question is whether task construction should filter them, and,
+  because the LLM model cannot see the B-rep, how the prompt should define the
+  target vertex. The P2-W6 work item carries the graph flag, the filter, and the
+  prompt wording.
 
 ## 9. Resolved questions
 

@@ -1,9 +1,12 @@
-"""The coverage-gap review queue over a release table.
+"""The review queue over a release table or the checked-in gold records.
 
-The queue applies the sampling matrix owned by the ``05`` review gate: the
+A release table has the sampling matrix owned by the ``05`` review gate: the
 cross product of clue type, answer meaning, answer format, and task reasoning
 step count, restricted to the cells the support table supports and the release
-contains. The browser only orders the tasks the rule selects.
+contains. Gold records have no support table and no coverage matrix, so their
+queue orders by verdict: a record with no verdict first, then a rejected record
+that needs rework, then a stale record that needs a re-check, then a verified
+record. The browser only orders the rows the rule selects.
 
 This is a manual-verification devtool. The generator never imports it.
 """
@@ -17,6 +20,7 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
+from task_oracle_schema import TaskOracle, VerificationStatus
 from task_release import ReviewStore, ReviewVerdict, TaskRow, TaskSummary, summary
 
 SUPPORT_COLUMNS = {
@@ -99,6 +103,10 @@ class ReviewQueueReason(StrEnum):
     TIER_TARGET = "tier_target"
     STEP_ORDER = "step_order"
     STABLE_ORDER = "stable_order"
+    UNREVIEWED = "unreviewed"
+    REJECTED = "rejected"
+    STALE = "stale"
+    VERIFIED = "verified"
 
 
 class ReviewQueueEntry(BaseModel):
@@ -269,3 +277,100 @@ class ReviewQueue:
             limit=limit,
             entries=[entry for _, entry in window],
         )
+
+class GoldReviewQueue:
+    """The review queue over the checked-in gold records.
+
+    A gold record has no support table, so the queue has no coverage matrix to
+    order by. It orders by verdict instead: a record with no verdict first,
+    then a rejected record that needs rework, then a stale record that needs a
+    re-check, then a verified record. Within one state the higher task reasoning
+    step count comes first and the slug breaks the tie, so the order is stable.
+    """
+
+    def __init__(self, rows: Iterable[TaskRow]) -> None:
+        self.rows = list(rows)
+
+    def page(
+        self, rows: Iterable[TaskRow], *, offset: int, limit: int
+    ) -> ReviewQueuePage:
+        """Order the filtered gold rows by verdict state and slice one page."""
+
+        ordered: list[tuple[tuple[int, int, str], ReviewQueueEntry]] = []
+        for row in rows:
+            oracle = row.oracle
+            if oracle is None:
+                continue
+            rank, reason, verdict, reviewed_at = gold_queue_state(oracle)
+            coverage = oracle.covers
+            clue_type = (
+                coverage.clue_types[0].value if coverage.clue_types else NO_CLUE
+            )
+            entry = ReviewQueueEntry(
+                task=summary(row),
+                cell=ReviewCell(
+                    clue_type=clue_type,
+                    answer_meaning=row.answer_meaning,
+                    answer_format=row.answer_format,
+                    task_reasoning_step_count=row.task_reasoning_step_count,
+                ),
+                tier=row.task_reasoning_step_count,
+                verdict=verdict,
+                reviewed_at=reviewed_at,
+                coverage_gap=False,
+                reason=reason,
+            )
+            ordered.append(
+                ((rank, -row.task_reasoning_step_count, row.task_id), entry)
+            )
+        ordered.sort(key=lambda item: item[0])
+        window = ordered[offset : offset + limit]
+        return ReviewQueuePage(
+            total=len(ordered),
+            offset=offset,
+            limit=limit,
+            entries=[entry for _, entry in window],
+        )
+
+
+def gold_queue_state(
+    oracle: TaskOracle,
+) -> tuple[int, ReviewQueueReason, ReviewVerdict, str | None]:
+    """Rank one gold record for the queue and name its verdict state.
+
+    The rank is the queue priority: 0 unreviewed, 1 rejected, 2 stale, 3
+    verified. A rejection outranks a stale record because it is a correction
+    the reviewer already asked for; a verified record sorts last because it is
+    done.
+    """
+
+    verification = oracle.verification
+    if verification.rejection is not None:
+        return (
+            1,
+            ReviewQueueReason.REJECTED,
+            ReviewVerdict.DEFECT,
+            verification.rejection.rejected_at,
+        )
+    match verification.status:
+        case VerificationStatus.PROPOSED:
+            return (
+                0,
+                ReviewQueueReason.UNREVIEWED,
+                ReviewVerdict.PENDING,
+                None,
+            )
+        case VerificationStatus.STALE:
+            return (
+                2,
+                ReviewQueueReason.STALE,
+                ReviewVerdict.PENDING,
+                verification.verified_at,
+            )
+        case VerificationStatus.VERIFIED:
+            return (
+                3,
+                ReviewQueueReason.VERIFIED,
+                ReviewVerdict.PASS,
+                verification.verified_at,
+            )

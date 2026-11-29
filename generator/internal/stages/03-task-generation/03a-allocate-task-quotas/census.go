@@ -28,6 +28,10 @@ type censusGraph struct {
 	finalStateScope string
 	relations       map[relationKey]struct{}
 	measurements    map[measurementKey]censusMeasurement
+	// hasOperation records whether any graph entity carries an operation id.
+	// Provenance is a fact about the operation that created an entity; the
+	// shard projection keeps the id but not the operation attributes.
+	hasOperation bool
 }
 
 type relationKey struct {
@@ -41,12 +45,14 @@ type measurementKey struct {
 }
 
 // censusMeasurement is the part of a graph measurement the census reads. The
-// value is a tagged union; the loader keeps only the arms a task-level reading
-// can return.
+// value is a tagged union; the loader keeps the arms a value answer can return
+// so the canonical text matches `03b`'s `same_answer`.
 type censusMeasurement struct {
-	scalar  *float64
-	integer *int64
-	point   *iocontracts.Point3D
+	scalar        *float64
+	integer       *int64
+	point         *iocontracts.Point3D
+	boundingBox   *iocontracts.BoundingBox
+	topologyDelta *iocontracts.TopologyDelta
 }
 
 // newCensusGraph returns the empty indexes for one program in a shard.
@@ -147,35 +153,123 @@ func (g *censusGraph) integerMeasurement(entity uuid.UUID, measurementKind iocon
 	return float64(*row.integer), true
 }
 
-// m2AnswerMeanings is the answer meaning the P0-W4a constructor resolves for
-// each M2 target category (03b b-answer-semantics). The 03a M2 revision plans
-// only these cells.
-func m2AnswerMeanings(category iocontracts.TargetCategory) []iocontracts.AnswerMeaning {
+// p0TargetCategories is the P0 target-category set (capability-coverage.md). A
+// CadQuery workplane is P1 and a scalar value is not a target, so neither is
+// listed.
+var p0TargetCategories = []iocontracts.TargetCategory{
+	iocontracts.TargetSolidState,
+	iocontracts.TargetFace,
+	iocontracts.TargetEdge,
+	iocontracts.TargetVertex,
+	iocontracts.TargetFeature,
+	iocontracts.TargetOperation,
+	iocontracts.TargetCadQueryProfile,
+	iocontracts.TargetRegion,
+}
+
+// choiceMinimum is the smallest multiple-choice pool. An identity task whose
+// penultimate set is smaller than this is rejected by 03b's choice_pool_valid,
+// so the census does not claim it.
+const choiceMinimum = 5
+
+// answerMeaningsForCategory is the P0 answer-meaning set of one target category
+// (capability-coverage.md#p0-answer-meanings). Identity reaches every category.
+func answerMeaningsForCategory(category iocontracts.TargetCategory) []iocontracts.AnswerMeaning {
 	switch category {
 	case iocontracts.TargetSolidState:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerVolume}
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerCount,
+			iocontracts.AnswerMembership, iocontracts.AnswerPosition, iocontracts.AnswerExtent,
+		}
 	case iocontracts.TargetFace:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerArea}
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerArea, iocontracts.AnswerPosition,
+		}
 	case iocontracts.TargetEdge:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerLength}
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerLength, iocontracts.AnswerPosition,
+		}
+	case iocontracts.TargetVertex:
+		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity, iocontracts.AnswerPosition}
+	case iocontracts.TargetFeature:
+		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity}
+	case iocontracts.TargetOperation:
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerMaterialChange,
+			iocontracts.AnswerTopologyChange,
+		}
+	case iocontracts.TargetCadQueryProfile:
+		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity, iocontracts.AnswerArea}
+	case iocontracts.TargetRegion:
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerPosition,
+		}
 	default:
 		return nil
 	}
 }
 
-// answerMeasurement maps an answer meaning and target category to the graph
-// measurement that supplies it.
-func answerMeasurement(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (iocontracts.MeasurementType, bool) {
-	switch {
-	case category == iocontracts.TargetSolidState && meaning == iocontracts.AnswerVolume:
+// meaningMeasurement maps an answer meaning and target category to the graph
+// measurement that supplies it. Identity and membership have no measurement:
+// identity reads the target binding and membership reads the point probe.
+func meaningMeasurement(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (iocontracts.MeasurementType, bool) {
+	switch meaning {
+	case iocontracts.AnswerVolume:
 		return iocontracts.MeasureVolume, true
-	case category == iocontracts.TargetFace && meaning == iocontracts.AnswerArea:
+	case iocontracts.AnswerArea:
 		return iocontracts.MeasureArea, true
-	case category == iocontracts.TargetEdge && meaning == iocontracts.AnswerLength:
+	case iocontracts.AnswerLength:
 		return iocontracts.MeasureLength, true
+	case iocontracts.AnswerCount:
+		if category == iocontracts.TargetFace {
+			return iocontracts.MeasureEdgeCount, true
+		}
+		return iocontracts.MeasureFaceCount, true
+	case iocontracts.AnswerPosition:
+		return iocontracts.MeasureCentroid, true
+	case iocontracts.AnswerExtent:
+		return iocontracts.MeasureBoundingBox, true
+	case iocontracts.AnswerMaterialChange:
+		return iocontracts.MeasureVolumeChange, true
+	case iocontracts.AnswerTopologyChange:
+		return iocontracts.MeasureTopologyChange, true
 	default:
 		return "", false
 	}
+}
+
+// measurementAnswerText is the canonical same_answer text of one measurement
+// reading. Points, bounding boxes, and topology deltas are compared by their
+// canonical text, so two candidates share an answer exactly when 03b's
+// same_answer does.
+func measurementAnswerText(graph *censusGraph, entity uuid.UUID, measurementKind iocontracts.MeasurementType) (string, bool) {
+	row, ok := graph.measurement(entity, measurementKind)
+	if !ok {
+		return "", false
+	}
+	switch {
+	case row.scalar != nil:
+		return canonicalAnswerText(*row.scalar), true
+	case row.integer != nil:
+		return strconv.FormatInt(*row.integer, 10), true
+	case row.point != nil:
+		return canonicalPointText(*row.point), true
+	case row.boundingBox != nil:
+		return canonicalBoxText(*row.boundingBox), true
+	case row.topologyDelta != nil:
+		delta := row.topologyDelta
+		return fmt.Sprintf("%d|%d|%d", delta.FaceDelta, delta.EdgeDelta, delta.VertexDelta), true
+	default:
+		return "", false
+	}
+}
+
+func canonicalPointText(point iocontracts.Point3D) string {
+	return canonicalAnswerText(point.X) + "|" + canonicalAnswerText(point.Y) + "|" + canonicalAnswerText(point.Z)
+}
+
+func canonicalBoxText(box iocontracts.BoundingBox) string {
+	return canonicalPointText(box.Min) + "|" + canonicalPointText(box.Max)
 }
 
 // deriveCensus summarizes what one graph can support. It is the 03a copy of the
@@ -191,41 +285,37 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 		MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{},
 		EntityCounts:              map[iocontracts.TargetCategory]int{},
 	}
-	categories := []iocontracts.TargetCategory{
-		iocontracts.TargetSolidState,
-		iocontracts.TargetFace,
-		iocontracts.TargetEdge,
-	}
 	meanings := map[iocontracts.AnswerMeaning]struct{}{}
-	for _, category := range categories {
+	for _, category := range p0TargetCategories {
 		members := graph.candidates(category)
 		if len(members) == 0 {
 			continue
 		}
 		census.TargetCategories = append(census.TargetCategories, category)
 		census.EntityCounts[category] = len(members)
-		for _, meaning := range m2AnswerMeanings(category) {
-			measurement, ok := answerMeasurement(category, meaning)
-			if !ok {
-				continue
-			}
-			distinct, err := distinctAnswers(graph, members, string(measurement))
+		for _, meaning := range answerMeaningsForCategory(category) {
+			bound, ok, err := stepBoundFor(graph, category, meaning, members)
 			if err != nil {
 				return iocontracts.ProgramCapabilityCensus{}, fmt.Errorf("program %s: %w", graph.programSHA256, err)
 			}
+			if !ok {
+				continue
+			}
 			meanings[meaning] = struct{}{}
-			census.MaxTaskReasoningStepCount = append(census.MaxTaskReasoningStepCount, iocontracts.TaskStepBound{
-				TargetCategory: category,
-				AnswerMeaning:  meaning,
-				MaxSteps:       maxStepsFor(distinct),
-			})
+			census.MaxTaskReasoningStepCount = append(census.MaxTaskReasoningStepCount, bound)
 		}
 		census.Measurements[string(category)] = presentMeasurements(graph, category, members)
 	}
 	census.AnswerMeanings = sortedAnswerMeanings(meanings)
-	census.ClueConstructors = clueConstructors(graph, categories)
+	census.ClueConstructors = clueConstructors(graph, p0TargetCategories)
 	census.ClueReductionForms[iocontracts.ClueProperty] = nil
-	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered}
+	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{
+		iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue,
+	}
+	census.ClueReductionForms[iocontracts.ClueComparison] = []iocontracts.ClueReductionForm{
+		iocontracts.ReductionFiltered,
+	}
+	census.ClueReductionForms[iocontracts.ClueProvenance] = nil
 	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
 		if graph.hasRelation(member, iocontracts.RelHasPointProbe) {
 			census.StatesWithPointProbe++
@@ -234,31 +324,65 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 	return census, nil
 }
 
-// distinctAnswers counts the same_answer groups over the candidates' measured
-// values. The canonical answer text is the `same_answer` key (DS-REQ-15).
-func distinctAnswers(graph *censusGraph, members []uuid.UUID, measurement string) (int, error) {
-	seen := map[string]struct{}{}
-	for _, member := range members {
-		value, present := graph.measuredValue(member, measurement)
-		if !present {
-			return 0, fmt.Errorf("entity %s has no %s measurement", member, measurement)
+// stepBoundFor decides whether one answer meaning is supported on one category
+// and how long a chain the graph can carry. Identity uses the candidate count,
+// membership needs a surviving point probe, and a value answer uses the number
+// of distinct answers under same_answer. All cap at the release maximum.
+func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, members []uuid.UUID) (iocontracts.TaskStepBound, bool, error) {
+	bound := iocontracts.TaskStepBound{TargetCategory: category, AnswerMeaning: meaning}
+	switch meaning {
+	case iocontracts.AnswerIdentity:
+		if len(members) < choiceMinimum {
+			return bound, false, nil
 		}
-		seen[canonicalAnswerText(value)] = struct{}{}
+		// The answer step is the choice itself, so an identity cell with n
+		// candidates carries at most n-1 clue steps (task-structure.md 2.2).
+		bound.MaxSteps = capSteps(len(members) - 1)
+		return bound, true, nil
+	case iocontracts.AnswerMembership:
+		if !graph.hasPointProbe(category, members) {
+			return bound, false, nil
+		}
+		bound.MaxSteps = 1
+		return bound, true, nil
 	}
-	return len(seen), nil
+	measurementKind, ok := meaningMeasurement(category, meaning)
+	if !ok {
+		return bound, false, nil
+	}
+	distinct := map[string]struct{}{}
+	for _, member := range members {
+		text, ok := measurementAnswerText(graph, member, measurementKind)
+		if !ok {
+			return bound, false, nil
+		}
+		distinct[text] = struct{}{}
+	}
+	bound.MaxSteps = capSteps(len(distinct))
+	return bound, true, nil
 }
 
-// maxStepsFor is the necessary-clue bound: a value answer with m distinct
-// answers supports at most m task reasoning steps, capped at the release
-// maximum of 10.
-func maxStepsFor(distinct int) int {
-	if distinct > maxCensusSteps {
+// capSteps is the release maximum task reasoning step count.
+func capSteps(steps int) int {
+	if steps > maxCensusSteps {
 		return maxCensusSteps
 	}
-	if distinct < 1 {
+	if steps < 1 {
 		return 1
 	}
-	return distinct
+	return steps
+}
+
+func (g *censusGraph) hasPointProbe(category iocontracts.TargetCategory, members []uuid.UUID) bool {
+	if category != iocontracts.TargetSolidState {
+		return false
+	}
+	for _, member := range members {
+		if g.hasRelation(member, iocontracts.RelHasPointProbe) {
+			return true
+		}
+	}
+	return false
 }
 
 func presentMeasurements(graph *censusGraph, category iocontracts.TargetCategory, members []uuid.UUID) []string {
@@ -319,7 +443,27 @@ func clueConstructors(graph *censusGraph, categories []iocontracts.TargetCategor
 			constructors = append(constructors, constructor)
 		}
 	}
+	if graph.hasFaceTargets() {
+		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueComparison})
+	}
+	if graph.hasProvenanceTargets() {
+		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueProvenance})
+	}
 	return constructors
+}
+
+// hasFaceTargets reports whether the graph holds a face that can carry a
+// direction or measured-angle fact.
+func (g *censusGraph) hasFaceTargets() bool {
+	return len(g.candidates(iocontracts.TargetFace)) > 0
+}
+
+// hasProvenanceTargets reports whether any entity names a creating operation.
+// The shard projection keeps the operation id but not the operation
+// attributes; a provenance fact also needs the operation node, which `03b`
+// checks when it builds the fact.
+func (g *censusGraph) hasProvenanceTargets() bool {
+	return g.hasOperation
 }
 
 func constructorKey(constructor iocontracts.ClueConstructor) string {
@@ -335,7 +479,11 @@ func constructorKey(constructor iocontracts.ClueConstructor) string {
 }
 
 func measurementPresent(graph *censusGraph, category iocontracts.TargetCategory, name string) bool {
-	for _, member := range graph.candidates(category) {
+	members := graph.candidates(category)
+	if len(members) == 0 {
+		return false
+	}
+	for _, member := range members {
 		if _, ok := graph.measuredValue(member, name); !ok {
 			return false
 		}
@@ -361,6 +509,12 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 		return []string{measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ, measurementEdgeCount, measurementVertexCount}
 	case iocontracts.TargetEdge:
 		return []string{measurementLength, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetVertex:
+		return []string{measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetRegion:
+		return []string{measurementVolume, measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetCadQueryProfile:
+		return []string{measurementArea}
 	case iocontracts.TargetSolidState:
 		return []string{measurementVolume, measurementFaceCount, measurementEdgeCount, measurementVertexCount, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	default:

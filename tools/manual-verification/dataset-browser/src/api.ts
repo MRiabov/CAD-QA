@@ -1,6 +1,7 @@
 import type {
   AbsenceLedgerRow,
   Facets,
+  GoldVerdictRequest,
   LedgerPage,
   ResidualLedgerRow,
   ReviewQueuePage,
@@ -105,4 +106,17 @@ export async function submitReview(request: ReviewRequest): Promise<TaskReview> 
     throw new Error(body || `${response.status} ${response.statusText}`);
   }
   return (await response.json()) as TaskReview;
+}
+
+export async function submitGoldVerdict(request: GoldVerdictRequest): Promise<TaskDetail> {
+  const response = await fetch("/api/gold-verdict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(body || `${response.status} ${response.statusText}`);
+  }
+  return (await response.json()) as TaskDetail;
 }

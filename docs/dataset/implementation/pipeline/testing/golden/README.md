@@ -249,8 +249,10 @@ the pinned construction input, and compares it field by field:
 - the task description fields in `task`;
 - each clue's `order`, `clue_type`, `clue_reduction_form`, `subject`, `check`,
   and `narrows`;
-- the answer's `gold_answer`, `tolerance`, `scoring_rule`,
-  `answer_schema_version`, and `answer_evidence`.
+- the answer's `gold_answer`, `choices`, `tolerance`, `scoring_rule`,
+  `answer_schema_version`, and `answer_evidence`. `choices` compares because a
+  constructed golden record carries the identity and multiple-choice matrix cell
+  (`DS-REQ-42`), so the pool it pins is a contract, not a rendering detail.
 
 The test compares a descriptor by resolving it against the graph and comparing
 the resolved entity's canonical identity. It does not compare a CAD graph entity
@@ -284,6 +286,10 @@ cut.
 | `box-volume` | `box-volume` | `solid_state` | `volume` | none, 1 step | exists |
 | `box-with-hole-top-face-area` | box with hole | `face` | `area` | one property range clue, 2 steps | exists |
 | `box-with-hole` | box with hole | `edge` | `length` | two relation clues, 3 steps | exists |
+
+The identity and multiple-choice cell has no record in this set. Its constructed
+golden record lands at `P0-W6a` and carries those two P0 matrix rows
+(`DS-REQ-42`), because the lettered pool exists only after construction.
 
 The first two are built from the verified task-construction oracles of the same
 slug

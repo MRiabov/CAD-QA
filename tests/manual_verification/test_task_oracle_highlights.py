@@ -1,0 +1,214 @@
+"""Tests for the gold-record scene highlights."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
+sys.path.insert(0, str(TOOLS))
+
+from task_geometry import face_center, vertex_is_real_corner
+from task_oracle_highlights import (
+    PROBE_COLOR,
+    SolidIndex,
+    _faces_axis,
+    _resolve,
+    oracle_highlights,
+)
+from task_oracle_runner import load_oracles
+from task_oracle_schema import TargetCategory, TaskOracle
+from task_release import execute_program
+from task_scene import CLUE_COLORS, TARGET_COLOR, Highlight, merge_highlight
+
+ORACLES = (
+    Path(__file__).resolve().parents[2]
+    / "docs"
+    / "dataset"
+    / "implementation"
+    / "pipeline"
+    / "testing"
+    / "oracles"
+    / "task-construction"
+)
+
+
+@pytest.fixture(scope="module")
+def oracles() -> dict[str, TaskOracle]:
+    pytest.importorskip("cadquery")
+    return {oracle.slug: oracle for _, oracle in load_oracles(ORACLES)}
+
+
+def highlights(
+    oracles: dict[str, TaskOracle], slug: str
+) -> dict[tuple[str, str], Highlight]:
+    oracle = oracles[slug]
+    shape = execute_program(oracle.program.text)
+    return oracle_highlights(oracle, shape)
+
+
+def _labelled(
+    scene: dict[tuple[str, str], Highlight], label: str
+) -> dict[tuple[str, str], Highlight]:
+    return {key: value for key, value in scene.items() if value.label == label}
+
+
+def _token(
+    scene: dict[tuple[str, str], Highlight], token: str
+) -> dict[tuple[str, str], Highlight]:
+    """The entities whose merged label carries one role token."""
+
+    return {
+        key: value for key, value in scene.items() if token in value.label.split(",")
+    }
+
+
+def test_target_face_is_orange_and_unique(oracles: dict[str, TaskOracle]) -> None:
+    scene = highlights(oracles, "box-with-hole-top-face-area")
+
+    targets = _token(scene, "T")
+    assert len(targets) == 1
+    assert next(iter(targets))[0] == "face"
+    assert next(iter(targets.values())).color == TARGET_COLOR
+
+
+def test_pair_answer_colours_the_target_and_the_question_reference(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "box-top-bottom-distance")
+
+    assert len(_labelled(scene, "T")) == 1
+    # The question's reference end is also clue 1's reference.
+    assert len(_labelled(scene, "Q-ref,1-ref")) == 1
+
+
+def test_earlier_clue_reference_colours_the_earlier_set(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "box-with-hole-face-area-earlier-clue")
+
+    # Clue 1 is a property, so its four survivors are reconstructed. Clue 2 is
+    # a relation against that set: its reference is labelled 2-ref and the
+    # relation's own result is left uncoloured because the final solid has no
+    # reconstructed set for a relation step.
+    assert len(_token(scene, "1")) == 4
+    assert len(_token(scene, "2-ref")) == 4
+    assert _token(scene, "2") == {}
+    assert _token(scene, "3") == {}
+    target = _labelled(scene, "T,1,2-ref")
+    assert len(target) == 1
+    assert next(iter(target))[0] == "face"
+    assert next(iter(target.values())).color == TARGET_COLOR
+    # The non-target members of the clue-1 set carry the earlier set and the
+    # clue-2 reference.
+    assert len(_labelled(scene, "1,2-ref")) == 3
+
+
+def test_membership_probe_is_a_point_marker(oracles: dict[str, TaskOracle]) -> None:
+    scene = highlights(oracles, "box-membership-inside")
+
+    probe = next(value for key, value in scene.items() if key[0] == "point")
+    assert probe.center == (0.0, 0.0, 0.0)
+    assert probe.color == PROBE_COLOR
+    assert not _labelled(scene, "T")
+
+
+def test_non_geometric_target_has_no_highlight(oracles: dict[str, TaskOracle]) -> None:
+    for slug in (
+        "box-volume",
+        "box-with-hole-region-volume",
+    ):
+        assert highlights(oracles, slug) == {}
+
+
+def test_vertex_target_and_filtered_face_references(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "stacked-vertex-position-step-5")
+
+    targets = _token(scene, "T")
+    assert [key[0] for key in targets] == ["vertex"]
+    # Clue 1 compares the vertex X with a +X face, and clue 2 is a property, so
+    # both sets are reconstructed. Clues 3 and 4 reference regions, which the
+    # final solid does not carry, so those steps stay uncoloured.
+    assert len(_token(scene, "1")) == 10
+    assert len(_token(scene, "2")) == 4
+    assert _token(scene, "3") == {}
+    assert _token(scene, "4") == {}
+    references = _labelled(scene, "1-ref")
+    assert {key[0] for key in references} == {"face"}
+
+
+def test_every_plus_x_reference_face_carries_the_label(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    oracle = oracles["stacked-vertex-position-step-5"]
+    shape = execute_program(oracle.program.text)
+    plus_x = [face for face in shape.Faces() if _faces_axis(face, "+x")]
+
+    # The outer right face and the rectangular pocket's far wall both satisfy
+    # clue 1's existential +x reference, so both are clue-bound entities.
+    assert sorted(face_center(face)[0] for face in plus_x) == [6.0, 15.0]
+    references = _labelled(oracle_highlights(oracle, shape), "1-ref")
+    assert len(references) == len(plus_x)
+    assert {key[0] for key in references} == {"face"}
+
+
+def test_vertex_targets_are_real_corners(oracles: dict[str, TaskOracle]) -> None:
+    checked = 0
+    for slug, oracle in oracles.items():
+        if oracle.task.target_category != TargetCategory.VERTEX:
+            continue
+        shape = execute_program(oracle.program.text)
+        descriptor = oracle.answer.evidence_refs[0].subject
+        assert descriptor is not None
+        _, vertices = _resolve(SolidIndex.of(shape), descriptor, {})
+        assert vertices, slug
+        for vertex in vertices:
+            assert vertex_is_real_corner(shape, vertex), slug
+        checked += 1
+    assert checked >= 2
+
+
+def test_two_clues_naming_one_entity_keep_both_labels(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "box-chamfer-slant-angle")
+
+    shared = _labelled(scene, "Q-ref,1-ref,2-ref")
+    assert len(shared) == 1
+    key, highlight = next(iter(shared.items()))
+    assert key[0] == "face"
+    assert highlight.color == TARGET_COLOR
+    assert highlight.detail == (
+        "the reference the question names and the references of clues 1, 2"
+    )
+    assert _labelled(scene, "1-ref") == {}
+    assert _labelled(scene, "2-ref") == {}
+    assert len(_labelled(scene, "T")) == 1
+
+
+def test_a_target_that_is_also_a_reference_keeps_both_labels() -> None:
+    merged = merge_highlight(
+        Highlight(
+            key="clue-1",
+            label="1-ref",
+            detail="clue 1: relation",
+            color=CLUE_COLORS[0],
+            rank=2,
+        ),
+        Highlight(
+            key="target",
+            label="T",
+            detail="the entity the answer is read from",
+            color=TARGET_COLOR,
+            rank=0,
+        ),
+    )
+
+    assert merged.key == "target"
+    assert merged.label == "T,1-ref"
+    assert merged.color == TARGET_COLOR
+    assert merged.detail == "the answer entity and the reference of clue 1"

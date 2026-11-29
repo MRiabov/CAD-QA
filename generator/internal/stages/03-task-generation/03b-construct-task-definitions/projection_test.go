@@ -24,7 +24,7 @@ func Test03bAnswerProjectionOnce(t *testing.T) {
 		ProgramSHA256:            graph.programSHA256,
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 7, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 7, 0, testConstructionLimits)
 
 	cells := []struct {
 		category iocontracts.TargetCategory
@@ -47,11 +47,11 @@ func Test03bAnswerProjectionOnce(t *testing.T) {
 			if projected != cached {
 				t.Fatalf("the pass recomputed the projection instead of reusing it")
 			}
-			measurement, _, ok := answerMeasurement(cell.category, cell.meaning)
+			support, ok := answerSupportFor(cell.category, cell.meaning)
 			if !ok {
 				t.Fatalf("no answer measurement for %s/%s", cell.category, cell.meaning)
 			}
-			name := string(measurement)
+			name := string(support.measurement)
 
 			// Examine every witness. Some are rejected; the projection and the
 			// answer read must not depend on how many are.

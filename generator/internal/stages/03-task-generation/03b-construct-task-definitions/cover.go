@@ -25,10 +25,12 @@ type chainSearch struct {
 // searchChain returns a chain of exactly `length` facts that excludes every row
 // outside the witness's answer group. The returned chain is in search order;
 // the caller reorders it canonically. exhausted reports that a cost constant
-// stopped the search before it proved that no chain exists.
-func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions int) ([]evaluatedClue, bool) {
+// stopped the search before it proved that no chain exists. expansions is the
+// number of set intersections the search evaluated, so the cost measurement can
+// record the observed `max_cover_expansions`.
+func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions int) ([]evaluatedClue, bool, int) {
 	if length < 1 {
-		return nil, false
+		return nil, false, 0
 	}
 	ordered := make([]evaluatedClue, len(facts))
 	copy(ordered, facts)
@@ -56,9 +58,9 @@ func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *
 	if search.descend(possible, used) {
 		result := make([]evaluatedClue, len(search.chosen))
 		copy(result, search.chosen)
-		return result, false
+		return result, false, search.expansions
 	}
-	return nil, search.exhausted
+	return nil, search.exhausted, search.expansions
 }
 
 // cluesNecessary decides the clue_necessary rule over the chosen chain: removing

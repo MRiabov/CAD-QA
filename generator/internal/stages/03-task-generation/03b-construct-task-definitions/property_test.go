@@ -32,7 +32,7 @@ func Test03bPropertyOverConstructedDefinitions(t *testing.T) {
 		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
 		Split:                    iocontracts.SplitTrain,
 		GraphDirectory:           graphDirectory,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1, Subset: map[int]iocontracts.Subset{2: iocontracts.SubsetMain, 3: iocontracts.SubsetMain}}, 7, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1, Subset: map[int]iocontracts.Subset{2: iocontracts.SubsetMain, 3: iocontracts.SubsetMain}}, 7, 0, testConstructionLimits)
 
 	cells := []struct {
 		category iocontracts.TargetCategory
@@ -190,7 +190,7 @@ func Test03bTargetAmbiguity(t *testing.T) {
 		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
 		Split:                    iocontracts.SplitTrain,
 		GraphDirectory:           graphDirectory,
-	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1, Subset: map[int]iocontracts.Subset{2: iocontracts.SubsetMain}}, 7, 0)
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1, Subset: map[int]iocontracts.Subset{2: iocontracts.SubsetMain}}, 7, 0, testConstructionLimits)
 	projected, err := pass.projection(iocontracts.TargetFace, iocontracts.AnswerArea, iocontracts.FormatNumber)
 	if err != nil {
 		t.Fatalf("project: %v", err)

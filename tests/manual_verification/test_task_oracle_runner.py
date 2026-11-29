@@ -17,8 +17,10 @@ import task_oracle_runner
 from task_oracle_runner import (
     GoldQueryRun,
     GoldQueryScript,
+    accept_oracle,
     current_environment,
     load_oracles,
+    reject_oracle,
     run_scripts,
     write_record,
 )
@@ -159,6 +161,61 @@ def test_write_adds_the_trailing_newline_the_loader_requires(tmp_path: Path) -> 
     assert write_record(path, oracle) is True
     assert path.read_text(encoding="utf-8").endswith("}\n")
     assert len(load_oracles(tmp_path)) == 1
+
+
+def test_reject_requires_a_reason_and_clears_verification() -> None:
+    _, oracle = next(
+        item for item in load_oracles(ORACLES) if item[1].slug == "box-vertex-position"
+    )
+
+    with pytest.raises(ValueError, match="needs a reason"):
+        reject_oracle(oracle, by="tester", at="2026-11-29", reason="  ")
+
+    reject_oracle(
+        oracle,
+        by="tester",
+        at="2026-11-29",
+        reason="the question restates the clue",
+    )
+    assert oracle.verification.status == VerificationStatus.PROPOSED
+    assert oracle.verification.verified_by is None
+    assert oracle.verification.rejection is not None
+    assert oracle.verification.rejection.reason == "the question restates the clue"
+
+
+def test_accept_clears_an_earlier_rejection() -> None:
+    _, oracle = next(
+        item for item in load_oracles(ORACLES) if item[1].slug == "box-vertex-position"
+    )
+    reject_oracle(oracle, by="tester", at="2026-11-29", reason="not yet")
+    accept_oracle(
+        oracle,
+        by="tester",
+        at="2026-11-29",
+        environment=current_environment(),
+    )
+
+    assert oracle.verification.status == VerificationStatus.VERIFIED
+    assert oracle.verification.verified_by == "tester"
+    assert oracle.verification.rejection is None
+
+
+def test_accept_refuses_an_environment_mismatch() -> None:
+    _, oracle = next(
+        item for item in load_oracles(ORACLES) if item[1].slug == "box-vertex-position"
+    )
+    original_status = oracle.verification.status
+    environment = current_environment()
+    environment.python_version = "0.0.0"
+
+    with pytest.raises(ValueError, match="environment differs"):
+        accept_oracle(
+            oracle,
+            by="tester",
+            at="2026-11-29",
+            environment=environment,
+        )
+    assert oracle.verification.status == original_status
 
 
 @requires_kernel

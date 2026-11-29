@@ -5,13 +5,14 @@
   "verification": {
     "status": "verified",
     "verified_by": "MRiabov",
-    "verified_at": "2026-11-27",
-    "rationale": "The task description and answer were written by hand. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Rebuilt 2026-11-25 against the settled clue-reduction-form, categorical-feature, and measured-direction contract. The 2026-11-25 center-naming pass changed the question copy to name the area centroid. Owner accepted this record after reviewing it in the dataset browser on 2026-11-27.",
+    "verified_at": "2026-11-28",
+    "rationale": "The task description and answer were written by hand. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Rebuilt 2026-11-25 against the settled clue-reduction-form, categorical-feature, and measured-direction contract. The 2026-11-25 center-naming pass changed the question copy to name the area centroid. Owner accepted this record after reviewing it in the dataset browser on 2026-11-27 and re-confirmed it on 2026-11-28.",
     "gold_query": {
       "status": "passed",
       "stdout": "{\"x\":\"0\",\"y\":\"0\",\"z\":\"2.5\"}",
-      "checked_at": "2026-11-25"
-    }
+      "checked_at": "2026-11-28"
+    },
+    "rejection": null
   },
   "environment": {
     "cadquery_version": "2.8.0",

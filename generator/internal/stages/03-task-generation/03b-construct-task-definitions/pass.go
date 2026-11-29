@@ -14,6 +14,7 @@ type programOutcome struct {
 	definitions []iocontracts.TaskDefinition
 	failures    []shared.FailureRecord
 	deficits    []iocontracts.DeficitEntry
+	costs       []constructionCost
 }
 
 // promptGroup is the accepted definition of one prompt identity and its answer.
@@ -83,7 +84,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 	for _, request := range requests {
 		attemptLimit += share.attemptsPerProgram[request.steps]
 	}
-	pass := newConstructionPass(graph, program, input.Plan, input.ConstructionSeed, attemptLimit)
+	pass := newConstructionPass(graph, program, input.Plan, input.ConstructionSeed, attemptLimit, input.Limits)
 	outcome := programOutcome{}
 	bookkeeping := newPromptBookkeeping()
 	for _, request := range requests {
@@ -107,8 +108,8 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 		rejections := make([]rejection, 0, 8)
 		budgetExhausted := false
 		limit := projected.size()
-		if limit > MaxConstructionCandidates {
-			limit = MaxConstructionCandidates
+		if limit > pass.limits.Candidates {
+			limit = pass.limits.Candidates
 		}
 		for witness := 0; witness < limit && accepted < request.quota; witness++ {
 			if !pass.canAttempt() {
@@ -149,6 +150,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 		}
 		outcome.failures = append(outcome.failures, rejectionRows(program, rejections)...)
 	}
+	outcome.costs = pass.costSamples()
 	outcome.definitions = bookkeeping.definitions
 	sort.Slice(outcome.definitions, func(left, right int) bool {
 		return outcome.definitions[left].TaskID < outcome.definitions[right].TaskID
@@ -168,12 +170,13 @@ func removeDefinition(definitions []iocontracts.TaskDefinition, taskID string) [
 	return result
 }
 
-// goldTextOf is the canonical text of a numeric gold answer.
+// goldTextOf is the canonical text of the answer. A multiple-choice task
+// carries a label in gold_answer, so the answer is read from the evidence.
 func goldTextOf(definition iocontracts.TaskDefinition) string {
-	if definition.GoldAnswer.NumberText == nil {
-		return ""
+	if len(definition.AnswerEvidence.AnswerEquivalentSet) > 0 {
+		return choiceAnswerText(definition.AnswerEvidence.AnswerEquivalentSet[0].Answer)
 	}
-	return *definition.GoldAnswer.NumberText
+	return choiceAnswerText(definition.GoldAnswer)
 }
 
 // deficitFor records one underfilled request. The ledger itself is a 03c

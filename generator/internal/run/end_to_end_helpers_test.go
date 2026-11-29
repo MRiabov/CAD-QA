@@ -340,10 +340,38 @@ func assertStageCountsReconcile(t *testing.T, runDir string, releaseRows int) {
 			t.Fatalf("%s marker = %#v, %v", pipelineStage, marker, err)
 		}
 		if marker.FailureCount != 0 {
-			t.Fatalf("%s marker has %d failures", pipelineStage, marker.FailureCount)
+			// 03b records a by-design rejection, such as a `no_cover` for a
+			// cell the fixture graph cannot carry, as a failure row. A render
+			// failure is still a defect.
+			if pipelineStage != iocontracts.Stem03bConstructTaskDefinitions {
+				t.Fatalf("%s marker has %d failures", pipelineStage, marker.FailureCount)
+			}
+			assertByDesignFailures(t, shared.PipelineStageFailuresDirectory(runDir, pipelineStage))
 		}
 		if marker.RowCount != int64(releaseRows) {
 			t.Fatalf("%s carries %d rows, release has %d", pipelineStage, marker.RowCount, releaseRows)
+		}
+	}
+}
+
+// assertByDesignFailures fails when one of a pipeline stage's failure rows is an
+// extractor gap or corpus defect. A by-design rejection is the contract's
+// expected outcome, not a broken run.
+func assertByDesignFailures(t *testing.T, directory string) {
+	t.Helper()
+	parts, err := filepath.Glob(filepath.Join(directory, "*.parquet"))
+	if err != nil || len(parts) == 0 {
+		t.Fatalf("read failure parts under %s: %v", directory, err)
+	}
+	for _, part := range parts {
+		rows, err := shared.ReadParquet[shared.FailureRecord](part)
+		if err != nil {
+			t.Fatalf("read failure part %s: %v", part, err)
+		}
+		for _, row := range rows {
+			if row.Disposition != shared.FailureDispositionByDesign {
+				t.Fatalf("failure %s (%s) is %s, want by_design", row.ReasonCode, row.Detail, row.Disposition)
+			}
 		}
 	}
 }
@@ -418,5 +446,85 @@ func replanTaskQuotaPlan(t *testing.T, runDir string) {
 	marker.PartsSHA256 = hash
 	if err := shared.WritePipelineStageMarker(runDir, *marker); err != nil {
 		t.Fatalf("rewrite 03a marker: %v", err)
+	}
+}
+
+// assertReleaseAnswer checks a release row against the answer kind its
+// definition declares. Numeric measurement cells are compared with the graph;
+// a derived measurement, a coordinate, a categorical answer, and a multiple
+// choice answer are checked structurally.
+func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow, definition iocontracts.TaskDefinition) {
+	t.Helper()
+	// The plan now names the full P0 vocabulary, so a row is checked by the
+	// answer kind it declares rather than as an M2 measurement.
+	switch definition.AnswerMeaning {
+	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength:
+		measurementKind, ok := measurementForAnswer(definition.TargetCategory, definition.AnswerMeaning)
+		if !ok {
+			// A region volume and a CadQuery profile area are derived from member
+			// measurements, so this fixture checks the answer kind only.
+			if row.GoldAnswer.ValueKind != "number" || row.GoldAnswer.NumberText == nil {
+				t.Fatalf("task %s %s/%s answer is not a number", row.TaskID, definition.TargetCategory, definition.AnswerMeaning)
+			}
+			break
+		}
+		value := graphMeasurement(t, runDir, row.ProgramSHA256, definition.TargetBinding.EntityKey, measurementKind)
+		parsed, err := strconv.ParseFloat(canonicalAnswer(row.GoldAnswer), 64)
+		if err != nil {
+			t.Fatalf("task %s gold answer is not a number: %v", row.TaskID, err)
+		}
+		expectedText := strconv.FormatFloat(value, 'g', 4, 64)
+		if canonicalAnswer(row.GoldAnswer) != expectedText {
+			t.Fatalf("task %s answer %q is not the 4-significant-figure %q", row.TaskID, canonicalAnswer(row.GoldAnswer), expectedText)
+		}
+		tolerance := statedTolerance(t, row, value)
+		if difference := abs(parsed - value); difference > tolerance {
+			t.Fatalf("task %s answer %v differs from graph measurement %v by more than %v", row.TaskID, parsed, value, tolerance)
+		}
+	case iocontracts.AnswerIdentity:
+		if definition.AnswerFormat != iocontracts.FormatMultipleChoice || row.AnswerFormat != iocontracts.FormatMultipleChoice {
+			t.Fatalf("task %s identity answer is not multiple choice", row.TaskID)
+		}
+		if len(row.Choices) < 5 || len(row.Choices) > 7 {
+			t.Fatalf("task %s has %d choices, want 5..7", row.TaskID, len(row.Choices))
+		}
+		if row.GoldAnswer.ValueKind != "label" || row.GoldAnswer.Label == nil {
+			t.Fatalf("task %s identity answer is not a label", row.TaskID)
+		}
+	case iocontracts.AnswerMembership:
+		if row.GoldAnswer.ValueKind != "boolean" || row.GoldAnswer.Boolean == nil {
+			t.Fatalf("task %s membership answer is not a boolean", row.TaskID)
+		}
+		if definition.AnswerParameter == nil || definition.AnswerParameter.Point == nil || row.AnswerEvidence.PointProbe == nil {
+			t.Fatalf("task %s membership answer has no point parameter and probe", row.TaskID)
+		}
+	case iocontracts.AnswerPosition:
+		if row.GoldAnswer.ValueKind != "point" || row.GoldAnswer.Point == nil {
+			t.Fatalf("task %s position answer is not a point", row.TaskID)
+		}
+		if definition.AnswerParameter == nil || definition.AnswerParameter.PointKind == nil {
+			t.Fatalf("task %s position answer has no point kind", row.TaskID)
+		}
+	case iocontracts.AnswerExtent:
+		if row.GoldAnswer.ValueKind != "bounding_box" || row.GoldAnswer.BoundingBox == nil {
+			t.Fatalf("task %s extent answer is not a bounding box", row.TaskID)
+		}
+	case iocontracts.AnswerCount:
+		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
+			t.Fatalf("task %s count answer is not an integer", row.TaskID)
+		}
+	case iocontracts.AnswerMaterialChange:
+		if row.GoldAnswer.ValueKind != "number" || row.GoldAnswer.NumberText == nil {
+			t.Fatalf("task %s material-change answer is not a number", row.TaskID)
+		}
+	case iocontracts.AnswerTopologyChange:
+		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
+			t.Fatalf("task %s topology-change answer is not an integer", row.TaskID)
+		}
+		if definition.AnswerParameter == nil || definition.AnswerParameter.Category == nil {
+			t.Fatalf("task %s topology-change answer has no category", row.TaskID)
+		}
+	default:
+		t.Fatalf("task %s has an answer meaning the plan must not name: %s", row.TaskID, definition.AnswerMeaning)
 	}
 }

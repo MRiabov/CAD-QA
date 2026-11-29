@@ -417,6 +417,10 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	limits, err := e.scopeConstants.ConstructionLimits()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
 	result, err := construct_task_definitions.Run(ctx, construct_task_definitions.Input{
 		Programs:                  programs,
 		Plan:                      plan,
@@ -435,6 +439,7 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		ArtifactIdentitySHA256:    e.pipelineStageIdentityValue(iocontracts.Stem03bConstructTaskDefinitions),
 		GeneratorVersion:          e.manifest.GeneratorVersion,
 		ConstructionSeed:          e.manifest.PlanSeed,
+		Limits:                    limits,
 	})
 	if err != nil {
 		return pipelineStageResult{}, err

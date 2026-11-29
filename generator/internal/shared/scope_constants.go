@@ -299,3 +299,38 @@ func (s ScopeConstants) MaxCoverExpansions() (int, error) {
 func (s ScopeConstants) MaxValidityRechecks() (int, error) {
 	return s.integer("max_validity_rechecks")
 }
+
+// ConstructionLimits are the four search bounds one construction attempt reads.
+// They are read together so 03b cannot take one from the record and one from a
+// code default.
+type ConstructionLimits struct {
+	Candidates int
+	Facts      int
+	Expansions int
+	Rechecks   int
+}
+
+// ConstructionLimits reads the four construction bounds and rejects a
+// non-positive entry, because a zero bound would silently produce no task.
+func (s ScopeConstants) ConstructionLimits() (ConstructionLimits, error) {
+	var limits ConstructionLimits
+	for _, entry := range []struct {
+		name  string
+		value *int
+	}{
+		{"max_construction_candidates", &limits.Candidates},
+		{"max_construction_facts", &limits.Facts},
+		{"max_cover_expansions", &limits.Expansions},
+		{"max_validity_rechecks", &limits.Rechecks},
+	} {
+		value, err := s.integer(entry.name)
+		if err != nil {
+			return ConstructionLimits{}, err
+		}
+		if value < 1 {
+			return ConstructionLimits{}, fmt.Errorf("%s is %d, want a positive value", entry.name, value)
+		}
+		*entry.value = value
+	}
+	return limits, nil
+}

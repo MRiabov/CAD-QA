@@ -51,7 +51,7 @@ by them and by nothing else.
   preservation, the P1 balance bounds, and publication.
 - `P2` may never execute.
 
-Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W5`.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W6`.
 `P0-W1` is the historical name of the closed contract close-out and is not a
 work item. `W` is a work item and the number is dependency order within the
 scope. The suffix is deliberately not `T` or `M`: `task` already means a CAD-QA
@@ -99,6 +99,7 @@ The name is what a person reads and says.
 | `P2-W3` | Kernel-assisted evaluation upper bound |
 | `P2-W4` | Per-cell verified extraction oracles |
 | `P2-W5` | Perturbation-robust gold queries |
+| `P2-W6` | Geometric-corner vertex targets (maybe) |
 
 The name has no short form. "Full-pool completeness" is not a name: it does not
 say what is complete or which pool, and the reader has to ask. Say graph
@@ -159,9 +160,9 @@ depends on it.
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample's face mismatch is an invalid final solid, and the owner ruled that degenerate corpus input is a `corpus_defect` rejection (`invalid_final_state`), not a block: the accepted-graph and residual pools carry only valid final states at the new rule set; the 82 rejections are above the 5% budget and are owner-waived; the `03b` capacity half waits on the task layer |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
-| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle or a recorded deferral; property tests hold; limits measured; yield measured | Open |
+| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
-| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; sample row is answer-free | Open |
+| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
@@ -733,14 +734,14 @@ checkpoints, so this item may proceed.
 
 - The full-vocabulary milestone (`03b-M3`): every P0 value in the
   [P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-vocabulary.md)
-  — 12 answer meanings, 6 answer formats, 4 clue types, 2 clue reduction forms,
-  8 target categories, at task reasoning step counts 1–5. Aggregation is P1 and
-  the P2 extras stay out; `CadQuery workplane` and `Scalar value` are P1
-  (`DS-REQ-42`).
+  — 12 answer meanings, 6 answer formats, 3 clue types, 2 clue reduction forms,
+  7 target categories, at task reasoning step counts 1–5. Aggregation is P1 and
+  the P2 extras stay out; `CadQuery workplane`, `Scalar value`, `Feature`, and
+  `Provenance` are P1 (`DS-REQ-42`, `DS-REQ-43`).
 - The matrix rows that have no record yet: identity with a multiple-choice
-  answer (resolved by `MC-97`), provenance, `selected_in_earlier_clue`, the
-  feature, vertex, CadQuery profile, and region targets, and task reasoning step
-  counts 4 and 5. Each is a record; none is a reason to shrink the vocabulary.
+  answer (resolved by `MC-97`), `selected_in_earlier_clue`, the vertex, CadQuery
+  profile, and region targets, and task reasoning step counts 4 and 5. Each is
+  a record; none is a reason to shrink the vocabulary.
 - A hand-authored task-construction oracle for every matrix row, and the
   property tests across the set: every accepted task is answer-unique under the
   `same_answer` predicate (`DS-REQ-15`), every clue narrows, and every clue is
@@ -758,10 +759,83 @@ checkpoints, so this item may proceed.
   reachable, how much expansion `03c` must do, and whether the P0 vocabulary
   needs to shrink.
 
+**State.** The vocabulary half is implemented: `03b` resolves every P0 answer
+meaning on the category set in
+[`capability-coverage.md`](../../docs/dataset/requirements/views/capability-coverage.md),
+builds the multiple-choice pool from the penultimate answer candidate set, and
+reads the four construction limits from the scope-constants record; `03a` plans
+the full P0 vocabulary from the census. The twenty-one records carry every matrix
+row (fourteen verified, seven proposed), and
+`Test03bTaskConstructionOracleRecords` asserts `same_answer`, narrowing, and
+clue truth over each constructed task.
+
+The 2026-11-28 rewrite split the review into two categories. Six records —
+`box-bottom-face-area-by-angle`, `box-extent`, `box-face-count`,
+`box-membership-inside`, `box-top-bottom-distance`, and `box-volume` — carried
+content the owner had accepted on 2026-11-25 and were reset only because the
+program was rewritten into the two top-level assignments `02a` accepts. The
+owner checked the rewrite and accepted all six; the old and new programs produce
+the same volume, area, bounding box, and face, edge, and vertex counts, and the
+gold query prints the recorded stdout. The remaining nine are new or changed
+content and carry the review: `box-chamfer-slant-angle`,
+`box-vertex-position`,
+`box-with-hole-edge-length-earlier-clue`, `box-with-hole-hole-floor-area`
+(replacing the renamed `box-top-front-angle`), `box-with-hole-profile-area`,
+`box-with-hole-region-volume`, `stacked-vertex-position-step-5`, and
+`box-membership-outside`, whose probe point moved from (1, 1, 3) to
+(1.2, -5.5, 3.1) with the answer still `false`.
+
+The owner rejected the third clue of `box-with-hole-edge-length-earlier-clue`
+on 2026-11-29: a comparison against the set the earlier clue left is the
+ordering predicate "not the maximum", so it is P1 aggregation and not a P0
+comparison. The P0 `selected_in_earlier_clue` row moves to
+`box-with-hole-face-area-earlier-clue`, a four-step face-area task whose relation
+clue reads the set the first clue left through `adjacent_to`. The rejected
+record stays checked in as review history.
+
+The 2026-11-28 measurement run over the 100-program `P0-W3a` pool (89 accepted
+graphs, plan version 3) accepted 4,190 definitions: **47.1 per program**, at
+**9.16 attempts per accepted task**. The plan asked for 8,900 tasks and left
+forty-one quota targets underfilled. The count is not a balanced mix: steps
+3–5 are 66.8% of tasks against the 80% floor, and step 5 is 2.4% against 15%;
+edge (31.4%) and face (30.9%) exceed the 25% target-category cap; coordinate
+(41.5%) and number (36.1%) exceed the 25% answer-format cap; position (41.5%),
+identity (16.1%), area (14.9%), and length (12.3%) exceed the 10% answer-meaning
+cap; comparison (42.1%) and property (36.8%) exceed the 25% clue-type cap.
+Feature and operation definitions are 0%, and every clue is `filtered`, so
+`selected_in_earlier_clue` is 0% although the plan gives it an equal share. The
+47.1-per-program figure is therefore a capacity upper bound for the easy mix,
+not a balanced-release estimate. The four construction limits were measured
+on that run
+(`scope-constants` version 5) and all four values stay: the candidate bound
+truncated 12.8% of attempts, the fact bound was reached on 54.6%, the expansion
+bound on 3.8%, and the recheck bound never bound. The run and its yield report
+are under `runs/manual_verification/p0-w4b-yield/`.
+
+`box-six-features-identity` was rejected on 2026-11-29: it answered a question
+about a program line and had no shape-dependent step, and a fair feature
+question needs a feature measurement and an aggregation. `Feature` and
+`Provenance` moved to P1 (`DS-REQ-43`) and the record was removed. The item
+stays open on the semantic review of the eight new or changed records and the
+rejected identity answer. The review is recorded in the dataset browser: gold
+mode's `Oracle verdict` control
+writes `accept` and `reject` into the record's `verification` block through the
+same `accept_oracle`/`reject_oracle` helpers the CLI uses, and its review queue
+lists the unreviewed records first, so a set this size is reviewed without one
+CLI call per record. A rejection writes
+`verification.rejection` and leaves the record `proposed`. `box-identity-top-face`
+was rejected on 2026-11-29: its answer value is `max_z`, the `position` value of
+its own clue, not a reader-facing option. The identity answer needs an entity
+candidate, and the A–G label is a `03b` construction output, so the record is not
+a carrier. `Identity` and `Multiple choice` move to the constructed golden
+record at `P0-W6a` under the `DS-REQ-42` exception, where the pool is constructed
+and its `choices` compared; the rejected oracle stays as review history.
+
 **Pass condition.** Every row of the P0 vocabulary matrix carries a verified
-task-construction oracle or a recorded deferral; the property tests hold; the
-construction limits are measured and either confirmed or replaced; and yield
-per program is measured on 50–100 real graphs.
+task-construction oracle, the `P0-W6a` constructed golden record, or a recorded
+deferral; the property tests hold; the construction limits are measured and
+either confirmed or replaced; and yield per program is measured on 50–100 real
+graphs.
 
 ## P0-W5 — quota allocation and deficit accounting (`03a`, `03c`)
 
@@ -775,33 +849,52 @@ per program is measured on 50–100 real graphs.
 This is the scheduler milestone (`03b-M4`) from the `03b` design doc, where
 `03b` meets `03a` and `03c`.
 
-**The first revision is M2-only.** The first `03a` plan revision names only the
-cells `03b` implements at `P0-W4a`: `solid_state`/`volume`, `face`/`area`, and
-`edge`/`length`. It supplies the sample for the `P0-W4a` owner checkpoint, so it
-lands before the full `P0-W4b` vocabulary and before the full expansion. It does
-not close `P0-W5`: the full plan over the real pool, the `P0-W4b` cells, the
-deficit ledger, and the exercised slow-loop round remain the W5 pass condition.
-A plan revision that names a cell `03b` does not implement yet produces
-`internal` failure rows, not tasks, so the revision must stay M2-only until
-`P0-W4b` lands.
+**The M2-only revision was the `P0-W4a` sample.** Its first `03a` revision
+named only `solid_state`/`volume`, `face`/`area`, and `edge`/`length`, because a
+plan revision that names a cell `03b` does not implement produces `internal`
+failure rows, not tasks. `P0-W4b` implements the full P0 vocabulary, so the plan
+revision now names every P0 cell the census supports at step counts 1–5
+(`PlanVersion` 3). It still does not close `P0-W5`: the support table and its
+`support/support.parquet` artifact, the deficit ledger, and the exercised
+slow-loop round remain the W5 pass condition.
 
 **Pass condition.** A planned release over the real pool with counts reconciled
 at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
 
-**State.** The first M2-only plan revision is implemented and supplies the
-`P0-W4a` sample; the full allocation over the W4b vocabulary, the support table
-and its `support/support.parquet` artifact, the deficit ledger, and the
-exercised slow-loop round remain open. This item does not close with the M2
-revision.
+**State.** The full P0 plan revision (`PlanVersion` 3) is implemented: `03a`
+derives the program capability census over the eight P0 target categories and
+the P0 answer meanings, plans step counts 1–5, and 03b attempts the planned
+cells. The support table and its `support/support.parquet` artifact, the deficit
+ledger, and the exercised slow-loop round remain open. This item does not close
+with the plan revision alone.
+
+**Plan cost.** A plan over the 1,222-graph full pool was still running after 11
+minutes at about 84% CPU and was stopped; a plan over 89 graphs takes 24
+seconds. The full-pool allocation is superlinear in the graph and family count,
+so `03a` needs profiling before the full plan can be the `P0-W5` pass condition.
+
+**Mix.** The `P0-W4b` yield run shows the plan is not yet constructible at its
+balance bounds. The search produces no feature or operation identity task
+because most families hold fewer than the five candidates a choice pool needs,
+produces no `selected_in_earlier_clue` clue, and underfills steps 4–5. `03c` and
+the constructor must close these gaps before a balanced 10,000-task release; a
+larger pool alone does not fix the mix.
 
 ## P0-W6 — `04`, `05`, and the release contracts
 
 ### P0-W6a — `04` full projection: prompts, choices, and the evaluation prompt
 
 - `04`: the full projection, choices, and the evaluation-namespace prompt.
+- The constructed identity golden record: `03b` constructs the identity task
+  from `box-identity-top-face`'s program and task description, and the record
+  pins the pool. It carries the `Identity` and `Multiple choice` matrix rows
+  (`DS-REQ-42`), and the golden-record test compares its `choices` and
+  `gold_answer`.
 
-**Pass condition.** The prompt and choice tests pass; a sample row is
-answer-free and its `prompt_sha256` recomputes from the rendered bytes.
+**Pass condition.** The prompt and choice tests pass; the constructed identity
+golden record's `choices` are compared, and the owner checks the pool against
+`prompt-content.md` §5; a sample row is answer-free and its `prompt_sha256`
+recomputes from the rendered bytes.
 
 ### P0-W6b — `05` full validation and release contracts
 
@@ -894,6 +987,7 @@ covered, and the release claims the highest contiguous tier that passed.
 | `P2-W3` | R-22 | Kernel-assisted evaluation upper bound (`cadquery` LLM harness) |
 | `P2-W4` | R-19 | Per-cell verified extraction oracles: a `cells` list carrying the must-extract cell identity on each extraction-graph oracle, and a `verified` record for every cell. `verified` means the emission rule, the count identities, and the named witnesses were checked, not that every row was read. Promote to `P0`/`P1` when owner or agent manual review finds persistent, recurring extraction failures — the same cell wrong or absent across programs. A one-off defect is fixed as a defect and does not promote `P2-W4`. |
 | `P2-W5` | R-1, R-2 | Perturbation-robust gold queries: each task-construction oracle carries a small set of perturbed programs as hidden test data, and its gold query must print the predicted answer on every one of them. The normalized program keeps its literals (`01d` does not rename variables), so a perturbation is one numeric argument substituted in the AST and re-normalized, or a rigid transform of the built shape; the variant is a program of its own with its own `program_sha256`. The expected answer is predicted from the perturbation rather than recomputed by the query, so the check cannot agree with itself: a translation leaves volume, area, length, angle, and count unchanged and shifts position and extent; a uniform scale of `k` multiplies volume by `k³`, area by `k²`, and length by `k`, and leaves angle and count unchanged. A variant that changes a clue's truth is a different task and is rejected, not recorded. The set exists because a query that selects its target by the answer value — `[v for v in result.vertices().vals() if canon(v.Center().x) == "-5" ...]`, then printing that coordinate — prints the expected line on the base program and passes both the record check and human review, while it proves no identification at all; it fails the first translated variant. The condition lands in the task-construction oracle contract (`docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md` §3.7) as a record field for the perturbations and their predicted answers. |
+| `P2-W6` | R-1 | **(maybe) Geometric-corner vertex targets:** add a `vertex_kind` or `is_corner` field from `02b`, filter `03b` vertex targets and references, add the release gate to `05`, and define a vertex in the prompt as a geometric corner, not a seam, split, or tangency point. Seam, split, and smooth tangency vertices are kernel-dependent: a `1e-4` change in a hole radius flips a shape from 33 edges and 24 vertices with three one-face edges to 27 edges and 18 vertices with none, at the same volume. The filter and the prompt sentence ship together; filtering silently leaves the LLM model guessing, and stating the definition without the filter makes the prompt false. |
 
 ## P0 requirement coverage
 

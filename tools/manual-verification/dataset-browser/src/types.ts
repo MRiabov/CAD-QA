@@ -12,6 +12,28 @@ export interface Facets {
   review_reason: string | null;
   review_queue_enabled: boolean;
   review_queue_reason: string | null;
+  gold_progress: GoldProgress | null;
+}
+
+export interface GoldProgress {
+  verified: number;
+  proposed: number;
+  rejected: number;
+  stale: number;
+}
+
+export type GoldVerdict = "accept" | "reject";
+
+export interface GoldRejection {
+  reason: string;
+  rejected_by: string;
+  rejected_at: string;
+}
+
+export interface GoldVerdictRequest {
+  task_id: string;
+  verdict: GoldVerdict;
+  note: string | null;
 }
 
 export type ReviewVerdict = "pending" | "pass" | "defect";
@@ -44,6 +66,8 @@ export interface TaskSummary {
   task_reasoning_step_count: number;
   program_id: string;
   preview: string;
+  verification_status: VerificationStatus | null;
+  rejection_reason: string | null;
 }
 
 export interface TaskPage {
@@ -85,6 +109,7 @@ export interface OracleRecord {
       stdout: string | null;
       checked_at: string | null;
     };
+    rejection: GoldRejection | null;
   };
   environment: {
     cadquery_version: string;
@@ -155,6 +180,7 @@ export interface MeshPart {
   primitive_kind: PrimitiveKind;
   color: Color;
   key: string | null;
+  marker: boolean;
   positions: number[];
 }
 
@@ -190,7 +216,15 @@ export interface ReviewCell {
   task_reasoning_step_count: number;
 }
 
-export type ReviewQueueReason = "coverage_gap" | "tier_target" | "step_order" | "stable_order";
+export type ReviewQueueReason =
+  | "coverage_gap"
+  | "tier_target"
+  | "step_order"
+  | "stable_order"
+  | "unreviewed"
+  | "rejected"
+  | "stale"
+  | "verified";
 
 export interface ReviewQueueEntry {
   task: TaskSummary;

@@ -14,48 +14,38 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// PlanVersion is the first M2-only P0-W5 plan revision. It replaces the W2
-// one-cell skeleton (version 1) and names only the cells the P0-W4a
-// constructor implements.
-const PlanVersion = 2
+// PlanVersion is the full P0 vocabulary plan revision. It replaces the M2-only
+// revision (version 2) and names every cell the P0 constructor implements.
+const PlanVersion = 3
 
-// ParentPlanVersion is the W2 one-cell plan this revision replaces.
-const ParentPlanVersion = 1
+// ParentPlanVersion is the M2-only plan this revision replaces.
+const ParentPlanVersion = 2
 
-// m2MaxPlanStep is the highest task reasoning step count the M2 constructor
-// reaches: the M2 golden records are a 1-step volume task, a 2-step area task,
-// and a 3-step length task.
-const m2MaxPlanStep = 3
+// p0MaxPlanStep is the highest P0 task reasoning step count: steps 1 through 5
+// are P0 and 6 through 10 are P1 (DS-REQ-26).
+const p0MaxPlanStep = 5
 
-// m2WarmupStep is the warmup subset's task reasoning step count.
-const m2WarmupStep = 1
+// p0WarmupStep is the warmup subset's task reasoning step count.
+const p0WarmupStep = 1
 
-// m2Cell is one target category and answer meaning the P0-W4a constructor
-// constructs. The plan names only these cells; a W4b cell would reach 03b as a
-// request it cannot construct.
-type m2Cell struct {
+// planCell is one target category and answer meaning the P0 constructor
+// constructs at one step count.
+type planCell struct {
 	category iocontracts.TargetCategory
 	meaning  iocontracts.AnswerMeaning
 	format   iocontracts.AnswerFormat
 }
 
-func (c m2Cell) key() string {
+func (c planCell) key() string {
 	return string(c.category) + "|" + string(c.meaning) + "|" + string(c.format)
 }
 
-// m2Cells is the closed P0-W4a construction set (03b a-construction.md).
-var m2Cells = []m2Cell{
-	{category: iocontracts.TargetSolidState, meaning: iocontracts.AnswerVolume, format: iocontracts.FormatNumber},
-	{category: iocontracts.TargetFace, meaning: iocontracts.AnswerArea, format: iocontracts.FormatNumber},
-	{category: iocontracts.TargetEdge, meaning: iocontracts.AnswerLength, format: iocontracts.FormatNumber},
-}
-
-// m2Support is the plan's supported M2 projection: the cells, dimension
-// values, clue types, and reduction forms the pool can construct at each
-// task reasoning step count.
-type m2Support struct {
+// planSupport is the plan's supported projection: the cells, dimension values,
+// clue types, and reduction forms the pool can construct at each task
+// reasoning step count.
+type planSupport struct {
 	steps                []int
-	cellsByStep          map[int][]m2Cell
+	cellsByStep          map[int][]planCell
 	categoriesByStep     map[int][]iocontracts.TargetCategory
 	meaningsByStep       map[int][]iocontracts.AnswerMeaning
 	formatsByStep        map[int][]iocontracts.AnswerFormat
@@ -63,21 +53,26 @@ type m2Support struct {
 	reductionFormsByStep map[int][]iocontracts.ClueReductionForm
 }
 
-// cellsByStep projects one census's capabilities into the M2 cells it can
+// cellsByStep projects one census's step bounds into the cells it can
 // construct and the step counts it can construct them at. A value answer needs
 // an answer step; when the target category has more than one candidate the
 // first step count needs one clue to bind it.
-func cellsByStep(entityCounts map[iocontracts.TargetCategory]int, bounds []iocontracts.TaskStepBound) map[int][]m2Cell {
-	byStep := map[int][]m2Cell{}
-	for _, cell := range m2Cells {
-		bound, ok := censusBound(bounds, cell.category, cell.meaning)
+func cellsByStep(entityCounts map[iocontracts.TargetCategory]int, bounds []iocontracts.TaskStepBound) map[int][]planCell {
+	byStep := map[int][]planCell{}
+	for _, bound := range bounds {
+		format, ok := nativeAnswerFormat(bound.AnswerMeaning)
 		if !ok {
 			continue
 		}
-		minimum := minBuildStep(cell.category, entityCounts)
-		maximum := bound
-		if maximum > m2MaxPlanStep {
-			maximum = m2MaxPlanStep
+		if bound.AnswerMeaning == iocontracts.AnswerIdentity &&
+			entityCounts[bound.TargetCategory] < choiceMinimum {
+			continue
+		}
+		cell := planCell{category: bound.TargetCategory, meaning: bound.AnswerMeaning, format: format}
+		minimum := minBuildStep(bound.TargetCategory, entityCounts)
+		maximum := bound.MaxSteps
+		if maximum > p0MaxPlanStep {
+			maximum = p0MaxPlanStep
 		}
 		for step := minimum; step <= maximum; step++ {
 			byStep[step] = appendCell(byStep[step], cell)
@@ -86,26 +81,14 @@ func cellsByStep(entityCounts map[iocontracts.TargetCategory]int, bounds []iocon
 	return byStep
 }
 
-func censusBound(bounds []iocontracts.TaskStepBound, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (int, bool) {
-	for _, bound := range bounds {
-		if bound.TargetCategory == category && bound.AnswerMeaning == meaning {
-			return bound.MaxSteps, true
-		}
-	}
-	return 0, false
-}
-
 func minBuildStep(category iocontracts.TargetCategory, entityCounts map[iocontracts.TargetCategory]int) int {
-	if category == iocontracts.TargetSolidState {
-		return 1
-	}
 	if entityCounts[category] <= 1 {
 		return 1
 	}
 	return 2
 }
 
-func appendCell(cells []m2Cell, cell m2Cell) []m2Cell {
+func appendCell(cells []planCell, cell planCell) []planCell {
 	for _, existing := range cells {
 		if existing.key() == cell.key() {
 			return cells
@@ -116,11 +99,11 @@ func appendCell(cells []m2Cell, cell m2Cell) []m2Cell {
 
 // buildSupport unions the per-program cells into the plan's supported set and
 // derives the independent dimension values and clue shapes at each step. The
-// clue shapes are the family profiles' constructors; a constructor no family
-// has is not a supported clue type.
-func buildSupport(entries []iocontracts.ProgramCensusEntry, profiles map[string]iocontracts.FamilyProfile) m2Support {
-	support := m2Support{
-		cellsByStep:          map[int][]m2Cell{},
+// clue shapes are the censuses' constructors: a clue type no sampled graph can
+// build is not a supported clue type.
+func buildSupport(entries []iocontracts.ProgramCensusEntry) planSupport {
+	support := planSupport{
+		cellsByStep:          map[int][]planCell{},
 		categoriesByStep:     map[int][]iocontracts.TargetCategory{},
 		meaningsByStep:       map[int][]iocontracts.AnswerMeaning{},
 		formatsByStep:        map[int][]iocontracts.AnswerFormat{},
@@ -140,7 +123,6 @@ func buildSupport(entries []iocontracts.ProgramCensusEntry, profiles map[string]
 		support.steps = append(support.steps, step)
 	}
 	sort.Ints(support.steps)
-	property, relation := familyClueShapes(profiles)
 	for _, step := range support.steps {
 		cells := support.cellsByStep[step]
 		for _, cell := range cells {
@@ -151,34 +133,25 @@ func buildSupport(entries []iocontracts.ProgramCensusEntry, profiles map[string]
 		if step < 2 {
 			continue
 		}
-		if property {
-			support.clueTypesByStep[step] = appendUniqueValue(support.clueTypesByStep[step], iocontracts.ClueProperty)
-		}
-		if relation {
-			support.clueTypesByStep[step] = appendUniqueValue(support.clueTypesByStep[step], iocontracts.ClueRelation)
-			support.reductionFormsByStep[step] = appendUniqueValue(
-				support.reductionFormsByStep[step],
-				iocontracts.ReductionFiltered,
-			)
-		}
-	}
-	return support
-}
-
-// familyClueShapes reports whether any family familyProfile has a property or
-// relation constructor.
-func familyClueShapes(profiles map[string]iocontracts.FamilyProfile) (property, relation bool) {
-	for _, familyProfile := range profiles {
-		for _, constructor := range familyProfile.ClueConstructors {
-			switch constructor.ClueType {
-			case iocontracts.ClueProperty:
-				property = true
-			case iocontracts.ClueRelation:
-				relation = true
+		for _, entry := range entries {
+			if len(cellsByStep(entry.Census.EntityCounts, entry.Census.MaxTaskReasoningStepCount)[step]) == 0 {
+				continue
+			}
+			for _, constructor := range entry.Census.ClueConstructors {
+				support.clueTypesByStep[step] = appendUniqueValue(support.clueTypesByStep[step], constructor.ClueType)
+				for _, form := range entry.Census.ClueReductionForms[constructor.ClueType] {
+					support.reductionFormsByStep[step] = appendUniqueValue(support.reductionFormsByStep[step], form)
+				}
 			}
 		}
+		sort.Slice(support.clueTypesByStep[step], func(left, right int) bool {
+			return support.clueTypesByStep[step][left] < support.clueTypesByStep[step][right]
+		})
+		sort.Slice(support.reductionFormsByStep[step], func(left, right int) bool {
+			return support.reductionFormsByStep[step][left] < support.reductionFormsByStep[step][right]
+		})
 	}
-	return property, relation
+	return support
 }
 
 // familyClueTypes is the clue types one family familyProfile can construct.
@@ -410,7 +383,7 @@ func ceilHalf(value int) int {
 
 // globalTargets allocates the independent quota dimension targets and clue
 // quotas for every supported step count.
-func globalTargets(policy shared.BalancePolicy, support m2Support, quotas map[int]int, releaseTasks int, seed int64) ([]iocontracts.QuotaTarget, []iocontracts.ClueQuota, map[int]int) {
+func globalTargets(policy shared.BalancePolicy, support planSupport, quotas map[int]int, releaseTasks int, seed int64) ([]iocontracts.QuotaTarget, []iocontracts.ClueQuota, map[int]int) {
 	targets := []iocontracts.QuotaTarget{}
 	clueQuotas := []iocontracts.ClueQuota{}
 	clueOccurrences := map[int]int{}
@@ -735,7 +708,7 @@ func attemptBudget(quota int, multiplier float64) int {
 
 // subsetForStep is the warmup and main rule: warmup at step 1, main otherwise.
 func subsetForStep(step int) iocontracts.Subset {
-	if step == m2WarmupStep {
+	if step == p0WarmupStep {
 		return iocontracts.SubsetWarmup
 	}
 	return iocontracts.SubsetMain

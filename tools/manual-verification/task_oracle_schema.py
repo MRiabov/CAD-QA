@@ -34,6 +34,19 @@ class VerificationStatus(StrEnum):
     STALE = "stale"
 
 
+class Rejection(_OracleModel):
+    """A rejected record: who rejected it, when, and why.
+
+    A rejection is not a fourth status. The record stays ``proposed`` so it still
+    cannot gate a release, and the rejection names the work that must happen
+    before it can be accepted.
+    """
+
+    reason: str = Field(min_length=1, max_length=2000)
+    rejected_by: str = Field(min_length=1, max_length=200)
+    rejected_at: str = Field(min_length=1, max_length=40)
+
+
 class GoldQueryStatus(StrEnum):
     PASSED = "passed"
     FAILED = "failed"
@@ -264,6 +277,13 @@ class Verification(_OracleModel):
     verified_at: str | None = Field(default=None, min_length=1, max_length=40)
     rationale: str = Field(min_length=1, max_length=2000)
     gold_query: GoldQueryCheck
+    rejection: Rejection | None = None
+
+    @model_validator(mode="after")
+    def _rejection_is_unverified(self) -> Verification:
+        if self.rejection is not None and self.status != VerificationStatus.PROPOSED:
+            raise ValueError("a rejection belongs to a proposed record")
+        return self
 
 
 class Environment(_OracleModel):

@@ -43,9 +43,11 @@ The question names the category and the answer meaning, and states no condition.
 | Region | the target region | What is the volume of the target region? |
 | Feature | the target feature | Which feature satisfies these conditions? |
 
-Vertex, CadQuery profile, Region, and Feature are P0 and have no task yet;
-[`capability-coverage.md`](capability-coverage.md) records those gaps. A
-CadQuery workplane is a P1 target (`DS-REQ-42`).
+Vertex, CadQuery profile, and Region are P0 and have no task yet;
+[`capability-coverage.md`](capability-coverage.md) records those gaps. A Feature
+target is P1
+([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
+and a CadQuery workplane is a P1 target (`DS-REQ-42`).
 
 An identity answer is a multiple-choice label, so an operation target is
 answered by choosing a label; a CadQuery workplane target, when it ships at P1,

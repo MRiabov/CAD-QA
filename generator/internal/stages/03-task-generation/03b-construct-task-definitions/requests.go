@@ -161,7 +161,7 @@ func shapesAt(targets []iocontracts.QuotaTarget, census iocontracts.ProgramCapab
 	for _, category := range categories {
 		candidates := meanings
 		if len(candidates) == 0 {
-			candidates = answerMeaningsFor(category)
+			candidates = searchableAnswerMeaningsFor(category, census.EntityCounts[category])
 		}
 		for _, meaning := range candidates {
 			native, err := nativeAnswerFormat(meaning)

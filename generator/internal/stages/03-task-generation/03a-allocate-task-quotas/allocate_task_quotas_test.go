@@ -25,6 +25,7 @@ type graphSpec struct {
 	faceAreas   []float64
 	edgeLengths []float64
 	pointProbe  bool
+	extent      *iocontracts.BoundingBox
 }
 
 // graphKeys is the entity set of one synthetic graph.
@@ -86,6 +87,9 @@ func graphFixtureRows(spec graphSpec) ([]iocontracts.CADGraphEntity, []iocontrac
 		},
 	}
 	measurements := []iocontracts.GraphMeasurement{scalarMeasurement(programID, state, iocontracts.MeasureVolume, spec.volume)}
+	if spec.extent != nil {
+		measurements = append(measurements, boxMeasurement(programID, state, *spec.extent))
+	}
 	for index, area := range spec.faceAreas {
 		key := fixtureKey(fmt.Sprintf("%s|face|%d", spec.programSHA, index))
 		keys.faces = append(keys.faces, key)
@@ -169,6 +173,18 @@ func scalarMeasurement(programID string, subject uuid.UUID, measurementKind ioco
 		SubjectEntityKey: subject, MeasurementType: measurementKind,
 		Value:        iocontracts.MeasurementValue{ValueKind: iocontracts.MeasurementValueScalar, Scalar: &value},
 		Unit:         unitForMeasurement(measurementKind),
+		EvidenceKind: iocontracts.EvidenceMeasured,
+		EvidenceRule: "test",
+	}
+}
+
+func boxMeasurement(programID string, subject uuid.UUID, box iocontracts.BoundingBox) iocontracts.GraphMeasurement {
+	return iocontracts.GraphMeasurement{
+		ProgramID: programID, GraphSchemaVersion: "test",
+		MeasurementID:    fixtureKey(programID + "|" + subject.String() + "|bounding_box"),
+		SubjectEntityKey: subject, MeasurementType: iocontracts.MeasureBoundingBox,
+		Value:        iocontracts.MeasurementValue{ValueKind: iocontracts.MeasurementValueBoundingBox, BoundingBox: &box},
+		Unit:         iocontracts.UnitMillimetre,
 		EvidenceKind: iocontracts.EvidenceMeasured,
 		EvidenceRule: "test",
 	}
@@ -282,7 +298,8 @@ func TestCensusDerivation(t *testing.T) {
 		t.Fatalf("target_categories = %v, want %v", got, want)
 	}
 	if got, want := census.AnswerMeanings, []iocontracts.AnswerMeaning{
-		iocontracts.AnswerArea, iocontracts.AnswerLength, iocontracts.AnswerVolume,
+		iocontracts.AnswerArea, iocontracts.AnswerLength, iocontracts.AnswerMembership,
+		iocontracts.AnswerVolume,
 	}; !equalSlice(got, want) {
 		t.Fatalf("answer_meanings = %v, want %v", got, want)
 	}
@@ -292,17 +309,70 @@ func TestCensusDerivation(t *testing.T) {
 		t.Fatalf("entity_counts = %v", census.EntityCounts)
 	}
 	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerVolume, 1)
+	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerMembership, 1)
 	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerArea, 3)
 	assertBound(t, census, iocontracts.TargetEdge, iocontracts.AnswerLength, 3)
 	if census.StatesWithPointProbe != 1 {
 		t.Fatalf("states_with_point_probe = %d, want 1", census.StatesWithPointProbe)
 	}
-	if got := len(census.ClueConstructors); got != 5 {
-		t.Fatalf("clue_constructors = %d, want 5: %v", got, census.ClueConstructors)
+	if got := len(census.ClueConstructors); got != 6 {
+		t.Fatalf("clue_constructors = %d, want 6: %v", got, census.ClueConstructors)
 	}
 }
 
-func TestPlanKeepsTheM2CellsAtTheirSupportedSteps(t *testing.T) {
+// TestCensusIdentityStepsExcludeTheAnswerStep pins the identity bound: the
+// choice is the answer step, so n candidates carry at most n-1 clue steps.
+func TestCensusIdentityStepsExcludeTheAnswerStep(t *testing.T) {
+	root := t.TempDir()
+	program, keys := writeGraphFixture(t, root, graphSpec{
+		programSHA:  "identity-steps",
+		family:      "family-a",
+		volume:      24,
+		faceAreas:   []float64{1, 2, 3, 4, 5},
+		edgeLengths: []float64{4},
+	})
+	graph, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
+	if err != nil {
+		t.Fatalf("load census graph: %v", err)
+	}
+	if len(keys.faces) != 5 {
+		t.Fatalf("fixture has %d faces, want 5", len(keys.faces))
+	}
+	census, err := deriveCensus(graph[program.ProgramSHA256])
+	if err != nil {
+		t.Fatalf("derive census: %v", err)
+	}
+	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerIdentity, 4)
+}
+
+// TestCensusReadsTheBoundingBoxArm pins the shard projection: the loader keeps
+// the bounding box arm, so an extent answer still produces a step bound.
+func TestCensusReadsTheBoundingBoxArm(t *testing.T) {
+	root := t.TempDir()
+	box := iocontracts.BoundingBox{
+		Min: iocontracts.Point3D{X: -1, Y: -2, Z: -3},
+		Max: iocontracts.Point3D{X: 1, Y: 2, Z: 3},
+	}
+	program, _ := writeGraphFixture(t, root, graphSpec{
+		programSHA:  "extent-program",
+		family:      "family-a",
+		volume:      24,
+		faceAreas:   []float64{1, 2},
+		edgeLengths: []float64{1},
+		extent:      &box,
+	})
+	graphs, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
+	if err != nil {
+		t.Fatalf("load census graph: %v", err)
+	}
+	census, err := deriveCensus(graphs[program.ProgramSHA256])
+	if err != nil {
+		t.Fatalf("derive census: %v", err)
+	}
+	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerExtent, 1)
+}
+
+func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
 	root := t.TempDir()
 	programs := []ProgramGraph{}
 	for _, spec := range []graphSpec{
@@ -338,14 +408,14 @@ func TestPlanKeepsTheM2CellsAtTheirSupportedSteps(t *testing.T) {
 	total := 0
 	for step, quota := range plan.TaskReasoningStepQuotas {
 		total += quota
-		if step < 1 || step > m2MaxPlanStep {
-			t.Fatalf("plan names step %d above the M2 maximum", step)
+		if step < 1 || step > p0MaxPlanStep {
+			t.Fatalf("plan names step %d above the P0 maximum", step)
 		}
 	}
 	if total != policy.Release.TasksMin {
 		t.Fatalf("step quotas sum to %d, want %d", total, policy.Release.TasksMin)
 	}
-	assertM2Cells(t, plan.QuotaTargets)
+	assertP0Cells(t, plan.QuotaTargets)
 	if got := len(plan.ProgramCensus); got != 3 {
 		t.Fatalf("program_census = %d entries, want 3", got)
 	}
@@ -493,34 +563,34 @@ func TestLargestRemainderSumsToTotal(t *testing.T) {
 	}
 }
 
-func assertM2Cells(t *testing.T, targets []iocontracts.QuotaTarget) {
+func assertP0Cells(t *testing.T, targets []iocontracts.QuotaTarget) {
 	t.Helper()
 	byStep := map[int]map[string][]string{}
 	for _, target := range targets {
-		if target.TaskReasoningStepCount < 1 || target.TaskReasoningStepCount > m2MaxPlanStep {
-			t.Fatalf("quota target step %d is outside the M2 range", target.TaskReasoningStepCount)
+		if target.TaskReasoningStepCount < 1 || target.TaskReasoningStepCount > p0MaxPlanStep {
+			t.Fatalf("quota target step %d is outside the P0 range", target.TaskReasoningStepCount)
 		}
 		switch target.QuotaDimension {
 		case iocontracts.DimensionTargetCategory:
-			if !isM2Category(target.DimensionValue) {
-				t.Fatalf("quota target names non-M2 category %q", target.DimensionValue)
+			if !isP0Category(target.DimensionValue) {
+				t.Fatalf("quota target names non-P0 category %q", target.DimensionValue)
 			}
 		case iocontracts.DimensionAnswerMeaning:
-			if !isM2Meaning(target.DimensionValue) {
-				t.Fatalf("quota target names non-M2 answer meaning %q", target.DimensionValue)
+			if !isP0Meaning(target.DimensionValue) {
+				t.Fatalf("quota target names non-P0 answer meaning %q", target.DimensionValue)
 			}
 		case iocontracts.DimensionAnswerFormat:
-			if target.DimensionValue != string(iocontracts.FormatNumber) {
-				t.Fatalf("quota target names non-M2 answer format %q", target.DimensionValue)
+			if !isP0Format(target.DimensionValue) {
+				t.Fatalf("quota target names non-P0 answer format %q", target.DimensionValue)
 			}
 		case iocontracts.DimensionClueType:
-			if target.DimensionValue != string(iocontracts.ClueProperty) &&
-				target.DimensionValue != string(iocontracts.ClueRelation) {
-				t.Fatalf("quota target names non-M2 clue type %q", target.DimensionValue)
+			if !isP0ClueType(target.DimensionValue) {
+				t.Fatalf("quota target names non-P0 clue type %q", target.DimensionValue)
 			}
 		case iocontracts.DimensionClueReductionForm:
-			if target.DimensionValue != string(iocontracts.ReductionFiltered) {
-				t.Fatalf("quota target names non-M2 clue reduction form %q", target.DimensionValue)
+			if target.DimensionValue != string(iocontracts.ReductionFiltered) &&
+				target.DimensionValue != string(iocontracts.ReductionSelectedInEarlierClue) {
+				t.Fatalf("quota target names non-P0 clue reduction form %q", target.DimensionValue)
 			}
 		}
 		step := byStep[target.TaskReasoningStepCount]
@@ -532,10 +602,17 @@ func assertM2Cells(t *testing.T, targets []iocontracts.QuotaTarget) {
 	}
 	assertValues(t, byStep[1][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetSolidState)})
 	assertValues(t, byStep[1][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerVolume)})
+	assertValues(t, byStep[1][string(iocontracts.DimensionAnswerFormat)], []string{string(iocontracts.FormatNumber)})
 	assertValues(t, byStep[2][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetEdge), string(iocontracts.TargetFace)})
 	assertValues(t, byStep[2][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerArea), string(iocontracts.AnswerLength)})
 	assertValues(t, byStep[3][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetEdge), string(iocontracts.TargetFace)})
 	assertValues(t, byStep[3][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerArea), string(iocontracts.AnswerLength)})
+	assertValues(t, byStep[2][string(iocontracts.DimensionClueType)], []string{
+		string(iocontracts.ClueComparison), string(iocontracts.ClueProperty), string(iocontracts.ClueRelation),
+	})
+	assertValues(t, byStep[2][string(iocontracts.DimensionClueReductionForm)], []string{
+		string(iocontracts.ReductionFiltered), string(iocontracts.ReductionSelectedInEarlierClue),
+	})
 	if len(byStep[1][string(iocontracts.DimensionClueType)]) != 0 {
 		t.Fatalf("step 1 carries clue type targets: %v", byStep[1])
 	}
@@ -623,18 +700,44 @@ func assertValues(t *testing.T, got, want []string) {
 	}
 }
 
-func isM2Category(value string) bool {
+func isP0Category(value string) bool {
 	switch iocontracts.TargetCategory(value) {
-	case iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge:
+	case iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge,
+		iocontracts.TargetVertex, iocontracts.TargetFeature, iocontracts.TargetOperation,
+		iocontracts.TargetCadQueryProfile, iocontracts.TargetRegion:
 		return true
 	default:
 		return false
 	}
 }
 
-func isM2Meaning(value string) bool {
+func isP0Meaning(value string) bool {
 	switch iocontracts.AnswerMeaning(value) {
-	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength:
+	case iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerArea,
+		iocontracts.AnswerLength, iocontracts.AnswerCount, iocontracts.AnswerMembership,
+		iocontracts.AnswerPosition, iocontracts.AnswerExtent,
+		iocontracts.AnswerMaterialChange, iocontracts.AnswerTopologyChange:
+		return true
+	default:
+		return false
+	}
+}
+
+func isP0Format(value string) bool {
+	switch iocontracts.AnswerFormat(value) {
+	case iocontracts.FormatNumber, iocontracts.FormatInteger, iocontracts.FormatBoolean,
+		iocontracts.FormatCoordinate, iocontracts.FormatBoundingBox,
+		iocontracts.FormatMultipleChoice:
+		return true
+	default:
+		return false
+	}
+}
+
+func isP0ClueType(value string) bool {
+	switch iocontracts.ClueType(value) {
+	case iocontracts.ClueProperty, iocontracts.ClueRelation,
+		iocontracts.ClueComparison, iocontracts.ClueProvenance:
 		return true
 	default:
 		return false

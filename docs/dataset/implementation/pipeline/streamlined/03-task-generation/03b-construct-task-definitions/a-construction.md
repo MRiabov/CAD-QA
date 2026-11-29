@@ -34,6 +34,9 @@ TRANSFORM:
   range, or a named relation to a filtered reference set; a reference set is one
   category plus at most one condition, enumerated in both directions and only
   when non-empty
+- `adjacent_to` is symmetric, so one direction is emitted and evaluation reads
+  both the forward and reverse indexes; the stored row's orientation is a
+  topology artifact, not a property of the clue
 - a measurement threshold is the canonical midpoint between two adjacent
   distinct candidate values and is emitted only when it is at least the
   clear-case margin from both; a fact is kept only when it is true of the
@@ -96,9 +99,10 @@ TRANSFORM:
   `clue_reduction_form`:
   `filtered, selected_in_earlier_clue, aggregated, or cross_state`; a clue with
   no reference has no form
-- no task uses these combinations: property with any reduction form; aggregation
-  with `aggregated`; `selected_in_earlier_clue` at step count 1; `cross_state`
-  in P0 and P1
+- no task uses these combinations: property with any reduction form; comparison
+  with `selected_in_earlier_clue` (the set an earlier clue left makes the
+  comparison an ordering predicate); aggregation with `aggregated`;
+  `selected_in_earlier_clue` at step count 1; `cross_state` in P0 and P1
 - a list item that states two conditions is two clues; a property clue that
   refers to another entity is two clues
 - every clue narrows the possible answers: `after < before`; a clue that does
@@ -167,8 +171,9 @@ TRANSFORM:
 - a state without a surviving probe is a `probe_deficit` in the deficit ledger,
   not a failure row
 - the failure reason set is closed: a check name from this section, `no_cover`,
-  `prompt_ambiguous`, or `internal`; a check name, `no_cover`, or
-  `prompt_ambiguous` is `by_design`, and `internal` is `extractor_gap`
+  `unsupported_clue_combination`, `prompt_ambiguous`, or `internal`; a check
+  name, `no_cover`, `unsupported_clue_combination`, or `prompt_ambiguous` is
+  `by_design`, and `internal` is `extractor_gap`
 
 WRITE:
 

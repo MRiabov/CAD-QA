@@ -3,9 +3,10 @@
 **Status:** available, 2026-11-23; broadened from a task-list viewer into the
 one human review frontend on 2026-11-27. Browsing a release table or the
 checked-in gold task oracles, the dataset release task review ledger write, the
-coverage-gap review queue, the clue-coloured scene with clue labels, the
-`pending` verdict, and the read-only absence and geometry residual ledger views
-are `available`. Gold mode stays read-only.
+gold-record accept and reject write, the coverage-gap review queue, the
+clue-coloured scene with clue labels, the `pending` verdict, the floor axes
+grid, and the read-only absence and geometry residual ledger views are
+`available`.
 
 `tools/manual-verification/dataset_browser.py` serves a local JSON API over one
 release `release.parquet`, one directory of
@@ -27,7 +28,7 @@ documents that are not task rows:
 | View | Input | What a person does |
 |---|---|---|
 | Tasks | release table or gold oracles | Opens one task: prompt (when there is one), gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
-| Review queue | release table and the run's task reasoning step support table | Works the sample in coverage-gap order. It is a sort over the Tasks view, not a second list. |
+| Review queue | release table and the run's task reasoning step support table, or gold oracles | Works the sample in priority order: coverage gap for a release, verdict state for gold. It is a sort over the Tasks view, not a second list. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
 
@@ -40,7 +41,8 @@ The absence and residual ledgers have no human verdict. Their rows are derived
 from upstream artifacts, so the browser shows them and never asks for a `pass`
 or a `defect`. A person who needs to question one of those rows does it outside
 this contract, against the evidence the row cites. The task review ledger is the
-only ledger the browser writes.
+only ledger the browser appends to; a gold verdict is written back into the
+record's own JSON, not into a ledger.
 
 ## Invocation
 
@@ -118,13 +120,28 @@ centroid, area, normal, and bounding box; unordered edge endpoints, length, and
 centroid; vertex point — and two entities in one state and category with the
 same fingerprint are rejected at graph build, so the match is unique.
 
-The scene has two toggles, both on by default. **x-ray** draws the target and
+The scene has four toggles, all on by default. **x-ray** draws the target and
 clue-bound entities through the solid, so an occluded target edge or a face
 inside a cavity is visible. The visible part stays opaque; only the occluded
 part is a translucent ghost, so x-ray never makes the entity itself look
 transparent. **smooth** shades tessellated curved faces with a 30-degree crease
 threshold instead of flat triangles, so a cylindrical face reads as curved while
-a sharp edge stays sharp.
+a sharp edge stays sharp. **solution** draws the solution colour highlight: with
+it off, every entity uses the neutral body and edge colour, the target and clue
+labels disappear, and the markers that stand in for a vertex or a membership
+probe are hidden, so the scene is the plain final solid state and reveals
+nothing about the answer. **axes** draws a CAD-style modelling grid on the XY
+plane under the part: grey grid lines and a frame across the footprint, the X
+and Y axes through the origin on that floor, and a blue Z graduation standing on
+a frame corner beside the part rather than through it. The grid step is a round
+number (1, 2, or 5 times a power of ten) chosen so about ten cells cover the
+part, and the coordinates are printed along the frame edges in the axis colours,
+including both numbers at the shared corner. The floor and the corner Z axis are
+depth-tested, so the solid covers them where it sits in front; the printed
+numbers stay visible. The numbers keep one screen size, so when the part is
+zoomed out every other one drops to keep them from colliding; all grid lines
+stay. Like the other toggles, `axes` is a view switch only: the served scene,
+its hash, and the review ledger are unchanged.
 
 When a release has already exported, `release.parquet` and the three ledgers sit
 in the release directory. The browser reads them from there; `--absence-ledger`
@@ -141,7 +158,7 @@ default `05` reads. A release directory already exported keeps the ledger copy
 
 ## Review queue
 
-The queue applies the sampling matrix in the
+For a release the queue applies the sampling matrix in the
 [`05` review gate](../pipeline/05-validate-and-export-release.md#review-gate):
 the cross product of clue type, answer meaning, answer format, and task
 reasoning step count, restricted to the cells the support table supports and the
@@ -179,6 +196,14 @@ A `defect` stays in the cell's gap until the task is re-reviewed. A task that
 the reviewer recorded `pending` stays in the gap and is shown as `pending`; the
 verdict means "looked at, no decision", and it never covers a cell.
 
+In gold mode the queue has the same shape but no support table. Each record is
+one cell, built from the record's coverage values, and the step count is the
+tier. The order is the verdict state: a record with no verdict first, then a
+rejected record whose rejection is the work item, then a stale record that needs
+a re-check, then a verified record. Within one state the higher task reasoning
+step count comes first and the slug breaks the tie, so two loads open the same
+order. The queue never hides a record; a verified record stays at the end.
+
 ## Outputs
 
 The tool writes no release file. It writes the
@@ -186,7 +211,9 @@ The tool writes no release file. It writes the
 for a release row the reviewer records a verdict on, at
 `<run_dir>/05-validate-and-export-release/review-ledger.parquet`, the default
 path `05` reads; `--review-ledger` overrides it and `--reviewer` names the
-reviewer. `05` copies the ledger into the release and never renders.
+reviewer. `05` copies the ledger into the release and never renders. A gold
+verdict rewrites the one record JSON in place, atomically; the file keeps its
+trailing newline and every byte is the same on a rerun with the same verdict.
 
 It caches one tessellation per program, `TaskDefinition`, and CAD graph identity
 under
@@ -222,9 +249,10 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
-| `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=` | The review queue in coverage-gap order, with each task's cell, tier, latest verdict, gap flag, and order reason. The filters keep the list's current filter values. |
+| `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
+| `POST /api/gold-verdict` | Applies an `accept` or `reject` to one gold record; the body carries `task_id`, `verdict`, and the `note` a rejection requires. Returns the updated detail. |
 | `GET /api/absence-ledger?offset=&limit=` | Rows from the dataset release absence ledger. Read-only. |
 | `GET /api/residual-ledger?offset=&limit=` | Rows from the dataset release geometry residual ledger. Read-only. |
 
@@ -237,8 +265,12 @@ tessellation or to the clue bindings invalidates it.
 The app is three columns: the task list with the filter bar, the 3D view, and
 the detail panel. A top-level `Other` menu opens the two read-only ledger views;
 the `Tasks` view is the default. The task list has a `Review queue` toggle that
-replaces the file order with the coverage-gap order while keeping the same list
-and filters, so the queue is a sort over the Tasks view. The detail panel groups
+replaces the file order with the priority order while keeping the same list
+and filters, so the queue is a sort over the Tasks view. The priority is the
+coverage gap for a release and the verdict state for gold; gold opens in the
+queue order because its input is the review set, and the toggle returns it to
+file order. A gold queue entry adds its cell and reason under the card, and the
+card keeps its own gold status badge at the top right. The detail panel groups
 its content into `Task`, `Solution`, and `Other`, in that order. `Task` holds
 the `Full prompt`, the question, the program, and, for a gold record, the clue
 chain; `Solution` holds the answer, the verification, and the gold query;
@@ -247,16 +279,35 @@ clue chain, so the reviewer reads what narrows the target before seeing the
 answer. Panel open state lives in the detail pane, so a panel the reviewer
 opened stays open when they switch tasks. The `Full prompt` panel is the release
 prompt for a release row; a gold record has no `04` render, so it assembles the
-record as one plain block: the program in a Python fence, the question, and the
-clue statements. A release row's detail pane carries the approval control:
-`pass`, `pending`, and `defect`, a note required on `defect`, and the task's
-latest verdict. The program and gold query are syntax-highlighted with
-`prism-react-renderer`. The 3D view uses three.js `OrbitControls` with `Z` up,
-so the view matches the program frame, and a corner `ViewHelper` shows the axes.
-The target and each clue-bound entity are drawn in a distinct colour and
-labelled with the clue number (or `T` for the target) by a sprite at the
-entity's centre. A task whose definition or graph is unavailable keeps the
-neutral single-colour scene.
+record as one Markdown block: the frame convention line, the program in a Python
+fence, the question, and the clue statements. The panel shows that block as
+monospace source: Markdown markers are coloured, and the program inside the
+fence uses the same `python` grammar and theme the `Program` panel uses. It does
+not render the Markdown, so the fence and list markers stay visible. A release
+row's detail pane carries the approval control: `pass`, `pending`, and `defect`,
+a note required on `defect`, and the task's latest verdict. A gold row's detail
+pane carries the `Oracle verdict` control instead: `accept` and `reject`, a note
+required on `reject`, the current verifier or rejection, and the same record
+status. The program, the gold query, and the fenced program inside the
+`Full prompt` are highlighted as `python` with `prism-react-renderer` on the VS
+Code Light theme; the prompt's Markdown markers use that theme extended with the
+Markdown tokens Prism emits. The 3D view uses
+three.js `OrbitControls` with `Z` up, so the view matches the program frame, and
+a corner `ViewHelper` shows the axes; the `axes` toggle adds the floor grid
+with its graduated edges as described under [Inputs](#inputs). The target
+and each clue-bound entity are
+drawn in a distinct colour and labelled by a sprite at the entity's centre: `T`
+for the target, `Q-ref` for the reference a pair answer's question names, the
+bare clue number for the set a clue leaves, and `<order>-ref` for a clue
+reference. One entity can carry more than one binding — the chamfer record's two
+clues name the same back face — so a shared entity is drawn once in its earliest
+binding's colour (the target is earliest) and labelled with every binding it
+carries, such as `Q-ref,1-ref,2-ref` or `T,1`. A binding that resolves to
+several entities — a reference filter such as `axis: +x`, or the set a clue
+leaves — gives every one of those entities its own sprite, so a coloured entity
+is never left unlabelled. The legend has one row per distinct label, however
+many entities carry it. A task whose definition or graph is unavailable keeps
+the neutral single-colour scene.
 
 `vp check` formats, lints, and checks the app; `vp build` writes `dist/`. The
 workflow is the `vite-plus` skill. `vp test` is available for component tests
@@ -264,14 +315,41 @@ when they are added.
 
 ## Gold oracles
 
-Gold mode is read-only. It writes no record and changes no verification status;
-the reviewer edits the JSON through the documented procedure in
-[`task-construction/README.md`](../pipeline/testing/oracles/task-construction/README.md).
-The approval action above applies to release rows, not to a record's
-`verification` block.
+Gold mode writes one thing: the record's `verification` block. The reviewer
+accepts or rejects each record from the detail panel, and the API applies the
+same two helpers the CLI uses (`accept_oracle`, `reject_oracle`) and rewrites
+the record's JSON atomically. It writes no release file and appends no review
+ledger row; the record's own `verification` is the durable verdict, so the CLI
+and the browser never disagree about what a record's state is.
+
+An **accept** records `status: verified`, `verified_by` from `--reviewer`, and
+`verified_at` (today), and clears any earlier rejection. It first applies the
+same blocker the CLI applies: the gold query must be `passed`, its stdout must
+equal `expected_stdout`, and the recorded environment must equal the current
+one; an accept that would fail a blocker is rejected with a 400 and writes
+nothing.
+
+A **reject** records why the record is not acceptable and keeps it `proposed`,
+so it still cannot gate a release. `verification.rejection` is
+`{reason, rejected_by, rejected_at}`; the record is rejected until an accept
+clears it. A rejection needs a reason. The reason is the work item that must be
+done before the record can be accepted, so the reviewer names what is wrong
+rather than only that it is wrong. Rejecting an already-verified record reopens
+it, and the list badge and the header's verified/proposed/rejected counts follow
+the record.
+
+The reviewer still runs the machine check from the CLI: the browser never
+executes a gold query, because that would turn a review into an expensive
+kernel run per click. The `Verification` panel shows the recorded query status
+and its date, and the accept blocker refuses a record whose recorded check does
+not pass.
 
 The gold set has no rendered prompt. Each record carries a hand-authored
 `question`, which is the list preview and the first block of the `Task` group.
+A multiple-choice record has no choice block in gold mode: the pool is a `03b`
+construction output and only a constructed golden record carries it, so the
+reviewer checks the target entity and the clue chain but not the lettered
+options.
 The detail panel then shows these groups when the row is a gold record:
 
 - `Task`: the `Full prompt`, the question, the program, and the `Clue chain`,
@@ -287,8 +365,41 @@ The detail panel then shows these groups when the row is a gold record:
 Every panel is a disclosure. The question starts closed because the selected
 task's question is already visible in the task list. `Verification` is the one
 panel open on first render; the rest open when the reviewer opens them and stay
-that way across task switches. The 3D view renders the record's program the same
-way it renders a release program.
+that way across task switches.
+
+The 3D view renders the record's program and colours the entities the record
+names. A record stores no CAD graph entity ID, so the browser resolves the
+record's descriptors against the executed final solid with the filters in
+[`golden/README.md` §4](../pipeline/testing/golden/README.md#4-entity-descriptors):
+`surface_kind`, `curve_kind`, `position`, `centroid_x`, `centroid_y`,
+`centroid_z`, `length`, and `area`, plus the record extensions `axis` (the
+face's outward normal) and `clue_id` (the set an earlier clue left).
+The first evidence reference is orange and labelled `T`. A pair answer's second
+evidence reference is the reference the question names, so it is labelled
+`Q-ref` and drawn in the same orange: the reviewer sees both ends of the pair.
+Each clue reference takes its clue colour and is labelled `<order>-ref`, so a
+reference never reads as the set the clue leaves. A property or comparison
+clue's narrowed set takes the same clue colour and the bare order, because the
+final solid still carries the reading that narrowed it, so the reviewer sees
+every reconstructible step rather than only the last. A comparison step is
+reconstructed only when its reference resolves to a face, edge, or vertex on
+the final solid; a reference to a region, solid state, feature, CadQuery
+profile, operation, or an unreconstructible earlier set leaves that step
+uncoloured. A relation or provenance step is not reconstructed and shows only
+its reference. An entity that carries several roles is drawn
+once: an answer role beats every clue role, the latest clue step sets the clue
+colour, and the label names every role it carries, such as `Q-ref,1-ref,2-ref`
+or `T,1,2,3-ref`; a membership probe point is a magenta cross labelled `P`, with
+the label lifted clear of the solid on a leader line so a point inside the shape
+stays visible. Labels keep one screen size as the camera zooms, so a label does
+not cover the shape the reviewer is looking at, and a long merged label shrinks
+to fit its card.
+
+Only a `face`, `edge`, or `vertex` descriptor has an entity on the final solid.
+A `solid_state`, `region`, `feature`, CadQuery-profile, or operation descriptor
+stays in the clue text and is not coloured: the final solid does not carry those
+entities. A record whose target is one of them keeps the neutral scene, and the
+`Target category` row in the `Other` group says why.
 
 ## Human step
 
@@ -303,15 +414,21 @@ stays at the front of the queue. The reviewer does not hand-edit the ledger.
 In gold mode the reviewer opens each record, orbits the program's final solid
 state, and checks that the answer is the one a careful human would give, that
 the clue chain is true, narrowing, and necessary, and that the coverage cell is
-the one intended. The reviewer then follows the record procedure in
-[`task-construction/README.md`](../pipeline/testing/oracles/task-construction/README.md#6-how-to-add-a-record)
-to check, record, and accept the record.
+the one intended. The reviewer then runs the record procedure up to the machine
+check in
+[`task-construction/README.md`](../pipeline/testing/oracles/task-construction/README.md#6-how-to-add-a-record),
+and records `accept` or `reject` in the detail panel. A rejection names the
+reason, which is the work item that has to happen before the record can be
+accepted; the record stays `proposed`.
 
 ## What this does not prove
 
 - that the answer is true; the answer checks are in
   [`../pipeline/03-task-generation/03b-construct-task-definitions/README.md`](../pipeline/03-task-generation/03b-construct-task-definitions/README.md);
 - that the prompt is natural or unambiguous;
+- that a coloured entity is the one the clue means; the browser resolves the
+  record's descriptor, and the reviewer still checks the statement against the
+  shape;
 - that the sample is representative beyond the matrix;
 - that the reviewer looked at the scene `scene_sha256` names; the hash proves
   which scene the browser served, not what the reviewer did with it;

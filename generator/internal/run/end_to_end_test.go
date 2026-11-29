@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -215,8 +214,13 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read failures: %v", err)
 	}
-	if len(failures) != 0 {
-		t.Fatalf("release has %d failures, want 0", len(failures))
+	// A failure is a row, not a broken run (DS-ADR-06). The full P0 plan asks
+	// for cells a small fixture cannot cover, so a `no_cover` rejection is
+	// by-design; an extractor gap or corpus defect is not.
+	for _, failure := range failures {
+		if failure.Disposition != shared.FailureDispositionByDesign {
+			t.Fatalf("release failure %s (%s) is %s, want by_design", failure.ReasonCode, failure.Detail, failure.Disposition)
+		}
 	}
 	assertExecuteCadqueryTimings(t, runDir, pool, "executed")
 	for _, pipelineStage := range []string{"01d-normalize-programs", "02a-extract-cadquery-ast", "02b-execute-cadquery", "02c-build-cad-graph"} {
@@ -257,8 +261,8 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 		programsWithTasks[row.ProgramSHA256] = struct{}{}
 		groups[string(definition.TargetCategory)+"/"+string(definition.AnswerMeaning)] = struct{}{}
-		if definition.TaskReasoningStepCount < 1 || definition.TaskReasoningStepCount > 3 {
-			t.Fatalf("task %s has %d reasoning steps, want 1..3", row.TaskID, definition.TaskReasoningStepCount)
+		if definition.TaskReasoningStepCount < 1 || definition.TaskReasoningStepCount > 5 {
+			t.Fatalf("task %s has %d reasoning steps, want 1..5", row.TaskID, definition.TaskReasoningStepCount)
 		}
 		if definition.TaskReasoningStepCount != len(definition.TaskClues)+1 {
 			t.Fatalf("task %s step count does not match its clue list", row.TaskID)
@@ -269,23 +273,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if canonicalAnswer(definition.GoldAnswer) != canonicalAnswer(row.GoldAnswer) {
 			t.Fatalf("task %s release gold answer differs from the definition", row.TaskID)
 		}
-		measurementKind, ok := measurementForAnswer(definition.TargetCategory, definition.AnswerMeaning)
-		if !ok {
-			t.Fatalf("task %s has a non-M2 answer %s/%s", row.TaskID, definition.TargetCategory, definition.AnswerMeaning)
-		}
-		value := graphMeasurement(t, runDir, row.ProgramSHA256, definition.TargetBinding.EntityKey, measurementKind)
-		parsed, err := strconv.ParseFloat(canonicalAnswer(row.GoldAnswer), 64)
-		if err != nil {
-			t.Fatalf("task %s gold answer is not a number: %v", row.TaskID, err)
-		}
-		expectedText := strconv.FormatFloat(value, 'g', 4, 64)
-		if canonicalAnswer(row.GoldAnswer) != expectedText {
-			t.Fatalf("task %s answer %q is not the 4-significant-figure %q", row.TaskID, canonicalAnswer(row.GoldAnswer), expectedText)
-		}
-		tolerance := statedTolerance(t, row, value)
-		if difference := abs(parsed - value); difference > tolerance {
-			t.Fatalf("task %s answer %v differs from graph measurement %v by more than %v", row.TaskID, parsed, value, tolerance)
-		}
+		assertReleaseAnswer(t, runDir, row, definition)
 		if row.AnswerSHA256 == "" || row.AnswerSHA256 != definition.AnswerSHA256 {
 			t.Fatalf("task %s answer_sha256 does not match its definition", row.TaskID)
 		}
@@ -786,11 +774,24 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read rejected failures: %v", err)
 		}
-		if len(failures) != 1 {
-			t.Fatalf("release has %d failures, want 1", len(failures))
+		// The rejected program contributes exactly one 02a row and must not
+		// cascade; a later by-design 03b rejection on an accepted program is
+		// still a row, not a cascade.
+		astRejections := 0
+		for _, failure := range failures {
+			if failure.PipelineStage == iocontracts.PipelineStage02aExtractCadqueryAst {
+				if failure.ReasonCode == "" {
+					t.Fatalf("02a failure row = %#v, want a reason", failure)
+				}
+				astRejections++
+				continue
+			}
+			if failure.Disposition != shared.FailureDispositionByDesign {
+				t.Fatalf("failure %s (%s) is %s, want by_design", failure.ReasonCode, failure.Detail, failure.Disposition)
+			}
 		}
-		if failures[0].PipelineStage != iocontracts.PipelineStage02aExtractCadqueryAst || failures[0].ReasonCode == "" {
-			t.Fatalf("failure row = %#v, want one 02a rejection", failures[0])
+		if astRejections != 1 {
+			t.Fatalf("release has %d 02a rejections, want 1", astRejections)
 		}
 		parts, err := os.ReadDir(filepath.Join(rejectedRunDir, "02b-execute-cadquery", "parts"))
 		if err != nil {

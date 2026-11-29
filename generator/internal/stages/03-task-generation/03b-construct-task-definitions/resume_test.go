@@ -34,6 +34,7 @@ func TestRowResumeAppendsARevisionAndSupersedes(t *testing.T) {
 		ArtifactIdentitySHA256: firstRevision,
 		GeneratorVersion:       "test",
 		ConstructionSeed:       1,
+		Limits:                 testConstructionLimits,
 	}
 
 	first, err := Run(context.Background(), input)
@@ -109,6 +110,7 @@ func TestRowResumeSkipsARejectedTask(t *testing.T) {
 		ArtifactIdentitySHA256: firstRevision,
 		GeneratorVersion:       "test",
 		ConstructionSeed:       1,
+		Limits:                 testConstructionLimits,
 	}
 	first, err := Run(context.Background(), input)
 	if err != nil {

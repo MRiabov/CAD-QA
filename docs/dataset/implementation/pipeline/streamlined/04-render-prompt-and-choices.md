@@ -51,6 +51,22 @@ TRANSFORM:
   - provenance clue: `dataset.clue.provenance.operation | profile` by the check
     field
   - choice description: `dataset.choice.description`, once per choice
+- fill a question's placeholders from typed definition fields, never from the
+  answer text:
+  - `target_label` from `target_category`;
+  - `parameter_label` from `answer_parameter.point_kind` through
+    `label.position_parameter`;
+  - `point` from `answer_parameter.point` as `(x, y, z)`, using each
+    coordinate's recorded decimal text;
+  - `counted_label` from `label.counted_entity`, keyed by the count's evidence
+    rule without its `_count` suffix;
+  - `change_label` from `label.metric`, keyed by the material change's evidence
+    rule without its `_change` suffix;
+  - `category_label_plural` from `label.counted_entity`, keyed by the topology
+    change's `answer_parameter.category`.
+- a missing label table or key is a task defect that names what is missing;
+  never fall back to an identifier. A pair answer's `reference` placeholder is
+  `P0-W6a` work, and `03a` does not plan a pair-answer cell.
 - render the question, the numbered clue list, and the choice list first; fill
   `dataset.prompt_shell` in this order: frame line, program text, question, clue
   list, choice list

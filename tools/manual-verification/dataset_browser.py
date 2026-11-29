@@ -60,9 +60,16 @@ from task_ledgers import (
     load_residual_ledger,
     residual_page,
 )
-from task_oracles import load_oracle_rows
+from task_oracle_highlights import oracle_highlights
+from task_oracles import (
+    GoldStore,
+    GoldVerdictRequest,
+    load_oracle_rows,
+    oracle_diagnostics,
+)
 from task_release import (
     Facets,
+    GoldProgress,
     ReviewRequest,
     ReviewStore,
     TaskDetail,
@@ -77,6 +84,7 @@ from task_release import (
     summary,
 )
 from task_review_queue import (
+    GoldReviewQueue,
     ReviewQueue,
     ReviewQueuePage,
     SupportTable,
@@ -128,7 +136,7 @@ class LedgerStore:
             return AbsenceLedgerPage(
                 available=False,
                 path="",
-                reason="gold mode is read-only",
+                reason="the derived ledgers are unavailable in gold mode",
                 total=0,
                 offset=offset,
                 limit=limit,
@@ -142,7 +150,7 @@ class LedgerStore:
             return ResidualLedgerPage(
                 available=False,
                 path="",
-                reason="gold mode is read-only",
+                reason="the derived ledgers are unavailable in gold mode",
                 total=0,
                 offset=offset,
                 limit=limit,
@@ -150,6 +158,22 @@ class LedgerStore:
         return residual_page(
             self.residual_path, self.residual_rows, offset=offset, limit=limit
         )
+
+
+def _gold_progress(rows: list[TaskRow]) -> GoldProgress:
+    """Count the gold records in each verdict state for the header."""
+
+    counts = {"verified": 0, "proposed": 0, "rejected": 0, "stale": 0}
+    for row in rows:
+        oracle = row.oracle
+        if oracle is None:
+            continue
+        verification = oracle.verification
+        if verification.rejection is not None:
+            counts["rejected"] += 1
+        else:
+            counts[verification.status.value] += 1
+    return GoldProgress(**counts)
 
 
 class TaskIndex:
@@ -168,8 +192,9 @@ class TaskIndex:
         review_store: ReviewStore | None = None,
         definitions: dict[str, TaskDefinitionRow] | None = None,
         graph: GraphIndex | None = None,
-        review_queue: ReviewQueue | None = None,
+        review_queue: ReviewQueue | GoldReviewQueue | None = None,
         queue_reason: str | None = None,
+        gold_store: GoldStore | None = None,
     ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
@@ -178,6 +203,7 @@ class TaskIndex:
         self.definitions = definitions or {}
         self.graph = graph
         self.review_queue = review_queue
+        self.gold_store = gold_store
         for row in self.rows:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
@@ -189,17 +215,26 @@ class TaskIndex:
             subsets=sorted({row.subset for row in self.rows}),
             target_categories=sorted({row.target_category for row in self.rows}),
             answer_meanings=sorted({row.answer_meaning for row in self.rows}),
-            review_enabled=review_store.enabled if review_store is not None else False,
+            review_enabled=(
+                review_store.enabled
+                if review_store is not None
+                else gold_store is not None
+            ),
             review_reason=(
                 review_store.reason
                 if review_store is not None
-                else "gold mode is read-only"
+                else (
+                    None if gold_store is not None else "review is unavailable for this input"
+                )
             ),
             review_queue_enabled=review_queue is not None,
             review_queue_reason=(
                 (queue_reason or "no support table configured")
                 if review_queue is None
                 else None
+            ),
+            gold_progress=(
+                _gold_progress(self.rows) if input_kind == "gold" else None
             ),
         )
 
@@ -283,7 +318,7 @@ class TaskIndex:
         target_category: str,
         answer_meaning: str,
     ) -> ReviewQueuePage:
-        """Order the filtered task list by coverage gap."""
+        """Order the filtered task list by coverage gap or verdict state."""
 
         if self.review_queue is None:
             raise BadRequest(
@@ -306,6 +341,22 @@ class TaskIndex:
             raise KeyError(task_id)
         return detail(row)
 
+    def gold_verdict(self, request: GoldVerdictRequest) -> TaskDetail:
+        """Apply one accept or reject verdict and return the updated detail."""
+
+        if self.gold_store is None:
+            raise BadRequest("gold review is unavailable")
+        row = self.by_id.get(request.task_id)
+        if row is None:
+            raise KeyError(request.task_id)
+        oracle = self.gold_store.verdict(
+            request.task_id, request.verdict, request.note
+        )
+        row.oracle = oracle
+        row.diagnostics = list(oracle_diagnostics(oracle))
+        self.facets.gold_progress = _gold_progress(self.rows)
+        return detail(row)
+
     def scene(self, task_id: str) -> ScenePayload:
         """The tessellated final solid state, cached by program and definition."""
 
@@ -315,7 +366,11 @@ class TaskIndex:
         graph_identity = (
             self.graph.identity(row.program_id) if self.graph is not None else None
         )
-        identity = row.definition_sha256 or "gold"
+        identity = (
+            f"gold-{row.task_id}"
+            if row.oracle is not None
+            else row.definition_sha256 or "neutral"
+        )
         cache_path = self.cache_dir / (
             f"{row.program_sha256}-{identity}-{graph_identity or 'neutral'}"
             f"-v{SCENE_VERSION}.json"
@@ -330,7 +385,12 @@ class TaskIndex:
                     cache_path.read_text(encoding="utf-8")
                 )
             shape = execute_program(row.program)
-            highlights = build_highlights(self.definitions.get(row.task_id), self.graph)
+            if row.oracle is not None:
+                highlights = oracle_highlights(row.oracle, shape)
+            else:
+                highlights = build_highlights(
+                    self.definitions.get(row.task_id), self.graph
+                )
             payload = scene_from_shape(shape, highlights)
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             temporary = cache_path.with_suffix(".tmp")
@@ -418,12 +478,21 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         try:
+            if path == "/api/gold-verdict":
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length) or b"{}")
+                request = GoldVerdictRequest.model_validate(body)
+                updated = self.index.gold_verdict(request)
+                self._send_json(
+                    updated.model_dump(), status=HTTPStatus.CREATED
+                )
+                return
             if path != "/api/reviews":
                 self._send_error(HTTPStatus.NOT_FOUND, "file not found")
                 return
             store = self.review_store
             if store is None or not store.enabled:
-                reason = store.reason if store is not None else "gold mode is read-only"
+                reason = store.reason if store is not None else "gold records use /api/gold-verdict"
                 raise BadRequest(reason or "review is unavailable")
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length) or b"{}")
@@ -451,6 +520,8 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             self._send_json(review.model_dump(mode="json"), status=HTTPStatus.CREATED)
         except (BadRequest, ValidationError, ValueError) as error:
             self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+        except KeyError:
+            self._send_error(HTTPStatus.NOT_FOUND, "task not found")
         except Exception as error:
             LOGGER.exception("request failed: %s", path)
             self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
@@ -727,14 +798,22 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     review_store: ReviewStore | None = None
+    gold_store: GoldStore | None = None
     ledger_store = LedgerStore(None, None)
     graph: GraphIndex | None = None
     if args.oracles is not None:
         rows = load_oracle_rows(args.oracles)
-        index = TaskIndex(rows, args.cache_dir, input_kind="gold")
+        gold_store = GoldStore(args.oracles, args.reviewer)
+        index = TaskIndex(
+            rows,
+            args.cache_dir,
+            input_kind="gold",
+            gold_store=gold_store,
+            review_queue=GoldReviewQueue(rows),
+        )
         input_line = f"Gold oracles: {args.oracles}"
         title = "CAD-QA gold oracle review"
-        queue_line = "Review queue: unavailable in gold mode"
+        queue_line = "Review queue: unreviewed records first"
     else:
         table_path = release_table_path(args.release)
         rows = load_release_rows(table_path)
@@ -777,12 +856,18 @@ def main(argv: list[str] | None = None) -> int:
     print(input_line)
     print(f"Rows: {len(index.rows)}")
     print(queue_line)
-    print(f"Clue colours: {'available' if graph is not None else 'neutral scene'}")
+    if args.oracles is not None:
+        print("Clue colours: from the record's entity descriptors")
+    else:
+        print(f"Clue colours: {'available' if graph is not None else 'neutral scene'}")
     print(f"Scene cache: {args.cache_dir}")
     print(f"Web app: {args.web_dist} ({built})")
-    print(
-        f"Review: {'enabled' if review_store and review_store.enabled else 'read-only'}"
-    )
+    if gold_store is not None:
+        print(f"Review: accept/reject as {gold_store.reviewer}")
+    else:
+        print(
+            f"Review: {'enabled' if review_store and review_store.enabled else 'read-only'}"
+        )
     if review_store is not None and review_store.reason is not None:
         print(f"Review unavailable: {review_store.reason}")
     try:

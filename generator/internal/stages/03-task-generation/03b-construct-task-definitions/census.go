@@ -28,6 +28,11 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 		iocontracts.TargetSolidState,
 		iocontracts.TargetFace,
 		iocontracts.TargetEdge,
+		iocontracts.TargetVertex,
+		iocontracts.TargetOperation,
+		iocontracts.TargetFeature,
+		iocontracts.TargetCadQueryProfile,
+		iocontracts.TargetRegion,
 	}
 	answerMeanings := map[iocontracts.AnswerMeaning]struct{}{}
 	for _, category := range categories {
@@ -37,7 +42,7 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 		}
 		census.TargetCategories = append(census.TargetCategories, category)
 		census.EntityCounts[category] = len(members)
-		for _, meaning := range answerMeaningsFor(category) {
+		for _, meaning := range searchableAnswerMeaningsFor(category, len(members)) {
 			projection, err := projectAnswers(graph, category, meaning, nativeFormatFor(meaning))
 			if err != nil {
 				continue
@@ -54,7 +59,9 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 	census.AnswerMeanings = sortedAnswerMeanings(answerMeanings)
 	census.ClueConstructors = clueConstructors(graph, categories)
 	census.ClueReductionForms[iocontracts.ClueProperty] = nil
-	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered}
+	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue}
+	census.ClueReductionForms[iocontracts.ClueComparison] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered}
+	census.ClueReductionForms[iocontracts.ClueProvenance] = nil
 	census.StatesWithPointProbe = 0
 	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
 		if graph.hasRelation(member, iocontracts.RelHasPointProbe) {
@@ -137,7 +144,38 @@ func clueConstructors(graph *graphView, categories []iocontracts.TargetCategory)
 			})
 		}
 	}
+	if graph.hasFaceTargets() {
+		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueComparison})
+	}
+	if graph.hasProvenanceTargets() {
+		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueProvenance})
+	}
 	return constructors
+}
+
+// hasFaceTargets reports whether the graph holds a face that can carry a
+// direction or measured-angle fact.
+func (g *graphView) hasFaceTargets() bool {
+	return len(g.candidates(iocontracts.TargetFace)) > 0
+}
+
+// hasProvenanceTargets reports whether any entity names a creating operation or
+// a CadQuery profile expression.
+func (g *graphView) hasProvenanceTargets() bool {
+	for _, entityType := range []iocontracts.CADGraphEntityType{
+		iocontracts.CADGraphEntityOperation,
+		iocontracts.CADGraphEntityFeature,
+		iocontracts.CADGraphEntitySolidState,
+		iocontracts.CADGraphEntityRegion,
+		iocontracts.CADGraphEntityCadQueryProfile,
+	} {
+		for _, key := range g.byEntityType[entityType] {
+			if g.nodes[key].OperationID != nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func sortedAnswerMeanings(values map[iocontracts.AnswerMeaning]struct{}) []iocontracts.AnswerMeaning {

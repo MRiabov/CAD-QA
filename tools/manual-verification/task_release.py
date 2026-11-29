@@ -195,6 +195,8 @@ class TaskSummary(BaseModel):
     task_reasoning_step_count: int = Field(ge=0)
     program_id: str = Field(min_length=1)
     preview: str = Field(min_length=1, max_length=240)
+    verification_status: str | None = Field(default=None)
+    rejection_reason: str | None = Field(default=None)
 
 
 class TaskDetail(BaseModel):
@@ -217,6 +219,17 @@ class TaskDetail(BaseModel):
     oracle: TaskOracle | None = Field(default=None)
 
 
+class GoldProgress(BaseModel):
+    """How many gold records sit in each verdict state."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    verified: int = Field(ge=0)
+    proposed: int = Field(ge=0)
+    rejected: int = Field(ge=0)
+    stale: int = Field(ge=0)
+
+
 class Facets(BaseModel):
     """The filter values the browser offers."""
 
@@ -232,6 +245,7 @@ class Facets(BaseModel):
     review_reason: str | None = Field(default=None)
     review_queue_enabled: bool = Field(default=False)
     review_queue_reason: str | None = Field(default=None)
+    gold_progress: GoldProgress | None = Field(default=None)
 
 
 class TaskPage(BaseModel):
@@ -416,6 +430,7 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
 def summary(row: TaskRow) -> TaskSummary:
     """One list row for the browser."""
 
+    oracle = row.oracle
     return TaskSummary(
         task_id=row.task_id,
         split=row.split,
@@ -426,6 +441,14 @@ def summary(row: TaskRow) -> TaskSummary:
         task_reasoning_step_count=row.task_reasoning_step_count,
         program_id=row.program_id,
         preview=row.preview,
+        verification_status=(
+            oracle.verification.status.value if oracle is not None else None
+        ),
+        rejection_reason=(
+            oracle.verification.rejection.reason
+            if oracle is not None and oracle.verification.rejection is not None
+            else None
+        ),
     )
 
 

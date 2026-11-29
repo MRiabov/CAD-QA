@@ -1,11 +1,12 @@
 # Missing contracts
 
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
-2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit, and
-closed 2026-11-28 by the P0-technical-contracts pass. This is not the contract.
-Each entry names an absent or contradictory contract. When the contract is
-written into its owner doc, delete the entry. Open questions remain in
-[`open-questions.md`](open-questions.md).
+2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit,
+closed 2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29
+for the CadQuery profile granularity, area, and region target-binding
+questions. This is not the contract. Each entry names an absent or
+contradictory contract. When the contract is written into its owner doc, delete
+the entry. Open questions remain in [`open-questions.md`](open-questions.md).
 
 The **Product** sections are the decisions only the owner can make: they change
 what the release claims or ships, what a task may ask, or what evidence the
@@ -23,8 +24,10 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-No entry is open. The 2026-11-28 P0-technical-contracts pass closed the sixteen
-entries that were open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
+Two entries are open: `MC-112`, the CadQuery profile granularity and area
+question, and `MC-113`, the region target binding and candidate set.
+The 2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
+open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
 2026-11-27 P0-W3 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28
 P0-W4 audit. `MC-105`–`MC-110` were their directly resolved minor items. `MC-94`
 (the absence review) closed in the 2026-11-28 absence-review pass, and `MC-95`
@@ -50,13 +53,135 @@ are unchanged.
 
 ## Decisions needed from the owner
 
-None.
+- `MC-112` — is a CadQuery profile one sketch call or the sketch's pending wire
+  set, and is its area the sum of the faces or the area the wires enclose?
+- `MC-113` — which regions are candidates for a region target, and what phrase
+  or clue binds or references one?
 
 ## P0
 
 ### Product (P0)
 
-None.
+#### MC-112 — a CadQuery profile is per sketch call, but a multi-wire sketch has no area contract
+
+[`graph-content.md`](../requirements/graph-content.md#2-graph-entities)
+identifies a CadQuery profile by "the sketch operation that creates it", and
+[`profiles-paths.md`](pipeline/extraction/ast/features/profiles-paths.md) gives
+`profile_id = {operation_id}:{ordinal}`, one record per sketch call.
+[`runtime-schema.md`](pipeline/extraction/runtime-schema.md) defines
+`runtime_profile_areas` as one row per CadQuery profile, with `area` = "Sum of
+the sketch faces' areas, before the solid operation", and
+[`EX-28`](pipeline/extraction/decisions.md#ex-28--construction-sketches-are-operations-not-cadquery-profiles)
+says `02b` measures "the returned wire that is still in the pending wire set".
+[`s02b_profile_areas.py::capture_profile_area`](../../../generator/python/cadqa_dataset_generator/s02b_profile_areas.py)
+implements that: it measures the wires in `value.objects` that are still in the
+pending set.
+
+The per-call reading is not the sketch's enclosed area.
+`rect(5,5).center(3,3).rect(5,5)` gives two CadQuery profiles of `25` each,
+while the wires enclose `46` (`25 + 25 - 4`); `rect(5,5).center(5,0).circle(1)`
+measures `3.14`, while the wires enclose `28.14`, because the second call does
+not see the first call's wire. A single call that draws several wires
+(`pushPoints([...]).circle(1)`) sums the faces, which double-counts an overlap.
+The docs never define a sketch-level CadQuery profile or an enclosed-area rule,
+so no reading is a defect against the current contract; the contract is absent.
+
+CadQuery does not settle the reading. `extrude` of the two overlapping
+rectangles gives `46` and one solid, while `cutBlind` removes `50`, the sum of
+the two prisms. A contract that defines the enclosed area must also say which
+operation supplies it, or measure the area independently of the solid
+operation.
+
+The arbitrary-boundary case is already supported: a closed `polyline` or path
+used as a sketch boundary becomes an `AstProfile`, and the kernel area is
+measured (`polyline([...]).close()` gives `24.0`). The gap is the multi-wire
+sketch, not arbitrary lines.
+
+The contract needs to choose the unit of a CadQuery profile:
+
+- one sketch call, as today, with an explicit exclusion for a sketch whose
+  wires come from more than one call;
+- or the sketch's pending wire set at the consuming operation, with one
+  CadQuery profile per sketch and `area` as the area the wires enclose (union,
+  holes subtracted).
+
+The choice fixes `graph-content.md` §2, `profiles-paths.md`,
+`runtime-schema.md`, `02b-execute-cadquery.md`, `EX-28`, and `validation.md`,
+and adds a test that the two-call overlap yields the chosen area while the
+single `circle(2)` still yields `12.57`. It also decides the P0 carrier: the
+`box-with-hole-profile-area` record is a single `circle(2)`, so it does not
+exercise the gap.
+
+**Recommendation:** Define a CadQuery profile as the sketch's pending wire set
+at the consuming operation, and `area` as the area the wires enclose (union,
+holes subtracted). Then the two-call overlap is one CadQuery profile of `46`,
+the `rect` plus `circle` sketch is `28.14`, and `pushPoints` with disjoint
+points is `6.28`. Measure the enclosed area from the wires, not by summing the
+faces and not from the solid operation, because `extrude` and `cutBlind`
+disagree. If P0 cannot take the sketch-level change, keep the per-call
+contract, record the multi-call case as an explicit exclusion in
+`validation.md` and the CadQuery profile reference forms, and re-carrier the P0
+CadQuery profile target on a complex single-call profile (`polyline`) rather
+than the single `circle(2)` record.
+
+#### MC-113 — a region target has no reference form and no candidate-set rule
+
+[`task-structure.md`](../requirements/task-structure.md) defines a region as
+"the material a feature adds, or the material it removes", a P0 target only.
+[`runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#regions-and-cadquery-profile-areas)
+says a construction operation's region is its whole after state and a
+`remove_material` region is `before - after`. For the
+`box-with-hole-region-volume` program, `wp.box(10,20,5)` is a construction
+region of `1000` and `cutBlind(-2)` is a removed region of `25.13`.
+[`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says
+no phrase names a region, and
+[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
+gives a region no reference phrase and no clue.
+
+The `box-with-hole-region-volume` record asks "What is the volume of the target
+region?" with no clue and claims one region, the removed material. The program
+has at least the construction region and the removed region. The final solid is
+a solid state, not a region, but the prompt has no phrase to bind either, so a
+reader cannot tell which region "the target region" means. The owner rejected
+the record on 2026-11-29.
+
+The same gap appears on the reference side. `stacked-vertex-position-step-5`
+clues 3 and 4 compare the target vertex with "a region whose Z centroid is
+greater than `2.911`" and "a region whose Y centroid is less than `-4`".
+[`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says a
+region has no reference phrase, and
+[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
+gives a region no reference phrase and no clue, so those clues violate the
+current contract. The prompt also never tells the reader what a region is: the
+graph definition is "the material a feature adds, or the material it removes",
+and the program has a construction region (the box), four removed regions (the
+cuts), and a final solid state. "A region" could mean any of them, and the
+filtered phrase in clue 4 leaves at least two of the removed regions.
+
+The contract needs to choose:
+
+- the region candidate set: every construction, add, or remove region in the
+  program; only the feature-added and feature-removed regions; or only the
+  regions of the final state;
+- a region reference form, such as "the removed material" or "the material the
+  `<operation>` removes", so a question or clue can name the target;
+- or a property-clue binding rule, such as "The target region has a volume below
+  `100`", which narrows the construction and removed regions without a
+  reference phrase.
+
+**Recommendation:** Add a region reference form keyed by the operation and sign
+("the material the `cutBlind` operation removes", or "the removed material")
+and define the region candidate set as the feature-added and feature-removed
+regions of the program, with the construction region excluded unless the task
+names it. Re-ask `box-with-hole-region-volume` as "What is the volume of the
+material the `cutBlind` operation removes?" If P0 cannot add the reference
+form, use the property clue instead: "The target region has a volume below
+`100`", which narrows the `1000` construction region and the `25.13` removed
+region to the removed one and makes the record two steps. Until one of these
+lands, the region target is uncovered, `box-with-hole-region-volume` is not a
+carrier, and `stacked-vertex-position-step-5` is not a carrier while its region
+clues are undefined. Update `reference-forms.md`, `capability-coverage.md`,
+`task-structure.md`, the region oracle, and the stacked vertex oracle.
 
 ### Technical (P0)
 

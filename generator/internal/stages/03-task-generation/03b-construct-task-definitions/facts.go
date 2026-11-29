@@ -23,8 +23,248 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 		return nil, err
 	}
 	specs = append(specs, measurementFacts...)
+	specs = append(specs, directionSpecs(graph, projection)...)
 	specs = append(specs, relationSpecs(graph, projection)...)
+	specs = append(specs, comparisonSpecs(graph, projection)...)
+	specs = append(specs, angleRelationSpecs(graph, projection)...)
+	specs = append(specs, provenanceSpecs(graph, projection)...)
 	return specs, nil
+}
+
+// directionSpecs builds the face-direction property facts: the angle between
+// the outward normal and one program axis, cut at the canonical midpoints of the
+// distinct angles (DS-REQ-30, TG-14).
+func directionSpecs(graph *graphView, projection *projection) []factSpec {
+	specs := make([]factSpec, 0, 12)
+	if projection.category != iocontracts.TargetFace {
+		return specs
+	}
+	for _, axis := range programAxes() {
+		values := make([]float64, 0, projection.size())
+		complete := true
+		for _, row := range projection.rows {
+			normal, ok := graph.faceNormal(row.entityKey)
+			if !ok {
+				complete = false
+				break
+			}
+			axisVector, _ := programAxis(axis)
+			values = append(values, angleDegrees(normal, axisVector))
+		}
+		if !complete {
+			continue
+		}
+		for _, spec := range thresholdSpecsFromValues(measurementAngle, values) {
+			if spec.check.Property == nil || spec.check.Property.Threshold == nil {
+				// A direction is a one-sided predicate; the two-sided range is
+				// not a direction fact.
+				continue
+			}
+			axisText := axis
+			spec.check.Property.Axis = &axisText
+			spec.statement = fmt.Sprintf("the angle between the target's outward normal and %s is %s %s degrees", axis, spec.check.Property.Comparator, *spec.check.Property.Threshold)
+			specs = append(specs, spec)
+		}
+	}
+	return specs
+}
+
+// programAxes is the fixed directed-axis order.
+func programAxes() []string { return []string{"+x", "-x", "+y", "-y", "+z", "-z"} }
+
+// thresholdSpecsFromValues turns one measurement's distinct values into the
+// one-sided and two-sided threshold predicates (TG-13). The values come from
+// the projection, so a fact is only emitted when the graph holds the reading.
+func thresholdSpecsFromValues(name string, values []float64) []factSpec {
+	specs := make([]factSpec, 0, 8)
+	distinct := distinctValues(values)
+	if len(distinct) < 2 {
+		return specs
+	}
+	for index := 0; index+1 < len(distinct); index++ {
+		text, ok := cutThreshold(distinct[index], distinct[index+1])
+		if !ok {
+			continue
+		}
+		specs = append(specs,
+			factSpec{
+				clueType: iocontracts.ClueProperty,
+				check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+					Measurement: name, Comparator: comparatorLT, Threshold: &text,
+				}},
+				statement: fmt.Sprintf("the target's %s is less than %s", displayMeasurement(name), text),
+			},
+			factSpec{
+				clueType: iocontracts.ClueProperty,
+				check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+					Measurement: name, Comparator: comparatorGT, Threshold: &text,
+				}},
+				statement: fmt.Sprintf("the target's %s is greater than %s", displayMeasurement(name), text),
+			})
+	}
+	for index := 1; index+1 < len(distinct); index++ {
+		lower, lowerOK := cutThreshold(distinct[index-1], distinct[index])
+		upper, upperOK := cutThreshold(distinct[index], distinct[index+1])
+		if !lowerOK || !upperOK {
+			continue
+		}
+		rangeCheck := iocontracts.ValueRange{Minimum: lower, Maximum: upper}
+		specs = append(specs, factSpec{
+			clueType: iocontracts.ClueProperty,
+			check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+				Measurement: name, Comparator: comparatorBetween, Range: &rangeCheck,
+			}},
+			statement: fmt.Sprintf("the target's %s is between %s and %s", displayMeasurement(name), lower, upper),
+		})
+	}
+	return specs
+}
+
+// comparisonSpecs builds comparison facts: the target's measurement compares to
+// the measurements of a bound reference set. The two values themselves are the
+// comparison, so no cut is generated.
+func comparisonSpecs(graph *graphView, projection *projection) []factSpec {
+	specs := make([]factSpec, 0, 16)
+	for _, name := range acceptedMeasurementNames(projection.category) {
+		for _, set := range graph.objectSets() {
+			if len(set.members) == 0 || !set.hasMeasurement(graph, name) {
+				continue
+			}
+			for _, comparator := range []string{comparatorLT, comparatorGT} {
+				check := iocontracts.ComparisonCheck{Measurement: name, Comparator: comparator, Reference: set.binding()}
+				binding := set.binding()
+				specs = append(specs, factSpec{
+					clueType:  iocontracts.ClueComparison,
+					check:     iocontracts.ClueCheck{Comparison: &check},
+					reference: &binding,
+					statement: fmt.Sprintf("the target's %s is %s the %s of %s", displayMeasurement(name), comparator, displayMeasurement(name), describeObjectSet(set)),
+				})
+			}
+		}
+	}
+	return specs
+}
+
+// angleRelationSpecs builds measured-angle relation facts: the angle between
+// the target face and a bound reference set, cut at the canonical midpoints of
+// the distinct angles (TG-14).
+func angleRelationSpecs(graph *graphView, projection *projection) []factSpec {
+	specs := make([]factSpec, 0, 16)
+	if projection.category != iocontracts.TargetFace {
+		return specs
+	}
+	for _, set := range graph.objectSets() {
+		if set.category != iocontracts.TargetFace || len(set.members) == 0 {
+			continue
+		}
+		values := make([]float64, 0, projection.size()*len(set.members))
+		for _, row := range projection.rows {
+			left, ok := graph.faceNormal(row.entityKey)
+			if !ok {
+				continue
+			}
+			for _, member := range set.members {
+				right, ok := graph.faceNormal(member)
+				if !ok {
+					continue
+				}
+				values = append(values, angleDegrees(left, right))
+			}
+		}
+		for _, spec := range thresholdSpecsFromValues(measurementAngle, values) {
+			if spec.check.Property == nil || spec.check.Property.Threshold == nil {
+				continue
+			}
+			check := iocontracts.AngleRelationCheck{
+				Measurement: measurementAngle,
+				Comparator:  spec.check.Property.Comparator,
+				Threshold:   *spec.check.Property.Threshold,
+				Object:      set.binding(),
+			}
+			binding := set.binding()
+			specs = append(specs, factSpec{
+				clueType:  iocontracts.ClueRelation,
+				check:     iocontracts.ClueCheck{AngleRelation: &check},
+				reference: &binding,
+				statement: fmt.Sprintf("the angle between the target and %s is %s %s degrees", describeObjectSet(set), check.Comparator, check.Threshold),
+			})
+		}
+	}
+	return specs
+}
+
+// provenanceSpecs builds provenance facts from the typed operation and CadQuery profile
+// expressions the graph holds. An expression is a property of the
+// program, never a graph entity key (MC-99).
+func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
+	specs := make([]factSpec, 0, 8)
+	for _, candidate := range projection.rows {
+		entity := graph.nodes[candidate.entityKey]
+		if entity.OperationID != nil {
+			if operation, ok := graph.creatingOperation(entity.EntityKey); ok {
+				check := iocontracts.ProvenanceCheck{
+					ValueKind:     "operation",
+					Method:        pointerTo(operation.Method),
+					OperationKind: pointerTo(operation.OperationKind),
+					Order:         operation.Order,
+					ProgramLine:   operation.ProgramLine,
+				}
+				specs = append(specs, factSpec{
+					clueType:  iocontracts.ClueProvenance,
+					check:     iocontracts.ClueCheck{Provenance: &check},
+					statement: fmt.Sprintf("the target was created by the %s operation on program line %d", operation.Method, operation.ProgramLine),
+				})
+			}
+		}
+		if entity.EntityType == iocontracts.CADGraphEntityCadQueryProfile {
+			if cadqueryProfile, ok := graph.cadqueryProfileExpression(entity.EntityKey); ok {
+				specs = append(specs, factSpec{
+					clueType:  iocontracts.ClueProvenance,
+					check:     iocontracts.ClueCheck{Provenance: &cadqueryProfile},
+					statement: fmt.Sprintf("the target is the %s CadQuery profile on program line %d", derefText(cadqueryProfile.CadQueryProfileKind), cadqueryProfile.ProgramLine),
+				})
+			}
+		}
+		for _, cadqueryProfileKey := range graph.targets(entity.EntityKey, iocontracts.RelUses) {
+			if cadqueryProfile, ok := graph.cadqueryProfileExpression(cadqueryProfileKey); ok {
+				specs = append(specs, factSpec{
+					clueType:  iocontracts.ClueProvenance,
+					check:     iocontracts.ClueCheck{Provenance: &cadqueryProfile},
+					statement: fmt.Sprintf("the target uses the %s CadQuery profile on program line %d", derefText(cadqueryProfile.CadQueryProfileKind), cadqueryProfile.ProgramLine),
+				})
+			}
+		}
+	}
+	return specs
+}
+
+// cadqueryProfileExpression builds the typed expression of one CadQuery profile.
+func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.ProvenanceCheck, bool) {
+	attributes := g.nodes[entity].Attributes.CadQueryProfile
+	if attributes == nil {
+		return iocontracts.ProvenanceCheck{}, false
+	}
+	operation, ok := g.creatingOperation(entity)
+	if !ok {
+		return iocontracts.ProvenanceCheck{}, false
+	}
+	return iocontracts.ProvenanceCheck{
+		ValueKind:           "profile",
+		CadQueryProfileKind: pointerTo(string(attributes.CadQueryProfileKind)),
+		Order:               operation.Order,
+		ProgramLine:         operation.ProgramLine,
+	}, true
+}
+
+// hasMeasurement reports whether every member of a reference set carries one
+// measurement, which is what a measured-value condition needs.
+func (s objectSet) hasMeasurement(graph *graphView, name string) bool {
+	for _, member := range s.members {
+		if _, ok := graph.measuredValue(member, name); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func categoricalSpecs(graph *graphView, projection *projection) []factSpec {
@@ -210,14 +450,14 @@ func relationSpecs(graph *graphView, projection *projection) []factSpec {
 
 // relationDirections returns the directions a relation fact may read. A
 // containment phrase reads with the task target on the contained side; an
-// adjacent_to phrase is symmetric and either stored direction is the same
-// clue.
+// adjacent_to phrase is symmetric, so one direction is enough and evaluation
+// reads both stored orientations.
 func relationDirections(relation iocontracts.RelationType) []string {
 	switch relation {
 	case iocontracts.RelHasEdge:
 		return []string{"object_to_subject"}
 	case iocontracts.RelAdjacentTo:
-		return []string{"subject_to_object", "object_to_subject"}
+		return []string{"subject_to_object"}
 	default:
 		return nil
 	}
@@ -241,6 +481,12 @@ func describeObjectSet(set objectSet) string {
 	}
 	if set.position != "" {
 		return fmt.Sprintf("%s touching the %s side of the bounding box", noun, set.position)
+	}
+	if set.axis != "" {
+		return fmt.Sprintf("%s facing %s", noun, set.axis)
+	}
+	if set.predicate != nil {
+		return fmt.Sprintf("%s whose %s is %s", noun, displayMeasurement(set.predicate.Measurement), set.predicate.Comparator)
 	}
 	return noun
 }
@@ -268,13 +514,7 @@ func (g *graphView) relationReaches(projection *projection, relation iocontracts
 		objects[member] = struct{}{}
 	}
 	for _, row := range projection.rows {
-		var related []uuid.UUID
-		if direction == "subject_to_object" {
-			related = g.targets(row.entityKey, relation)
-		} else {
-			related = g.sources(row.entityKey, relation)
-		}
-		for _, other := range related {
+		for _, other := range g.related(row.entityKey, relation, direction) {
 			if _, ok := objects[other]; ok {
 				return true
 			}
@@ -335,7 +575,17 @@ func factsTrueOf(factSet []evaluatedClue, witness, maxFacts int) []evaluatedClue
 // clueReductionForm is the reduction form a fact's reference carries, if any.
 func (spec factSpec) clueReductionForm() *iocontracts.ClueReductionForm {
 	if spec.reference == nil {
+		if spec.check.Provenance != nil {
+			// A provenance clue names an operation or profile expression, so it
+			// has a reference and a reduction form like any other reference clue.
+			form := iocontracts.ReductionFiltered
+			return &form
+		}
 		return nil
+	}
+	if spec.reference.ClueReductionForm != nil {
+		form := iocontracts.ClueReductionForm(*spec.reference.ClueReductionForm)
+		return &form
 	}
 	form := iocontracts.ReductionFiltered
 	return &form
@@ -344,13 +594,106 @@ func (spec factSpec) clueReductionForm() *iocontracts.ClueReductionForm {
 // satisfiesMargin reports whether every measurement predicate of a clue is at
 // least the clear-case margin from every candidate value it was evaluated
 // against.
-func satisfiesMargin(graph *graphView, projection *projection, check iocontracts.ClueCheck) (bool, float64, error) {
-	if check.Property == nil {
+func satisfiesMargin(graph *graphView, projection *projection, check iocontracts.ClueCheck, bindings map[string][]uuid.UUID) (bool, float64, error) {
+	switch {
+	case check.Property != nil:
+		if check.Property.Comparator == comparatorEQ {
+			// An equality predicate is exact (a parallel or perpendicular
+			// rendering), not a threshold between candidate values.
+			return true, math.Inf(1), nil
+		}
+		margin, err := measurementPredicateMargin(graph, projection, *check.Property)
+		if err != nil {
+			return false, 0, err
+		}
+		return margin >= predicateMargin, margin, nil
+	case check.Comparison != nil:
+		margin, err := comparisonPredicateMargin(graph, projection, *check.Comparison, bindings)
+		if err != nil {
+			return false, 0, err
+		}
+		return margin >= predicateMargin, margin, nil
+	case check.AngleRelation != nil:
+		if check.AngleRelation.Comparator == comparatorEQ {
+			return true, math.Inf(1), nil
+		}
+		margin, err := anglePredicateMargin(graph, projection, *check.AngleRelation, bindings)
+		if err != nil {
+			return false, 0, err
+		}
+		return margin >= predicateMargin, margin, nil
+	default:
+		// A categorical, relation, or provenance predicate is exact.
 		return true, math.Inf(1), nil
 	}
-	margin, err := measurementPredicateMargin(graph, projection, *check.Property)
+}
+
+// comparisonPredicateMargin is the smallest relative difference between the
+// target values and the reference values a comparison reads. A comparison has
+// no cut of its own; the two measured values must clear the margin.
+func comparisonPredicateMargin(graph *graphView, projection *projection, check iocontracts.ComparisonCheck, bindings map[string][]uuid.UUID) (float64, error) {
+	reference, err := graph.referenceSetFor(check.Reference, bindings)
 	if err != nil {
-		return false, 0, err
+		return 0, err
 	}
-	return margin >= predicateMargin, margin, nil
+	margin := math.Inf(1)
+	for _, member := range reference {
+		referenceValue, ok := graph.measuredValue(member, check.Measurement)
+		if !ok {
+			continue
+		}
+		for _, row := range projection.rows {
+			value, ok := graph.measuredValue(row.entityKey, check.Measurement)
+			if !ok {
+				continue
+			}
+			if !compareValues(value, referenceValue, check.Comparator) {
+				continue
+			}
+			if distance := relativeDistance(value, referenceValue); distance < margin {
+				margin = distance
+			}
+		}
+	}
+	if math.IsInf(margin, 1) {
+		return 0, fmt.Errorf("comparison measurement %q has no value", check.Measurement)
+	}
+	return margin, nil
+}
+
+// anglePredicateMargin is the smallest relative distance between an angle
+// threshold and the angles it separates.
+func anglePredicateMargin(graph *graphView, projection *projection, check iocontracts.AngleRelationCheck, bindings map[string][]uuid.UUID) (float64, error) {
+	reference, err := graph.referenceSetFor(check.Object, bindings)
+	if err != nil {
+		return 0, err
+	}
+	threshold, err := strconv.ParseFloat(check.Threshold, 64)
+	if err != nil {
+		return 0, fmt.Errorf("angle threshold %q: %w", check.Threshold, err)
+	}
+	margin := math.Inf(1)
+	for _, row := range projection.rows {
+		left, ok := graph.faceNormal(row.entityKey)
+		if !ok {
+			continue
+		}
+		for _, member := range reference {
+			right, ok := graph.faceNormal(member)
+			if !ok {
+				continue
+			}
+			angle := angleDegrees(left, right)
+			if !compareMeasurement(angle, check.Comparator, threshold, 0, 0) {
+				continue
+			}
+			if distance := relativeDistance(angle, threshold); distance < margin {
+				margin = distance
+			}
+		}
+	}
+	if math.IsInf(margin, 1) {
+		return 0, fmt.Errorf("angle predicate has no candidate angle")
+	}
+	return margin, nil
 }

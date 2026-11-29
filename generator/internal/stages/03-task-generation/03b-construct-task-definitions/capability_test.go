@@ -197,7 +197,7 @@ func Test03bClueCapability(t *testing.T) {
 			ProgramSHA256:            graph.programSHA256,
 			CadevolveProgramFamilyID: "fixture-family",
 			Split:                    iocontracts.SplitTrain,
-		}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0)
+		}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
 		definition, rejected, err := pass.constructWitness(projected, 0, 0)
 		if err != nil {
 			t.Fatalf("construct direct binding: %v", err)

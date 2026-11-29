@@ -309,6 +309,36 @@ round expansion rule, the owner decides whether to expand the pool, raise a
 budget in a new policy revision, or cut vocabulary. The report names the
 observed number; it does not choose.
 
+### 5.1 Construction cost sample
+
+`03b` writes one construction cost sample per pass:
+
+```text
+<run_dir>/03b-construct-task-definitions/costs.json
+```
+
+It is the raw sample behind a measured construction limit
+([`a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)).
+It is a run measurement, not a release file, and `05` does not read it.
+
+| Field | Meaning |
+|---|---|
+| `plan_version`, `constructor_version` | The pass that produced the sample. |
+| `samples` | One entry per construction attempt. |
+| `samples[].program_sha256` | The program the attempt ran on. |
+| `samples[].target_category`, `samples[].answer_meaning` | The cell the attempt constructed. |
+| `samples[].task_reasoning_step_count` | The steps the attempt asked for. |
+| `samples[].candidates` | Candidate witnesses in the attempt's projection. |
+| `samples[].facts` | Facts true of the witness and considered by the search. |
+| `samples[].expansions` | Set intersections the cover search evaluated. |
+| `samples[].rechecks` | Clue-removal validity rechecks for the accepted chain. |
+
+The measurement pass records the sample from a real run, computes the
+`max`/`p50`/`p90`/`p99` distribution of each column, and updates the four
+construction entries in `generator/config/scope-constants.yaml` in one policy
+revision. A sample with fewer than 50 programs is a dry run and does not move a
+constant.
+
 ## 6. What this does not prove
 
 - That a measured limit is the right policy. The distribution makes the choice

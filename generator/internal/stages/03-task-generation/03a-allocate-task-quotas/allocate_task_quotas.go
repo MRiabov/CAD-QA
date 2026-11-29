@@ -1,11 +1,10 @@
 // Package allocate_task_quotas implements 03a allocate task quotas.
 //
-// This is the first M2-only P0-W5 plan revision. It replaces the W2 one-cell
-// skeleton: it derives the program capability census from the graph tables,
-// stores it in the plan for 03b, and names only the cells the P0-W4a
-// constructor implements (solid_state/volume, face/area, edge/length). The full
-// quota allocation over the W4b vocabulary, the support table, and the
-// expansion/deficit loop remain P0-W5/P0-W4b work.
+// This is the full P0 vocabulary plan revision. It replaces the M2-only
+// revision: it derives the program capability census from the graph tables,
+// stores it in the plan for 03b, and names every P0 cell the census supports
+// through task reasoning step 5. The support table and the expansion/deficit
+// loop remain P0-W5 work.
 package allocate_task_quotas
 
 import (
@@ -55,7 +54,7 @@ type Output struct {
 	EntityCounts map[iocontracts.TargetCategory]int
 }
 
-// Run derives the census and writes the M2-only task quota plan.
+// Run derives the census and writes the full P0 task quota plan.
 func Run(ctx context.Context, input Input) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -92,9 +91,9 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		capacities[family] = capacity
 		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, perProgram, capacity)
 	}
-	support := buildSupport(entries, profiles)
+	support := buildSupport(entries)
 	if len(support.steps) == 0 {
-		return Output{}, fmt.Errorf("03a found no M2 cell the current graphs can construct")
+		return Output{}, fmt.Errorf("03a found no P0 cell the current graphs can construct")
 	}
 	shares, err := stepShares(input.Balance, input.ImplementationScope, support.steps)
 	if err != nil {
@@ -411,12 +410,24 @@ func appendConstructor(constructors []iocontracts.ClueConstructor, constructor i
 }
 
 // nativeAnswerFormat is the answer meaning's native format. It mirrors the 03b
-// answer projection for the M2 meanings and is total over the meanings the
-// census can carry.
+// answer projection and is total over the P0 meanings the census can carry.
 func nativeAnswerFormat(meaning iocontracts.AnswerMeaning) (iocontracts.AnswerFormat, bool) {
 	switch meaning {
-	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength:
+	case iocontracts.AnswerVolume, iocontracts.AnswerArea, iocontracts.AnswerLength,
+		iocontracts.AnswerDistance, iocontracts.AnswerAngle, iocontracts.AnswerMaterialChange:
 		return iocontracts.FormatNumber, true
+	case iocontracts.AnswerCount, iocontracts.AnswerRank, iocontracts.AnswerTopologyChange:
+		return iocontracts.FormatInteger, true
+	case iocontracts.AnswerMembership, iocontracts.AnswerValidity:
+		return iocontracts.FormatBoolean, true
+	case iocontracts.AnswerPosition:
+		return iocontracts.FormatCoordinate, true
+	case iocontracts.AnswerExtent:
+		return iocontracts.FormatBoundingBox, true
+	case iocontracts.AnswerWorkplaneState:
+		return iocontracts.FormatStructured, true
+	case iocontracts.AnswerIdentity:
+		return iocontracts.FormatMultipleChoice, true
 	default:
 		return "", false
 	}

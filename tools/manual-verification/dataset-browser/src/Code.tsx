@@ -3,7 +3,7 @@ import type { Language } from "prism-react-renderer";
 
 export function Code({ code, language }: { code: string; language: Language }) {
   return (
-    <Highlight theme={themes.github} code={code.trimEnd()} language={language}>
+    <Highlight theme={themes.vsLight} code={code.trimEnd()} language={language}>
       {({ tokens, getLineProps, getTokenProps }) => (
         <pre className="code">
           {tokens.map((line, index) => (

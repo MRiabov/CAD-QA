@@ -73,7 +73,7 @@ func Test03bPredicateMarginConstructedRows(t *testing.T) {
 			ProgramSHA256:            graph.programSHA256,
 			CadevolveProgramFamilyID: "fixture-family",
 			Split:                    iocontracts.SplitTrain,
-		}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0)
+		}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
 		threshold := "99.9999"
 		clue := iocontracts.TaskClue{
 			ClueID:   "clue-1",
@@ -114,7 +114,7 @@ func Test03bPredicateMarginConstructedRows(t *testing.T) {
 			ProgramSHA256:            graph.programSHA256,
 			CadevolveProgramFamilyID: "fixture-family",
 			Split:                    iocontracts.SplitTrain,
-		}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0)
+		}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
 		threshold := "75"
 		clue := iocontracts.TaskClue{
 			ClueID:   "clue-1",

@@ -13,6 +13,7 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
+	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
 )
 
 func baseRunArgs() []string {
@@ -696,5 +697,16 @@ func TestStageIdentityNamesOnlyTheInputsItsRowsRead(t *testing.T) {
 				t.Errorf("%s changed the %s identity, which does not read it", testCase.name, pipelineStage)
 			}
 		}
+	}
+}
+
+// TestComponentVersionsNameTheConstructorPass pins that the run manifest's
+// constructor version is the 03b pass version. The plan and unit identities read
+// it, so a hardcoded value would survive a constructor change and reuse records
+// the new constructor did not produce.
+func TestComponentVersionsNameTheConstructorPass(t *testing.T) {
+	versions := componentVersions()
+	if versions.Constructor != construct_task_definitions.ConstructorVersion {
+		t.Fatalf("manifest constructor version is %q, want %q", versions.Constructor, construct_task_definitions.ConstructorVersion)
 	}
 }

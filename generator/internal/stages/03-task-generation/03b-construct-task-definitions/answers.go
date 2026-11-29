@@ -16,9 +16,38 @@ import (
 // AnswerSignificantFigures is the default numeric-answer precision (DS-REQ-14).
 const AnswerSignificantFigures = 4
 
+// answerKind is how one meaning's answer is read from a candidate row.
+type answerKind string
+
+const (
+	answerScalar    answerKind = "scalar"
+	answerInteger   answerKind = "integer"
+	answerBoolean   answerKind = "boolean"
+	answerPoint     answerKind = "point"
+	answerBox       answerKind = "bounding_box"
+	answerEntity    answerKind = "entity"
+	answerTopology  answerKind = "topology_delta"
+	answerPairValue answerKind = "pair"
+)
+
+// answerSupport is the graph reading of one (target category, answer meaning)
+// cell (b-answer-semantics.md#answer-resolver).
+type answerSupport struct {
+	valueKind    answerKind
+	measurement  iocontracts.MeasurementType
+	unit         iocontracts.MeasurementUnit
+	evidenceRule string
+	// pointKind is the declared position point for a Position answer.
+	pointKind string
+	// pair is true for Distance and pair Angle, whose value depends on the
+	// reference set a clue bound.
+	pair bool
+}
+
 // projection is one pass's candidate rows for one target category and answer
 // meaning. Answers are resolved once here and never recomputed inside the
-// witness or cover loop (TG-11).
+// witness or cover loop (TG-11). A pair answer is one projection per reference
+// set, keyed by the binding, because the answer value depends on the set.
 type projection struct {
 	category     iocontracts.TargetCategory
 	meaning      iocontracts.AnswerMeaning
@@ -27,12 +56,26 @@ type projection struct {
 	rows         []candidateRow
 	scoring      iocontracts.ScoringRule
 	evidenceRule string
+	support      answerSupport
+	// reference is the bound reference a pair answer reads, with its members.
+	reference        *iocontracts.BindingRef
+	referenceMembers []uuid.UUID
+	// answerMeasurement is the measurement an admissible choice fact may not
+	// state: the answer's own measurement, when the meaning has one.
+	answerMeasurement string
+	// axis is the directed program axis of a face-axis angle answer.
+	axis string
+	// probePoint is the point a membership task names, when it names one.
+	probePoint *iocontracts.Point3D
 }
 
-// candidateRow is one entity and its canonical answer text.
+// candidateRow is one entity and its canonical same_answer key.
 type candidateRow struct {
-	entityKey uuid.UUID
-	text      string
+	entityKey  uuid.UUID
+	entityType iocontracts.CADGraphEntityType
+	text       string
+	answer     iocontracts.AnswerValue
+	subject    uuid.UUID
 }
 
 func (p *projection) size() int { return len(p.rows) }
@@ -79,17 +122,30 @@ func (p *projection) distinctAnswers(rows mask) int {
 
 // answerValue is the typed answer of one row.
 func (p *projection) answerValue(index int) iocontracts.AnswerValue {
-	text := p.rows[index].text
-	return iocontracts.AnswerValue{ValueKind: "number", NumberText: &text}
+	return p.rows[index].answer
 }
 
 // tolerance is the gold answer's grading tolerance: half a unit in its last
 // stated place. It belongs to the chosen answer, not to the projection: two
 // candidates with different precision have different last stated places
-// (decisions.md DS-REQ-14).
+// (decisions.md DS-REQ-14). An exact answer has no tolerance.
 func (p *projection) tolerance(index int) iocontracts.AnswerTolerance {
-	value := halfUnitText(p.rows[index].text)
 	unit := string(p.unit)
+	value := ""
+	switch p.rows[index].answer.ValueKind {
+	case "number":
+		value = halfUnitText(p.rows[index].text)
+	case "point":
+		if p.rows[index].answer.Point != nil {
+			value = halfUnitText(coarsestPointText(*p.rows[index].answer.Point))
+		}
+	case "bounding_box":
+		if p.rows[index].answer.BoundingBox != nil {
+			value = halfUnitText(coarsestBoxText(*p.rows[index].answer.BoundingBox))
+		}
+	default:
+		return iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
+	}
 	return iocontracts.AnswerTolerance{
 		ValueKind: iocontracts.ToleranceAbsolute,
 		ValueText: &value,
@@ -143,6 +199,93 @@ func answerStepCount(meaning iocontracts.AnswerMeaning) int {
 	return 1
 }
 
+// answerSupportFor maps an answer meaning and target category to the graph
+// reading of one candidate (b-answer-semantics.md#answer-resolver).
+func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (answerSupport, bool) {
+	switch {
+	case meaning == iocontracts.AnswerVolume && category == iocontracts.TargetSolidState:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume"}, true
+	case meaning == iocontracts.AnswerVolume && category == iocontracts.TargetRegion:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume"}, true
+	case meaning == iocontracts.AnswerArea && category == iocontracts.TargetFace:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureArea, unit: iocontracts.UnitSquareMillimetre, evidenceRule: "area"}, true
+	case meaning == iocontracts.AnswerArea && category == iocontracts.TargetCadQueryProfile:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureArea, unit: iocontracts.UnitSquareMillimetre, evidenceRule: "area"}, true
+	case meaning == iocontracts.AnswerLength && category == iocontracts.TargetEdge:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureLength, unit: iocontracts.UnitMillimetre, evidenceRule: "length"}, true
+	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetSolidState:
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureFaceCount, unit: iocontracts.UnitUnitless, evidenceRule: "face_count"}, true
+	case meaning == iocontracts.AnswerMembership && category == iocontracts.TargetSolidState:
+		return answerSupport{valueKind: answerBoolean, unit: iocontracts.UnitUnitless, evidenceRule: "membership"}, true
+	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetSolidState:
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "solid_state_centroid"}, true
+	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetFace:
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "face_centroid"}, true
+	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetEdge:
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "edge_midpoint"}, true
+	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetVertex:
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "vertex_point"}, true
+	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetRegion:
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "region_centroid"}, true
+	case meaning == iocontracts.AnswerExtent && category == iocontracts.TargetSolidState:
+		return answerSupport{valueKind: answerBox, measurement: iocontracts.MeasureBoundingBox, unit: iocontracts.UnitMillimetre, evidenceRule: "bounding_box"}, true
+	case meaning == iocontracts.AnswerMaterialChange && category == iocontracts.TargetOperation:
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolumeChange, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume_change"}, true
+	case meaning == iocontracts.AnswerTopologyChange && category == iocontracts.TargetOperation:
+		return answerSupport{valueKind: answerTopology, measurement: iocontracts.MeasureTopologyChange, unit: iocontracts.UnitUnitless, evidenceRule: "topology_change"}, true
+	case meaning == iocontracts.AnswerDistance && category == iocontracts.TargetFace:
+		return answerSupport{valueKind: answerPairValue, measurement: iocontracts.MeasureDistance, unit: iocontracts.UnitMillimetre, evidenceRule: "distance", pair: true}, true
+	case meaning == iocontracts.AnswerAngle && category == iocontracts.TargetFace:
+		return answerSupport{valueKind: answerPairValue, unit: iocontracts.UnitDegree, evidenceRule: "angle", pair: true}, true
+	default:
+		return answerSupport{}, false
+	}
+}
+
+// answerMeaningsFor is the answer meanings the P0 constructor resolves for a
+// category. Identity is offered for every entity category because a choice pool
+// over entities is the answer's presentation.
+func answerMeaningsFor(category iocontracts.TargetCategory) []iocontracts.AnswerMeaning {
+	meanings := []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity}
+	for _, meaning := range []iocontracts.AnswerMeaning{
+		iocontracts.AnswerVolume,
+		iocontracts.AnswerArea,
+		iocontracts.AnswerLength,
+		iocontracts.AnswerDistance,
+		iocontracts.AnswerAngle,
+		iocontracts.AnswerCount,
+		iocontracts.AnswerMembership,
+		iocontracts.AnswerPosition,
+		iocontracts.AnswerExtent,
+		iocontracts.AnswerMaterialChange,
+		iocontracts.AnswerTopologyChange,
+	} {
+		if _, ok := answerSupportFor(category, meaning); ok {
+			meanings = append(meanings, meaning)
+		}
+	}
+	return meanings
+}
+
+// searchableAnswerMeaningsFor is the answer meanings the clue search can
+// construct for a category. A pair answer (Distance, pair Angle) depends on a
+// reference set a clue bound and is constructed through a pinned chain, not the
+// search; identity needs at least five real options for a choice pool.
+func searchableAnswerMeaningsFor(category iocontracts.TargetCategory, candidates int) []iocontracts.AnswerMeaning {
+	meanings := make([]iocontracts.AnswerMeaning, 0, 8)
+	for _, meaning := range answerMeaningsFor(category) {
+		if meaning == iocontracts.AnswerIdentity && candidates < choiceMinimum {
+			continue
+		}
+		support, ok := answerSupportFor(category, meaning)
+		if ok && support.pair {
+			continue
+		}
+		meanings = append(meanings, meaning)
+	}
+	return meanings
+}
+
 // projectAnswers resolves the answer of every candidate of one target category
 // once. A candidate without the required graph measurement rejects the
 // projection instead of dropping the candidate: a missing graph element is an
@@ -152,81 +295,387 @@ func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meani
 	if err != nil {
 		return nil, err
 	}
-	if format != native {
+	if format != native && format != iocontracts.FormatMultipleChoice {
 		return nil, fmt.Errorf("answer format %q is not the native format %q of meaning %q", format, native, meaning)
 	}
-	measurement, unit, ok := answerMeasurement(category, meaning)
+	if meaning == iocontracts.AnswerIdentity {
+		return projectIdentity(graph, category, format)
+	}
+	support, ok := answerSupportFor(category, meaning)
 	if !ok {
 		return nil, fmt.Errorf("answer meaning %q is not resolved for target category %q", meaning, category)
+	}
+	if support.pair {
+		if meaning == iocontracts.AnswerAngle {
+			return projectAxisAngle(graph, category, format, "+z")
+		}
+		return nil, fmt.Errorf("answer meaning %q needs a bound reference set", meaning)
+	}
+	members := graph.answerCandidates(category, support)
+	if len(members) == 0 {
+		return nil, fmt.Errorf("target category %q has no answerable candidate in the final state", category)
+	}
+	members = stableCandidateOrder(graph.programSHA256, members)
+	projected := &projection{
+		category:          category,
+		meaning:           meaning,
+		format:            format,
+		unit:              support.unit,
+		scoring:           scoringFor(support),
+		evidenceRule:      support.evidenceRule,
+		support:           support,
+		answerMeasurement: string(support.measurement),
+	}
+	if meaning == iocontracts.AnswerMembership {
+		return projectMembership(graph, category, format, nil)
+	}
+	for _, member := range members {
+		row, err := graph.answerRow(member, support, projected.answerMeasurement)
+		if err != nil {
+			return nil, err
+		}
+		projected.rows = append(projected.rows, row)
+	}
+	return projected, nil
+}
+
+// projectMembership resolves a membership answer. point selects the probe the
+// question names; a nil point takes the stable first surviving probe of each
+// state.
+func projectMembership(graph *graphView, category iocontracts.TargetCategory, format iocontracts.AnswerFormat, point *iocontracts.Point3D) (*projection, error) {
+	if category != iocontracts.TargetSolidState {
+		return nil, fmt.Errorf("a membership answer needs a solid-state target, not %q", category)
 	}
 	members := graph.candidates(category)
 	if len(members) == 0 {
 		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
 	}
 	members = stableCandidateOrder(graph.programSHA256, members)
-	rows := make([]candidateRow, 0, len(members))
-	for _, member := range members {
-		value, present := graph.measuredValue(member, string(measurement))
-		if !present {
-			return nil, fmt.Errorf("entity %s has no %s measurement", member, measurement)
-		}
-		rows = append(rows, candidateRow{entityKey: member, text: canonicalAnswerText(value)})
-	}
-	projection := &projection{
+	projected := &projection{
 		category:     category,
-		meaning:      meaning,
+		meaning:      iocontracts.AnswerMembership,
 		format:       format,
-		unit:         unit,
-		rows:         rows,
+		unit:         iocontracts.UnitUnitless,
+		scoring:      iocontracts.ScoringExact,
+		evidenceRule: "membership",
+		support:      answerSupport{valueKind: answerBoolean, unit: iocontracts.UnitUnitless, evidenceRule: "membership"},
+		probePoint:   point,
+	}
+	for _, member := range members {
+		evidence, ok := graph.pointProbeEvidenceNear(member, point)
+		if !ok {
+			continue
+		}
+		inside := strings.EqualFold(evidence.location, "inside")
+		text := strconv.FormatBool(inside)
+		projected.rows = append(projected.rows, candidateRow{
+			entityKey:  member,
+			entityType: iocontracts.CADGraphEntitySolidState,
+			text:       text,
+			answer:     iocontracts.AnswerValue{ValueKind: "boolean", Boolean: &inside},
+			subject:    member,
+		})
+	}
+	if len(projected.rows) == 0 {
+		return nil, fmt.Errorf("no solid state has the requested point probe")
+	}
+	return projected, nil
+}
+
+// projectIdentity projects one row per entity. The answer is the entity itself,
+// so every candidate is its own same_answer group.
+func projectIdentity(graph *graphView, category iocontracts.TargetCategory, format iocontracts.AnswerFormat) (*projection, error) {
+	members := graph.candidates(category)
+	if len(members) == 0 {
+		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+	}
+	members = stableCandidateOrder(graph.programSHA256, members)
+	projected := &projection{
+		category:     category,
+		meaning:      iocontracts.AnswerIdentity,
+		format:       format,
+		unit:         iocontracts.UnitUnitless,
+		scoring:      iocontracts.ScoringExact,
+		evidenceRule: "identity",
+		support:      answerSupport{valueKind: answerEntity},
+	}
+	for _, member := range members {
+		entity := graph.nodes[member]
+		row := candidateRow{
+			entityKey:  member,
+			entityType: entity.EntityType,
+			text:       entity.EntityKey.String(),
+			answer: iocontracts.AnswerValue{
+				ValueKind: "entity",
+				Entity: &iocontracts.EntityAnswer{
+					EntityKey:  entity.EntityKey,
+					EntityType: entity.EntityType,
+					Descriptor: entity.Label,
+				},
+			},
+			subject: member,
+		}
+		projected.rows = append(projected.rows, row)
+	}
+	return projected, nil
+}
+
+// projectAxisAngle projects a face–axis angle: the angle between each face's
+// outward normal and one directed program axis (DS-REQ-39).
+func projectAxisAngle(graph *graphView, category iocontracts.TargetCategory, format iocontracts.AnswerFormat, axis string) (*projection, error) {
+	if category != iocontracts.TargetFace {
+		return nil, fmt.Errorf("a face-axis angle needs a face target, not %q", category)
+	}
+	axisVector, ok := programAxis(axis)
+	if !ok {
+		return nil, fmt.Errorf("program axis %q is not defined", axis)
+	}
+	members := graph.candidates(category)
+	if len(members) == 0 {
+		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+	}
+	members = stableCandidateOrder(graph.programSHA256, members)
+	projected := &projection{
+		category:     category,
+		meaning:      iocontracts.AnswerAngle,
+		format:       format,
+		unit:         iocontracts.UnitDegree,
 		scoring:      iocontracts.ScoringNumericTolerance,
-		evidenceRule: string(measurement),
+		evidenceRule: "angle",
+		support:      answerSupport{valueKind: answerPairValue, unit: iocontracts.UnitDegree, evidenceRule: "angle"},
+		axis:         axis,
 	}
-	return projection, nil
+	for _, member := range members {
+		normal, ok := graph.faceNormal(member)
+		if !ok {
+			// A curved face has no single outward normal, so the angle is not
+			// measurable. It stays a candidate with its own answer key and can
+			// never equal a measured angle.
+			projected.rows = append(projected.rows, unmeasuredRow(member, iocontracts.CADGraphEntityFace))
+			continue
+		}
+		value := angleDegrees(normal, axisVector)
+		text := canonicalAnswerText(value)
+		projected.rows = append(projected.rows, candidateRow{
+			entityKey:  member,
+			entityType: iocontracts.CADGraphEntityFace,
+			text:       text,
+			answer:     numberAnswer(text),
+			subject:    member,
+		})
+	}
+	return projected, nil
 }
 
-// answerMeasurement maps an answer meaning and target category to the graph
-// measurement that supplies it.
-func answerMeasurement(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning) (iocontracts.MeasurementType, iocontracts.MeasurementUnit, bool) {
-	switch {
-	case category == iocontracts.TargetSolidState && meaning == iocontracts.AnswerVolume:
-		return iocontracts.MeasureVolume, iocontracts.UnitCubicMillimetre, true
-	case category == iocontracts.TargetFace && meaning == iocontracts.AnswerArea:
-		return iocontracts.MeasureArea, iocontracts.UnitSquareMillimetre, true
-	case category == iocontracts.TargetEdge && meaning == iocontracts.AnswerLength:
-		return iocontracts.MeasureLength, iocontracts.UnitMillimetre, true
+// projectPairAnswers resolves a pair answer against one bound reference set. The
+// reference is the set a clue bound; the answer is the distance or angle to its
+// nearest member.
+func projectPairAnswers(graph *graphView, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, format iocontracts.AnswerFormat, reference iocontracts.BindingRef, members []uuid.UUID) (*projection, error) {
+	support, ok := answerSupportFor(category, meaning)
+	if !ok || !support.pair {
+		return nil, fmt.Errorf("answer meaning %q is not a pair answer for %q", meaning, category)
+	}
+	if len(members) == 0 {
+		return nil, fmt.Errorf("the pair answer has an empty reference set")
+	}
+	candidates := graph.candidates(category)
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+	}
+	candidates = stableCandidateOrder(graph.programSHA256, candidates)
+	sort.Slice(members, func(left, right int) bool { return members[left].String() < members[right].String() })
+	projected := &projection{
+		category:          category,
+		meaning:           meaning,
+		format:            format,
+		unit:              support.unit,
+		scoring:           iocontracts.ScoringNumericTolerance,
+		evidenceRule:      support.evidenceRule,
+		support:           support,
+		reference:         &reference,
+		referenceMembers:  members,
+		answerMeasurement: string(support.measurement),
+	}
+	for _, member := range candidates {
+		text, ok := graph.pairAnswerText(member, meaning, members)
+		if !ok {
+			projected.rows = append(projected.rows, unmeasuredRow(member, iocontracts.CADGraphEntityType(category)))
+			continue
+		}
+		projected.rows = append(projected.rows, candidateRow{
+			entityKey:  member,
+			entityType: iocontracts.CADGraphEntityType(category),
+			text:       text,
+			answer:     numberAnswer(text),
+			subject:    member,
+		})
+	}
+	return projected, nil
+}
+
+// unmeasuredAnswerText is the answer key of a candidate whose predicate the
+// graph cannot measure. It is a key of its own, never equal to a measured
+// answer, and the search rejects it as a witness.
+const unmeasuredAnswerText = "unmeasured"
+
+func unmeasuredRow(entity uuid.UUID, entityType iocontracts.CADGraphEntityType) candidateRow {
+	return candidateRow{entityKey: entity, entityType: entityType, text: unmeasuredAnswerText, subject: entity}
+}
+
+// answerRow resolves one candidate's answer for a single-entity meaning.
+func (graph *graphView) answerRow(member uuid.UUID, support answerSupport, answerMeasurement string) (candidateRow, error) {
+	entity := graph.nodes[member]
+	row := candidateRow{
+		entityKey:  member,
+		entityType: entity.EntityType,
+		subject:    member,
+	}
+	switch support.valueKind {
+	case answerScalar:
+		value, ok := graph.measuredValue(member, string(support.measurement))
+		if !ok {
+			return candidateRow{}, fmt.Errorf("entity %s has no %s measurement", member, support.measurement)
+		}
+		text := canonicalAnswerText(value)
+		row.text = text
+		row.answer = numberAnswer(text)
+	case answerInteger:
+		value, ok := graph.measuredValue(member, string(support.measurement))
+		if !ok {
+			return candidateRow{}, fmt.Errorf("entity %s has no %s measurement", member, support.measurement)
+		}
+		integer := int64(math.Round(value))
+		row.text = strconv.FormatInt(integer, 10)
+		row.answer = iocontracts.AnswerValue{ValueKind: "integer", Integer: &integer}
+	case answerBoolean:
+		evidence, ok := graph.pointProbeEvidence(member)
+		if !ok {
+			return candidateRow{}, fmt.Errorf("solid state %s has no surviving point probe", member)
+		}
+		inside := strings.EqualFold(evidence.location, "inside")
+		row.text = strconv.FormatBool(inside)
+		row.answer = iocontracts.AnswerValue{ValueKind: "boolean", Boolean: &inside}
+	case answerPoint:
+		point, ok := graph.measuredPoint(member, support.measurement)
+		if !ok {
+			return candidateRow{}, fmt.Errorf("entity %s has no %s point measurement", member, support.measurement)
+		}
+		row.text = pointKey(point)
+		row.answer = iocontracts.AnswerValue{ValueKind: "point", Point: &point}
+	case answerBox:
+		box, ok := graph.measuredBox(member, support.measurement)
+		if !ok {
+			return candidateRow{}, fmt.Errorf("entity %s has no %s measurement", member, support.measurement)
+		}
+		row.text = boxKey(box)
+		row.answer = iocontracts.AnswerValue{ValueKind: "bounding_box", BoundingBox: &box}
+	case answerTopology:
+		delta, ok := graph.topologyDelta(member)
+		if !ok {
+			return candidateRow{}, fmt.Errorf("operation %s has no topology change", member)
+		}
+		value, category := topologyComponent(delta)
+		row.text = strconv.FormatInt(value, 10)
+		row.answer = iocontracts.AnswerValue{ValueKind: "integer", Integer: &value}
+		row.subject = member
+		_ = category
 	default:
-		return "", "", false
+		return candidateRow{}, fmt.Errorf("answer kind %q is not resolved for one candidate", support.valueKind)
+	}
+	return row, nil
+}
+
+func scoringFor(support answerSupport) iocontracts.ScoringRule {
+	switch support.valueKind {
+	case answerScalar, answerPoint, answerBox, answerPairValue:
+		return iocontracts.ScoringNumericTolerance
+	default:
+		return iocontracts.ScoringExact
 	}
 }
 
-// answerMeaningsFor is the answer meanings P0-W4a resolves for a category.
-func answerMeaningsFor(category iocontracts.TargetCategory) []iocontracts.AnswerMeaning {
-	switch category {
-	case iocontracts.TargetSolidState:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerVolume}
-	case iocontracts.TargetFace:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerArea}
-	case iocontracts.TargetEdge:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerLength}
-	default:
-		return nil
-	}
+func numberAnswer(text string) iocontracts.AnswerValue {
+	return iocontracts.AnswerValue{ValueKind: "number", NumberText: &text}
 }
 
 // answerEvidence builds the typed evidence for the answer of one row: the
-// entity, the measurement row, the remaining answer candidate set, and the point
-// probe when the meaning is membership.
+// entity, the graph row or derived rule, the remaining answer candidate set,
+// and the point probe when the meaning is membership.
 func (p *projection) answerEvidence(graph *graphView, witness int, remaining mask) (iocontracts.AnswerEvidence, error) {
-	measurement, _, ok := answerMeasurement(p.category, p.meaning)
-	if !ok {
-		return iocontracts.AnswerEvidence{}, fmt.Errorf("answer meaning %q is not resolved for %q", p.meaning, p.category)
-	}
 	entity := p.rows[witness].entityKey
-	row, ok := graph.measurement(entity, measurement)
-	if !ok {
-		return iocontracts.AnswerEvidence{}, fmt.Errorf("entity %s has no %s row", entity, measurement)
+	evidence := iocontracts.AnswerEvidence{
+		EvidenceKind: iocontracts.EvidenceMeasured,
+		EvidenceRule: p.evidenceRule,
 	}
-	refs := []iocontracts.EvidenceRef{graphEntityEvidence(entity), measurementEvidence(row.MeasurementID)}
+	refs := []iocontracts.EvidenceRef{graphEntityEvidence(entity)}
+	switch p.meaning {
+	case iocontracts.AnswerIdentity:
+		refs = []iocontracts.EvidenceRef{graphEntityEvidence(entity)}
+	case iocontracts.AnswerMembership:
+		probe, ok := graph.pointProbeEvidenceNear(entity, p.probePoint)
+		if !ok {
+			return iocontracts.AnswerEvidence{}, fmt.Errorf("solid state %s has no surviving point probe", entity)
+		}
+		evidence.EvidenceRule = "membership"
+		evidence.PointProbe = &iocontracts.AnswerPointProbe{
+			Point:                 probe.point,
+			Location:              probe.location,
+			DistanceToFaceSurface: probe.distance,
+			Classifier:            probe.classifier,
+			Margin:                probe.margin,
+		}
+		refs = append(refs, graphEntityEvidence(probe.probeKey))
+	case iocontracts.AnswerDistance:
+		refs = p.pairEvidenceRefs(graph, entity, refs)
+		evidence.EvidenceKind = iocontracts.EvidenceMeasured
+		evidence.EvidenceRule = "distance"
+	case iocontracts.AnswerAngle:
+		if p.axis != "" {
+			evidence.EvidenceKind = iocontracts.EvidenceDerived
+			evidence.EvidenceRule = "angle"
+			evidence.EvidenceRefs = refs
+			evidence.AnswerEquivalentSet = equivalentEntries(p, remaining)
+			return evidence, nil
+		}
+		evidence.EvidenceKind = iocontracts.EvidenceDerived
+		evidence.EvidenceRule = "angle"
+		refs = p.pairEvidenceRefs(graph, entity, refs)
+	case iocontracts.AnswerTopologyChange:
+		row, ok := graph.measurement(entity, iocontracts.MeasureTopologyChange)
+		if !ok {
+			return iocontracts.AnswerEvidence{}, fmt.Errorf("operation %s has no topology change row", entity)
+		}
+		refs = append(refs, measurementEvidence(row.MeasurementID))
+	default:
+		row, ok := graph.measurement(entity, p.support.measurement)
+		if !ok {
+			return iocontracts.AnswerEvidence{}, fmt.Errorf("entity %s has no %s row", entity, p.support.measurement)
+		}
+		refs = append(refs, measurementEvidence(row.MeasurementID))
+	}
+	evidence.EvidenceRefs = refs
+	evidence.AnswerEquivalentSet = equivalentEntries(p, remaining)
+	return evidence, nil
+}
+
+// pairEvidenceRefs appends the reference entities and the pair row when the
+// resolver found one. A derived angle has no stored row, so its evidence is the
+// rule and the two entities.
+func (p *projection) pairEvidenceRefs(graph *graphView, entity uuid.UUID, refs []iocontracts.EvidenceRef) []iocontracts.EvidenceRef {
+	members := append([]uuid.UUID{}, p.referenceMembers...)
+	sort.Slice(members, func(left, right int) bool { return members[left].String() < members[right].String() })
+	for _, member := range members {
+		refs = append(refs, graphEntityEvidence(member))
+	}
+	if p.meaning == iocontracts.AnswerDistance && len(members) > 0 {
+		if row, ok := graph.pairDistanceRow(entity, members); ok {
+			refs = append(refs, measurementEvidence(row.MeasurementID))
+		}
+	}
+	return refs
+}
+
+func equivalentEntries(p *projection, remaining mask) []iocontracts.AnswerEquivalentEntry {
 	entries := make([]iocontracts.AnswerEquivalentEntry, 0, remaining.count())
 	for _, index := range remaining.indices() {
 		entries = append(entries, iocontracts.AnswerEquivalentEntry{
@@ -234,12 +683,7 @@ func (p *projection) answerEvidence(graph *graphView, witness int, remaining mas
 			Answer:  p.answerValue(index),
 		})
 	}
-	return iocontracts.AnswerEvidence{
-		EvidenceKind:        iocontracts.EvidenceMeasured,
-		EvidenceRule:        p.evidenceRule,
-		EvidenceRefs:        refs,
-		AnswerEquivalentSet: entries,
-	}, nil
+	return entries
 }
 
 // answerSHA256 is the hash of the answer and scoring fields (c-definition-identity).
@@ -277,6 +721,66 @@ func halfUnitText(text string) string {
 	}
 	half := 0.5 * math.Pow(10, float64(exponent-digitsAfterPoint))
 	return strconv.FormatFloat(half, 'f', -1, 64)
+}
+
+// coarsestPointText is the component of a point with the fewest stated digits,
+// which supplies the point's tolerance.
+func coarsestPointText(point iocontracts.Point3D) string {
+	coarsest := canonicalAnswerText(point.X)
+	for _, value := range []float64{point.Y, point.Z} {
+		text := canonicalAnswerText(value)
+		if statedDigits(text) < statedDigits(coarsest) {
+			coarsest = text
+		}
+	}
+	return coarsest
+}
+
+// coarsestBoxText is the bounding-box corner component with the fewest stated
+// digits.
+func coarsestBoxText(box iocontracts.BoundingBox) string {
+	coarsest := canonicalAnswerText(box.Min.X)
+	for _, value := range []float64{box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z} {
+		text := canonicalAnswerText(value)
+		if statedDigits(text) < statedDigits(coarsest) {
+			coarsest = text
+		}
+	}
+	return coarsest
+}
+
+func statedDigits(text string) int {
+	exponent := 0
+	if index := strings.IndexAny(text, "eE"); index >= 0 {
+		parsed, err := strconv.Atoi(text[index+1:])
+		if err == nil {
+			exponent = parsed
+		}
+		text = text[:index]
+	}
+	digits := 0
+	if point := strings.IndexByte(text, '.'); point >= 0 {
+		digits = len(text) - point - 1
+	}
+	return digits - exponent
+}
+
+// samePoint is the canonical point equality a probe selection uses.
+func samePoint(left, right iocontracts.Point3D) bool {
+	return canonicalAnswerText(left.X) == canonicalAnswerText(right.X) &&
+		canonicalAnswerText(left.Y) == canonicalAnswerText(right.Y) &&
+		canonicalAnswerText(left.Z) == canonicalAnswerText(right.Z)
+}
+
+// pointKey is the same_answer key of a point: its components at the answer
+// precision, component by component.
+func pointKey(point iocontracts.Point3D) string {
+	return canonicalAnswerText(point.X) + "\x00" + canonicalAnswerText(point.Y) + "\x00" + canonicalAnswerText(point.Z)
+}
+
+// boxKey is the same_answer key of a bounding box.
+func boxKey(box iocontracts.BoundingBox) string {
+	return pointKey(box.Min) + "\x00" + pointKey(box.Max)
 }
 
 // stableCandidateOrder orders witnesses by a stable hash, which is the pass's

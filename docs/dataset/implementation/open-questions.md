@@ -14,6 +14,7 @@ owning document. Absent contracts are tracked separately in
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | Which direction words may a rank clue use, and does a set need a stated order before it can be ranked? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P1 | When is the target a scalar value rather than the entity? Both definitions describe a measurement answer and no rule chooses between them. |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | — | P2 | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? Seam, split, and smooth tangency vertices depend on the kernel and its tolerances; `P2-W6` carries the graph flag, filter, and prompt wording. |
 
 Every owning document not listed above has no open questions. The detailed
 context, recommendations, and resolution rules stay in the owning document; this

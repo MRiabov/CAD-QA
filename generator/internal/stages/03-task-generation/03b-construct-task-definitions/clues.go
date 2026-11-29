@@ -56,6 +56,12 @@ type factSpec struct {
 // The same evaluator serves the fact enumeration, a given clue chain, and the
 // validity rechecks, so the three cannot disagree about a predicate.
 func evaluateCheck(graph *graphView, projection *projection, check iocontracts.ClueCheck) (mask, error) {
+	return evaluateCheckFor(graph, projection, check, nil)
+}
+
+// evaluateCheckFor resolves a check whose reference may name an earlier clue's
+// bound set. bindings maps a clue ID to the set that clue bound.
+func evaluateCheckFor(graph *graphView, projection *projection, check iocontracts.ClueCheck, bindings map[string][]uuid.UUID) (mask, error) {
 	selected := newMask(projection.size())
 	switch {
 	case check.Categorical != nil:
@@ -63,9 +69,15 @@ func evaluateCheck(graph *graphView, projection *projection, check iocontracts.C
 	case check.Property != nil:
 		return evaluateMeasurement(graph, projection, *check.Property)
 	case check.Relation != nil:
-		return evaluateRelation(graph, projection, *check.Relation)
-	case check.Comparison != nil, check.AngleRelation != nil, check.Aggregation != nil, check.Provenance != nil:
-		return selected, fmt.Errorf("clue check %s is not in the P0-W4a fact vocabulary", predicateKind(check))
+		return evaluateRelation(graph, projection, *check.Relation, bindings)
+	case check.Comparison != nil:
+		return evaluateComparison(graph, projection, *check.Comparison, bindings)
+	case check.AngleRelation != nil:
+		return evaluateAngleRelation(graph, projection, *check.AngleRelation, bindings)
+	case check.Provenance != nil:
+		return evaluateProvenance(graph, projection, *check.Provenance)
+	case check.Aggregation != nil:
+		return selected, fmt.Errorf("clue check %s is P1 and not in the P0 fact vocabulary", predicateKind(check))
 	default:
 		return selected, fmt.Errorf("clue check has no variant")
 	}
@@ -147,7 +159,7 @@ func evaluateMeasurement(graph *graphView, projection *projection, check iocontr
 		return selected, err
 	}
 	for index, row := range projection.rows {
-		value, ok := graph.measuredValue(row.entityKey, check.Measurement)
+		value, ok := graph.measurementReading(row.entityKey, check.Measurement, check.Axis)
 		if !ok {
 			continue
 		}
@@ -156,6 +168,174 @@ func evaluateMeasurement(graph *graphView, projection *projection, check iocontr
 		}
 	}
 	return selected, nil
+}
+
+// evaluateComparison compares the target's measurement to a bound reference
+// set's measurements. The comparison is existential: some member satisfying it
+// selects the candidate.
+func evaluateComparison(graph *graphView, projection *projection, check iocontracts.ComparisonCheck, bindings map[string][]uuid.UUID) (mask, error) {
+	selected := newMask(projection.size())
+	reference, err := graph.referenceSetFor(check.Reference, bindings)
+	if err != nil {
+		return selected, err
+	}
+	values := make([]float64, 0, len(reference))
+	for _, member := range reference {
+		if value, ok := graph.measuredValue(member, check.Measurement); ok {
+			values = append(values, value)
+		}
+	}
+	if len(values) == 0 {
+		return selected, fmt.Errorf("comparison reference has no %s value", check.Measurement)
+	}
+	for index, row := range projection.rows {
+		value, ok := graph.measuredValue(row.entityKey, check.Measurement)
+		if !ok {
+			continue
+		}
+		for _, referenceValue := range values {
+			if compareValues(value, referenceValue, check.Comparator) {
+				selected.set(index)
+				break
+			}
+		}
+	}
+	return selected, nil
+}
+
+// evaluateAngleRelation compares the angle between the target face and every
+// member of a bound reference set against a threshold. The relation is
+// existential over the reference set.
+func evaluateAngleRelation(graph *graphView, projection *projection, check iocontracts.AngleRelationCheck, bindings map[string][]uuid.UUID) (mask, error) {
+	selected := newMask(projection.size())
+	reference, err := graph.referenceSetFor(check.Object, bindings)
+	if err != nil {
+		return selected, err
+	}
+	if len(reference) == 0 {
+		return selected, fmt.Errorf("angle relation reference set is empty")
+	}
+	threshold, err := strconv.ParseFloat(check.Threshold, 64)
+	if err != nil {
+		return selected, fmt.Errorf("angle threshold %q: %w", check.Threshold, err)
+	}
+	for index, row := range projection.rows {
+		left, ok := graph.faceNormal(row.entityKey)
+		if !ok {
+			continue
+		}
+		for _, member := range reference {
+			right, ok := graph.faceNormal(member)
+			if !ok {
+				continue
+			}
+			if compareMeasurement(angleDegrees(left, right), check.Comparator, threshold, 0, 0) {
+				selected.set(index)
+				break
+			}
+		}
+	}
+	return selected, nil
+}
+
+// evaluateProvenance matches the candidate's typed operation or CadQuery profile
+// expression. An entity created by an operation carries its operation ID; a
+// feature also uses the CadQuery profiles its operation chain read.
+func evaluateProvenance(graph *graphView, projection *projection, check iocontracts.ProvenanceCheck) (mask, error) {
+	selected := newMask(projection.size())
+	for index, row := range projection.rows {
+		if graph.provenanceMatches(row.entityKey, check) {
+			selected.set(index)
+		}
+	}
+	return selected, nil
+}
+
+// provenanceMatches reports whether one candidate matches a provenance
+// expression. An operation expression matches the entity's creating operation;
+// a CadQuery profile expression matches the entity itself when it is a CadQuery
+// CadQuery profile, or a CadQuery profile the entity uses.
+func (g *graphView) provenanceMatches(entity uuid.UUID, check iocontracts.ProvenanceCheck) bool {
+	switch check.ValueKind {
+	case "operation":
+		operation, ok := g.creatingOperation(entity)
+		if !ok {
+			return false
+		}
+		return operation.OperationKind == derefText(check.OperationKind) &&
+			operation.Method == derefText(check.Method) &&
+			operation.Order == check.Order &&
+			operation.ProgramLine == check.ProgramLine
+	case "profile":
+		for _, cadqueryProfile := range g.usedProfiles(entity) {
+			attributes := g.nodes[cadqueryProfile].Attributes.CadQueryProfile
+			operation, ok := g.creatingOperation(cadqueryProfile)
+			if !ok || attributes == nil {
+				continue
+			}
+			if string(attributes.CadQueryProfileKind) == derefText(check.CadQueryProfileKind) &&
+				operation.Order == check.Order &&
+				operation.ProgramLine == check.ProgramLine {
+				return true
+			}
+		}
+	default:
+		return false
+	}
+	return false
+}
+
+func (g *graphView) creatingOperation(entity uuid.UUID) (iocontracts.OperationAttributes, bool) {
+	operationID := g.nodes[entity].OperationID
+	if operationID == nil {
+		return iocontracts.OperationAttributes{}, false
+	}
+	for _, candidate := range g.byEntityType[iocontracts.CADGraphEntityOperation] {
+		operation := g.nodes[candidate]
+		if operation.LocalID == *operationID || operation.Label == *operationID {
+			if operation.Attributes.Operation != nil {
+				return *operation.Attributes.Operation, true
+			}
+		}
+	}
+	return iocontracts.OperationAttributes{}, false
+}
+
+// usedProfiles returns the CadQuery profile of the entity itself, plus the
+// CadQuery profiles a feature uses.
+func (g *graphView) usedProfiles(entity uuid.UUID) []uuid.UUID {
+	profiles := make([]uuid.UUID, 0, 2)
+	if g.nodes[entity].EntityType == iocontracts.CADGraphEntityCadQueryProfile {
+		profiles = append(profiles, entity)
+	}
+	profiles = append(profiles, g.targets(entity, iocontracts.RelUses)...)
+	return profiles
+}
+
+func derefText(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+// compareValues compares two measured values through one comparator. A
+// comparison has no cut of its own; the two values themselves are compared.
+func compareValues(left, right float64, comparator string) bool {
+	switch comparator {
+	case comparatorEQ:
+		return canonicalAnswerText(left) == canonicalAnswerText(right)
+	case comparatorGT:
+		return left > right
+	case comparatorGE:
+		return left >= right
+	case comparatorLT:
+		return left < right
+	case comparatorLE:
+		return left <= right
+	default:
+		return false
+	}
 }
 
 func compareBounds(check iocontracts.PropertyCheck) (threshold, minimum, maximum float64, err error) {
@@ -189,7 +369,9 @@ func compareBounds(check iocontracts.PropertyCheck) (threshold, minimum, maximum
 func compareMeasurement(value float64, comparator string, threshold, minimum, maximum float64) bool {
 	switch comparator {
 	case comparatorEQ:
-		return value == threshold
+		// An exact predicate compares canonical text, so a derived angle of
+		// 180.00000000000003 degrees is still the 180-degree rendering.
+		return canonicalAnswerText(value) == canonicalAnswerText(threshold)
 	case comparatorGT:
 		return value > threshold
 	case comparatorGE:
@@ -205,8 +387,8 @@ func compareMeasurement(value float64, comparator string, threshold, minimum, ma
 	}
 }
 
-func evaluateRelation(graph *graphView, projection *projection, check iocontracts.RelationCheck) (mask, error) {
-	reference, err := graph.referenceSet(check.Object)
+func evaluateRelation(graph *graphView, projection *projection, check iocontracts.RelationCheck, bindings map[string][]uuid.UUID) (mask, error) {
+	reference, err := graph.referenceSetFor(check.Object, bindings)
 	if err != nil {
 		return newMask(projection.size()), err
 	}
@@ -216,15 +398,12 @@ func evaluateRelation(graph *graphView, projection *projection, check iocontract
 	}
 	selected := newMask(projection.size())
 	for index, row := range projection.rows {
-		var related []uuid.UUID
 		switch check.Direction {
-		case "subject_to_object":
-			related = graph.targets(row.entityKey, iocontracts.RelationType(check.RelationType))
-		case "object_to_subject":
-			related = graph.sources(row.entityKey, iocontracts.RelationType(check.RelationType))
+		case "subject_to_object", "object_to_subject":
 		default:
 			return selected, fmt.Errorf("relation direction %q is not defined", check.Direction)
 		}
+		related := graph.related(row.entityKey, iocontracts.RelationType(check.RelationType), check.Direction)
 		for _, other := range related {
 			if _, ok := objects[other]; ok {
 				selected.set(index)
@@ -318,7 +497,7 @@ func measurementPredicateMargin(graph *graphView, projection *projection, check 
 	}
 	margin := math.Inf(1)
 	for _, row := range projection.rows {
-		value, ok := graph.measuredValue(row.entityKey, check.Measurement)
+		value, ok := graph.measurementReading(row.entityKey, check.Measurement, check.Axis)
 		if !ok {
 			continue
 		}

@@ -13,12 +13,14 @@
 # Version 4 re-took the two graph-limit distributions after the volume-neutral
 # region fix brought the captured set to 96 programs; the chosen values did not
 # change. Version 2 first measured them over the P0-W3a 100-program slice (pool
-# hash in measured_from). The construction and probe constants stay contract
-# defaults: this pass did not vary them, so it has no observation to measure
-# them from.
+# hash in measured_from). Version 5 measured the four construction limits from
+# the P0-W4b yield run over that same 100-program pool (89 accepted graphs): the
+# values are confirmed
+# as the work budgets, and each distribution records how often its bound binds.
+# The probe constants stay contract defaults; no pass has varied them.
 
 schema_version: 1
-version: 4
+version: 5
 implementation_scope: p0
 
 measured_from:
@@ -80,25 +82,70 @@ constants:
     source: contract_default
     distribution: null
 
+  # The 200 bound is the work budget, not a coverage bound. It covers the median
+  # projection fully (p50 46); 5,144 of 40,041 attempts (12.8%) hold more
+  # candidates and are truncated. The 89-program sample yielded 47.1 definitions
+  # per program at this bound, so the p99 tail (684) is not raised.
   max_construction_candidates:
     value: 200
-    source: contract_default
-    distribution: null
+    source: measured
+    distribution:
+      statistic: p50
+      sample_size: 40041
+      minimum: "1"
+      p50: "46"
+      p90: "256"
+      p99: "684"
+      maximum: "1026"
+      sha256: "46bb124464284d16993725c890d9671cdb3084743891d1192f5de761380b4924"
 
+  # The search considers at most 64 facts, so the observed maximum is the bound
+  # itself; 21,870 of 40,041 attempts (54.6%) reach it. The cap is the measured
+  # work bound, and the yield report is the evidence that it is sufficient.
   max_construction_facts:
     value: 64
-    source: contract_default
-    distribution: null
+    source: measured
+    distribution:
+      statistic: p90
+      sample_size: 40041
+      minimum: "0"
+      p50: "64"
+      p90: "64"
+      p99: "64"
+      maximum: "64"
+      sha256: "646b76deebfdd4f655ef08a8dee528357f4e387ac4f6c9f7314e73d9adf727c9"
 
+  # Most searches are cheap (p50 52, p90 3,000). 1,527 attempts (3.8%) reach the
+  # 20,000 cap, so their recorded count is the censoring point, not the work they
+  # would have needed. The cap is confirmed as the budget; the deficits it
+  # produces are 41 of 8,900 planned targets.
   max_cover_expansions:
     value: 20000
-    source: contract_default
-    distribution: null
+    source: measured
+    distribution:
+      statistic: p90
+      sample_size: 40041
+      minimum: "0"
+      p50: "52"
+      p90: "3000"
+      p99: "20004"
+      maximum: "20006"
+      sha256: "856f03b8f9f5682f5e785ce9f0f01d7c2f5f36ed1682c12b1f99408bcc9f174f"
 
+  # The observed maximum is five rechecks, below the declared chain ceiling for
+  # P1's ten-step tasks, so the bound never binds.
   max_validity_rechecks:
     value: 64
-    source: contract_default
-    distribution: null
+    source: measured
+    distribution:
+      statistic: max
+      sample_size: 40041
+      minimum: "0"
+      p50: "0"
+      p90: "2"
+      p99: "3"
+      maximum: "5"
+      sha256: "b9ddce1de194a7593772a556e33b7ccced2e2b7c71dc8c65afa0e5bad289732f"
 
 import_measurement:
   import_seconds: "1.595"

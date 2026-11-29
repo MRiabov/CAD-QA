@@ -3,9 +3,247 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { ViewHelper } from "three/addons/helpers/ViewHelper.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { ScenePayload } from "./types";
+import type { Color, ScenePayload } from "./types";
 
 const CREASE_ANGLE = Math.PI / 6;
+//: Fallbacks for the neutral palette, used only when a served legend lacks the
+//: body or edge row; the legend is the normal source.
+const FALLBACK_BODY: Color = [0.68, 0.73, 0.8];
+const FALLBACK_EDGE: Color = [0.12, 0.14, 0.18];
+
+//: The axes aid is a CAD-style floor grid: a grid on the XY plane under the
+//: part, the X and Y axes through the origin on that floor, and the Z axis
+//: rising from it. The grid step is a round number chosen so about this many
+//: cells cover the scene, so a ten-millimetre part gets millimetre cells and a
+//: large one gets tens of millimetres.
+const AXIS_TARGET_TICKS = 10;
+const AXIS_GRID_COLOR = 0xaab3c2;
+const AXIS_X_COLOR = 0xb03a2e;
+const AXIS_Y_COLOR = 0x1e7a40;
+const AXIS_Z_COLOR = 0x23609b;
+//: Labels are a constant screen size, like the clue sprites, so they stay
+//: legible when the whole part is in view; their density drops when one grid
+//: line is too narrow for a number to fit.
+const AXIS_LABEL_WIDTH = 0.048;
+const AXIS_LABEL_HEIGHT = 0.024;
+const AXIS_LABEL_MIN_STEP_PX = 30;
+
+function textSprite(
+  text: string,
+  color: THREE.Color,
+  width: number,
+  height: number,
+): { sprite: THREE.Sprite; material: THREE.Material; texture: THREE.Texture } | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context === null) return null;
+  context.font = "bold 88px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  // A white outline keeps a number readable where the ruler crosses the solid.
+  context.lineWidth = 16;
+  context.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  context.strokeText(text, 128, 70);
+  context.fillStyle = `#${color.getHexString()}`;
+  context.fillText(text, 128, 70);
+  const texture = new THREE.CanvasTexture(canvas);
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    sizeAttenuation: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(width, height, 1);
+  // Anchor the bottom edge so the number sits just clear of its tick in screen
+  // space at any zoom.
+  sprite.center.set(0.5, 0);
+  sprite.renderOrder = 5;
+  return { sprite, material, texture };
+}
+
+interface AxisLabel {
+  sprite: THREE.Sprite;
+  value: number;
+  step: number;
+}
+
+//: A round tick step for a span: 1, 2, or 5 times a power of ten, sized so
+//: about AXIS_TARGET_TICKS of them cover the span.
+function niceStep(span: number): number {
+  const raw = span / AXIS_TARGET_TICKS;
+  if (!Number.isFinite(raw) || raw <= 0) return 1;
+  const exponent = Math.floor(Math.log10(raw));
+  const base = 10 ** exponent;
+  const fraction = raw / base;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  return nice * base;
+}
+
+//: Decimals to print for a step, so index * step does not show float noise.
+function decimalsFor(step: number): number {
+  return Math.max(0, Math.ceil(-Math.log10(step)) + 1);
+}
+
+//: A CAD-style floor grid on the XY plane under the part: grey grid lines, the
+//: X and Y axes through the origin on that floor, and the Z axis rising from it.
+//: The grid covers the model's footprint rounded out to whole cells, and the
+//: numbers line the front and right edges. The floor is depth-tested, so the
+//: solid covers it; the Z axis and the numbers stay visible. A view aid only,
+//: never part of the served scene or its hash.
+function buildCadAxes(
+  bounds: THREE.Box3,
+  extent: number,
+  geometries: THREE.BufferGeometry[],
+  materials: THREE.Material[],
+  textures: THREE.Texture[],
+): { group: THREE.Group; labels: AxisLabel[] } {
+  const group = new THREE.Group();
+  const labels: AxisLabel[] = [];
+
+  const spanX = bounds.max.x - bounds.min.x;
+  const spanY = bounds.max.y - bounds.min.y;
+  const spanZ = bounds.max.z - bounds.min.z;
+  const step = niceStep(Math.max(spanX, spanY, extent * 0.25));
+  const zStep = niceStep(Math.max(spanZ, extent * 0.25));
+  const floorZ = bounds.min.z - extent * 0.002;
+  // The frame sits half a cell outside the footprint, so the origin axes stay
+  // visible in the margin instead of hiding entirely under the body.
+  const margin = step * 0.5;
+  const xMin = bounds.min.x - margin;
+  const xMax = bounds.max.x + margin;
+  const yMin = bounds.min.y - margin;
+  const yMax = bounds.max.y + margin;
+  const labelOffset = step * 0.12;
+  const xColor = new THREE.Color(AXIS_X_COLOR);
+  const yColor = new THREE.Color(AXIS_Y_COLOR);
+  const zColor = new THREE.Color(AXIS_Z_COLOR);
+
+  const addLine = (points: number[], color: THREE.Color, opacity: number, visible: boolean) => {
+    const material = new THREE.LineBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      depthTest: visible,
+      depthWrite: false,
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    materials.push(material);
+    geometries.push(geometry);
+    const lines = new THREE.LineSegments(geometry, material);
+    if (!visible) lines.renderOrder = 4;
+    group.add(lines);
+  };
+
+  const gridPositions: number[] = [];
+  const firstX = Math.ceil(xMin / step - 1e-9);
+  const lastX = Math.floor(xMax / step + 1e-9);
+  const firstY = Math.ceil(yMin / step - 1e-9);
+  const lastY = Math.floor(yMax / step + 1e-9);
+  for (let index = firstX; index <= lastX; index += 1) {
+    const x = index * step;
+    gridPositions.push(x, yMin, floorZ, x, yMax, floorZ);
+  }
+  for (let index = firstY; index <= lastY; index += 1) {
+    const y = index * step;
+    gridPositions.push(xMin, y, floorZ, xMax, y, floorZ);
+  }
+  // A frame at the exact footprint, so the grid reads as a plot border.
+  gridPositions.push(
+    xMin,
+    yMin,
+    floorZ,
+    xMax,
+    yMin,
+    floorZ,
+    xMax,
+    yMin,
+    floorZ,
+    xMax,
+    yMax,
+    floorZ,
+    xMax,
+    yMax,
+    floorZ,
+    xMin,
+    yMax,
+    floorZ,
+    xMin,
+    yMax,
+    floorZ,
+    xMin,
+    yMin,
+    floorZ,
+  );
+  addLine(gridPositions, new THREE.Color(AXIS_GRID_COLOR), 0.55, true);
+
+  // The origin axes, when the origin falls inside the grid.
+  if (yMin <= 0 && yMax >= 0) addLine([xMin, 0, floorZ, xMax, 0, floorZ], xColor, 0.9, true);
+  if (xMin <= 0 && xMax >= 0) addLine([0, yMin, floorZ, 0, yMax, floorZ], yColor, 0.9, true);
+  // The Z graduation stands on the far-left frame corner rather than through
+  // the body, so the model area stays clear for review.
+  const zTop = bounds.max.z + extent * 0.02;
+  const zCornerX = xMax;
+  const zCornerY = yMin;
+  addLine([zCornerX, zCornerY, floorZ, zCornerX, zCornerY, zTop], zColor, 0.9, true);
+
+  const addLabel = (
+    value: number,
+    position: THREE.Vector3,
+    color: THREE.Color,
+    stepValue: number,
+    centerX: number,
+    centerY: number,
+  ) => {
+    const label = textSprite(
+      String(Number(value.toFixed(decimalsFor(stepValue)))),
+      color,
+      AXIS_LABEL_WIDTH,
+      AXIS_LABEL_HEIGHT,
+    );
+    if (label === null) return;
+    label.sprite.center.set(centerX, centerY);
+    label.sprite.position.copy(position);
+    materials.push(label.material);
+    textures.push(label.texture);
+    group.add(label.sprite);
+    labels.push({ sprite: label.sprite, value, step: stepValue });
+  };
+
+  // Numbers line the front (max Y) and right (max X) edges, outside the part.
+  for (let index = firstX; index <= lastX; index += 1) {
+    const value = index * step;
+    addLabel(value, new THREE.Vector3(value, yMax + labelOffset, floorZ), xColor, step, 0.5, 0.5);
+  }
+  for (let index = firstY; index <= lastY; index += 1) {
+    const value = index * step;
+    addLabel(value, new THREE.Vector3(xMax + labelOffset, value, floorZ), yColor, step, 0.5, 0.5);
+  }
+
+  const firstZ = Math.ceil(bounds.min.z / zStep - 1e-9);
+  const lastZ = Math.floor(bounds.max.z / zStep + 1e-9);
+  for (let index = firstZ; index <= lastZ; index += 1) {
+    const value = index * zStep;
+    addLabel(value, new THREE.Vector3(zCornerX, zCornerY, value), zColor, zStep, 1, 0.5);
+  }
+
+  const addLetter = (text: string, position: THREE.Vector3, color: THREE.Color) => {
+    const label = textSprite(text, color, AXIS_LABEL_WIDTH * 1.6, AXIS_LABEL_HEIGHT * 1.6);
+    if (label === null) return;
+    label.sprite.center.set(0.5, 0.5);
+    label.sprite.position.copy(position);
+    materials.push(label.material);
+    textures.push(label.texture);
+    group.add(label.sprite);
+  };
+  addLetter("Z", new THREE.Vector3(zCornerX, zCornerY, zTop + extent * 0.04), zColor);
+
+  return { group, labels };
+}
 
 function newGhostPart(
   geometry: THREE.BufferGeometry,
@@ -46,16 +284,28 @@ function newGhostPart(
 
 interface PartHandle {
   ghost: THREE.Mesh | THREE.LineSegments | null;
+  object: THREE.Mesh | THREE.LineSegments;
+  material: THREE.MeshStandardMaterial | THREE.LineBasicMaterial;
   geometry: THREE.BufferGeometry;
   triangles: boolean;
+  //: The colour the backend gave a highlighted part, or null for a neutral one.
+  highlightColor: THREE.Color | null;
+  neutralColor: THREE.Color;
+  //: A marker stands in for an entity with no geometry (a vertex cross or a
+  //: membership probe), so it is an answer cue, not part of the solid.
+  marker: boolean;
 }
 
 export function SceneView({ scene }: { scene: ScenePayload | null }) {
   const container = useRef<HTMLDivElement | null>(null);
   const partHandles = useRef<PartHandle[] | null>(null);
+  const labelSprites = useRef<THREE.Sprite[] | null>(null);
+  const axesRuler = useRef<THREE.Group | null>(null);
   const renderScene = useRef<(() => void) | null>(null);
   const [xray, setXray] = useState(true);
   const [smooth, setSmooth] = useState(true);
+  const [solution, setSolution] = useState(true);
+  const [axes, setAxes] = useState(true);
 
   useEffect(() => {
     const element = container.current;
@@ -97,6 +347,14 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     key.position.copy(camera.position);
     world.add(key);
 
+    // The legend always carries the body and edge rows, so the neutral scene
+    // colour the solution toggle restores comes from the served payload rather
+    // than a second copy of the palette in the frontend.
+    const bodyEntry = scene.legend.find((entry) => entry.key === "body");
+    const edgeEntry = scene.legend.find((entry) => entry.key === "edge");
+    const neutralBody = new THREE.Color(...(bodyEntry?.color ?? FALLBACK_BODY));
+    const neutralEdge = new THREE.Color(...(edgeEntry?.color ?? FALLBACK_EDGE));
+
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const handles: PartHandle[] = [];
@@ -115,21 +373,49 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
           roughness: 0.65,
         });
         materials.push(material);
-        world.add(new THREE.Mesh(geometry, material));
+        const mesh = new THREE.Mesh(geometry, material);
+        world.add(mesh);
         const ghost = highlighted ? newGhostPart(geometry, color, true, materials) : null;
         if (ghost !== null) world.add(ghost);
-        handles.push({ ghost, geometry, triangles: true });
+        handles.push({
+          ghost,
+          object: mesh,
+          material,
+          geometry,
+          triangles: true,
+          highlightColor: highlighted ? color : null,
+          neutralColor: neutralBody,
+          marker: part.marker,
+        });
       } else {
-        const material = new THREE.LineBasicMaterial({ color });
+        const overlay = part.key === "probe";
+        const material = new THREE.LineBasicMaterial({
+          color,
+          // A probe point can sit inside the solid; draw its cross through the
+          // body so the reviewer can still see where it is.
+          depthTest: !overlay,
+        });
         materials.push(material);
-        world.add(new THREE.LineSegments(geometry, material));
+        const lines = new THREE.LineSegments(geometry, material);
+        if (overlay) lines.renderOrder = 3;
+        world.add(lines);
         const ghost = highlighted ? newGhostPart(geometry, color, false, materials) : null;
         if (ghost !== null) world.add(ghost);
-        handles.push({ ghost, geometry, triangles: false });
+        handles.push({
+          ghost,
+          object: lines,
+          material,
+          geometry,
+          triangles: false,
+          highlightColor: highlighted ? color : null,
+          neutralColor: neutralEdge,
+          marker: part.marker,
+        });
       }
     }
     partHandles.current = handles;
 
+    const sprites: THREE.Sprite[] = [];
     const labelTextures: THREE.Texture[] = [];
     const labelMaterials: THREE.Material[] = [];
     for (const label of scene.labels) {
@@ -144,28 +430,75 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
       context.roundRect(4, 4, 152, 72, 16);
       context.fill();
       context.fillStyle = "#ffffff";
-      context.font = "bold 44px system-ui, sans-serif";
+      // A shared entity can carry several bindings, so wrap a long merged
+      // label into two balanced lines and shrink it until it fits the card.
+      const tokens = label.text.split(",");
+      let lines = [label.text];
+      if (tokens.length > 2) {
+        let bestWidth = label.text.length;
+        for (let index = 1; index < tokens.length; index += 1) {
+          const first = tokens.slice(0, index).join(",");
+          const second = tokens.slice(index).join(",");
+          const width = Math.max(first.length, second.length);
+          if (width < bestWidth) {
+            bestWidth = width;
+            lines = [first, second];
+          }
+        }
+      }
+      let fontSize = lines.length > 1 ? 30 : 44;
+      context.font = `bold ${fontSize}px system-ui, sans-serif`;
+      const widest = () => Math.max(...lines.map((line) => context.measureText(line).width));
+      while (fontSize > 16 && widest() > 144) {
+        fontSize -= 2;
+        context.font = `bold ${fontSize}px system-ui, sans-serif`;
+      }
       context.textAlign = "center";
       context.textBaseline = "middle";
-      context.fillText(label.text, 80, 42);
+      const lineHeight = fontSize * 1.15;
+      const startY = 42 - ((lines.length - 1) * lineHeight) / 2;
+      lines.forEach((line, index) => {
+        context.fillText(line, 80, startY + index * lineHeight);
+      });
       const texture = new THREE.CanvasTexture(canvas);
       const material = new THREE.SpriteMaterial({
         map: texture,
         depthTest: false,
         transparent: true,
+        // Keep the label a constant screen size. A world-scaled sprite covers
+        // the shape as soon as the reviewer zooms in on a small entity.
+        sizeAttenuation: false,
       });
       labelTextures.push(texture);
       labelMaterials.push(material);
       const sprite = new THREE.Sprite(material);
       sprite.position.set(...label.position);
-      sprite.scale.set(extent * 0.16, extent * 0.08, 1);
+      sprite.scale.set(0.075, 0.0375, 1);
       world.add(sprite);
+      sprites.push(sprite);
     }
+    labelSprites.current = sprites;
+
+    const ruler = buildCadAxes(bounds, extent, geometries, materials, labelTextures);
+    world.add(ruler.group);
+    axesRuler.current = ruler.group;
+    const axisLabels = ruler.labels;
 
     const viewHelper = new ViewHelper(camera, renderer.domElement);
     viewHelper.setLabels("X", "Y", "Z");
 
     const render = () => {
+      // Numbers keep one screen size, so drop every other label, then every
+      // fourth, until the ones left no longer collide. All ticks stay drawn.
+      const distance = Math.max(camera.position.length(), 1e-6);
+      const halfFov = THREE.MathUtils.degToRad(camera.fov) / 2;
+      const pixelsPerUnit = element.clientHeight / 2 / (Math.tan(halfFov) * distance);
+      for (const label of axisLabels) {
+        let step = label.step;
+        while (step * pixelsPerUnit < AXIS_LABEL_MIN_STEP_PX) step *= 2;
+        const ratio = label.value / step;
+        label.sprite.visible = Math.abs(ratio - Math.round(ratio)) < 1e-6;
+      }
       renderer.clear();
       renderer.render(world, camera);
       viewHelper.render(renderer);
@@ -189,6 +522,8 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
       controls.removeEventListener("change", render);
       controls.dispose();
       partHandles.current = null;
+      labelSprites.current = null;
+      axesRuler.current = null;
       renderScene.current = null;
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
@@ -207,8 +542,14 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     if (handles === null) return;
     for (const handle of handles) {
       if (handle.ghost !== null) {
-        handle.ghost.visible = xray;
+        // A ghost only exists for a highlighted entity, so it is part of the
+        // solution cue and follows both switches.
+        handle.ghost.visible = xray && solution;
       }
+      if (handle.highlightColor !== null) {
+        handle.material.color.copy(solution ? handle.highlightColor : handle.neutralColor);
+      }
+      if (handle.marker) handle.object.visible = solution;
       if (handle.triangles) {
         if (smooth) {
           toCreasedNormals(handle.geometry, CREASE_ANGLE);
@@ -218,8 +559,12 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
         handle.geometry.attributes.normal.needsUpdate = true;
       }
     }
+    for (const sprite of labelSprites.current ?? []) {
+      sprite.visible = solution;
+    }
+    if (axesRuler.current !== null) axesRuler.current.visible = axes;
     renderScene.current?.();
-  }, [scene, xray, smooth]);
+  }, [scene, xray, smooth, solution, axes]);
 
   return (
     <div className="scene-view" ref={container}>
@@ -242,6 +587,22 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
               onChange={(event) => setSmooth(event.currentTarget.checked)}
             />
             smooth
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={solution}
+              onChange={(event) => setSolution(event.currentTarget.checked)}
+            />
+            solution
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={axes}
+              onChange={(event) => setAxes(event.currentTarget.checked)}
+            />
+            axes
           </label>
         </div>
       )}

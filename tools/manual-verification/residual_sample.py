@@ -85,7 +85,10 @@ class Tolerance(BaseModel):
         tolerance_kind = info.data.get("tolerance_kind")
         if tolerance_kind == ToleranceKind.EXACT and value is not None:
             raise ValueError("an exact tolerance has no value")
-        if tolerance_kind in (ToleranceKind.RELATIVE, ToleranceKind.ABSOLUTE) and value is None:
+        if (
+            tolerance_kind in (ToleranceKind.RELATIVE, ToleranceKind.ABSOLUTE)
+            and value is None
+        ):
             raise ValueError(f"a {tolerance_kind} tolerance needs a value")
         return value
 
@@ -249,7 +252,9 @@ def build_pool(run_dir: Path) -> list[PoolProgram]:
             row["program_id"]
             for row in pq.read_table(release_path, columns=["program_id"]).to_pylist()
         }
-        graph_programs = [program for program in graph_programs if program in release_programs]
+        graph_programs = [
+            program for program in graph_programs if program in release_programs
+        ]
     pool = []
     for program_id in graph_programs:
         if program_id not in normalized:
@@ -330,8 +335,16 @@ def _point(values: Any) -> tuple[float, float, float]:
 
 def _bbox(values: Any) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
     return (
-        (float(values["min"]["x"]), float(values["min"]["y"]), float(values["min"]["z"])),
-        (float(values["max"]["x"]), float(values["max"]["y"]), float(values["max"]["z"])),
+        (
+            float(values["min"]["x"]),
+            float(values["min"]["y"]),
+            float(values["min"]["z"]),
+        ),
+        (
+            float(values["max"]["x"]),
+            float(values["max"]["y"]),
+            float(values["max"]["z"]),
+        ),
     )
 
 
@@ -357,7 +370,9 @@ def compare_scalar(
 ) -> None:
     expected = round_double(expected)
     if not tolerance.within(expected, actual):
-        mismatches.append(Mismatch(mismatch_kind=label, detail=f"expected {expected}, got {actual}"))
+        mismatches.append(
+            Mismatch(mismatch_kind=label, detail=f"expected {expected}, got {actual}")
+        )
 
 
 def compare_point(
@@ -376,7 +391,11 @@ def compare_point(
         not tolerance.within(value, other)
         for value, other in zip(expected, actual, strict=True)
     ):
-        mismatches.append(Mismatch(mismatch_kind=label, detail=f"expected {expected}, got {tuple(actual)}"))
+        mismatches.append(
+            Mismatch(
+                mismatch_kind=label, detail=f"expected {expected}, got {tuple(actual)}"
+            )
+        )
 
 
 def compare_bbox(
@@ -387,18 +406,20 @@ def compare_bbox(
     mismatches: list[Mismatch],
 ) -> None:
     if len(actual) != 2:
-        mismatches.append(Mismatch(mismatch_kind=label, detail=f"malformed bounding box {actual}"))
+        mismatches.append(
+            Mismatch(mismatch_kind=label, detail=f"malformed bounding box {actual}")
+        )
         return
-    expected_values = tuple(
-        round_double(value) for value in expected[0] + expected[1]
-    )
+    expected_values = tuple(round_double(value) for value in expected[0] + expected[1])
     actual_values = tuple(actual[0]) + tuple(actual[1])
     if any(
         not tolerance.within(value, other)
         for value, other in zip(expected_values, actual_values, strict=True)
     ):
         mismatches.append(
-            Mismatch(mismatch_kind=label, detail=f"expected {expected}, got {tuple(actual)}")
+            Mismatch(
+                mismatch_kind=label, detail=f"expected {expected}, got {tuple(actual)}"
+            )
         )
 
 
@@ -440,17 +461,23 @@ def load_graph_program(
         if graph_entity["state_id"] == final["local_id"]
     ]
     faces = {
-        graph_entity["attributes"]["face"]["fingerprint_sha256"]: graph_entity["node_id"]
+        graph_entity["attributes"]["face"]["fingerprint_sha256"]: graph_entity[
+            "node_id"
+        ]
         for graph_entity in entities
         if graph_entity["node_type"] == "face"
     }
     edges = {
-        graph_entity["attributes"]["edge"]["fingerprint_sha256"]: graph_entity["node_id"]
+        graph_entity["attributes"]["edge"]["fingerprint_sha256"]: graph_entity[
+            "node_id"
+        ]
         for graph_entity in entities
         if graph_entity["node_type"] == "edge"
     }
     vertices = {
-        graph_entity["attributes"]["vertex"]["fingerprint_sha256"]: graph_entity["node_id"]
+        graph_entity["attributes"]["vertex"]["fingerprint_sha256"]: graph_entity[
+            "node_id"
+        ]
         for graph_entity in entities
         if graph_entity["node_type"] == "vertex"
     }
@@ -552,7 +579,9 @@ def compare_program(
 
     expected_faces = {face_fingerprint(face): face for face in shape.Faces()}
     expected_edges = {edge_fingerprint(edge): edge for edge in shape.Edges()}
-    expected_vertices = {vertex_fingerprint(vertex): vertex for vertex in shape.Vertices()}
+    expected_vertices = {
+        vertex_fingerprint(vertex): vertex for vertex in shape.Vertices()
+    }
 
     for entity_kind, expected_map, actual_map in (
         ("face", expected_faces, graph.faces),
@@ -578,12 +607,22 @@ def compare_program(
         center = face.Center()
         compared["face_area"] = compared.get("face_area", 0) + 1
         if "area" not in rows:
-            mismatches.append(Mismatch(mismatch_kind="missing_face_area", detail=fingerprint))
+            mismatches.append(
+                Mismatch(mismatch_kind="missing_face_area", detail=fingerprint)
+            )
         else:
-            compare_scalar("face_area", face.Area(), float(measurement_value(rows["area"])), area_unit, mismatches)
+            compare_scalar(
+                "face_area",
+                face.Area(),
+                float(measurement_value(rows["area"])),
+                area_unit,
+                mismatches,
+            )
         compared["face_centroid"] = compared.get("face_centroid", 0) + 1
         if "centroid" not in rows:
-            mismatches.append(Mismatch(mismatch_kind="missing_face_centroid", detail=fingerprint))
+            mismatches.append(
+                Mismatch(mismatch_kind="missing_face_centroid", detail=fingerprint)
+            )
         else:
             compare_point(
                 "face_centroid",
@@ -602,12 +641,22 @@ def compare_program(
         label = key
         compared["edge_length"] = compared.get("edge_length", 0) + 1
         if "length" not in rows:
-            mismatches.append(Mismatch(mismatch_kind="missing_edge_length", detail=label))
+            mismatches.append(
+                Mismatch(mismatch_kind="missing_edge_length", detail=label)
+            )
         else:
-            compare_scalar("edge_length", edge.Length(), float(measurement_value(rows["length"])), millimetre, mismatches)
+            compare_scalar(
+                "edge_length",
+                edge.Length(),
+                float(measurement_value(rows["length"])),
+                millimetre,
+                mismatches,
+            )
         compared["edge_centroid"] = compared.get("edge_centroid", 0) + 1
         if "centroid" not in rows:
-            mismatches.append(Mismatch(mismatch_kind="missing_edge_centroid", detail=label))
+            mismatches.append(
+                Mismatch(mismatch_kind="missing_edge_centroid", detail=label)
+            )
         else:
             compare_point(
                 "edge_centroid",
@@ -625,7 +674,9 @@ def compare_program(
         center = vertex.Center()
         compared["vertex_centroid"] = compared.get("vertex_centroid", 0) + 1
         if "centroid" not in rows:
-            mismatches.append(Mismatch(mismatch_kind="missing_vertex_centroid", detail=fingerprint))
+            mismatches.append(
+                Mismatch(mismatch_kind="missing_vertex_centroid", detail=fingerprint)
+            )
         else:
             compare_point(
                 "vertex_centroid",
@@ -657,9 +708,13 @@ def compare_program(
     ):
         compared[label] = compared.get(label, 0) + len(expected_pairs)
         for pair in expected_pairs - actual_pairs:
-            mismatches.append(Mismatch(mismatch_kind=f"missing_{label}", detail=str(pair)))
+            mismatches.append(
+                Mismatch(mismatch_kind=f"missing_{label}", detail=str(pair))
+            )
         for pair in actual_pairs - expected_pairs:
-            mismatches.append(Mismatch(mismatch_kind=f"orphan_{label}", detail=str(pair)))
+            mismatches.append(
+                Mismatch(mismatch_kind=f"orphan_{label}", detail=str(pair))
+            )
     return mismatches
 
 
@@ -707,7 +762,9 @@ def graph_rows_by_program(
     nodes = nodes_table.to_pylist()
     relations = relations_table.to_pylist()
     measurements = measurements_table.to_pylist()
-    grouped: dict[str, tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]] = {}
+    grouped: dict[
+        str, tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]
+    ] = {}
     for row in nodes:
         grouped.setdefault(row["program_id"], ([], [], []))[0].append(row)
     for row in relations:
@@ -841,8 +898,7 @@ def run(args: argparse.Namespace) -> int:
     mismatches = 0
     selected = {program.program_id: program for program in draw_result.programs}
     draw_indexes = {
-        program.program_id: index
-        for index, program in enumerate(draw_result.programs)
+        program.program_id: index for index, program in enumerate(draw_result.programs)
     }
     program_parts = graph_program_parts(run_dir)
     parts = sorted({program_parts[program_id][0] for program_id in selected})
@@ -889,7 +945,11 @@ def run(args: argparse.Namespace) -> int:
             "run_dir": str(run_dir),
             "run_id": run_id,
             "release_id": release,
-            "pool": "release" if (run_dir / "05-validate-and-export-release" / "release.parquet").is_file() else "accepted_graphs",
+            "pool": "release"
+            if (
+                run_dir / "05-validate-and-export-release" / "release.parquet"
+            ).is_file()
+            else "accepted_graphs",
             "sample_seed": draw_result.seed,
             "pool_sha256": draw_result.pool_sha256,
             "pool_size": len(draw_result.pool),
@@ -902,7 +962,9 @@ def run(args: argparse.Namespace) -> int:
     print(f"run directory: {run_dir}")
     print(f"release id: {release}")
     print(f"pool: {len(draw_result.pool)} programs, sha256 {draw_result.pool_sha256}")
-    print(f"draw: {draw_result.sample_size} programs, seed {draw_result.seed}, sha256 {draw_result.draw_sha256}")
+    print(
+        f"draw: {draw_result.sample_size} programs, seed {draw_result.seed}, sha256 {draw_result.draw_sha256}"
+    )
     print(f"status: {mismatches} mismatch(es) in {len(rows)} programs")
     print(f"ledger: {output / 'residual-ledger.parquet'}")
     return 1 if mismatches else 0
@@ -948,7 +1010,12 @@ def differential_report(
             program_sha256=program.program_sha256,
             tolerance_policy_sha256=policy_sha256,
             status=ResidualStatus.MISMATCH,
-            mismatches=[Mismatch(mismatch_kind="missing_final_state", detail="no single final solid state")],
+            mismatches=[
+                Mismatch(
+                    mismatch_kind="missing_final_state",
+                    detail="no single final solid state",
+                )
+            ],
             compared=compared,
         )
     else:
@@ -960,7 +1027,9 @@ def differential_report(
                 program_sha256=program.program_sha256,
                 tolerance_policy_sha256=policy_sha256,
                 status=ResidualStatus.MISMATCH,
-                mismatches=[Mismatch(mismatch_kind="execution_failed", detail=str(error))],
+                mismatches=[
+                    Mismatch(mismatch_kind="execution_failed", detail=str(error))
+                ],
                 compared=compared,
             )
         else:

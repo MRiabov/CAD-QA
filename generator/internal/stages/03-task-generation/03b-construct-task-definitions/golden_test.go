@@ -64,7 +64,7 @@ func Test03bGoldenRecordContract(t *testing.T) {
 		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
 		Split:                    iocontracts.SplitTrain,
 		GraphDirectory:           graphDirectory,
-	}, plan, record.Construction.ConstructionSeed, 16)
+	}, plan, record.Construction.ConstructionSeed, 16, testConstructionLimits)
 	category := iocontracts.TargetCategory(record.Task.TargetCategory)
 	meaning := iocontracts.AnswerMeaning(record.Task.AnswerMeaning)
 	format := iocontracts.AnswerFormat(record.Task.AnswerFormat)

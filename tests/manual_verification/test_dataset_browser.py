@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import threading
 import urllib.error
@@ -24,7 +25,7 @@ from browser_fixtures import (
     write_release,
 )
 from dataset_browser import TaskIndex, build_handler
-from task_oracles import load_oracle_rows
+from task_oracles import GoldStore, GoldVerdict, GoldVerdictRequest, load_oracle_rows
 from task_release import (
     ReviewStore,
     ReviewVerdict,
@@ -32,7 +33,8 @@ from task_release import (
     load_release_rows,
     prompt_preview,
 )
-from task_scene import SCENE_VERSION, PrimitiveKind, scene_digest
+from task_review_queue import GoldReviewQueue
+from task_scene import SCENE_VERSION, TARGET_COLOR, PrimitiveKind, scene_digest
 
 ORACLES = (
     Path(__file__).resolve().parents[2]
@@ -57,6 +59,69 @@ def index(tmp_path: Path) -> TaskIndex:
 def origin(tmp_path: Path, index: TaskIndex) -> Iterator[str]:
     dist = tmp_path / "dist"
     server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(index, dist))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def gold_index_over(directory: Path, cache: Path) -> TaskIndex:
+    """Build the gold index over one directory of oracle records."""
+
+    rows = load_oracle_rows(directory)
+    return TaskIndex(
+        rows,
+        cache,
+        "gold",
+        gold_store=GoldStore(directory, "tester"),
+        review_queue=GoldReviewQueue(rows),
+    )
+
+
+def clear_verdict(directory: Path, task_id: str) -> None:
+    """Reset one record's verdict so the queue has a record to review."""
+
+    path = directory / f"{task_id}.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    verification = document["verification"]
+    verification["status"] = "proposed"
+    verification["rejection"] = None
+    verification["verified_at"] = None
+    verification["verified_by"] = None
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+
+
+@pytest.fixture()
+def gold_index(tmp_path: Path) -> TaskIndex:
+    directory = tmp_path / "oracles"
+    shutil.copytree(ORACLES, directory)
+    return gold_index_over(directory, tmp_path / "cache")
+
+
+@pytest.fixture()
+def unreviewed_gold_index(tmp_path: Path) -> TaskIndex:
+    """A gold index whose record set still holds one unreviewed record.
+
+    Every checked-in record carries a verdict once the owner has reviewed the
+    set, so the unreviewed queue state is built here instead of read from the
+    repository: the ordering and the verdict transition are the contract, not
+    the review state of the current record set.
+    """
+
+    directory = tmp_path / "oracles"
+    shutil.copytree(ORACLES, directory)
+    clear_verdict(directory, "box-volume")
+    return gold_index_over(directory, tmp_path / "cache")
+
+
+@pytest.fixture()
+def gold_origin(tmp_path: Path, gold_index: TaskIndex) -> Iterator[str]:
+    dist = tmp_path / "dist"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(gold_index, dist))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -222,7 +287,7 @@ def test_gold_index_serves_the_checked_in_records(tmp_path: Path) -> None:
     index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
 
     assert index.facets.input_kind == "gold"
-    assert index.facets.task_count == 13
+    assert index.facets.task_count == 21
     assert index.facets.splits == ["gold"]
     assert index.facets.subsets == ["oracle"]
 
@@ -261,7 +326,189 @@ def test_gold_scene_renders_the_program(tmp_path: Path) -> None:
 
     assert first.triangle_count > 0
     assert first.parts[0].positions == second.parts[0].positions
-    assert len(list((tmp_path / "cache").glob("*.json"))) == 1
+    # A gold scene is cached per record, because each record colours its own
+    # entities even when two records share one program.
+    assert len(list((tmp_path / "cache").glob("*.json"))) == 2
+
+
+def test_gold_scene_colours_the_record_target(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
+
+    scene = index.scene("box-with-hole-top-face-area")
+
+    assert scene.scene_version == SCENE_VERSION
+    assert any(part.color == TARGET_COLOR for part in scene.parts)
+    # The target face is also a member of the set clue 1 leaves.
+    assert "T,1" in {label.text for label in scene.labels}
+
+
+def test_gold_scene_labels_every_member_of_a_reference_set(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
+
+    scene = index.scene("stacked-vertex-position-step-5")
+
+    # Clue 1's +x reference matches the outer right face (x=15) and the
+    # rectangular pocket's far wall (x=6). Both are highlighted, so both carry
+    # a sprite; the label is not collapsed onto one member of the set.
+    reference_x = sorted(
+        label.position[0] for label in scene.labels if label.text == "1-ref"
+    )
+    assert reference_x == [6.0, 15.0]
+
+
+def test_gold_scene_marks_entities_that_have_no_geometry(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
+
+    vertex = index.scene("stacked-vertex-position-step-5")
+    probe = index.scene("box-membership-inside")
+
+    assert any(part.marker for part in vertex.parts)
+    assert any(part.marker for part in probe.parts)
+    # A face and an edge carry their own geometry, so their parts stay drawn
+    # when the solution highlight is off.
+    assert all(
+        not part.marker
+        for part in vertex.parts
+        if part.primitive_kind is PrimitiveKind.TRIANGLES
+    )
+
+
+def test_gold_scene_labels_a_shared_reference_with_every_clue(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("cadquery")
+    index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
+
+    scene = index.scene("box-chamfer-slant-angle")
+
+    shared = next(entry for entry in scene.legend if entry.label == "Q-ref,1-ref,2-ref")
+    assert shared.key == "question-ref"
+    assert shared.detail == (
+        "the reference the question names and the references of clues 1, 2"
+    )
+    assert "Q-ref,1-ref,2-ref" in {label.text for label in scene.labels}
+    assert "T" in {label.text for label in scene.labels}
+
+
+def test_gold_queue_puts_unreviewed_records_first(
+    unreviewed_gold_index: TaskIndex,
+) -> None:
+    gold_index = unreviewed_gold_index
+
+    def load():
+        return gold_index.queue(
+            offset=0,
+            limit=50,
+            search="",
+            split="",
+            subset="",
+            target_category="",
+            answer_meaning="",
+        )
+
+    page = load()
+    order = {"unreviewed": 0, "rejected": 1, "stale": 2, "verified": 3}
+    ranks = [order[entry.reason.value] for entry in page.entries]
+    assert ranks == sorted(ranks)
+    assert page.total == 21
+
+    unreviewed = [entry for entry in page.entries if entry.reason.value == "unreviewed"]
+    assert unreviewed
+    assert page.entries[0].reason.value == "unreviewed"
+
+    rejected = len(
+        [entry for entry in page.entries if entry.reason.value == "rejected"]
+    )
+    target = unreviewed[0]
+    assert (
+        gold_index.gold_verdict(
+            GoldVerdictRequest(
+                task_id=target.task.task_id,
+                verdict=GoldVerdict.REJECT,
+                note="the wording is ambiguous",
+            )
+        ).task_id
+        == target.task.task_id
+    )
+
+    page = load()
+    reasons = [entry.reason.value for entry in page.entries]
+    assert reasons.count("unreviewed") == len(unreviewed) - 1
+    assert reasons.count("rejected") == rejected + 1
+    assert reasons.index("rejected") == len(unreviewed) - 1
+
+
+def test_gold_verdict_accepts_rejects_and_clears_rejection(
+    gold_origin: str, gold_index: TaskIndex
+) -> None:
+    task_id = "box-vertex-position"
+
+    status, detail = post_json(
+        f"{gold_origin}/api/gold-verdict",
+        {"task_id": task_id, "verdict": "accept", "note": None},
+    )
+    assert status == 201
+    verification = detail["oracle"]["verification"]
+    assert verification["status"] == "verified"
+    assert verification["verified_by"] == "tester"
+    assert verification["rejection"] is None
+    row = gold_index.by_id[task_id]
+    assert row.oracle is not None
+    assert row.oracle.verification.status.value == "verified"
+    assert gold_index.facets.review_enabled is True
+    assert gold_index.facets.gold_progress is not None
+    assert gold_index.facets.gold_progress.verified >= 12
+    page = gold_index.page(
+        offset=0,
+        limit=50,
+        search=task_id,
+        split="",
+        subset="",
+        target_category="",
+        answer_meaning="",
+        order="file",
+        seed="0",
+    )
+    assert page.tasks[0].verification_status == "verified"
+
+    status, detail = post_json(
+        f"{gold_origin}/api/gold-verdict",
+        {
+            "task_id": task_id,
+            "verdict": "reject",
+            "note": "the question restates the clue",
+        },
+    )
+    assert status == 201
+    verification = detail["oracle"]["verification"]
+    assert verification["status"] == "proposed"
+    assert verification["verified_by"] is None
+    assert verification["rejection"]["reason"] == "the question restates the clue"
+    assert verification["rejection"]["rejected_by"] == "tester"
+    assert gold_index.facets.gold_progress is not None
+    assert gold_index.facets.gold_progress.rejected >= 1
+
+    status, _ = post_json(
+        f"{gold_origin}/api/gold-verdict",
+        {"task_id": task_id, "verdict": "reject", "note": None},
+    )
+    assert status == 400
+
+    status, detail = post_json(
+        f"{gold_origin}/api/gold-verdict",
+        {"task_id": task_id, "verdict": "accept", "note": None},
+    )
+    assert status == 201
+    assert detail["oracle"]["verification"]["rejection"] is None
+
+    status, _ = post_json(
+        f"{gold_origin}/api/gold-verdict",
+        {"task_id": "missing-record", "verdict": "accept", "note": None},
+    )
+    assert status == 404
 
 
 def test_review_store_supersedes_and_requires_a_defect_note(tmp_path: Path) -> None:
