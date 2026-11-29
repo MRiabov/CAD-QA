@@ -9,7 +9,9 @@ package construct_task_definitions
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -54,6 +56,9 @@ type Input struct {
 	ArtifactIdentitySHA256    iocontracts.Sha256
 	GeneratorVersion          string
 	ConstructionSeed          int64
+	// LedgerPath is where the pass writes the deficit ledger. 05 reads it, and
+	// 03c rewrites its decisions in place, so it is required.
+	LedgerPath string
 	// Limits are the four search bounds from the scope-constants record. Run
 	// rejects a zero bound rather than falling back to a code default.
 	Limits shared.ConstructionLimits
@@ -367,11 +372,34 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		output.PartPaths = append(output.PartPaths, input.partPath(target, shardCount))
 	}
 	output.FailureCount = len(failures)
+	for index := range output.Deficits {
+		output.Deficits[index].PipelineStage = iocontracts.Stem03bConstructTaskDefinitions
+	}
 	sort.Slice(output.Deficits, func(left, right int) bool {
-		return output.Deficits[left].QuotaTarget.DimensionValue < output.Deficits[right].QuotaTarget.DimensionValue
+		a, b := output.Deficits[left], output.Deficits[right]
+		if a.QuotaTarget.TaskReasoningStepCount != b.QuotaTarget.TaskReasoningStepCount {
+			return a.QuotaTarget.TaskReasoningStepCount < b.QuotaTarget.TaskReasoningStepCount
+		}
+		if a.QuotaTarget.QuotaDimension != b.QuotaTarget.QuotaDimension {
+			return a.QuotaTarget.QuotaDimension < b.QuotaTarget.QuotaDimension
+		}
+		if a.QuotaTarget.DimensionValue != b.QuotaTarget.DimensionValue {
+			return a.QuotaTarget.DimensionValue < b.QuotaTarget.DimensionValue
+		}
+		aFamily, bFamily := "", ""
+		if a.CadevolveProgramFamilyID != nil {
+			aFamily = *a.CadevolveProgramFamilyID
+		}
+		if b.CadevolveProgramFamilyID != nil {
+			bFamily = *b.CadevolveProgramFamilyID
+		}
+		return aFamily < bFamily
 	})
 	output.Deficits = dedupeDeficits(output.Deficits)
 	output.DeficitCount = len(output.Deficits)
+	if err := writeDeficitLedger(input, output.Deficits); err != nil {
+		return Output{}, err
+	}
 	if len(failures) > 0 || (input.CommittedFailureDirectory != "" && len(existingFailures) > 0) {
 		rows := mergeFailureRows(existingFailures, failures)
 		submit(func() error { return writeFailurePart(input, rows, true) })
@@ -408,18 +436,81 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	return output, nil
 }
 
+// writeDeficitLedger writes the pass's underfilled targets. The ledger keeps the
+// decisions an earlier 03c pass recorded, because a replan for a new plan
+// version does not erase the history of what the loop already decided.
+func writeDeficitLedger(input Input, entries []iocontracts.DeficitEntry) error {
+	if input.LedgerPath == "" {
+		return nil
+	}
+	sequence := int64(1)
+	round := 0
+	var reassignments map[string]int
+	var decisions []iocontracts.DeficitDecision
+	var otherEntries []iocontracts.DeficitEntry
+	if data, err := os.ReadFile(input.LedgerPath); err == nil {
+		var existing iocontracts.DeficitLedger
+		if err := shared.UnmarshalJSONStrict(data, &existing); err != nil {
+			return fmt.Errorf("decode deficit ledger: %w", err)
+		}
+		sequence = existing.UpdateSequence + 1
+		round = existing.ExpansionRound
+		reassignments = existing.Reassignments
+		for _, entry := range existing.Entries {
+			if entry.PipelineStage != iocontracts.Stem03bConstructTaskDefinitions {
+				otherEntries = append(otherEntries, entry)
+			}
+		}
+		// The decisions answer the ledger's current plan version. A replan
+		// makes them stale, so only a same-version rewrite keeps them.
+		if existing.PlanVersion == input.Plan.PlanVersion {
+			decisions = existing.Decisions
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("read deficit ledger: %w", err)
+	}
+	ledger := iocontracts.DeficitLedger{
+		PlanVersion:    input.Plan.PlanVersion,
+		UpdateSequence: sequence,
+		ExpansionRound: round,
+		Reassignments:  reassignments,
+		Entries:        append(otherEntries, entries...),
+		Decisions:      decisions,
+	}
+	if ledger.Entries == nil {
+		ledger.Entries = []iocontracts.DeficitEntry{}
+	}
+	if err := shared.WriteJSONAtomic(input.LedgerPath, ledger); err != nil {
+		return fmt.Errorf("write deficit ledger: %w", err)
+	}
+	return nil
+}
+
 // dedupeDeficits sums the same cell's deficit rows, so one cell reports one
-// remaining count.
+// remaining count. A row is per family, so the family is part of the key.
 func dedupeDeficits(entries []iocontracts.DeficitEntry) []iocontracts.DeficitEntry {
 	merged := make([]iocontracts.DeficitEntry, 0, len(entries))
 	byKey := map[string]int{}
 	for _, entry := range entries {
-		key := fmt.Sprintf("%d|%s|%s", entry.QuotaTarget.TaskReasoningStepCount, entry.QuotaTarget.QuotaDimension, entry.QuotaTarget.DimensionValue)
+		family := ""
+		if entry.CadevolveProgramFamilyID != nil {
+			family = *entry.CadevolveProgramFamilyID
+		}
+		key := fmt.Sprintf("%d|%s|%s|%s", entry.QuotaTarget.TaskReasoningStepCount, entry.QuotaTarget.QuotaDimension, entry.QuotaTarget.DimensionValue, family)
 		if entry.AllocationDetail != nil {
-			key += "|" + *entry.AllocationDetail
+			key += "|" + string(*entry.AllocationDetail)
 		}
 		if index, ok := byKey[key]; ok {
 			merged[index].RemainingCount += entry.RemainingCount
+			merged[index].AcceptedCount += entry.AcceptedCount
+			merged[index].RejectedCount += entry.RejectedCount
+			merged[index].AttemptCount += entry.AttemptCount
+			for reason, count := range entry.RejectionCounts {
+				if merged[index].RejectionCounts == nil {
+					merged[index].RejectionCounts = map[string]int{}
+				}
+				merged[index].RejectionCounts[reason] += count
+			}
 			continue
 		}
 		byKey[key] = len(merged)

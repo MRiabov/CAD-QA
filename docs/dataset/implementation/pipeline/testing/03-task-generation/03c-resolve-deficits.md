@@ -74,6 +74,12 @@ growth cap stops after one round and requests up to half the pool. The same
 ledger against the default plan takes three rounds. A constant in `03c` fails
 both.
 
+`test_03c_program_floor_promotes_reserve` — an active pool below
+`policy.usable_floor` becomes a `program_floor_short` capacity row against the
+synthetic target `(0, target_category, pool)`, and its response is a promotion
+request for the reserve rows, not a supplemental selection. An exhausted
+reserve records an `AcceptedMiss`.
+
 **TDD pin:** pins the seven-class mapping, the capability lookup, the local
 probe rule, the escalation order, and the round budget before `03c` exists.
 

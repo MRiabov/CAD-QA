@@ -69,6 +69,19 @@ def test_02b_cadquery_profile_area_is_the_enclosed_area() -> None:
     assert disjoint_row["area"] == pytest.approx(28.1415926536)
 
 
+def test_offset_workplane_ignores_the_receiver_pending_wire() -> None:
+    import cadquery as cq
+
+    base = cq.Workplane("YZ").circle(30)
+    offset = base.workplane(offset=197)
+    cad_query_profile = offset.circle(33)
+
+    row = capture(CADQUERY_PROFILE, cad_query_profile)
+
+    assert row is not None
+    assert row["area"] == pytest.approx(3421.194399)
+
+
 def test_open_point_set_has_no_area() -> None:
     open_point_set = {**CADQUERY_PROFILE, "is_closed": False}
 

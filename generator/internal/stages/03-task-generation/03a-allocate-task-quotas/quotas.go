@@ -41,12 +41,11 @@ func (c planCell) key() string {
 	return string(c.category) + "|" + string(c.meaning) + "|" + string(c.format)
 }
 
-// planSupport is the plan's supported projection: the cells, dimension values,
-// clue types, and reduction forms the pool can construct at each task
-// reasoning step count.
+// planSupport is the plan's supported projection: the dimension values, clue
+// categories, and reduction forms the support table marks supported at each
+// task reasoning step count.
 type planSupport struct {
 	steps                []int
-	cellsByStep          map[int][]planCell
 	categoriesByStep     map[int][]iocontracts.TargetCategory
 	meaningsByStep       map[int][]iocontracts.AnswerMeaning
 	formatsByStep        map[int][]iocontracts.AnswerFormat
@@ -96,63 +95,6 @@ func appendCell(cells []planCell, cell planCell) []planCell {
 		}
 	}
 	return append(cells, cell)
-}
-
-// buildSupport unions the per-program cells into the plan's supported set and
-// derives the independent dimension values and clue shapes at each step. The
-// clue shapes are the censuses' constructors: a clue type no sampled graph can
-// build is not a supported clue type.
-func buildSupport(entries []iocontracts.ProgramCensusEntry) planSupport {
-	support := planSupport{
-		cellsByStep:          map[int][]planCell{},
-		categoriesByStep:     map[int][]iocontracts.TargetCategory{},
-		meaningsByStep:       map[int][]iocontracts.AnswerMeaning{},
-		formatsByStep:        map[int][]iocontracts.AnswerFormat{},
-		clueTypesByStep:      map[int][]iocontracts.ClueType{},
-		reductionFormsByStep: map[int][]iocontracts.ClueReductionForm{},
-	}
-	stepSet := map[int]struct{}{}
-	for _, entry := range entries {
-		for step, cells := range cellsByStep(entry.Census.EntityCounts, entry.Census.MaxTaskReasoningStepCount) {
-			stepSet[step] = struct{}{}
-			for _, cell := range cells {
-				support.cellsByStep[step] = appendCell(support.cellsByStep[step], cell)
-			}
-		}
-	}
-	for step := range stepSet {
-		support.steps = append(support.steps, step)
-	}
-	sort.Ints(support.steps)
-	for _, step := range support.steps {
-		cells := support.cellsByStep[step]
-		for _, cell := range cells {
-			support.categoriesByStep[step] = appendUniqueValue(support.categoriesByStep[step], cell.category)
-			support.meaningsByStep[step] = appendUniqueValue(support.meaningsByStep[step], cell.meaning)
-			support.formatsByStep[step] = appendUniqueValue(support.formatsByStep[step], cell.format)
-		}
-		if step < 2 {
-			continue
-		}
-		for _, entry := range entries {
-			if len(cellsByStep(entry.Census.EntityCounts, entry.Census.MaxTaskReasoningStepCount)[step]) == 0 {
-				continue
-			}
-			for _, constructor := range entry.Census.ClueConstructors {
-				support.clueTypesByStep[step] = appendUniqueValue(support.clueTypesByStep[step], constructor.ClueType)
-				for _, form := range entry.Census.ClueReductionForms[constructor.ClueType] {
-					support.reductionFormsByStep[step] = appendUniqueValue(support.reductionFormsByStep[step], form)
-				}
-			}
-		}
-		sort.Slice(support.clueTypesByStep[step], func(left, right int) bool {
-			return support.clueTypesByStep[step][left] < support.clueTypesByStep[step][right]
-		})
-		sort.Slice(support.reductionFormsByStep[step], func(left, right int) bool {
-			return support.reductionFormsByStep[step][left] < support.reductionFormsByStep[step][right]
-		})
-	}
-	return support
 }
 
 // familyClueTypes is the clue types one family familyProfile can construct.
@@ -501,7 +443,7 @@ func familyStepQuotas(family string, familyTaskQuota int, shares map[int]float64
 // familyTargets projects the independent quota dimensions into one family's
 // assignment at the family's step quotas. The counts are the family-scale
 // coverage allocation; the global plan's counts are the release-scale target.
-func familyTargets(familyProfile iocontracts.FamilyProfile, quotas map[int]int, policy shared.BalancePolicy, seed int64) []iocontracts.QuotaTarget {
+func familyTargets(familyProfile iocontracts.FamilyProfile, quotas map[int]int, support planSupport, policy shared.BalancePolicy, seed int64) []iocontracts.QuotaTarget {
 	targets := []iocontracts.QuotaTarget{}
 	supported := cellsByStep(familyProfile.EntityCounts, familyProfile.MaxTaskReasoningStepCount)
 	steps := make([]int, 0, len(quotas))
@@ -509,41 +451,39 @@ func familyTargets(familyProfile iocontracts.FamilyProfile, quotas map[int]int, 
 		steps = append(steps, step)
 	}
 	sort.Ints(steps)
-	clueTypes := familyClueTypes(familyProfile)
 	for _, step := range steps {
 		total := quotas[step]
 		if total <= 0 {
 			continue
 		}
-		cells := supported[step]
-		if len(cells) == 0 {
-			continue
-		}
 		categories := []iocontracts.TargetCategory{}
 		meanings := []iocontracts.AnswerMeaning{}
 		formats := []iocontracts.AnswerFormat{}
-		for _, cell := range cells {
+		for _, cell := range supported[step] {
+			// The family may construct a cell the support table marks
+			// unsupported. The table is the plan's authority, so the family
+			// target does not ask for it; 05 would read that task as a
+			// specification defect.
+			if !containsValue(support.categoriesByStep[step], cell.category) ||
+				!containsValue(support.meaningsByStep[step], cell.meaning) ||
+				!containsValue(support.formatsByStep[step], cell.format) {
+				continue
+			}
 			categories = appendUniqueValue(categories, cell.category)
 			meanings = appendUniqueValue(meanings, cell.meaning)
 			formats = appendUniqueValue(formats, cell.format)
+		}
+		if len(categories) == 0 {
+			continue
 		}
 		targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionTargetCategory,
 			targetCategoryStrings(categories), total, familyProfile.CadevolveProgramFamilyID, seed)...)
 		occurrences := total * (step - 1)
 		if occurrences > 0 {
+			clueTypes := intersectClueTypes(familyClueTypes(familyProfile), support.clueTypesByStep[step])
 			targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionClueType,
 				clueTypeStrings(clueTypes), occurrences, familyProfile.CadevolveProgramFamilyID, seed)...)
-			if containsClueType(clueTypes, iocontracts.ClueRelation) {
-				targets = append(targets, iocontracts.QuotaTarget{
-					TaskReasoningStepCount: step,
-					QuotaDimension:         iocontracts.DimensionClueReductionForm,
-					DimensionValue:         string(iocontracts.ReductionFiltered),
-					Minimum:                1,
-					QuotaTargetCount:       1,
-					Maximum:                maxInt(1, occurrences),
-					Priority:               iocontracts.PriorityCoverage,
-				})
-			}
+			targets = append(targets, familyReductionFormTargets(step, occurrences, support.reductionFormsByStep[step], familyProfile.CadevolveProgramFamilyID)...)
 		}
 		targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionAnswerMeaning,
 			answerMeaningStrings(meanings), total, familyProfile.CadevolveProgramFamilyID, seed)...)
@@ -551,6 +491,36 @@ func familyTargets(familyProfile iocontracts.FamilyProfile, quotas map[int]int, 
 			answerFormatStrings(formats), total, familyProfile.CadevolveProgramFamilyID, seed)...)
 	}
 	return targets
+}
+
+// familyReductionFormTargets names the supported reduction forms at one step as
+// a coverage floor of one clue occurrence each.
+func familyReductionFormTargets(step, occurrences int, forms []iocontracts.ClueReductionForm, family string) []iocontracts.QuotaTarget {
+	targets := make([]iocontracts.QuotaTarget, 0, len(forms))
+	for _, form := range forms {
+		targets = append(targets, iocontracts.QuotaTarget{
+			TaskReasoningStepCount: step,
+			QuotaDimension:         iocontracts.DimensionClueReductionForm,
+			DimensionValue:         string(form),
+			Minimum:                1,
+			QuotaTargetCount:       1,
+			Maximum:                maxInt(1, occurrences),
+			Priority:               iocontracts.PriorityCoverage,
+		})
+	}
+	return targets
+}
+
+// intersectClueTypes keeps the family's constructible clue types the support
+// table also marks supported at the step count.
+func intersectClueTypes(family []iocontracts.ClueType, supported []iocontracts.ClueType) []iocontracts.ClueType {
+	result := []iocontracts.ClueType{}
+	for _, value := range family {
+		if containsValue(supported, value) {
+			result = append(result, value)
+		}
+	}
+	return result
 }
 
 func familyDimensionTargets(policy shared.BalancePolicy, step int, dimension iocontracts.QuotaDimension, values []string, total int, family string, seed int64) []iocontracts.QuotaTarget {
@@ -727,6 +697,15 @@ func minInt(left, right int) int {
 		return left
 	}
 	return right
+}
+
+func containsValue[T comparable](values []T, want T) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func appendUniqueValue[T comparable](values []T, value T) []T {

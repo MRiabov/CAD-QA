@@ -20,7 +20,8 @@ READ:
 - `implementation_scope` → the release scope the support derivation filters by
 - the fixture program list from
   [`pipeline/testing/fixtures/`](../../../testing/fixtures/) → the
-  `program_sha256` values that define "supported"
+  `program_sha256` values that define "supported"; `01b` pins their `source_id`
+  values into the active pool, so their graphs are in the run's `02c` output
 
 TRANSFORM:
 

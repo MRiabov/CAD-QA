@@ -43,6 +43,12 @@ collection minimum 3, feature-tag minimum 1, in-scope tier `C`. The rows are:
   artifact records `policy_version`, `seed`, and the policy it applied;
 - no failure record is written for an excluded program.
 
+`test_01b_required_ids` — a policy with `required_ids` selects those programs
+first, before tag minima and collection minima, and they count toward
+`active_count` and `family_cap`. A required ID outside the metadata, excluded
+as a duplicate, past the active cap, or past its family cap fails `01b` and
+names the ID; it is never silently left out.
+
 `test_01b_dedup_scope` — the same hash twice in one collection keeps the smaller
 `source_id` and records the discarded ID. The same hash in two collections keeps
 both: the rule deduplicates within a collection, never across collections and

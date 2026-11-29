@@ -10,6 +10,7 @@ import (
 // constructionRequest is one cell the plan assigns to one program at one task
 // reasoning step count.
 type constructionRequest struct {
+	family   string
 	category iocontracts.TargetCategory
 	meaning  iocontracts.AnswerMeaning
 	format   iocontracts.AnswerFormat
@@ -62,10 +63,12 @@ func planShare(plan iocontracts.TaskQuotaPlan, family string, members, memberInd
 // row exists (a-construction.md#deficits, 03c resolve deficits).
 func probeDeficitFor(request constructionRequest) iocontracts.DeficitEntry {
 	class := iocontracts.DeficitProbe
+	family := request.family
 	return iocontracts.DeficitEntry{
-		QuotaTarget:    quotaTargetRef(request),
-		RemainingCount: request.quota,
-		DeficitClass:   &class,
+		QuotaTarget:              quotaTargetRef(request),
+		CadevolveProgramFamilyID: &family,
+		RemainingCount:           request.quota,
+		DeficitClass:             &class,
 	}
 }
 
@@ -118,6 +121,7 @@ func requestsFor(plan iocontracts.TaskQuotaPlan, family string, familyShare fami
 				continue
 			}
 			requests = append(requests, constructionRequest{
+				family:   family,
 				category: shape.category,
 				meaning:  shape.meaning,
 				format:   shape.format,

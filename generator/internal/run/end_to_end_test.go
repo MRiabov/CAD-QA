@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -105,6 +106,43 @@ func TestPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("write selection policy: %v", err)
 	}
 
+	// The support table is derived over a fixture set. This small run uses its
+	// own three programs as the fixtures, so the eight-program production set is
+	// not pulled into the walking-skeleton counts.
+	supportFixturePath := filepath.Join(work, "coverage-fixtures.json")
+	supportFixtureDocument := coverageFixtureDocument{
+		FixtureSetVersion:  1,
+		CacheRevision:      pool.CacheRevision,
+		CacheSchemaVersion: pool.CacheSchemaVersion,
+		PoolRowCount:       int64(len(pool.Programs)),
+		Programs:           make([]coverageFixture, 0, len(pool.Programs)-1),
+	}
+	// The AST rejection subtest rejects the first pool program; the fixture set
+	// leaves it out so the rejection exercises a non-fixture program.
+	for index, program := range pool.Programs[1:] {
+		supportFixtureDocument.Programs = append(supportFixtureDocument.Programs, coverageFixture{
+			FixtureID:                   fmt.Sprintf("pipeline-fixture-%d", index),
+			CADEvolveID:                 program.CADEvolveID,
+			NormalizedArchiveMemberPath: program.NormalizedArchiveMemberPath,
+			UpstreamSubtree:             program.UpstreamSubtree,
+			UpstreamCollection:          program.UpstreamCollection,
+			PathFamily:                  program.PathFamily,
+			FeatureTags:                 program.FeatureTags,
+			GeneratorID:                 program.GeneratorID,
+			NormalizedSourceCodeHash:    program.NormalizedSourceCodeHash,
+			NormalizedCode:              program.NormalizedCode,
+			NormalizedText:              program.NormalizedText,
+			ProgramSHA256:               program.ProgramSHA256,
+		})
+	}
+	fixtureData, err := json.Marshal(supportFixtureDocument)
+	if err != nil {
+		t.Fatalf("encode support fixtures: %v", err)
+	}
+	if err := os.WriteFile(supportFixturePath, fixtureData, 0o644); err != nil {
+		t.Fatalf("write support fixtures: %v", err)
+	}
+
 	runsRoot := filepath.Join(work, "runs")
 	planSeed := int64(7)
 	releaseSeed := int64(11)
@@ -121,6 +159,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		Prompts:                 filepath.Join(root, "generator", "config", "prompts.yaml"),
 		TolerancePolicy:         filepath.Join(root, "generator", "config", "tolerance.yaml"),
 		ScopeConstants:          filepath.Join(root, "generator", "config", "scope-constants.yaml"),
+		CoverageFixtures:        supportFixturePath,
 		Jobs:                    1,
 		ShardCount:              16,
 		FlushInterval:           time.Second,
@@ -169,8 +208,11 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("release artifact %s: %v", name, err)
 		}
 	}
-	if entries, err := os.ReadDir(filepath.Join(runDir, "03a-allocate-task-quotas", "support")); err == nil {
-		t.Fatalf("skeleton export wrote a support directory: %v", entries)
+	if _, err := os.Stat(filepath.Join(runDir, "03a-allocate-task-quotas", "support", "support.parquet")); err != nil {
+		t.Fatalf("03a wrote no support table: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(releaseDir, "support")); err == nil {
+		t.Fatalf("the release contains a support copy")
 	}
 	for _, ledger := range []string{"review-ledger.parquet", "residual-ledger.parquet", "absence-ledger.parquet"} {
 		if _, err := os.Stat(filepath.Join(runDir, "05-validate-and-export-release", ledger)); err == nil {
@@ -222,7 +264,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("release failure %s (%s) is %s, want by_design", failure.ReasonCode, failure.Detail, failure.Disposition)
 		}
 	}
-	assertExecuteCadqueryTimings(t, runDir, pool, "executed")
+	assertExecuteCadqueryTimings(t, runDir, len(pool.Programs), "executed")
 	for _, pipelineStage := range []string{"01d-normalize-programs", "02a-extract-cadquery-ast", "02b-execute-cadquery", "02c-build-cad-graph"} {
 		entries, err := os.ReadDir(filepath.Join(runsRoot, "cache", pipelineStage))
 		if err != nil {
@@ -414,7 +456,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	if got := fileHash(t, filepath.Join(releaseDir, "release.parquet")); got != releaseHash {
 		t.Fatalf("resume run changed release.parquet")
 	}
-	assertExecuteCadqueryTimings(t, runDir, pool, "cache_hit")
+	assertExecuteCadqueryTimings(t, runDir, len(pool.Programs), "cache_hit")
 
 	var status bytes.Buffer
 	if err := Status(context.Background(), runDir, &status); err != nil {
@@ -1105,14 +1147,14 @@ func TestPipelineEndToEnd(t *testing.T) {
 
 // assertExecuteCadqueryTimings checks the run-level timing report: one row per
 // selected program, sorted by program hash, with the pass's cache status.
-func assertExecuteCadqueryTimings(t *testing.T, runDir string, pool fixture, cacheStatus string) {
+func assertExecuteCadqueryTimings(t *testing.T, runDir string, expected int, cacheStatus string) {
 	t.Helper()
 	rows, err := shared.ReadParquet[iocontracts.RuntimeTimingRow](filepath.Join(runDir, "02b-execute-cadquery", "timings.parquet"))
 	if err != nil {
 		t.Fatalf("read 02b timings: %v", err)
 	}
-	if len(rows) != len(pool.Programs) {
-		t.Fatalf("02b timings has %d rows, want %d", len(rows), len(pool.Programs))
+	if len(rows) != expected {
+		t.Fatalf("02b timings has %d rows, want %d", len(rows), expected)
 	}
 	for index, row := range rows {
 		if index > 0 && rows[index-1].ProgramSHA256 >= row.ProgramSHA256 {

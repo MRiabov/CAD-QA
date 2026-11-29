@@ -1,0 +1,210 @@
+package iocontracts
+
+import "sort"
+
+// File support.go declares the task reasoning step support table models.
+//
+// The table is a run artifact 03a writes and 05 reads; it is not a release
+// file (DS-ADR-18). The row schema is
+// docs/dataset/implementation/task-step-support.md#the-produced-table.
+
+// SupportSchemaVersion is the only task reasoning step support table schema.
+const SupportSchemaVersion = "cadqa-task-support-v1"
+
+// SupportDerivationVersion identifies the derivation that produced a table. A
+// change to the probe or to the reason assignment bumps it, because a rerun
+// with the same version must produce byte-identical rows.
+const SupportDerivationVersion = "support-derivation-v1"
+
+// SupportVocabularyVersion identifies the implemented scope's value set.
+const SupportVocabularyVersion = "support-vocabulary-v1"
+
+// SupportTableMetadataKeys are the Parquet key/value metadata entries a
+// support table carries. They are read by 05 and by the structural test tier.
+const (
+	SupportMetadataSchemaVersion       = "cadqa.support.schema_version"
+	SupportMetadataVocabularyVersion   = "cadqa.support.vocabulary_version"
+	SupportMetadataConstructorVersion  = "cadqa.support.constructor_version"
+	SupportMetadataDerivationVersion   = "cadqa.support.derivation_version"
+	SupportMetadataImplementationScope = "cadqa.support.implementation_scope"
+	SupportMetadataFixtureSetSHA256    = "cadqa.support.fixture_set_sha256"
+)
+
+// SupportDimension is one of the five quota dimensions the support table
+// observes. It is the same closed set as QuotaDimension.
+type SupportDimension string
+
+const (
+	SupportTargetCategory    SupportDimension = SupportDimension(DimensionTargetCategory)
+	SupportClueType          SupportDimension = SupportDimension(DimensionClueType)
+	SupportClueReductionForm SupportDimension = SupportDimension(DimensionClueReductionForm)
+	SupportAnswerMeaning     SupportDimension = SupportDimension(DimensionAnswerMeaning)
+	SupportAnswerFormat      SupportDimension = SupportDimension(DimensionAnswerFormat)
+)
+
+// SupportReason is the closed reason code an unsupported row carries. The
+// document defines the precedence order; the derivation assigns the first
+// applicable code.
+type SupportReason string
+
+const (
+	SupportReasonStepTooLow            SupportReason = "task_reasoning_step_count_too_low"
+	SupportReasonPriorCandidates       SupportReason = "prior_candidates_required"
+	SupportReasonReferenceEntity       SupportReason = "reference_entity_required"
+	SupportReasonFormatIncompatible    SupportReason = "answer_format_incompatible"
+	SupportReasonTargetNotIdentifiable SupportReason = "target_not_identifiable"
+	SupportReasonAmbiguousTarget       SupportReason = "ambiguous_target"
+	SupportReasonNoValidConstruction   SupportReason = "no_valid_construction"
+)
+
+// supportReasonOrder is the document's precedence order: when more than one
+// reason applies, the first one is written.
+var supportReasonOrder = []SupportReason{
+	SupportReasonStepTooLow,
+	SupportReasonPriorCandidates,
+	SupportReasonReferenceEntity,
+	SupportReasonFormatIncompatible,
+	SupportReasonTargetNotIdentifiable,
+	SupportReasonAmbiguousTarget,
+	SupportReasonNoValidConstruction,
+}
+
+// SupportReasonPrecedence returns the closed precedence order.
+func SupportReasonPrecedence() []SupportReason {
+	return append([]SupportReason(nil), supportReasonOrder...)
+}
+
+// TaskReasoningStepSupportRow is one dimension value at one task reasoning
+// step count. ReasonCode is null exactly when Supported is true, and
+// WitnessProgramSHA256 is non-null exactly when Supported is true.
+type TaskReasoningStepSupportRow struct {
+	Dimension              SupportDimension    `json:"dimension"                parquet:"dimension"`
+	Value                  string              `json:"dimension_value"          parquet:"dimension_value"`
+	TaskReasoningStepCount int16               `json:"task_reasoning_step_count" parquet:"task_reasoning_step_count"`
+	Supported              bool                `json:"supported"                parquet:"supported"`
+	ImplementationScope    ImplementationScope `json:"implementation_scope"     parquet:"implementation_scope"`
+	ReasonCode             *SupportReason      `json:"reason_code"              parquet:"reason_code,optional"`
+	WitnessProgramSHA256   *string             `json:"witness_program_sha256"   parquet:"witness_program_sha256,optional"`
+}
+
+// SupportMaxStepP0 is the highest P0 task reasoning step count: steps 1
+// through 5 are P0 and 6 through 10 are P1 (DS-REQ-26).
+const SupportMaxStepP0 = 5
+
+// SupportStepCounts is the in-scope task reasoning step counts.
+func SupportStepCounts(scope ImplementationScope) ([]int, error) {
+	if scope != ScopeP0 {
+		return nil, &unsupportedScopeError{scope: scope}
+	}
+	steps := make([]int, 0, SupportMaxStepP0)
+	for step := 1; step <= SupportMaxStepP0; step++ {
+		steps = append(steps, step)
+	}
+	return steps, nil
+}
+
+// SupportValue is one in-scope value of one dimension.
+type SupportValue struct {
+	Dimension SupportDimension
+	Value     string
+}
+
+// SupportVocabulary is the in-scope value set the derivation observes. The
+// P0 set mirrors the P0 vocabulary matrix; P1 and P2 are not declared yet, so
+// a run above P0 is an input error rather than an invented vocabulary.
+func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
+	if scope != ScopeP0 {
+		return nil, &unsupportedScopeError{scope: scope}
+	}
+	values := []SupportValue{}
+	for _, value := range []TargetCategory{
+		TargetOperation,
+		TargetSolidState,
+		TargetFace,
+		TargetEdge,
+		TargetVertex,
+		TargetCadQueryProfile,
+		TargetRegion,
+	} {
+		values = append(values, SupportValue{Dimension: SupportTargetCategory, Value: string(value)})
+	}
+	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison} {
+		values = append(values, SupportValue{Dimension: SupportClueType, Value: string(value)})
+	}
+	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue} {
+		values = append(values, SupportValue{Dimension: SupportClueReductionForm, Value: string(value)})
+	}
+	for _, value := range []AnswerMeaning{
+		AnswerIdentity,
+		AnswerVolume,
+		AnswerArea,
+		AnswerLength,
+		AnswerDistance,
+		AnswerAngle,
+		AnswerCount,
+		AnswerMembership,
+		AnswerPosition,
+		AnswerExtent,
+		AnswerMaterialChange,
+		AnswerTopologyChange,
+	} {
+		values = append(values, SupportValue{Dimension: SupportAnswerMeaning, Value: string(value)})
+	}
+	for _, value := range []AnswerFormat{
+		FormatMultipleChoice,
+		FormatNumber,
+		FormatInteger,
+		FormatBoolean,
+		FormatCoordinate,
+		FormatBoundingBox,
+	} {
+		values = append(values, SupportValue{Dimension: SupportAnswerFormat, Value: string(value)})
+	}
+	sortSupportValues(values)
+	return values, nil
+}
+
+// SupportValuesFor returns the in-scope values of one dimension.
+func SupportValuesFor(scope ImplementationScope, dimension SupportDimension) ([]string, error) {
+	values, err := SupportVocabulary(scope)
+	if err != nil {
+		return nil, err
+	}
+	result := []string{}
+	for _, value := range values {
+		if value.Dimension == dimension {
+			result = append(result, value.Value)
+		}
+	}
+	return result, nil
+}
+
+// sortSupportValues orders the vocabulary by dimension and value, so the
+// derived table does not depend on the declaration order.
+func sortSupportValues(values []SupportValue) {
+	dimensionOrder := map[SupportDimension]int{}
+	for index, dimension := range []SupportDimension{
+		SupportTargetCategory,
+		SupportClueType,
+		SupportClueReductionForm,
+		SupportAnswerMeaning,
+		SupportAnswerFormat,
+	} {
+		dimensionOrder[dimension] = index
+	}
+	sort.Slice(values, func(left, right int) bool {
+		if values[left].Dimension != values[right].Dimension {
+			return dimensionOrder[values[left].Dimension] < dimensionOrder[values[right].Dimension]
+		}
+		return values[left].Value < values[right].Value
+	})
+}
+
+// unsupportedScopeError reports a scope with no declared vocabulary.
+type unsupportedScopeError struct {
+	scope ImplementationScope
+}
+
+func (e *unsupportedScopeError) Error() string {
+	return "the support vocabulary is declared for scope p0 only, got " + string(e.scope)
+}

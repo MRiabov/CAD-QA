@@ -102,6 +102,28 @@
       "normalized_code": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(43)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(43)\nwp6 = wp5.workplane(offset=200)\nwp7 = wp6.circle(43)\nwp8 = wp7.loft()\nresult = wp8\n",
       "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp2 = wp1.circle(43)\nwp3 = wp2.extrude(200)\nwp4 = cq.Workplane(\"YZ\", origin=(-100, 0, 0))\nwp5 = wp4.circle(43)\nwp6 = wp5.workplane(offset=200)\nwp7 = wp6.circle(43)\nwp8 = wp7.loft()\nresult = wp8\n",
       "program_sha256": "e89b1f93bace6c17454c5afb9ade15299235d7f642437228fb318ab88bf5680e"
+    },
+    {
+      "fixture_id": "gusseted-lattice",
+      "capabilities": [
+        "several_solid_states",
+        "cadquery_profile",
+        "feature_added_region"
+      ],
+      "source_id": "src_6f6f30bfa99059d8",
+      "normalized_archive_member_path": "CADEvolve-C/ShapeNet-C/02801938+ab6e1ccf0f35228416fdce62f5c06e29+models+model_normalized+r17+s80+t170+p95+k00_emitted_centered_scaled_binarized.py",
+      "source_subtree": "CADEvolve-C",
+      "source_collection": "ShapeNet-C",
+      "path_family": "CADEvolve-C/ShapeNet-C/02801938+ab6e1ccf0f35228416fdce62f5c06e29+models+model_normalized",
+      "source_feature_tags": [
+        "kernel_face_selector",
+        "void_cut"
+      ],
+      "generator_id": "cadevolve_cadevolve_c_shapenet_c",
+      "normalized_source_code_hash": "sha256:082c70e03ee63ae6690262d666661b6fa8899c0e2ea5ca56d95c3cf649463f58",
+      "normalized_code": "import cadquery as cq\nwp1 = cq.Workplane('XY')\nwp2 = wp1.box(101, 116, 200)\nwp3 = wp2.faces('>Z')\nwp4 = wp3.workplane()\nwp5 = wp4.rect(96, 110)\nwp6 = wp5.cutBlind(-197)\nwp7 = wp6.faces('<Z')\nwp8 = wp7.workplane()\nwp9 = wp8.rect(96, 110)\nwp10 = wp9.cutThruAll()\nwp11 = cq.Workplane(cq.Plane(origin=cq.Vector(50, -29, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, 3, 0)))\nwp12 = wp11.rect(2, 100)\nwp13 = wp12.extrude(-3)\nwp14 = wp10.cut(wp13)\nwp15 = cq.Workplane(cq.Plane(origin=cq.Vector(-50, -29, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, -3, 0)))\nwp16 = wp15.rect(2, 100)\nwp17 = wp16.extrude(-3)\nwp18 = wp14.cut(wp17)\nwp19 = cq.Workplane(cq.Plane(origin=cq.Vector(50, 0, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, 3, 0)))\nwp20 = wp19.rect(2, 100)\nwp21 = wp20.extrude(-3)\nwp22 = wp18.cut(wp21)\nwp23 = cq.Workplane(cq.Plane(origin=cq.Vector(-50, 0, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, -3, 0)))\nwp24 = wp23.rect(2, 100)\nwp25 = wp24.extrude(-3)\nwp26 = wp22.cut(wp25)\nwp27 = cq.Workplane(cq.Plane(origin=cq.Vector(50, 29, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, 3, 0)))\nwp28 = wp27.rect(2, 100)\nwp29 = wp28.extrude(-3)\nwp30 = wp26.cut(wp29)\nwp31 = cq.Workplane(cq.Plane(origin=cq.Vector(-50, 29, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, -3, 0)))\nwp32 = wp31.rect(2, 100)\nwp33 = wp32.extrude(-3)\nwp34 = wp30.cut(wp33)\nresult = wp34\n",
+      "normalized_text": "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.box(101, 116, 200)\nwp3 = wp2.faces(\">Z\")\nwp4 = wp3.workplane()\nwp5 = wp4.rect(96, 110)\nwp6 = wp5.cutBlind(-197)\nwp7 = wp6.faces(\"<Z\")\nwp8 = wp7.workplane()\nwp9 = wp8.rect(96, 110)\nwp10 = wp9.cutThruAll()\nwp11 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(50, -29, 100),\n        xDir=cq.Vector(3, 0, 0),\n        normal=cq.Vector(0, 3, 0),\n    )\n)\nwp12 = wp11.rect(2, 100)\nwp13 = wp12.extrude(-3)\nwp14 = wp10.cut(wp13)\nwp15 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(-50, -29, 100),\n        xDir=cq.Vector(3, 0, 0),\n        normal=cq.Vector(0, -3, 0),\n    )\n)\nwp16 = wp15.rect(2, 100)\nwp17 = wp16.extrude(-3)\nwp18 = wp14.cut(wp17)\nwp19 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(50, 0, 100), xDir=cq.Vector(3, 0, 0), normal=cq.Vector(0, 3, 0)\n    )\n)\nwp20 = wp19.rect(2, 100)\nwp21 = wp20.extrude(-3)\nwp22 = wp18.cut(wp21)\nwp23 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(-50, 0, 100),\n        xDir=cq.Vector(3, 0, 0),\n        normal=cq.Vector(0, -3, 0),\n    )\n)\nwp24 = wp23.rect(2, 100)\nwp25 = wp24.extrude(-3)\nwp26 = wp22.cut(wp25)\nwp27 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(50, 29, 100),\n        xDir=cq.Vector(3, 0, 0),\n        normal=cq.Vector(0, 3, 0),\n    )\n)\nwp28 = wp27.rect(2, 100)\nwp29 = wp28.extrude(-3)\nwp30 = wp26.cut(wp29)\nwp31 = cq.Workplane(\n    cq.Plane(\n        origin=cq.Vector(-50, 29, 100),\n        xDir=cq.Vector(3, 0, 0),\n        normal=cq.Vector(0, -3, 0),\n    )\n)\nwp32 = wp31.rect(2, 100)\nwp33 = wp32.extrude(-3)\nwp34 = wp30.cut(wp33)\nresult = wp34\n",
+      "program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
     }
   ]
 }

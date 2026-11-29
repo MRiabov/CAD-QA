@@ -9,12 +9,16 @@ replanning the current data, or expanding the program pool.
 
 - Input: the deficit ledger from `03b`, the current `TaskQuotaPlan`, current
   family profiles, program metadata, and the `SelectionPolicy` from `01b` for
-  `usable_floor`.
+  `usable_floor`; plus the controller's current expansion round and the usable
+  active program count at that round (active programs with a CAD graph).
 - Output: a `ProgramReassignmentRequest`, a `ProgramRequest`, or an accepted
   miss.
 
 `03c` is a controller, not a terminal reconciliation step. It does not render
-anything and does not write dataset release rows.
+anything and does not write dataset release rows. It writes only
+`03b`'s deficit ledger: every entry gets one `DeficitDecision` at the
+controller's plan version, and every request or accepted miss is that
+decision's payload.
 
 ## Two loops
 
@@ -52,11 +56,18 @@ and the fast loop uses only the graphs of active programs.
 ## Stop rule
 
 An expansion round adds at most 20% of the current program pool. After three
-rounds, stop and record an `AcceptedMiss` for each unfilled quota target.
+rounds, stop and record an `AcceptedMiss` for each unfilled quota target. The
+round's program count is `max(1, floor(pool_size *
+expansion_growth_share_per_round))`, so a 120-program pool asks for 24, a
+144-program pool for 28, and a 172-program pool for 34. A round that would ask
+for more programs than the pool can still add records the shortfall as part of
+the same request.
 
 `AcceptedMiss` records the quota target, the remaining count, the reason, the
-owner, and the plan version. The round count and the growth cap are plan fields,
-not constants in `03c`: `03a` allocate task quotas stamps `expansion_rounds` and
+owner, and the plan version. The controller records `owner` as `dataset owner`
+when the stop rule ends the loop; an explicit owner acceptance replaces it. The
+round count and the growth cap are plan fields, not constants in `03c`: `03a`
+allocate task quotas stamps `expansion_rounds` and
 `expansion_growth_share_per_round` from `expansion` in `balance.yaml`.
 
 ## Deficit classes
@@ -81,11 +92,12 @@ choose the class. The mapping is:
 
 | Allocation detail | Class |
 |---|---|
-| `coverage_infeasible`, `answer_meaning_infeasible` | `structural_deficit` |
+| `coverage_infeasible`, `answer_meaning_infeasible`, `clue_coverage_infeasible`, `identity_quota_infeasible` | `structural_deficit` |
 | `cap_conflict` | `plan_conflict` |
 | `split_capacity_short`, `family_quota_short`, `family_quota_target_conflict` | `capacity_deficit` |
 | `quota_target_family_unassigned` | `capability_deficit` when no family profile has the capability, otherwise `capacity_deficit` |
 | `program_floor_short` | `capacity_deficit`; promote reserve programs through the slow loop until `policy.usable_floor` is met or the reserve is exhausted |
+| `construction_budget` | `construction_deficit` |
 
 ### Capability lookup
 
@@ -103,6 +115,16 @@ the capability, so the family profiles decide:
 The census is a filter, not an oracle. A capability that is present but yields
 no valid task is a `construction_deficit` or a `constructor_deficit`, not a
 `capability_deficit`.
+
+### Program-floor row
+
+A pool below `policy.usable_floor` is a `capacity_deficit` with detail
+`program_floor_short`. The controller records it in the ledger against the
+synthetic target `(0, target_category, pool)` before it resolves, because the
+floor is a selection-policy input rather than a task cell. Its response is a
+promotion of reserve programs, not a supplemental selection: the reserve rows
+are already fetched. The entry is removed when the active count reaches the
+floor.
 
 ### Probe deficits stay local
 
@@ -131,7 +153,9 @@ It contains:
 - accepted and remaining counts for the affected quota targets, families, and
   task reasoning step counts;
 - unassigned families or unused capacity that could help;
-- the requested change: quota target, family assignment, or internal quota;
+- the requested change: a typed `ReassignmentChange` that either raises one
+  family's construction attempt budget at one step count or adds one family's
+  Task reasoning step quota by a count;
 - the retry budget;
 - the plan version.
 
@@ -146,7 +170,9 @@ It contains:
 
 - the originating quota target: task reasoning step count, quota dimension,
   dimension value;
-- the missing graph capability;
+- the missing graph capability as a `QuotaCapability` (the quota dimension and
+  value no family profile carries); a capability is not a clue constructor,
+  because an answer meaning or format has no constructor of its own;
 - accepted and remaining counts for the affected quota targets, families, and
   task reasoning step counts;
 - useful feature tags, collections, or family constraints;
@@ -183,6 +209,23 @@ The loop stops when:
 - the owner accepts the miss.
 
 Every request, delta, and accepted miss is recorded with its plan version.
+
+## Decisions and ordering
+
+The controller writes one `DeficitDecision` per ledger entry, ordered by task
+reasoning step count, quota dimension, dimension value, then family. It
+replaces an earlier decision set for the same plan version, so rerunning the
+controller is deterministic. An entry whose response is "no request" records
+that ruling instead of disappearing, so a `constructor_deficit` or a local
+`probe_deficit` is visible in the ledger.
+
+A round carries at most one `ProgramRequest`. Entries that would each add
+programs share that request; the first by the order above names the capability
+and the rest record a `no_request` decision that points at it. Reassignments
+are not round-scoped and one entry may produce one.
+
+When the stop rule ends the loop, the entry's decision is the `AcceptedMiss`,
+not a request, and the operator sees it in the ledger that `05` reads.
 
 ## Not here
 

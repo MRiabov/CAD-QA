@@ -229,11 +229,11 @@ rejecting pipeline stage. A part file name is for humans; the Parquet metadata
 is authoritative.
 
 `03c` resolve deficits is a controller, not a data writer. It has no directory
-and no data artifact; its decisions are in `03b`'s deficit ledger. It re-enters
-`01b`, `01c`, `01d`, `02a`, `02b`, `02c`, `03a`, or `03b` under the same resume
-rules. A supplemental selection, a fetch delta, or a new plan revision is a new
-part with its own identity; the previous parts remain valid for the units they
-cover.
+and no data artifact; it appends its decisions to `03b`'s deficit ledger. It
+re-enters `01b`, `01c`, `01d`, `02a`, `02b`, `02c`, `03a`, or `03b` under the
+same resume rules. A supplemental selection, a fetch delta, or a new plan
+revision is a new part with its own identity; the previous parts remain valid
+for the units they cover.
 
 ## 4. Incremental Parquet persistence
 
@@ -659,6 +659,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--balance` | no | `generator/config/balance.yaml` | Balance policy file. |
 | `--checks` | no | `generator/config/release-checks.yaml` | Check policy file. |
 | `--scope-constants` | no | `generator/config/scope-constants.yaml` | Implementation-scope constants record. |
+| `--coverage-fixtures` | no | `docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json` | Committed coverage fixture set. `01b` pins its `source_id` values into the active pool and `03a` derives the support table over its graphs. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
 | `--tolerance-policy` | no | `generator/config/tolerance.yaml` | Tolerance policy file. |
 | `--external-benchmark` | conditional | — | Pinned external benchmark program set. P1 only: required with `--scope p1` when `--to` includes `05`. |
@@ -695,7 +696,10 @@ force with exit 1 and leaves the committed part in place.
 
 `03c` resolve deficits is a controller inside `03`; it is not selected by
 `--from` or `--to`. The orchestrator runs it after `03b` and re-enters the
-stages it names under the same resume rules.
+stages it names under the same resume rules. `--force 03c` runs the controller
+once after `03b` even when `03b` was skipped, which is how a forced `03b` gets
+its ledger decisions rewritten; the controller still has no marker and no
+directory.
 
 `--selection-policy` is a YAML or JSON file that deserializes to
 `SelectionPolicy` as defined in

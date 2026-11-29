@@ -6,7 +6,7 @@ READ:
 
 - `ProgramMetadata` from `01a` → metadata columns only
 - `SelectionPolicy` →
-  `scope, seed, active_count (1500), reserve_count (300-450), family_cap (2), collection_minimum (300), feature_tag_minimum (50), tag_list (void_cut, kernel_face_selector, kernel_edge_selector, profile_polyline, path_curve), usable_floor (1000)`
+  `scope, seed, active_count (1500), reserve_count (300-450), family_cap (2), collection_minimum (300), feature_tag_minimum (50), tag_list (void_cut, kernel_face_selector, kernel_edge_selector, profile_polyline, path_curve), usable_floor (1000), required_ids (the coverage fixture source IDs)`
 
 ## 1 — Derive tier and family
 
@@ -37,6 +37,10 @@ TRANSFORM:
 - scope: `policy.scope`; C only for P0/P1 (`ABC-C`, `CADEvolve-C-core`,
   `ShapeNet-C`); P2 adds P as a separate pool sized inside its own tier, never
   against a combined C+P total
+- select every `required_ids` program first; the run fills the field from the
+  committed coverage fixture set, so the support table always has its fixture
+  graphs in the run's `02c` output; a required program counts toward
+  `active_count` and `family_cap`, and one that cannot be seated fails `01b`
 - deduplicate by `normalized_source_code_hash` within each collection; keep the
   lexicographically smallest `source_id`; record discarded IDs and family
   conflicts; the survivor's family wins; never deduplicate across collections or

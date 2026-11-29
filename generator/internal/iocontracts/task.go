@@ -49,19 +49,6 @@ const (
 	ExpansionTierCP ExpansionTier = "C+P"
 )
 
-// DeficitClass is the closed deficit classification.
-type DeficitClass string
-
-const (
-	DeficitCapability   DeficitClass = "capability_deficit"
-	DeficitProbe        DeficitClass = "probe_deficit"
-	DeficitCapacity     DeficitClass = "capacity_deficit"
-	DeficitConstruction DeficitClass = "construction_deficit"
-	DeficitConstructor  DeficitClass = "constructor_deficit"
-	DeficitPlanConflict DeficitClass = "plan_conflict"
-	DeficitStructural   DeficitClass = "structural_deficit"
-)
-
 // TargetCategory is a task target category.
 type TargetCategory string
 
@@ -540,31 +527,4 @@ type TaskDefinition struct {
 	GeometryRequired         bool                     `json:"geometry_required"             parquet:"geometry_required"`
 	ValidityRecord           ValidityRecord           `json:"validity_record"               parquet:"validity_record"`
 	Provenance               Provenance               `json:"provenance"                    parquet:"provenance"`
-}
-
-// DeficitEntry is one quota target's remaining work.
-type DeficitEntry struct {
-	QuotaTarget              QuotaTargetRef `json:"quota_target"`
-	CadevolveProgramFamilyID *string        `json:"cadevolve_program_family_id"`
-	AcceptedCount            int            `json:"accepted_count"`
-	RejectedCount            int            `json:"rejected_count"`
-	RemainingCount           int            `json:"remaining_count"`
-	DeficitClass             *DeficitClass  `json:"deficit_class"`
-	AllocationDetail         *string        `json:"allocation_detail"`
-	RejectionCounts          map[string]int `json:"rejection_counts"`
-	AttemptCount             int            `json:"attempt_count"`
-}
-
-// QuotaTargetRef identifies one quota target.
-type QuotaTargetRef struct {
-	TaskReasoningStepCount int            `json:"task_reasoning_step_count"`
-	QuotaDimension         QuotaDimension `json:"quota_dimension"`
-	DimensionValue         string         `json:"dimension_value"`
-}
-
-// DeficitLedger is the 03b control document.
-type DeficitLedger struct {
-	PlanVersion    int            `json:"plan_version"`
-	UpdateSequence int64          `json:"update_sequence"`
-	Entries        []DeficitEntry `json:"entries"`
 }

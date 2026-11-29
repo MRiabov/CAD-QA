@@ -95,6 +95,12 @@ declared set is reported with its own identity rather than folded into another
 row. A row kind the set cannot name is a contract gap, so the test fails rather
 than recording an unclassified row.
 
+`TestAddEntityAllowsAProfileAndAPathToShareAnOperationLocalID` — a CadQuery
+profile and a CadQuery path that name the same operation share a local ID, but
+they are distinct entity types with distinct entity keys and typed indexes
+(`profiles-paths.md`). A repeated entity type at one local ID is still a
+duplicate.
+
 **TDD pin:** pins the seam edge as a graph entity, the pair emission rule as a
 set equality, and the state-size rejection before `02c` exists.
 

@@ -385,7 +385,7 @@ func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
 	}
 	policy := testBalancePolicy(3000)
 	path := filepath.Join(root, "plan.parquet")
-	output, err := Run(context.Background(), Input{
+	output, err := Run(context.Background(), withSupport(t, root, Input{
 		Programs:               programs,
 		Balance:                policy,
 		BalancePolicySHA256:    "balance-sha",
@@ -394,7 +394,7 @@ func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
 		OutputPath:             path,
 		ArtifactIdentitySHA256: "plan-identity",
 		GeneratorVersion:       "test",
-	})
+	}, programs))
 	if err != nil {
 		t.Fatalf("run 03a: %v", err)
 	}
@@ -415,7 +415,14 @@ func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
 	if total != policy.Release.TasksMin {
 		t.Fatalf("step quotas sum to %d, want %d", total, policy.Release.TasksMin)
 	}
-	assertP0Cells(t, plan.QuotaTargets)
+	supportRows, err := shared.ReadParquet[iocontracts.TaskReasoningStepSupportRow](filepath.Join(root, "support", "support.parquet"))
+	if err != nil {
+		t.Fatalf("read support table: %v", err)
+	}
+	if plan.SupportSchemaVersion != iocontracts.SupportSchemaVersion || plan.SupportTableSHA256 == "" {
+		t.Fatalf("plan records support schema %q and hash %q", plan.SupportSchemaVersion, plan.SupportTableSHA256)
+	}
+	assertP0Cells(t, plan.QuotaTargets, supportRows)
 	if got := len(plan.ProgramCensus); got != 3 {
 		t.Fatalf("program_census = %d entries, want 3", got)
 	}
@@ -440,7 +447,7 @@ func TestPlanRespectsTheCensusStepBound(t *testing.T) {
 		faceAreas: []float64{4, 4, 6}, edgeLengths: []float64{1, 2, 3},
 	})
 	path := filepath.Join(root, "plan.parquet")
-	if _, err := Run(context.Background(), Input{
+	if _, err := Run(context.Background(), withSupport(t, root, Input{
 		Programs:               []ProgramGraph{twoArea},
 		Balance:                testBalancePolicy(3000),
 		BalancePolicySHA256:    "balance-sha",
@@ -449,7 +456,7 @@ func TestPlanRespectsTheCensusStepBound(t *testing.T) {
 		OutputPath:             path,
 		ArtifactIdentitySHA256: "plan-identity",
 		GeneratorVersion:       "test",
-	}); err != nil {
+	}, []ProgramGraph{twoArea})); err != nil {
 		t.Fatalf("run 03a: %v", err)
 	}
 	plan := readPlan(t, path)
@@ -485,7 +492,7 @@ func TestPlanIsDeterministic(t *testing.T) {
 		faceAreas: []float64{4, 6, 8}, edgeLengths: []float64{4, 5, 6},
 	})
 	path := filepath.Join(root, "plan.parquet")
-	input := Input{
+	input := withSupport(t, root, Input{
 		Programs:               []ProgramGraph{program},
 		Balance:                testBalancePolicy(3000),
 		BalancePolicySHA256:    "balance-sha",
@@ -494,7 +501,7 @@ func TestPlanIsDeterministic(t *testing.T) {
 		OutputPath:             path,
 		ArtifactIdentitySHA256: "plan-identity",
 		GeneratorVersion:       "test",
-	}
+	}, []ProgramGraph{program})
 	if _, err := Run(context.Background(), input); err != nil {
 		t.Fatalf("first run: %v", err)
 	}
@@ -560,61 +567,6 @@ func TestLargestRemainderSumsToTotal(t *testing.T) {
 		if again[key] != count {
 			t.Fatalf("largest remainder is not deterministic: %v then %v", counts, again)
 		}
-	}
-}
-
-func assertP0Cells(t *testing.T, targets []iocontracts.QuotaTarget) {
-	t.Helper()
-	byStep := map[int]map[string][]string{}
-	for _, target := range targets {
-		if target.TaskReasoningStepCount < 1 || target.TaskReasoningStepCount > p0MaxPlanStep {
-			t.Fatalf("quota target step %d is outside the P0 range", target.TaskReasoningStepCount)
-		}
-		switch target.QuotaDimension {
-		case iocontracts.DimensionTargetCategory:
-			if !isP0Category(target.DimensionValue) {
-				t.Fatalf("quota target names non-P0 category %q", target.DimensionValue)
-			}
-		case iocontracts.DimensionAnswerMeaning:
-			if !isP0Meaning(target.DimensionValue) {
-				t.Fatalf("quota target names non-P0 answer meaning %q", target.DimensionValue)
-			}
-		case iocontracts.DimensionAnswerFormat:
-			if !isP0Format(target.DimensionValue) {
-				t.Fatalf("quota target names non-P0 answer format %q", target.DimensionValue)
-			}
-		case iocontracts.DimensionClueType:
-			if !isP0ClueType(target.DimensionValue) {
-				t.Fatalf("quota target names non-P0 clue type %q", target.DimensionValue)
-			}
-		case iocontracts.DimensionClueReductionForm:
-			if target.DimensionValue != string(iocontracts.ReductionFiltered) &&
-				target.DimensionValue != string(iocontracts.ReductionSelectedInEarlierClue) {
-				t.Fatalf("quota target names non-P0 clue reduction form %q", target.DimensionValue)
-			}
-		}
-		step := byStep[target.TaskReasoningStepCount]
-		if step == nil {
-			step = map[string][]string{}
-			byStep[target.TaskReasoningStepCount] = step
-		}
-		step[string(target.QuotaDimension)] = append(step[string(target.QuotaDimension)], target.DimensionValue)
-	}
-	assertValues(t, byStep[1][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetSolidState)})
-	assertValues(t, byStep[1][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerVolume)})
-	assertValues(t, byStep[1][string(iocontracts.DimensionAnswerFormat)], []string{string(iocontracts.FormatNumber)})
-	assertValues(t, byStep[2][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetEdge), string(iocontracts.TargetFace)})
-	assertValues(t, byStep[2][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerArea), string(iocontracts.AnswerLength)})
-	assertValues(t, byStep[3][string(iocontracts.DimensionTargetCategory)], []string{string(iocontracts.TargetEdge), string(iocontracts.TargetFace)})
-	assertValues(t, byStep[3][string(iocontracts.DimensionAnswerMeaning)], []string{string(iocontracts.AnswerArea), string(iocontracts.AnswerLength)})
-	assertValues(t, byStep[2][string(iocontracts.DimensionClueType)], []string{
-		string(iocontracts.ClueComparison), string(iocontracts.ClueProperty), string(iocontracts.ClueRelation),
-	})
-	assertValues(t, byStep[2][string(iocontracts.DimensionClueReductionForm)], []string{
-		string(iocontracts.ReductionFiltered), string(iocontracts.ReductionSelectedInEarlierClue),
-	})
-	if len(byStep[1][string(iocontracts.DimensionClueType)]) != 0 {
-		t.Fatalf("step 1 carries clue type targets: %v", byStep[1])
 	}
 }
 

@@ -232,7 +232,7 @@ func (b *builder) regionMeasurements() error {
 // before the solid-producing operation consumed the CadQuery profile.
 func (b *builder) cadQueryProfileAreaMeasurements() error {
 	for _, area := range b.records.CadQueryProfileAreas {
-		subject, ok := b.entityKeys[area.CadQueryProfileID]
+		subject, ok := b.cadQueryProfileKeys[area.CadQueryProfileID]
 		if !ok {
 			return fmt.Errorf("CadQuery profile %q has no CAD graph entity", area.CadQueryProfileID)
 		}

@@ -105,6 +105,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			continue
 		}
 		accepted := 0
+		attempts := 0
 		rejections := make([]rejection, 0, 8)
 		budgetExhausted := false
 		limit := projected.size()
@@ -117,6 +118,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 				break
 			}
 			pass.takeAttempt()
+			attempts++
 			definition, rejected, constructErr := pass.constructWitness(projected, witness, request.steps-answerStepCount(request.meaning))
 			if constructErr != nil {
 				if constructErr == errConstructionBudget {
@@ -146,7 +148,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			}
 		}
 		if accepted < request.quota {
-			outcome.deficits = append(outcome.deficits, deficitFor(request, request.quota-accepted, budgetExhausted))
+			outcome.deficits = append(outcome.deficits, deficitFor(request, accepted, rejections, attempts, request.quota-accepted, budgetExhausted))
 		}
 		outcome.failures = append(outcome.failures, rejectionRows(program, rejections)...)
 	}
@@ -182,16 +184,29 @@ func goldTextOf(definition iocontracts.TaskDefinition) string {
 // deficitFor records one underfilled request. The ledger itself is a 03c
 // document; 03b reports the class and the reason, and 03c decides what to do
 // with them.
-func deficitFor(request constructionRequest, remaining int, budgetExhausted bool) iocontracts.DeficitEntry {
-	detail := "construction_deficit"
+func deficitFor(request constructionRequest, accepted int, rejections []rejection, attempts, remaining int, budgetExhausted bool) iocontracts.DeficitEntry {
+	detail := iocontracts.DetailConstructionBudget
+	if !budgetExhausted {
+		detail = ""
+	}
 	deficitClass := iocontracts.DeficitConstruction
-	if budgetExhausted {
-		detail = "construction_budget"
+	rejectionCounts := map[string]int{}
+	for _, rejected := range rejections {
+		rejectionCounts[rejected.reason]++
 	}
-	return iocontracts.DeficitEntry{
-		QuotaTarget:      quotaTargetRef(request),
-		RemainingCount:   remaining,
-		DeficitClass:     &deficitClass,
-		AllocationDetail: &detail,
+	family := request.family
+	entry := iocontracts.DeficitEntry{
+		QuotaTarget:              quotaTargetRef(request),
+		CadevolveProgramFamilyID: &family,
+		AcceptedCount:            accepted,
+		RejectedCount:            len(rejections),
+		RemainingCount:           remaining,
+		DeficitClass:             &deficitClass,
+		RejectionCounts:          rejectionCounts,
+		AttemptCount:             attempts,
 	}
+	if detail != "" {
+		entry.AllocationDetail = &detail
+	}
+	return entry
 }

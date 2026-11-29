@@ -13,13 +13,16 @@ import (
 )
 
 type graph struct {
-	Nodes          []iocontracts.CADGraphEntity
-	Relations      []iocontracts.GraphRelation
-	Measurements   []iocontracts.GraphMeasurement
-	entityKeys     map[string]uuid.UUID
-	stateNodeIDs   map[string]uuid.UUID
-	Identity       iocontracts.Sha256
-	ArtifactSHA256 iocontracts.Sha256
+	Nodes               []iocontracts.CADGraphEntity
+	Relations           []iocontracts.GraphRelation
+	Measurements        []iocontracts.GraphMeasurement
+	entityKeys          map[string]uuid.UUID
+	entityTypes         map[string]iocontracts.CADGraphEntityType
+	cadQueryProfileKeys map[string]uuid.UUID
+	cadQueryPathKeys    map[string]uuid.UUID
+	stateNodeIDs        map[string]uuid.UUID
+	Identity            iocontracts.Sha256
+	ArtifactSHA256      iocontracts.Sha256
 }
 
 type builder struct {
@@ -36,9 +39,12 @@ func assemble(records extraction, input Input) (graph, error) {
 	}
 	b := &builder{
 		graph: graph{
-			entityKeys:   map[string]uuid.UUID{},
-			stateNodeIDs: map[string]uuid.UUID{},
-			Identity:     identity,
+			entityKeys:          map[string]uuid.UUID{},
+			entityTypes:         map[string]iocontracts.CADGraphEntityType{},
+			cadQueryProfileKeys: map[string]uuid.UUID{},
+			cadQueryPathKeys:    map[string]uuid.UUID{},
+			stateNodeIDs:        map[string]uuid.UUID{},
+			Identity:            identity,
 		},
 		programID:     input.ProgramID,
 		programSHA256: input.ProgramSHA256,
@@ -116,15 +122,39 @@ func graphIdentity(records extraction, input Input) (iocontracts.Sha256, error) 
 	})
 }
 
+// sharedLocalIDEntityTypes reports whether two CAD graph entity types may share
+// one local ID. A CadQuery profile and a CadQuery path may name the same
+// operation, and the graph key includes the entity type, so the two are distinct
+// nodes (profiles-paths.md).
+func sharedLocalIDEntityTypes(left, right iocontracts.CADGraphEntityType) bool {
+	return (left == iocontracts.CADGraphEntityCadQueryProfile && right == iocontracts.CADGraphEntityCadQueryPath) ||
+		(left == iocontracts.CADGraphEntityCadQueryPath && right == iocontracts.CADGraphEntityCadQueryProfile)
+}
+
 func (b *builder) addEntity(entityType iocontracts.CADGraphEntityType, localID, label string, stateID, operationID *string, attributes iocontracts.CADGraphEntityAttributes) error {
 	id, err := entityKey(b.programSHA256, entityType, localID)
 	if err != nil {
 		return err
 	}
-	if _, duplicate := b.entityKeys[localID]; duplicate {
-		return fmt.Errorf("duplicate graph node local ID %q", localID)
+	// A CadQuery profile and a CadQuery path may name the same operation and
+	// therefore share a local ID (profiles-paths.md). They are different CAD
+	// graph entity types with different entity keys, so the two are distinct
+	// nodes. Any other local-ID collision is a duplicate. The typed maps keep the
+	// CadQuery profile and CadQuery path lookups unambiguous.
+	if existingType, duplicate := b.entityTypes[localID]; duplicate {
+		if existingType == entityType || !sharedLocalIDEntityTypes(existingType, entityType) {
+			return fmt.Errorf("duplicate graph node local ID %q", localID)
+		}
+	} else {
+		b.entityKeys[localID] = id
+		b.entityTypes[localID] = entityType
 	}
-	b.entityKeys[localID] = id
+	switch entityType {
+	case iocontracts.CADGraphEntityCadQueryProfile:
+		b.cadQueryProfileKeys[localID] = id
+	case iocontracts.CADGraphEntityCadQueryPath:
+		b.cadQueryPathKeys[localID] = id
+	}
 	b.Nodes = append(b.Nodes, iocontracts.CADGraphEntity{
 		ProgramID:          b.programID,
 		GraphSchemaVersion: GraphSchemaVersion,
@@ -300,7 +330,7 @@ func (b *builder) astNodes() error {
 		}
 		if err := b.addRelation(
 			iocontracts.RelDerivedFrom,
-			b.entityKeys[cadQueryProfileID],
+			b.cadQueryProfileKeys[cadQueryProfileID],
 			cadQueryWorkplaneEntity,
 			"profile_derived_from_workplane",
 			[]iocontracts.EvidenceRef{operationRef(cadQueryProfile.OperationID)},
@@ -332,7 +362,7 @@ func (b *builder) astNodes() error {
 		}
 		if err := b.addRelation(
 			iocontracts.RelDerivedFrom,
-			b.entityKeys[pathID],
+			b.cadQueryPathKeys[pathID],
 			cadQueryWorkplaneEntity,
 			"path_derived_from_workplane",
 			[]iocontracts.EvidenceRef{operationRef(path.OperationID)},
@@ -687,7 +717,7 @@ func (b *builder) provenanceRelations() error {
 			}
 		}
 		for _, cadQueryProfileID := range cadQueryProfileIDs {
-			cadQueryProfileEntity, err := requireNode(b.entityKeys, cadQueryProfileID)
+			cadQueryProfileEntity, err := requireNode(b.cadQueryProfileKeys, cadQueryProfileID)
 			if err != nil {
 				return err
 			}

@@ -89,6 +89,10 @@ type SelectionPolicy struct {
 	FeatureTagMinimum int            `json:"feature_tag_minimum" yaml:"feature_tag_minimum" parquet:"feature_tag_minimum"`
 	TagList           []FeatureTag   `json:"tag_list"           yaml:"tag_list"           parquet:"tag_list"`
 	UsableFloor       int            `json:"usable_floor"       yaml:"usable_floor"       parquet:"usable_floor"`
+	// RequiredIDs are the coverage fixture programs the support table is derived
+	// over. They are selected first and count toward active_count, so a run's
+	// 02c output always contains their graphs.
+	RequiredIDs []string `json:"required_ids" yaml:"required_ids" parquet:"required_ids"`
 }
 
 // ProgramSelectionRow is one selected program.

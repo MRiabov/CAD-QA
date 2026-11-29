@@ -25,16 +25,21 @@ const ExporterVersion = "1"
 
 // Input is one 05 pass.
 type Input struct {
-	RunDir                 string
-	RunNumber              int
-	Manifest               iocontracts.RunManifest
-	Checks                 shared.CheckPolicy
-	PromptTemplateVersion  string
-	ExternalManifestPath   string
-	ReleaseTableParts      []string
-	FailurePartPaths       []string
-	CompletenessParts      []string
-	DeficitLedgerPath      string
+	RunDir                string
+	RunNumber             int
+	Manifest              iocontracts.RunManifest
+	Checks                shared.CheckPolicy
+	PromptTemplateVersion string
+	ExternalManifestPath  string
+	ReleaseTableParts     []string
+	FailurePartPaths      []string
+	CompletenessParts     []string
+	DeficitLedgerPath     string
+	// SupportTablePath is the run's support/support.parquet. PlanPartPaths names
+	// the 03a plan parts it must match. The full validation mode reads both; the
+	// skeleton mode reads neither.
+	SupportTablePath       string
+	PlanPartPaths          []string
 	ReleaseRoot            string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
@@ -70,6 +75,10 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		return Output{}, err
 	}
 	if err := reconcile(input, table, failures); err != nil {
+		return Output{}, err
+	}
+	supportTable, err := verifySupportTable(input)
+	if err != nil {
 		return Output{}, err
 	}
 	releaseID, err := releaseID(input)
@@ -124,7 +133,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			return Output{}, err
 		}
 	}
-	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash)
+	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash, supportTable)
 	if err != nil {
 		cleanup()
 		return Output{}, err

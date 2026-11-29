@@ -27,6 +27,31 @@ from cadqa_dataset_generator.canonicalization import round_double
 # through this OCP call.
 KERNEL_CALL = "BRepGProp.SurfaceProperties"
 
+# A wire counts as lying on the current CadQuery workplane when its center is
+# this close to that plane. The tolerance is a kernel-space distance in
+# millimetres; the programs place planes on exact multiples, so the bound only
+# absorbs float noise.
+PLANE_TOLERANCE = 1e-6
+
+
+def _pending_wires_on_current_plane(value: Any) -> list[Any]:
+    """Return the pending wires that lie on the current workplane.
+
+    An offset CadQuery workplane keeps the receiver's pending wires in the same
+    CadQuery context. A later CadQuery profile call on the offset plane
+    would otherwise hand the kernel a set that spans two parallel planes, and the
+    kernel rejects the non-planar set. A CadQuery profile run is on one plane, so
+    the wires measured for it are the pending wires that lie on that plane.
+    """
+
+    plane = value.plane
+    wires: list[Any] = []
+    for wire in value.ctx.pendingWires:
+        offset = plane.zDir.dot(wire.Center()) - plane.zDir.dot(plane.origin)
+        if abs(offset) <= PLANE_TOLERANCE:
+            wires.append(wire)
+    return wires
+
 
 def capture_profile_area(
     *,
@@ -41,7 +66,7 @@ def capture_profile_area(
         return None
     import cadquery as cq
 
-    wires = list(value.ctx.pendingWires)
+    wires = _pending_wires_on_current_plane(value)
     if not wires:
         raise ValueError(
             f"closed CadQuery profile {cadquery_profile['profile_id']} drew no pending wire"

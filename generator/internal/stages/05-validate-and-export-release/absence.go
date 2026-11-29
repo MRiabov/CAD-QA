@@ -341,7 +341,7 @@ func deficitAbsenceRows(input AbsenceInput) ([]iocontracts.AbsenceLedgerRow, err
 			Evidence:        "deficit:" + identity[strings.IndexByte(identity, ':')+1:],
 		}
 		if entry.AllocationDetail != nil {
-			detail := *entry.AllocationDetail
+			detail := string(*entry.AllocationDetail)
 			row.ReasonCode = &detail
 		}
 		rows = append(rows, row)

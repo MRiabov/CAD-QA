@@ -306,7 +306,10 @@ consumes no runtime CadQuery selector result (`DS-REQ-40`).
 - CAD graph entities, relations, and measurements are sorted by their graph keys
   before writing.
 - Duplicate `node_id`, `relation_id`, or `measurement_id` is a graph error, not
-  a merge.
+  a merge. A CadQuery profile and a CadQuery path may share a local ID because
+  both records may name the same operation
+  ([`profiles-paths.md`](ast/features/profiles-paths.md)); the graph key
+  includes the entity type, so the two are distinct nodes.
 - A duplicate extraction row is rejected; it is not resolved by last-write-wins.
 
 ## Validation

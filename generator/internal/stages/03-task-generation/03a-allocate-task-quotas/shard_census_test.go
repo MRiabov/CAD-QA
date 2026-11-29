@@ -26,7 +26,7 @@ func TestPlanCensusesEveryProgramInOneShard(t *testing.T) {
 		},
 	})
 	path := filepath.Join(root, "plan.parquet")
-	output, err := Run(context.Background(), Input{
+	output, err := Run(context.Background(), withSupport(t, root, Input{
 		Programs:               programs,
 		Jobs:                   2,
 		Balance:                testBalancePolicy(3000),
@@ -36,7 +36,7 @@ func TestPlanCensusesEveryProgramInOneShard(t *testing.T) {
 		OutputPath:             path,
 		ArtifactIdentitySHA256: "plan-identity",
 		GeneratorVersion:       "test",
-	})
+	}, programs))
 	if err != nil {
 		t.Fatalf("run 03a: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestPlanDoesNotDependOnShardSchedule(t *testing.T) {
 	}
 	run := func(jobs int, path string) []byte {
 		t.Helper()
-		if _, err := Run(context.Background(), Input{
+		if _, err := Run(context.Background(), withSupport(t, root, Input{
 			Programs:               programs,
 			Jobs:                   jobs,
 			Balance:                testBalancePolicy(3000),
@@ -89,7 +89,7 @@ func TestPlanDoesNotDependOnShardSchedule(t *testing.T) {
 			OutputPath:             path,
 			ArtifactIdentitySHA256: "plan-identity",
 			GeneratorVersion:       "test",
-		}); err != nil {
+		}, programs)); err != nil {
 			t.Fatalf("run 03a with jobs=%d: %v", jobs, err)
 		}
 		rows, err := os.ReadFile(path)

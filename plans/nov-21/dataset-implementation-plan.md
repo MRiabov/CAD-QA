@@ -161,7 +161,7 @@ depends on it.
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | In progress — `05` derives the absence ledger and blocks on a capability cell or an `extractor_gap` row; the pool ledger is derived (199 rows, 36 blockers); only the solid state has a box (`DS-ADR-24`), so the residual sample reruns against differential `v2`; the `v1` sample's face mismatch is an invalid final solid, and the owner ruled that degenerate corpus input is a `corpus_defect` rejection (`invalid_final_state`), not a block: the accepted-graph and residual pools carry only valid final states at the new rule set; the 82 rejections are above the 5% budget and are owner-waived; the `03b` capacity half waits on the task layer |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
-| `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Open |
+| `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | In progress — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and one exercised slow-loop round are implemented; the full-pool plan cost remains |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts, choices, and the evaluation prompt | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | Open |
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Open |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
@@ -840,46 +840,50 @@ real graphs.
 
 ## P0-W5 — quota allocation and deficit accounting (`03a`, `03c`)
 
-- `03a`: quota allocation, the conditional share, the support-table derivation
-  and its single run artifact (`support/support.parquet`, not a release copy),
-  the split assignment, and the warmup label.
-- `03c`: the seven deficit classes, the fast loop (`03a` → `03b`), the slow loop
-  (`01b` → `01c` → `01d` → `02` → `03a` → `03b`), the three-round 20% stop rule,
-  and the deficit ledger.
-
-This is the scheduler milestone (`03b-M4`) from the `03b` design doc, where
-`03b` meets `03a` and `03c`.
+- `03a`: quota allocation, the conditional share, the support table
+  (`support/support.parquet`), the split assignment, and the warmup label.
+- `03c`: the seven deficit classes, the fast and slow loops, the three-round
+  20% stop rule, and the deficit ledger.
 
 **The M2-only revision was the `P0-W4a` sample.** Its first `03a` revision
 named only `solid_state`/`volume`, `face`/`area`, and `edge`/`length`, because a
 plan revision that names a cell `03b` does not implement produces `internal`
 failure rows, not tasks. `P0-W4b` implements the full P0 task vocabulary, so
-the plan revision now names every P0 cell the census supports at step counts
-1–5 (`PlanVersion` 3). It still does not close `P0-W5`: the support table and
-its `support/support.parquet` artifact, the deficit ledger, and the exercised
-slow-loop round remain the W5 pass condition.
+the plan revision names every P0 cell the support table marks supported at step
+counts 1–5 (`PlanVersion` 3). The support table and its
+`support/support.parquet` artifact are derived and written by `03a`; the
+expected `pipeline/testing/support-table.json`, the deficit ledger, the
+controller, and one exercised slow-loop round are in place.
 
 **Pass condition.** A planned release over the real pool with counts reconciled
 at every pipeline stage, a deficit ledger, and one exercised slow-loop round.
 
 **State.** The full P0 plan revision (`PlanVersion` 3) is implemented: `03a`
-derives the program capability census over the eight P0 target categories and
-the P0 answer meanings, plans step counts 1–5, and 03b attempts the planned
-cells. The support table and its `support/support.parquet` artifact, the deficit
-ledger, and the exercised slow-loop round remain open. This item does not close
-with the plan revision alone.
+derives the census, derives the support table over the coverage fixture set,
+writes `support/support.parquet` before the plan, and projects the plan from the
+table. `01b` pins each fixture `source_id` into the active pool, so the fixture
+graphs are in the run's `02c` output; a fixture with no accepted graph fails
+`03a` and names it. `05` verifies the table against the plan in full mode, and
+the P0 expected table and its witness tier exist. `03b` writes the ledger;
+`03c` classifies every entry, records a typed decision, runs the fast replan,
+and drives the slow loop through supplemental selection to a fresh plan
+revision. `TestSlowLoopExpandsThePool` exercises one expansion round end to
+end. The fast loop reassigns each target once before escalating. The full-pool
+plan cost remains open.
 
-**Plan cost.** A plan over the 1,222-graph full pool was still running after 11
-minutes at about 84% CPU and was stopped; a plan over 89 graphs takes 24
-seconds. The full-pool allocation is superlinear in the graph and family count,
-so `03a` needs profiling before the full plan can be the `P0-W5` pass condition.
+**Plan cost.** A plan over the 1,222-graph full pool still ran after 11 minutes
+at about 84% CPU and was stopped; 89 graphs take 24 seconds. The allocation is
+superlinear, so `03a` needs profiling before the full plan can pass.
 
 **Mix.** The `P0-W4b` yield run shows the plan is not yet constructible at its
-balance bounds. The search produces no feature or operation identity task
-because most families hold fewer than the five candidates a choice pool needs,
-produces no `selected_in_earlier_clue` clue, and underfills steps 4–5. `03c` and
-the constructor must close these gaps before a balanced 10,000-task release; a
-larger pool alone does not fix the mix.
+balance bounds: no feature or operation identity task, no
+`selected_in_earlier_clue` clue, and underfilled steps 4–5. The expected table
+makes the same gaps explicit: six fixtures reach step 4, and `distance`,
+`angle`, step 5, and `selected_in_earlier_clue` stay unsupported. The
+constructor search, not the fixture set, is the limit for step 5 and the
+earlier-clue reduction form; pair answers need a reference-binding path. `03b`
+and `03c`
+close these before a balanced release.
 
 ## P0-W6 — `04`, `05`, and the release contracts
 

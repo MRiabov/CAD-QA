@@ -198,17 +198,6 @@ type ExternalBenchmarkProgramSet struct {
 	FinalShapeHash        *string `parquet:"final_shape_hash,optional"`
 }
 
-// TaskReasoningStepSupportRow is the derived support table row.
-type TaskReasoningStepSupportRow struct {
-	Dimension              string              `parquet:"dimension"`
-	Value                  string              `parquet:"value"`
-	TaskReasoningStepCount int16               `parquet:"task_reasoning_step_count"`
-	Supported              bool                `parquet:"supported"`
-	ImplementationScope    ImplementationScope `parquet:"implementation_scope"`
-	ReasonCode             *string             `parquet:"reason_code,optional"`
-	WitnessProgramSHA256   *string             `parquet:"witness_program_sha256,optional"`
-}
-
 // TaskReviewVerdict is a reviewer's verdict on one sampled task.
 type TaskReviewVerdict string
 

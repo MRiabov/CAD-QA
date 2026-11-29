@@ -82,6 +82,11 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 		}
 		if complete && !forced {
 			logger.Info("pipeline stage skipped", "pipeline_stage", pipelineStage, "event", "skip")
+			if pipelineStage == iocontracts.Stem03bConstructTaskDefinitions {
+				if err := environment.resolveDeficits(ctx, environment.options.isForced(iocontracts.Stem03cResolveDeficits)); err != nil {
+					return &BlockedError{Message: fmt.Sprintf("03c resolve deficits: %v", err)}
+				}
+			}
 			continue
 		}
 
@@ -112,6 +117,11 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			"units_reused", result.UnitsReused,
 			"units_recomputed", result.UnitsRecomputed,
 		)
+		if pipelineStage == iocontracts.Stem03bConstructTaskDefinitions {
+			if err := environment.resolveDeficits(ctx, environment.options.isForced(iocontracts.Stem03cResolveDeficits)); err != nil {
+				return &BlockedError{Message: fmt.Sprintf("03c resolve deficits: %v", err)}
+			}
+		}
 	}
 	return nil
 }
@@ -136,6 +146,21 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 	selection, err := shared.LoadSelectionPolicy(options.SelectionPolicy)
 	if err != nil {
 		return iocontracts.RunManifest{}, &UsageError{Message: err.Error()}
+	}
+	// The coverage fixtures are pinned into the active pool before the policy is
+	// hashed, so the selection documents the pool it actually produced and the
+	// support table always has its fixture graphs.
+	coverageFixtures := options.CoverageFixtures
+	if coverageFixtures == "" {
+		coverageFixtures = coverageFixturesPath
+	}
+	fixtures, err := loadSupportFixtureRefsFrom(coverageFixtures)
+	if err != nil {
+		return iocontracts.RunManifest{}, err
+	}
+	selection.RequiredIDs = make([]string, 0, len(fixtures))
+	for _, fixture := range fixtures {
+		selection.RequiredIDs = append(selection.RequiredIDs, fixture.CADEvolveID)
 	}
 	selectionHash, err := shared.SHA256Canonical(selection)
 	if err != nil {
@@ -195,7 +220,7 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 			ProgramSetSHA256: hash,
 		}
 	}
-	supportFixtures, err := loadSupportFixtures()
+	supportFixtures, err := loadSupportFixturesFrom(coverageFixtures)
 	if err != nil {
 		return iocontracts.RunManifest{}, err
 	}

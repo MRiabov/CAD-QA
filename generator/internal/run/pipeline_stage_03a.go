@@ -1,0 +1,120 @@
+package run
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"runtime/debug"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	allocate_task_quotas "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03a-allocate-task-quotas"
+)
+
+// censusShardResidentBytes is one decoded 02c part's measured peak footprint.
+// An 88-program, 226 MB part measured 1.23 GiB peak RSS while its census was
+// derived; the decode bound uses 1.3 GiB per concurrent part so the census
+// cannot outgrow the host's available memory.
+const censusShardResidentBytes = 1300 << 20
+
+func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult, error) {
+	programs, err := e.allocationPrograms()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	return e.runAllocation(ctx, programs, allocate_task_quotas.PlanVersion)
+}
+
+// allocationPrograms projects the accepted graphs and normalized programs into
+// the 03a input.
+func (e *environment) allocationPrograms() ([]allocate_task_quotas.ProgramGraph, error) {
+	normalized, err := e.normalizedPrograms()
+	if err != nil {
+		return nil, err
+	}
+	graphPrograms, err := e.graphPrograms()
+	if err != nil {
+		return nil, err
+	}
+	byHash := map[string]iocontracts.NormalizedProgram{}
+	for _, program := range normalized {
+		byHash[program.ProgramSHA256] = program
+	}
+	programs := make([]allocate_task_quotas.ProgramGraph, 0, len(graphPrograms))
+	for _, graph := range graphPrograms {
+		program, ok := byHash[graph.ProgramSHA256]
+		if !ok {
+			return nil, fmt.Errorf("02c part %s has no normalized program", graph.PartPath)
+		}
+		programs = append(programs, allocate_task_quotas.ProgramGraph{
+			ProgramID:                program.ProgramID,
+			ProgramSHA256:            graph.ProgramSHA256,
+			CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
+			GraphDirectory:           graph.PartPath,
+		})
+	}
+	return programs, nil
+}
+
+// runAllocation derives one plan revision. The initial pass writes
+// allocate_task_quotas.PlanVersion; a slow-loop replan writes the next version
+// so the fresh derivation stays the current work list.
+func (e *environment) runAllocation(ctx context.Context, programs []allocate_task_quotas.ProgramGraph, version int) (pipelineStageResult, error) {
+	balance, err := shared.LoadBalancePolicy(e.options.Balance)
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	limits, err := e.scopeConstants.ConstructionLimits()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	coverageFixtures := e.options.CoverageFixtures
+	if coverageFixtures == "" {
+		coverageFixtures = coverageFixturesPath
+	}
+	fixtureRefs, err := loadSupportFixtureRefsFrom(coverageFixtures)
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	supportFixtures := make([]allocate_task_quotas.SupportFixtureRef, 0, len(fixtureRefs))
+	for _, ref := range fixtureRefs {
+		supportFixtures = append(supportFixtures, allocate_task_quotas.SupportFixtureRef{
+			FixtureID:     ref.FixtureID,
+			ProgramSHA256: ref.ProgramSHA256,
+		})
+	}
+	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), fmt.Sprintf("task-quota-plan-%d.parquet", version))
+	supportPath := filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet")
+	jobs := e.options.PipelineStageConcurrency(iocontracts.Stem03aAllocateTaskQuotas)
+	// 02c can leave a large heap reserved; return it before reading the bound,
+	// or the census sees the previous stage's footprint instead of the host's.
+	debug.FreeOSMemory()
+	if available := shared.AvailableMemoryBytes(); available > 0 {
+		if bound := MemoryBoundJobs(available, censusShardResidentBytes, 0); bound < 1 {
+			jobs = 1
+		} else if bound < jobs {
+			jobs = bound
+		}
+	}
+	result, err := allocate_task_quotas.Run(ctx, allocate_task_quotas.Input{
+		Programs:                programs,
+		Balance:                 balance,
+		BalancePolicySHA256:     e.manifest.PolicyFiles.Balance.SHA256,
+		PlanSeed:                e.manifest.PlanSeed,
+		ImplementationScope:     e.manifest.ImplementationScope,
+		OutputPath:              output,
+		PlanVersion:             version,
+		SupportPath:             supportPath,
+		SupportFixtures:         supportFixtures,
+		SupportFixtureSetSHA256: e.manifest.SupportFixtures.FixtureSetSHA256,
+		Limits:                  limits,
+		ArtifactIdentitySHA256:  e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
+		GeneratorVersion:        e.manifest.GeneratorVersion,
+		Jobs:                    jobs,
+		Logger:                  e.logger,
+	})
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	return pipelineStageResult{RowCount: int64(result.TaskCount), Outputs: map[string]string{"part": result.PartPath}}, nil
+}

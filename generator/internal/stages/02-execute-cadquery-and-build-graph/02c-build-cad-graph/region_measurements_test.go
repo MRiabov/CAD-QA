@@ -65,7 +65,7 @@ func TestRegionMeasurementsCopyTheMeasuredSolid(t *testing.T) {
 func TestProfileAreaMeasurementCopiesTheRuntimeRow(t *testing.T) {
 	cadQueryProfileKey := uuid.MustParse("00000000-0000-5000-8000-000000000012")
 	b := &builder{
-		graph: graph{entityKeys: map[string]uuid.UUID{"op:000002:0": cadQueryProfileKey}},
+		graph: graph{cadQueryProfileKeys: map[string]uuid.UUID{"op:000002:0": cadQueryProfileKey}},
 		records: extraction{CadQueryProfileAreas: []iocontracts.RuntimeProfileAreaRow{
 			{
 				CadQueryProfileID: "op:000002:0",

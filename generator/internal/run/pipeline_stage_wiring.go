@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	fetch_program_pool "github.com/MRiabov/CAD-QA/generator/internal/stages/01-external-dataset-etl/01c-fetch-program-pool"
 	write_external_dataset_manifest "github.com/MRiabov/CAD-QA/generator/internal/stages/01-external-dataset-etl/01e-write-external-dataset-manifest"
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
-	allocate_task_quotas "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03a-allocate-task-quotas"
 	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
 	render_prompt_and_choices "github.com/MRiabov/CAD-QA/generator/internal/stages/04-render-prompt-and-choices"
 	validate_and_export_release "github.com/MRiabov/CAD-QA/generator/internal/stages/05-validate-and-export-release"
@@ -98,14 +96,7 @@ func (e *environment) pipelineStage01b(ctx context.Context) (pipelineStageResult
 }
 
 func (e *environment) pipelineStage01c(ctx context.Context) (pipelineStageResult, error) {
-	selectionParts, err := e.successParts(iocontracts.Stem01bSelectProgramPool)
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	if len(selectionParts) != 1 {
-		return pipelineStageResult{}, fmt.Errorf("01c needs one selection part, found %d", len(selectionParts))
-	}
-	selection, err := fetch_program_pool.ReadSelection(selectionParts[0])
+	selection, err := e.selection()
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
@@ -195,11 +186,7 @@ func (e *environment) pipelineStage01d(ctx context.Context) (pipelineStageResult
 }
 
 func (e *environment) pipelineStage01e(ctx context.Context) (pipelineStageResult, error) {
-	selectionParts, err := e.successParts(iocontracts.Stem01bSelectProgramPool)
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	selection, err := fetch_program_pool.ReadSelection(selectionParts[0])
+	selection, err := e.selection()
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
@@ -301,88 +288,11 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 	}, nil
 }
 
-// censusShardResidentBytes is one decoded 02c part's measured peak footprint.
-// An 88-program, 226 MB part measured 1.23 GiB peak RSS while its census was
-// derived; the decode bound uses 1.3 GiB per concurrent part so the census
-// cannot outgrow the host's available memory.
-const censusShardResidentBytes = 1300 << 20
-
-func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult, error) {
-	normalized, err := e.normalizedPrograms()
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	graphPrograms, err := e.graphPrograms()
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	byHash := map[string]iocontracts.NormalizedProgram{}
-	for _, program := range normalized {
-		byHash[program.ProgramSHA256] = program
-	}
-	programs := make([]allocate_task_quotas.ProgramGraph, 0, len(graphPrograms))
-	for _, graph := range graphPrograms {
-		program, ok := byHash[graph.ProgramSHA256]
-		if !ok {
-			return pipelineStageResult{}, fmt.Errorf("02c part %s has no normalized program", graph.PartPath)
-		}
-		programs = append(programs, allocate_task_quotas.ProgramGraph{
-			ProgramID:                program.ProgramID,
-			ProgramSHA256:            graph.ProgramSHA256,
-			CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
-			GraphDirectory:           graph.PartPath,
-		})
-	}
-	balance, err := shared.LoadBalancePolicy(e.options.Balance)
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), fmt.Sprintf("task-quota-plan-%d.parquet", allocate_task_quotas.PlanVersion))
-	jobs := e.options.PipelineStageConcurrency(iocontracts.Stem03aAllocateTaskQuotas)
-	// 02c can leave a large heap reserved; return it before reading the bound,
-	// or the census sees the previous stage's footprint instead of the host's.
-	debug.FreeOSMemory()
-	if available := shared.AvailableMemoryBytes(); available > 0 {
-		if bound := MemoryBoundJobs(available, censusShardResidentBytes, 0); bound < 1 {
-			jobs = 1
-		} else if bound < jobs {
-			jobs = bound
-		}
-	}
-	result, err := allocate_task_quotas.Run(ctx, allocate_task_quotas.Input{
-		Programs:               programs,
-		Balance:                balance,
-		BalancePolicySHA256:    e.manifest.PolicyFiles.Balance.SHA256,
-		PlanSeed:               e.manifest.PlanSeed,
-		ImplementationScope:    e.manifest.ImplementationScope,
-		OutputPath:             output,
-		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
-		GeneratorVersion:       e.manifest.GeneratorVersion,
-		Jobs:                   jobs,
-		Logger:                 e.logger,
-	})
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	return pipelineStageResult{RowCount: int64(result.TaskCount), Outputs: map[string]string{"part": result.PartPath}}, nil
-}
-
 func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult, error) {
-	plans, err := e.successParts(iocontracts.Stem03aAllocateTaskQuotas)
+	plan, _, err := e.latestPlan()
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
-	if len(plans) != 1 {
-		return pipelineStageResult{}, fmt.Errorf("03b needs one plan part, found %d", len(plans))
-	}
-	planRows, err := shared.ReadParquet[iocontracts.TaskQuotaPlan](plans[0])
-	if err != nil {
-		return pipelineStageResult{}, err
-	}
-	if len(planRows) != 1 {
-		return pipelineStageResult{}, fmt.Errorf("plan part has %d rows, want 1", len(planRows))
-	}
-	plan := planRows[0]
 	normalized, err := e.normalizedPrograms()
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -440,13 +350,15 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		GeneratorVersion:          e.manifest.GeneratorVersion,
 		ConstructionSeed:          e.manifest.PlanSeed,
 		Limits:                    limits,
+		LedgerPath:                filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
 	outputs := map[string]string{
-		"part_count":    fmt.Sprintf("%d", len(result.PartPaths)),
-		"deficit_count": fmt.Sprintf("%d", result.DeficitCount),
+		"part_count":     fmt.Sprintf("%d", len(result.PartPaths)),
+		"deficit_count":  fmt.Sprintf("%d", result.DeficitCount),
+		"deficit_ledger": filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
 	}
 	for reason, count := range result.RejectionCounts {
 		outputs["rejected_"+reason] = fmt.Sprintf("%d", count)
@@ -540,6 +452,10 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	planParts, err := e.successParts(iocontracts.Stem03aAllocateTaskQuotas)
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
 	result, err := exportRelease(ctx, validate_and_export_release.Input{
 		RunDir:                 e.runDir,
 		RunNumber:              e.manifest.RunNumber,
@@ -551,6 +467,8 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 		FailurePartPaths:       failureParts,
 		CompletenessParts:      completenessParts,
 		DeficitLedgerPath:      filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		SupportTablePath:       filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet"),
+		PlanPartPaths:          planParts,
 		ReleaseRoot:            filepath.Join(e.runDir, "release"),
 		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem05ValidateAndExportRelease),
 		GeneratorVersion:       e.manifest.GeneratorVersion,

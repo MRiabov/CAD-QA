@@ -50,95 +50,14 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := shared.ValidateSelectionPolicy(input.Policy); err != nil {
 		return Output{}, err
 	}
-	inScope := map[iocontracts.UpstreamCollection]bool{}
-	for _, collection := range input.Policy.Scope.Collections {
-		inScope[collection] = true
-	}
-	inScopeTier := map[iocontracts.Tier]bool{}
-	for _, tier := range input.Policy.Scope.Tiers {
-		inScopeTier[tier] = true
-	}
-
-	exclusions := make([]iocontracts.ExclusionRow, 0)
-	byCollection := map[iocontracts.UpstreamCollection][]candidate{}
-	for _, metadata := range input.MetadataRows {
-		tier, err := deriveTier(metadata.UpstreamSubtree)
-		if err != nil {
-			return Output{}, fmt.Errorf("source_id %s: %w", metadata.CADEvolveID, err)
-		}
-		if !inScope[metadata.UpstreamCollection] || !inScopeTier[tier] {
-			exclusions = append(exclusions, iocontracts.ExclusionRow{
-				CADEvolveID:        metadata.CADEvolveID,
-				UpstreamCollection: metadata.UpstreamCollection,
-				Reason:             iocontracts.ExclusionOutOfScopeTier,
-			})
-			continue
-		}
-		byCollection[metadata.UpstreamCollection] = append(byCollection[metadata.UpstreamCollection], candidate{
-			metadata: metadata,
-			tier:     tier,
-			order:    selectionOrder(input.Policy.Seed, metadata.CADEvolveID),
-		})
+	exclusions, byCollection, err := buildCandidates(input.Policy, input.MetadataRows)
+	if err != nil {
+		return Output{}, err
 	}
 
 	familyCount := map[string]int{}
 	active := make([]iocontracts.ProgramSelectionRow, 0, input.Policy.ActiveCount)
 	reserve := make([]iocontracts.ProgramSelectionRow, 0, input.Policy.ReserveCount.Max)
-	// Walk the policy's collection order, not the map: duplicate exclusions are
-	// emitted inside this loop, and ranging a map permutes them between runs, so
-	// the same input produced different part bytes.
-	processed := make([]iocontracts.UpstreamCollection, 0, len(input.Policy.Scope.Collections))
-	for _, collection := range input.Policy.Scope.Collections {
-		if slices.Contains(processed, collection) {
-			continue
-		}
-		processed = append(processed, collection)
-		candidates := byCollection[collection]
-		if len(candidates) == 0 {
-			continue
-		}
-		slices.SortFunc(candidates, func(left, right candidate) int {
-			return strings.Compare(left.order, right.order)
-		})
-		// Deduplicate by normalized program text hash within one collection. The
-		// survivor keeps the position of the hash's first row in `order`, so the
-		// hash indexes that row instead of the id: a duplicate then costs one
-		// lookup, where searching `unique` for the previous survivor was
-		// quadratic in the duplicate count and dominated a full-pool selection.
-		survivorIndex := map[string]int{}
-		unique := candidates[:0]
-		for _, item := range candidates {
-			hash := item.metadata.NormalizedSourceCodeHash
-			if hash == "" {
-				unique = append(unique, item)
-				continue
-			}
-			index, seen := survivorIndex[hash]
-			if !seen {
-				survivorIndex[hash] = len(unique)
-				unique = append(unique, item)
-				continue
-			}
-			kept := unique[index].metadata.CADEvolveID
-			if item.metadata.CADEvolveID < kept {
-				// This row is the survivor; the earlier one becomes the exclusion.
-				exclusions = append(exclusions, iocontracts.ExclusionRow{
-					CADEvolveID:        kept,
-					UpstreamCollection: collection,
-					Reason:             iocontracts.ExclusionDuplicateHash,
-				})
-				unique[index] = item
-				continue
-			}
-			exclusions = append(exclusions, iocontracts.ExclusionRow{
-				CADEvolveID:        item.metadata.CADEvolveID,
-				UpstreamCollection: collection,
-				Reason:             iocontracts.ExclusionDuplicateHash,
-			})
-		}
-		byCollection[collection] = unique
-	}
-
 	// The policy fills in four passes with a fixed precedence: tag minima, then
 	// collection minima, then a proportional split of the remaining seats, then
 	// the reserve. The hard cap holds at every pass; a lower-priority target never
@@ -165,6 +84,26 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		activeTags[cadevolveID] = item.metadata.FeatureTags
 		active = append(active, selectionRow(item, family, iocontracts.PoolActive))
 		return true
+	}
+	// The required programs are the coverage fixture set: select them before
+	// every other pass, so the run's 02c output always holds the graphs the
+	// support table is an observation over. A required program counts toward
+	// active_count and the family cap like any other row; a policy that cannot
+	// seat one is an input error, not a silent exclusion.
+	byID := make(map[string]candidate, len(input.Policy.RequiredIDs))
+	for _, collection := range input.Policy.Scope.Collections {
+		for _, item := range byCollection[collection] {
+			byID[item.metadata.CADEvolveID] = item
+		}
+	}
+	for _, cadevolveID := range input.Policy.RequiredIDs {
+		item, ok := byID[cadevolveID]
+		if !ok {
+			return Output{}, fmt.Errorf("required program %s is not in scope or was excluded as a duplicate", cadevolveID)
+		}
+		if !addActive(item) {
+			return Output{}, fmt.Errorf("required program %s does not fit the active count or the family cap", cadevolveID)
+		}
 	}
 	activeIn := func(collection iocontracts.UpstreamCollection) int {
 		count := 0

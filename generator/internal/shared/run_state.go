@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -501,6 +502,9 @@ type PartMetadata struct {
 	SchemaVersion          string
 	GeneratorVersion       string
 	Complete               bool
+	// Extra carries table-specific key/value metadata, such as the support
+	// table's vocabulary and fixture set. Keys are written in sorted order.
+	Extra map[string]string
 }
 
 // ParquetMetadata renders the documented key/value pairs.
@@ -521,7 +525,16 @@ func (m PartMetadata) ParquetMetadata() []parquet.WriterOption {
 	if m.Complete {
 		complete = "true"
 	}
-	return append(options, parquet.KeyValueMetadata("cadqa.complete", complete))
+	options = append(options, parquet.KeyValueMetadata("cadqa.complete", complete))
+	keys := make([]string, 0, len(m.Extra))
+	for key := range m.Extra {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		options = append(options, parquet.KeyValueMetadata(key, m.Extra[key]))
+	}
+	return options
 }
 
 // ReadPartMetadata reads a part's Parquet metadata. A directory part is read

@@ -17,6 +17,7 @@ func buildManifest(
 	completeness []iocontracts.GraphCompletenessReport,
 	releaseID string,
 	tableHash iocontracts.Sha256,
+	supportTable *SupportTableRef,
 ) (iocontracts.ReleaseManifest, error) {
 	external, err := readExternalManifest(input.ExternalManifestPath)
 	if err != nil {
@@ -68,6 +69,14 @@ func buildManifest(
 		return iocontracts.ReleaseManifest{}, err
 	}
 	graphCompleteness := graphCompletenessRow(completeness)
+	var supportSchemaVersion *string
+	var supportTableSHA256 *string
+	if supportTable != nil {
+		schema := supportTable.SchemaVersion
+		hash := supportTable.SHA256
+		supportSchemaVersion = &schema
+		supportTableSHA256 = &hash
+	}
 	return iocontracts.ReleaseManifest{
 		ReleaseID:                         releaseID,
 		SchemaVersion:                     1,
@@ -96,8 +105,8 @@ func buildManifest(
 		BalancePolicySHA256:               string(input.Manifest.PolicyFiles.Balance.SHA256),
 		ChecksPolicyVersion:               input.Manifest.PolicyFiles.Checks.Version,
 		ChecksPolicySHA256:                string(input.Manifest.PolicyFiles.Checks.SHA256),
-		SupportSchemaVersion:              nil,
-		SupportTableSHA256:                nil,
+		SupportSchemaVersion:              supportSchemaVersion,
+		SupportTableSHA256:                supportTableSHA256,
 		Checks:                            []iocontracts.CheckReportRow{graphCompleteness},
 		KnownMisses:                       nil,
 		ReviewLedgerSHA256:                nil,

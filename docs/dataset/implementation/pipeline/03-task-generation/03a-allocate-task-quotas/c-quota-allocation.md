@@ -211,11 +211,14 @@ its family is the program's family; the other row is excluded from the plan and
 the conflict is recorded, because `task_id` is keyed on `program_sha256` and two
 families for one program would put one task in two splits.
 
-When `usable_program_count` is below `policy.usable_floor` from `01b`, the plan
-records a `capacity_deficit` with detail `program_floor_short`. `03c` resolve
-deficits resolves it by promoting reserve programs through the slow loop; when
-the reserve is exhausted and the floor is still missed, it records an
-`AcceptedMiss` and the `programs_min` check blocks the export.
+When `usable_program_count` is below `policy.usable_floor` from `01b`, `03c`
+records a `capacity_deficit` entry with detail `program_floor_short` in the
+deficit ledger, against the synthetic target
+`(0, target_category, pool)`. The row is not a task cell: it names the pool,
+and step 0 keeps it out of the 1–5 task vocabulary. `03c` resolves it by
+promoting reserve programs through the slow loop; when the reserve is exhausted
+and the floor is still missed, it records an `AcceptedMiss` and the
+`programs_min` check blocks the export.
 
 Use `usable_program_count = max(1, active_programs_with_graph)` for active
 programs with a CAD graph:

@@ -173,12 +173,16 @@ A **CadQuery profile area** is the area the sketch's pending wires enclose on
 its CadQuery workplane, before the solid-producing operation consumes them.
 `02b` measures the run's whole wire set at the sketch's closing call — its last
 call that adds a wire — and builds one face from all the wires, so an
-overlapping wire counts once and a contained wire is a hole. It writes one
-`runtime_profile_areas` row keyed by the AST `profile_id`. A wire set the kernel
-cannot turn into a face is a `geometry_capture` failure: a closure the contract
-cannot measure is not silently given an area of zero. An open run has no row. A
-construction call (`forConstruction`) adds no wire and is not a CadQuery profile
-(`EX-28`), and neither is a point set (`pushPoints`).
+overlapping wire counts once and a contained wire is a hole. The measured set is
+the wires that lie on the closing call's CadQuery workplane:
+`workplane(offset=)` keeps the receiver's wires in the same CadQuery context,
+and a wire the context still holds from a receiver on another plane is not part
+of this run's area. It writes one `runtime_profile_areas` row keyed by the AST
+`profile_id`. A wire set the kernel cannot turn into a face is a
+`geometry_capture` failure: a closure the contract cannot measure is not
+silently given an area of zero. An open run has no row. A construction call
+(`forConstruction`) adds no wire and is not a CadQuery profile (`EX-28`), and
+neither is a point set (`pushPoints`).
 
 ### Execution timing report
 

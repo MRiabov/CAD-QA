@@ -33,6 +33,7 @@ smaller run can inject its own:
 | `feature_tag_minimum` | 50 | Active programs per required feature tag. |
 | `tag_list` | `void_cut`, `kernel_face_selector`, `kernel_edge_selector`, `profile_polyline`, `path_curve` | Feature tags that carry a minimum. |
 | `usable_floor` | 1,000 | Usable active programs a run needs. |
+| `required_ids` | the coverage fixtures' `source_id` values | Programs pinned into the active selection before every other pass. The run fills it from the committed coverage fixture set; it counts toward `active_count` and `family_cap`. |
 
 For P0/P1, the in-scope set is C only: `ABC-C`, `CADEvolve-C-core`, and
 `ShapeNet-C`. P2 adds P as a separately sized pool; this policy applies inside
@@ -40,6 +41,12 @@ each tier pool, not across a combined C+P total.
 
 Within the in-scope pool:
 
+0. Select every `required_ids` program first. The run fills the field from the
+   committed coverage fixture set, so the run's `02c` output always holds the
+   graphs the task reasoning step support table is an observation over. A
+   required program counts toward `active_count` and `family_cap`; a policy that
+   cannot seat one is an input error, not a silent exclusion, and a required ID
+   that is absent from the metadata or excluded as a duplicate fails `01b`.
 1. Deduplicate by `normalized_source_code_hash` within each collection. Do not
    deduplicate across collections or across P and C. Within each duplicate
    group, keep the record with the lexicographically smallest `source_id`;

@@ -107,9 +107,11 @@ capability and the set grows by one program.
 There are two artifacts, and they are different things:
 
 - **Expected table.** `pipeline/testing/support-table.json`, reviewed like code.
-  It carries the full vocabulary with `implementation_scope` per row, so it is
-  scope-independent. A diff claims that a value became possible or impossible,
-  and the reviewer asks which fixture or rule changed.
+  It carries the declared vocabulary with `implementation_scope` per row, so it
+  is scope-independent. P0 is the only scope whose value set is declared; the
+  P1 and P2 rows join the file when their requirement marks do. A diff claims
+  that a value became possible or impossible, and the reviewer asks which
+  fixture or rule changed.
 - **Produced table.** `<run>/03a-allocate-task-quotas/support/support.parquet`,
   written by `03a` from the same derivation and filtered to the run's
   implementation scope. `05` reads this table; the release directory does not

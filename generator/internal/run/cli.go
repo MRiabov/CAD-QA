@@ -69,6 +69,7 @@ type RunOptions struct {
 	Prompts                   string
 	TolerancePolicy           string
 	ScopeConstants            string
+	CoverageFixtures          string
 	ExternalBenchmark         string
 	ExternalBenchmarkID       string
 	ExternalBenchmarkRevision string
@@ -164,19 +165,20 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, stdout, stderr io.Writer) int {
 	flags := newFlagSet("run", stderr)
 	options := RunOptions{
-		RunsRoot:        "runs",
-		Interrupt:       interrupt,
-		Scope:           ScopeP0,
-		Balance:         "generator/config/balance.yaml",
-		Checks:          "generator/config/release-checks.yaml",
-		Prompts:         "generator/config/prompts.yaml",
-		TolerancePolicy: "generator/config/tolerance.yaml",
-		ScopeConstants:  "generator/config/scope-constants.yaml",
-		Jobs:            runtime.NumCPU(),
-		ShardCount:      DefaultShardCount,
-		FlushInterval:   30 * time.Second,
-		FlushRows:       10000,
-		LogLevel:        LogLevelInfo,
+		RunsRoot:         "runs",
+		Interrupt:        interrupt,
+		Scope:            ScopeP0,
+		Balance:          "generator/config/balance.yaml",
+		Checks:           "generator/config/release-checks.yaml",
+		Prompts:          "generator/config/prompts.yaml",
+		TolerancePolicy:  "generator/config/tolerance.yaml",
+		ScopeConstants:   "generator/config/scope-constants.yaml",
+		CoverageFixtures: DefaultCoverageFixturesPath,
+		Jobs:             runtime.NumCPU(),
+		ShardCount:       DefaultShardCount,
+		FlushInterval:    30 * time.Second,
+		FlushRows:        10000,
+		LogLevel:         LogLevelInfo,
 	}
 	var planSeed, releaseSeed int64
 	var force string
@@ -194,6 +196,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.Prompts, "prompts", options.Prompts, "prompt template file")
 	flags.StringVar(&options.TolerancePolicy, "tolerance-policy", options.TolerancePolicy, "tolerance policy file")
 	flags.StringVar(&options.ScopeConstants, "scope-constants", options.ScopeConstants, "implementation-scope constants file")
+	flags.StringVar(&options.CoverageFixtures, "coverage-fixtures", options.CoverageFixtures, "committed coverage fixture set the support table is derived over")
 	flags.StringVar(&options.ExternalBenchmark, "external-benchmark", "", "pinned external benchmark program set")
 	flags.StringVar(&options.ExternalBenchmarkID, "external-benchmark-id", "", "benchmark name")
 	flags.StringVar(&options.ExternalBenchmarkRevision, "external-benchmark-revision", "", "benchmark revision")

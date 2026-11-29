@@ -234,7 +234,7 @@ func TestAbsenceLedgerCapacityFromDeficit(t *testing.T) {
 	family := "fam-1"
 	capacity := iocontracts.DeficitCapacity
 	probe := iocontracts.DeficitProbe
-	detail := "family_quota_short"
+	detail := iocontracts.DetailFamilyQuotaShort
 	ledger, err := DeriveAbsenceLedger(AbsenceInput{
 		RunID:     "cadqarun:test",
 		ReleaseID: "cadqarel:test",
@@ -272,7 +272,7 @@ func TestAbsenceLedgerCapacityFromDeficit(t *testing.T) {
 	if got, want := capacityRow.SubjectIdentity, "capacity:answer_meaning=volume@fam-1@3"; got != want {
 		t.Fatalf("capacity identity = %q, want %q", got, want)
 	}
-	if capacityRow.ReasonCode == nil || *capacityRow.ReasonCode != detail {
+	if capacityRow.ReasonCode == nil || *capacityRow.ReasonCode != string(detail) {
 		t.Fatalf("capacity reason = %v, want %q", capacityRow.ReasonCode, detail)
 	}
 	capabilityRow := ledger.Rows[0]

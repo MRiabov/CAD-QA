@@ -279,16 +279,20 @@ type TaskQuotaPlan struct { // Parquet
 }
 ```
 
-## 03a/03b — DeficitLedger
+## 03a/03b/03c — DeficitLedger
 
 ```go
 type DeficitLedger struct { // JSON
-	PlanVersion    int             `json:"plan_version"`
-	UpdateSequence int64           `json:"update_sequence"`
-	Entries        []DeficitEntry  `json:"entries"`
+	PlanVersion    int               `json:"plan_version"`
+	UpdateSequence int64             `json:"update_sequence"`
+	ExpansionRound int               `json:"expansion_round"`
+	Reassignments  map[string]int    `json:"reassignments"`
+	Entries        []DeficitEntry    `json:"entries"`
+	Decisions      []DeficitDecision `json:"decisions"`
 }
 
 type DeficitEntry struct {
+	PipelineStage      PipelineStageStem  `json:"pipeline_stage"`
 	QuotaTarget        QuotaTargetRef     `json:"quota_target"`
 	CadevolveProgramFamilyID *string       `json:"cadevolve_program_family_id"`
 	AcceptedCount      int                 `json:"accepted_count"`
@@ -305,12 +309,26 @@ type QuotaTargetRef struct {
 	QuotaDimension         QuotaDimension `json:"quota_dimension"`
 	DimensionValue         string         `json:"dimension_value"`
 }
+
+// ProgramFloorTarget is the synthetic target for a pool below usable_floor.
+var ProgramFloorTarget = QuotaTargetRef{0, DimensionTargetCategory, "pool"}
 ```
 
-`DeficitClass` is owned by `03c`; `03b` records it directly when it knows it.
+`pipeline_stage` names the producer: `03b` replaces its own construction and
+probe entries and keeps the `03a` allocation entries, so a pool-floor row
+survives the next construction pass. `DeficitClass` is owned by `03c`; `03b`
+records it directly when it knows it.
 `AllocationDetail` is owned by `03a`. A task contributes to several quota
 targets, so accepted counts are independent and are never summed across
-dimensions.
+dimensions. `03b` replaces `entries` and keeps `decisions` and
+`expansion_round`; `03c` writes one decision for every entry at its plan
+version, replacing an earlier decision set for that same version and
+incrementing `update_sequence`. `expansion_round` is the controller loop's
+resume point: a program request increments it, and a round at or beyond the
+plan's `expansion_rounds` records accepted misses. `reassignments` counts the
+fast-loop changes already tried per quota target, so a capacity deficit that a
+reassignment did not fill escalates to the slow loop instead of repeating. The
+ledger is the only artifact the controller writes.
 
 ## 03b — TaskDefinition
 
@@ -591,32 +609,51 @@ The validity check names are the closed set in
 ## 03c — control records
 
 ```go
+type QuotaCapability struct {
+	Dimension QuotaDimension `json:"quota_dimension"`
+	Value     string         `json:"dimension_value"`
+}
+
+type ReassignmentKind string
+
+const (
+	ReassignmentRaiseAttemptBudget ReassignmentKind = "raise_attempt_budget"
+	ReassignmentAddFamilyQuota     ReassignmentKind = "add_family_quota"
+)
+
+type ReassignmentChange struct {
+	ChangeKind               ReassignmentKind `json:"change_kind"`
+	CadevolveProgramFamilyID string           `json:"cadevolve_program_family_id"`
+	TaskReasoningStepCount   int              `json:"task_reasoning_step_count"`
+	Count                    int              `json:"count"`
+}
+
 type ProgramReassignmentRequest struct { // JSON control record
-	QuotaTarget             QuotaTargetRef `json:"quota_target"`
-	CurrentFamilyAssignment FamilyAssignment `json:"current_family_assignment"`
-	CurrentFamilyQuota      int            `json:"current_family_quota"`
-	AcceptedCounts          map[string]int `json:"accepted_counts"`
-	RemainingCounts         map[string]int `json:"remaining_counts"`
-	UnassignedFamilies      []string       `json:"unassigned_families"`
-	UnusedCapacity          map[string]int `json:"unused_capacity"`
-	RequestedChange         string         `json:"requested_change"`
-	RetryBudget             int            `json:"retry_budget"`
-	PlanVersion             int            `json:"plan_version"`
+	QuotaTarget             QuotaTargetRef     `json:"quota_target"`
+	CurrentFamilyAssignment FamilyAssignment   `json:"current_family_assignment"`
+	CurrentFamilyQuota      int                `json:"current_family_quota"`
+	AcceptedCounts          map[string]int     `json:"accepted_counts"`
+	RemainingCounts         map[string]int     `json:"remaining_counts"`
+	UnassignedFamilies      []string           `json:"unassigned_families"`
+	UnusedCapacity          map[string]int     `json:"unused_capacity"`
+	RequestedChange         ReassignmentChange `json:"requested_change"`
+	RetryBudget             int                `json:"retry_budget"`
+	PlanVersion             int                `json:"plan_version"`
 }
 
 type ProgramRequest struct { // JSON control record
-	QuotaTarget            QuotaTargetRef   `json:"quota_target"`
-	MissingCapability      ClueConstructor  `json:"missing_capability"`
-	AcceptedCounts         map[string]int   `json:"accepted_counts"`
-	RemainingCounts        map[string]int   `json:"remaining_counts"`
-	FeatureTags            []FeatureTag     `json:"feature_tags"`
-	Collections            []string         `json:"collections"`
-	FamilyConstraints      []string         `json:"family_constraints"`
+	QuotaTarget            QuotaTargetRef    `json:"quota_target"`
+	MissingCapability      QuotaCapability   `json:"missing_capability"`
+	AcceptedCounts         map[string]int    `json:"accepted_counts"`
+	RemainingCounts        map[string]int    `json:"remaining_counts"`
+	FeatureTags            []FeatureTag      `json:"feature_tags"`
+	Collections            []string          `json:"collections"`
+	FamilyConstraints      []string          `json:"family_constraints"`
 	Mode                   ProgramRequestMode `json:"mode"`
-	RequestedProgramCount  int              `json:"requested_program_count"`
-	MaxGraphBuildBudget    int              `json:"max_graph_build_budget"`
-	Reason                 string           `json:"reason"`
-	PlanVersion            int              `json:"plan_version"`
+	RequestedProgramCount  int               `json:"requested_program_count"`
+	MaxGraphBuildBudget    int               `json:"max_graph_build_budget"`
+	Reason                 string            `json:"reason"`
+	PlanVersion            int               `json:"plan_version"`
 }
 
 type AcceptedMiss struct { // JSON control record
@@ -626,7 +663,28 @@ type AcceptedMiss struct { // JSON control record
 	Owner          string         `json:"owner"`
 	PlanVersion    int            `json:"plan_version"`
 }
+
+type DeficitDecisionKind string
+
+const (
+	DecisionReassignment  DeficitDecisionKind = "program_reassignment_request"
+	DecisionProgramRequest DeficitDecisionKind = "program_request"
+	DecisionAcceptedMiss  DeficitDecisionKind = "accepted_miss"
+	DecisionNoRequest     DeficitDecisionKind = "no_request"
+)
+
+type DeficitDecision struct {
+	DecisionKind   DeficitDecisionKind        `json:"decision_kind"`
+	QuotaTarget    QuotaTargetRef             `json:"quota_target"`
+	DeficitClass   DeficitClass               `json:"deficit_class"`
+	Reassignment   *ProgramReassignmentRequest `json:"reassignment,omitempty"`
+	ProgramRequest *ProgramRequest            `json:"program_request,omitempty"`
+	Miss           *AcceptedMiss              `json:"accepted_miss,omitempty"`
+	Note           string                     `json:"note,omitempty"`
+}
 ```
 
 `ProgramRequest` is answered by `01b` with a `ProgramSelectionDelta`; the
-request itself is not a selection artifact.
+request itself is not a selection artifact. Every decision is appended to the
+`DeficitLedger` the controller read, so the request, the accepted miss, and the
+no-request ruling are all recorded with their plan version.

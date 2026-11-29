@@ -23,12 +23,26 @@ import (
 
 // Input is one 03a pass.
 type Input struct {
-	Programs               []ProgramGraph
-	Balance                shared.BalancePolicy
-	BalancePolicySHA256    iocontracts.Sha256
-	PlanSeed               int64
-	ImplementationScope    iocontracts.ImplementationScope
-	OutputPath             string
+	Programs            []ProgramGraph
+	Balance             shared.BalancePolicy
+	BalancePolicySHA256 iocontracts.Sha256
+	PlanSeed            int64
+	ImplementationScope iocontracts.ImplementationScope
+	OutputPath          string
+	// PlanVersion is the revision this derive writes. Zero uses the initial
+	// PlanVersion; a slow-loop replan passes the prior revision plus one.
+	PlanVersion int
+	// SupportPath is where the derivation writes support/support.parquet. The
+	// plan records its hash, so it is required.
+	SupportPath string
+	// SupportFixtures is the committed coverage fixture set the support table is
+	// an observation over. Every fixture must have an accepted graph in the pool.
+	SupportFixtures []SupportFixtureRef
+	// SupportFixtureSetSHA256 is the manifest's hash of the fixture program set.
+	SupportFixtureSetSHA256 iocontracts.Sha256
+	// Limits are the constructor's four count bounds, read from the
+	// scope-constants record. The support derivation runs the same constructor.
+	Limits                 shared.ConstructionLimits
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
 	// Jobs bounds how many 02c shard parts decode at once. Zero or negative
@@ -36,6 +50,13 @@ type Input struct {
 	Jobs int
 	// Logger records shard progress. A nil logger discards.
 	Logger *slog.Logger
+}
+
+// SupportFixtureRef names one coverage fixture by its stable ID and program
+// hash. The graph is found in the run's 02c output by the hash.
+type SupportFixtureRef struct {
+	FixtureID     string
+	ProgramSHA256 string
 }
 
 // ProgramGraph is one program's graph location and family.
@@ -50,6 +71,7 @@ type ProgramGraph struct {
 type Output struct {
 	PartPath     string
 	TaskCount    int
+	PlanVersion  int
 	FamilyCount  int
 	EntityCounts map[iocontracts.TargetCategory]int
 }
@@ -91,9 +113,12 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		capacities[family] = capacity
 		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, perProgram, capacity)
 	}
-	support := buildSupport(entries)
+	support, supportSchemaVersion, supportTableSHA256, err := deriveRunSupport(ctx, input, programs)
+	if err != nil {
+		return Output{}, err
+	}
 	if len(support.steps) == 0 {
-		return Output{}, fmt.Errorf("03a found no P0 cell the current graphs can construct")
+		return Output{}, fmt.Errorf("03a found no P0 cell the coverage fixture set can construct")
 	}
 	shares, err := stepShares(input.Balance, input.ImplementationScope, support.steps)
 	if err != nil {
@@ -125,7 +150,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			Split:                    split,
 			TaskQuota:                familyTaskQuota,
 			TaskReasoningStepQuotas:  stepQuotas,
-			QuotaTargets:             familyTargets(familyProfile, stepQuotas, input.Balance, input.PlanSeed),
+			QuotaTargets:             familyTargets(familyProfile, stepQuotas, support, input.Balance, input.PlanSeed),
 		}
 		plannedTasks += familyTaskQuota
 		for _, step := range supportedSteps {
@@ -154,6 +179,8 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		Seed:                          input.PlanSeed,
 		BalancePolicyVersion:          input.Balance.Version,
 		BalancePolicySHA256:           string(input.BalancePolicySHA256),
+		SupportSchemaVersion:          supportSchemaVersion,
+		SupportTableSHA256:            supportTableSHA256,
 		TaskReasoningStepQuotas:       quotas,
 		QuotaTargets:                  targets,
 		ClueQuotas:                    clueQuotas,
@@ -168,6 +195,11 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		ExpansionGrowthSharePerRound:  input.Balance.Expansion.GrowthSharePerRound,
 		Subset:                        subsets,
 	}
+	if input.PlanVersion > 0 && input.PlanVersion != PlanVersion {
+		plan.PlanVersion = input.PlanVersion
+		parent := input.PlanVersion - 1
+		plan.ParentPlanVersion = &parent
+	}
 	if err := shared.WriteParquetPart(input.OutputPath, []iocontracts.TaskQuotaPlan{plan}, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
 		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
@@ -177,9 +209,14 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}); err != nil {
 		return Output{}, err
 	}
+	plannedTasks = 0
+	for _, assignment := range plan.FamilyAssignment {
+		plannedTasks += assignment.TaskQuota
+	}
 	return Output{
 		PartPath:     input.OutputPath,
 		TaskCount:    plannedTasks,
+		PlanVersion:  plan.PlanVersion,
 		FamilyCount:  len(familyIDs),
 		EntityCounts: entityCounts,
 	}, nil

@@ -12,8 +12,11 @@ import (
 // Committed fixture set paths, relative to the repository root the CLI assumes
 // for its other policy defaults.
 const (
-	coverageFixturesPath  = "docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json"
-	rejectionFixturesPath = "docs/dataset/implementation/pipeline/testing/fixtures/rejection-fixtures.json"
+	// DefaultCoverageFixturesPath is the committed coverage fixture set the
+	// support table is derived over. A run may name another file.
+	DefaultCoverageFixturesPath = "docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json"
+	coverageFixturesPath        = DefaultCoverageFixturesPath
+	rejectionFixturesPath       = "docs/dataset/implementation/pipeline/testing/fixtures/rejection-fixtures.json"
 )
 
 // FixtureCapability is why a coverage fixture was chosen from the pinned pool.
@@ -112,6 +115,37 @@ func loadRejectionFixturesFrom(path string) (rejectionFixtureDocument, error) {
 		return document, fmt.Errorf("decode rejection fixtures %s: %w", path, err)
 	}
 	return document, nil
+}
+
+// supportFixtureRef is one coverage fixture's stable ID, upstream `source_id`,
+// and program hash. 01b pins the `source_id` into the active pool, and 03a finds
+// the graph in the run's 02c output by the hash.
+type supportFixtureRef struct {
+	FixtureID     string
+	CADEvolveID   string
+	ProgramSHA256 string
+}
+
+// loadSupportFixtureRefs reads the committed coverage fixture set's IDs and
+// hashes in file order.
+func loadSupportFixtureRefs() ([]supportFixtureRef, error) {
+	return loadSupportFixtureRefsFrom(coverageFixturesPath)
+}
+
+func loadSupportFixtureRefsFrom(path string) ([]supportFixtureRef, error) {
+	document, err := loadCoverageFixturesFrom(path)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]supportFixtureRef, 0, len(document.Programs))
+	for _, program := range document.Programs {
+		refs = append(refs, supportFixtureRef{
+			FixtureID:     program.FixtureID,
+			CADEvolveID:   program.CADEvolveID,
+			ProgramSHA256: program.ProgramSHA256,
+		})
+	}
+	return refs, nil
 }
 
 // loadSupportFixtures hashes the sorted program_sha256 values of the committed

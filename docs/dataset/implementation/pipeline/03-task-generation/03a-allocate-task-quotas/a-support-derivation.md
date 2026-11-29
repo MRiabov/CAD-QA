@@ -57,6 +57,27 @@ value and task reasoning step count, with the row schema in
 - The table is not copied into the release. It is a run input to the coverage
   and balance checks, and their rows carry `supported_cell` and `reason_code`.
 
+## Reason assignment
+
+The probe decides support; a reason only explains a cell the constructor did not
+produce. `03a` assigns the first applicable code in the closed precedence order
+from
+[`task-step-support.md`](../../../task-step-support.md#the-produced-table):
+
+| Row | Code |
+|---|---|
+| A target category no fixture census contains | `target_not_identifiable` |
+| A step-1 target category with more than one candidate in every fixture | `task_reasoning_step_count_too_low` |
+| `comparison` below step 2 | `prior_candidates_required` |
+| `selected_in_earlier_clue` below step 2 | `prior_candidates_required` |
+| An answer format no in-scope answer meaning uses | `answer_format_incompatible` |
+| Everything else | `no_valid_construction` |
+
+`reference_entity_required` and `ambiguous_target` stay in the closed set
+without a P0 cell proving them. The branches are disjoint by dimension, so no
+two codes compete on one row; the table's precedence list remains the tie-break
+rule.
+
 ## What the census cannot see
 
 The census answers what one accepted graph offers. A capability the extraction

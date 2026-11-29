@@ -124,7 +124,8 @@ generator/
       extraction.go                        CadQuery AST and runtime result models, FailureTombstone
       graph.go                             CadGraph, GraphCompletenessReport, graph entity, relation, and measurement models
       task.go                              TaskQuotaPlan, QuotaTarget, ProgramCapabilityCensus, TaskDefinition, DeficitLedger, control records
-      release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport, TaskReasoningStepSupportRow
+      release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport
+      support.go                           TaskReasoningStepSupportRow, SupportDimension, SupportReason, the in-scope vocabulary
       cross_cutting.go                     FailureRecord, RunManifest, StageCompletionMarker, TolerancePolicy, shared enums
       iocontracts_test.go
     evaluation/                            package evaluation
@@ -140,6 +141,8 @@ generator/
       cli.go                               `run`, `status`, `list`, and `eval` flag parsing
       evaluation.go                        `eval prompt-only` and `eval grade` commands
       resume.go                            resume, force, part scan, stale-part removal
+      controller.go                        03c loop and the fast and slow re-entry
+      selection.go                         merged selection and latest plan readers
       status.go                            `status` command
       list.go                              `list` command
       lock.go                              run lock and allocation lock
@@ -212,7 +215,8 @@ generator/
           construct_task_definitions_test.go
           shortcut_resistance_test.go      P1 gate unit test
         03c-resolve-deficits/              package resolve_deficits
-          resolve_deficits.go
+          resolve_deficits.go              controller entry and decisions
+          classify.go                      allocation detail to deficit class
           resolve_deficits_test.go
       04-render-prompt-and-choices/        package render_prompt_and_choices
         render_prompt_and_choices.go

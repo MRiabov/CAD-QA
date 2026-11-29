@@ -51,6 +51,10 @@ is not a missing capability.
 `pipeline/testing/support-table.json` is the checked-in expected table: one row
 per dimension value and task reasoning step count, with `supported` and
 `reason_code`, over the full vocabulary with `implementation_scope` per row.
+**Status:** `exists` — the expected table carries the P0 vocabulary; P1 and P2
+rows wait on their requirement marks. The witness tier is
+`TestSupportTableOverCoverageFixtures`, which builds each committed fixture's
+graph and compares the derivation with the table.
 
 It is reviewed like code. A diff claims that a value became supported or
 unsupported, and the reviewer asks which fixture changed.

@@ -88,7 +88,11 @@ built from the whole pending wire set, not the sum of the calls' faces and not
 the volume the consumer adds or removes: the overlapping rectangles extrude
 `46`, while a `cutBlind` removes `50`. A sketch no operation consumes still has
 one CadQuery profile and its area row. The two-call program through `_execute`
-writes one row (`test_profile_area_has_one_row_per_sketch_run`).
+writes one row (`test_profile_area_has_one_row_per_sketch_run`). A CadQuery
+workplane call with `offset=` between two sections keeps both wires in one
+CadQuery context; the area is the wire set on the closing call's plane, so the
+closing section measures `3421.19` and the non-planar set is not measured
+(`test_offset_workplane_ignores_the_receiver_pending_wire`).
 
 **TDD pin:** pins the emitted pair set, the class composition, the dedupe across
 classes, and the zero-on-touch rule before `02b` emits the table.

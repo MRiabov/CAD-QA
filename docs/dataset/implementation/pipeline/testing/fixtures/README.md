@@ -38,7 +38,7 @@ skeleton checks in
 
 ## Coverage fixtures
 
-**Status:** `exists` — `coverage-fixtures.json`, five programs.
+**Status:** `exists` — `coverage-fixtures.json`, six programs.
 
 Programs that define what the support table means by "supported". See
 [`../00-support-tables.md`](../00-support-tables.md) for the test contract.
@@ -92,8 +92,9 @@ hash of the normalized bytes, and the fixture stores those bytes.
 end with exactly one newline, and keeps `fixture_id`, `source_id`, and the hash
 unique.
 
-A capability no fixture declares is listed with the extraction gap that blocks
-it: `pair_relation` waits on `02b` writing `runtime_pair_distances`. The test
+A capability no fixture declares is listed with the gap that blocks it:
+`pair_relation` has no fixture yet because the plan's pair-answer path is not
+implemented, even though `02b` now writes `runtime_pair_distances`. The test
 fails when the closed list grows and a capability is neither declared nor
 recorded.
 
@@ -106,6 +107,7 @@ recorded.
 | `cylinder-loft-counterbore` | 3 | yes | yes | yes |
 | `box-intersect-extruded-circle` | 4 | yes | yes | yes |
 | `two-circle-loft` | 2 | yes | yes | yes |
+| `gusseted-lattice` | 3 | yes | no | yes |
 
 ## Rejection fixtures
 

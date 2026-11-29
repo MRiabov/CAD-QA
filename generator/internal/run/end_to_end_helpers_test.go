@@ -411,15 +411,27 @@ func replanTaskQuotaPlan(t *testing.T, runDir string) {
 	t.Helper()
 	partsDirectory := filepath.Join(runDir, string(iocontracts.Stem03aAllocateTaskQuotas), "parts")
 	entries, err := os.ReadDir(partsDirectory)
-	if err != nil || len(entries) != 1 {
+	if err != nil || len(entries) == 0 {
 		t.Fatalf("read 03a parts: %v, %d entries", err, len(entries))
 	}
-	path := filepath.Join(partsDirectory, entries[0].Name())
-	rows, err := shared.ReadParquet[iocontracts.TaskQuotaPlan](path)
-	if err != nil || len(rows) != 1 {
-		t.Fatalf("read 03a plan: %v, %d rows", err, len(rows))
+	partPaths := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		partPaths = append(partPaths, filepath.Join(partsDirectory, entry.Name()))
 	}
-	plan := rows[0]
+	sort.Strings(partPaths)
+	path := partPaths[len(partPaths)-1]
+	latest := iocontracts.TaskQuotaPlan{PlanVersion: -1}
+	for _, candidate := range partPaths {
+		rows, err := shared.ReadParquet[iocontracts.TaskQuotaPlan](candidate)
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("read 03a plan %s: %v, %d rows", candidate, err, len(rows))
+		}
+		if rows[0].PlanVersion >= latest.PlanVersion {
+			latest = rows[0]
+			path = candidate
+		}
+	}
+	plan := latest
 	plan.PlanVersion++
 	metadata, err := shared.ReadPartMetadata(path)
 	if err != nil {
@@ -439,7 +451,7 @@ func replanTaskQuotaPlan(t *testing.T, runDir string) {
 	if err != nil || marker == nil {
 		t.Fatalf("read 03a marker: %v", err)
 	}
-	hash, err := shared.HashParts([]string{path})
+	hash, err := shared.HashParts(partPaths)
 	if err != nil {
 		t.Fatalf("hash 03a plan: %v", err)
 	}

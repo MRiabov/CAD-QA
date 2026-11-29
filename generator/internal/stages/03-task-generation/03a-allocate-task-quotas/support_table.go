@@ -1,0 +1,154 @@
+package allocate_task_quotas
+
+import (
+	"context"
+	"fmt"
+	"sort"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
+)
+
+// deriveRunSupport derives the run's task reasoning step support table over the
+// coverage fixture set, writes it to support/support.parquet, and returns the
+// plan projection plus the schema version and file hash the plan records.
+//
+// The table is a QA projection of the constructor, not a planning input: 03a
+// calls the same derivation that writes it, so the plan and the table cannot
+// disagree (TG-4).
+func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph) (planSupport, string, string, error) {
+	if input.SupportPath == "" {
+		return planSupport{}, "", "", fmt.Errorf("03a needs a support table path")
+	}
+	if len(input.SupportFixtures) == 0 {
+		return planSupport{}, "", "", fmt.Errorf("03a needs the coverage fixture set")
+	}
+	if input.Limits.Candidates < 1 || input.Limits.Facts < 1 ||
+		input.Limits.Expansions < 1 || input.Limits.Rechecks < 1 {
+		return planSupport{}, "", "", fmt.Errorf("03a needs positive construction limits, got %+v", input.Limits)
+	}
+	bySHA := make(map[string]ProgramGraph, len(programs))
+	for _, program := range programs {
+		bySHA[program.ProgramSHA256] = program
+	}
+	fixtures := make([]construct_task_definitions.SupportFixture, 0, len(input.SupportFixtures))
+	for _, ref := range input.SupportFixtures {
+		program, ok := bySHA[ref.ProgramSHA256]
+		if !ok {
+			return planSupport{}, "", "", fmt.Errorf(
+				"support fixture %s (%s) has no accepted graph in the selected pool",
+				fixtureName(ref), ref.ProgramSHA256,
+			)
+		}
+		fixtures = append(fixtures, construct_task_definitions.SupportFixture{
+			FixtureID:                fixtureName(ref),
+			ProgramID:                program.ProgramID,
+			ProgramSHA256:            program.ProgramSHA256,
+			CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
+			GraphDirectory:           program.GraphDirectory,
+		})
+	}
+	derived, err := construct_task_definitions.DeriveSupportTable(ctx, construct_task_definitions.SupportInput{
+		Fixtures:         fixtures,
+		Scope:            input.ImplementationScope,
+		Seed:             input.PlanSeed,
+		PlanVersion:      PlanVersion,
+		Limits:           input.Limits,
+		FixtureSetSHA256: string(input.SupportFixtureSetSHA256),
+	})
+	if err != nil {
+		return planSupport{}, "", "", err
+	}
+	if err := writeSupportTable(input, derived); err != nil {
+		return planSupport{}, "", "", err
+	}
+	hash, err := shared.SHA256File(input.SupportPath)
+	if err != nil {
+		return planSupport{}, "", "", fmt.Errorf("hash support table: %w", err)
+	}
+	return planSupportFromRows(derived.Rows), iocontracts.SupportSchemaVersion, string(hash), nil
+}
+
+// fixtureName is the stable name a failure message uses.
+func fixtureName(ref SupportFixtureRef) string {
+	if ref.FixtureID != "" {
+		return ref.FixtureID
+	}
+	return ref.ProgramSHA256
+}
+
+// writeSupportTable writes the one support table artifact. It is not a release
+// copy; 05 reads this path and verifies its hash against the plan.
+func writeSupportTable(input Input, derived construct_task_definitions.SupportOutput) error {
+	return shared.WriteParquetPart(input.SupportPath, derived.Rows, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
+		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		SchemaVersion:          iocontracts.SupportSchemaVersion,
+		GeneratorVersion:       input.GeneratorVersion,
+		Complete:               true,
+		Extra: map[string]string{
+			iocontracts.SupportMetadataSchemaVersion:       iocontracts.SupportSchemaVersion,
+			iocontracts.SupportMetadataVocabularyVersion:   derived.VocabularyVersion,
+			iocontracts.SupportMetadataConstructorVersion:  derived.ConstructorVersion,
+			iocontracts.SupportMetadataDerivationVersion:   derived.DerivationVersion,
+			iocontracts.SupportMetadataImplementationScope: string(input.ImplementationScope),
+			iocontracts.SupportMetadataFixtureSetSHA256:    derived.FixtureSetSHA256,
+		},
+	})
+}
+
+// planSupportFromRows projects the table's supported rows into the plan's
+// conditional-share denominator. A value above the scope has no row, so it is
+// neither planned nor accepted.
+func planSupportFromRows(rows []iocontracts.TaskReasoningStepSupportRow) planSupport {
+	support := planSupport{
+		categoriesByStep:     map[int][]iocontracts.TargetCategory{},
+		meaningsByStep:       map[int][]iocontracts.AnswerMeaning{},
+		formatsByStep:        map[int][]iocontracts.AnswerFormat{},
+		clueTypesByStep:      map[int][]iocontracts.ClueType{},
+		reductionFormsByStep: map[int][]iocontracts.ClueReductionForm{},
+	}
+	stepSet := map[int]struct{}{}
+	for _, row := range rows {
+		if !row.Supported {
+			continue
+		}
+		step := int(row.TaskReasoningStepCount)
+		stepSet[step] = struct{}{}
+		switch row.Dimension {
+		case iocontracts.SupportTargetCategory:
+			support.categoriesByStep[step] = appendUniqueValue(support.categoriesByStep[step], iocontracts.TargetCategory(row.Value))
+		case iocontracts.SupportAnswerMeaning:
+			support.meaningsByStep[step] = appendUniqueValue(support.meaningsByStep[step], iocontracts.AnswerMeaning(row.Value))
+		case iocontracts.SupportAnswerFormat:
+			support.formatsByStep[step] = appendUniqueValue(support.formatsByStep[step], iocontracts.AnswerFormat(row.Value))
+		case iocontracts.SupportClueType:
+			support.clueTypesByStep[step] = appendUniqueValue(support.clueTypesByStep[step], iocontracts.ClueType(row.Value))
+		case iocontracts.SupportClueReductionForm:
+			support.reductionFormsByStep[step] = appendUniqueValue(support.reductionFormsByStep[step], iocontracts.ClueReductionForm(row.Value))
+		}
+	}
+	for step := range stepSet {
+		support.steps = append(support.steps, step)
+	}
+	sort.Ints(support.steps)
+	for _, step := range support.steps {
+		sort.Slice(support.categoriesByStep[step], func(left, right int) bool {
+			return support.categoriesByStep[step][left] < support.categoriesByStep[step][right]
+		})
+		sort.Slice(support.meaningsByStep[step], func(left, right int) bool {
+			return support.meaningsByStep[step][left] < support.meaningsByStep[step][right]
+		})
+		sort.Slice(support.formatsByStep[step], func(left, right int) bool {
+			return support.formatsByStep[step][left] < support.formatsByStep[step][right]
+		})
+		sort.Slice(support.clueTypesByStep[step], func(left, right int) bool {
+			return support.clueTypesByStep[step][left] < support.clueTypesByStep[step][right]
+		})
+		sort.Slice(support.reductionFormsByStep[step], func(left, right int) bool {
+			return support.reductionFormsByStep[step][left] < support.reductionFormsByStep[step][right]
+		})
+	}
+	return support
+}
