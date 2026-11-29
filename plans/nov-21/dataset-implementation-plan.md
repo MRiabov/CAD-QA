@@ -51,7 +51,7 @@ by them and by nothing else.
   preservation, the P1 balance bounds, and publication.
 - `P2` may never execute.
 
-Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W4`.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W5`.
 `P0-W1` is the historical name of the closed contract close-out and is not a
 work item. `W` is a work item and the number is dependency order within the
 scope. The suffix is deliberately not `T` or `M`: `task` already means a CAD-QA
@@ -98,6 +98,7 @@ The name is what a person reads and says.
 | `P2-W2` | Arbitrary Python control flow in P-tier programs |
 | `P2-W3` | Kernel-assisted evaluation upper bound |
 | `P2-W4` | Per-cell verified extraction oracles |
+| `P2-W5` | Perturbation-robust gold queries |
 
 The name has no short form. "Full-pool completeness" is not a name: it does not
 say what is complete or which pool, and the reader has to ask. Say graph
@@ -892,6 +893,7 @@ covered, and the release claims the highest contiguous tier that passed.
 | `P2-W2` | — | Arbitrary Python control flow in P-tier programs (`02a` open question) |
 | `P2-W3` | R-22 | Kernel-assisted evaluation upper bound (`cadquery` LLM harness) |
 | `P2-W4` | R-19 | Per-cell verified extraction oracles: a `cells` list carrying the must-extract cell identity on each extraction-graph oracle, and a `verified` record for every cell. `verified` means the emission rule, the count identities, and the named witnesses were checked, not that every row was read. Promote to `P0`/`P1` when owner or agent manual review finds persistent, recurring extraction failures — the same cell wrong or absent across programs. A one-off defect is fixed as a defect and does not promote `P2-W4`. |
+| `P2-W5` | R-1, R-2 | Perturbation-robust gold queries: each task-construction oracle carries a small set of perturbed programs as hidden test data, and its gold query must print the predicted answer on every one of them. The normalized program keeps its literals (`01d` does not rename variables), so a perturbation is one numeric argument substituted in the AST and re-normalized, or a rigid transform of the built shape; the variant is a program of its own with its own `program_sha256`. The expected answer is predicted from the perturbation rather than recomputed by the query, so the check cannot agree with itself: a translation leaves volume, area, length, angle, and count unchanged and shifts position and extent; a uniform scale of `k` multiplies volume by `k³`, area by `k²`, and length by `k`, and leaves angle and count unchanged. A variant that changes a clue's truth is a different task and is rejected, not recorded. The set exists because a query that selects its target by the answer value — `[v for v in result.vertices().vals() if canon(v.Center().x) == "-5" ...]`, then printing that coordinate — prints the expected line on the base program and passes both the record check and human review, while it proves no identification at all; it fails the first translated variant. The condition lands in the task-construction oracle contract (`docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md` §3.7) as a record field for the perturbations and their predicted answers. |
 
 ## P0 requirement coverage
 
