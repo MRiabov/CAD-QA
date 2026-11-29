@@ -163,16 +163,18 @@ an operation description, and a CadQuery profile description are `text`; a
 metric name, a relation name, a comparator, and a target category are
 `label.<table>`.
 
-`03b` stores typed facts, not prose. `04` renders an operation or CadQuery
+`03b` stores typed values, not prose. `04` renders an operation or CadQuery
 CadQuery profile description from the typed provenance expression and the
-`dataset.provenance.operation_label` or `.profile_label` template, and it
-renders a choice description from the entry's typed `ChoiceFact` list and the
-`dataset.choice.fact.<shape>` templates. The shape is the fact's check shape,
-selected exactly as a clue selects its template: a categorical fact names its
-feature, a property fact names its predicate, a relation fact names a named or
-measured-angle relation, and a provenance fact names its expression. A typed
-fact with no template is a render-time task defect; `04` does not fall back to
-an identifier.
+`dataset.provenance.operation_label` or `.profile_label` template. It renders an
+identity choice description from the entry's `description_point` and
+`dataset.choice.fact.centroid`, and a non-identity multiple-choice description
+from the entry's typed `ChoiceFact` list and the `dataset.choice.fact.<shape>`
+templates. The shape is the fact's check shape, selected exactly as a clue
+selects its template: a categorical fact names its feature, a property fact
+names its predicate, a relation fact names a named or measured-angle relation,
+and a provenance fact names its expression. A missing point or a typed fact with
+no template is a render-time task defect; `04` does not fall back to an
+identifier.
 
 A `text` placeholder that names an entity is a full noun phrase with its
 determiner, for example `the box operation` or `the circular CadQuery profile`.
@@ -311,7 +313,8 @@ field. The selection is deterministic; it does not use an LLM.
 | Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
 | Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
 | CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text. |
-| Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice, after its facts are joined. |
+| Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice, after its description is rendered. |
+| Choice description, identity centroid | `dataset.choice.fact.centroid` | `answer_meaning=identity`; the entry's `description_point` at the stated coordinate precision. |
 | Choice fact, face position | `dataset.choice.fact.categorical.position` | `ChoiceFact.categorical` with feature `position`. |
 | Choice fact, face surface kind | `dataset.choice.fact.categorical.face_surface_kind` | `ChoiceFact.categorical` with feature `face_surface_kind`. |
 | Choice fact, measurement threshold | `dataset.choice.fact.property.threshold` | `ChoiceFact.measurement` with `threshold`. |

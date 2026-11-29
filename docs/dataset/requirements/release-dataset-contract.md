@@ -363,7 +363,7 @@ it from there when it needs to recheck uniqueness.
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
 | `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
-| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
+| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered centroid description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
 | `geometry_required` | boolean | yes | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. | `TaskDefinition.geometry_required` |
 | `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. | `TaskDefinition.gold_answer` |
@@ -412,14 +412,16 @@ separate columns. They are part of `prompt`, which is the dataset user message.
 A harness adds its system prompt, answer instruction, and submission tool from
 the answer metadata without changing the row, so `prompt_sha256` still
 identifies the dataset content. A structured prompt record can be regenerated
-for audit if needed. The `choices` column is not a copy of the rendered choices:
-it holds the label and the answer value, which the prompt does not state.
+for audit if needed. The `choices` column is not a copy of the rendered choice
+lines: it holds the label and the option text, which is the rendered centroid
+description for an identity choice and the answer value for another format.
 
 A label is a position, not an answer. For a multiple-choice row,
 `gold_answer.label` is the label the LLM model must return, and `choices` maps
 every label to the answer value it denotes, so the answer value stays
-recoverable from the release. The distinguishing facts a description is rendered
-from stay in the task definition, because the release does not need them.
+recoverable from the release. The description basis — the centroid
+`description_point` for an identity choice, the typed distinguishing facts
+otherwise — stays in the task definition, because the release does not need it.
 
 The `prompt` column is answer-free. It must not contain the answer value the
 label denotes, content derived from that answer value, hidden entity

@@ -191,6 +191,7 @@ func assertAnswerContract(t *testing.T, definition iocontracts.TaskDefinition) {
 		}
 		seenValues := map[string]struct{}{}
 		seenFacts := map[string]struct{}{}
+		seenPoints := map[string]struct{}{}
 		gold := ""
 		if definition.GoldAnswer.Label != nil {
 			gold = *definition.GoldAnswer.Label
@@ -212,8 +213,19 @@ func assertAnswerContract(t *testing.T, definition iocontracts.TaskDefinition) {
 				t.Fatalf("choice pool repeats the candidate value %q", value)
 			}
 			seenValues[value] = struct{}{}
-			if definition.AnswerMeaning == iocontracts.AnswerIdentity && entry.Candidate.ValueKind != "entity" {
-				t.Fatalf("identity choice %s is %q, want an entity answer", entry.Label, entry.Candidate.ValueKind)
+			if definition.AnswerMeaning == iocontracts.AnswerIdentity {
+				if entry.Candidate.ValueKind != "entity" {
+					t.Fatalf("identity choice %s is %q, want an entity answer", entry.Label, entry.Candidate.ValueKind)
+				}
+				if entry.DescriptionPoint == nil {
+					t.Fatalf("identity choice %s has no centroid", entry.Label)
+				}
+				key := pointKey(*entry.DescriptionPoint)
+				if _, ok := seenPoints[key]; ok {
+					t.Fatalf("choice pool repeats a centroid at %s", entry.Label)
+				}
+				seenPoints[key] = struct{}{}
+				continue
 			}
 			if len(entry.DistinguishingFacts) == 0 {
 				t.Fatalf("choice %s has no distinguishing fact", entry.Label)

@@ -10,21 +10,24 @@
 `test_03b_multiple_choice_pool` — a multiple-choice definition carries a labeled
 pool that passes every P0 row of the check list: five to seven entries, labels
 contiguous from `A`, answer values distinct under `same_answer`, the correct
-label present, and descriptions rendered from distinct typed facts. An identity
-pool entry's candidate is an entity answer, not a label or a number. A pool of
-five that repeats an answer value is rejected, not trimmed to four. A pool with
-more than seven real candidates keeps seven, keeps the gold candidate, and drops
-the largest-hash others; two runs produce the same seven and the same labels,
-and an inserted gold candidate is not forced into the last label because the
-label order uses a hash independent of the selection hash. A
-pool whose entries share every admissible fact is rejected by
-`choice_pool_valid` rather than given prose.
+label present, and descriptions distinct. An identity pool entry's candidate is
+an entity answer, not a label or a number, and its `description_point` is the
+graph's centroid measurement. A pool of five that repeats an answer value is
+rejected, not trimmed to four. A pool with more than seven real candidates keeps
+seven, keeps the gold candidate, and drops the largest-hash others; two runs
+produce the same seven and the same labels, and an inserted gold candidate is
+not forced into the last label because the label order uses a hash independent
+of the selection hash. A pool whose identity entries share a centroid at the
+stated coordinate precision, or whose subject has no centroid, is rejected by
+`choice_pool_valid` rather than given prose. A non-identity pool whose entries
+share every admissible fact is rejected the same way.
 
-`test_03b_choice_fact_rendering` — every `ChoiceFact` selects its
+`test_03b_choice_fact_rendering` — every non-identity `ChoiceFact` selects its
 `dataset.choice.fact.<shape>` template, the rendered description is distinct
 across entries, no fact is a variable name or states the answer value, and a
-fact with no template is a render-time task defect. The test reads the template
-IDs from `prompts.yaml`, not from a Go map.
+fact with no template is a render-time task defect. An identity description
+selects `dataset.choice.fact.centroid`. The test reads the template IDs from
+`prompts.yaml`, not from a Go map.
 
 `test_03b_answer_uniqueness` — an answer-equivalent set that disagrees under
 `same_answer` is rejected, and an identity answer with two entries is rejected
@@ -76,7 +79,7 @@ expression before `03b` exists.
 
 | Contract test | Implementation |
 |---|---|
-| `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bGoldLabelDoesNotTrackSelection` covers a gold candidate inserted after falling outside the kept seven, which must not take the last label more often than the label hash dictates; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a typed fact per entry, and a distinct fact signature per entry. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor. |
+| `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bGoldLabelDoesNotTrackSelection` covers a gold candidate inserted after falling outside the kept seven, which must not take the last label more often than the label hash dictates; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a centroid `description_point` per entry, and distinct centroid keys. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor; `Test03bChoicePoolRejectsSharedCentroid` covers a concentric-edge pool. |
 | `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |

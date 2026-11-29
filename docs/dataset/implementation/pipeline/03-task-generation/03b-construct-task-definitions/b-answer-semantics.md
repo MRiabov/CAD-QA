@@ -43,27 +43,38 @@ A pool entry is typed:
 | Field | Meaning |
 |---|---|
 | `label` | The position label, `A` to `G`. |
-| `candidate` | The answer value, in the canonical representation of the answer meaning. For an identity answer the candidate is an **entity answer**: the graph entity's ID and type, which is audit data. The text the option shows is the entry's rendered description, produced by `04` from `distinguishing_facts` the same way a clue statement is produced from its typed check (`TG-8`). For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
+| `candidate` | The answer value, in the canonical representation of the answer meaning. For an identity answer the candidate is an **entity answer**: the graph entity's ID and type, which is audit data. The text the option shows is the entry's rendered description, produced by `04` from `description_point` for an identity answer or from `distinguishing_facts` for a non-identity multiple-choice answer (`TG-8`). For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
 | `subject_entity_key` | The entity the candidate describes, when the candidate is a value computed from an entity. It is null for a scalar target. Two numeric candidates with no distinct subject cannot be distinguished by a fact. |
-| `distinguishing_facts` | The typed graph facts the choice description is rendered from. |
+| `description_point` | The candidate entity's `centroid` measurement in the program frame: the area centroid of a face, the curve centroid of an edge, the point of a vertex, the center of mass of a region or solid state. Present exactly when the answer meaning is identity. The option text is rendered from it by `04`. |
+| `distinguishing_facts` | The typed graph facts a non-identity multiple-choice description is rendered from. Empty for an identity entry. |
 | `error_mode` | Why a P2 near-miss is wrong. Null in P0 and P1. |
 
 `AnswerValue` has an `entity` group for an identity candidate: the CAD graph
 entity ID and its entity type. The group is what lets an identity option be
 represented at all; a label is a position, and a number is not an entity. It
 carries no text: the option's consumer-facing text is the description `04`
-renders from the entry's typed facts, and the answer a consumer reads is the
-label (`DS-REQ-44`). `same_answer` on two entity answers compares the entity
-identity.
+renders from `description_point` for an identity answer or from
+`distinguishing_facts` for a non-identity multiple-choice answer, and the answer
+a consumer reads is the label (`DS-REQ-44`). `same_answer` on two entity answers
+compares the entity identity.
 
-`distinguishing_facts` is a typed `ChoiceFact` union, not free text. Its groups
-are the same typed checks a clue uses: a categorical feature, a measurement
-comparison, a named relation, or a provenance expression. A fact is admissible
-only when it is true of the entry's subject, false of at least one other pool
-entry's subject, and comes from the definition's clue chain. A measurement fact
-whose measurement is the answer measurement is not admissible: it would state
-the answer value. A choice whose entries share every admissible fact is rejected
-by `choice_pool_valid`; it is not padded with prose.
+An identity option's description is its `description_point`: the graph's
+`centroid` measurement for the candidate entity, at the position-answer
+coordinate precision (four significant figures by default). The centroid is a
+geometric property, never a variable name or an internal identifier. Two entries
+whose centroids print the same at that precision are the same option, so the
+pool is rejected by `choice_pool_valid`; a subject with no centroid measurement
+is rejected too. The pool is not padded with prose.
+
+A non-identity multiple-choice entry keeps the typed `distinguishing_facts`
+union, not free text. Its groups are the same typed checks a clue uses: a
+categorical feature, a measurement comparison, a named relation, or a provenance
+expression. A fact is admissible only when it is true of the entry's subject,
+false of at least one other pool entry's subject, and comes from the
+definition's clue chain. A measurement fact whose measurement is the answer
+measurement is not admissible: it would state the answer value. A choice whose
+entries share every admissible fact is rejected by `choice_pool_valid`; it is
+not padded with prose.
 
 `03b` orders the pool by a stable *label* hash of
 `(task_id, label_salt, candidate)`, where `label_salt` is the fixed ASCII
@@ -110,9 +121,9 @@ The pool checks run at construction, on the pool:
 | Answer space | Every `candidate` is a valid answer under `answer_format`: an entity of the same target category for identity, the same unit and precision for a number, the same frame for a coordinate, and the documented fields for a structured answer. |
 | Distinctness | No two entries hold the same answer under `same_answer`. |
 | Real candidates | Every entry comes from the penultimate answer candidate set. None is padding. |
-| Fact basis | Every entry's `distinguishing_facts` are typed geometric or construction facts from the graph, not free text. |
-| Fact uniqueness | No two entries share the same `distinguishing_facts`. |
-| Fact cleanliness | No fact is a variable name or an internal identifier, and no fact states the answer value. |
+| Description basis | An identity entry's `description_point` is the graph's `centroid` measurement of its subject; a non-identity entry's `distinguishing_facts` are typed geometric or construction facts from the graph, not free text. |
+| Description identifies | Identity entries have distinct centroids at the stated coordinate precision; no two non-identity entries share the same `distinguishing_facts`. |
+| Description cleanliness | No description is a variable name or an internal identifier, and no description states the answer value. |
 | Labels | Labels are contiguous from `A`, with no repeat. |
 | P2 near-miss | Every near-miss fails at least one task clue or the answer step, and its `error_mode` is recorded (`DS-REQ-25`). |
 
@@ -123,17 +134,19 @@ pool entry, in the pool's order, with the pool's labels; the description text
 distinct across entries; and no description stating the answer value. A mismatch
 is a defect in the template or the renderer, not a reason to reject the task.
 
-`04` renders a description from the entry's typed facts, one fact phrase per
-fact, joined with " and " in the entry's recorded fact order, then wrapped by
-`dataset.choice.description`. The fact phrase template is
-`dataset.choice.fact.<shape>`, where the shape is the fact's check shape,
-exactly as a clue selects its template: the categorical feature, the property
-predicate, the named or measured-angle relation, or the provenance expression. A
-provenance fact's
-`provenance_label` comes from `dataset.provenance.operation_label` or
-`.profile_label`, so both expression kinds render. `03b` does not render prose
-and does not pre-render the description. A fact with no template is a
-render-time task defect, not a fallback to the fact's raw identifier.
+`04` renders an identity description from the entry's `description_point` with
+`dataset.choice.fact.centroid`, one phrase per entry, then wraps it by
+`dataset.choice.description`. It renders a non-identity description from the
+entry's typed facts, one fact phrase per fact, joined with " and " in the
+entry's recorded fact order, then wrapped by `dataset.choice.description`. The
+fact phrase template is `dataset.choice.fact.<shape>`, where the shape is the
+fact's check shape, exactly as a clue selects its template: the categorical
+feature, the property predicate, the named or measured-angle relation, or the
+provenance expression. A provenance fact's `provenance_label` comes from
+`dataset.provenance.operation_label` or `.profile_label`, so both expression
+kinds render. `03b` does not render prose and does not pre-render the
+description. A fact with no template is a render-time task defect, not a
+fallback to the fact's raw identifier.
 
 `05` rechecks the released pool in the `choices` column: the entry count, the
 labels, `same_answer` distinctness, that `gold_answer` is one of the labels, and
@@ -257,3 +270,13 @@ The precision comes from the answer format and the release scoring rule:
 | number, coordinate, bounding box | canonical rounding, 4 significant figures by default |
 | yes or no, membership, validity | label equality |
 | structured object | componentwise under the same rules |
+
+## Open questions
+
+- **Q1.** P1: should an identity option's description expand from its centroid
+  when the centroid is ambiguous? P0 rejects a pool whose entries share a
+  centroid at the stated coordinate precision. A P1 alternative is to add one
+  extra property to the ambiguous entries, for example the radius or length of a
+  concentric circular edge. The owner leans to keeping the centroid-only
+  identifier; whether P1 ever adds the extra property is open. This does not
+  block P0.

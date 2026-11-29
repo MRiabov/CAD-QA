@@ -256,9 +256,10 @@ the pinned construction input, and compares it field by field:
   `answer_schema_version`, and `answer_evidence`. `choices` compares because a
   constructed golden record carries the identity and multiple-choice matrix cell
   (`DS-REQ-42`), so the pool it pins is a contract, not a rendering detail. The
-  record pins each option's label, its entity reference, and its typed
-  distinguishing facts; the option description the LLM model reads is rendered
-  by `04` and is pinned by the `04` render test.
+  record pins each option's label, its entity reference, and its description
+  basis — the centroid `description_point` for an identity option, the typed
+  distinguishing facts otherwise; the option description the LLM model reads is
+  rendered by `04` and is pinned by the `04` render test.
 
 The test compares a reference by resolving it against the graph and comparing
 the resolved entity's canonical identity. It does not compare a CAD graph entity

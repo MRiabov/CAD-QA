@@ -1032,3 +1032,33 @@ numbers are the citation keys and never change meaning.
   open-questions inventory drops the row. A later release that wants a count
   condition reopens this with a pool program where the count narrows a
   multi-entity category and no existing clue selects the same set.
+
+---
+
+## DS-REQ-46 — An identity option is described by its centroid
+
+- **Status:** accepted (2026-11-29).
+- **Context:** The first-release review found that every identity option carried
+  every fact that separated it from at least one other pool entry, rendered as a
+  conjunction. Median options were 6,352 characters and the largest prompt was
+  893,177 characters, so the option text stopped identifying the candidate. The
+  cause was a contract, not a renderer: `b-answer-semantics.md` defined a fact
+  as admissible when it was false of at least one other entry, and `04` joined
+  every admitted fact. `prompt-content.md` §5 already asked for **a**
+  distinguishing property, so the implementation had widened the requirement.
+- **Decision:** An identity option is described by the candidate entity's
+  centroid at the stated coordinate precision: the area centroid of a face, the
+  curve centroid of an edge, the point of a vertex, the center of mass of a
+  region or solid state. The definition stores the point; `04` renders it. A
+  pool whose entries share a centroid at that precision, or whose subject has no
+  centroid measurement, is rejected as `choice_pool_valid`. There is no
+  conjunction and no fact selection at P0.
+- **Consequences:** `prompt-content.md` §5, `views/prompt-examples.md`,
+  `b-answer-semantics.md`, the `04` step doc and its mirrors, the release
+  contract, the typed choice-pool model, `prompts.yaml`, `03b`, and `04` carry
+  the rule. On the reviewed release this rejects 22 concentric-edge pools and
+  one CadQuery-profile pool that has no centroid, 2.4% of identity rows and
+  0.28% of all task rows, inside the 5% failure budget. Non-identity multiple
+  choice keeps its typed fact description. Whether P1 expands from the centroid
+  when it is ambiguous is `b-answer-semantics.md` Q1; the owner leans to keeping
+  it centroid-only.

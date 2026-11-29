@@ -464,6 +464,7 @@ type ChoicePoolEntry struct {
 	Label               string       `json:"label"                parquet:"label"`
 	Candidate           AnswerValue  `json:"candidate"            parquet:"candidate"`
 	SubjectEntityKey    *uuid.UUID   `json:"node_id"              parquet:"node_id,optional"`
+	DescriptionPoint    *Point3D     `json:"description_point"    parquet:"description_point,optional"`
 	DistinguishingFacts []ChoiceFact `json:"distinguishing_facts" parquet:"distinguishing_facts"`
 	ErrorMode           *string      `json:"error_mode"           parquet:"error_mode,optional"`
 }

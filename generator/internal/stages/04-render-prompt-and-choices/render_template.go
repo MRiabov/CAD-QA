@@ -3,6 +3,7 @@ package render_prompt_and_choices
 import (
 	"crypto/sha256"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -155,6 +156,16 @@ func labelPlaceholder(dataset iocontracts.PromptNamespace, table, key string) (p
 func coordinateText(point iocontracts.Point3D) string {
 	format := func(value float64) string { return strconv.FormatFloat(value, 'g', -1, 64) }
 	return "(" + format(point.X) + ", " + format(point.Y) + ", " + format(point.Z) + ")"
+}
+
+// canonicalCoordinateText formats one coordinate at the four-significant-figure
+// answer precision. It matches 03b's pointKey, so a centroid the constructor
+// accepted as unique renders uniquely.
+func canonicalCoordinateText(value float64) string {
+	if math.Abs(value) < 1e-9 {
+		return "0"
+	}
+	return strconv.FormatFloat(value, 'g', 4, 64)
 }
 
 // canonicalAnswerText is the choices[].candidate text of a non-identity pool

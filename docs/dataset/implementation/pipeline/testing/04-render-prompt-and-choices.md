@@ -46,15 +46,18 @@ one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
 the correct label. Exactly one choice line is prefixed with the gold label, and
 nothing marks it as correct. A pool that is reordered, relabelled, or trimmed
 fails. An identity pool's candidate in `choices` is the description rendered for
-that option, not the entity ID (`DS-REQ-44`).
+that option, not the entity ID (`DS-REQ-44`). An identity option line is the
+candidate's centroid at the stated coordinate precision; a repeated centroid is
+a duplicate description and stops the render.
 
-`test_04_choice_fact_rendering` — each typed `ChoiceFact` selects its
+`test_04_choice_fact_rendering` — each non-identity `ChoiceFact` selects its
 `dataset.choice.fact.<shape>` template (the check shape, not only the union
 group), the rendered descriptions are distinct,
 and no description states the answer value. A provenance fact renders the
 operation or CadQuery profile label from the same template a provenance clue
 uses. A fact with no template stops the render before a row is written; `04`
-does not fall back to an identifier.
+does not fall back to an identifier. An identity entry with no
+`description_point` stops the render.
 
 `test_04_reference_article` — a filtered reference that selects several members
 takes `an` before a vowel sound (`an edge`) and `a` before a consonant sound

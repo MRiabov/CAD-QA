@@ -2,6 +2,7 @@ package construct_task_definitions
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -105,6 +106,58 @@ func Test03bChoicePoolRejectsSmallPenultimate(t *testing.T) {
 	_, _, rejected := pass.buildChoicePool(projected, nil, 0, penultimate, "task-id")
 	if rejected == nil || rejected.reason != "choice_pool_valid" {
 		t.Fatalf("a four-choice pool was not rejected: %+v", rejected)
+	}
+}
+
+// Test03bChoicePoolRejectsSharedCentroid pins the identity description rule: a
+// pool whose entries include two concentric edges shares a centroid and is
+// rejected, not described by a conjunction.
+func Test03bChoicePoolRejectsSharedCentroid(t *testing.T) {
+	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nwp2 = wp.circle(10)\nwp3 = wp2.circle(5)\nresult = wp3.extrude(5)\n")
+	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: "family",
+		Split:                    iocontracts.SplitTrain,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetEdge, iocontracts.AnswerIdentity, iocontracts.FormatMultipleChoice)
+	if err != nil {
+		t.Fatalf("project identity: %v", err)
+	}
+	if projected.size() < choiceMinimum {
+		t.Fatalf("the tube has %d edges, want at least %d", projected.size(), choiceMinimum)
+	}
+	seen := map[string]int{}
+	first, second := -1, -1
+	for index, row := range projected.rows {
+		point, ok := graph.measuredPoint(row.entityKey, iocontracts.MeasureCentroid)
+		if !ok {
+			continue
+		}
+		key := pointKey(point)
+		if other, ok := seen[key]; ok {
+			first, second = other, index
+			break
+		}
+		seen[key] = index
+	}
+	if first < 0 {
+		t.Fatalf("the tube has no two edges with the same centroid")
+	}
+	penultimate := newMask(projected.size())
+	penultimate.set(0)
+	penultimate.set(first)
+	penultimate.set(second)
+	for index := 1; index < projected.size() && penultimate.count() < choiceMinimum; index++ {
+		penultimate.set(index)
+	}
+	_, _, rejected := pass.buildChoicePool(projected, nil, 0, penultimate, "task-id")
+	if rejected == nil || rejected.reason != "choice_pool_valid" || !strings.Contains(rejected.detail, "centroid") {
+		t.Fatalf("a shared-centroid pool was not rejected: %+v", rejected)
 	}
 }
 

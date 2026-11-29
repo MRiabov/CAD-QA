@@ -128,16 +128,19 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 // descriptions are the release candidates and the gold label is copied.
 func TestProjectRendersTheIdentityChoices(t *testing.T) {
 	dataset := testDataset(t)
-	positions := []string{"max_z", "min_z", "max_x", "min_x", "max_y"}
-	pool := make([]iocontracts.ChoicePoolEntry, 0, len(positions))
-	for index, position := range positions {
+	points := []iocontracts.Point3D{
+		{X: 0, Y: 0, Z: 2.5},
+		{X: 0, Y: 0, Z: -2.5},
+		{X: 5, Y: 0, Z: 0},
+		{X: -5, Y: 0, Z: 0},
+		{X: 0, Y: 10, Z: 0},
+	}
+	pool := make([]iocontracts.ChoicePoolEntry, 0, len(points))
+	for index := range points {
 		pool = append(pool, iocontracts.ChoicePoolEntry{
-			Label:     choiceLabel(index),
-			Candidate: iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
-			DistinguishingFacts: []iocontracts.ChoiceFact{{
-				ValueKind:   "categorical",
-				Categorical: &iocontracts.CategoricalCheck{Feature: "position", Value: position},
-			}},
+			Label:            choiceLabel(index),
+			Candidate:        iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
+			DescriptionPoint: &points[index],
 		})
 	}
 	gold := "C"

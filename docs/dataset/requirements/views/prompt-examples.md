@@ -20,9 +20,10 @@ prompt as text; the inner `python` fence is part of the prompt.
 **Rendering conventions.** Every block uses variant 0 of its template. Articles
 follow the renderer rule: `the` when the description selects one element of its
 category in the program, `a` when it selects several, plural for a set bound by
-an earlier clue. A non-multiple-choice answer has no choice block, and a task
-with no clue has an empty clue list; both leave a blank line at the end of the
-prompt.
+an earlier clue. An identity choice's option line is the candidate's centroid at
+the stated coordinate precision; the choice block adds no clue. A
+non-multiple-choice answer has no choice block, and a task with no clue has an
+empty clue list; both leave a blank line at the end of the prompt.
 
 Every clue is necessary (`task-structure.md` §2.2): each **Counts** line records
 what dropping the clue leaves, so the chain can be checked without rebuilding
@@ -265,10 +266,27 @@ is planar.
 
 | Not shown | Why |
 |---|---|
-| Multiple choice | The choice block adds no new clue type; the identity case needs five candidates and is the gold-record gap. |
+| Multiple choice in a full prompt | The option line is the candidate's centroid; the choice block adds no new clue type. The identity case needs five candidates and is the gold-record gap. |
 | A count answer | The answer format adds no prompt structure; the meaning is covered by the gold records. |
 | A position clue in a chain | On both programs every bounding-box extreme plane holds one face, so a position clue leaves one answer on its own and a second clue would make it redundant; section 5 shows it alone. |
 | Distance between two entities | The question template takes a reference and is the same shape as the angle one; the gold records cover it. |
+
+#### Identity choice line
+
+The choice block is a presentation wrapper, not a clue. On the 10 by 20 by 5
+box, five edge options render as:
+
+```text
+A. the edge whose centroid is (0, -10, 2.5)
+B. the edge whose centroid is (0, 10, 2.5)
+C. the edge whose centroid is (5, 0, 2.5)
+D. the edge whose centroid is (-5, 0, 2.5)
+E. the edge whose centroid is (0, -10, -2.5)
+```
+
+The full prompt is not shown because construction needs a five-candidate
+penultimate set; the option line is the part the centroid rule owns. A pool
+whose entries share a centroid at the stated precision is rejected, not padded.
 
 ### Checking the numbers
 

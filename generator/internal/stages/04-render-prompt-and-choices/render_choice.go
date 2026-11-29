@@ -61,17 +61,20 @@ func renderChoiceBlock(
 	return lines, descriptions, nil
 }
 
-// renderChoiceDescription renders one option from its typed distinguishing
-// facts, one phrase per fact, joined in the entry's recorded fact order
-// (b-answer-semantics.md).
+// renderChoiceDescription renders one identity option from its stored centroid,
+// or one non-identity option from its typed distinguishing facts joined in the
+// entry's recorded fact order (b-answer-semantics.md).
 func renderChoiceDescription(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
 	entry iocontracts.ChoicePoolEntry,
 	seed uint64,
 ) (string, error) {
+	if entry.DescriptionPoint != nil {
+		return renderChoiceCentroid(dataset, targetCategory, *entry.DescriptionPoint, seed)
+	}
 	if len(entry.DistinguishingFacts) == 0 {
-		return "", errors.New("the pool entry has no distinguishing fact")
+		return "", errors.New("the pool entry has no description point or distinguishing fact")
 	}
 	phrases := make([]string, 0, len(entry.DistinguishingFacts))
 	for index, fact := range entry.DistinguishingFacts {
@@ -82,6 +85,26 @@ func renderChoiceDescription(
 		phrases = append(phrases, phrase)
 	}
 	return strings.Join(phrases, " and "), nil
+}
+
+// renderChoiceCentroid renders an identity option from its stored centroid at
+// the stated coordinate precision (DS-REQ-46).
+func renderChoiceCentroid(
+	dataset iocontracts.PromptNamespace,
+	targetCategory iocontracts.TargetCategory,
+	point iocontracts.Point3D,
+	seed uint64,
+) (string, error) {
+	target, err := labelPlaceholder(dataset, "target_category", string(targetCategory))
+	if err != nil {
+		return "", err
+	}
+	return renderChoiceTemplate(dataset, "dataset.choice.fact.centroid", seed, map[string]placeholderValue{
+		"target_label": target,
+		"x":            numberValue(canonicalCoordinateText(point.X)),
+		"y":            numberValue(canonicalCoordinateText(point.Y)),
+		"z":            numberValue(canonicalCoordinateText(point.Z)),
+	})
 }
 
 // renderChoiceFact renders one typed fact as a noun phrase. The template is

@@ -242,8 +242,11 @@ When the answer format is multiple choice, P0 and P1 require:
 - every choice a valid answer in the same answer space: same task target
   category for identity, same unit and precision for numbers, same frame for
   coordinates, and the documented fields for structured answers;
-- for identity choices, describe each by a distinguishing geometric or
-  construction property, never by a variable name or an internal identifier;
+- for identity choices, describe each by its centroid at the stated coordinate
+  precision (the area centroid of a face, the curve centroid of an edge, the
+  point of a vertex, the center of mass of a region or solid state), never by a
+  variable name or an internal identifier; reject the task when two choices
+  share a centroid at that precision;
 - every choice unique;
 - no choice description saying that it is correct or explaining how to select
   it;

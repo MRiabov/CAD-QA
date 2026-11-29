@@ -26,7 +26,7 @@ import (
 // ConstructorVersion is the 03b-M3 constructor version. The fact vocabulary, the
 // answer vocabulary, the choice-pool rule, and the cost constants are part of it
 // (TG-13).
-const ConstructorVersion = "03b-m3-v5"
+const ConstructorVersion = "03b-m3-v6"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -35,10 +35,10 @@ const ConstructorVersion = "03b-m3-v5"
 // (search, validity gates, serialization) bumps ConstructorVersion alone and a
 // declared invalidation rule decides which units recompute. A vocabulary change
 // bumps both constants, as TG-13 requires.
-const ConstructorVocabularyVersion = "03b-vocabulary-v1"
+const ConstructorVocabularyVersion = "03b-vocabulary-v2"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
-const TaskDefinitionSchemaVersion = "cadqa-task-v2"
+const TaskDefinitionSchemaVersion = "cadqa-task-v3"
 
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v1"

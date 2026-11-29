@@ -29,12 +29,15 @@ one row per column, so it is written once.
 
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.
-- Render each choice description from the entry's typed `ChoiceFact` list, one
+- Render an identity choice description from the entry's `description_point`
+  with `dataset.choice.fact.centroid`, then wrap it by
+  `dataset.choice.description`. Render a non-identity multiple-choice
+  description from the entry's typed `ChoiceFact` list, one
   `dataset.choice.fact.<kind>` phrase per fact, joined in the entry's recorded
   fact order, then wrapped by `dataset.choice.description`. A provenance fact's
   label uses the same operation or CadQuery profile label template as a
-  provenance clue. A fact with no template stops the render; `04` does not fall
-  back to an identifier.
+  provenance clue. A missing point or a fact with no template stops the render;
+  `04` does not fall back to an identifier.
 - Copy the label and the rendered description of every choice-pool entry into
   the `choices` column. For an identity choice that description is the option
   text `04` writes into the prompt, never the entity ID. The typed
@@ -80,7 +83,11 @@ decision.
 - A provenance clue's operation or CadQuery profile label is rendered from the
   typed expression by `dataset.provenance.operation_label` or `.profile_label`.
   The label is definite because the expression names the program line.
-- A choice description is the entry's typed `ChoiceFact` list: one
+- An identity choice description is `dataset.choice.fact.centroid` filled from
+  the entry's `description_point`: the target category label and the three
+  coordinates at the stated coordinate precision, then wrapped by
+  `dataset.choice.description` with the entry's label.
+- A non-identity choice description is the entry's typed `ChoiceFact` list: one
   `dataset.choice.fact.<shape>` phrase per fact, selected by the fact's check
   shape, joined with ` and ` in the entry's recorded fact order, then wrapped by
   `dataset.choice.description` with the entry's label. A fact phrase's reference
@@ -90,7 +97,7 @@ decision.
   if a line carries a newline, or if a line does not start with its label.
   A description that needs a fact template the file does not carry stops the
   render; `04` does not fall back to an identifier.
-- For an identity pool, the joined description text is also the release
+- For an identity pool, the rendered centroid description is also the release
   `choices[].candidate`. For every other format the candidate is the answer
   value's canonical text.
 - The prompt shell is filled last, in the order frame line, program text,

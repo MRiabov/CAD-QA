@@ -36,8 +36,9 @@ type choiceGroup struct {
 
 // buildChoicePool builds the P0 multiple-choice pool from the penultimate
 // answer candidate set under MC-15. It returns the pool and the label of the
-// gold answer. A pool with fewer than five real entries, an entry whose facts
-// are missing, or two entries with the same facts is rejected by
+// gold answer. An identity entry's description point is the subject's centroid;
+// a pool with fewer than five real entries, an entry whose centroid or fact is
+// missing, or two entries whose description keys collide is rejected by
 // choice_pool_valid.
 func (p *constructionPass) buildChoicePool(projected *projection, chain []evaluatedClue, witness int, penultimate mask, taskID string) ([]iocontracts.ChoicePoolEntry, string, *rejection) {
 	groups := distinctChoiceGroups(projected, penultimate)
@@ -50,47 +51,74 @@ func (p *constructionPass) buildChoicePool(projected *projection, chain []evalua
 	goldText := projected.rows[witness].text
 	groups = selectChoiceGroups(groups, taskID, goldText)
 
-	factSet, err := p.evaluatedFactSet(projected)
-	if err != nil {
-		return nil, "", &rejection{reason: "internal", detail: err.Error()}
+	identity := projected.meaning == iocontracts.AnswerIdentity
+	var factSet []evaluatedClue
+	var factKinds []choiceFactKind
+	if !identity {
+		var err error
+		factSet, err = p.evaluatedFactSet(projected)
+		if err != nil {
+			return nil, "", &rejection{reason: "internal", detail: err.Error()}
+		}
+		factKinds = choiceFactKinds(chain, projected)
 	}
-	factKinds := choiceFactKinds(chain, projected)
 	entryRows := make([]int, 0, len(groups))
 	for _, group := range groups {
 		entryRows = append(entryRows, group.rowIndex)
 	}
 	pool := make([]iocontracts.ChoicePoolEntry, 0, len(groups))
 	seenFacts := map[string]string{}
+	seenPoints := map[string]string{}
 	goldLabel := ""
 	for index, group := range groups {
 		subject := group.subject
 		if subject == uuid.Nil {
 			subject = projected.rows[group.rowIndex].entityKey
 		}
-		facts := choiceFacts(factSet, factKinds, group.rowIndex, entryRows, projected.answerMeasurement)
-		if len(facts) == 0 {
-			return nil, "", &rejection{
-				reason: "choice_pool_valid",
-				detail: "a pool entry has no typed distinguishing fact",
+		entry := iocontracts.ChoicePoolEntry{
+			Label:            choiceLabels[index],
+			Candidate:        group.answer,
+			SubjectEntityKey: pointerTo(subject),
+		}
+		if identity {
+			point, ok := p.graph.measuredPoint(subject, iocontracts.MeasureCentroid)
+			if !ok {
+				return nil, "", &rejection{
+					reason: "choice_pool_valid",
+					detail: fmt.Sprintf("pool entry %s has no centroid measurement", choiceLabels[index]),
+				}
 			}
-		}
-		signature, err := choiceFactSignature(facts)
-		if err != nil {
-			return nil, "", &rejection{reason: "internal", detail: err.Error()}
-		}
-		if previous, ok := seenFacts[signature]; ok {
-			return nil, "", &rejection{
-				reason: "choice_pool_valid",
-				detail: fmt.Sprintf("pool entries %s and %s share every distinguishing fact", previous, choiceLabels[index]),
+			key := pointKey(point)
+			if previous, ok := seenPoints[key]; ok {
+				return nil, "", &rejection{
+					reason: "choice_pool_valid",
+					detail: fmt.Sprintf("pool entries %s and %s share a centroid at the stated precision", previous, choiceLabels[index]),
+				}
 			}
+			seenPoints[key] = choiceLabels[index]
+			entry.DescriptionPoint = &point
+		} else {
+			facts := choiceFacts(factSet, factKinds, group.rowIndex, entryRows, projected.answerMeasurement)
+			if len(facts) == 0 {
+				return nil, "", &rejection{
+					reason: "choice_pool_valid",
+					detail: "a pool entry has no typed distinguishing fact",
+				}
+			}
+			signature, err := choiceFactSignature(facts)
+			if err != nil {
+				return nil, "", &rejection{reason: "internal", detail: err.Error()}
+			}
+			if previous, ok := seenFacts[signature]; ok {
+				return nil, "", &rejection{
+					reason: "choice_pool_valid",
+					detail: fmt.Sprintf("pool entries %s and %s share every distinguishing fact", previous, choiceLabels[index]),
+				}
+			}
+			seenFacts[signature] = choiceLabels[index]
+			entry.DistinguishingFacts = facts
 		}
-		seenFacts[signature] = choiceLabels[index]
-		pool = append(pool, iocontracts.ChoicePoolEntry{
-			Label:               choiceLabels[index],
-			Candidate:           group.answer,
-			SubjectEntityKey:    pointerTo(subject),
-			DistinguishingFacts: facts,
-		})
+		pool = append(pool, entry)
 		if group.text == goldText {
 			goldLabel = choiceLabels[index]
 		}

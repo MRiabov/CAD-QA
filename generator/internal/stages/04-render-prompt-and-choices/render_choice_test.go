@@ -205,23 +205,90 @@ func TestChoiceDescriptionJoinsItsFactsInOrder(t *testing.T) {
 	}
 }
 
+func TestChoiceDescriptionRendersTheCentroid(t *testing.T) {
+	dataset := testDataset(t)
+	entry := iocontracts.ChoicePoolEntry{
+		Label:            "A",
+		DescriptionPoint: &iocontracts.Point3D{X: 0, Y: -10.000001, Z: 2.5},
+	}
+
+	description, err := renderChoiceDescription(dataset, iocontracts.TargetEdge, entry, 0)
+	if err != nil {
+		t.Fatalf("render description: %v", err)
+	}
+
+	want := "the edge whose centroid is (0, -10, 2.5)"
+	if description != want {
+		t.Fatalf("description = %q, want %q", description, want)
+	}
+}
+
+func TestChoiceBlockStopsOnARepeatedCentroid(t *testing.T) {
+	dataset := testDataset(t)
+	point := iocontracts.Point3D{X: 0, Y: 0, Z: 2.5}
+	pool := make([]iocontracts.ChoicePoolEntry, 0, 5)
+	for index := 0; index < 5; index++ {
+		pool = append(pool, iocontracts.ChoicePoolEntry{
+			Label:            choiceLabel(index),
+			Candidate:        iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
+			DescriptionPoint: &point,
+		})
+	}
+	definition := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetEdge,
+		AnswerFormat:   iocontracts.FormatMultipleChoice,
+		ChoicePool:     pool,
+	}
+
+	_, _, err := renderChoiceBlock(dataset, definition, 0)
+
+	if err == nil || !strings.Contains(err.Error(), "same description") {
+		t.Fatalf("a repeated centroid rendered: %v", err)
+	}
+}
+
+func TestChoiceBlockStopsOnAMissingCentroidTemplate(t *testing.T) {
+	dataset := testDataset(t)
+	delete(dataset.Templates, "dataset.choice.fact.centroid")
+	point := iocontracts.Point3D{X: 0, Y: 0, Z: 2.5}
+	pool := []iocontracts.ChoicePoolEntry{{
+		Label:            "A",
+		Candidate:        iocontracts.AnswerValue{ValueKind: "entity", Entity: &iocontracts.EntityAnswer{}},
+		DescriptionPoint: &point,
+	}}
+	definition := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetEdge,
+		AnswerFormat:   iocontracts.FormatMultipleChoice,
+		ChoicePool:     pool,
+	}
+
+	_, _, err := renderChoiceBlock(dataset, definition, 0)
+
+	if err == nil || !strings.Contains(err.Error(), "dataset.choice.fact.centroid") {
+		t.Fatalf("a missing centroid template rendered: %v", err)
+	}
+}
+
 // TestChoiceBlockRendersTheRecordedOrder pins the pool order and labels, the
-// per-line prefix, and the identity candidate carrying its description.
+// per-line prefix, and the identity candidate carrying its centroid description.
 func TestChoiceBlockRendersTheRecordedOrder(t *testing.T) {
 	dataset := testDataset(t)
-	positions := []string{"max_z", "min_z", "max_x", "min_x", "max_y"}
-	pool := make([]iocontracts.ChoicePoolEntry, 0, len(positions))
-	for index, position := range positions {
+	points := []iocontracts.Point3D{
+		{X: 0, Y: 0, Z: 2.5},
+		{X: 0, Y: 0, Z: -2.5},
+		{X: 5, Y: 0, Z: 0},
+		{X: -5, Y: 0, Z: 0},
+		{X: 0, Y: 10, Z: 0},
+	}
+	pool := make([]iocontracts.ChoicePoolEntry, 0, len(points))
+	for index := range points {
 		pool = append(pool, iocontracts.ChoicePoolEntry{
 			Label: choiceLabel(index),
 			Candidate: iocontracts.AnswerValue{
 				ValueKind: "entity",
 				Entity:    &iocontracts.EntityAnswer{},
 			},
-			DistinguishingFacts: []iocontracts.ChoiceFact{{
-				ValueKind:   "categorical",
-				Categorical: &iocontracts.CategoricalCheck{Feature: "position", Value: position},
-			}},
+			DescriptionPoint: &points[index],
 		})
 	}
 	definition := iocontracts.TaskDefinition{

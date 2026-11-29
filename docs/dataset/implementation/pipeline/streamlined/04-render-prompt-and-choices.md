@@ -87,9 +87,12 @@ TRANSFORM:
 - multiple choice: render `choice_pool` in its recorded order with its recorded
   labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
   answer
-- a choice description is one fact phrase per typed fact, joined with ` and ` in
-  the entry's recorded order, then wrapped by `dataset.choice.description`; a
-  fact phrase's reference is indefinite because the fact is existential
+- an identity choice description is `dataset.choice.fact.centroid` filled from
+  the entry's `description_point`, then wrapped by `dataset.choice.description`;
+  a non-identity multiple-choice description is one fact phrase per typed fact,
+  joined with ` and ` in the entry's recorded order, then wrapped by
+  `dataset.choice.description`; a fact phrase's reference is indefinite because
+  the fact is existential
 - the rendered choice block has one line per pool entry, in pool order, with
   pool labels; a mismatch stops the render before any row is written; never
   reorder, relabel, or drop an entry to make it fit
@@ -113,7 +116,7 @@ TRANSFORM:
 - copy `answer_sha256`; never recompute it
 - copy the label and the rendered description of every choice-pool entry into
   `choices`; an identity choice's candidate is the option description `04`
-  writes into the prompt, and `distinguishing_facts` stay in the definition
+  writes into the prompt, and `description_point` stays in the definition
   (`DS-REQ-44`)
 - `choices` is empty for every answer format other than multiple choice
 - derive `clue_types` from `clue_reduction_form_profile`, in the same order

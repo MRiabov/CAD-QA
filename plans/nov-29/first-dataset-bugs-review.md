@@ -129,6 +129,16 @@ whose fact sets are equal are the same option. Supporting changes:
 `factSpecs` can keep its universe because the *choice* only consumes one
 predicate per entry.
 
+**Resolution (2026-11-29).** The owner chose a simpler P0 rule: an identity
+option is described by the candidate entity's centroid at the stated coordinate
+precision, and a pool whose entries share a centroid is rejected. `DS-REQ-46`
+records the decision. This rejects 22 concentric-edge pools and one
+CadQuery-profile pool on this release, 2.4% of identity rows. The regenerated
+support table loses the `clue_type=relation` cell at one reasoning step because
+its only fixture is an identity task whose pool now has a centroid collision;
+the other cells keep their witness. Non-identity multiple choice keeps its typed
+fact description. P1 expansion from the centroid is `b-answer-semantics.md` Q1.
+
 ### B2 — the correct choice is the last option 48% of the time
 
 **Observed.** `gold_answer.label` is `G` in 463 of 962 rows. For a 7-option

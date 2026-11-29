@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 5
-version: cadqa_prompt_v16
+version: cadqa_prompt_v17
 
 namespaces:
   dataset:
@@ -390,6 +390,16 @@ namespaces:
         placeholders:
           target_label: label.target_category
           position_label: label.frame_position
+
+      dataset.choice.fact.centroid:
+        variants:
+          - "the {{target_label}} whose centroid is ({{x}}, {{y}}, {{z}})"
+          - "the {{target_label}} at centroid ({{x}}, {{y}}, {{z}})"
+        placeholders:
+          target_label: label.target_category
+          x: number
+          y: number
+          z: number
 
       dataset.choice.fact.property.threshold:
         variants:

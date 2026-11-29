@@ -22,6 +22,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 |---|---|---|---|---|
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q6 | P1 | The P1 rank clue copy and every P1 task that uses a rank | Which direction words may a rank clue use, and does a set need a stated order before it can be ranked? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
+| [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
@@ -137,6 +138,42 @@ extend `graph-content.md` §3.1 and the extraction contract with the creating
 operation on that category, add the phrase to `views/clue-list.md` and
 `views/reference-forms.md`, and record the decision beside `DS-REQ-43`. If not,
 record that provenance is single-valued and close Q7 with that answer. Then
+delete this entry.
+
+### 03b/b-answer-semantics Q1 — Identity description expansion
+
+**Owner:**
+[`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions)
+· **Priority:** P1 · **Blocks:** any P1 change to identity option descriptions.
+
+**Question.** Should an identity option's description expand from its centroid
+when the centroid is ambiguous?
+
+**What is settled.**
+
+- P0 describes an identity option by the candidate entity's `centroid` at the
+  stated coordinate precision; a pool whose entries share a centroid is rejected
+  (`choice_pool_valid`).
+- The 2026-11-29 review measured 22 concentric-edge pools and one CadQuery
+  profile without a centroid, 2.4% of identity rows, and the owner accepted the
+  rejection at P0.
+- A single centroid is the strongest single identifier available: a 3D point at
+  four significant figures, measured for every P0 identity category except the
+  CadQuery profile.
+
+**Why it is still open.** A repeated centroid could be disambiguated by one
+extra property, for example the radius or length of a concentric circular edge,
+but that reintroduces a property selector for a small share of rows. The owner
+leans to keeping the centroid-only identifier; whether P1 should ever add the
+extra property is not decided.
+
+**What a resolution must settle.** Whether P1 keeps the centroid-only
+identifier; if not, which single extra property is admissible, whether it
+replaces the centroid or is a conjunction, and how the pool check treats a
+missing extra property.
+
+**To close it.** Decide in `b-answer-semantics.md` §Multiple-choice choices,
+then update the `04` step doc, `prompt-templates.md`, and the test contract, and
 delete this entry.
 
 ## P2

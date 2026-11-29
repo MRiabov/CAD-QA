@@ -562,7 +562,8 @@ type ChoicePoolEntry struct {
 	Label               string          `parquet:"label"` // A..G
 	Candidate           AnswerValue     `parquet:"candidate"`
 	SubjectEntityKey    *uuid.UUID      `parquet:"subject_entity_key"` // the entity the candidate describes; null for a scalar target
-	DistinguishingFacts []ChoiceFact    `parquet:"distinguishing_facts"`
+	DescriptionPoint    *Point3D        `parquet:"description_point"` // identity: the candidate's centroid; null otherwise
+	DistinguishingFacts []ChoiceFact    `parquet:"distinguishing_facts"` // non-identity: the typed facts the description renders from
 	ErrorMode           *string         `parquet:"error_mode"`
 }
 
