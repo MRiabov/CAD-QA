@@ -25,6 +25,33 @@ changed and both `program_census` and `family_profiles` are already in the plan.
 A slow-loop round derives it only for the programs the round adds. `03c` resolve
 deficits reads `family_profiles` rather than the census.
 
+### Decode cost
+
+A `02c` part holds every program of its shard in three tables, so the census
+decodes far more rows than it retains. The replan path is the one place where
+pipeline work is a performance concern
+([`DS-ADR-15`](../../../decisions.md#ds-adr-15--run-wall-time-is-cadquery-execution-not-graph-work)),
+so the scan is bounded by two rules:
+
+- Each table is decoded in bounded chunks through one reusable row buffer
+  (`generator/internal/shared::StreamParquet`), not as one slice of the whole
+  file. A part's footprint is then the retained census plus one chunk, and the
+  chunk is what the `--jobs` memory bound in
+  [`run-contract.md`](../../../run-contract.md#45-concurrency) scales.
+- The scan keeps only the rows a census answer reads: the `has_edge`,
+  `adjacent_to`, and `has_point_probe` relations, and the measurement kinds that
+  `censusReadsMeasurement` in `shard_census.go` admits. A row of any other
+  relation type or measurement type is decoded and dropped rather than retained,
+  because no census answer reads it. A clue that reads a new relation type or
+  measurement type adds it to that function; one the function omits is invisible
+  to the census, not out of scope.
+
+The measured cost is on the 1,273-graph full pool at `--jobs 1`: the census
+takes 34 s and allocates 7.1 GiB, against 55 s and 45 GiB for the whole-file
+read. One 94-program part peaks at 246 MiB resident, against 1.2 GiB before, so
+the resident bound the run contract schedules against is 256 MiB. At
+`--jobs 8` the same census takes 10–14 s on 8 cores with an 8-part footprint.
+
 ## Support-table derivation
 
 `03a` derives and writes the single task reasoning step support table; it does

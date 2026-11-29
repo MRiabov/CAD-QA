@@ -430,9 +430,11 @@ part once per program.
 
 The `03a` census adds a memory bound to its shard decodes: at most
 `floor(available_memory / census_part_resident_bytes)` parts decode at once,
-where `census_part_resident_bytes` is 1.3 GiB, measured from one decoded
-88-program part at 1.23 GiB peak resident. That footprint is a fixed
-scheduling input, not part of an execution environment or a unit identity.
+where `census_part_resident_bytes` is 256 MiB, measured from one decoded
+94-program part at 246 MiB peak resident
+([`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#decode-cost)).
+That footprint is a fixed scheduling input, not part of an execution environment
+or a unit identity.
 
 For `01d` through `02c`, a pass processes one program at a time. Pipeline stage
 `02` runs `02a`, then `02b`, then `02c` for that program before it starts the
@@ -671,7 +673,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
-| `--jobs` | no | `NumCPU` | Maximum concurrent passes. A sharded stage is also capped by `journal_shard_count`. `02b` execute CadQuery adds the cap `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`; `worker_resident_bytes` is measured once at startup by loading one preloaded worker and is a scheduling input, never enters `execution_environment` or a unit identity. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 1.3 GiB measured from one decoded part. |
+| `--jobs` | no | `NumCPU` | Maximum concurrent passes. A sharded stage is also capped by `journal_shard_count`. `02b` execute CadQuery adds the cap `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`; `worker_resident_bytes` is measured once at startup by loading one preloaded worker and is a scheduling input, never enters `execution_environment` or a unit identity. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 256 MiB measured from one decoded part. |
 | `--flush-interval` | no | `30s` | Maximum interval between Parquet commits. |
 | `--flush-rows` | no | `10000` | Maximum rows between Parquet commits. |
 | `--shard-count` | no | `16` | Journal shards. A unit belongs to `sha256(pass_key) mod shard_count`. A sharded stage runs at most one pass per shard, so this is also its concurrency ceiling. Recorded in `run.json` as `journal_shard_count`; part of `run_id`. |

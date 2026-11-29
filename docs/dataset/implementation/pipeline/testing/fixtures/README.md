@@ -45,7 +45,12 @@ Programs that define what the support table means by "supported". See
 
 A fixture is one CadQuery program and its `program_sha256`. It is chosen from
 the pinned pool for a capability it exercises, and it is representative rather
-than degenerate.
+than degenerate. Its `source_id` is the row that survives the pool's duplicate
+rule (`01b` select program pool step 1): `01b` rejects a required ID excluded as
+a duplicate, and several corpus rows share one normalized program text. A
+fixture whose row loses that rule names another member of the same duplicate
+group, whose `01d` output is byte-identical, so the program and its hash do not
+change.
 
 Each fixture covers at least one of:
 

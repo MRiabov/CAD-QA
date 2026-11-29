@@ -28,6 +28,17 @@ parts. The benchmark `BenchmarkShardCensus` (skipped unless
 `CADQA_GRAPH_SHARD_DIR` names a `02c` part) reports the decode cost of the part
 so a per-program re-decode regression is visible.
 
+`test_03a_census_drops_rows_no_answer_reads` — the same program is written
+twice, once with the relation and measurement rows a census answer reads and
+once with an added `endpoint_of` relation and an added `distance` measurement,
+neither of which any census answer reads. The two censuses are equal, and the
+second graph retains neither the unread relation nor the unread measurement
+while keeping the `has_edge` relation and the `area` measurement. The census
+therefore sees the closed read set
+(`03a`/`a-support-derivation.md#decode-cost`) and nothing else. `StreamParquet`
+in `generator/internal/shared` is tested for row order, chunking, and error
+propagation (`TestStreamParquet*`).
+
 `test_03a_support_values_come_from_the_derivation` — the plan uses the
 `supported_values` the support-table derivation returns for the implementation
 scope, not a scope file or a second grammar typed model. A value above the

@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -102,6 +103,69 @@ func TestPlanDoesNotDependOnShardSchedule(t *testing.T) {
 	parallel := run(4, filepath.Join(root, "parallel.parquet"))
 	if !bytes.Equal(serial, parallel) {
 		t.Fatalf("the plan depends on the shard decode schedule")
+	}
+}
+
+func TestCensusDropsRowsNoAnswerReads(t *testing.T) {
+	// The same program twice: once with the relation and measurement rows a
+	// census answer reads, once with an extra dense relation and an extra
+	// measurement kind that no census answer reads. The census must be equal,
+	// and the second graph must not retain the unread rows.
+	spec := graphSpec{
+		programSHA: "census-read-set-program", family: "family-read-set", volume: 24,
+		faceAreas: []float64{4, 6, 8}, edgeLengths: []float64{4, 5, 6},
+	}
+	root := t.TempDir()
+	readDirectory := filepath.Join(root, "read-set")
+	nodes, relations, measurements, keys := graphFixtureRows(spec)
+	writeGraphPart(t, filepath.Join(readDirectory, "nodes.parquet"), nodes)
+	writeGraphPart(t, filepath.Join(readDirectory, "relations.parquet"), relations)
+	writeGraphPart(t, filepath.Join(readDirectory, "measurements.parquet"), measurements)
+	readProgram := programGraphFor(spec, readDirectory)
+
+	denseDirectory := filepath.Join(root, "dense")
+	denseRelations := append([]iocontracts.GraphRelation(nil), relations...)
+	denseRelations = append(denseRelations,
+		graphRelation(spec.programID, keys.faces[0], keys.edges[1], iocontracts.RelEndpointOf))
+	denseMeasurements := append([]iocontracts.GraphMeasurement(nil), measurements...)
+	denseMeasurements = append(denseMeasurements,
+		scalarMeasurement(fixtureProgramID(spec), keys.faces[1], iocontracts.MeasureDistance, 12.5))
+	writeGraphPart(t, filepath.Join(denseDirectory, "nodes.parquet"), nodes)
+	writeGraphPart(t, filepath.Join(denseDirectory, "relations.parquet"), denseRelations)
+	writeGraphPart(t, filepath.Join(denseDirectory, "measurements.parquet"), denseMeasurements)
+	denseProgram := programGraphFor(spec, denseDirectory)
+
+	readGraphs, err := loadShardCensusGraphs(context.Background(), readDirectory, []ProgramGraph{readProgram})
+	if err != nil {
+		t.Fatalf("load read-set part: %v", err)
+	}
+	denseGraphs, err := loadShardCensusGraphs(context.Background(), denseDirectory, []ProgramGraph{denseProgram})
+	if err != nil {
+		t.Fatalf("load dense part: %v", err)
+	}
+	readCensus, err := deriveCensus(readGraphs[spec.programSHA])
+	if err != nil {
+		t.Fatalf("derive read-set census: %v", err)
+	}
+	denseCensus, err := deriveCensus(denseGraphs[spec.programSHA])
+	if err != nil {
+		t.Fatalf("derive dense census: %v", err)
+	}
+	if !reflect.DeepEqual(readCensus, denseCensus) {
+		t.Fatalf("a row no answer reads changed the census:\nread-set %+v\ndense    %+v", readCensus, denseCensus)
+	}
+	denseGraph := denseGraphs[spec.programSHA]
+	if _, ok := denseGraph.relations[relationKey{entity: keys.faces[0], relation: iocontracts.RelEndpointOf}]; ok {
+		t.Fatal("the census retained a relation type no clue reads")
+	}
+	if _, ok := denseGraph.measurements[measurementKey{subject: keys.faces[1], measurementKind: iocontracts.MeasureDistance}]; ok {
+		t.Fatal("the census retained a measurement kind no answer reads")
+	}
+	if !denseGraph.hasRelation(keys.faces[0], iocontracts.RelHasEdge) {
+		t.Fatal("the census dropped a relation type a clue reads")
+	}
+	if _, ok := denseGraph.measurement(keys.faces[0], iocontracts.MeasureArea); !ok {
+		t.Fatal("the census dropped a measurement kind an answer reads")
 	}
 }
 

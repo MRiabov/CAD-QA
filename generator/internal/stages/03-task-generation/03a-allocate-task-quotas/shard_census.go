@@ -1,8 +1,11 @@
 package allocate_task_quotas
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 
@@ -12,10 +15,11 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// shardRowsPerCancelCheck bounds how many decoded rows the shard loader reads
-// before it observes a cancelled context. A 02c part holds many programs, so
-// the check is the loop's only cancellation point between programs.
-const shardRowsPerCancelCheck = 8192
+// shardRowsPerRead is how many rows one table decode holds at a time. It bounds
+// the transient footprint of a part's decode, so the `--jobs` memory bound
+// scales the retained census rather than a decoded copy of the file
+// (a-support-derivation.md#decode-cost).
+const shardRowsPerRead = 8192
 
 // shardNodeRow is the nodes.parquet projection the census reads. A 02c part
 // holds every program of its shard, so the projection is what keeps one part's
@@ -64,9 +68,40 @@ type shardMeasurementValue struct {
 	TopologyDelta *iocontracts.TopologyDelta       `parquet:"topology_delta,optional"`
 }
 
+// censusReadsRelation reports whether a census answer reads this relation type.
+// The closed set is the relation clue constructors (`relationTypes`) and the
+// point probe a membership answer needs; a row of any other type is decoded and
+// dropped rather than retained.
+func censusReadsRelation(relation iocontracts.RelationType) bool {
+	switch relation {
+	case iocontracts.RelHasEdge, iocontracts.RelAdjacentTo, iocontracts.RelHasPointProbe:
+		return true
+	default:
+		return false
+	}
+}
+
+// censusReadsMeasurement reports whether a census answer reads one of the
+// measurement types `meaningMeasurement` maps a value answer to, plus the
+// measurement types `measuredValue` names as a property clue. Any other
+// measurement type is decoded and dropped, and a new clue that reads one adds
+// the measurement type here.
+func censusReadsMeasurement(measurement iocontracts.MeasurementType) bool {
+	switch measurement {
+	case iocontracts.MeasureVolume, iocontracts.MeasureArea, iocontracts.MeasureLength,
+		iocontracts.MeasureFaceCount, iocontracts.MeasureEdgeCount, iocontracts.MeasureVertexCount,
+		iocontracts.MeasureCentroid, iocontracts.MeasureBoundingBox,
+		iocontracts.MeasureVolumeChange, iocontracts.MeasureTopologyChange:
+		return true
+	default:
+		return false
+	}
+}
+
 // loadShardCensusGraphs decodes one 02c shard part once and returns the census
 // graph of every requested program it holds, keyed by program_sha256. A part
-// that holds N programs is read once, not N times (a-support-derivation.md).
+// that holds N programs is read once, not N times
+// (a-support-derivation.md#decode-cost).
 func loadShardCensusGraphs(ctx context.Context, directory string, programs []ProgramGraph) (map[string]*censusGraph, error) {
 	graphsByProgramID := make(map[string]*censusGraph, len(programs))
 	graphsBySHA := make(map[string]*censusGraph, len(programs))
@@ -81,19 +116,10 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	nodes, err := shared.ReadParquet[shardNodeRow](filepath.Join(directory, "nodes.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("read graph nodes: %w", err)
-	}
-	for index, row := range nodes {
-		if index%shardRowsPerCancelCheck == 0 {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-		}
+	if err := streamShardRows(ctx, filepath.Join(directory, "nodes.parquet"), func(row shardNodeRow) error {
 		graph, ok := graphsByProgramID[row.ProgramID]
 		if !ok {
-			continue
+			return nil
 		}
 		if row.StateID != nil {
 			graph.stateIDs[row.EntityKey] = *row.StateID
@@ -117,6 +143,9 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 				graph.finalStateScope = row.LocalID
 			}
 		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read graph nodes: %w", err)
 	}
 	for _, program := range programs {
 		graph := graphsByProgramID[program.ProgramID]
@@ -127,46 +156,31 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 			return nil, fmt.Errorf("program %s graph has no final solid state", program.ProgramSHA256)
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	relations, err := shared.ReadParquetIfExists[shardRelationRow](filepath.Join(directory, "relations.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("read graph relations: %w", err)
-	}
-	for index, row := range relations {
-		if index%shardRowsPerCancelCheck == 0 {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
+	if err := streamShardRowsIfExists(ctx, filepath.Join(directory, "relations.parquet"), func(row shardRelationRow) error {
+		if !censusReadsRelation(row.RelationType) {
+			return nil
 		}
 		graph, ok := graphsByProgramID[row.ProgramID]
 		if !ok {
-			continue
+			return nil
 		}
 		graph.relations[relationKey{entity: row.FromEntityKey, relation: row.RelationType}] = struct{}{}
 		graph.relations[relationKey{entity: row.ToEntityKey, relation: row.RelationType}] = struct{}{}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read graph relations: %w", err)
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	measurements, err := shared.ReadParquet[shardMeasurementRow](filepath.Join(directory, "measurements.parquet"))
-	if err != nil {
-		return nil, fmt.Errorf("read graph measurements: %w", err)
-	}
-	for index, row := range measurements {
-		if index%shardRowsPerCancelCheck == 0 {
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
+	if err := streamShardRows(ctx, filepath.Join(directory, "measurements.parquet"), func(row shardMeasurementRow) error {
+		if !censusReadsMeasurement(row.MeasurementType) {
+			return nil
 		}
 		graph, ok := graphsByProgramID[row.ProgramID]
 		if !ok {
-			continue
+			return nil
 		}
 		key := measurementKey{subject: row.SubjectEntityKey, measurementKind: row.MeasurementType}
 		if _, ok := graph.measurements[key]; ok {
-			continue
+			return nil
 		}
 		graph.measurements[key] = censusMeasurement{
 			scalar:        row.Value.Scalar,
@@ -175,13 +189,45 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 			boundingBox:   row.Value.BoundingBox,
 			topologyDelta: row.Value.TopologyDelta,
 		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read graph measurements: %w", err)
 	}
 	for _, graph := range graphsBySHA {
 		for entityType := range graph.byEntityType {
+			// Entity keys sort by their bytes; the UUID text form is the same
+			// order, and formatting one string per comparison would allocate
+			// twice per record for no ordering gain.
 			sort.Slice(graph.byEntityType[entityType], func(left, right int) bool {
-				return graph.byEntityType[entityType][left].String() < graph.byEntityType[entityType][right].String()
+				return bytes.Compare(graph.byEntityType[entityType][left][:], graph.byEntityType[entityType][right][:]) < 0
 			})
 		}
 	}
 	return graphsBySHA, nil
+}
+
+// streamShardRows visits every row of one graph table, observing a cancelled
+// context once per decoded chunk.
+func streamShardRows[T any](ctx context.Context, path string, visit func(row T) error) error {
+	visited := 0
+	return shared.StreamParquet(path, shardRowsPerRead, func(row T) error {
+		if visited%shardRowsPerRead == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		visited++
+		return visit(row)
+	})
+}
+
+// streamShardRowsIfExists reads an optional graph table: a part written before
+// the table existed has no relations file, and that is an empty scan, not a
+// failure.
+func streamShardRowsIfExists[T any](ctx context.Context, path string, visit func(row T) error) error {
+	err := streamShardRows(ctx, path, visit)
+	if err != nil && errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }

@@ -9,6 +9,7 @@ package shared
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,6 +171,63 @@ func ReadParquetIfExists[T any](path string) ([]T, error) {
 		return nil, nil
 	}
 	return rows, err
+}
+
+// StreamParquet visits every row of a typed Parquet file in decode order,
+// decoding rowsPerRead rows at a time into one reused buffer. The row type may
+// name a subset of the file schema, in which case only those columns are loaded.
+//
+// A reader that keeps a projection of the file rather than the file itself
+// needs this: the row-oriented decoder materializes a row group's values before
+// it converts them, so reading a whole part as one slice costs the part's
+// decoded size on top of what the caller retains. The buffer is the only
+// footprint this reader adds, and it does not grow with the file.
+//
+// visit receives each row in file order and returns an error to stop the scan;
+// that error is returned unchanged.
+func StreamParquet[T any](path string, rowsPerRead int, visit func(row T) error) error {
+	if rowsPerRead < 1 {
+		return fmt.Errorf("stream Parquet %s: rowsPerRead = %d, want at least 1", path, rowsPerRead)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("stream Parquet %s: %w", path, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("stream Parquet %s: %w", path, err)
+	}
+	// A schema-only Parquet file written by PyArrow has no row group, and
+	// parquet-go's row reader does not handle that shape. The file is valid and
+	// empty, so the scan visits no rows.
+	parquetFile, err := parquet.OpenFile(file, info.Size())
+	if err != nil {
+		return fmt.Errorf("stream Parquet %s: %w", path, err)
+	}
+	if parquetFile.NumRows() == 0 {
+		return nil
+	}
+	reader := parquet.NewGenericReader[T](parquetFile)
+	defer reader.Close()
+	buffer := make([]T, rowsPerRead)
+	for {
+		count, readErr := reader.Read(buffer)
+		for index := 0; index < count; index++ {
+			if visitErr := visit(buffer[index]); visitErr != nil {
+				return visitErr
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				return nil
+			}
+			return fmt.Errorf("stream Parquet %s: %w", path, readErr)
+		}
+		if count == 0 {
+			return nil
+		}
+	}
 }
 
 // ReadArtifactMetadata returns the key/value metadata stored in a Parquet file.

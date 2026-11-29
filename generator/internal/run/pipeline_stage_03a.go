@@ -12,10 +12,12 @@ import (
 )
 
 // censusShardResidentBytes is one decoded 02c part's measured peak footprint.
-// An 88-program, 226 MB part measured 1.23 GiB peak RSS while its census was
-// derived; the decode bound uses 1.3 GiB per concurrent part so the census
-// cannot outgrow the host's available memory.
-const censusShardResidentBytes = 1300 << 20
+// A 94-program part measured 246 MiB peak RSS while its census was derived, since
+// the scan reads bounded chunks instead of one slice per table; the decode bound
+// uses 256 MiB per concurrent part so the census cannot outgrow the host's
+// available memory
+// (a-support-derivation.md#decode-cost).
+const censusShardResidentBytes = 256 << 20
 
 func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult, error) {
 	programs, err := e.allocationPrograms()

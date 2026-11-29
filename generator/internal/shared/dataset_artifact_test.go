@@ -1,6 +1,8 @@
 package shared
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -111,5 +113,65 @@ func TestWriteParquetAtomicRoundTrip(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Fatalf("artifact directory has %d entries, want 1: %v", len(entries), entries)
+	}
+}
+
+func TestStreamParquetVisitsEveryRowInOrder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "artifacts.parquet")
+	rows := make([]artifactTestRow, 7)
+	for index := range rows {
+		rows[index] = artifactTestRow{
+			ID:   uuid.MustParse(fmt.Sprintf("00000000-0000-5000-8000-%012d", index)),
+			Name: fmt.Sprintf("row-%d", index),
+		}
+	}
+	if err := WriteParquetAtomic(path, ArtifactIdentity{Name: "stream-test", SchemaVersion: "1"}, rows); err != nil {
+		t.Fatalf("write artifact: %v", err)
+	}
+
+	var visited []string
+	if err := StreamParquet(path, 3, func(row artifactTestRow) error {
+		visited = append(visited, row.Name)
+		return nil
+	}); err != nil {
+		t.Fatalf("stream artifact: %v", err)
+	}
+	if len(visited) != len(rows) {
+		t.Fatalf("visited %d rows, want %d", len(visited), len(rows))
+	}
+	for index, name := range visited {
+		if want := rows[index].Name; name != want {
+			t.Fatalf("row %d = %q, want %q", index, name, want)
+		}
+	}
+}
+
+func TestStreamParquetReturnsTheVisitorError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "artifacts.parquet")
+	rows := []artifactTestRow{{Name: "one"}, {Name: "two"}}
+	if err := WriteParquetAtomic(path, ArtifactIdentity{Name: "stream-test", SchemaVersion: "1"}, rows); err != nil {
+		t.Fatalf("write artifact: %v", err)
+	}
+
+	stop := errors.New("stop the scan")
+	visited := 0
+	err := StreamParquet(path, 1, func(artifactTestRow) error {
+		visited++
+		return stop
+	})
+	if !errors.Is(err, stop) {
+		t.Fatalf("stream error = %v, want the visitor error", err)
+	}
+	if visited != 1 {
+		t.Fatalf("visited %d rows after the visitor stopped, want 1", visited)
+	}
+}
+
+func TestStreamParquetRejectsANonPositiveChunk(t *testing.T) {
+	err := StreamParquet(filepath.Join(t.TempDir(), "artifacts.parquet"), 0, func(artifactTestRow) error {
+		return nil
+	})
+	if err == nil {
+		t.Fatal("a zero-sized chunk must be rejected")
 	}
 }
