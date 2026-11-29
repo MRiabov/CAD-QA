@@ -57,3 +57,24 @@ graph evidence is not a graph measurement.
 A failure is a CadQuery program runtime extraction result, not a separate
 pipeline stage: the execution boundary returns either snapshots or a failure
 tombstone, and `02b` also writes one failure record row for the partition.
+
+## Known gap: silent program loss (missing)
+
+`05` reconcile counts every program that enters a stage and refuses the export
+when the count does not close. On `run0007` it closed at `01d` → `02a` → `02b`
+and failed past that point:
+
+| stage | entered | left | recorded failures |
+|---|---|---|---|
+| `02a` extract CadQuery AST | 1500 | 1475 | 0 |
+| `02b` execute CadQuery | 1475 | 1290 | 185 |
+| `02c` build CAD graph | 1290 | 1214 | 0 |
+
+`01d` holds 1,500 distinct programs, so this is not duplicate collapse. `02a`
+must write one `ast_program` row per program
+([`02a-extract-cadquery-ast.md`](02a-extract-cadquery-ast.md#behavior)) and
+writes none for the 25 it drops; `02c` is 76 programs short with no failure
+record, and whether that is graph-identity dedup or a genuine loss is
+unconfirmed. Both are contract violations of "failures are rows", not a `05`
+defect, and they block every release until a failure row explains each dropped
+program.

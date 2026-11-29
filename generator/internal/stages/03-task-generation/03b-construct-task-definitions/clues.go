@@ -34,7 +34,14 @@ const (
 // between the ranges is undecided and fails `predicate_margin`.
 const (
 	predicateTolerance = 0.0
-	predicateMargin    = 1e-4
+	// A threshold must print differently from every value it separates. Answers
+	// and thresholds are printed to four significant figures, so one printing
+	// quantum is five parts in ten thousand of the leading digit; 1e-3 leaves a
+	// factor of two of headroom. At 1e-4 a threshold of 142.2 could sit three
+	// ten-thousandths above a value of 142.2, print as the same text, and both
+	// leak the answer and be false for the target. One percent was tried and
+	// rejected: it dropped 1,135 more tasks than the printing rule requires.
+	predicateMargin = 1e-3
 )
 
 // evaluatedClue is one typed clue and the answer candidate set it selects.

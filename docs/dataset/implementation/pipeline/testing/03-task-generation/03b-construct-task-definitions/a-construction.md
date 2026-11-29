@@ -205,6 +205,13 @@ answer projection once, and probe deficit — are the rows that were `missing` f
 `P0-W4a`; the constructed-row margin, disagreeing-answer prompt, and
 `m`-distinct-answer bound rows are no longer partial.
 
+`TestUnlabeledKindsNeverNameAFact` — a `face_surface_kind` of `other` and a
+`profile_kind` of `other` never reach a clue, a filtered reference set, or a
+choice fact, while a labelled kind still does. The rule is the render-time
+task defect in
+[`prompt-templates.md`](../../../../prompt-templates.md#5-label-tables) §5, so
+the guard is asserted once for each fact path rather than at the renderer.
+
 ## What this does not prove
 
 - That the answer value is right. That is

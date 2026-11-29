@@ -10,7 +10,12 @@ and the search that satisfies it.
 `03b` reads the CAD graph and the `TaskQuotaPlan`. A `02c` part holds many
 programs, so a pass decodes the part once, partitions its rows by
 `program_id`, and builds every program's view from that decode (`TG-16`); a
-program never re-reads its siblings' rows. Every task target, clue reference,
+program never re-reads its siblings' rows. One part decodes while the previous
+part's programs construct, so a decode overlaps the construction it feeds; at
+most two parts are resident, because a part's rows stay live until its programs
+finish. The overlap changes no row: the merge sorts by `task_id`, and
+`TestPipelineEndToEnd` compares the release bytes at `--jobs 2` with a serial
+run. Every task target, clue reference,
 answer value, and piece of answer evidence must resolve to a graph entity, a
 graph relation, or a measurement. A task definition that needs a
 missing graph element is rejected; it is not softened or filled with
@@ -476,6 +481,17 @@ Aggregation stays P1 and is not a fact kind.
 | Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
 | Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
 | Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.profile` |
+
+**A fact names only a labelled value.** A categorical feature, a filtered
+reference set, and a provenance expression name only a value that has a label
+in `prompts.yaml`. The graph's catch-all members (`face_surface_kind = other`,
+`profile_kind = other`) have no adjective, so `03b` builds no clue and no
+reference set for them: `04` would reject the row at render time
+([`prompt-templates.md`](../../../prompt-templates.md#5-label-tables) §5).
+The rule is one predicate per catch-all in the graph contracts,
+`iocontracts::LabeledFaceSurfaceKind` and
+`iocontracts::LabeledCadQueryProfileKind`, and both fact paths consult it, so a
+clue and a choice cannot disagree about which kinds are nameable.
 
 A **reference set** is one entity category plus at most one condition
 (`DS-REQ-31`). The condition mechanisms are:

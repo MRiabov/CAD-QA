@@ -258,11 +258,17 @@ validation error at render time, so a new measurement or relation cannot
 silently fall back to an underscore-replaced identifier.
 
 The label tables are a closed set. Schema version 2 added `face_surface_kind`,
-`axis`, and `frame_position`, and `prompts.yaml` declares them. One value has no
-label on purpose: `face_surface_kind` has no `other`, because the face surface
-kind has no adjective, and a task that would name an `other` face is a
-render-time task defect. A new table is a schema change: bump `schema_version`
-and `version`, and add the renderer support. Schema version 4 removed the `unit`
+`axis`, and `frame_position`, and `prompts.yaml` declares them.
+
+Two values have no label on purpose: `face_surface_kind` and
+`cadquery_profile_kind` have no `other`, because neither kind has an adjective,
+and a task that would name an `other` face or an `other` CadQuery profile is a
+render-time task defect. `03b` therefore emits no clue, choice, or reference set
+for those values
+([`03b.../a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#task-clue-predicate-schema)).
+
+A new table is a schema change: bump `schema_version` and `version`, and add
+the renderer support. Schema version 4 removed the `unit`
 table: CadQuery is unitless, the release has no unit column, and no template
 renders a unit. Schema version 5 added `cadquery_profile_kind`, so a provenance
 clue can name the CadQuery profile it reads.

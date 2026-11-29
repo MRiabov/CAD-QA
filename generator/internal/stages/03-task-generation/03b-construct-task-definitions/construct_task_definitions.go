@@ -26,7 +26,7 @@ import (
 // ConstructorVersion is the 03b-M3 constructor version. The fact vocabulary, the
 // answer vocabulary, the choice-pool rule, and the cost constants are part of it
 // (TG-13).
-const ConstructorVersion = "03b-m3-v1"
+const ConstructorVersion = "03b-m3-v5"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
 const TaskDefinitionSchemaVersion = "cadqa-task-v2"
@@ -108,18 +108,53 @@ func groupProgramsByShard(programs []ProgramGraph) []programShard {
 	return shards
 }
 
-// processShard decodes one part once and constructs its programs against that
-// decode. Programs of the shard run up to Jobs at a time; the part's rows stay
-// live until the shard's programs finish, then the next shard starts.
-func processShard(ctx context.Context, shard programShard, input Input, members, memberIndex map[string]int, semaphore chan struct{}, results chan<- programBuild) {
-	tables, err := readGraphTables(shard.directory)
-	if err != nil {
+// decodedShard is one 02c part decoded and partitioned, ready for its
+// programs to construct. A decode failure travels with the shard so every one
+// of its programs still becomes a failure row.
+type decodedShard struct {
+	shard programShard
+	rows  graphRowsByProgram
+	err   error
+}
+
+// decodeShards decodes parts one ahead of construction. A part takes about
+// five seconds to decode, which is dead time under the sequential loop the
+// pass used before: the next part now decodes while the current part's
+// programs construct. At most two parts are resident, because a part's rows
+// stay live until its programs finish (shard_graph.go).
+func decodeShards(ctx context.Context, shards []programShard) <-chan decodedShard {
+	decoded := make(chan decodedShard, 1)
+	go func() {
+		defer close(decoded)
+		for _, shard := range shards {
+			if ctx.Err() != nil {
+				return
+			}
+			tables, err := readGraphTables(shard.directory)
+			item := decodedShard{shard: shard, err: err}
+			if err == nil {
+				item.rows = partitionGraphRows(tables)
+			}
+			select {
+			case decoded <- item:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return decoded
+}
+
+// constructShard runs one decoded part's programs, up to Jobs at a time.
+func constructShard(ctx context.Context, decoded decodedShard, input Input, members, memberIndex map[string]int, semaphore chan struct{}, results chan<- programBuild) {
+	shard := decoded.shard
+	if decoded.err != nil {
 		for _, item := range shard.programs {
-			results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+			results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", decoded.err.Error())}}
 		}
 		return
 	}
-	rows := partitionGraphRows(tables)
+	rows := decoded.rows
 	var wait sync.WaitGroup
 	for _, item := range shard.programs {
 		wait.Add(1)
@@ -221,11 +256,11 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	semaphore := make(chan struct{}, jobs)
 	go func() {
 		defer close(results)
-		for _, shard := range groupProgramsByShard(programs) {
+		for decoded := range decodeShards(ctx, groupProgramsByShard(programs)) {
 			if err := ctx.Err(); err != nil {
 				return
 			}
-			processShard(ctx, shard, input, members, memberIndex, semaphore, results)
+			constructShard(ctx, decoded, input, members, memberIndex, semaphore, results)
 		}
 	}()
 

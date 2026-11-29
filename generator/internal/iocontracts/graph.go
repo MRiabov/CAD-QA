@@ -216,6 +216,14 @@ const (
 	FaceSurfaceOther    FaceSurfaceKind = "other"
 )
 
+// LabeledFaceSurfaceKind reports whether a face surface kind has a label in
+// prompts.yaml. `other` has no adjective, so a clue or a choice that names it
+// is a render-time task defect (prompt-templates.md, "A label table is not a
+// vocabulary of allowed graph values").
+func LabeledFaceSurfaceKind(faceSurfaceKind FaceSurfaceKind) bool {
+	return faceSurfaceKind != FaceSurfaceOther
+}
+
 // FramePosition is one extreme plane of the state bounding box.
 type FramePosition string
 
@@ -260,6 +268,12 @@ const (
 	CadQueryProfileSlot      CadQueryProfileKind = "slot"
 	CadQueryProfileOther     CadQueryProfileKind = "other"
 )
+
+// LabeledCadQueryProfileKind reports whether a CadQuery profile kind has a
+// label in prompts.yaml. See LabeledFaceSurfaceKind.
+func LabeledCadQueryProfileKind(cadqueryProfileKind CadQueryProfileKind) bool {
+	return cadqueryProfileKind != CadQueryProfileOther
+}
 
 // CadQueryWorkplaneKind is a CadQuery cadQueryWorkplane category.
 type CadQueryWorkplaneKind string

@@ -180,6 +180,19 @@ func (p *constructionPass) constructWitness(projected *projection, witness, clue
 		return iocontracts.TaskDefinition{}, nil, err
 	}
 	facts := factsTrueOf(factSet, witness, p.limits.Facts)
+	// A clue must not print the answer. The constructor knows the witness and
+	// the threshold text, so it drops such a clue here rather than leave 05 to
+	// reject the release row; a threshold that rounds onto the answer's value is
+	// also false for the witness.
+	if answerText := numericAnswerText(projected.answerValue(witness)); answerText != "" {
+		kept := facts[:0]
+		for _, fact := range facts {
+			if !factStatesValue(fact.fact, answerText) {
+				kept = append(kept, fact)
+			}
+		}
+		facts = kept
+	}
 	p.recordCost(func(sample *constructionCost) { sample.Facts = len(facts) })
 	if len(facts) < clueCount {
 		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount)}, nil

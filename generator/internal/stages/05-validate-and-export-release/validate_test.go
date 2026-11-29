@@ -42,6 +42,36 @@ func TestAnswerInQuestionIsALeak(t *testing.T) {
 	}
 }
 
+func TestAnswerInExponentIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the length of the target edge?") +
+		"\n1. Its centroid Y coordinate lies between -5e-08 and 0.25.\n"
+	row := numberRow(prompt, "5")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the 5 in -5e-08 was read as the answer")
+	}
+}
+
+func TestAnswerWrittenAsAnExponentIsALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the volume of the target solid state?") +
+		"\n1. Its volume is 1e3 cubic millimetres.\n"
+	row := numberRow(prompt, "1000")
+
+	if !answerAppearsInPrompt(row) {
+		t.Fatal("an answer stated as 1e3 was not found")
+	}
+}
+
+func TestClueListNumberingIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the length of the target edge?") +
+		"\n1. The target edge is shorter than 10.85.\n2. Its centroid Z is greater than 6.5.\n3. Its face has more than 6 edges.\n"
+	row := numberRow(prompt, "3")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the third clue's 3. marker was read as the answer")
+	}
+}
+
 func TestAnswerInClueListIsALeak(t *testing.T) {
 	prompt := promptWithProgram("What is the volume of the target solid state?") +
 		"\n1. Its bounding box is 120 mm wide.\n2. Its volume is 1000 cubic millimetres.\n"

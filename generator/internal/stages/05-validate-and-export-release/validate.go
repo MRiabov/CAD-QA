@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -269,8 +270,22 @@ func answerAppearsInPrompt(row iocontracts.ReleaseRow) bool {
 	}
 	region := authoredPromptText(row)
 	if row.GoldAnswer.ValueKind == "number" || row.GoldAnswer.ValueKind == "integer" {
-		pattern := regexp.MustCompile(`(^|[^0-9.])` + regexp.QuoteMeta(text) + `([^0-9.]|$)`)
-		return pattern.MatchString(region)
+		// Compare numbers as numbers. A digit-boundary pattern reads the `5` in
+		// `-5e-08` as a standalone five, so an answer of 5 was reported as a
+		// leak by any clue that bounds a coordinate in exponent notation.
+		want, ok := parseNumberToken(text)
+		if !ok {
+			return false
+		}
+		// The clue list's own numbering is formatting, not content: a gold
+		// answer of 3 must not match the third clue's `3.` marker.
+		region = listMarkerPattern.ReplaceAllString(region, "")
+		for _, token := range numberTokenPattern.FindAllString(region, -1) {
+			if got, parsed := parseNumberToken(token); parsed && got == want {
+				return true
+			}
+		}
+		return false
 	}
 	return strings.Contains(region, text)
 }
@@ -283,6 +298,22 @@ func choiceCandidate(choices []iocontracts.ReleaseChoice, label string) string {
 		}
 	}
 	return ""
+}
+
+// listMarkerPattern matches the enumeration marker that starts a prompt line,
+// such as `1. ` or `12) `.
+var listMarkerPattern = regexp.MustCompile(`(?m)^[ \t]*[0-9]+[.)][ \t]+`)
+
+// numberTokenPattern matches one number as a prompt writes it: an optional
+// sign, an integer part, an optional fraction, and an optional exponent. The
+// whole token is one number, so `-5e-08` never yields a match for `5`.
+var numberTokenPattern = regexp.MustCompile(`[-+]?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?`)
+
+// parseNumberToken reads one number token. A gold answer that is not a number
+// never matches.
+func parseNumberToken(token string) (float64, bool) {
+	value, err := strconv.ParseFloat(token, 64)
+	return value, err == nil
 }
 
 func canonicalAnswerText(answer iocontracts.AnswerValue) string {

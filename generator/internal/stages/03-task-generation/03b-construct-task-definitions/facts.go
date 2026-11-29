@@ -238,10 +238,13 @@ func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
 	return specs
 }
 
-// cadqueryProfileExpression builds the typed expression of one CadQuery profile.
+// cadqueryProfileExpression builds a CadQuery profile expression. An `other`
+// CadQuery profile has no label in prompts.yaml, so it cannot be a clue; the
+// renderer rejects it and the task is a render-time task defect, matching the
+// rule for face values.
 func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.ProvenanceCheck, bool) {
 	attributes := g.nodes[entity].Attributes.CadQueryProfile
-	if attributes == nil {
+	if attributes == nil || !iocontracts.LabeledCadQueryProfileKind(attributes.CadQueryProfileKind) {
 		return iocontracts.ProvenanceCheck{}, false
 	}
 	operation, ok := g.creatingOperation(entity)
@@ -276,8 +279,8 @@ func categoricalSpecs(graph *graphView, projection *projection) []factSpec {
 	positions := map[string]struct{}{}
 	for _, row := range projection.rows {
 		face := graph.nodes[row.entityKey].Attributes.Face
-		if face == nil || face.FaceSurfaceKind == iocontracts.FaceSurfaceOther {
-			// `other` has no adjective in prompts.yaml, so it cannot be a clue.
+		if face == nil || !iocontracts.LabeledFaceSurfaceKind(face.FaceSurfaceKind) {
+			// An unlabeled face value cannot be a clue.
 			continue
 		}
 		faceSurfaceKindValues[string(face.FaceSurfaceKind)] = struct{}{}
@@ -382,6 +385,77 @@ func measurementSpecs(graph *graphView, projection *projection) ([]factSpec, err
 
 func displayMeasurement(name string) string {
 	return strings.ReplaceAll(name, "_", " ")
+}
+
+// numericAnswerText returns the printed text of a numeric answer, or the empty
+// string for another answer kind.
+func numericAnswerText(answer iocontracts.AnswerValue) string {
+	switch answer.ValueKind {
+	case "number":
+		if answer.NumberText == nil {
+			return ""
+		}
+		value, err := strconv.ParseFloat(*answer.NumberText, 64)
+		if err != nil {
+			return ""
+		}
+		return canonicalAnswerText(value)
+	case "integer":
+		if answer.Integer == nil {
+			return ""
+		}
+		return strconv.FormatInt(*answer.Integer, 10)
+	}
+	return ""
+}
+
+// factStatesValue reports whether any number a fact prints reads as the answer.
+// The number may be the fact's own threshold or range bound, the threshold of a
+// reference filter ("a face whose edge count is greater than 14"), or the
+// threshold of an angle or comparison clue; a prompt shows all of them, so all
+// of them can leak.
+func factStatesValue(fact factSpec, answerText string) bool {
+	for _, text := range clueNumberTexts(fact.check) {
+		parsed, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			continue
+		}
+		if canonicalAnswerText(parsed) == answerText {
+			return true
+		}
+	}
+	return false
+}
+
+// clueNumberTexts lists every number a clue check prints.
+func clueNumberTexts(check iocontracts.ClueCheck) []string {
+	texts := make([]string, 0, 6)
+	addProperty := func(property *iocontracts.PropertyCheck) {
+		if property == nil {
+			return
+		}
+		if property.Threshold != nil {
+			texts = append(texts, *property.Threshold)
+		}
+		if property.Range != nil {
+			texts = append(texts, property.Range.Minimum, property.Range.Maximum)
+		}
+	}
+	addBinding := func(ref iocontracts.BindingRef) {
+		addProperty(ref.Predicate)
+	}
+	addProperty(check.Property)
+	if check.Relation != nil {
+		addBinding(check.Relation.Object)
+	}
+	if check.Comparison != nil {
+		addBinding(check.Comparison.Reference)
+	}
+	if check.AngleRelation != nil {
+		texts = append(texts, check.AngleRelation.Threshold)
+		addBinding(check.AngleRelation.Object)
+	}
+	return texts
 }
 
 func distinctValues(values []float64) []float64 {

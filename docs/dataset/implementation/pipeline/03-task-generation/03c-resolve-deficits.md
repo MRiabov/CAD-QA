@@ -162,6 +162,14 @@ It contains:
 `03a` applies the residual change, increments the plan version, and returns
 control to `03b`. It does not fetch, normalize, or execute.
 
+A retry that adds no task ends that class's retries. The controller compares the
+deficit count before and after the reassignment re-runs `03b`; an unchanged
+count spends the retry budget of the remaining entries in one ledger write, so
+the next resolution escalates to a `ProgramRequest` instead of retrying the same
+deficit entry by entry. A construction deficit that no attempt budget can fill
+otherwise pays one full `03b` pass per entry and never escalates, because each
+pass decodes every graph part before it finds every definition unchanged.
+
 ## ProgramRequest
 
 Use `ProgramRequest` when the current pool cannot supply the deficit.

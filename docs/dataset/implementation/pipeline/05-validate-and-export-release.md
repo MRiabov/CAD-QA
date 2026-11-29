@@ -180,6 +180,14 @@ step must equal the count leaving it plus the failures recorded at that step,
 counted by `disposition`. A mismatch blocks the export and names the step and
 the counts, because a failure row cannot report its own absence.
 
+The program chain enters at `01b` select program pool, the active set the policy
+selected, not at `01c` fetch program pool. `01c` also fetches the reserve rows,
+and `01d` neither normalizes nor graphs a reserve row until `03c` promotes one
+([`01c-fetch-program-pool.md`](01c-fetch-program-pool.md#reserve)), so the
+fetched count is legitimately larger than the normalized count. Anchoring the
+chain on `01c` failed every policy with a reserve range (`run0007`: 1,950
+fetched, 1,500 normalized, 0 recorded).
+
 `03b` is the program-to-task boundary. The program chain ends at `02c`: `01d` to
 `02c` each enter programs and leave programs or one failure row. `03b` enters
 programs and leaves accepted definitions; its failure rows count rejected

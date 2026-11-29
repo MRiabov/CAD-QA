@@ -123,7 +123,9 @@ func remainingEntries(entries []iocontracts.DeficitEntry) []iocontracts.DeficitE
 	return remaining
 }
 
-func targetKey(entry iocontracts.DeficitEntry) string {
+// TargetKey is the ledger key of one quota target. The controller and the
+// resolver share it, so a retry spent by one is visible to the other.
+func TargetKey(entry iocontracts.DeficitEntry) string {
 	return fmt.Sprintf("%d|%s|%s|%s", entry.QuotaTarget.TaskReasoningStepCount, entry.QuotaTarget.QuotaDimension, entry.QuotaTarget.DimensionValue, familyOf(entry))
 }
 
@@ -207,7 +209,7 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 		}
 		return programRequest(entry, decision, input, count, string(iocontracts.DetailProgramFloorShort))
 	}
-	retries := input.Ledger.Reassignments[targetKey(entry)]
+	retries := input.Ledger.Reassignments[TargetKey(entry)]
 	exhausted := input.RetryBudget > 0 && retries >= input.RetryBudget
 	if detail == iocontracts.DetailSplitCapacityShort || unusedCapacity(input.Plan) < entry.RemainingCount || exhausted {
 		count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
@@ -227,7 +229,7 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 	}
 	decision.DecisionKind = iocontracts.DecisionReassignment
 	family := familyOf(entry)
-	input.Ledger.Reassignments[targetKey(entry)]++
+	input.Ledger.Reassignments[TargetKey(entry)]++
 	decision.Reassignment = &iocontracts.ProgramReassignmentRequest{
 		QuotaTarget:             entry.QuotaTarget,
 		CurrentFamilyAssignment: input.Plan.FamilyAssignment[family],
@@ -249,13 +251,13 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 }
 
 func decideConstruction(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input) iocontracts.DeficitDecision {
-	retries := input.Ledger.Reassignments[targetKey(entry)]
+	retries := input.Ledger.Reassignments[TargetKey(entry)]
 	if input.RetryBudget < 1 || retries >= input.RetryBudget {
 		decision.Note = "the construction retry budget is spent; a persistent rejection rate is a 03b fix"
 		return decision
 	}
 	family := familyOf(entry)
-	input.Ledger.Reassignments[targetKey(entry)]++
+	input.Ledger.Reassignments[TargetKey(entry)]++
 	count := entry.AttemptCount
 	if count < 1 {
 		count = 1

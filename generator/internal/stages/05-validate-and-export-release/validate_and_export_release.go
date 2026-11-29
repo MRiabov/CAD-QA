@@ -262,6 +262,7 @@ func externalManifestHash(input Input) iocontracts.Sha256 {
 func reconcile(input Input, table iocontracts.ReleaseTable, failures []shared.FailureRecord) error {
 	pipelineStageRows := map[iocontracts.PipelineStageStem]int64{}
 	for _, pipelineStage := range []iocontracts.PipelineStageStem{
+		iocontracts.Stem01bSelectProgramPool,
 		iocontracts.Stem01cFetchProgramPool,
 		iocontracts.Stem01dNormalizePrograms,
 		iocontracts.Stem02aExtractCadQueryAST,
@@ -280,14 +281,17 @@ func reconcile(input Input, table iocontracts.ReleaseTable, failures []shared.Fa
 		pipelineStageRows[pipelineStage] = marker.RowCount
 	}
 	// The program chain ends at 02c: each pipeline stage enters programs and leaves
-	// programs or a failure row.
+	// programs or a failure row. It enters at 01b's selected active set, not at
+	// 01c's fetched pool: 01c also fetches the reserve rows, which 01d neither
+	// normalizes nor graphs until 03c promotes one (01c-fetch-program-pool.md).
+	// Anchoring on 01c made every policy with a reserve range fail reconciliation.
 	programChain := []iocontracts.PipelineStageStem{
 		iocontracts.Stem01dNormalizePrograms,
 		iocontracts.Stem02aExtractCadQueryAST,
 		iocontracts.Stem02bExecuteCadQuery,
 		iocontracts.Stem02cBuildCADGraph,
 	}
-	previous := pipelineStageRows[iocontracts.Stem01cFetchProgramPool]
+	previous := pipelineStageRows[iocontracts.Stem01bSelectProgramPool]
 	for _, pipelineStage := range programChain {
 		recordedFailures := countFailuresAt(failures, pipelineStage)
 		if pipelineStageRows[pipelineStage]+int64(recordedFailures) != previous {

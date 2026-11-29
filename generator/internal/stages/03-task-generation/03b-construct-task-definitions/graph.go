@@ -783,7 +783,10 @@ func (g *graphView) faceObjectSets(members []uuid.UUID) []objectSet {
 		if face == nil {
 			continue
 		}
-		faceSurfaceKinds[face.FaceSurfaceKind] = struct{}{}
+		// An unlabeled kind cannot name a filter, a fact, or a choice.
+		if iocontracts.LabeledFaceSurfaceKind(face.FaceSurfaceKind) {
+			faceSurfaceKinds[face.FaceSurfaceKind] = struct{}{}
+		}
 		for _, position := range face.Position {
 			positions[string(position)] = struct{}{}
 		}

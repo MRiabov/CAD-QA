@@ -96,6 +96,12 @@ probe rule, the escalation order, and the round budget before `03c` exists.
 - `test_03c_no_render_no_export` — `03c` writes no release row and no prompt;
   the release artifacts are absent after every loop.
 
+`TestSlowLoopExpandsThePool` — a deficit whose retry adds no task does not
+repeat the retry per entry; the controller spends the class's retry budget and
+escalates to a program request, which is the pool expansion the test asserts.
+The alternative it rules out is the loop that re-enters `03b` once per entry and
+never reaches the request.
+
 ## What this does not prove
 
 - That the residual plan is right. That is
