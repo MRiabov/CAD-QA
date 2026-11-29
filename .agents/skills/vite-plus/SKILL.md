@@ -1,11 +1,11 @@
 ---
 name: vite-plus
-description: Use Vite+ (`vp`) for the task-browser frontend and any Vite-based app in this repository: install, dev, check, test, build, and the built-in-command vs package-script distinction. Use when working in `tools/manual-verification/task-browser/` or adding a Vite+ app.
+description: Use Vite+ (`vp`) for the dataset browser frontend and any Vite-based app in this repository: install, dev, check, test, build, and the built-in-command vs package-script distinction. Use when working in `tools/manual-verification/dataset-browser/` or adding a Vite+ app.
 ---
 
 # Vite+
 
-This repository's task browser is a Vite+ app. Vite+ is the unified toolchain
+This repository's dataset browser is a Vite+ app. Vite+ is the unified toolchain
 behind the `vp` CLI: one tool combining Vite, Rolldown, Vitest, tsdown, Oxlint,
 Oxfmt, and Vite Task, plus runtime and package-manager management.
 
@@ -19,9 +19,9 @@ script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so
 `vp dev` and `vp run dev` may do different things. Check `package.json` and
 `vite.config.ts` first.
 
-## Task browser
+## Dataset browser
 
-From `tools/manual-verification/task-browser/`:
+From `tools/manual-verification/dataset-browser/`:
 
 ```bash
 pnpm install       # first checkout
@@ -33,12 +33,12 @@ vp check           # format, lint, and check the code
 Start the API from the repository root:
 
 ```bash
-uv run python tools/manual-verification/task_browser.py \
+uv run python tools/manual-verification/dataset_browser.py \
   --release runs/run0001/05-validate-and-export-release/current
 ```
 
 The API serves `dist/` at `http://127.0.0.1:8765` when the app is built. The app
-contract is `docs/dataset/implementation/devtools/task-browser.md`.
+contract is `docs/dataset/implementation/devtools/dataset-browser.md`.
 
 ## Running scripts
 
