@@ -189,7 +189,7 @@ func (e *environment) executeCadqueryUnit(
 	program iocontracts.NormalizedProgram,
 	inputDirectory string,
 	completed map[string]struct{},
-	acceptedAST map[string]string,
+	acceptedAST map[string]astAcceptedProgram,
 ) (string, bool, iocontracts.RuntimeTimingRow, error) {
 	timing := iocontracts.RuntimeTimingRow{
 		TimingSchemaVersion: "cadqa-02b-timing-v1",
@@ -220,7 +220,8 @@ func (e *environment) executeCadqueryUnit(
 		timing.CacheStatus = "cache_hit"
 		return "", false, timing, nil
 	}
-	unitIdentity, err := e.runtimeUnitIdentity(program.ProgramSHA256, acceptedAST[program.ProgramSHA256])
+	ast := acceptedAST[program.ProgramSHA256]
+	unitIdentity, err := e.runtimeUnitIdentity(program.ProgramSHA256, ast.ExtractionResultSHA256, ast.CapturePlan)
 	if err != nil {
 		return "", false, timing, err
 	}

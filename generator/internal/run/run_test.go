@@ -336,10 +336,10 @@ func TestStageIdentityIncludesThe02bExecutionEnvironment(t *testing.T) {
 }
 
 func TestRemoveStalePartsKeepsCurrentIdentity(t *testing.T) {
-	environment := identityFixtureEnvironment()
+	environment := identityFixtureEnvironment(t)
 	environment.runDir = t.TempDir()
 	partsDirectory := filepath.Join(environment.runDir, "02b-execute-cadquery", "parts")
-	current, err := environment.runtimeUnitIdentity("current", "")
+	current, err := environment.runtimeUnitIdentity("current", "", runtimeCapturePlan{})
 	if err != nil {
 		t.Fatalf("unit identity: %v", err)
 	}

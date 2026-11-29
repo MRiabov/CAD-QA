@@ -374,7 +374,15 @@ includes:
 - Python, CadQuery, and OCP versions;
 - timeout and memory limit;
 - execution environment identifier;
-- the `scope_constants` hash and `implementation_scope`.
+- the digest of the five scope constants `02b` reads —
+  `max_anchor_class_size`, `probe_grid_mm`, `probe_sampling_tolerance_mm`,
+  `probe_offset_limit_mm`, and `probe_attempt_limit` — and the capture-plan
+  digest: the captured state count and whether the program exercises a CadQuery
+  selector, CadQuery workplane, or CadQuery profile. The whole-file
+  `scope_constants` hash and the global `implementation_scope` are not inputs:
+  a constant `02b` does not read, or a scope change that leaves the plan
+  unchanged, does not rewrite the key
+  ([`scope-constants.md`](../../../../scope-constants.md#1-what-this-record-is)).
 
 A change to any input produces a new cache entry. The orchestrator composes this
 identity and passes it to `02b`, which records it as the program's `cache_key`,

@@ -49,9 +49,8 @@ reads `max_anchor_class_size` and the four probe constants; `02c` reads
 limits. A change to a constant that a pipeline stage's identity does not name is
 not an invalidation of that pipeline stage's units. The file hash stays in the
 run manifest and in `run_id`, so a changed file is still a new run; the digest
-only decides cache reuse. The `02b` digest is
-`[missing — its unit identity still hashes the whole file and lands with the next capture revision]`;
-the `02c` digest is named by its graph identity.
+only decides cache reuse. The `02b` digest names `max_anchor_class_size` and the
+four probe constants; the `02c` digest is named by its graph identity.
 
 ## 2. File shape
 

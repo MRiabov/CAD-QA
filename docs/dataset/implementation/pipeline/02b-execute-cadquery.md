@@ -283,9 +283,11 @@ is not part of this identity
 capture plan is the capture families the program's AST and scope select — the
 captured state count and whether the program exercises a CadQuery selector,
 CadQuery workplane, or CadQuery profile — so a scope change invalidates only the
-programs whose plan changed. The current code still hashes the whole
-`scope_constants` file and the global implementation scope
-`[missing — the runtime digest and capture plan land with the next capture revision so the invalidation coincides with an unavoidable pass]`.
+programs whose plan changed. The unit identity names this digest and the
+capture-plan digest, not the whole policy-file hash and the global
+`implementation_scope`: a `max_state_entities` bump, a construction-constant
+bump, or a P0 → P1 change that leaves a program's captured state set unchanged
+does not rewrite its unit key.
 
 A failure tombstone is reusable for the same key. A change to the CadQuery
 program AST extraction result, either schema version, or canonicalization is a

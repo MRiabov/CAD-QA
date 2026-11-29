@@ -2,6 +2,7 @@ package run
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -598,28 +599,48 @@ func (e *environment) graphPrograms() ([]graphProgram, error) {
 	return programs, nil
 }
 
-// astAcceptedPrograms returns the programs whose 02a extraction succeeded and
-// their AST extraction result hash. 02b must not schedule an AST-rejected
-// program: its 02a failure row is the rejection, and a second 02b failure would
+// astAcceptedProgram is one accepted 02a extraction: the AST result hash 02c
+// keys a graph by, and the capture plan 02b's unit identity names.
+type astAcceptedProgram struct {
+	ExtractionResultSHA256 string
+	CapturePlan            runtimeCapturePlan
+}
+
+// astAcceptedPrograms returns the programs whose 02a extraction succeeded,
+// their AST extraction result hash, and the capture plan their AST document and
+// the run's scope select. 02b must not schedule an AST-rejected program: its
+// 02a failure row is the rejection, and a second 02b failure would
 // double-count it.
-func (e *environment) astAcceptedPrograms() (map[string]string, error) {
+func (e *environment) astAcceptedPrograms() (map[string]astAcceptedProgram, error) {
 	parts, err := e.successParts(iocontracts.Stem02aExtractCadQueryAST)
 	if err != nil {
 		return nil, err
 	}
-	accepted := map[string]string{}
+	accepted := map[string]astAcceptedProgram{}
 	for _, part := range parts {
-		// Project the three columns this needs: ast_program also carries ast_json,
-		// which is large and irrelevant to a cache key.
-		rows, err := shared.ReadParquet[astResultRow](filepath.Join(part, "ast_program.parquet"))
+		rows, err := shared.ReadParquet[iocontracts.ASTProgramRow](filepath.Join(part, "ast_program.parquet"))
 		if err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
-			if row.ASTStatus != "success" || row.ASTExtractionResultSHA256 == nil {
+			if row.ASTStatus != iocontracts.ASTStatusSuccess || row.ASTExtractionResultSHA256 == nil {
 				continue
 			}
-			accepted[row.ProgramSHA256] = *row.ASTExtractionResultSHA256
+			// A success row without a document is rejected by the 02b reader.
+			// It still reaches 02b with a zero plan so the rejection is
+			// recorded there rather than silently dropped here.
+			plan := runtimeCapturePlan{}
+			if row.ASTJSON != nil {
+				var document iocontracts.ASTDocument
+				if err := json.Unmarshal([]byte(*row.ASTJSON), &document); err != nil {
+					return nil, fmt.Errorf("decode ast_json for %s: %w", row.ProgramID, err)
+				}
+				plan = capturePlan(document, e.manifest.ImplementationScope)
+			}
+			accepted[row.ProgramSHA256] = astAcceptedProgram{
+				ExtractionResultSHA256: *row.ASTExtractionResultSHA256,
+				CapturePlan:            plan,
+			}
 		}
 	}
 	return accepted, nil

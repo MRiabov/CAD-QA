@@ -22,9 +22,11 @@ what a selective rerun reused and recomputed. They are working labels in this
 plan; if a label enters a contract, it needs a glossary entry and the owner's
 approval first.
 
-**Implementation state, 2026-11-28** (branches `p0-rerun-optimization` and
-`p0-rerun-o4-o8`): `O1`, `O2`, `O3a`, `O7a`–`O7c`, and `O8` are implemented;
-`O3b`, `O5`, `O5a`, `O6`, and `O7d` are open; `O4` is a measured no-go
+**Implementation state, 2026-11-29** (branches `p0-rerun-optimization`,
+`p0-rerun-o4-o8`, and `o3b-runtime-unit-identity`): `O1`, `O2`, `O3a`, `O3b`,
+`O7a`–`O7c`, `O8`, and `O9` are implemented; `O5`, `O5a`, `O6`, and `O7d` are
+open;
+`O4` is a measured no-go
 ([`DS-ADR-25`](../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 `O5a` was filed by the `P0-W3c` pool run: that run selected a cold cache
 while the W3b run's 1,628-entry cache sat under its own runs root, so it
@@ -205,7 +207,7 @@ now the larger one.
 | `O1` | Hardlink the cache directory store and restore on the same filesystem; keep copy as the cross-filesystem fallback; do not fsync a cache copy. Add `units_reused` and `units_recomputed` to a pipeline stage finish log line. | [`run-contract.md#8-cache`](../../docs/dataset/implementation/run-contract.md#8-cache) already mandates a hardlink for a cache write and allows one on a hit; this change adds the no-`fsync` rule and the finish-line counters | Restoring the 1,472-unit `02b` run and the 16 `02c` shards materializes in under 10 s; a test asserts `os.SameFile` after restore; the cross-filesystem fallback still copies; the finish line reports the unit split | — |
 | `O2` | Make the `P0-W3a` 100-program slice the standing extraction iteration pass, and make a full-pool pass a certification pass recorded once per extraction revision. Iteration runs `--to 02c` on the slice; the pool runs only at certification. A pool-only defect reruns the failing program plus its feature class, not the pool. | [`dataset-implementation-plan.md`](../nov-21/dataset-implementation-plan.md) `P0-W3b` pass condition and a new iteration/certification paragraph; [`manual-verification-protocol.md`](../nov-21/manual-verification-protocol.md) Pass 3 | The plan names the slice as the iteration pass and the pool as the certification pass; a second full-pool pass in one work item requires a recorded pool-only defect or an owner waiver; the `P0-W3b` condition counts a captured unit at the pinned revision as done | — |
 | `O3a` | Make the `02c` cache key the program's graph identity, not the run-level identity: the program, AST and runtime result hashes, graph schema and rule-set versions, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. A shard's key is the hash of its sorted unit identities. | [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); [`02c-build-cad-graph.md#input--output`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#input--output) | A changed `release_seed`, `plan_seed`, external-dataset revision, or unrelated component version reuses every graph; a changed tolerance, scope constant, AST result, or runtime result invalidates exactly the affected programs; a test pins the shard key to its sorted unit identities | — |
-| `O3b` | Replace the whole-file scope-constants hash and the global implementation scope in the `02b` unit identity with a digest of the five constants `02b` reads and a capture-plan digest. Keep the AST extractor and schema global. | [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching); [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) for the runtime/construction split | A `max_state_entities` bump and a construction-constant bump leave every `02b` unit identity unchanged; a test pins the runtime digest to the five constants; a P1 capture-plan change invalidates only the programs whose plan changed. The change costs one cold `02b` pass, so it lands with the next capture revision. First observed instance, 2026-11-29: the `P0-W4b` construction-limit bump moved `scope-constants` 4 → 5, and all 1,472 `02b` units re-executed although `02b` reads none of the four construction limits. | — |
+| `O3b` | **Implemented 2026-11-29.** Replace the whole-file scope-constants hash and the global implementation scope in the `02b` unit identity with a digest of the five constants `02b` reads and a capture-plan digest. Keep the AST extractor and schema global. The `P0-W4b` construction-limit bump is the first observed instance: `scope-constants` moved 4 → 5, and all 1,472 `02b` units re-executed although `02b` reads none of the four construction limits. | [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching); [`run-contract.md#6-pipeline-stage-identity`](../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) for the runtime/construction split | A `max_state_entities` bump and a construction-constant bump leave every `02b` unit identity unchanged; a test pins the runtime digest to the five constants; a P1 capture-plan change invalidates only the programs whose plan changed. The identity shape changes, so existing entries are re-keyed from the run manifest that produced them rather than paid for with a cold pass (§10) | — |
 | `O4` | **Spike completed 2026-11-28 — no-go.** Spike a shape projection: persist each state's BREP, compressed, in the shared cache under an execution key that excludes the extractor version; re-derive the shape-derived runtime tables from it without running the program. Adopt only after a determinism and cost check. | A new decision in [`decisions.md`](../../docs/dataset/implementation/decisions.md) before adoption; then [`02b-execute-cadquery.md#caching`](../../docs/dataset/implementation/pipeline/02b-execute-cadquery.md#caching) | Re-projecting the 100-slice from BREP produces byte-identical capture tables; BREP write and read stay inside the measured range; compressed storage for the pool is recorded; the decision records go or no-go. Measured: 85 of 95 programs differ and one re-projection failed, so the decision is no-go and `02b` stays execution-bound. | `O1` |
 | `O5` | Add a selective rerun path and a rerun ledger: the affected units come from the recorded capture plan and the failing feature class, not a hand-written list; the ledger records the changed input, old and new digest, units reused, and units recomputed. Share one cache directory across the manual-verification runs. | [`run-contract.md#9-command-line-interface`](../../docs/dataset/implementation/run-contract.md#9-command-line-interface); [`artifacts.md`](../../docs/dataset/implementation/artifacts.md) for the ledger as a run artifact | A CadQuery selector-only revision recomputes only the programs whose capture plan includes CadQuery selectors; the ledger reconciles reused plus recomputed to the pool; `P0-W3a` and `P0-W3b` share captures through the existing `--cache-dir` | `O3b` |
 | `O5a` | **TODO (filed 2026-11-28 by `P0-W3c`).** Record the effective `--cache-dir` in the run manifest. When a unit misses in that cache but another run under the same runs root has it, name the warm path and stop instead of silently re-executing; manual-verification runs default to one shared cache. | [`run-contract.md#9-command-line-interface`](../../docs/dataset/implementation/run-contract.md#9-command-line-interface), [`run-contract.md#8-cache`](../../docs/dataset/implementation/run-contract.md#8-cache) | A run either reuses the warm unit or fails with the path to the cache that has it; a test starts a run against a cold cache beside a warm one and asserts that it does not re-execute | `O1` |
@@ -240,9 +242,10 @@ it.
 2. **`O2`** next. It is documentation only, and it changes which pass the next
    fix is tested against.
 3. **`O3a`** before the next graph revision: it is the release-seed trigger, and
-   it removes a 17.5-minute rebuild on every new release seed. **`O3b`** lands
-   with the next capture revision, because changing the `02b` unit identity
-   costs one cold pass; it should ride an invalidation that is unavoidable.
+   it removes a 17.5-minute rebuild on every new release seed. **`O3b`** is
+   implemented 2026-11-29. Its identity shape changes, so existing captures are
+   re-keyed from the manifest that produced them (§10) instead of waiting for an
+   unrelated capture revision to absorb the cold pass.
 4. **`O8`** after `O3a`. Implemented 2026-11-28. It is the release-loop lever: a
    seed change re-ran `01a`–`02a` for about 2.5 minutes even though no row
    changed; the next seed measures the reuse.
@@ -365,6 +368,22 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
   must say "at the pinned revision", and the work-item note must record the
   pass. A second pool pass without a pool-only defect is the signal that the
   certification pass was bypassed.
+- **`O3b` re-keys the existing cache.** No cold pass is paid. The identity
+  document changes shape, so no old key equals a new one even where the captured
+  rows are bit-identical. The cache entry stores only the 13 runtime tables and
+  not its identity inputs, but the run manifest is the record: the manifest of
+  the run that produced the entry names the whole-file `scope_constants` hash,
+  the implementation scope, the versions, the timeout, the memory limit, and
+  the execution
+  environment that produced the entry. A re-key computes the old key from that
+  manifest, the new key from the same manifest with the five-constant digest and
+  the capture plan, and renames the entry; an entry whose manifest does not
+  match the current run is refused. The position that the migration should not
+  be done because the inputs are not recorded is rejected: the manifest records
+  them,
+  the iteration loop runs on one host, and a full cold `02b` pass costs more
+  developer time than the migration. A cold pass is the fallback only when no
+  recorded manifest holds the entry.
 
 ## 11. Open questions
 

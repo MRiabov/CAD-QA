@@ -307,7 +307,7 @@ func cadGraphScopeDigest(scope cadqueryScopeConstants) iocontracts.Sha256 {
 // cadGraphUnitIdentities computes every captured program's graph identity from
 // the extraction results, not from the run-level stage identity.
 func (e *environment) cadGraphUnitIdentities(programs []iocontracts.NormalizedProgram, scope cadqueryScopeConstants) (map[string]iocontracts.Sha256, error) {
-	astHashes, err := e.astAcceptedPrograms()
+	acceptedAST, err := e.astAcceptedPrograms()
 	if err != nil {
 		return nil, err
 	}
@@ -318,11 +318,12 @@ func (e *environment) cadGraphUnitIdentities(programs []iocontracts.NormalizedPr
 	digest := cadGraphScopeDigest(scope)
 	units := map[string]iocontracts.Sha256{}
 	for _, program := range programs {
-		astHash, hasAST := astHashes[program.ProgramSHA256]
+		ast, hasAST := acceptedAST[program.ProgramSHA256]
 		runtimeHash, hasRuntime := runtimeHashes[program.ProgramSHA256]
 		if !hasAST || !hasRuntime {
 			continue
 		}
+		astHash := ast.ExtractionResultSHA256
 		identity, err := build_cad_graph.GraphIdentity(build_cad_graph.IdentityInput{
 			ProgramSHA256:                 program.ProgramSHA256,
 			ASTExtractionResultSHA256:     astHash,

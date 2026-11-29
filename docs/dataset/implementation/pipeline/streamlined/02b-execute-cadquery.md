@@ -21,8 +21,11 @@ READ:
 TRANSFORM:
 
 - cache key =
-  `program_sha256 + ast_extraction_result_sha256 + extractor version + ast_schema_version + runtime_schema_version + canonicalization version + CadQuery version + OCP version + execution environment + timeout + memory limit + implementation scope`;
-  a hit returns the stored result
+  `program_sha256 + ast_extraction_result_sha256 + extractor version + ast_schema_version + runtime_schema_version + canonicalization version + CadQuery version + OCP version + execution environment + timeout + memory limit + runtime constants digest + capture-plan digest`;
+  the runtime digest names the five scope constants `02b` reads, and the capture
+  plan is the captured state count plus whether the program exercises a CadQuery
+  selector, CadQuery workplane, or CadQuery profile; a hit returns the stored
+  result
 - run each program in a child Python process (`EX-14`); 30 seconds wall clock
   and 2 GiB address space; a changed limit is a new execution environment and a
   new cache key

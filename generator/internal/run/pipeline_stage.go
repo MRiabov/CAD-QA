@@ -695,9 +695,9 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 	// not the identity of its pipeline stage: the unit is what the cache key names, and
 	// an unrelated version bump must not delete a capture whose inputs are
 	// unchanged. Staleness is therefore checked against the unit identity.
-	astHashes := map[string]string{}
+	acceptedAST := map[string]astAcceptedProgram{}
 	if pipelineStage == iocontracts.Stem02bExecuteCadQuery {
-		astHashes, err = e.astAcceptedPrograms()
+		acceptedAST, err = e.astAcceptedPrograms()
 		if err != nil {
 			return err
 		}
@@ -720,7 +720,8 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 			if unitKey == "" {
 				unitKey = filepath.Base(part)
 			}
-			unit, err := e.runtimeUnitIdentity(unitKey, astHashes[unitKey])
+			ast := acceptedAST[unitKey]
+			unit, err := e.runtimeUnitIdentity(unitKey, ast.ExtractionResultSHA256, ast.CapturePlan)
 			if err != nil {
 				return err
 			}

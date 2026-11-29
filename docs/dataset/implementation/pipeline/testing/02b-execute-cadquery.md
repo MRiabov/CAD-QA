@@ -77,7 +77,19 @@ noise, and a pair that shares an edge has `distance = 0.0`, not an absent row. A
 class rendered wider than `max_anchor_class_size` contributes no row and does
 not fail the program. A state outside the implementation scope carries no pair
 rows even though it has faces and edges, and a run with a different scope is a
-cache miss.
+cache miss only for a program whose capture plan changed: P0 probes the final
+state only, so a single-state program reuses its capture across P0 and P1, while
+a multi-state program re-executes.
+
+`TestRuntimeUnitIdentityNamesOnlyTheRuntimeInputs`,
+`TestRuntimeScopeDigestNamesOnlyTheFiveConstants`, and
+`TestCapturePlanChangesOnlyWhereTheScopedStatesChange` — a whole-file
+`scope_constants` change, a `max_state_entities` bump, a construction-constant
+bump, or a P0 → P1 change that leaves the capture plan unchanged leaves the 02b
+unit identity unchanged; a change to `max_anchor_class_size`, any of the four
+probe constants, or the capture plan changes it. The runtime digest names
+exactly those five constants, and the capture plan's probed-state count moves
+only where the scope makes another state bindable.
 
 `test_02b_cadquery_profile_area_is_the_enclosed_area` — four programs draw the
 same sketch in different ways and each yields one `profile_areas` row at the
