@@ -108,7 +108,7 @@ move together.
 | Edge | [`box-with-hole-edge-length`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-edge-length.json) | Covered |
 | Vertex | [`box-vertex-position`](../../implementation/pipeline/testing/oracles/task-construction/box-vertex-position.json), [`stacked-vertex-position-step-5`](../../implementation/pipeline/testing/oracles/task-construction/stacked-vertex-position-step-5.json) | Covered by verified records at step count 4; the step-5 record is rejected; its region clues are undefined (`MC-113`). |
 | CadQuery profile | [`box-with-hole-profile-area`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-profile-area.json) | Uncovered: the record is rejected; it is re-asked as `the circular CadQuery profile` and awaits review. <!-- dont-say: allow --> |
-| Region | [`box-with-hole-region-volume`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-region-volume.json) | Uncovered: the record is rejected; the region binding is `MC-113` ([`capability-coverage.md`](capability-coverage.md#p0-categories)). |
+| Region | [`box-with-hole-region-volume`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-region-volume.json) | Uncovered: the record is rejected; the target binding is the volume clue, and the candidate set and the reference side are `MC-113` ([`capability-coverage.md`](capability-coverage.md#p0-categories)). |
 
 ### Deferred to P1
 

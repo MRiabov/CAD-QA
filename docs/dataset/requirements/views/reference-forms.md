@@ -155,10 +155,12 @@ category in section 2.1; if it ships, its target phrase is
 
 | Thing | Phrase | Example | Usable when |
 |---|---|---|---|
-| Region | — | — | `missing`: no reference phrase, so a clue cannot name one |
+| Region | — | — | `missing`: no reference phrase, so a clue cannot reference one |
 
-A region is a target only. A question can ask for its volume, area, bounding
-box, or centroid, and no P0 clue can narrow it.
+A region is a target only. The question asks for its volume, area, bounding
+box, or centroid, and carries the narrowing condition when no clue does
+(`task-structure.md` section 2.1). A region has no reference phrase, so a clue
+cannot use a region as a reference set.
 
 ### A point
 

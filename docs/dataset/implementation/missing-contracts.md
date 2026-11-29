@@ -58,7 +58,7 @@ are unchanged.
 ## Decisions needed from the owner
 
 - `MC-113` — which regions are candidates for a region target, and what phrase
-  or clue binds or references one?
+  lets a clue reference one?
 
 ## P0
 
@@ -76,14 +76,23 @@ region of `1000` and `cutBlind(-2)` is a removed region of `25.13`.
 [`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says
 no phrase names a region, and
 [`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
-gives a region no reference phrase and no clue.
+gives a region no reference phrase.
+
+The 2026-11-29 target-condition rule
+([`task-structure.md`](../requirements/task-structure.md#21-task-target))
+decides the binding form: a target carries a condition, and a category with one
+member is not a reference. A region target therefore takes the property-clue
+binding below, such as "The target region has a volume below `100`"; "the target
+region" alone is not a target. The rule does not decide the candidate set, and
+it gives a region no reference phrase, so the reference side stays open.
 
 The `box-with-hole-region-volume` record asks "What is the volume of the target
 region?" with no clue and claims one region, the removed material. The program
 has at least the construction region and the removed region. The final solid is
-a solid state, not a region, but the prompt has no phrase to bind either, so a
-reader cannot tell which region "the target region" means. The owner rejected
-the record on 2026-11-29.
+a solid state, not a region, and the record states no condition, so a reader
+cannot tell which region "the target region" means. The owner rejected the
+record on 2026-11-29; the target-condition rule above makes the fix a
+condition, not a phrase.
 
 The same gap appears on the reference side. `stacked-vertex-position-step-5`
 clues 3 and 4 compare the target vertex with "a region whose Z centroid is
@@ -91,38 +100,32 @@ greater than `2.911`" and "a region whose Y centroid is less than `-4`".
 [`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says a
 region has no reference phrase, and
 [`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
-gives a region no reference phrase and no clue, so those clues violate the
-current contract. The prompt also never tells the reader what a region is: the
+gives a region no reference phrase, so those clues violate the current
+contract. The prompt also never tells the reader what a region is: the
 graph definition is "the material a feature adds, or the material it removes",
 and the program has a construction region (the box), four removed regions (the
 cuts), and a final solid state. "A region" could mean any of them, and the
 filtered phrase in clue 4 leaves at least two of the removed regions.
 
-The contract needs to choose:
+Two questions remain:
 
 - the region candidate set: every construction, add, or remove region in the
   program; only the feature-added and feature-removed regions; or only the
   regions of the final state;
 - a region reference form, such as "the removed material" or "the material the
-  `<operation>` removes", so a question or clue can name the target;
-- or a property-clue binding rule, such as "The target region has a volume below
-  `100`", which narrows the construction and removed regions without a
-  reference phrase.
+  `<operation>` removes", so a clue can reference a region. The target side no
+  longer needs one.
 
-**Recommendation:** Add a region reference form keyed by the operation and sign
-("the material the `cutBlind` operation removes", or "the removed material")
-and define the region candidate set as the feature-added and feature-removed
-regions of the program, with the construction region excluded unless the task
-names it. Re-ask `box-with-hole-region-volume` as "What is the volume of the
-material the `cutBlind` operation removes?" If P0 cannot add the reference
-form, use the property clue instead: "The target region has a volume below
-`100`", which narrows the `1000` construction region and the `25.13` removed
-region to the removed one and makes the record two steps. Until one of these
-lands, the region target is uncovered, `box-with-hole-region-volume` is not
-P0 task vocabulary evidence, and `stacked-vertex-position-step-5` is not P0
-task vocabulary evidence while its region clues are undefined. Update
-`reference-forms.md`, `capability-coverage.md`, `task-structure.md`, the region
-oracle, and the stacked vertex oracle.
+**Recommendation:** Re-ask `box-with-hole-region-volume` with the property clue
+"The target region has a volume below `100`", which narrows the `1000`
+construction region and the `25.13` removed region to the removed one and makes
+the record two steps. Define the region candidate set as every construction,
+add, or remove region of the program; the clue makes the construction region a
+candidate it then removes. For the reference side, add a region reference form
+keyed by the operation and sign ("the material the `cutBlind` operation
+removes"); until it lands, `stacked-vertex-position-step-5` stays rejected
+because its region clues are undefined. Update `reference-forms.md`,
+`capability-coverage.md`, the region oracle, and the stacked vertex oracle.
 
 ### Technical (P0)
 

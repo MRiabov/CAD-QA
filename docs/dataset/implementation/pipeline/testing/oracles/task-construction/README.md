@@ -484,7 +484,7 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|
 | Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
-| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected (`MC-113`) |
+| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected; its target binding is the volume clue and its candidate set is `MC-113` |
 | Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered; the `box-with-hole-profile-area` record is re-asked and awaits review |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
@@ -510,7 +510,7 @@ Target categories:
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
 | CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is re-asked as `the circular CadQuery profile` and awaits review |
-| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected (`MC-113`) |
+| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected; re-askable with the volume clue, and the candidate set and reference side are `MC-113` |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:

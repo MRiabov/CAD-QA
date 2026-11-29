@@ -127,7 +127,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | Operation | yes | yes | yes, by its effects only |
 | CadQuery profile | yes | yes, except `other` | yes, by CadQuery profile kind and area |
 | CadQuery workplane | P1 (`DS-REQ-42`) | none | no |
-| Region | yes | none | no |
+| Region | yes | none | yes, by a property clue on the target |
 | Feature | yes | none | no |
 | CadQuery program | no | none | no |
 | Point probe | no: it supplies the membership point | none | no |
@@ -135,8 +135,9 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 ## Gaps recorded here
 
 - No reference phrase names a region, a feature, a vertex, or the operation that
-  created a face or edge. A region and a feature can only be a target; a vertex
-  is reached by containment or by its own centroid.
+  created a face or edge. A region and a feature can only be a target; a region
+  target carries a property clue, and a vertex is reached by containment or by
+  its own centroid.
 - Vertex, CadQuery profile, and region are P0 and have no verified evidence yet;
   the target questions are written, the construction is `03b` work, and the
   [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record.
