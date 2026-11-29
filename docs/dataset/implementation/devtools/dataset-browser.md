@@ -281,7 +281,7 @@ opened stays open when they switch tasks. The `Full prompt` panel is the release
 prompt for a release row; a gold record has no `04` render, so it assembles the
 record as one Markdown block: the frame convention line, the program in a Python
 fence, the question, and the clue statements. The panel shows that block as
-monospace source: Markdown markers are coloured, and the program inside the
+monospace text: Markdown markers are coloured, and the program inside the
 fence uses the same `python` grammar and theme the `Program` panel uses. It does
 not render the Markdown, so the fence and list markers stay visible. A release
 row's detail pane carries the approval control: `pass`, `pending`, and `defect`,

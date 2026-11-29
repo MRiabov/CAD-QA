@@ -58,7 +58,7 @@ graph builder failed to assemble an element the extraction contract supports.
 ## Language and parallelism
 
 - **Go:** graph assembly and persistence.
-- Programs are independent; graph assembly runs in parallel per program, and the
+- Programs are independent; graph assembly runs in parallel per program, and a
   pipeline stage runs up to `min(--jobs, journal_shard_count)` shard passes at a
   time (`DS-ADR-10`,
   [`run-contract.md#45-concurrency`](../run-contract.md#45-concurrency)). One

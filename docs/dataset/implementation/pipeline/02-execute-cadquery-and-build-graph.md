@@ -60,11 +60,12 @@ tombstone, and `02b` also writes one failure record row for the partition.
 
 ## Known gap: silent program loss (missing)
 
-`05` reconcile counts every program that enters a stage and refuses the export
+`05` reconcile counts every program that enters a pipeline stage and refuses
+the export
 when the count does not close. On `run0007` it closed at `01d` → `02a` → `02b`
 and failed past that point:
 
-| stage | entered | left | recorded failures |
+| pipeline stage | entered | left | recorded failures |
 |---|---|---|---|
 | `02a` extract CadQuery AST | 1500 | 1475 | 0 |
 | `02b` execute CadQuery | 1475 | 1290 | 185 |
@@ -78,11 +79,13 @@ read an unexplained gap. A forced `--no-cache` rerun on 2026-11-29 produced
 `02a` 1,475 rows with **25 failures** and `02c` 1,214 rows with **76 failures**,
 and `05` then exported the release.
 
-The defect is in the cache, not the stage. `02a` writes its failure records to
+The defect is in the cache, not in a pipeline stage. `02a` writes its failure
+records to
 `<stage>/failures/<shard>.parquet`, outside the per-shard part directory, while
 the directory cache stores and restores only the part directory. A cache hit
 therefore returns a shard's `ast_program` rows with its rejection rows but
-without the failure records, and the stage reports none. The part directory must
+without the failure records, and `02a` reports none. The part
+directory must
 carry every table its shard produced, which is the layout `02b` already uses
 (`parts/<hash>/runtime_failures.parquet`); `02c` is short 76 programs for the
 same class of reason. Tracked as `O9` in

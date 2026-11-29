@@ -198,7 +198,8 @@ rejected at `03b` with that reason.
 The row uses the relation or measurement id from
 [`graph-persistence.md`](graph-persistence.md), which already includes the
 program, the element name, and both endpoints. A measurement row carries the
-value, unit, and tolerance; a relation row carries its `tolerance` and CAD graph
+measured value, unit, and tolerance; a relation row carries its `tolerance` and
+CAD graph
 evidence.
 
 `distance` is measured by the kernel for the residue: `02c` copies each

@@ -7,7 +7,7 @@ linted. Regenerate:
 tools/ci_cd/dont-say --quiet
 ```
 
-As of 2026-11-21 the checker reports **53 prose hits** and **0 declared-name hits**.
+As of 2026-11-29 the checker reports **44 prose hits** and **0 declared-name hits**.
 Every prose hit sits in `docs/train-and-eval/`, stale design input for the deleted
 training stack, and stays in the baseline until the rewrite replaces it. Dated plans
 and audits, and the verbatim supervisor correspondence, carry `dont-say: allow-file`
@@ -47,8 +47,8 @@ adding the bare `kind`/`type` bans).
 
 ## By Don't-say term
 
-The table below is the 2026-10-08 breakdown, kept as history; the current count is 53
-prose hits and 0 declared-name hits.
+The table below is the 2026-10-08 breakdown, kept as history; the current count is
+44 prose hits and 0 declared-name hits (2026-11-29).
 
 | Term | Hits | Notes |
 |---|---|---|

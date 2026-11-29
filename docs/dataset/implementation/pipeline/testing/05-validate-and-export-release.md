@@ -89,7 +89,8 @@ numeric answer that is one of the program's literals passes; the same value in
 the question or in a clue line blocks, with the row named. An answer of `12`
 does not match a `120` in the text. A multiple-choice row passes with its gold
 label and value in the choice list, and blocks when the question states the
-value behind the label. A prompt with no fenced block is checked whole, so the
+choice value behind the label. A prompt with no fenced block is checked whole,
+so the
 rule does not depend on the shell always rendering a program.
 
 `test_05_answer_hash_is_not_recomputed` — changing a non-answer column leaves

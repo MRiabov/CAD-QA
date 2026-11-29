@@ -107,8 +107,8 @@ the resume rule, the force rule, the run lock, and the exit codes before the
   resumes.
 - `test_run_contract_stale_part` — a part with an old
   `cadqa.artifact_identity_sha256` is ignored, the unit is recomputed, and the
-  stale part is removed after the new pipeline stage marker is written.
-- `test_run_contract_marker_without_parts` — deleting a committed part after the
+  stale part is removed after a new pipeline stage marker is written.
+- `test_run_contract_marker_without_parts` — deleting a committed part after its
   pipeline stage marker exists makes the run exit 1 and name the part; the run
   does not silently recompute a complete pipeline stage.
 - `test_run_contract_missing_prerequisite` — `--from 02b` without a complete

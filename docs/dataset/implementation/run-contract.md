@@ -480,7 +480,7 @@ mistake that `DS-ADR-04` measured.
 
 `stage_identity_sha256` is SHA-256 over the canonical JSON of
 `{pipeline_stage, schema_version, input_hashes, component_versions,
-policy_hashes}`. `policy_hashes` holds only the policy files named for the
+policy_hashes}`. `policy_hashes` holds only the policy files named for that
 pipeline stage in the table below; a pipeline stage that does not read a policy
 is not invalidated by a change to it.
 
@@ -819,8 +819,8 @@ marker without its parts is an integrity error.
 writes the replacement parts to temp paths and compares each with the committed
 part: an identical part is kept, a different part aborts the force with exit 1
 and leaves the committed part in place, and a corrupt part is replaced. A
-row-level stage compares its rows by `task_id` and content hash. The
-pipeline stage marker is rewritten after the force. A forced pipeline stage's
+row-level stage compares its rows by `task_id` and content hash. That
+pipeline stage's marker is rewritten after the force. A forced pipeline stage's
 failure partition is replaced, because the previous attempt's rejections no
 longer describe the current output. Force is a repair and determinism check, not
 a way to pick up a changed input, component version, or policy; those change

@@ -1,4 +1,5 @@
 # Extraction rerun cost — optimization plan, 2026-11-28
+<!-- dont-say: allow-file: dated plan; findings are quoted and not rewritten -->
 
 **Status:** working plan, 2026-11-28. It records what an extraction revision
 costs on the `P0-W3b` full active pool, measured on branch

@@ -11,9 +11,9 @@ import (
 // writeMarkers writes one completion marker per stage with the given row count.
 func writeMarkers(t *testing.T, runDir string, rows map[iocontracts.PipelineStageStem]int64) {
 	t.Helper()
-	for stage, rowCount := range rows {
+	for pipelineStage, rowCount := range rows {
 		marker := iocontracts.PipelineStageCompletionMarker{
-			PipelineStage:      stage,
+			PipelineStage:      pipelineStage,
 			RowCount:           rowCount,
 			Complete:           true,
 			PartCount:          1,
@@ -21,7 +21,7 @@ func writeMarkers(t *testing.T, runDir string, rows map[iocontracts.PipelineStag
 			FailurePartsSHA256: nil,
 		}
 		if err := shared.WritePipelineStageMarker(runDir, marker); err != nil {
-			t.Fatalf("write %s marker: %v", stage, err)
+			t.Fatalf("write %s marker: %v", pipelineStage, err)
 		}
 	}
 }
@@ -48,7 +48,7 @@ func TestReserveRowsDoNotBreakFailureReconciliation(t *testing.T) {
 	}
 }
 
-// TestLostProgramWithoutFailureRowFails keeps the check honest: a stage that
+// TestLostProgramWithoutFailureRowFails stays honest: a pipeline stage that
 // really loses a program still has to record it.
 func TestLostProgramWithoutFailureRowFails(t *testing.T) {
 	runDir := t.TempDir()

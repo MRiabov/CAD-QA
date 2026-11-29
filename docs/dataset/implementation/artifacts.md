@@ -84,7 +84,7 @@ the CAD graph.
   pipeline stage, so each partition has one writer.
 - A committed artifact is immutable for its identity. A unit recompute writes a
   new part and replaces the superseded part; a part is never edited in place.
-  The pipeline stage completion marker names the current part set.
+  The completion marker for a pipeline stage names the current part set.
 - Identity includes the input hash and every component version and policy hash
   that affects the output, and excludes scheduling inputs such as the plan
   version and family assignment (`DS-ADR-07`); the exact composition is in
