@@ -8,8 +8,10 @@ is a warning, and a file over 1,200 lines fails the check. The scan covers
 root; caches, build output, run data, vendored agent skills, and worktrees are
 skipped.
 
-``EXEMPTIONS`` is the escape hatch for generated code. Every entry carries a
-written reason; it is not a way to keep a file that grew past the ceiling.
+``EXEMPTIONS`` is the escape hatch for generated code and for individual record
+documents the owner confirmed cannot be split by responsibility. Every entry
+carries a written reason; it is not a way to keep a file that grew past the
+ceiling.
 """
 
 from __future__ import annotations
@@ -44,6 +46,8 @@ SKIP_DIRS = frozenset(
         "data",
         "dist",
         "node_modules",
+        "reports",
+        "research_notes",
         "runs",
     }
 )
@@ -71,6 +75,35 @@ EXEMPTIONS: tuple[Exemption, ...] = (
         reason=(
             "Ephemeral audit backlog; entries are appended and deleted as contracts "
             "close, so splitting would scatter one chronological backlog across files."
+        ),
+    ),
+    Exemption(
+        path="plans/nov-21/dataset-implementation-plan.md",
+        reason=(
+            "Live ordered P0/P1/P2 work plan; its sections are cited by name, so "
+            "splitting scatters the read order and breaks live cross-references. "
+            "Confirmed with the owner as one record document."
+        ),
+    ),
+    Exemption(
+        path="docs/glossary.md",
+        reason=(
+            "Alphabetical term lookup maintained one entry at a time; splitting by "
+            "letter would defeat lookup. Confirmed with the owner as one record document."
+        ),
+    ),
+    Exemption(
+        path="docs/dataset/requirements/decisions.md",
+        reason=(
+            "Append-only DS-REQ ADR log; entry numbers are permanent citation keys, "
+            "so splitting scatters one citation namespace. Confirmed with the owner."
+        ),
+    ),
+    Exemption(
+        path="docs/dataset/implementation/decisions.md",
+        reason=(
+            "Append-only DS-ADR log; entry numbers are permanent citation keys, so "
+            "splitting scatters one citation namespace. Confirmed with the owner."
         ),
     ),
 )

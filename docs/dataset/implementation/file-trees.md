@@ -71,12 +71,17 @@ A file stays under 800 lines. A file over 800 lines is a warning: split it by
 responsibility. A file over 1,200 lines fails the `file-length` pre-commit hook.
 The hook scans `.go`, `.md`, `.py`, `.yaml`, and `.yml` files across the
 repository and counts physical lines; caches, `data/`, `runs/`, `dist/`,
-`_archive/`, `.agents/`, and worktrees are skipped. Run it directly with
+`_archive/`, `.agents/`, worktrees, and the gitignored local artifact
+directories `research_notes/` and `reports/` are skipped. Run it directly with
 `tools/ci_cd/file-length`.
 
 `tools/ci_cd/check_file_length.py` holds the exemption list. An entry names a
-path or glob and a written reason, and it is for generated code only; a file
-that grew past the ceiling is split, not exempted.
+path or glob and a written reason. An entry is for generated code, or for one
+record document the owner confirmed individually because it cannot be split by
+responsibility: an ordered plan, an ADR `decisions.md` log whose entry numbers
+are citation keys, or the `glossary.md` term lookup. Each confirmed entry names
+one file; there is no `plans/**` or `**/decisions.md` class rule. A narrative
+document or a code module that grows past the ceiling is split, not exempted.
 
 `internal/run/` is the orchestrator, not a pipeline stage package. It owns the
 run lock, pipeline stage selection, the command-line interface, and the exit

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from tools.ci_cd.check_file_length import (
+    EXEMPTIONS,
     MAX_LINES,
     REPO,
     WARN_LINES,
@@ -94,6 +95,8 @@ def test_skipped_directories_are_not_scanned(tmp_path: Path) -> None:
     write_lines(tmp_path / ".worktrees" / "wt" / "big.py", MAX_LINES + 1)
     write_lines(tmp_path / "__pycache__" / "big.py", MAX_LINES + 1)
     write_lines(tmp_path / ".agents" / "skill" / "huge.md", MAX_LINES + 1)
+    write_lines(tmp_path / "research_notes" / "huge.md", MAX_LINES + 1)
+    write_lines(tmp_path / "reports" / "huge.md", MAX_LINES + 1)
     report = scan(tmp_path)
     assert report.checked == 0
     assert report.findings == []
@@ -120,6 +123,33 @@ def test_is_exempt_matches_repository_relative_globs() -> None:
     exemption = Exemption(path="generator/internal/*.go", reason="generated")
     assert is_exempt(Path("generator/internal/table.go"), [exemption])
     assert not is_exempt(Path("generator/main.go"), [exemption])
+
+
+def test_confirmed_record_documents_are_exempt_individually() -> None:
+    confirmed = {
+        "plans/nov-21/dataset-implementation-plan.md",
+        "docs/glossary.md",
+        "docs/dataset/requirements/decisions.md",
+        "docs/dataset/implementation/decisions.md",
+    }
+    paths = {entry.path for entry in EXEMPTIONS}
+    assert confirmed <= paths
+    # The rule is per file, not per class: other plans, ADR logs, and contracts
+    # are not covered.
+    assert not is_exempt(
+        Path("plans/nov-19/03b-task-construction-design.md"), EXEMPTIONS
+    )
+    assert not is_exempt(
+        Path("docs/dataset/implementation/pipeline/extraction/decisions.md"),
+        EXEMPTIONS,
+    )
+    assert not is_exempt(
+        Path("docs/dataset/implementation/run-contract.md"), EXEMPTIONS
+    )
+
+
+def test_confirmed_record_documents_have_a_reason() -> None:
+    assert all(entry.reason.strip() for entry in EXEMPTIONS)
 
 
 def test_a_warning_limit_at_or_above_the_ceiling_is_rejected(
