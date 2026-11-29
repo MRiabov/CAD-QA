@@ -125,23 +125,32 @@ func (p *projection) answerValue(index int) iocontracts.AnswerValue {
 	return p.rows[index].answer
 }
 
-// tolerance is the gold answer's grading tolerance: half a unit in its last
-// stated place. It belongs to the chosen answer, not to the projection: two
-// candidates with different precision have different last stated places
-// (decisions.md DS-REQ-14). An exact answer has no tolerance.
+// tolerance is the gold answer's grading tolerance: half a unit in the last
+// place its stated precision reaches (DS-REQ-14). The place is derived from the
+// value and the precision, never from the printed text: canonical text strips
+// trailing zeros, so a value of 2 prints as "2" and would otherwise claim the
+// units place and a tolerance of 0.5. It belongs to the chosen answer, not to
+// the projection: two candidates with different precision have different last
+// stated places. An exact answer has no tolerance.
 func (p *projection) tolerance(index int) iocontracts.AnswerTolerance {
 	unit := string(p.unit)
 	value := ""
 	switch p.rows[index].answer.ValueKind {
 	case "number":
-		value = halfUnitText(p.rows[index].text)
+		number, err := strconv.ParseFloat(p.rows[index].text, 64)
+		if err != nil {
+			return iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
+		}
+		value = toleranceText(number)
 	case "point":
 		if p.rows[index].answer.Point != nil {
-			value = halfUnitText(coarsestPointText(*p.rows[index].answer.Point))
+			point := *p.rows[index].answer.Point
+			value = coarsestToleranceText(point.X, point.Y, point.Z)
 		}
 	case "bounding_box":
 		if p.rows[index].answer.BoundingBox != nil {
-			value = halfUnitText(coarsestBoxText(*p.rows[index].answer.BoundingBox))
+			box := *p.rows[index].answer.BoundingBox
+			value = coarsestToleranceText(box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z)
 		}
 	default:
 		return iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
@@ -703,65 +712,42 @@ func canonicalAnswerText(value float64) string {
 	return strconv.FormatFloat(value, 'g', AnswerSignificantFigures, 64)
 }
 
-// halfUnitText is the absolute tolerance of half a unit in the last stated
-// place of canonical text.
-func halfUnitText(text string) string {
-	mantissa := text
-	exponent := 0
-	if index := strings.IndexAny(text, "eE"); index >= 0 {
-		mantissa = text[:index]
-		if parsed, err := strconv.Atoi(text[index+1:]); err == nil {
-			exponent = parsed
-		}
-	}
-	digitsAfterPoint := 0
-	if point := strings.IndexByte(mantissa, '.'); point >= 0 {
-		digitsAfterPoint = len(mantissa) - point - 1
-	}
-	half := 0.5 * math.Pow(10, float64(exponent-digitsAfterPoint))
-	return strconv.FormatFloat(half, 'f', -1, 64)
+// toleranceText is the absolute tolerance of one value: half a unit in the last
+// place AnswerSignificantFigures significant figures state for it.
+func toleranceText(value float64) string {
+	return halfUnitText(lastStatedPlace(value))
 }
 
-// coarsestPointText is the component of a point with the fewest stated digits,
-// which supplies the point's tolerance.
-func coarsestPointText(point iocontracts.Point3D) string {
-	coarsest := canonicalAnswerText(point.X)
-	for _, value := range []float64{point.Y, point.Z} {
-		text := canonicalAnswerText(value)
-		if statedDigits(text) < statedDigits(coarsest) {
-			coarsest = text
+// coarsestToleranceText is the largest component tolerance of a point or a
+// bounding box. The answer carries one tolerance, so the component with the
+// coarsest stated place sets it.
+func coarsestToleranceText(values ...float64) string {
+	place := lastStatedPlace(values[0])
+	for _, value := range values[1:] {
+		if candidate := lastStatedPlace(value); candidate > place {
+			place = candidate
 		}
 	}
-	return coarsest
+	return halfUnitText(place)
 }
 
-// coarsestBoxText is the bounding-box corner component with the fewest stated
-// digits.
-func coarsestBoxText(box iocontracts.BoundingBox) string {
-	coarsest := canonicalAnswerText(box.Min.X)
-	for _, value := range []float64{box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z} {
-		text := canonicalAnswerText(value)
-		if statedDigits(text) < statedDigits(coarsest) {
-			coarsest = text
-		}
+// lastStatedPlace is the decimal exponent of the last place that
+// AnswerSignificantFigures significant figures state for a number. It rounds
+// first, so 9.9999 states the hundredths place of 10.00, not the ten-thousandths
+// place of 9.999.
+func lastStatedPlace(value float64) int {
+	rounded := strconv.FormatFloat(value, 'e', AnswerSignificantFigures-1, 64)
+	index := strings.IndexAny(rounded, "eE")
+	exponent, err := strconv.Atoi(rounded[index+1:])
+	if err != nil {
+		return -(AnswerSignificantFigures - 1)
 	}
-	return coarsest
+	return exponent - (AnswerSignificantFigures - 1)
 }
 
-func statedDigits(text string) int {
-	exponent := 0
-	if index := strings.IndexAny(text, "eE"); index >= 0 {
-		parsed, err := strconv.Atoi(text[index+1:])
-		if err == nil {
-			exponent = parsed
-		}
-		text = text[:index]
-	}
-	digits := 0
-	if point := strings.IndexByte(text, '.'); point >= 0 {
-		digits = len(text) - point - 1
-	}
-	return digits - exponent
+// halfUnitText is half a unit in the given decimal place, as canonical text.
+func halfUnitText(place int) string {
+	return strconv.FormatFloat(0.5*math.Pow(10, float64(place)), 'f', -1, 64)
 }
 
 // samePoint is the canonical point equality a probe selection uses.

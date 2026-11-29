@@ -464,7 +464,11 @@ numbers are the citation keys and never change meaning.
   a different precision only with a documented reason.
 - **Consequences:** The worked example answer is `25.13`. The answer data stores
   the rounded value; grading uses half a unit in the last stated place unless
-  the task states another tolerance.
+  the task states another tolerance. The last stated place is a property of the
+  stated precision, not of the printed text: `2` at four significant figures is
+  `2.000`, so its tolerance is `0.0005` even though canonical text strips the
+  trailing zeros. A coordinate or bounding box takes the coarsest of its
+  components' tolerances.
 
 ---
 

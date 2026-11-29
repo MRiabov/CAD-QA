@@ -42,6 +42,10 @@ parameter carrying coordinates is a schema error, not a prompt leak.
 `test_03b_same_answer_precision` — a number answer at 4 significant figures
 compares equal only at that precision; a coordinate compares componentwise; a
 material change compares the signed volume, so a cut answers a negative number.
+The tolerance is half a unit in the last place the stated precision reaches:
+`2` and `10` carry `0.0005` and `0.005`, not the `0.5` their printed text
+suggests, and a value that rounds up a decade states the place of the rounded
+value.
 
 `test_03b_distance_reads_the_clue_reference` — a distance task whose
 `reference_clue_id` names a clue that binds a three-face set resolves to the
@@ -75,7 +79,7 @@ expression before `03b` exists.
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
-| `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and tolerance; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
+| `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
 | `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set. |
 | `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or profile expression. |
 
