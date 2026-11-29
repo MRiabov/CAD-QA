@@ -518,3 +518,42 @@ uv run pytest -q tests/manual_verification/test_brep_projection.py
 | `O5` | `docs/dataset/implementation/run-contract.md` | Selective rerun flag and rerun ledger |
 | `O5` | `docs/dataset/implementation/artifacts.md` | Rerun ledger as a run artifact |
 | `O6` | `docs/dataset/implementation/decisions.md` | Capture-family vector decision if adopted |
+
+## 11. The rerun budget
+
+A fix-and-rerun round is the unit of work, not a full pass. Debugging the w5
+release on 2026-11-29 spent a 15-minute pass on each of six consecutive fixes,
+and the owner's expectation is explicit and recorded here so it stops being
+renegotiated per fix:
+
+- **A fix-and-rerun round must cost under 2 minutes**, end to end, on a warm
+  cache. Fifteen minutes is a defect in the tooling, not the price of the work.
+- **Expect 10 to 30 rounds in one debugging session.** That is the optimistic
+  count, so the budget is 20 to 60 minutes of recompute for a whole session, not
+  one pass per round.
+- The lever is always the same: a change must recompute the units whose rows can
+  change and reuse every other unit. `02b` does it through the dev key,
+  `02c` through graph identity, and `03b` through the unit cache merged
+  2026-11-29; `02a` still re-runs a whole shard set when a single program's
+  extraction changes.
+- A round that has to change *produced rows* pays one cold pass for the changed
+  stage and then returns to the budget. A round that only adds failure records
+  must not pay it at all: see `O9`.
+
+Measured on `run0007` (pool of 1,500 programs, `--jobs 3`, warm cache): `01a`
+12.6 s, `02a` 0.26 s, `02b` 16.7 s (1,475 units reused), `02c` 29 s,
+`03a` 62 s, `03b` 354 s, `03c` ~330 s, `04` 7.0 s. The 354 s and 330 s are the
+two items that break the budget; `02a` at 0.26 s shows what a correct unit cache
+looks like.
+
+**Measured round, 2026-11-29 19:00.** Forcing `02a` and `02c` with `--no-cache`
+on `run0007` closed `05` reconciliation and exported the release: `02a` 7.9 s
+with 1,475 rows and **25 failure records**, `02c` 232.3 s with 1,214 rows and
+**76 failure records**, then `05` 1.8 s. The whole round was **256 s**, and
+`03b`/`04` did not run at all because their inputs' `parts_sha256` had not
+moved. That is the budget working: the failure records had always been correct,
+only the cached copy lost them.
+
+| Item | Change | Owner document | Pass condition | Depends |
+|---|---|---|---|---|
+| `O9` | A pipeline stage's cache entry must carry its failure records. `02a` writes them to `<stage>/failures/` outside the per-shard part directory, and the directory cache stores and restores only the part, so a cache hit returns the shard's rows with no failure records: `run0007` finished `02a` in 0.26 s with 25 rejection rows in `ast_program.parquet` and `failure_count: 0`, and `05` then read 1,500 entered, 1,475 left, 0 recorded. `02c` is short 76 programs with no failure record for the same class of reason. | [`02a-extract-cadquery-ast.md`](../../docs/dataset/implementation/pipeline/02a-extract-cadquery-ast.md); [`02c-build-cad-graph.md`](../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md); [`artifacts.md`](../../docs/dataset/implementation/artifacts.md) for the part layout | A stage part directory holds every table its shard produced, failure records included, following the `02b` layout; `ScanPipelineStageParts` finds failure records inside a part directory; a cache-hit rerun of `02a` and `02c` reproduces `failure_count` exactly; a forced rerun of `02a` and `02c` on an unchanged input restores both stages from cache in seconds and closes `05` reconciliation | `O8` |

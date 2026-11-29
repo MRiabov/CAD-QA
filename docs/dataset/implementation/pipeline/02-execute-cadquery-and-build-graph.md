@@ -70,11 +70,20 @@ and failed past that point:
 | `02b` execute CadQuery | 1475 | 1290 | 185 |
 | `02c` build CAD graph | 1290 | 1214 | 0 |
 
-`01d` holds 1,500 distinct programs, so this is not duplicate collapse. `02a`
-must write one `ast_program` row per program
-([`02a-extract-cadquery-ast.md`](02a-extract-cadquery-ast.md#behavior)) and
-writes none for the 25 it drops; `02c` is 76 programs short with no failure
-record, and whether that is graph-identity dedup or a genuine loss is
-unconfirmed. Both are contract violations of "failures are rows", not a `05`
-defect, and they block every release until a failure row explains each dropped
-program.
+`01d` holds 1,500 distinct programs, so this is not duplicate collapse, and the
+rejections themselves are written correctly:
+`ast_program.parquet` carried 25 rows with `ast_status: failure`. What was
+missing was the failure partition, so `02a` reported `failure_count: 0` and `05`
+read an unexplained gap. A forced `--no-cache` rerun on 2026-11-29 produced
+`02a` 1,475 rows with **25 failures** and `02c` 1,214 rows with **76 failures**,
+and `05` then exported the release.
+
+The defect is in the cache, not the stage. `02a` writes its failure records to
+`<stage>/failures/<shard>.parquet`, outside the per-shard part directory, while
+the directory cache stores and restores only the part directory. A cache hit
+therefore returns a shard's `ast_program` rows with its rejection rows but
+without the failure records, and the stage reports none. The part directory must
+carry every table its shard produced, which is the layout `02b` already uses
+(`parts/<hash>/runtime_failures.parquet`); `02c` is short 76 programs for the
+same class of reason. Tracked as `O9` in
+[`extraction-rerun-optimization.md`](../../../../plans/nov-28/extraction-rerun-optimization.md#11-the-rerun-budget).
