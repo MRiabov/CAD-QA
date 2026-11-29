@@ -268,39 +268,70 @@ open there.
 
 ### B6 — degenerate geometry accepted as a task target
 
-**Observed.** Four rows answer zero or a zero-extent box:
+**Observed.** Four rows answer zero or a zero-thickness extent:
 
-| Row | Answer | Program |
-|---|---|---|
-| `096128f7…` profile area | `0` | `cadqaprog:25e24caf…` |
-| `5c5656d9…` bounding box | `y ∈ [0, 0]` | `cadqaprog:b1fe9cc7…` |
-| `89253be4…` region volume | `0` | `cadqaprog:b1fe9cc7…` |
-| `ccb5fef1…` solid state volume | `0` | `cadqaprog:b1fe9cc7…` |
+| Row | Answer | Entity the answer measures | Program |
+|---|---|---|---|
+| `096128f7…` profile area | `0` | the CadQuery profile (`op:000005`) | `cadqaprog:25e24caf…` |
+| `5c5656d9…` bounding box | `x ∈ [-100, 100], y ∈ [0, 0], z ∈ [-100, 100]` | the final solid state (`op:000003`) | `cadqaprog:b1fe9cc7…` |
+| `89253be4…` region volume | `0` | the `added` region of the revolve | `cadqaprog:b1fe9cc7…` |
+| `ccb5fef1…` solid state volume | `0` | the final solid state (`op:000003`) | `cadqaprog:b1fe9cc7…` |
+
+The bounding-box row is not a zero-extent box: only `y` has zero extent, while
+`x` and `z` each span 200 mm. The body is a flat disc of radius 100, not a
+three-dimensional solid.
 
 The same pair of programs also produces the only membership row, which asks
 whether `(32.4, 0.1, 26.5)` lies inside that solid and answers `true`: the point
-is 0.1 mm off a zero-thickness surface, and the recorded probe margin is 0.028.
+is 0.1 mm off that zero-thickness plane, and the recorded probe margin is 0.028.
 
-**Evidence.** Both programs reproduce in CadQuery. `b1fe9cc7…` revolves an
-`XZ` polyline about `[0,0,0]–[0,0,2]` and yields a valid solid of volume `0.0`
-with bounding box `y ∈ [-1e-7, 1e-7]`. The `25e24caf…` profile is a closed
-65-edge wire that does not bound a face: `Face.makeFromWires` returns area
-`-4.5e-13` with `isValid() == False`. A census over the graph finds exactly
-these two programs (`02c` `solid_state.is_solid` is `true` for both) and four
-entities with zero area; no other final state has zero volume or a zero-extent
-box.
+**Evidence.** Both programs reproduce in CadQuery:
+
+- `25e24caf…` measures `wp5.close()`, a closed 65-point polyline. The lower lobe
+  is the point-mirror of the upper lobe with the opposite winding; their signed
+  areas are `-664` and `+664`, so the closed wire's net area is exactly `0`.
+  `Face.makeFromWires` returns area `-4.5e-13` with `isValid() == False`, and
+  `extrude(71)` is also invalid with volume `-1.8e-12`. The final union
+  `result` is valid at volume `901,975.5`, which is what a viewer shows: the
+  degenerate entity is the intermediate profile, not the finished part.
+- `b1fe9cc7…` calls `Workplane("XZ").revolve(360, [0,0,0], [0,0,2])`. CadQuery
+  resolves the axis in workplane-local coordinates; on `"XZ"`, local `+z` is
+  the plane normal `(0,-1,0)`, so the profile is spun in its own plane and
+  `clean()` reduces it to two coincident faces of area `31,415.93` and one
+  circular edge. The stored state is `is_valid = true`, `is_solid = true`,
+  volume `0.0`, with that flat-disc box. Revolved about the intended global
+  `Z`, the same profile gives a real solid: volume `2,521,547`, `z ∈ [0, 256]`.
+- The `b1fe9cc7…` profile itself is healthy: `op:000002` area is `12,410.0`.
+  Its degeneracy appears only after the revolve.
+
+A census over the graph finds exactly these two programs (`02c`
+`solid_state.is_solid` is `true` for both) and four entities with zero area; no
+other final state has zero volume or a zero-extent box.
 
 **Why it matters.** A zero answer is not a measurement a dataset should ask
 for, and the membership row is wrong in substance: the classifier applied its
 margin to a degenerate body. The kernel-oracle differential that exists to find
 this class was not run, because the release is `skeleton`.
 
-**What to do.** Add an acceptance gate where the shape is known: `02b` rejects a
-final state whose volume is below the tolerance band, and `02c` records
-`is_solid: false` for a zero-volume body; `03b` then cannot bind it. Separately,
-a profile whose wire does not bound a valid face is not a target. This is a new
-gate, so it lands in `02b-execute-cadquery.md` and `02c-build-cad-graph.md`
-before the code.
+**What to do.** Two gates, one for each defect:
+
+- `02b` rejects a closed CadQuery profile whose wire set does not bound a
+  valid positive-area face, as `geometry_capture` (`corpus_defect`). This
+  removes `25e24caf…`; a closure the kernel cannot measure is not given an area
+  of zero.
+- `02c` rejects a program whose final state is degenerate, as
+  `degenerate_final_state` (`corpus_defect`) next to `invalid_final_state`.
+  Degenerate means volume at or below the absolute volume tolerance, or a
+  bounding-box extent at or below the same tolerance. This removes `b1fe9cc7…`
+  before graph assembly, so the zero-volume solid and region targets never bind.
+
+The state gate belongs at `02c`'s accepted-graph boundary rather than `02b`'s
+capture, for the reason `EX-32` gives for `invalid_final_state`: `02b` records
+what the kernel returned, and the accepted-graph boundary owns the "cannot
+support a task" rule. `is_solid` keeps its capture meaning ("contains at least
+one solid") and is not redefined. The gates land in
+`02b-execute-cadquery.md`, `02c-build-cad-graph.md`, and
+`extraction/validation.md` before the code.
 
 ### B7 — region centroid is the origin: reproduced, one row is a tool body
 

@@ -40,7 +40,9 @@ TRANSFORM:
 - pin and record the CadQuery and OCP versions
 - execute top-level statements in program order; only the accepted `02a` subset
 - capture one `ShapeSnapshot` per solid-producing assignment:
-  `state_id, operation_id, shape_hash, is_solid, is_valid, volume, bbox_min, bbox_max, centroid, face_count, edge_count, vertex_count, entity_table_ref`
+  `state_id, operation_id, shape_hash, is_solid, is_valid, volume, bbox_min, bbox_max, centroid, face_count, edge_count, vertex_count, entity_table_ref`;
+  a zero-volume body still contains a solid, so it is captured with
+  `is_solid = true`; `02c` judges whether the final state is degenerate
 - build the entity table with one row per face, edge, and vertex;
   `entity_id = hash(state_id, category, canonical geometric fingerprint)`
 - fingerprint: vertex = point; edge = endpoints and length; face = centroid,
@@ -59,8 +61,8 @@ TRANSFORM:
 - capture one `ProfileArea` per closed CadQuery profile:
   `profile_id, operation_id, area, kernel_call`; the area is the face built
   from the sketch's whole pending wire set at its closing call, a wire set the
-  kernel cannot turn into a face is a `geometry_capture` failure, and an open
-  profile has no row
+  kernel cannot turn into a valid positive-area face is a `geometry_capture`
+  failure, and an open profile has no row
 - capture one or two `PointProbe` per bindable solid state:
   `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`;
   the centroid probe plus a seeded point next to the state surface on either

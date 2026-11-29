@@ -95,3 +95,23 @@ def test_construction_sketch_draws_no_pending_wire() -> None:
 
     with pytest.raises(ValueError, match="drew no pending wire"):
         capture(CADQUERY_PROFILE, value)
+
+
+def test_self_intersecting_profile_is_not_measured() -> None:
+    import cadquery as cq
+
+    value = (
+        cq.Workplane("XY").polyline([[-2, 0], [-1, 1], [0, 0], [1, -1], [2, 0]]).close()
+    )
+
+    with pytest.raises(ValueError, match="does not bound a valid face"):
+        capture(CADQUERY_PROFILE, value)
+
+
+def test_profile_area_that_rounds_to_zero_is_not_measured() -> None:
+    import cadquery as cq
+
+    value = cq.Workplane("XY").circle(1e-5)
+
+    with pytest.raises(ValueError, match="no positive area"):
+        capture(CADQUERY_PROFILE, value)

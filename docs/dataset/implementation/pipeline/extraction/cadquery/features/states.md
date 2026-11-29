@@ -40,6 +40,14 @@ detection are in
   [`validation.md`](../../validation.md#invalid-final-state)). An invalid
   intermediate state is not this rejection because P0 binds the final state
   only.
+- A degenerate shape is recorded faithfully: a zero-volume body still contains
+  a solid, so `is_solid` stays `true`, and `is_valid` is the kernel's result.
+  `02c` rejects a program whose final state is degenerate with
+  `degenerate_final_state` (`corpus_defect`), the same accepted-graph boundary
+  as `invalid_final_state` (`EX-34`,
+  [`validation.md`](../../validation.md#degenerate-final-state)). An
+  intermediate degenerate state is not this rejection because P0 binds the
+  final state only.
 - A failed operation produces a failure tombstone, not a state.
 - The final state is the last shape snapshot in operation order. If a program
   produces no state, execution fails with `no_state`.

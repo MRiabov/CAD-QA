@@ -563,6 +563,11 @@ func cadGraphFailure(program iocontracts.NormalizedProgram, cause error) shared.
 		record.ReasonCode = "invalid_final_state"
 		record.Disposition = iocontracts.FailureDispositionCorpusDefect
 	}
+	var degenerateFinal *build_cad_graph.DegenerateFinalStateError
+	if errors.As(cause, &degenerateFinal) {
+		record.ReasonCode = "degenerate_final_state"
+		record.Disposition = iocontracts.FailureDispositionCorpusDefect
+	}
 	_ = record.AssignFailureID()
 	return record
 }

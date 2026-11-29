@@ -178,9 +178,12 @@ the wires that lie on the closing call's CadQuery workplane:
 `workplane(offset=)` keeps the receiver's wires in the same CadQuery context,
 and a wire the context still holds from a receiver on another plane is not part
 of this run's area. It writes one `runtime_profile_areas` row keyed by the AST
-`profile_id`. A wire set the kernel cannot turn into a face is a
-`geometry_capture` failure: a closure the contract cannot measure is not
-silently given an area of zero. An open run has no row. A construction call
+`profile_id`. A wire set the kernel cannot turn into a valid positive-area face
+is a `geometry_capture` failure: a closure the contract cannot measure is not
+silently given an area of zero. A face the kernel returns with
+`isValid() == False`, or whose area rounds to a non-positive value, does not
+bound a measurable region; a self-intersecting or self-touching closed wire is
+the observed case. An open run has no row. A construction call
 (`forConstruction`) adds no wire and is not a CadQuery profile (`EX-28`), and
 neither is a point set (`pushPoints`).
 

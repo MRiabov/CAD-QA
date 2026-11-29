@@ -152,6 +152,13 @@ filter, and the three failure tombstones before `02b` exists.
   `extractor_gap`, and no result is written.
 - `test_02b_no_partial_state` — a crash in the middle of the program leaves no
   `shape_snapshots` row for the incomplete state.
+- `test_02b_degenerate_profile_is_geometry_capture` — a closed self-touching
+  profile, `polyline([[-2,0],[-1,1],[0,0],[1,-1],[2,0]]).close()`, has two lobes
+  with opposite winding and net area `0`; `Face.makeFromWires` reports
+  `isValid() == False`. The program is rejected with `geometry_capture` and no
+  `profile_areas` row is written. A closed profile whose face is valid but whose
+  area rounds to a non-positive value is rejected the same way. The release
+  case `cadqaprog:25e24caf…` is this defect at 65 edges.
 - `test_02b_version_pin` — a changed CadQuery or OCP version changes the
   environment record and therefore the result hash; a cached result is not
   reused across versions.

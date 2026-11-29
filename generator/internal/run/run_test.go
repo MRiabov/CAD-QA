@@ -474,6 +474,29 @@ func TestCadGraphFailureMapsAnInvalidFinalState(t *testing.T) {
 	}
 }
 
+func TestCadGraphFailureMapsADegenerateFinalState(t *testing.T) {
+	program := iocontracts.NormalizedProgram{
+		ProgramID:     "cadqaprog:" + strings.Repeat("a", 64),
+		ProgramSHA256: strings.Repeat("a", 64),
+	}
+	record := cadGraphFailure(program, &build_cad_graph.DegenerateFinalStateError{
+		StateID:     "state:op:000003",
+		OperationID: "op:000003",
+		Volume:      0,
+		BBoxMin:     iocontracts.Point3D{X: -100, Y: 0, Z: -100},
+		BBoxMax:     iocontracts.Point3D{X: 100, Y: 0, Z: 100},
+	})
+	if record.ReasonCode != "degenerate_final_state" {
+		t.Fatalf("reason = %q, want degenerate_final_state", record.ReasonCode)
+	}
+	if record.Disposition != iocontracts.FailureDispositionCorpusDefect {
+		t.Fatalf("disposition = %q, want corpus_defect", record.Disposition)
+	}
+	if !strings.Contains(record.Detail, "state:op:000003") {
+		t.Fatalf("detail = %q, want the state named", record.Detail)
+	}
+}
+
 func TestStageIdentityNamesOnlyItsPolicyFiles(t *testing.T) {
 	environment := &environment{
 		runDir: t.TempDir(),

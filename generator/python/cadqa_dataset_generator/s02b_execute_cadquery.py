@@ -60,7 +60,7 @@ from cadqa_dataset_generator.schemas import (
 
 PIPELINE_STAGE = "02b_execute_cadquery"
 RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v3"
-EXTRACTOR_VERSION = "6"
+EXTRACTOR_VERSION = "7"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )

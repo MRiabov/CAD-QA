@@ -324,6 +324,20 @@ func TestDevRecomputeDecisionReportsUndeclaredChange(t *testing.T) {
 	}
 }
 
+func TestCheckedInInvalidationRulesLoad(t *testing.T) {
+	root, ok := repositoryRoot()
+	if !ok {
+		t.Fatal("cannot locate the repository root")
+	}
+	rules, err := loadInvalidations(filepath.Join(root, "generator", "config", "invalidations"))
+	if err != nil {
+		t.Fatalf("load checked-in rules: %v", err)
+	}
+	if len(rules) == 0 {
+		t.Fatal("no checked-in invalidation rules")
+	}
+}
+
 func mustScope(t *testing.T, environment *environment) cadqueryScopeConstants {
 	t.Helper()
 	scope, err := environment.cadqueryScopeConstants()

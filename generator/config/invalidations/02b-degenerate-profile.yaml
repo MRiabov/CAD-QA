@@ -1,0 +1,12 @@
+schema_version: 1
+id: 02b-degenerate-profile
+pipeline_stage: 02b-execute-cadquery
+change:
+  atom: runtime_extractor
+  from: "5"
+  to: "7"
+when:
+  all: true
+reason: >-
+  a closed profile that does not bound a valid positive-area face now fails
+  instead of recording an area of zero

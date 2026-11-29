@@ -77,17 +77,25 @@ The pair is rejected when extraction hashes do not match, a required reference
 is missing, a relation or measurement endpoint does not resolve, an extraction
 schema version is unknown, a graph ID is not deterministic from its documented
 components, a solid state exceeds the implementation-scope `max_state_entities`
-constant, or the final solid state is invalid. A rejection writes a failure row
-with the reason and its disposition from the closed reason set in
+constant, or the final solid state is invalid or degenerate. A rejection writes
+a failure row with the reason and its disposition from the closed reason set in
 [`extraction/validation.md`](extraction/validation.md#graph-assembly-failure-reasons).
 
-Every rejection in this boundary is `extractor_gap` except two. The
-`max_state_entities` bound is `state_size_limit` and `by_design`: the program is
-valid at a wider scope and the contract intends the rejection. An invalid final
-state is `invalid_final_state` and `corpus_defect`: the program's own geometry
-is degenerate, so no extractor change can make it valid, and the absence ledger
-accounts for it without blocking the export (`EX-32`,
+Every rejection in this boundary is `extractor_gap` except three. The
+`max_state_entities` bound is `state_size_limit` and `by_design`: the program
+is valid at a wider scope and the contract intends the rejection. An invalid
+final state is `invalid_final_state` and `corpus_defect`: the program's own
+geometry is degenerate, so no extractor change can make it valid, and the
+absence ledger accounts for it without blocking the export (`EX-32`,
 [`extraction/decisions.md`](extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+A degenerate final state is `degenerate_final_state` and `corpus_defect`: its
+volume is at or below the absolute volume tolerance, or a bounding-box extent is
+at or below the same tolerance, so the state has no three-dimensional interior
+to measure (`EX-34`,
+[`extraction/decisions.md`](extraction/decisions.md#ex-34--a-degenerate-final-solid-is-a-corpus-defect)).
+The check runs after the invalid-final-state check and before the state-size
+bound, so a program that is both invalid and degenerate is
+`invalid_final_state`.
 A correct extractor reproduces every other rejection in this boundary, so a
 hash, reference, endpoint, schema, or determinism failure is a graph assembly
 defect.

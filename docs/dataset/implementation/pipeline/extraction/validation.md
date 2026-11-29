@@ -98,16 +98,19 @@ AST extraction result.
 - a solid state producing operation's effect is missing;
 - the final state differs from the last state in operation order;
 - the final state's `is_valid` is false;
+- the final state is degenerate: its volume is at or below the absolute volume
+  tolerance, or a bounding-box extent is at or below the same tolerance;
 - the CadQuery program AST extraction result hash or CadQuery program runtime
   extraction result hash does not match the artifact;
 - a CAD topology entity ID hash does not match its fingerprint fields.
 
 Every cross-check reason is `extractor_gap`: both inputs already passed their
 own validation, so a failed cross-check or graph assembly invariant is a
-generator defect, not a property of the corpus. Two reasons are not
+generator defect, not a property of the corpus. Three reasons are not
 `extractor_gap`. The declared state-size bound is `by_design` because the
 program is valid at a wider scope. An invalid final state is `corpus_defect`
-because the program's own geometry is degenerate.
+because the program's own geometry is degenerate. A degenerate final state is
+also `corpus_defect` for the same reason.
 
 This is a rejection, not a partial graph. `02c` does not repair, interpolate, or
 drop a subset of the records.
@@ -147,6 +150,28 @@ checks it in `02c-build-cad-graph/final_state.go::checkFinalStateValidity`. The
 W3c run must recompute `02c` at `cadqa-graph-rules-w9` before its accepted count
 and residual draw reflect the rejection.
 
+### Degenerate final state
+
+`02b` records a zero-volume body faithfully: it still contains a solid, so
+`is_solid` stays `true`, and `is_valid` is the kernel's result. `02c` rejects a
+program whose final state has a volume at or below the absolute volume
+tolerance, or a bounding-box extent at or below the same tolerance, with reason
+`degenerate_final_state` and disposition `corpus_defect` (`EX-34`,
+[`decisions.md`](decisions.md#ex-34--a-degenerate-final-solid-is-a-corpus-defect)).
+The residue is `1e-9` in the compared field's unit: cubic millimetres for
+volume, millimetres for a bounding-box extent. A body below it has no
+three-dimensional interior, so no volume, extent, membership, or region answer
+can be measured from it.
+
+The check runs after `invalid_final_state` and before the state-size bound, so a
+program that is both invalid and degenerate is `invalid_final_state`. Only the
+final state is checked; P0 binds the final state only (`DS-REQ-08`). The
+accepted-graph set and the residual sample pool contain no degenerate final
+state, and a rejected program produces no graph.
+
+**Status:** `exists` — the reason is in the `02c` reason set and the builder
+checks it in `02c-build-cad-graph/final_state.go::checkFinalStateDegeneracy`.
+
 ## Graph assembly failure reasons
 
 `02c` writes one failure row per rejected program with a `reason_code` from this
@@ -165,6 +190,7 @@ in the same change. `validation.md` is the `02c` reason-set owner
 | `effect_missing` | `extractor_gap` | A solid state producing operation has no effect row. |
 | `final_state_mismatch` | `extractor_gap` | The final state is not the last state in operation order. |
 | `invalid_final_state` | `corpus_defect` | The final solid state's `isValid()` is false. |
+| `degenerate_final_state` | `corpus_defect` | The final solid state's volume or one bounding-box extent is at or below the absolute residue. |
 | `extraction_hash_mismatch` | `extractor_gap` | An extraction result hash does not match the artifact it names. |
 | `topology_hash_mismatch` | `extractor_gap` | A topology entity ID hash does not match its fingerprint fields. |
 | `schema_version` | `extractor_gap` | An extraction or graph schema version is unknown. |
@@ -178,13 +204,13 @@ in the same change. `validation.md` is the `02c` reason-set owner
 | `internal` | `extractor_gap` | The graph builder raised or failed unexpectedly. |
 
 `state_size_limit` is the only `by_design` reason: the program is valid at a
-wider scope and the contract intends the rejection. `invalid_final_state` is the
-only `corpus_defect` reason: the final solid is the program's own geometry, so
-no extractor change can make it valid, and the absence ledger accounts for it
-without blocking the export. Every other reason is a graph assembly defect or an
-extractor contract failure, so a correct extractor reproduces the same pair and
-does not hit it. The reason names, not the disposition, are what the failure
-record keys on.
+wider scope and the contract intends the rejection. `invalid_final_state` and
+`degenerate_final_state` are the two `corpus_defect` reasons: the final solid is
+the program's own geometry, so no extractor change can make it usable, and the
+absence ledger accounts for it without blocking the export. Every other reason
+is a graph assembly defect or an extractor contract failure, so a correct
+extractor reproduces the same pair and does not hit it. The reason names, not
+the disposition, are what the failure record keys on.
 
 ## Runtime error kinds
 

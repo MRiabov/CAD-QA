@@ -507,6 +507,24 @@ def test_profile_area_has_one_row_per_sketch_run(tmp_path: Path) -> None:
     assert areas[0]["area"] == pytest.approx(9.4247779608)
 
 
+def test_self_intersecting_profile_fails_the_program(tmp_path: Path) -> None:
+    """A closed wire that does not bound a valid face is not given area zero."""
+
+    with pytest.raises(stage.RuntimeFailure) as caught:
+        _execute(
+            "import cadquery as cq\n"
+            "\n"
+            'wp1 = cq.Workplane("XY")\n'
+            "wp2 = wp1.polyline([[-2, 0], [-1, 1], [0, 0], [1, -1], [2, 0]])\n"
+            "wp3 = wp2.close()\n"
+            "result = wp3.extrude(1)\n",
+            tmp_path,
+        )
+
+    assert caught.value.error_kind == "geometry_capture"
+    assert "does not bound a valid face" in caught.value.message
+
+
 def test_selector_after_a_modifier_binds_to_the_modifier_state(tmp_path: Path) -> None:
     """A later operation must not rebind a state-producing result to its receiver."""
 

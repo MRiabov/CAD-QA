@@ -20,8 +20,8 @@ import (
 )
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
-// w9 adds the invalid-final-state rejection (EX-32).
-const GraphRuleSetVersion = "cadqa-graph-rules-w9"
+// w10 adds the degenerate-final-state rejection (EX-34).
+const GraphRuleSetVersion = "cadqa-graph-rules-w10"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).
@@ -130,6 +130,9 @@ func Build(ctx context.Context, input Input) (Tables, iocontracts.Sha256, error)
 		return Tables{}, "", err
 	}
 	if err := checkFinalStateValidity(records.States); err != nil {
+		return Tables{}, "", err
+	}
+	if err := checkFinalStateDegeneracy(records.States); err != nil {
 		return Tables{}, "", err
 	}
 	if err := checkStateSize(records.States, input.MaxStateEntities); err != nil {

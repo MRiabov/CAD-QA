@@ -12,13 +12,14 @@ overlap, and the consuming solid cannot supply it because ``extrude`` of the two
 overlapping rectangles adds 46 while ``cutBlind`` removes 50.
 
 `02c` is Go and cannot import CadQuery, so it cannot measure this; it copies the
-rows. A closed CadQuery profile whose pending wires do not form a face is a
-``geometry_capture`` failure: the AST recorded the run, so the kernel must have
-produced the wires it promised. An open run has no row.
+rows. A closed CadQuery profile whose pending wires do not form a valid
+positive-area face is a ``geometry_capture`` failure: the AST recorded the run,
+so the kernel must have produced the wires it promised. An open run has no row.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from cadqa_dataset_generator.canonicalization import round_double
@@ -71,19 +72,31 @@ def capture_profile_area(
         raise ValueError(
             f"closed CadQuery profile {cadquery_profile['profile_id']} drew no pending wire"
         )
-    faces = cq.Face.makeFromWires(wires[0], wires[1:]).Faces()
+    face = cq.Face.makeFromWires(wires[0], wires[1:])
+    if not face.isValid():
+        raise ValueError(
+            f"closed CadQuery profile {cadquery_profile['profile_id']} "
+            "does not bound a valid face"
+        )
+    faces = face.Faces()
     if not faces:
         raise ValueError(
             f"closed CadQuery profile {cadquery_profile['profile_id']} encloses no face"
         )
     fused = faces[0]
-    for face in faces[1:]:
-        fused = fused.fuse(face)
+    for part in faces[1:]:
+        fused = fused.fuse(part)
+    area = round_double(fused.Area())
+    if not math.isfinite(area) or area <= 0:
+        raise ValueError(
+            f"closed CadQuery profile {cadquery_profile['profile_id']} "
+            f"encloses no positive area (measured {area})"
+        )
     return {
         "program_id": program_id,
         "program_sha256": program_sha256,
         "profile_id": cadquery_profile["profile_id"],
         "operation_id": cadquery_profile["operation_id"],
-        "area": round_double(fused.Area()),
+        "area": area,
         "kernel_call": KERNEL_CALL,
     }

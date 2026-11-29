@@ -41,11 +41,12 @@ TRANSFORM:
   sub-document
 - reject on a missing required reference, an unresolved relation or measurement
   endpoint, an unknown extraction schema version, a non-deterministic graph ID,
-  a solid state above `max_state_entities`, or an invalid final solid state; the
-  state entity bound is `state_size_limit` and `by_design`, an invalid final
-  state is `invalid_final_state` and `corpus_defect`, and every other such
-  rejection is `extractor_gap`; a reference class above `max_anchor_class_size`
-  emits no dense pair rows and does not reject the pair
+  a solid state above `max_state_entities`, or an invalid or degenerate final
+  solid state; the state entity bound is `state_size_limit` and `by_design`, an
+  invalid final state is `invalid_final_state` and `corpus_defect`, a
+  degenerate final state is `degenerate_final_state` and `corpus_defect`, and
+  every other such rejection is `extractor_gap`; a reference class above
+  `max_anchor_class_size` emits no dense pair rows and does not reject the pair
 - emit every true pair for a sparse pair kind, and every member of a reference
   class within the bound for a dense kind, per `DS-REQ-37`; the dense kind is
   the measured residue of `distance` (a pair with a face or a curved edge);

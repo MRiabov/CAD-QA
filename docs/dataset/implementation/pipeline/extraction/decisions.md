@@ -630,6 +630,43 @@ change bumps `runtime_schema_version`.
   `runtime_profile_areas` keeps its key. The `02a` and `02b` extractor versions
   move, so an existing run recomputes both results.
 
+## EX-34 — A degenerate final solid is a corpus defect
+
+- **Status:** accepted (owner, 2026-11-29).
+- **Context:** `02b` records a solid state's volume, bounding box, and kernel
+  validity without judging whether the body has a three-dimensional interior.
+  The `w5-plan-full-pool` release contained a program whose
+  `revolve(360, [0,0,0], [0,0,2])` on the `XZ` CadQuery workplane spun the
+  CadQuery profile in its own plane, producing a valid flat disc: volume `0.0`,
+  bounding box `x ∈ [-100,100]`, `y ∈ [0,0]`, `z ∈ [-100,100]`,
+  `is_solid = true`, `is_valid = true`. The release shipped a volume `0`, a
+  region volume `0`, a bounding box `y ∈ [0,0]`, and a membership answer for a
+  point `0.1 mm` off the disc, so four rows named a body that cannot support any
+  of those measurements.
+- **Decision:** A final solid state is degenerate when its volume is at or below
+  `1e-9` cubic millimetres, or a bounding-box extent is at or below
+  `1e-9` millimetres. `02c` rejects a program whose final state is degenerate
+  with reason `degenerate_final_state` and disposition `corpus_defect`, after
+  the `invalid_final_state` check and before the state-size bound. `02b` keeps
+  recording the state faithfully, with `is_solid` still meaning "contains at
+  least one solid". An intermediate degenerate state is not this reason because
+  P0 binds the final state only (`DS-REQ-08`).
+- **Why:** The program's own geometry is degenerate, so the rejection is a
+  property of the corpus, not an extractor gap. Rejecting the program at the
+  accepted-graph boundary removes every target derived from the body, including
+  the zero-volume region, which a per-entity `is_solid` flag would leave
+  bindable. The boundary is the same one `EX-32` chose for an invalid final
+  solid, so the two geometry-quality rejections share one place and one failure
+  kind.
+- **Consequences:** The accepted-graph set and the residual sample pool contain
+  only final states with a three-dimensional interior. The graph rule set moves
+  to `cadqa-graph-rules-w10` and `graph_builder` to `7`, so the next `02c` pass
+  rebuilds every graph. The runtime extractor moves to `7` because the CadQuery
+  profile validity gate changes which programs succeed at `02b`; the checked-in
+  invalidation rule recomputes an existing run's `02b` units. The observed
+  release loses two programs: `cadqaprog:25e24caf…` at the CadQuery profile gate
+  and `cadqaprog:b1fe9cc7…` at the final-state gate.
+
 ## Superseded decisions
 
 - `EX-29` — A region with no solid is a capture failure. Superseded by `EX-31`

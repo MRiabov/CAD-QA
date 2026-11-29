@@ -84,6 +84,14 @@ and operation, and disposition `corpus_defect` (`EX-32`); no partial graph is
 written. A valid final state with an invalid intermediate state is accepted, and
 the final state is chosen by operation order, not row order.
 
+`TestFinalStateRejectsADegenerateLastState` — a final state with volume `0` and
+a zero bounding-box extent, but `is_valid = true`, is rejected with reason
+`degenerate_final_state`, the state named, and disposition `corpus_defect`
+(`EX-34`); no partial graph is written. A non-degenerate final state is
+accepted, and a valid final state with a degenerate intermediate state is
+accepted. A final state that is both invalid and degenerate is
+`invalid_final_state`, because that check runs first.
+
 `test_02c_report_rows_are_capability_cells` — every `GraphCompletenessReport`
 row carries the identity the
 [must-extract capability set](../extraction/validation.md#the-must-extract-capability-set)
