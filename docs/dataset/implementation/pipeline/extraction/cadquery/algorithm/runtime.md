@@ -274,14 +274,15 @@ For every solid state producing operation with a state:
   `bounding_box`, and `centroid`, and
   `region_id = region:<operation_id>:<sign>`.
 
-For every sketch operation that draws a `cadquery_profile`:
+For every CadQuery profile:
 
-- `area` is the sum of the areas of the planar faces the sketch draws on its
-  CadQuery workplane, measured before the solid-producing operation consumes the
-  CadQuery profile.
+- `area` is the area the sketch's pending wires enclose, measured at the
+  sketch's last call that adds a wire with one face built from the whole wire
+  set: an overlapping wire counts once and a contained wire is a hole.
 - `profile_id` is the AST profile ID and `kernel_call` names the area call.
-- A non-construction sketch that draws no face is a `geometry_capture` failure;
-  a construction CadQuery profile has no row.
+- A closed profile whose wires the kernel cannot turn into a face is a
+  `geometry_capture` failure; an open profile has no row. A construction call
+  and a point set are not profiles (`EX-28`, `EX-33`).
 
 ## Point probes
 

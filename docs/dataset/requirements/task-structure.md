@@ -81,6 +81,18 @@ is the entities of the target category in the bound state scope, and `DS-REQ-08`
 fixes that scope: the final state in P0, one named intermediate state in P1, the
 pair in P2. A task never chooses among the states the program passed through.
 
+A target carries a condition. The condition is a reference form in the question
+— a category noun, a provenance, a measurement, or a position — or a task clue
+that narrows the candidate set to it. A category having one member does not make
+that member the target: `the target face` is not a reference when the program
+has one face. A task with a clue carries the condition in the clue, because a
+clue always narrows (section 2.2); a task with no clue carries it in the
+question.
+
+The final solid state and its bounding box are qualified by being final: the
+question says `the final solid state`, and the `the target solid state` shell is
+allowed only for that state.
+
 A scalar target is a measurement instance: a subject, a measurement, and a
 value. The subject may be an entity or a solid state. The candidate set is every
 instance of the declared measurement in the state scope. A task clue narrows the

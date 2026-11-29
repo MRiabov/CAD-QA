@@ -191,7 +191,11 @@ The coordinate frame a CadQuery sketch or feature is built in.
 
 ### CadQuery profile
 
-The 2D shape drawn on a CadQuery workplane (circle, rectangle, polyline).
+The 2D shape a sketch's pending wires enclose: a circle, a rectangle, a closed
+polyline, or the union of several wires with the contained ones as holes. A
+sketch is the run of calls that add wires to one CadQuery workplane context; it
+ends when a solid operation consumes the wires or when the program ends. A
+construction sketch and a point set are not CadQuery profiles.
 
 ---
 

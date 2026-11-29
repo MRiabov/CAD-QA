@@ -79,7 +79,7 @@ validate against `CadQueryAstDocument`
 - `effect_deltas`: before/after state pairs and measured deltas;
 - `regions`: one row per added or removed region, with its volume, area,
   bounding box, and centroid;
-- `profile_areas`: one area per CadQuery profile that drew a sketch face;
+- `profile_areas`: one area per closed CadQuery profile;
 - `point_probes`: one or two classified points per **bindable** solid state,
   written as `runtime_point_probes`. An unbindable state is not probed
   (`EX-26`); its Shape snapshot and entity table are still captured. A `p0`
@@ -169,17 +169,16 @@ written as `runtime_regions` and keyed by `region:<operation_id>:<sign>`; `02c`
 maps it to the graph's region entity by the producing operation and the same
 sign.
 
-A **CadQuery profile area** is the area of the planar face or faces the sketch
-operation draws on its CadQuery workplane, before the solid-producing operation
-consumes it. `02b` captures the sketch value at the sketch operation, sums the
-areas when the sketch creates several faces, and writes one
-`runtime_profile_areas` row keyed by the AST `profile_id`. `offset2D` is
-measured the same way; it needs no AST formula and no `by_design` rejection. A
-closed CadQuery profile operation that produces no face is a `geometry_capture`
-failure: a closure the contract cannot measure is not silently given an area of
-zero. An open point set (`pushPoints`) draws no face by design and has no row. A
-construction profile (`forConstruction`) is not an `AstProfile` member, so it is
-neither a `cadquery_profile` entity nor an area row.
+A **CadQuery profile area** is the area the sketch's pending wires enclose on
+its CadQuery workplane, before the solid-producing operation consumes them.
+`02b` measures the run's whole wire set at the sketch's closing call — its last
+call that adds a wire — and builds one face from all the wires, so an
+overlapping wire counts once and a contained wire is a hole. It writes one
+`runtime_profile_areas` row keyed by the AST `profile_id`. A wire set the kernel
+cannot turn into a face is a `geometry_capture` failure: a closure the contract
+cannot measure is not silently given an area of zero. An open run has no row. A
+construction call (`forConstruction`) adds no wire and is not a CadQuery profile
+(`EX-28`), and neither is a point set (`pushPoints`).
 
 ### Execution timing report
 

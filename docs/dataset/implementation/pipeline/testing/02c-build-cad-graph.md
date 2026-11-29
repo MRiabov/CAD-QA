@@ -32,7 +32,8 @@ reader `03b` construct task definitions uses.
   and `adjacent_to` derived from shared topology;
 - per-entity measurements total over their scope: every face has an area, every
   edge a length, every path segment a length, every vertex a centroid (a vertex
-  has no bounding box), every CadQuery profile an area, every region a volume,
+  has no bounding box), every closed CadQuery profile an area, every region a
+  volume,
   an area, a bounding box, and a centroid, and every solid state a volume and a
   bounding box;
 - the final state's 15 edges are all present, including the seam edge;

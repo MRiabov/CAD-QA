@@ -6,7 +6,7 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored CadQuery profile area task. The program has one closed circle profile; the question names it directly. The gold query builds the profile face from the program workplane and reads its area. The owner rejected it on 2026-11-29; the reason is in the rejection block.",
+    "rationale": "Hand-authored CadQuery profile area task. The program draws one closed circle sketch; the question names it by its kind. The gold query builds the profile face from the program workplane and reads its area. The owner rejected the previous wording on 2026-11-29; the record is re-asked with an explicit profile reference and awaits review.",
     "gold_query": {
       "status": "passed",
       "stdout": "12.57",
@@ -31,7 +31,7 @@
   },
   "task": {
     "target_category": "cadquery_profile",
-    "question": "What is the area of the target CadQuery profile?",
+    "question": "What is the area of the circular CadQuery profile?",
     "state_scope": "final",
     "possible_answer_count": 1,
     "task_reasoning_step_count": 1,
@@ -39,7 +39,7 @@
     "native_answer_format": "number",
     "answer_format": "number",
     "geometry_required": true,
-    "uniqueness": "The program has one closed cadquery profile, the circle on the top workplane."
+    "uniqueness": "The circular CadQuery profile on the top workplane is one sketch; the kind qualifier names it."
   },
   "clues": [],
   "answer": {
@@ -96,6 +96,7 @@
   },
   "excluded": [],
   "notes": [
-    "The profile area is the area of the planar face the sketch wire draws, before the cut consumes it."
+    "The profile area is the enclosed area of the sketch's pending wires, before the cut consumes it.",
+    "Re-asked on 2026-11-29 with an explicit target condition: a category with one member is not a reference (`task-structure.md` section 2.1)."
   ]
 }

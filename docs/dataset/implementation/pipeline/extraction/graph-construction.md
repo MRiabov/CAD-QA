@@ -257,7 +257,7 @@ From the CadQuery program runtime extraction result:
   value is measured by `02b`'s boolean difference; `02c` does not derive it from
   the consecutive states;
 - CadQuery profile: `area`, copied from the `runtime_profile_areas` row whose
-  `profile_id` matches, for a closed profile; an open point set has no area row;
+  `profile_id` matches, for a closed profile; an open profile has no area row;
 - CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;

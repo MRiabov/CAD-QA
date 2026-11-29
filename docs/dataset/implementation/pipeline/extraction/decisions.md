@@ -486,20 +486,21 @@ change bumps `runtime_schema_version`.
   pending wire set.
 - **Decision:** `02a` records no `AstProfile` member for a sketch call whose
   `forConstruction` argument is the literal `True`; the call stays an operation.
-  `02b` measures a closed CadQuery profile from the returned wire that is still
-  in the pending wire set, and treats a closed CadQuery profile with no pending
-  wire as `geometry_capture`. An open point set (`pushPoints`) draws no face and
-  has no area row.
+  `02b` measures a closed CadQuery profile from the sketch's pending wire set
+  (`EX-33`), and treats a closed CadQuery profile whose wires do not form a face
+  as `geometry_capture`. A point set (`pushPoints`) adds no wire and is not a
+  CadQuery profile (`EX-33`).
 - **Why:** The graph contract and the runtime contract agree without a new AST
   field or schema version: a construction sketch never reaches the CadQuery
-  profile set, and an open point set is the only CadQuery profile kind that is
-  legitimately unmeasured. A non-literal `forConstruction` value stays a
-  CadQuery profile, so `02b` rejects it visibly instead of dropping it silently.
+  profile set, and a point set is not a CadQuery profile at all (`EX-33`). A
+  non-literal `forConstruction` value stays a CadQuery profile, so `02b` rejects
+  it visibly instead of dropping it silently.
 - **Consequences:** `02a` CadQuery profile count can differ from its
   sketch-operation count, which is the rule, not a gap. `02c` requires an area
-  row for every closed CadQuery profile and none for an open point set. The
-  kernel calls are recorded as the area evidence (`BRepGProp.SurfaceProperties`)
-  and the region evidence (`runtime_region_measurement`).
+  row for every closed CadQuery profile; a point set has none because it is not
+  a CadQuery profile. The kernel calls are recorded as the area evidence
+  (`BRepGProp.SurfaceProperties`) and the region evidence
+  (`runtime_region_measurement`).
 
 ## EX-29 — A region with no solid is a capture failure
 
@@ -591,6 +592,43 @@ change bumps `runtime_schema_version`.
   W3c pool this rejects 82 of 1,276 programs entering `02c` (6.4%), above the 5%
   failure budget; the owner waived that budget for this reason in the `P0-W3c`
   checkpoint because degenerate input is not a generator defect.
+
+## EX-33 — A CadQuery profile is the sketch's pending wire set
+
+- **Status:** accepted (owner, 2026-11-29).
+- **Context:** `02a` emitted one CadQuery profile per sketch call, `02b`
+  measured only the wires that call added, and `02c` created one entity per
+  CadQuery profile. A sketch drawn by more than one call therefore had several
+  CadQuery profiles and several areas. The accepted program
+  `a = wp.circle(2); b = a.circle(1); result = b.extrude(1)` records 12.57 and
+  3.14, while the kernel extrudes one ring of 9.42; `rect(5,5)` then a disjoint
+  `circle(1)` records 25 and 3.14 against a 28.14 face; two overlapping `rect`
+  calls record 25 and 25 against a 46 face. The per-call reading is not the
+  sketch's area, and the CadQuery profile a reader sees is the wire set.
+- **Decision:** A CadQuery profile is the pending wire set of one sketch run: a
+  maximal sequence of calls that add wires to one CadQuery workplane context,
+  closed by the solid operation that consumes the set or by the end of the
+  program. Every run is one CadQuery profile, consumed or not, identified by its
+  last call that adds a wire. `02b` measures the enclosed area of the whole set
+  with the kernel's face construction, so an overlapping wire counts once and a
+  contained wire is a hole; the area does not come from the extrude or cut that
+  consumes it. A `forConstruction` call, a point set (`pushPoints`), and a
+  reference-point call (`center`) add no wire and are not CadQuery profiles.
+- **Why:** The graph identifies a CadQuery profile by the sketch operation that
+  creates it, and the sketch is the wire set, not the calls that happen to build
+  it. The kernel already classifies containment when it builds a face from all
+  wires, so the measurement uses the same kernel call as before. Measuring from
+  the wires also avoids the consumer: `extrude` of two overlapping rectangles
+  adds 46, while `cutBlind` removes 50, so neither solid operation can supply
+  the area.
+- **Consequences:** `02a` emits one `AstProfile` per run, keyed by the
+  closing call, with the run's shared CadQuery profile kind or `other`; `02b`
+  measures the pending wire set instead of the call's `objects`; `02c` keeps one
+  entity and one area row per CadQuery profile, so the graph ID derivation is
+  unchanged. A single-call sketch keeps its answer (`circle(2)` is still
+  12.57), and a CadQuery profile that no feature uses is still an entity.
+  `runtime_profile_areas` keeps its key. The `02a` and `02b` extractor versions
+  move, so an existing run recomputes both results.
 
 ## Superseded decisions
 

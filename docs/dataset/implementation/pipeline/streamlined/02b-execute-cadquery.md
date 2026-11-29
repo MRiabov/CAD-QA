@@ -46,10 +46,11 @@ TRANSFORM:
   `region_id, operation_id, region_sign, before_state_id, after_state_id, volume, area, bbox, centroid`;
   the region solid is the after state for `construction`, after minus before for
   `add_material`, and before minus after for `remove_material`
-- capture one `ProfileArea` per CadQuery profile that drew a sketch face:
-  `profile_id, operation_id, area, kernel_call`; a closed non-construction
-  CadQuery profile with no face is a `geometry_capture` failure, and an open
-  point set has no row
+- capture one `ProfileArea` per closed CadQuery profile:
+  `profile_id, operation_id, area, kernel_call`; the area is the face built
+  from the sketch's whole pending wire set at its closing call, a wire set the
+  kernel cannot turn into a face is a `geometry_capture` failure, and an open
+  profile has no row
 - capture one or two `PointProbe` per bindable solid state:
   `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`;
   the centroid probe plus a seeded point next to the state surface on either

@@ -50,7 +50,7 @@ An AST rejection writes one `ast_program` row with `ast_status = failure`, no
 | `runtime_pair_distances` | `(program_id, pair_id)` | One measured `distance` pair per emitted reference-class pair of the residue (a pair with a face or a curved edge) in each bindable state. |
 | `runtime_effects` | `(program_id, effect_id)` | Before/after states and measured deltas. |
 | `runtime_regions` | `(program_id, region_id)` | Added/removed region solid: sign, before/after states, volume, area, bbox, centroid. |
-| `runtime_profile_areas` | `(program_id, profile_id)` | Sketch face area per CadQuery profile, with the kernel call. |
+| `runtime_profile_areas` | `(program_id, profile_id)` | Enclosed area of the sketch's pending wires, per CadQuery profile, with the kernel call. |
 | `runtime_failures` | `(program_id)` | Runtime tombstone: error category, message, operation, program span, cache key. |
 
 Exact runtime columns and nested models are in

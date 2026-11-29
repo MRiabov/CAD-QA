@@ -23,25 +23,35 @@ at that scope, and the entry names what is absent.
 **Reading the phrase column.** The article is chosen at render time from what
 the description selects in the program: `the` for exactly one element, `a` for a
 condition that selects several. The examples use `a` because they are forms, not
-program text. A set bound by an earlier clue is plural.
+program text. A set bound by an earlier clue is plural. The target table is the
+question shell, not a condition: a task with no clue names the condition in the
+question (see [The task target](#the-task-target)).
 
 ## P0
 
 ### The task target
 
-The question names the category and the answer meaning, and states no condition.
+The question names the category and the answer meaning. It states the target's
+condition when no clue carries one; a clue-bearing task leaves the condition to
+the clue (`task-structure.md` section 2.1).
 
 | Category | Phrase | Example |
 |---|---|---|
 | Face | the target face | What is the area of the target face? |
 | Edge | the target edge | What is the length of the target edge? |
 | Vertex | the target vertex | What is the position of the target vertex? |
-| Solid state | the target solid state | What is the volume of the target solid state? |
+| Solid state | the final solid state | What is the volume of the final solid state? |
 | Operation | the target operation | Which operation satisfies these conditions? |
-| CadQuery profile | the target CadQuery profile | What is the area of the target CadQuery profile? |
+| CadQuery profile | the target CadQuery profile | What is the area of the circular CadQuery profile? |
 | CadQuery workplane | the target CadQuery workplane | Which CadQuery workplane satisfies these conditions? |
 | Region | the target region | What is the volume of the target region? |
 | Feature | the target feature | Which feature satisfies these conditions? |
+
+A target is never named by its category alone. A task with no clue replaces the
+shell with a condition from the category's section below — for example
+`the circular CadQuery profile`, not `the target CadQuery profile`. A
+clue-bearing task keeps the shell; the clue is the condition. The final solid
+state is the one shell that is already a condition.
 
 Vertex, CadQuery profile, and Region are P0 and have no task yet;
 [`capability-coverage.md`](capability-coverage.md) records those gaps. A Feature

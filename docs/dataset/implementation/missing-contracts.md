@@ -3,8 +3,8 @@
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
 2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit,
 closed 2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29
-for the CadQuery profile granularity, area, the region target-binding, and the
-identity-choice descriptor questions. This is not the contract. Each entry
+for the CadQuery profile granularity and area, the region target-binding, and
+the identity-choice descriptor questions. This is not the contract. Each entry
 names an absent or contradictory contract. When the contract is written into
 its owner doc, delete the entry. Open questions remain in
 [`open-questions.md`](open-questions.md).
@@ -25,17 +25,17 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-Three entries are open: `MC-112`, the CadQuery profile granularity and area
-question; `MC-113`, the region target binding and candidate set; and `MC-114`,
-which the `P0-W6a` render pass opens because an identity choice's `candidate`
-has no defined descriptor text, and every producer today writes the entity ID
-the release contract forbids.
-The 2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
-open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the
-2026-11-27 P0-W3 documentation audit, and `MC-96`–`MC-104` from the 2026-11-28
-P0-W4 audit. `MC-105`–`MC-110` were their directly resolved minor items. `MC-94`
-(the absence review) closed in the 2026-11-28 absence-review pass, and `MC-95`
-(the P0 vocabulary enumeration and its carrier rule) closed in the 2026-11-28
+Two entries are open: `MC-113`, the region target binding and candidate set; and
+`MC-114`, which the `P0-W6a` render pass opens because an identity choice's
+`candidate` has no defined descriptor text, and every producer today writes the
+entity ID the release contract forbids. The 2026-11-29 CadQuery-profile pass
+closed `MC-112`, the CadQuery profile granularity and area question. The
+2026-11-28 P0-technical-contracts pass closed the sixteen entries that were
+open: `MC-84`–`MC-86`, `MC-89`, and `MC-91`–`MC-93` from the 2026-11-27 P0-W3
+documentation audit, and `MC-96`–`MC-104` from the 2026-11-28 P0-W4 audit.
+`MC-105`–`MC-110` were their directly resolved minor items. `MC-94` (the absence
+review) closed in the 2026-11-28 absence-review pass, and `MC-95` (the P0
+vocabulary enumeration and its carrier rule) closed in the 2026-11-28
 P0-vocabulary pass. `MC-90` (the absence ledger's subjects and its blocking
 rule) closed in the 2026-11-28 absence-ledger pass. `MC-87` (the angle
 representation) closed in the 2026-11-28 derived-angle pass. `MC-82` (the
@@ -57,8 +57,6 @@ are unchanged.
 
 ## Decisions needed from the owner
 
-- `MC-112` — is a CadQuery profile one sketch call or the sketch's pending wire
-  set, and is its area the sum of the faces or the area the wires enclose?
 - `MC-113` — which regions are candidates for a region target, and what phrase
   or clue binds or references one?
 - `MC-114` — what text does an identity choice's `candidate` carry, given that
@@ -67,68 +65,6 @@ are unchanged.
 ## P0
 
 ### Product (P0)
-
-#### MC-112 — a CadQuery profile is per sketch call, but a multi-wire sketch has no area contract
-
-[`graph-content.md`](../requirements/graph-content.md#2-graph-entities)
-identifies a CadQuery profile by "the sketch operation that creates it", and
-[`profiles-paths.md`](pipeline/extraction/ast/features/profiles-paths.md) gives
-`profile_id = {operation_id}:{ordinal}`, one record per sketch call.
-[`runtime-schema.md`](pipeline/extraction/runtime-schema.md) defines
-`runtime_profile_areas` as one row per CadQuery profile, with `area` = "Sum of
-the sketch faces' areas, before the solid operation", and
-[`EX-28`](pipeline/extraction/decisions.md#ex-28--construction-sketches-are-operations-not-cadquery-profiles)
-says `02b` measures "the returned wire that is still in the pending wire set".
-[`s02b_profile_areas.py::capture_profile_area`](../../../generator/python/cadqa_dataset_generator/s02b_profile_areas.py)
-implements that: it measures the wires in `value.objects` that are still in the
-pending set.
-
-The per-call reading is not the sketch's enclosed area.
-`rect(5,5).center(3,3).rect(5,5)` gives two CadQuery profiles of `25` each,
-while the wires enclose `46` (`25 + 25 - 4`); `rect(5,5).center(5,0).circle(1)`
-measures `3.14`, while the wires enclose `28.14`, because the second call does
-not see the first call's wire. A single call that draws several wires
-(`pushPoints([...]).circle(1)`) sums the faces, which double-counts an overlap.
-The docs never define a sketch-level CadQuery profile or an enclosed-area rule,
-so no reading is a defect against the current contract; the contract is absent.
-
-CadQuery does not settle the reading. `extrude` of the two overlapping
-rectangles gives `46` and one solid, while `cutBlind` removes `50`, the sum of
-the two prisms. A contract that defines the enclosed area must also say which
-operation supplies it, or measure the area independently of the solid
-operation.
-
-The arbitrary-boundary case is already supported: a closed `polyline` or path
-used as a sketch boundary becomes an `AstProfile`, and the kernel area is
-measured (`polyline([...]).close()` gives `24.0`). The gap is the multi-wire
-sketch, not arbitrary lines.
-
-The contract needs to choose the unit of a CadQuery profile:
-
-- one sketch call, as today, with an explicit exclusion for a sketch whose
-  wires come from more than one call;
-- or the sketch's pending wire set at the consuming operation, with one
-  CadQuery profile per sketch and `area` as the area the wires enclose (union,
-  holes subtracted).
-
-The choice fixes `graph-content.md` §2, `profiles-paths.md`,
-`runtime-schema.md`, `02b-execute-cadquery.md`, `EX-28`, and `validation.md`,
-and adds a test that the two-call overlap yields the chosen area while the
-single `circle(2)` still yields `12.57`. It also decides the P0 carrier: the
-`box-with-hole-profile-area` record is a single `circle(2)`, so it does not
-exercise the gap.
-
-**Recommendation:** Define a CadQuery profile as the sketch's pending wire set
-at the consuming operation, and `area` as the area the wires enclose (union,
-holes subtracted). Then the two-call overlap is one CadQuery profile of `46`,
-the `rect` plus `circle` sketch is `28.14`, and `pushPoints` with disjoint
-points is `6.28`. Measure the enclosed area from the wires, not by summing the
-faces and not from the solid operation, because `extrude` and `cutBlind`
-disagree. If P0 cannot take the sketch-level change, keep the per-call
-contract, record the multi-call case as an explicit exclusion in
-`validation.md` and the CadQuery profile reference forms, and re-carrier the P0
-CadQuery profile target on a complex single-call profile (`polyline`) rather
-than the single `circle(2)` record.
 
 #### MC-113 — a region target has no reference form and no candidate-set rule
 

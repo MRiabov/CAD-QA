@@ -460,7 +460,7 @@ review history.
 | [`box-with-hole-top-face-area`](box-with-hole-top-face-area.json) | What is the area of the target face? | `187.4` |
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |
 | [`box-with-hole-hole-floor-area`](box-with-hole-hole-floor-area.json) | What is the area of the target face? | `12.57` |
-| [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the target CadQuery profile? | `12.57` <!-- dont-say: allow --> |
+| [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the circular CadQuery profile? | `12.57` <!-- dont-say: allow --> |
 | [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target region? | `25.13` |
 | [`box-top-bottom-distance`](box-top-bottom-distance.json) | What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box? | `5` |
 | [`box-chamfer-slant-angle`](box-chamfer-slant-angle.json) | What is the angle between the target face and the face touching the back of the axis-aligned bounding box? | `45` |
@@ -485,7 +485,7 @@ a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 |---|---|---|---|
 | Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
 | Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected (`MC-113`) |
-| Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered; the `box-with-hole-profile-area` record is rejected (`MC-112`) |
+| Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered; the `box-with-hole-profile-area` record is re-asked and awaits review |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
 | Angle | Number | `box-chamfer-slant-angle` | Covered |
@@ -509,7 +509,7 @@ Target categories:
 | Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is rejected because its region clues are undefined (`MC-113`) |
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
-| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected (`MC-112`) |
+| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is re-asked as `the circular CadQuery profile` and awaits review |
 | Region | volume | Uncovered: `box-with-hole-region-volume` is rejected (`MC-113`) |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 

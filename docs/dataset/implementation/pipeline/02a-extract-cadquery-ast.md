@@ -53,7 +53,8 @@ keyword expression trees. This represents nested constructors such as
 evaluating them.
 
 `AstWorkplane` records its origin, x direction, and normal.
-`AstProfile` records its CadQuery profile kind and dimensions or points.
+`AstProfile` records one sketch's CadQuery profile kind and the closing call's
+dimensions or points.
 `AstPath` records its CadQuery path kind, points, or curve expression.
 `AstSelector` records the CadQuery selector expression and the variable it
 selects from.

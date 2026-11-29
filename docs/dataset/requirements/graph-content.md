@@ -41,7 +41,7 @@ The graph contains these entity categories.
 | Edge | An edge of a solid state. | Stable edge identity when available; otherwise a stable description. | P0 |
 | Vertex | A vertex of a solid state. | Stable vertex identity when available; otherwise a stable description. | P0 |
 | Edge endpoint | One end of an edge. | The edge and the end. | P1 |
-| CadQuery profile | The two-dimensional shape a sketch draws. | The sketch operation that creates it. | P0 |
+| CadQuery profile | The two-dimensional shape a sketch's pending wires enclose. | The sketch's last call that adds a wire. | P0 |
 | CadQuery workplane | The frame a sketch or feature is built on. | The operation that creates or uses it. | P0 |
 | Path | A curve used by a sweep or path operation. | The operation that creates it. | P1 |
 | Path point | A point on a path. | The path and a stable point identity. | P1 |
@@ -53,6 +53,12 @@ The graph contains these entity categories.
 A CadQuery workplane is a frame, not a shape: an origin, an x direction, and a
 normal. The shape an operation produces is a solid state. The two are separate
 entities even when one operation creates both.
+
+A CadQuery profile is a wire set, not one call. A sketch is the run of calls
+that add wires to one CadQuery workplane context; it ends when a solid operation
+consumes the pending set, or when the program ends. Every run is one CadQuery
+profile, consumed or not, and its identity is the run's last call that adds a
+wire. A construction sketch adds no wire and is not a CadQuery profile.
 
 Every entity belongs to exactly one CadQuery program. An entity without a
 program is not part of a task.

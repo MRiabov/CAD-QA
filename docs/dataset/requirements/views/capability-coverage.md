@@ -123,7 +123,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | Face | yes | yes | yes |
 | Edge | yes | yes | yes |
 | Vertex | yes | none | yes, by containment or its own centroid |
-| Solid state | yes | only "the target solid state" | no: there is one state to name |
+| Solid state | yes | `the final solid state` | no: the final state is the target |
 | Operation | yes | yes | yes, by its effects only |
 | CadQuery profile | yes | yes, except `other` | yes, by CadQuery profile kind and area |
 | CadQuery workplane | P1 (`DS-REQ-42`) | none | no |
@@ -137,10 +137,10 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 - No reference phrase names a region, a feature, a vertex, or the operation that
   created a face or edge. A region and a feature can only be a target; a vertex
   is reached by containment or by its own centroid.
-- Vertex, CadQuery profile, and region are P0 and have no constructed task yet;
+- Vertex, CadQuery profile, and region are P0 and have no verified carrier yet;
   the target questions are written, the construction is `03b` work, and the
-  [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. A feature
-  target is P1
+  [P0 vocabulary matrix](p0-vocabulary.md) names each one's record. The
+  CadQuery profile record is re-asked and awaits review. A feature target is P1
   ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
   and a CadQuery workplane is P1 (`DS-REQ-42`).
 - `distance_to_face_surface` is evidence, not an answer: membership reads its

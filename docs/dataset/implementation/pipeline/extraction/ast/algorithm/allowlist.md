@@ -39,8 +39,9 @@ program; there is no best-effort fallback.
 
 | Method or constructor | AST mapping | Operation kind | Effect |
 |---|---|---|---|
-| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `AstPath`; also feeds `AstProfile` when used as a sketch boundary | path | Build or finalize a 2D path or sketch boundary. |
-| `circle`, `rect`, `ellipse`, `polygon`, `slot2D`, `offset2D`, `pushPoints` | `AstProfile` or pending-point record | sketch | Build or position a 2D profile. |
+| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `AstPath`; a finalized `wire` or `close` also completes the run's `AstProfile` | path | Build or finalize a 2D path or sketch boundary. |
+| `circle`, `rect`, `ellipse`, `polygon`, `slot2D`, `offset2D` | `AstProfile` when the call closes a sketch run | sketch | Build a 2D CadQuery profile. |
+| `pushPoints` | pending-point record; not a CadQuery profile | sketch | Position the reference points a later draw uses. |
 | `cq.Edge.makeLine`, `cq.Edge.makeSpline`, `cq.Edge.makeCircle`, `cq.Wire.makePolygon`, `cq.Wire.assembleEdges` | `AstPath` | path | Build a path object for a sweep or other path operation. |
 
 ## Solid features

@@ -199,13 +199,14 @@ after state; it has no `before_state_id` when the operation starts the program.
 |---|---|---|---|
 | `profile_id` | `STRING` | not null | AST CadQuery profile ID. |
 | `operation_id` | `STRING` | not null | Sketch operation that drew it. |
-| `area` | `DOUBLE` | not null | Sum of the sketch faces' areas, before the solid operation. |
+| `area` | `DOUBLE` | not null | Area the sketch's pending wires enclose, before the solid operation. |
 | `kernel_call` | `STRING` | not null | Kernel operation that produced the area. |
 
-One row per CadQuery profile that draws a sketch face. A construction profile
-has no row, and neither does an open point set (`pushPoints`), which draws no
-face by design. A closed CadQuery profile sketch that produces no face is a
-`geometry_capture` failure.
+One row per CadQuery profile. A closed profile's `area` is the enclosed area of
+its whole wire set: an overlapping wire counts once and a contained wire is a
+hole. An open profile has no row. A wire set the kernel cannot turn into a face
+is a `geometry_capture` failure. A construction call and a point set are not
+profiles (`EX-28`, `EX-33`).
 
 ## `runtime_failures`
 

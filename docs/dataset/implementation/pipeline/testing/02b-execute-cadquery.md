@@ -32,8 +32,8 @@ the reader `02c` build CAD graph uses.
 - `regions` has one row per added or removed region, with a positive volume, a
   surface area, a bounding box, and a centroid measured from the region solid;
   the box adds one and the cut removes one. `profile_areas` has one row per
-  CadQuery profile that drew a sketch face, and its area equals the kernel area
-  of the sketch face.
+  closed CadQuery profile, and its area equals the kernel area of the face built
+  from the sketch's whole pending wire set.
 - `final_state_id` names the last solid-producing state.
 
 `test_02b_point_probes_are_reproducible` — for every `point_probes` row,
@@ -78,6 +78,16 @@ class rendered wider than `max_anchor_class_size` contributes no row and does
 not fail the program. A state outside the implementation scope carries no pair
 rows even though it has faces and edges, and a run with a different scope is a
 cache miss.
+
+`test_02b_profile_area_is_the_enclosed_area` — four programs draw the same
+sketch in different ways and each yields one `profile_areas` row at the closing
+call: `circle(2)` then `circle(1)` on one CadQuery workplane is a ring of
+`9.42`; `rect(5,5)` then a disjoint `circle(1)` is `28.14`; two overlapping
+`rect` calls are `46`; and a single `circle(2)` is `12.57`. The area is the face
+built from the whole pending wire set, not the sum of the calls' faces and not
+the volume the consumer adds or removes: the overlapping rectangles extrude
+`46`, while a `cutBlind` removes `50`. A sketch no operation consumes still has
+one CadQuery profile and its area row.
 
 **TDD pin:** pins the emitted pair set, the class composition, the dedupe across
 classes, and the zero-on-touch rule before `02b` emits the table.
