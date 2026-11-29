@@ -28,6 +28,15 @@ import (
 // (TG-13).
 const ConstructorVersion = "03b-m3-v5"
 
+// ConstructorVocabularyVersion is the identity of the constructor's closed
+// vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
+// rule — the set of things a definition can say. It is a dev key component, so a
+// vocabulary change recomputes every unit, while a constructor code change
+// (search, validity gates, serialization) bumps ConstructorVersion alone and a
+// declared invalidation rule decides which units recompute. A vocabulary change
+// bumps both constants, as TG-13 requires.
+const ConstructorVocabularyVersion = "03b-vocabulary-v1"
+
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
 const TaskDefinitionSchemaVersion = "cadqa-task-v2"
 
@@ -62,16 +71,21 @@ type Input struct {
 	// Limits are the four search bounds from the scope-constants record. Run
 	// rejects a zero bound rather than falling back to a code default.
 	Limits shared.ConstructionLimits
+	// Dev is the per-program dev cache. A nil value is the exact path: every unit
+	// is constructed.
+	Dev DevCache
 }
 
 // programBuild is one program's construction result. index is the program's
 // position in Input.Programs, so result order never depends on the schedule.
+// reused marks a unit a dev run took from its entry instead of constructing.
 type programBuild struct {
 	index       int
 	definitions []iocontracts.TaskDefinition
 	failures    []shared.FailureRecord
 	deficits    []iocontracts.DeficitEntry
 	costs       []constructionCost
+	reused      bool
 }
 
 // indexedProgram pairs a program with its position in the pass input.
@@ -162,24 +176,59 @@ func constructShard(ctx context.Context, decoded decodedShard, input Input, memb
 			defer wait.Done()
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
-			if err := ctx.Err(); err != nil {
-				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
-				return
-			}
-			graph, err := rows.view(item.program.ProgramID, item.program.ProgramSHA256)
-			if err != nil {
-				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
-				return
-			}
-			outcome, err := constructProgramOnGraph(item.program, input, graph, members[item.program.CadevolveProgramFamilyID], memberIndex[item.program.ProgramSHA256])
-			if err != nil {
-				results <- programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
-				return
-			}
-			results <- programBuild{index: item.index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits, costs: outcome.costs}
+			results <- constructShardProgram(ctx, item, input, rows, members[item.program.CadevolveProgramFamilyID], memberIndex[item.program.ProgramSHA256])
 		}(item)
 	}
 	wait.Wait()
+}
+
+// constructShardProgram runs one program of a decoded shard. A dev run looks the
+// unit up under its dev key before it indexes the graph, so a unit an entry holds
+// costs no indexing and no construction. A unit the plan has no census for is
+// still reusable: the census follows from the view the pass builds anyway, and
+// the lookup happens once that census is known.
+func constructShardProgram(ctx context.Context, item indexedProgram, input Input, rows graphRowsByProgram, members, memberIndex int) programBuild {
+	failed := func(err error) programBuild {
+		return programBuild{index: item.index, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
+	}
+	if err := ctx.Err(); err != nil {
+		return failed(err)
+	}
+	identity, ok := rows.identityOf(item.program.ProgramID)
+	if !ok {
+		return failed(fmt.Errorf("program %s graph has no identity", item.program.ProgramSHA256))
+	}
+	census, fromPlan := planCensus(input.Plan, item.program.ProgramSHA256, identity)
+	var graph *graphView
+	var err error
+	if !fromPlan {
+		if graph, err = rows.view(item.program.ProgramID, item.program.ProgramSHA256); err != nil {
+			return failed(err)
+		}
+		census = deriveCensus(graph)
+	}
+	var key iocontracts.Sha256
+	if input.Dev != nil {
+		if key, err = devKey(item.program, identity, input.Plan, census, members, memberIndex); err != nil {
+			return failed(err)
+		}
+		if unit, reused := input.Dev.Reuse(item.program, key); reused {
+			return programBuild{index: item.index, definitions: unit.Definitions, failures: unit.Failures, deficits: unit.Deficits, reused: true}
+		}
+	}
+	if graph == nil {
+		if graph, err = rows.view(item.program.ProgramID, item.program.ProgramSHA256); err != nil {
+			return failed(err)
+		}
+	}
+	outcome, err := constructProgramOnGraph(item.program, input, graph, census, members, memberIndex)
+	if err != nil {
+		return failed(err)
+	}
+	if input.Dev != nil {
+		input.Dev.Store(item.program, key, devUnitOf(outcome))
+	}
+	return programBuild{index: item.index, definitions: outcome.definitions, failures: outcome.failures, deficits: outcome.deficits, costs: outcome.costs}
 }
 
 // ProgramGraph is one program's graph location and assignment.
@@ -207,6 +256,10 @@ type Output struct {
 	// Costs is the per-attempt search size of this pass, written as the run's
 	// construction cost sample so the scope-constants limits can be measured.
 	Costs []ConstructionCostSample
+	// UnitsReused and UnitsRecomputed are the dev cache counters of this pass: a
+	// reused unit came from its dev entry, and a recomputed unit did not.
+	UnitsReused     int
+	UnitsRecomputed int
 }
 
 // ConstructionCostSample is one attempt's observed search size.
@@ -324,6 +377,11 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}
 	taskIDs := make([][]string, len(programs))
 	for result := range results {
+		if result.reused {
+			output.UnitsReused++
+		} else {
+			output.UnitsRecomputed++
+		}
 		for _, failure := range result.failures {
 			failures = append(failures, failure)
 			output.RejectionCounts[failure.ReasonCode] += int(failure.OccurrenceCount)

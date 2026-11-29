@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -60,121 +59,13 @@ type cacheRow struct {
 // TestPipelineEndToEnd implements the test_pipeline_end_to_end contract in
 // docs/dataset/implementation/pipeline/testing/00-end-to-end.md.
 func TestPipelineEndToEnd(t *testing.T) {
-	root := testRepositoryRoot(t)
-	fixturePath := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "pipeline-pool.json")
-	data, err := os.ReadFile(fixturePath)
-	if err != nil {
-		t.Fatalf("read fixture pool: %v", err)
-	}
-	var pool fixture
-	if err := json.Unmarshal(data, &pool); err != nil {
-		t.Fatalf("decode fixture pool: %v", err)
-	}
-	if len(pool.Programs) != 3 {
-		t.Fatalf("fixture pool has %d programs, want 3", len(pool.Programs))
-	}
-
-	work := t.TempDir()
-	cachePath := filepath.Join(work, "cadevolve_sources.parquet")
-	cacheRows := make([]cacheRow, 0, len(pool.Programs))
-	for _, program := range pool.Programs {
-		cacheRows = append(cacheRows, cacheRow{
-			CADEvolveID:                 program.CADEvolveID,
-			NormalizedArchiveMemberPath: program.NormalizedArchiveMemberPath,
-			UpstreamSubtree:             program.UpstreamSubtree,
-			UpstreamCollection:          program.UpstreamCollection,
-			PathFamily:                  program.PathFamily,
-			FeatureTags:                 program.FeatureTags,
-			GeneratorID:                 program.GeneratorID,
-			NormalizedSourceCodeHash:    program.NormalizedSourceCodeHash,
-			NormalizedCode:              program.NormalizedCode,
-		})
-	}
-	if err := shared.WriteParquetPart(cachePath, cacheRows, shared.PartMetadata{
-		SchemaVersion:    pool.CacheSchemaVersion,
-		GeneratorVersion: "test",
-		Complete:         true,
-	}); err != nil {
-		t.Fatalf("write fixture cache: %v", err)
-	}
-	selectionPath := filepath.Join(work, "selection-policy.yaml")
-	selectionYAML, err := yaml.Marshal(pool.SelectionPolicy)
-	if err != nil {
-		t.Fatalf("encode selection policy: %v", err)
-	}
-	if err := os.WriteFile(selectionPath, selectionYAML, 0o644); err != nil {
-		t.Fatalf("write selection policy: %v", err)
-	}
-
-	// The support table is derived over a fixture set. This small run uses its
-	// own three programs as the fixtures, so the eight-program production set is
-	// not pulled into the walking-skeleton counts.
-	supportFixturePath := filepath.Join(work, "coverage-fixtures.json")
-	supportFixtureDocument := coverageFixtureDocument{
-		FixtureSetVersion:  1,
-		CacheRevision:      pool.CacheRevision,
-		CacheSchemaVersion: pool.CacheSchemaVersion,
-		PoolRowCount:       int64(len(pool.Programs)),
-		Programs:           make([]coverageFixture, 0, len(pool.Programs)-1),
-	}
-	// The AST rejection subtest rejects the first pool program; the fixture set
-	// leaves it out so the rejection exercises a non-fixture program.
-	for index, program := range pool.Programs[1:] {
-		supportFixtureDocument.Programs = append(supportFixtureDocument.Programs, coverageFixture{
-			FixtureID:                   fmt.Sprintf("pipeline-fixture-%d", index),
-			CADEvolveID:                 program.CADEvolveID,
-			NormalizedArchiveMemberPath: program.NormalizedArchiveMemberPath,
-			UpstreamSubtree:             program.UpstreamSubtree,
-			UpstreamCollection:          program.UpstreamCollection,
-			PathFamily:                  program.PathFamily,
-			FeatureTags:                 program.FeatureTags,
-			GeneratorID:                 program.GeneratorID,
-			NormalizedSourceCodeHash:    program.NormalizedSourceCodeHash,
-			NormalizedCode:              program.NormalizedCode,
-			NormalizedText:              program.NormalizedText,
-			ProgramSHA256:               program.ProgramSHA256,
-		})
-	}
-	fixtureData, err := json.Marshal(supportFixtureDocument)
-	if err != nil {
-		t.Fatalf("encode support fixtures: %v", err)
-	}
-	if err := os.WriteFile(supportFixturePath, fixtureData, 0o644); err != nil {
-		t.Fatalf("write support fixtures: %v", err)
-	}
-
-	runsRoot := filepath.Join(work, "runs")
-	planSeed := int64(7)
-	releaseSeed := int64(11)
-	options := RunOptions{
-		RunsRoot:                runsRoot,
-		ExternalDataset:         cachePath,
-		ExternalDatasetRevision: pool.CacheRevision,
-		SelectionPolicy:         selectionPath,
-		PlanSeed:                &planSeed,
-		ReleaseSeed:             &releaseSeed,
-		Scope:                   ScopeP0,
-		Balance:                 filepath.Join(root, "generator", "config", "balance.yaml"),
-		Checks:                  filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "release-checks-skeleton.yaml"),
-		Prompts:                 filepath.Join(root, "generator", "config", "prompts.yaml"),
-		TolerancePolicy:         filepath.Join(root, "generator", "config", "tolerance.yaml"),
-		ScopeConstants:          filepath.Join(root, "generator", "config", "scope-constants.yaml"),
-		CoverageFixtures:        supportFixturePath,
-		Jobs:                    1,
-		ShardCount:              16,
-		FlushInterval:           time.Second,
-		FlushRows:               100,
-		LogLevel:                LogLevelInfo,
-	}
-	if err := options.Validate(); err != nil {
-		t.Fatalf("validate options: %v", err)
-	}
-
+	setup := newEndToEndSetup(t)
+	options, pool, runsRoot, work := setup.options, setup.pool, setup.runsRoot, setup.work
 	var logs bytes.Buffer
 	if err := Run(context.Background(), options, &logs); err != nil {
 		t.Fatalf("first run: %v\nlogs:\n%s", err, logs.String())
 	}
-	runDir := filepath.Join(runsRoot, "run0001")
+	runDir := filepath.Join(options.RunsRoot, "run0001")
 	if _, err := os.Stat(runDir); err != nil {
 		t.Fatalf("run directory: %v", err)
 	}
@@ -354,7 +245,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	}
 	if releaseManifest.GeneratorVersion == "" || releaseManifest.PromptTemplateVersion == "" ||
 		releaseManifest.PromptsYAMLSHA256 == "" || releaseManifest.BalancePolicySHA256 == "" ||
-		releaseManifest.ChecksPolicySHA256 == "" || releaseManifest.ReleaseSeed != iocontracts.RenderSeed(releaseSeed) {
+		releaseManifest.ChecksPolicySHA256 == "" || releaseManifest.ReleaseSeed != iocontracts.RenderSeed(*options.ReleaseSeed) {
 		t.Fatalf("manifest is missing a required field: %#v", releaseManifest)
 	}
 	if releaseManifest.SupportSchemaVersion != nil || releaseManifest.SupportTableSHA256 != nil ||
@@ -688,7 +579,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		before := markerHashes(t, runDir)
 		changed := options
 		changed.RunDir = runDir
-		otherSeed := releaseSeed + 1
+		otherSeed := *options.ReleaseSeed + 1
 		changed.ReleaseSeed = &otherSeed
 		logs.Reset()
 		err := Run(context.Background(), changed, &logs)
@@ -777,7 +668,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	})
 
 	t.Run("an AST rejection is one failure row and does not cascade", func(t *testing.T) {
-		rejectedRows := slices.Clone(cacheRows)
+		rejectedRows := slices.Clone(setup.cacheRows)
 		rejectedRows[0].NormalizedCode = "import cadquery as cq\nresult = cq.Workplane(\"XY\").box(10, 10, 10).faces(\">Z\").workplane().hole(2)\n"
 		rejectedCache := filepath.Join(work, "cadevolve_sources_rejected.parquet")
 		if err := shared.WriteParquetPart(rejectedCache, rejectedRows, shared.PartMetadata{

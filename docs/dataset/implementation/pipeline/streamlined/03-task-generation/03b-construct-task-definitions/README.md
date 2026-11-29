@@ -13,6 +13,9 @@ READ:
 - `TaskQuotaPlan` from `03a` → `quota_targets`, `program_census`,
   `construction_attempt_budgets`, `family_assignment`
 - `DeficitLedger` on resume; empty on the first run
+- dev cache → one program's dev entry, when the run is a dev run and no declared
+  invalidation rule selects that program; the key, entry, and rules are in the
+  [authoritative dev cache contract](../../../03-task-generation/03b-construct-task-definitions/README.md#dev-cache)
 
 WRITE:
 
@@ -23,6 +26,8 @@ WRITE:
   counts by quota target, family, step count, and rejection reason; a
   `DeficitClass` value (`probe_deficit`, `construction_deficit`) where known
 - failure partition `03b_construct_task_definitions`
+- dev cache → one dev entry per constructed program: its definitions, rejection
+  rows, deficits, and provenance
 
 ## Phases
 

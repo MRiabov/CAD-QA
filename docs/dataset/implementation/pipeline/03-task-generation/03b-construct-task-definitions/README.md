@@ -76,6 +76,104 @@ choice pool, bind a new target, compute the answer, or decide validity.
 | [`b-answer-semantics.md`](b-answer-semantics.md) | Answer step, format, multiple-choice pool, resolver, evidence, and equality. |
 | [`c-definition-identity.md`](c-definition-identity.md) | Canonical order, serialization, the three hashes, and provenance. |
 
+## Dev cache
+
+A `03b` pass over the pool is 384.8 s on the reference host, above the 30-second
+threshold the dev cache uses (`DR3` of
+[`plans/nov-29/dev-reuse-and-declared-invalidation.md`](../../../../../../plans/nov-29/dev-reuse-and-declared-invalidation.md)),
+so `03b` has a dev namespace beside `02b`. `generator run` is a dev run and
+`--exact` never reads a dev entry. A dev run is not a certification pass: a
+reused row keeps the provenance it was constructed under (`DS-ADR-07`,
+[`../../../run-contract.md`](../../../run-contract.md#8-cache)).
+
+The dev unit is one program's construction pass, not one task. The exact unit is
+one task's definition and resume still skips it by `task_id` and
+`definition_sha256`, but a construction pass cannot be split into tasks without
+re-running the search it exists to avoid (`TG-10`). A dev entry holds what the
+pass produced for that program: the accepted definitions, the rejection rows,
+and the deficits it left, so a reused unit contributes the same rows a
+constructed one would. A reused unit records no construction cost sample,
+because it did not search.
+
+The dev key is the canonical hash of:
+
+- `program_sha256` and the program's unmodified `graph_identity_sha256`. The
+  graph identity already names the graph builder, the graph schema, the
+  tolerance policy, the scope constants, and the implementation scope
+  (`GraphIdentity` in `02c`), so a graph change is a new key;
+- the plan inputs that decide the program's task count: the program's split, its
+  family, its share of the family quota, the request cells with their quotas,
+  the attempt budget of each task reasoning step count, and the subset of each
+  step count;
+- the definition and answer schema versions, and the constructor vocabulary
+  version.
+
+It does not name `constructor_version`, the construction seed, or the search
+limits. Those are atoms a declared invalidation rule narrows, so a constructor
+code change recomputes the units whose criteria match and reuses the rest.
+
+The constructor vocabulary version moves only when the closed fact, clue, and
+answer vocabulary or the choice-pool rule changes, because that changes the set
+of things a definition can say. A search, validity, or serialization change
+bumps `constructor_version` alone. A vocabulary change bumps both, as `TG-13`
+requires, and it is the one full pass the dev cache cannot avoid (`TG-17`).
+
+A dev entry is `<cache_dir>/03b-construct-task-definitions/dev/<dev_key>/`:
+`entry/definitions.parquet` and `entry/failures.parquet` hold the unit's rows,
+and `provenance.json` and `deficits.json` sit beside them. A lookup reads the
+entry instead of linking it into the run, because the pass merges a unit's
+definitions into its shard parts rather than writing one part per program
+([`../../../run-contract.md`](../../../run-contract.md#4-incremental-parquet-persistence)).
+A corrupt or unreadable entry is removed, and an entry without its
+`provenance.json` or `deficits.json` is incomplete: either way the unit is
+constructed again rather than reused with rows whose deficits vanished.
+
+### Declared invalidation
+
+A rule for this pipeline stage ships in `generator/config/invalidations/` in the
+same commit as the change it describes. It names one atom and `when` criteria
+over the constructible traits of the definitions the unit's dev entry holds.
+
+The atoms are `constructor_version` and `construction_seed`. The criteria are:
+
+| Criterion | Trait |
+|---|---|
+| `target_categories_any` | `target_category` of an accepted definition. |
+| `answer_meanings_any` | `answer_meaning` of an accepted definition. |
+| `answer_formats_any` | `answer_format` of an accepted definition. |
+| `clue_types_any` | `clue_type` of a task clue. |
+| `measurements_any` | The measurement a property clue reads, such as `face_count`. |
+| `has_deficit` | Whether the unit left an underfilled request. |
+| `programs_any` | The program hashes the rule names outright. |
+
+```yaml
+schema_version: 1
+id: property-threshold-face-count
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v3
+  to: 03b-m3-v4
+when:
+  measurements_any: [face_count]
+reason: the property threshold can land on the answer of a face-count clue
+```
+
+A unit is recomputed when its provenance holds `from`, the run holds `to`, and
+its traits satisfy `when`; the matched rule and atom are logged and the entry is
+replaced. A criterion its entry does not record is an input error, and so is an
+atom of another pipeline stage
+([`02b`](../../02b-execute-cadquery.md#declared-invalidation)).
+An atom transition no rule names is undeclared: the unit is reused and the
+finish line names the atoms, so a code change cannot pass unrecorded. The rule
+is a work list, not content: it changes which units recompute, never a unit's
+rows.
+
+`units_reused` and `units_recomputed` on the finish line count the decisions per
+program. A structural change — a graph identity, a plan input,
+a schema version, or the vocabulary version — rewrites the dev key, so every
+unit recomputes.
+
 ## Open questions
 
 - **Q6** (P2). How are plausible, deterministic near-miss choices generated and
@@ -87,6 +185,16 @@ choice pool, bind a new target, compute the answer, or decide validity.
     before the pool is ordered. For a multi-step task, a near miss should
     satisfy most task clues and fail at least one. Record its `error_mode`. P0
     and P1 do not require this audit.
+
+- **Q7.** Does the dev reuse pass still pay the `02c` part decode when every
+  unit of the part is reused? The dev key names the graph identity, which the
+  pass reads from the decoded part, so a fully reused part decodes its rows for
+  no construction. The plan's `program_census` names the same identities, so a
+  probe of the dev entries before the decode would answer a whole part; it is
+  unmeasured, and it trusts a plan entry the decode would otherwise re-check.
+  - **Recommendation:** measure a fully reused pass first. Add the probe only if
+    the decode is the dominant remaining term, and re-check the plan entry
+    against the decoded identity whenever the part is decoded anyway.
 
 ## Resolved questions
 

@@ -187,16 +187,17 @@ func sortedAnswerMeanings(values map[iocontracts.AnswerMeaning]struct{}) []iocon
 	return meanings
 }
 
-// censusForProgram reads the plan's census entry when it names the graph under
-// test, and derives it otherwise. A stale entry keyed to another graph identity
-// is ignored, so a plan cannot make 03b construct a shape the graph lost.
-func censusForProgram(plan iocontracts.TaskQuotaPlan, programSHA256, graphIdentity string, graph *graphView) iocontracts.ProgramCapabilityCensus {
+// planCensus reads the plan's census entry when it names the graph under test.
+// A stale entry keyed to another graph identity is ignored, so a plan cannot make
+// 03b construct a shape the graph lost. The caller derives the census from the
+// graph when the plan holds no entry.
+func planCensus(plan iocontracts.TaskQuotaPlan, programSHA256, graphIdentity string) (iocontracts.ProgramCapabilityCensus, bool) {
 	for _, entry := range plan.ProgramCensus {
 		if entry.ProgramSHA256 == programSHA256 && entry.GraphIdentitySHA256 == graphIdentity {
-			return entry.Census
+			return entry.Census, true
 		}
 	}
-	return deriveCensus(graph)
+	return iocontracts.ProgramCapabilityCensus{}, false
 }
 
 // censusSupports reports whether the census lets the program attempt a task at

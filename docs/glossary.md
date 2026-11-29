@@ -530,6 +530,52 @@ invalidates only the programs whose plan changed. `In code:` `capture_plan`
 
 ---
 
+### Dev run
+
+A run that reuses a unit's previous result when no declared invalidation rule
+selects that unit, instead of recomputing it. `generator run` is a dev run;
+`--exact` selects an exact run. A dev run is fast, not certified: a reused
+result keeps the provenance it was produced under. `Distinct from:`
+**exact run**.
+
+---
+
+### Dev key
+
+The small content identity a dev run looks up for one unit: the inputs that make
+the result structurally current, and none of the atoms a declared invalidation
+rule can narrow. A dev key that changes is a unit the run must recompute.
+`In code:` `devKey` per pipeline stage.
+
+---
+
+### Dev entry
+
+One unit's cached result under its dev key: the pipeline stage's part files for
+that unit, with a `provenance.json` control document beside them that records
+the atoms and traits a declared invalidation rule reads.
+
+---
+
+### Declared invalidation
+
+A YAML rule that names a changed atom, its old and new value, and the selection
+criteria of the units that atom forces to recompute. A rule is a work list, not
+content: it changes which units a run recomputes, never a unit's rows. An atom
+transition no rule names is undeclared, and the run reports it.
+
+---
+
+### Selection record
+
+The per-unit facts a declared invalidation rule is evaluated against: for `02b`
+the AST vocabulary, the capture plan, and the runtime state summary; for `03b`
+the constructible traits of the definitions the unit's dev entry holds. A
+criterion a pipeline stage does not record in its selection record cannot be
+named in a rule of that pipeline stage.
+
+---
+
 ## Enums
 
 ### Answer format

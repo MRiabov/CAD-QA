@@ -1,10 +1,10 @@
 # Dev reuse and declared invalidation, 2026-11-29
 
-**Status:** working plan, 2026-11-29. `DR1`, `DR2a`, and `DR2b` are
-implemented; `DR3` and `DR4` are open. It records the mechanism that lets a dev
-run recompute only the units a change actually affects, the stages it is
-enabled for, and the pass conditions.
-It is the operational answer to the extraction rerun cost plan
+**Status:** working plan, 2026-11-29. `DR1`, `DR2a`, `DR2b`, and `DR3b` are
+implemented; `DR3`, `DR3a`, and `DR4` are open. It records the mechanism that
+lets a dev run recompute only the units a change actually affects, the stages it
+is enabled for, and the pass conditions. It is the operational answer to the
+extraction rerun cost plan
 ([`../nov-28/extraction-rerun-optimization.md`](../nov-28/extraction-rerun-optimization.md)),
 not a replacement for its `O3a`, `O3b`, and `O8` identity work.
 
@@ -53,13 +53,14 @@ rules.
 |---|---:|---|---|
 | `02b` execute CadQuery | about 36 min | **enabled first** | The dominant term; state capture is the long pole. |
 | `02c` build CAD graph | 17.5 min before `O7`; 4.5 min at the mechanics commit | **measure, then decide** | `O3a` already keys each graph by program content. A `graph_builder` bump still invalidates all; enable only if that remains a regular pain above 30 s. |
-| `03b` construct definitions | `[unverified — needs a timed pass]` | **measure** | A construction pass can exceed 30 s; the unit is per task. Enable only if measured. |
+| `03b` construct definitions | 384.8 s on the dev-cache pass | **`DR3b` implemented 2026-11-29** | Above the threshold; the dev unit is one program's construction pass (`DR3a`). |
 | `01d` normalize, `02a` extract AST | about 2.5 min for a release seed, less for O8 scoped changes | **off** | `O8` already narrows the identity; a code change that invalidates all `02a` is rare and the pass is short. Revisit if measured above 30 s and regular. |
 | `03a` allocate quotas | 34 s after `O9` | **off** | Just over 30 s and a global plan; the lookup machinery is not worth it. |
 | `01a`, `01b`, `01c`, `01e`, `04`, `05` | seconds | **off** | Recompute. |
 
-The first implementation enables `02b` only. `02c` and `03b` stay on the exact
-path until they are measured; a pipeline stage is never enabled by analogy.
+`02b` was the first implementation. `03b` is enabled from its measured 384.8 s
+pass (`DR3a`, `DR3b`). `02c` stays on the exact path until `O7` is measured
+again; a pipeline stage is never enabled by analogy.
 
 ## 2. The dev key and the cache namespace
 
@@ -238,6 +239,8 @@ dry-run, write the rule, and run.
 | `DR2a` | **Implemented 2026-11-29.** Load, validate, and match the declared rules; add the selection record and the recompute log. | A rule loads and validates; a malformed rule is an input error; a matching atom, AST, capture-family, state-count, status, or any-state criterion selects the unit; a match recomputes and logs the rule and atom. The measured 200-of-1000 run is pending. |
 | `DR2b` | **Implemented 2026-11-29.** `--dry-run` writes the reuse/recompute plan into the `02b` run directory and stops after `02b`. | An agent can inspect the full reuse/recompute set before spending CPU. The plan names each unit's decision, the origin of a reuse, the matched rule and atom of a recompute, and the changed atoms of an undeclared reuse. |
 | `DR3` | **Measured 2026-11-29**: `02c` 227.2 s and `03b` 384.8 s on the dev-cache pass, recorded in [`../nov-28/extraction-rerun-optimization.md`](../nov-28/extraction-rerun-optimization.md#the-dev-cache-pass-2026-11-29). Enable a pipeline stage only if its cold pass exceeds 30 s and its rules select a proper subset. | Both stages are above the threshold; `02c` is enabled next, and a pipeline stage below it keeps no dev namespace. |
+| `DR3a` | **Implemented 2026-11-29.** The `03b` dev key, the per-program read-through, and the declared-invalidation atoms and criteria for this pipeline stage. | The dev key omits `constructor_version`, the construction seed, and the search limits, so a constructor code change leaves every key unchanged; a unit whose dev entry exists and no rule selects is reused and counted in `units_reused`; a unit a rule selects recomputes, replaces its entry, and is counted in `units_recomputed`; an undeclared atom transition reuses the entry and is logged. |
+| `DR3b` | **Implemented 2026-11-29.** Enable the dev namespace for `03b`; the step doc names the measured cost, the key, the entry layout, and the criteria. | A measured rerun after a constructor fix recomputes the units the rule selects and reuses the rest. The measured pass is pending. |
 | `DR4` | Contract edits: `02b` caching, `run-contract` cache and CLI, and the enablement table. | The docs and the code agree; the enablement table names the measured cost. |
 
 ## 8. Verification

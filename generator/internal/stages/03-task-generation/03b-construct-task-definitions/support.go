@@ -105,6 +105,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 				},
 				Input{Plan: plan, ConstructionSeed: input.Seed, Limits: input.Limits},
 				graph,
+				census,
 				1,
 				0,
 			)

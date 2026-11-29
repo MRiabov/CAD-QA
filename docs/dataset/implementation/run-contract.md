@@ -608,15 +608,21 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
   `provenance.json` beside a dev entry is a per-entry control document, not an
   index.
 - `generator run` defaults to a dev cache. A dev entry is a directory
-  `<cache_dir>/<pipeline_stage>/dev/<dev_key>/entry/` with a
-  `provenance.json` beside it. The dev key names the program, its AST result,
-  the structural schema versions, and the canonicalization version; it does not
-  name extractor versions, scope-constants values, execution limits, the
-  execution environment, or `implementation_scope`. A dev miss tries the exact
-  key and a bounded legacy exact key and promotes a hit into the dev namespace.
-  An exact run (`--exact`) never reads a dev entry. A pipeline stage opts in
-  only when its measured cold pass exceeds 30 seconds; `02b` is the first.
-  [`02b`](pipeline/02b-execute-cadquery.md#dev-cache) owns the 02b dev key.
+  `<cache_dir>/<pipeline_stage>/dev/<dev_key>/entry/` with a `provenance.json`
+  beside it. Each pipeline stage composes its own dev key, and the key omits the
+  atoms a declared invalidation rule can narrow. For `02b` it names the program,
+  its AST result, the structural schema versions, and the canonicalization
+  version; a dev miss tries the exact key and a bounded legacy exact key and
+  promotes a hit into the dev namespace. For `03b` it names the graph identity,
+  the plan inputs that decide the program's task count, and the constructor
+  vocabulary version; the pass reads the entry instead of linking it, because it
+  merges a unit's definitions into its shard parts. An exact run (`--exact`)
+  never reads a dev entry. A pipeline stage opts in only when its measured cold
+  pass exceeds 30 seconds: `02b` (about 36 minutes) and `03b` (384.8 s) are in,
+  and a pipeline stage below the threshold keeps no dev namespace.
+  [`02b`](pipeline/02b-execute-cadquery.md#dev-cache) and
+  [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#dev-cache)
+  own their dev keys.
 - `--dry-run` writes `<run_dir>/02b-execute-cadquery/dev-reuse-plan.json` and
   stops after `02b`. It starts no worker and writes no part, no cache entry, and
   no `02b` pipeline stage marker, so the plan costs no execution time and the

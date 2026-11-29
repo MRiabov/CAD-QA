@@ -74,10 +74,11 @@ func (b *promptBookkeeping) offer(definition iocontracts.TaskDefinition) (prompt
 
 // constructProgramOnGraph runs one program pass over the graph view the shard
 // decode produced: the census and every request assigned to the program read
-// the same view (TG-10). A pass-level test can build the view from a synthetic
-// graph without writing Parquet parts.
-func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, members, memberIndex int) (programOutcome, error) {
-	census := censusForProgram(input.Plan, program.ProgramSHA256, graph.identity, graph)
+// the same view (TG-10). The census is passed in because the caller needs it for
+// the program's dev key before the pass decides to construct (dev_cache.go). A
+// pass-level test can build the view from a synthetic graph without writing
+// Parquet parts.
+func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, census iocontracts.ProgramCapabilityCensus, members, memberIndex int) (programOutcome, error) {
 	share := planShare(input.Plan, program.CadevolveProgramFamilyID, members, memberIndex)
 	requests := requestsFor(input.Plan, program.CadevolveProgramFamilyID, share, census)
 	attemptLimit := 0

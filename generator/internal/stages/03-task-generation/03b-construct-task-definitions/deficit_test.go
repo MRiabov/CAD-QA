@@ -80,7 +80,7 @@ func Test03bProbeDeficit(t *testing.T) {
 		Subset: map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
 
-	outcome, err := constructProgramOnGraph(program, Input{Plan: plan, ConstructionSeed: 1}, graph, 1, 0)
+	outcome, err := constructProgramOnGraph(program, Input{Plan: plan, ConstructionSeed: 1}, graph, plan.ProgramCensus[0].Census, 1, 0)
 	if err != nil {
 		t.Fatalf("program pass: %v", err)
 	}

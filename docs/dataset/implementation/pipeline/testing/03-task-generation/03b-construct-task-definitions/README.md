@@ -16,6 +16,35 @@ pipeline stage is here; the phase tests are the lettered sub-documents.
 | [`b-answer-semantics.md`](b-answer-semantics.md) | Answer resolution, choice pool, answer uniqueness. |
 | [`c-definition-identity.md`](c-definition-identity.md) | Duplicate identity and definition immutability. |
 
+## Dev cache
+
+The dev cache contract is
+[`../../../03-task-generation/03b-construct-task-definitions/README.md#dev-cache`](../../../03-task-generation/03b-construct-task-definitions/README.md#dev-cache).
+The Go tests beside the package and the run package own it:
+
+- `dev_cache_test.go` in the `03b` package pins the dev key: the graph identity,
+  a plan input, a schema version, the vocabulary version, and a family position
+  each move it, while a unit is returned from an entry the fake cache holds
+  without indexing or constructing its graph, and a miss constructs and stores.
+- `dev_cache_definition_test.go` in the run package pins the entry layout
+  (`definitions.parquet`, `failures.parquet`, `deficits.json`, and the
+  `provenance.json` traits), a rule that selects the units whose trait it names
+  and holds the units whose trait it excludes, and the undeclared case: a
+  constructor version move no rule names reuses the entry and writes the atoms
+  to the run log.
+
+`TestPipelineEndToEndDevCacheReuses03bUnits` in the run package is the
+end-to-end case, with only the external dataset standing in for the production
+pool: the first dev pass over the three-program fixture pool constructs every
+program, and a forced second pass reuses every unit, reports
+`units_reused` equal to the program count with `units_recomputed` zero, and
+rewrites the same definition hashes.
+
+A measured run over the real pool is the acceptance check these tests do not
+replace: change the constructor for a handful of units, run `generator run`, and
+read `units_reused`, `units_recomputed`, and the `dev cache recompute` lines on
+the finish line.
+
 The golden-record test in [`a-construction.md`](a-construction.md) is the
 pipeline stage-level happy path: it reads the persisted `TaskDefinition` back
 through the reader `04` uses and compares it per

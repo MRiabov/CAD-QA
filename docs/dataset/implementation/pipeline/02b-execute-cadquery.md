@@ -333,6 +333,14 @@ change cannot pass unrecorded. A rule is a work list, not content: it changes
 which units recompute, never a unit's rows. A malformed rule is an input error.
 A missing rule directory is no rules.
 
+The atom and criterion vocabularies are per pipeline stage and closed: an atom
+is a fact that pipeline stage's provenance records, and a criterion is a field
+its selection record fills. A rule that names another pipeline stage's atom or
+criterion is an input error, because it could never select a unit. The lists are
+the `pipelineStageInvalidationAtoms` and `pipelineStageInvalidationCriteria`
+tables in `generator/internal/run/invalidation.go`; a pipeline stage that gains
+a dev namespace adds its own entries there and its step doc names them.
+
 ```yaml
 schema_version: 1
 id: probe-curved-faces

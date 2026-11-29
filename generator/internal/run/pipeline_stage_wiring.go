@@ -352,6 +352,7 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		ConstructionSeed:          e.manifest.PlanSeed,
 		Limits:                    limits,
 		LedgerPath:                filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		Dev:                       e.definitionDevCache(plan),
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -368,10 +369,12 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		e.logger.Warn("03b left quota targets underfilled", "deficit_count", result.DeficitCount)
 	}
 	return pipelineStageResult{
-		RowCount:     int64(len(result.TaskIDs)),
-		FailureCount: result.FailureCount,
-		FlushCount:   result.FlushCount,
-		Outputs:      outputs,
+		RowCount:        int64(len(result.TaskIDs)),
+		FailureCount:    result.FailureCount,
+		FlushCount:      result.FlushCount,
+		UnitsReused:     result.UnitsReused,
+		UnitsRecomputed: result.UnitsRecomputed,
+		Outputs:         outputs,
 	}, nil
 }
 

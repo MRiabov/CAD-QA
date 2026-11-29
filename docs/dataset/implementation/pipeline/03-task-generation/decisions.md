@@ -389,10 +389,39 @@ that owns them.
   current one finishes. This changes 03b's scheduling rule, so
   `run-contract.md` §4.5 names the one-part-at-a-time decode.
 
+## TG-17 — A dev run reuses a program's definitions under a vocabulary identity
+
+- **Status:** accepted (2026-11-29).
+- **Context:** A `03b` pass over the pool is 384.8 s on the reference host, and
+  `constructor_version` is part of `definition_sha256`, so a one-line
+  constructor change rewrites every definition and re-runs the pass. `02b`
+  answers the same cost with a dev key that omits the atoms a declared rule
+  narrows (`DR1`–`DR2b` of the dev reuse plan). `03b` cannot copy that key: its
+  exact unit is one task's definition, and a task cannot be recomputed without
+  the construction search that produced it (`TG-10`).
+- **Decision:** A dev run reuses one program's whole construction pass under a
+  dev key. The key names the graph identity, the plan inputs that decide the
+  program's task count, the definition and answer schema versions, and a
+  constructor vocabulary version. It does not name `constructor_version`, the
+  construction seed, or the search limits; those are atoms a declared
+  invalidation rule narrows. The vocabulary version moves only when the closed
+  fact, clue, and answer vocabulary or the choice-pool rule changes, so a
+  vocabulary change is always a new key and a full pass, while a search,
+  validity, or serialization change bumps `constructor_version` alone.
+- **Consequences:** A constructor code change recomputes the units a rule
+  selects and reuses the rest, and `units_reused`/`units_recomputed` report the
+  split. A vocabulary change is a full pass, and an author who changes the
+  vocabulary must bump both constants, because `TG-13` already requires the
+  constructor version bump; a vocabulary change without the vocabulary bump
+  would reuse stale rows. Assignment fields are in the key, so a replan that
+  moves a split or a subset recomputes the affected families, while a plan
+  revision that changes no request, attempt budget, subset, or split reuses
+  every unit. A reused unit contributes its definitions, rejection rows, and
+  deficits, but no construction cost sample, because it did not search.
+
 ## Pending
 
-The module-scoped decisions are accepted, and no module-scoped question is
-pending. Requirements-level decisions live in
+Requirements-level decisions live in
 [`../../../requirements/decisions.md`](../../../requirements/decisions.md);
 implementation decisions that span pipeline stages live in
 [`../../../implementation/decisions.md`](../../../implementation/decisions.md).

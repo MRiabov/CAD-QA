@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
-	"strings"
 	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -265,11 +264,9 @@ func (e *environment) executeCadqueryUnit(
 			e.logger.Warn("dev cache decision failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", decisionErr)
 		}
 		if recompute {
-			e.logger.Info("dev cache recompute", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "rule", ruleID, "atom", atom)
+			e.logDevDecision(iocontracts.Stem02bExecuteCadQuery, program.ProgramSHA256, true, ruleID, atom, nil)
 		} else {
-			if len(undeclared) > 0 {
-				e.logger.Warn("dev cache reuse with undeclared change", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "atoms", strings.Join(undeclared, ","))
-			}
+			e.logDevDecision(iocontracts.Stem02bExecuteCadQuery, program.ProgramSHA256, false, "", "", undeclared)
 			lookup, err = e.restoreRuntimeDev(program.ProgramSHA256, ast.ExtractionResultSHA256, devKey, unitIdentity, partDirectory)
 			if err != nil {
 				e.logger.Warn("dev cache restore failed", "pipeline_stage", iocontracts.Stem02bExecuteCadQuery, "unit", program.ProgramSHA256, "error", err)

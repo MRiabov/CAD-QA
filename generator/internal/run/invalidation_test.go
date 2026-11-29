@@ -3,6 +3,7 @@ package run
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -87,6 +88,30 @@ change: {atom: runtime_extractor, from: "5", to: "6"}
 when: {all: true, ast_methods_any: [cutBlind]}
 reason: x
 `},
+		{"atom of another pipeline stage", `
+schema_version: 1
+id: x
+pipeline_stage: 02b-execute-cadquery
+change: {atom: constructor_version, from: "v3", to: "v4"}
+when: {all: true}
+reason: x
+`},
+		{"criterion of another pipeline stage", `
+schema_version: 1
+id: x
+pipeline_stage: 02b-execute-cadquery
+change: {atom: runtime_extractor, from: "5", to: "6"}
+when: {clue_types_any: [property]}
+reason: x
+`},
+		{"03b criterion without a selection record", `
+schema_version: 1
+id: x
+pipeline_stage: 03b-construct-task-definitions
+change: {atom: constructor_version, from: "v3", to: "v4"}
+when: {any_state: {face_count_gte: 8}}
+reason: x
+`},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -106,6 +131,64 @@ func TestLoadInvalidationsMissingDirectoryIsNoRules(t *testing.T) {
 	}
 	if len(rules) != 0 {
 		t.Fatalf("rules = %d, want 0", len(rules))
+	}
+}
+
+// TestLoadInvalidationsReadsA03bRule pins the 03b vocabulary: the rule names the
+// constructor version and selects on the constructible traits of a unit.
+func TestLoadInvalidationsReadsA03bRule(t *testing.T) {
+	directory := t.TempDir()
+	writeInvalidation(t, directory, "property-threshold.yaml", `
+schema_version: 1
+id: property-threshold
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v3
+  to: 03b-m3-v4
+when:
+  measurements_any: [face_count]
+reason: the property threshold moved
+`)
+	rules, err := loadInvalidations(directory)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if len(rules) != 1 || rules[0].PipelineStage != iocontracts.Stem03bConstructTaskDefinitions {
+		t.Fatalf("rules = %+v", rules)
+	}
+	if !rules[0].When.matches(invalidationProfile{Definitions: definitionTraits{Measurements: []string{"face_count"}}}) {
+		t.Fatal("the criterion did not match the trait it names")
+	}
+	if rules[0].When.matches(invalidationProfile{Definitions: definitionTraits{Measurements: []string{"volume"}}}) {
+		t.Fatal("the criterion matched a unit without the trait")
+	}
+}
+
+// TestLoadInvalidationsScopesTheAtomVocabularyToItsPipelineStage pins the
+// closed atom vocabulary per pipeline stage: a pipeline stage without a dev
+// namespace cannot declare a dev invalidation, so the rule can never match a
+// unit.
+func TestLoadInvalidationsScopesTheAtomVocabularyToItsPipelineStage(t *testing.T) {
+	directory := t.TempDir()
+	writeInvalidation(t, directory, "rule.yaml", `
+schema_version: 1
+id: select-pipeline-stage
+pipeline_stage: 01a-read-cadevolve-metadata
+change:
+  atom: runtime_extractor
+  from: "5"
+  to: "6"
+when:
+  all: true
+reason: x
+`)
+	_, err := loadInvalidations(directory)
+	if err == nil {
+		t.Fatal("a rule for a pipeline stage without a dev namespace was accepted")
+	}
+	if !strings.Contains(err.Error(), "01a-read-cadevolve-metadata atom") {
+		t.Fatalf("error = %v, want the pipeline stage named in the atom error", err)
 	}
 }
 

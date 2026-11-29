@@ -2,6 +2,7 @@ package run
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,8 +10,10 @@ import (
 	"sort"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"gopkg.in/yaml.v3"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -539,4 +542,132 @@ func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow
 	default:
 		t.Fatalf("task %s has an answer meaning the plan must not name: %s", row.TaskID, definition.AnswerMeaning)
 	}
+}
+
+// endToEndSetup is the walking-skeleton run's inputs: the options, the pool they
+// select, and the directories they write into.
+type endToEndSetup struct {
+	options   RunOptions
+	pool      fixture
+	cacheRows []cacheRow
+	runsRoot  string
+	work      string
+}
+
+// newEndToEndSetup builds the walking-skeleton run over the committed
+// three-program fixture pool: it writes the external dataset, the selection
+// policy, and the coverage-fixture set into a fresh directory and validates the
+// options that run them.
+func newEndToEndSetup(t *testing.T) endToEndSetup {
+	t.Helper()
+	root := testRepositoryRoot(t)
+	fixturePath := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "pipeline-pool.json")
+	data, err := os.ReadFile(fixturePath)
+	if err != nil {
+		t.Fatalf("read fixture pool: %v", err)
+	}
+	var pool fixture
+	if err := json.Unmarshal(data, &pool); err != nil {
+		t.Fatalf("decode fixture pool: %v", err)
+	}
+	if len(pool.Programs) != 3 {
+		t.Fatalf("fixture pool has %d programs, want 3", len(pool.Programs))
+	}
+
+	work := t.TempDir()
+	cachePath := filepath.Join(work, "cadevolve_sources.parquet")
+	cacheRows := make([]cacheRow, 0, len(pool.Programs))
+	for _, program := range pool.Programs {
+		cacheRows = append(cacheRows, cacheRow{
+			CADEvolveID:                 program.CADEvolveID,
+			NormalizedArchiveMemberPath: program.NormalizedArchiveMemberPath,
+			UpstreamSubtree:             program.UpstreamSubtree,
+			UpstreamCollection:          program.UpstreamCollection,
+			PathFamily:                  program.PathFamily,
+			FeatureTags:                 program.FeatureTags,
+			GeneratorID:                 program.GeneratorID,
+			NormalizedSourceCodeHash:    program.NormalizedSourceCodeHash,
+			NormalizedCode:              program.NormalizedCode,
+		})
+	}
+	if err := shared.WriteParquetPart(cachePath, cacheRows, shared.PartMetadata{
+		SchemaVersion:    pool.CacheSchemaVersion,
+		GeneratorVersion: "test",
+		Complete:         true,
+	}); err != nil {
+		t.Fatalf("write fixture cache: %v", err)
+	}
+	selectionPath := filepath.Join(work, "selection-policy.yaml")
+	selectionYAML, err := yaml.Marshal(pool.SelectionPolicy)
+	if err != nil {
+		t.Fatalf("encode selection policy: %v", err)
+	}
+	if err := os.WriteFile(selectionPath, selectionYAML, 0o644); err != nil {
+		t.Fatalf("write selection policy: %v", err)
+	}
+
+	// The support table is derived over a fixture set. This small run uses its
+	// own three programs as the fixtures, so the eight-program production set is
+	// not pulled into the walking-skeleton counts.
+	supportFixturePath := filepath.Join(work, "coverage-fixtures.json")
+	supportFixtureDocument := coverageFixtureDocument{
+		FixtureSetVersion:  1,
+		CacheRevision:      pool.CacheRevision,
+		CacheSchemaVersion: pool.CacheSchemaVersion,
+		PoolRowCount:       int64(len(pool.Programs)),
+		Programs:           make([]coverageFixture, 0, len(pool.Programs)-1),
+	}
+	// The AST rejection subtest rejects the first pool program; the fixture set
+	// leaves it out so the rejection exercises a non-fixture program.
+	for index, program := range pool.Programs[1:] {
+		supportFixtureDocument.Programs = append(supportFixtureDocument.Programs, coverageFixture{
+			FixtureID:                   fmt.Sprintf("pipeline-fixture-%d", index),
+			CADEvolveID:                 program.CADEvolveID,
+			NormalizedArchiveMemberPath: program.NormalizedArchiveMemberPath,
+			UpstreamSubtree:             program.UpstreamSubtree,
+			UpstreamCollection:          program.UpstreamCollection,
+			PathFamily:                  program.PathFamily,
+			FeatureTags:                 program.FeatureTags,
+			GeneratorID:                 program.GeneratorID,
+			NormalizedSourceCodeHash:    program.NormalizedSourceCodeHash,
+			NormalizedCode:              program.NormalizedCode,
+			NormalizedText:              program.NormalizedText,
+			ProgramSHA256:               program.ProgramSHA256,
+		})
+	}
+	fixtureData, err := json.Marshal(supportFixtureDocument)
+	if err != nil {
+		t.Fatalf("encode support fixtures: %v", err)
+	}
+	if err := os.WriteFile(supportFixturePath, fixtureData, 0o644); err != nil {
+		t.Fatalf("write support fixtures: %v", err)
+	}
+
+	runsRoot := filepath.Join(work, "runs")
+	planSeed := int64(7)
+	releaseSeed := int64(11)
+	options := RunOptions{
+		RunsRoot:                runsRoot,
+		ExternalDataset:         cachePath,
+		ExternalDatasetRevision: pool.CacheRevision,
+		SelectionPolicy:         selectionPath,
+		PlanSeed:                &planSeed,
+		ReleaseSeed:             &releaseSeed,
+		Scope:                   ScopeP0,
+		Balance:                 filepath.Join(root, "generator", "config", "balance.yaml"),
+		Checks:                  filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "release-checks-skeleton.yaml"),
+		Prompts:                 filepath.Join(root, "generator", "config", "prompts.yaml"),
+		TolerancePolicy:         filepath.Join(root, "generator", "config", "tolerance.yaml"),
+		ScopeConstants:          filepath.Join(root, "generator", "config", "scope-constants.yaml"),
+		CoverageFixtures:        supportFixturePath,
+		Jobs:                    1,
+		ShardCount:              16,
+		FlushInterval:           time.Second,
+		FlushRows:               100,
+		LogLevel:                LogLevelInfo,
+	}
+	if err := options.Validate(); err != nil {
+		t.Fatalf("validate options: %v", err)
+	}
+	return endToEndSetup{options: options, pool: pool, cacheRows: cacheRows, runsRoot: runsRoot, work: work}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
 	"gopkg.in/yaml.v3"
 )
 
@@ -76,6 +77,14 @@ type invalidationWhen struct {
 	StateCountGTE      *int               `yaml:"state_count_gte"`
 	AnyState           *invalidationState `yaml:"any_state"`
 	RuntimeStatusAny   []string           `yaml:"runtime_status_any"`
+	// The 03b criteria: the constructible traits of the definitions a unit's dev
+	// entry holds.
+	TargetCategoriesAny []string `yaml:"target_categories_any"`
+	AnswerMeaningsAny   []string `yaml:"answer_meanings_any"`
+	AnswerFormatsAny    []string `yaml:"answer_formats_any"`
+	ClueTypesAny        []string `yaml:"clue_types_any"`
+	MeasurementsAny     []string `yaml:"measurements_any"`
+	HasDeficit          *bool    `yaml:"has_deficit"`
 }
 
 type invalidationState struct {
@@ -86,28 +95,63 @@ type invalidationState struct {
 	IsValid        *bool    `yaml:"is_valid"`
 }
 
-// knownInvalidationAtoms is the closed atom vocabulary. A rule that names an
-// atom outside it is an input error, not a silent no-op.
-var knownInvalidationAtoms = []string{
-	"ast_extractor",
-	"ast_schema",
-	"cadquery",
-	"canonicalization",
-	"implementation_scope",
-	"ocp",
-	"python",
-	"runtime_extractor",
-	"runtime_schema",
-	"execution_environment.memory_limit_bytes",
-	"execution_environment.os_arch",
-	"execution_environment.timeout_seconds",
-	"execution_environment.worker_preload",
-	"execution_environment.worker_request_limit",
-	"scope_constants.max_anchor_class_size",
-	"scope_constants.probe_attempt_limit",
-	"scope_constants.probe_grid_mm",
-	"scope_constants.probe_offset_limit_mm",
-	"scope_constants.probe_sampling_tolerance_mm",
+// pipelineStageInvalidationAtoms is the closed atom vocabulary of each
+// pipeline stage that has a dev namespace. An atom is a fact its provenance
+// records, so a rule only declares a transition that this pipeline stage
+// observes: a rule that names an atom outside its own list is an input error,
+// not a silent no-op.
+var pipelineStageInvalidationAtoms = map[iocontracts.PipelineStageStem][]string{
+	iocontracts.Stem02bExecuteCadQuery: {
+		"ast_extractor",
+		"ast_schema",
+		"cadquery",
+		"canonicalization",
+		"implementation_scope",
+		"ocp",
+		"python",
+		"runtime_extractor",
+		"runtime_schema",
+		"execution_environment.memory_limit_bytes",
+		"execution_environment.os_arch",
+		"execution_environment.timeout_seconds",
+		"execution_environment.worker_preload",
+		"execution_environment.worker_request_limit",
+		"scope_constants.max_anchor_class_size",
+		"scope_constants.probe_attempt_limit",
+		"scope_constants.probe_grid_mm",
+		"scope_constants.probe_offset_limit_mm",
+		"scope_constants.probe_sampling_tolerance_mm",
+	},
+	iocontracts.Stem03bConstructTaskDefinitions: {
+		"construction_seed",
+		"constructor_version",
+	},
+}
+
+// pipelineStageInvalidationCriteria is the closed criteria vocabulary of each
+// pipeline stage: the selection-record fields a rule may name. A criterion that
+// this pipeline stage does not record is an input error, because a rule that
+// names it could never select a unit.
+var pipelineStageInvalidationCriteria = map[iocontracts.PipelineStageStem][]string{
+	iocontracts.Stem02bExecuteCadQuery: {
+		"any_state",
+		"ast_methods_any",
+		"capture_families_any",
+		"feature_kinds_any",
+		"operation_kinds_any",
+		"programs_any",
+		"runtime_status_any",
+		"state_count_gte",
+	},
+	iocontracts.Stem03bConstructTaskDefinitions: {
+		"answer_formats_any",
+		"answer_meanings_any",
+		"clue_types_any",
+		"has_deficit",
+		"measurements_any",
+		"programs_any",
+		"target_categories_any",
+	},
 }
 
 var captureFamilyNames = []string{"state", "workplane", "selector", "record"}
@@ -167,14 +211,19 @@ func (rule invalidationRule) validate() error {
 	if !slices.Contains(iocontracts.SelectableStages, rule.PipelineStage) {
 		return fmt.Errorf("pipeline_stage %q is not a selectable pipeline stage", rule.PipelineStage)
 	}
-	if !slices.Contains(knownInvalidationAtoms, rule.Change.Atom) {
-		return fmt.Errorf("change.atom %q is not a known atom", rule.Change.Atom)
+	if !slices.Contains(pipelineStageInvalidationAtoms[rule.PipelineStage], rule.Change.Atom) {
+		return fmt.Errorf("change.atom %q is not a %s atom", rule.Change.Atom, rule.PipelineStage)
 	}
 	if rule.Change.From == "" || rule.Change.To == "" {
 		return errors.New("change.from and change.to are required")
 	}
 	if rule.Reason == "" {
 		return errors.New("reason is required")
+	}
+	for _, criterion := range rule.When.names() {
+		if !slices.Contains(pipelineStageInvalidationCriteria[rule.PipelineStage], criterion) {
+			return fmt.Errorf("when.%s is not a %s criterion", criterion, rule.PipelineStage)
+		}
 	}
 	return rule.When.validate()
 }
@@ -219,15 +268,57 @@ func (when invalidationWhen) validate() error {
 	return nil
 }
 
+// names lists the criteria a rule sets, in document order. Validation and
+// matching both read it, so a criterion is declared in one place.
+func (when invalidationWhen) names() []string {
+	names := make([]string, 0, 9)
+	if len(when.ProgramsAny) > 0 {
+		names = append(names, "programs_any")
+	}
+	if len(when.ASTMethodsAny) > 0 {
+		names = append(names, "ast_methods_any")
+	}
+	if len(when.OperationKindsAny) > 0 {
+		names = append(names, "operation_kinds_any")
+	}
+	if len(when.FeatureKindsAny) > 0 {
+		names = append(names, "feature_kinds_any")
+	}
+	if len(when.CaptureFamiliesAny) > 0 {
+		names = append(names, "capture_families_any")
+	}
+	if when.StateCountGTE != nil {
+		names = append(names, "state_count_gte")
+	}
+	if when.AnyState != nil {
+		names = append(names, "any_state")
+	}
+	if len(when.RuntimeStatusAny) > 0 {
+		names = append(names, "runtime_status_any")
+	}
+	if len(when.TargetCategoriesAny) > 0 {
+		names = append(names, "target_categories_any")
+	}
+	if len(when.AnswerMeaningsAny) > 0 {
+		names = append(names, "answer_meanings_any")
+	}
+	if len(when.AnswerFormatsAny) > 0 {
+		names = append(names, "answer_formats_any")
+	}
+	if len(when.ClueTypesAny) > 0 {
+		names = append(names, "clue_types_any")
+	}
+	if len(when.MeasurementsAny) > 0 {
+		names = append(names, "measurements_any")
+	}
+	if when.HasDeficit != nil {
+		names = append(names, "has_deficit")
+	}
+	return names
+}
+
 func (when invalidationWhen) hasCriteria() bool {
-	return len(when.ProgramsAny) > 0 ||
-		len(when.ASTMethodsAny) > 0 ||
-		len(when.OperationKindsAny) > 0 ||
-		len(when.FeatureKindsAny) > 0 ||
-		len(when.CaptureFamiliesAny) > 0 ||
-		when.StateCountGTE != nil ||
-		when.AnyState != nil ||
-		len(when.RuntimeStatusAny) > 0
+	return len(when.names()) > 0
 }
 
 func (state invalidationState) isEmpty() bool {
@@ -238,19 +329,30 @@ func (state invalidationState) isEmpty() bool {
 		state.IsValid == nil
 }
 
-// invalidationProfile is the selection record a rule is evaluated against.
+// invalidationProfile is the selection record a rule is evaluated against. A
+// pipeline stage fills the fields its selection record holds and leaves the rest
+// empty; the caller only evaluates rules of its own pipeline stage.
 type invalidationProfile struct {
 	ProgramSHA256 string
 	Selection     runtimeSelection
 	Plan          runtimeCapturePlan
 	States        []iocontracts.RuntimeStateRow
 	Status        iocontracts.RuntimeStatus
+	Definitions   definitionTraits
+}
+
+// devProvenance is the atom view of one dev entry's provenance document. Each
+// pipeline stage answers for the atoms it records and reports false for every
+// other atom, so an undeclared change is only reported against a value that
+// pipeline stage's entries actually hold.
+type devProvenance interface {
+	atom(name string) (string, bool)
 }
 
 // matches reports whether the rule's atom change applies to one unit and the
 // unit's selection record satisfies the criteria.
-func (rule invalidationRule) matches(environment *environment, provenance runtimeDevProvenance, record invalidationProfile) bool {
-	old, ok := provenanceAtom(provenance, rule.Change.Atom)
+func (rule invalidationRule) matches(environment *environment, provenance devProvenance, record invalidationProfile) bool {
+	old, ok := provenance.atom(rule.Change.Atom)
 	if !ok || old != rule.Change.From {
 		return false
 	}
@@ -287,6 +389,24 @@ func (when invalidationWhen) matches(record invalidationProfile) bool {
 		return false
 	}
 	if when.AnyState != nil && !anyStateMatches(*when.AnyState, record.States) {
+		return false
+	}
+	if len(when.TargetCategoriesAny) > 0 && !intersects(when.TargetCategoriesAny, record.Definitions.TargetCategories) {
+		return false
+	}
+	if len(when.AnswerMeaningsAny) > 0 && !intersects(when.AnswerMeaningsAny, record.Definitions.AnswerMeanings) {
+		return false
+	}
+	if len(when.AnswerFormatsAny) > 0 && !intersects(when.AnswerFormatsAny, record.Definitions.AnswerFormats) {
+		return false
+	}
+	if len(when.ClueTypesAny) > 0 && !intersects(when.ClueTypesAny, record.Definitions.ClueTypes) {
+		return false
+	}
+	if len(when.MeasurementsAny) > 0 && !intersects(when.MeasurementsAny, record.Definitions.Measurements) {
+		return false
+	}
+	if when.HasDeficit != nil && record.Definitions.HasDeficit != *when.HasDeficit {
 		return false
 	}
 	return true
@@ -352,6 +472,10 @@ func (e *environment) currentAtom(atom string) (string, bool) {
 		return versions.CadQuery, true
 	case "canonicalization":
 		return versions.Canonicalization, true
+	case "construction_seed":
+		return strconv.FormatInt(e.manifest.PlanSeed, 10), true
+	case "constructor_version":
+		return construct_task_definitions.ConstructorVersion, true
 	case "implementation_scope":
 		return string(e.manifest.ImplementationScope), true
 	case "ocp":
@@ -386,8 +510,8 @@ func (e *environment) currentAtom(atom string) (string, bool) {
 	})
 }
 
-// provenanceAtom returns the atom value an entry was produced under.
-func provenanceAtom(provenance runtimeDevProvenance, atom string) (string, bool) {
+// provenanceAtom returns the atom value a 02b dev entry was produced under.
+func (provenance runtimeDevProvenance) atom(atom string) (string, bool) {
 	versions := provenance.ComponentVersions
 	switch atom {
 	case "ast_extractor":
@@ -439,14 +563,14 @@ func scopeConstantAtom(atom string, scope runtimeScopeConstants) (string, bool) 
 }
 
 // devRecomputeDecision reports whether a declared rule demands a recompute of
-// one dev entry, and which atom transitions no rule declares. A missing
+// one 02b dev entry, and which atom transitions no rule declares. A missing
 // provenance is not a rule match: the entry is reused.
 func (e *environment) devRecomputeDecision(programSHA256 string, selection runtimeSelection, devKey iocontracts.Sha256) (bool, string, string, []string, error) {
 	provenance, ok, err := e.readRuntimeDevProvenance(devKey)
 	if err != nil || !ok {
 		return false, "", "", nil, err
 	}
-	undeclared := e.undeclaredAtoms(provenance)
+	undeclared := e.undeclaredAtoms(iocontracts.Stem02bExecuteCadQuery, provenance)
 	if len(e.invalidationRules) == 0 {
 		return false, "", "", undeclared, nil
 	}
@@ -461,15 +585,39 @@ func (e *environment) devRecomputeDecision(programSHA256 string, selection runti
 		States:        states,
 		Status:        provenance.RuntimeStatus,
 	}
+	recompute, ruleID, atom := e.devRecompute(iocontracts.Stem02bExecuteCadQuery, provenance, record)
+	if recompute {
+		return true, ruleID, atom, nil, nil
+	}
+	return false, "", "", undeclared, nil
+}
+
+// devRecompute applies the declared rules of one pipeline stage to one dev
+// entry: the first rule whose atom transition applies and whose criteria the
+// unit satisfies demands a recompute. No matching rule holds the entry.
+func (e *environment) devRecompute(pipelineStage iocontracts.PipelineStageStem, provenance devProvenance, record invalidationProfile) (bool, string, string) {
 	for _, rule := range e.invalidationRules {
-		if rule.PipelineStage != iocontracts.Stem02bExecuteCadQuery {
+		if rule.PipelineStage != pipelineStage {
 			continue
 		}
 		if rule.matches(e, provenance, record) {
-			return true, rule.ID, rule.Change.Atom, nil, nil
+			return true, rule.ID, rule.Change.Atom
 		}
 	}
-	return false, "", "", undeclared, nil
+	return false, "", ""
+}
+
+// logDevDecision writes one unit's dev decision to the run log: a recompute
+// names the rule and atom that demanded it, and a reuse whose atom transitions
+// no rule names reports those atoms. A change cannot pass unrecorded.
+func (e *environment) logDevDecision(pipelineStage iocontracts.PipelineStageStem, unit string, recompute bool, ruleID, atom string, undeclared []string) {
+	if recompute {
+		e.logger.Info("dev cache recompute", "pipeline_stage", pipelineStage, "unit", unit, "rule", ruleID, "atom", atom)
+		return
+	}
+	if len(undeclared) > 0 {
+		e.logger.Warn("dev cache reuse with undeclared change", "pipeline_stage", pipelineStage, "unit", unit, "atoms", strings.Join(undeclared, ","))
+	}
 }
 
 // undeclaredAtoms lists the atoms whose current run value differs from what the
@@ -478,10 +626,10 @@ func (e *environment) devRecomputeDecision(programSHA256 string, selection runti
 // atom a rule names but whose criteria exclude this unit is declared: the rule
 // is the analyst's statement that the change is scoped. An atom with no rule
 // covering its transition is the undeclared reuse the finish line reports.
-func (e *environment) undeclaredAtoms(provenance runtimeDevProvenance) []string {
-	undeclared := make([]string, 0, len(knownInvalidationAtoms))
-	for _, atom := range knownInvalidationAtoms {
-		old, ok := provenanceAtom(provenance, atom)
+func (e *environment) undeclaredAtoms(pipelineStage iocontracts.PipelineStageStem, provenance devProvenance) []string {
+	undeclared := make([]string, 0, 4)
+	for _, atom := range pipelineStageInvalidationAtoms[pipelineStage] {
+		old, ok := provenance.atom(atom)
 		if !ok {
 			continue
 		}
@@ -489,7 +637,7 @@ func (e *environment) undeclaredAtoms(provenance runtimeDevProvenance) []string 
 		if !ok || old == current {
 			continue
 		}
-		if e.transitionDeclared(atom, old, current) {
+		if e.transitionDeclared(pipelineStage, atom, old, current) {
 			continue
 		}
 		undeclared = append(undeclared, atom)
@@ -499,9 +647,9 @@ func (e *environment) undeclaredAtoms(provenance runtimeDevProvenance) []string 
 
 // transitionDeclared reports whether any rule of that pipeline stage names this
 // exact atom transition, whether or not the rule selects the unit.
-func (e *environment) transitionDeclared(atom, from, to string) bool {
+func (e *environment) transitionDeclared(pipelineStage iocontracts.PipelineStageStem, atom, from, to string) bool {
 	for _, rule := range e.invalidationRules {
-		if rule.PipelineStage != iocontracts.Stem02bExecuteCadQuery {
+		if rule.PipelineStage != pipelineStage {
 			continue
 		}
 		if rule.Change.Atom == atom && rule.Change.From == from && rule.Change.To == to {

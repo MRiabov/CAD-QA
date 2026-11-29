@@ -65,3 +65,16 @@ func partitionGraphRows(tables graphTables) graphRowsByProgram {
 func (rows graphRowsByProgram) view(programID, programSHA256 string) (*graphView, error) {
 	return buildGraphView(programID, programSHA256, rows.nodes[programID], rows.relations[programID], rows.measurements[programID])
 }
+
+// identityOf returns one program's graph identity from the decoded part without
+// indexing its rows. A dev run forms the unit's dev key from the identity before
+// it decides whether to build the view, so a reused unit pays no indexing.
+func (rows graphRowsByProgram) identityOf(programID string) (string, bool) {
+	for _, entity := range rows.nodes[programID] {
+		if entity.EntityType != iocontracts.CADGraphEntityCadQueryScript || entity.Attributes.CadQueryScript == nil {
+			continue
+		}
+		return entity.Attributes.CadQueryScript.GraphIdentitySHA256, true
+	}
+	return "", false
+}

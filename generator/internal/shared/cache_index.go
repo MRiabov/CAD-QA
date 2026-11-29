@@ -154,6 +154,45 @@ func (c Cache) RestoreDevFailure(pipelineStage iocontracts.PipelineStageStem, de
 	return true, nil
 }
 
+// WriteDevDocument writes one control document beside a dev entry's part
+// directory. The entry holds the rows; the document holds what a declared rule
+// reads about them, and it is not part of any artifact identity.
+func (c Cache) WriteDevDocument(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, name string, value any) error {
+	if c.Disabled || c.Root == "" {
+		return nil
+	}
+	parent := c.DevEntryDirectory(pipelineStage, devKey)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return fmt.Errorf("create dev cache entry %s: %w", parent, err)
+	}
+	return WriteJSONAtomic(filepath.Join(parent, name), value)
+}
+
+// ReadDevDocument reads one control document beside a dev entry. A missing
+// document returns false.
+func (c Cache) ReadDevDocument(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256, name string, value any) (bool, error) {
+	if c.Disabled || c.Root == "" {
+		return false, nil
+	}
+	path := filepath.Join(c.DevEntryDirectory(pipelineStage, devKey), name)
+	if err := ReadJSONFile(path, value); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// RemoveDevEntry deletes one dev entry. A corrupt or unreadable entry is removed
+// and the unit is constructed again, so the next pass writes it afresh.
+func (c Cache) RemoveDevEntry(pipelineStage iocontracts.PipelineStageStem, devKey iocontracts.Sha256) error {
+	if c.Disabled || c.Root == "" {
+		return nil
+	}
+	return os.RemoveAll(c.DevEntryDirectory(pipelineStage, devKey))
+}
+
 // StoreFile links or copies one single-file part into the cache. A cache write
 // failure is a warning at the caller, not a run failure.
 func (c Cache) StoreFile(pipelineStage iocontracts.PipelineStageStem, identity iocontracts.Sha256, partPath string) error {
