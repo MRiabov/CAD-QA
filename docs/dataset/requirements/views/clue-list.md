@@ -57,12 +57,15 @@ edge whose length is greater than 10`.
 | Clue type | Clue | String | Example |
 |---|---|---|---|
 | Aggregation | Extreme | `Among the remaining <categories>, choose the one with the <extreme> <metric>.` | Among the remaining faces, choose the one with the largest area. |
+| Aggregation | Rank | `Among the remaining <categories>, choose the one with the <ordinal> <direction> <metric>.` | Among the remaining faces, choose the one with the second largest area. |
 | Provenance | Operation | `The <target> was created by the <operation>.` | The target feature was created by a cutBlind operation. |
 | Provenance | CadQuery profile | `The <target> uses the <CadQuery profile>.` | The target feature uses a circular CadQuery profile. |
 
-Aggregation is P1, so no aggregation template ships in the first release. A rank
-clue has no string yet: `task-structure.md` section 8 leaves its ordering
-measurement and direction words open.
+Aggregation is P1, so no aggregation template ships in the first release. The
+rank string names its ordering measurement and direction; the ordinal is
+`second`–`fifth`, the direction is `largest` or `smallest`, and the ordinal is
+1-based (`task-structure.md` section 2.2). The first ordinal is the extreme
+string.
 
 Provenance is P1 by
 [`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1):
@@ -74,7 +77,7 @@ aggregation, which is P1.
 
 | Form | Phrase | Example |
 |---|---|---|
-| `aggregated` | an extreme of that set | the largest of the faces from clue 1 |
+| `aggregated` | an extreme or rank of that set | the largest of the faces from clue 1; the second largest of the faces from clue 1 |
 
 ## P2
 

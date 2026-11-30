@@ -82,6 +82,12 @@ Examples of a question:
 - "What is the shortest distance between the task target and the face touching
   the bottom of the axis-aligned bounding box?"
 
+A rank answer names the reference set and the declared order in the question:
+"What is the rank of the target face among the faces of the final solid state
+when they are ordered by area from largest to smallest?" The set, the ordering
+measurement, and the direction are stated; the ordinal is the answer and is
+1-based (`task-structure.md` section 2.2).
+
 The question is not a task clue. It tells the LLM model what task target
 category the answer is about and what to answer.
 
@@ -145,7 +151,8 @@ wording for each clue type; it does not redefine them.
 | Relation, named | "The task target is <relation> <other entity>." |
 | Relation, angle | "The angle between the task target and <reference> is <comparison> <value> degrees." |
 | Comparison | "The <measurement> of the task target is <comparison> the <measurement> of <reference>." |
-| Aggregation | "Among the remaining <categories>, choose the one with the <extreme> <measurement>." |
+| Aggregation, extreme | "Among the remaining <categories>, choose the one with the <extreme> <measurement>." |
+| Aggregation, rank | "Among the remaining <categories>, choose the one with the <ordinal> <direction> <measurement>." |
 | Provenance | "The task target was created by <operation>." or "The task target uses <CadQuery profile>." |
 
 A relation clue is a named relation or a measured angle. The measured-angle form
@@ -185,12 +192,14 @@ A reference may also state one measurement condition: "a face whose area is
 greater than 10", or an angle: "a face whose outward normal is within 45 degrees
 of +z". Exactly one condition is allowed, because a reference is one statement
 and must be unambiguous on its own. A referenced entity that needs two
-conditions, and so two steps of its own, is out of P0 scope; it is the multi-set
-question in `task-structure.md` section 8.
+conditions, and so two steps of its own, is out of P0 scope; it is the two-set
+join that `task-structure.md` section 9 Q3 defers.
 
 A reference may also be an `aggregated` reduction of an earlier set of faces:
-"the largest of the faces from clue 1" (P1). It is one reference, not a second
-condition.
+"the largest of the faces from clue 1" or "the second largest of the faces from
+clue 1" (P1). It is one reference, not a second condition. A rank reference
+names its ordering measurement and direction, 1-based (`task-structure.md`
+section 2.2).
 
 A threshold is the narrowing strength, not a tolerance around an exact match.
 For the angle, one degree selects the faces that really face that axis, 45

@@ -348,5 +348,5 @@ for edge in solid.Edges():
 
 | Not shown | Why |
 |---|---|
-| Extreme and rank | A rank clue has no string yet because `task-structure.md` section 8 leaves its ordering measurement and direction words open. |
+| Extreme and rank | The clue and question strings are defined in `clue-list.md` and `prompt-content.md`; no aggregation template ships until P1 aggregation is implemented. |
 | A solid state after an operation | P1. |

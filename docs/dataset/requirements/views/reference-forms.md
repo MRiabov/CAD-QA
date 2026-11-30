@@ -224,7 +224,7 @@ The P1 target categories have a question phrase but no task yet.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Extreme | the `<extreme>` of the faces from clue `<n>` | the largest of the faces from clue 1 | an `aggregated` reference; a rank reference has no phrase while `task-structure.md` section 8 leaves its direction words open |
+| Extreme or rank | the `<extreme or rank>` of the faces from clue `<n>` | the largest of the faces from clue 1; the second largest of the faces from clue 1 | an `aggregated` reference; a rank names its ordering measurement and direction |
 
 ### An edge and a vertex
 

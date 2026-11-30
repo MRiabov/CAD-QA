@@ -153,6 +153,31 @@ independent of the candidate set; that is a lookup, not a reasoning step. A
 computed selection, such as the third from the left or the largest, may leave
 one entity because the one is derived from the set.
 
+A rank is a computed selection with a declared order. It orders the candidate
+set by one **ordering measurement** and one **direction**. The ordering
+measurement is a single per-entity scalar of the target category: `area` on a
+face, `length` on an edge, or a `centroid` X, Y, or Z coordinate on a face, an
+edge, or a vertex. A count, a pair measurement, a tuple such as topology change,
+a volume change, and orientation do not order a rank. The direction is
+`largest` or `smallest`, and the ordinal is 1-based.
+
+The ordering measurement and direction are declared in the clue or the
+question, so every input is stated. A set has no order of its own: program
+order, creation order, and path order are not rank orders. The program-order
+phrase for an operation is a reference form, not a rank order.
+
+Construction chooses the `(ordering measurement, direction, ordinal)` triple. A
+triple is admissible only when the ordinal selects exactly one entity and the
+adjacent values in the sorted order clear the clear-case margin
+([`graph-content.md`](graph-content.md) section 4.2). Among the admissible
+triples, construction prefers the largest minimum adjacent gap and balances the
+measurement and direction across tasks; the chosen triple is recorded in the
+clue and its evidence. A set with no admissible triple produces no rank task: it
+is not truncated to fit and it gets no secondary tie-break. A rank clue uses the
+ordinals second through fifth from the declared direction, because the first
+ordinal is the extreme aggregation. A rank answer uses the first through fifth
+ordinals from that direction. A ranked set holds between two and ten entities.
+
 A task clue with a reference is also described by its **clue reduction form**:
 how the reference set is reduced from the entities of the graph. A clue with no
 reference has no form; a property clue is one, because it is about the target
@@ -313,7 +338,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Distance | `Distance` between the bound target and a clue's bound reference set, measured or derived (`DS-REQ-41`). | none |
 | Angle | `Angle`, a derived predicate (`DS-REQ-39`). | the directed axis for the face–axis form; none for a pair |
 | Count | `Count`, or a stored count such as `face_count`. | the counted entity kind |
-| Rank | Derived by the task: the ordinal of the target in a reference set ordered by one measurement and direction. It is not a stored measurement. | the ordering measurement and direction |
+| Rank | A 1-based position in a reference set ordered by one measurement and one direction. Derived by the task, not a stored measurement. | the ordering measurement and direction |
 | Membership | The `is_inside` predicate on a solid state. | the point or point probe |
 | Position | `Centroid` of the task target entity or solid state. | face centroid, edge midpoint, vertex point, region centroid, or solid state centroid |
 | Extent | `Bounding box`. | none |
@@ -322,11 +347,12 @@ vocabularies cannot drift. The measurement definitions are in
 | Topology change | `Topology change`. | face, edge, or vertex |
 | Validity | `Validity`. | none |
 
-Two rows are not yet fully supported. `Rank` orders a reference set, but the
-ordering measurement and the direction words are an open question in section 8.
-`Position` on an edge reads the edge centroid, which is the midpoint only for a
-straight edge; a Position answer that needs the midpoint of a curved edge is not
-generated until the graph stores that midpoint.
+`Rank` orders a reference set by one ordering measurement and one direction;
+section 2.2 fixes the measurement set, the direction words, and how
+construction avoids a tie. `Position` on an edge reads the edge centroid, which
+is the midpoint only for a straight edge; a Position answer that needs the
+midpoint of a curved edge is not generated until the graph stores that
+midpoint.
 
 ### 2.5 Task reasoning step count
 
@@ -532,9 +558,6 @@ together.
 
 ## 8. Open questions
 
-- **Q6.** *Which direction words may a rank clue use?* A rank needs a stated
-  order. The ordering measurement and the direction words are not yet defined.
-  Until they are, a P1 rank task is not generated.
 - **Q7.** *May a provenance clue point at a second set?* A provenance clue
   names one operation or one CadQuery profile. Whether it may name a reference
   set is open.
@@ -614,3 +637,24 @@ together.
   existing clue, while a clue type owes a verified golden record and a coverage
   cell at every task reasoning step count (`DS-REQ-42`). `Count` stays an answer
   meaning, and `clue-list.md` has no count row by design (`DS-REQ-45`).
+
+- **Q6.** *Which direction words may a rank clue use, and does a set need a
+  stated order?* *Resolved 2026-11-30: measurement-sorted, selectively chosen.*
+  A rank orders its candidate set by one ordering measurement and one direction,
+  both declared in the clue or the question. A set has no order of its own:
+  program order, creation order, and path order are not rank orders, so every
+  input to the task is stated. The direction words are `largest` and `smallest`;
+  the ordinals are second through fifth for a clue and first through fifth for
+  an answer; the ordinal is 1-based. The ordering measurement is a per-entity
+  scalar: `area` on a face, `length` on an edge, or a `centroid` X, Y, or Z
+  coordinate on a face, edge, or vertex. A count, a pair measurement, a tuple,
+  a volume change, and orientation do not order a rank. Construction chooses
+  the `(measurement, direction, ordinal)` triple, admits it only when the
+  ordinal selects one entity and the adjacent values clear the clear-case
+  margin, prefers the largest minimum adjacent gap, and balances the
+  measurement and direction across tasks. A tie-degenerate set produces no
+  rank task and gets no secondary order. A ranked set holds 2–10 entities.
+  The clue, question, and `aggregated` reference strings are in
+  `clue-list.md`, `prompt-content.md`, and `reference-forms.md`; the terms are
+  in `glossary.md`. No aggregation template ships until P1 aggregation is
+  implemented.

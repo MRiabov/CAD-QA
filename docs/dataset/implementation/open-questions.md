@@ -1,6 +1,7 @@
 # Open questions
 
-**Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29.
+**Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
+task-structure Q6 closed 2026-11-30.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -20,7 +21,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q6 | P1 | The P1 rank clue copy and every P1 task that uses a rank | Which direction words may a rank clue use, and does a set need a stated order before it can be ranked? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
@@ -29,64 +29,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
 
 ## P1
-
-### task-structure Q6 — Rank direction words
-
-**Owner:**
-[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P1 · **Blocks:** the P1 rank clue copy and every P1 task that uses
-a rank.
-
-**Question.** Which direction words may a rank clue use, and does a set need a
-stated order before it can be ranked?
-
-**What is settled.**
-
-- Aggregation is a P1 clue type: "the task target is the extreme or the rank of
-  a set" (`task-structure.md` §2.2).
-- Its reduction form `aggregated` is a P1 reduction: a set reduced to one
-  entity by an extreme or rank (§2.2).
-- Rank is a P1 answer meaning — "a position in an ordered set" — and it is
-  derived by the task, not stored as a measurement in the graph (§2.4).
-- §2.4.1 already makes the ordering measurement and the direction a declared
-  answer parameter, so the question must state the order. What remains open is
-  which values that parameter may take.
-- No rank clue or reference string exists: `views/clue-list.md` gives none,
-  `views/reference-forms.md` gives no phrase for a rank reference, and
-  `views/prompt-examples.md` lists rank as not shown for this reason.
-
-**Why it is still open.**
-
-- **Direction lexicon.** The docs name extremes ("largest", "smallest") but not
-  the rank direction words. Does the clue say "the second-largest face", "the
-  face ranking second by area in ascending order", or both? The wording decides
-  whether the clue states the target's ordinal or the set's order.
-- **Set order.** §2.4.1 orders the set by "one measurement and direction",
-  which is a computed order. The question also asks whether a set needs a
-  stated order of its own (program order, path order). If it does, a rank can
-  be an ordinal in an existing sequence and needs no measurement parameter; if
-  it does not, every rank needs one.
-- **Ties.** Two members that share the ordering measurement have no stable rank
-  without a rule. The answer must stay unique under `same_answer` (`DS-REQ-15`),
-  so a tie either needs a tie-break or makes the task invalid.
-
-**What a resolution must settle.**
-
-1. The closed set of ordering measurements. The property-clue measurements are
-   the natural candidates; a count is not a property-clue measurement
-   (`DS-REQ-45`), so whether it can order a rank is itself part of the decision.
-2. The direction-word lexicon and its `glossary.md` entries; prompt copy is
-   gated by the glossary and the Don't-say rules.
-3. The tie rule: a stable tie-break, or rejection of a tie-degenerate task.
-4. Whether rank is an ordinal in a measurement-sorted set or in a set with its
-   own stated order.
-5. The clue string and the `aggregated` reference phrase for rank, then their
-   prompt templates in `generator/config/prompts.yaml`.
-
-**To close it.** Decide items 1–4 in `task-structure.md` §2.2 and §2.4.1, add
-the terms to `glossary.md`, add the clue and reference strings to
-`views/clue-list.md`, `views/reference-forms.md`, and the P1 templates in
-`prompts.yaml`, then move Q6 to §9 with the date and delete this entry.
 
 ### task-structure Q7 — Provenance reference
 

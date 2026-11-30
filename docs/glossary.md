@@ -358,6 +358,36 @@ workplane. It is a coverage dimension, not a balance dimension. `In code:`
 
 ---
 
+### Rank ordering
+
+The declared order a **rank** reads: one **ordering measurement** and one
+**rank direction**, both stated in the clue or the question, plus the 1-based
+ordinal the task selects or reports. A set has no order of its own, so program
+order, creation order, and path order are never a rank order. Construction
+admits a rank only when the ordinal selects one entity and the adjacent values
+clear the clear-case margin; a tie-degenerate set gets no secondary order. A
+rank clue uses the ordinals second through fifth from the declared direction,
+and a rank answer uses the first through fifth from that direction.
+
+---
+
+### Ordering measurement
+
+The single per-entity scalar a **rank** orders by: `area` on a face, `length` on
+an edge, or a `centroid` X, Y, or Z coordinate on a face, edge, or vertex. A
+count, a pair measurement, a tuple, a volume change, and orientation are not
+ordering measurements.
+
+---
+
+### Rank direction
+
+The end of a **rank** order: `largest` or `smallest`. It is declared together
+with the **ordering measurement**; the ordinal is the position the task selects
+or reports.
+
+---
+
 ### Task vocabulary
 
 The closed value sets of the five dimensions that describe a task: task target
