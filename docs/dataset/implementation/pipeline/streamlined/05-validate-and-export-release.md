@@ -36,6 +36,8 @@ READ:
   `--review-ledger` and `--residual-ledger`
 - the owner's accepted misses, from `--known-misses`; each entry names a report
   row and its reason, and the measured counts are copied from the report
+- the owner's accepted-absence document, from `--accepted-absences`; each entry
+  names an `extractor_gap` ledger identity, its reason, and its owner
 
 WRITE:
 
@@ -49,7 +51,8 @@ WRITE:
 
 TRANSFORM:
 
-- validate the release table schema and row counts
+- validate the release table schema and row counts, including a non-empty
+  `definition_sha256` on every row; the review ledger keys on it
 - the prompt is answer-free; a multiple-choice label is not answer data, because
   the prompt lists every label
 - `task_id` is unique; exactly one answer set per row

@@ -70,6 +70,8 @@ const (
 // AbsenceBlocker is one reason the absence ledger blocks the export.
 type AbsenceBlocker struct {
 	BlockKind       AbsenceBlockKind
+	PipelineStage   iocontracts.PipelineStage
+	SubjectKind     iocontracts.AbsenceSubjectKind
 	SubjectIdentity string
 	Detail          string
 }
@@ -119,6 +121,8 @@ func DeriveAbsenceLedger(input AbsenceInput) (AbsenceLedger, error) {
 		if err != nil {
 			ledger.Blockers = append(ledger.Blockers, AbsenceBlocker{
 				BlockKind:       AbsenceBlockMissingIdentity,
+				PipelineStage:   failure.PipelineStage,
+				SubjectKind:     iocontracts.AbsenceProgram,
 				SubjectIdentity: failure.ProgramID,
 				Detail:          err.Error(),
 			})
@@ -129,6 +133,8 @@ func DeriveAbsenceLedger(input AbsenceInput) (AbsenceLedger, error) {
 			if previous.ReasonCode != failure.ReasonCode || previous.Disposition != failure.Disposition {
 				ledger.Blockers = append(ledger.Blockers, AbsenceBlocker{
 					BlockKind:       AbsenceBlockDuplicateProgram,
+					PipelineStage:   failure.PipelineStage,
+					SubjectKind:     iocontracts.AbsenceProgram,
 					SubjectIdentity: identity,
 					Detail: fmt.Sprintf(
 						"%s rejected the program with %s/%s and %s/%s",
@@ -174,6 +180,8 @@ func DeriveAbsenceLedger(input AbsenceInput) (AbsenceLedger, error) {
 		if row.Disposition != nil && *row.Disposition == iocontracts.FailureDispositionExtractorGap {
 			ledger.Blockers = append(ledger.Blockers, AbsenceBlocker{
 				BlockKind:       AbsenceBlockExtractorGap,
+				PipelineStage:   row.PipelineStage,
+				SubjectKind:     row.SubjectKind,
 				SubjectIdentity: row.SubjectIdentity,
 				Detail:          "upstream disposition is extractor_gap",
 			})
@@ -291,6 +299,8 @@ func capabilityAbsenceRows(input AbsenceInput) ([]iocontracts.AbsenceLedgerRow, 
 		})
 		blockers = append(blockers, AbsenceBlocker{
 			BlockKind:       AbsenceBlockCapability,
+			PipelineStage:   iocontracts.PipelineStage02cBuildCadGraph,
+			SubjectKind:     iocontracts.AbsenceCapability,
 			SubjectIdentity: identity,
 			Detail:          "no accepted graph realizes the cell",
 		})
@@ -365,19 +375,21 @@ func absenceLedgerID(pipelineStage iocontracts.PipelineStage, subjectKind iocont
 	return uuid.NewSHA1(iocontracts.DatasetReviewLedgerNamespace, payload), nil
 }
 
-// deriveAndWriteAbsenceLedger derives the ledger for one full-mode export,
-// writes it into the `05` pipeline-stage directory, and returns the path. An empty path
-// means the ledger is clean. A blocked ledger is written first, so the dataset
-// browser can show why the export stopped, and the export is refused.
+// deriveAndWriteAbsenceLedger derives the ledger for one full-mode export and
+// writes it into the `05` pipeline-stage directory before the review gate runs.
+// It returns the ledger and its path; a blocked ledger is not an error here,
+// because the review gate applies the owner's accepted-absence document first.
+// The ledger is written even when it blocks, so the dataset browser can show
+// why the export stopped.
 func deriveAndWriteAbsenceLedger(
 	input Input,
 	releaseID string,
 	failures []shared.FailureRecord,
 	reports []iocontracts.GraphCompletenessReport,
-) (string, error) {
+) (AbsenceLedger, string, error) {
 	deficit, err := readDeficitLedger(input.DeficitLedgerPath)
 	if err != nil {
-		return "", err
+		return AbsenceLedger{}, "", err
 	}
 	ledger, err := DeriveAbsenceLedger(AbsenceInput{
 		RunID:     input.Manifest.RunID,
@@ -387,19 +399,16 @@ func deriveAndWriteAbsenceLedger(
 		Deficit:   deficit,
 	})
 	if err != nil {
-		return "", err
+		return AbsenceLedger{}, "", err
 	}
 	path := filepath.Join(
 		shared.PipelineStageDirectory(input.RunDir, iocontracts.Stem05ValidateAndExportRelease),
 		"absence-ledger.parquet",
 	)
 	if err := WriteAbsenceLedger(path, ledger.Rows, input.ArtifactIdentitySHA256, input.GeneratorVersion); err != nil {
-		return "", err
+		return AbsenceLedger{}, "", err
 	}
-	if ledger.Blocked() {
-		return "", fmt.Errorf("05: the dataset release absence ledger blocks the export: %s", ledger.Summary())
-	}
-	return path, nil
+	return ledger, path, nil
 }
 
 // WriteAbsenceLedger writes the derived absence rows as one Parquet part.

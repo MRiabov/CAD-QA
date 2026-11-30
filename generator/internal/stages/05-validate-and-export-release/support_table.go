@@ -67,14 +67,15 @@ func verifySupportTable(input Input) (*SupportTableRef, error) {
 	return &SupportTableRef{SchemaVersion: schemaVersion, SHA256: string(hash)}, nil
 }
 
-// readSupportRows reads the run's support table rows. A policy that lists no
-// checks reads no table, so a skeleton export keeps working without one.
+// readSupportRows reads the run's support table rows. The full validation mode
+// needs them for the review matrix even when the check policy lists no checks;
+// a skeleton export reads no support table.
 func readSupportRows(input Input) ([]iocontracts.TaskReasoningStepSupportRow, error) {
-	if len(input.Checks.Checks) == 0 {
+	if len(input.Checks.Checks) == 0 && input.Checks.EffectiveValidationMode() != shared.ValidationModeFull {
 		return nil, nil
 	}
 	if input.SupportTablePath == "" {
-		return nil, fmt.Errorf("05: the check policy lists checks but the run has no support table")
+		return nil, fmt.Errorf("05: the validation mode or check policy reads the support table but the run has no support table")
 	}
 	rows, err := shared.ReadParquet[iocontracts.TaskReasoningStepSupportRow](input.SupportTablePath)
 	if err != nil {

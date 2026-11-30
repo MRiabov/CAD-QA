@@ -707,6 +707,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--review-ledger` | no | `<run_dir>/05-validate-and-export-release/review-ledger.parquet` | Dataset release task review ledger read by `05` under the `full` validation mode. |
 | `--residual-ledger` | no | `<run_dir>/05-validate-and-export-release/residual-ledger.parquet` | Dataset release geometry residual ledger read by `05` under the `full` validation mode. |
 | `--known-misses` | no | none | JSON document of the enforced release-check misses the owner accepts, with the reason and owner of each. `05` copies the measured counts from the report row; an entry that matches no enforced miss is an input error. |
+| `--accepted-absences` | no | none | JSON document of the `extractor_gap` absence rows the owner accepts, with the reason and owner of each. `05` copies it into the release and records its hash and count; an entry that matches no row, or a capability, duplicate-program, or missing-identity row, is an input error. |
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
@@ -760,6 +761,12 @@ inputs `05` reads under the `full` validation mode. They are review provenance,
 not run identity: a changed ledger changes whether the export passes, not
 `run_id`, and the release manifest records their hashes outside `release_id`.
 The absence ledger is derived by `05` and has no input flag.
+
+`--accepted-absences` names the owner's accepted `extractor_gap` absence rows.
+It is review provenance like the three ledgers: it changes no release row,
+enters no `run_id`, and the release manifest records its hash and the accepted
+count outside `release_id`. An entry that matches no derived absence row, or a
+capability, duplicate-program, or missing-identity row, is an input error.
 
 `--known-misses` names the owner's accepted enforced misses. It is release
 validation provenance, not a run input: it changes no release row and is not

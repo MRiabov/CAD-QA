@@ -97,6 +97,7 @@ document; it is not a reason to relax the checks.
 
 - That a future release passes. The check report is data.
 - That the review gate passes. That is `P0-W6c`.
-- That the `--from 05` CLI path works. The orchestrator still refuses the
-  `full` validation mode until the W6c review gate; this replay calls the same
-  `05` entry point directly with the run's recorded inputs.
+- That the `--from 05` CLI path works. At the time of this replay the
+  orchestrator refused the `full` validation mode until the W6c review gate;
+  `P0-W6c` later removed that refusal, and this replay calls the same `05` entry
+  point directly with the run's recorded inputs.

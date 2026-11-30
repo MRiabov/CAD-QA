@@ -119,6 +119,9 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 	if row.AnswerEvidence.AnswerEquivalentCount != 1 || row.AnswerSHA256 != definition.AnswerSHA256 {
 		t.Fatalf("answer columns were not copied: %+v", row.AnswerEvidence)
 	}
+	if row.DefinitionSHA256 != definition.DefinitionSHA256 {
+		t.Fatalf("definition_sha256 = %q, want %q", row.DefinitionSHA256, definition.DefinitionSHA256)
+	}
 	if strings.Contains(row.Prompt, "\n\n\n") {
 		t.Fatalf("the prompt keeps a run of three newlines:\n%s", row.Prompt)
 	}

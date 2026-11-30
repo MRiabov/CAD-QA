@@ -133,6 +133,34 @@ that matches no enforced miss is an input error; an entry that matches a
 `reported` or `deferred` row is also an input error, because those rows do not
 block.
 
+## AcceptedAbsenceInput (JSON)
+
+`--accepted-absences` names the owner's accepted-absence document. It is review
+provenance: `05` copies it into the release, records its hash and count in the
+manifest, and excludes it from `release_id`.
+
+```go
+type AcceptedAbsenceInput struct {
+	AcceptedAbsences []AcceptedAbsence `json:"accepted_absences"`
+}
+
+type AcceptedAbsence struct {
+	PipelineStage   PipelineStage      `json:"pipeline_stage"`
+	SubjectKind     AbsenceSubjectKind `json:"subject_kind"`
+	SubjectIdentity string             `json:"subject_identity"`
+	Reason          string             `json:"reason"`
+	Owner           string             `json:"owner"`
+}
+```
+
+The key is `(pipeline_stage, subject_kind, subject_identity)`, the same ledger
+identity the absence ledger carries. An empty key field, reason, or owner is a
+usage error, and a repeated key is an input error. An entry must match a derived
+absence row, and that row must carry the `extractor_gap` disposition: an entry
+that matches no row, or a capability, duplicate-program, or missing-identity
+row, is an input error. An accepted row stays in the ledger; only its blocker
+is removed.
+
 ## ExternalBenchmarkProgramSet (Parquet)
 
 The release author supplies this file; no pipeline stage writes it. One row per
@@ -251,9 +279,10 @@ type ResidualLedgerRow struct { // Parquet: residual-ledger.parquet
 ```
 
 `TaskReviewLedgerRow.ReviewedAt` is provenance, not release identity. The task
-review key is `(task_id, definition_sha256, prompt_sha256)`; the latest row with
-that key wins and `pending` never satisfies the review gate. The `P0-W4a` owner
-review writes the same row for its rendered sample. `AbsenceLedgerRow` and
+review key is `(task_id, definition_sha256, prompt_sha256)`; the ledger is
+append-only, so the last row for that key wins and `pending` never satisfies the
+review gate. The `P0-W4a` owner review writes the same row for its rendered
+sample. `AbsenceLedgerRow` and
 `ResidualLedgerRow` carry no human verdict. `AbsenceLedgerRow.Disposition` is
 copied from the upstream failure row and is null when no failure row defines
 one, which is every capability row; those rows block by their existence.

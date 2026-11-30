@@ -45,6 +45,12 @@ Coverage and balance checks:
   from `--residual-ledger` (default
   `<run_dir>/05-validate-and-export-release/residual-ledger.parquet`). `05`
   derives the dataset release absence ledger itself.
+- Under the `full` validation mode, the owner's accepted-absence document from
+  `--accepted-absences` (default: none). The file is the small JSON control
+  document in
+  [`streamlined/models/05-validate-and-export-release.md`](streamlined/models/05-validate-and-export-release.md#acceptedabsenceinput-json);
+  it carries a reason and owner for each `extractor_gap` ledger identity the
+  owner accepts.
 
 ## Validation modes
 
@@ -72,7 +78,8 @@ cannot silently omit a check the skeleton skips.
 
 ## Scope
 
-- Validate the release table schema and row counts. The table is the union of
+- Validate the release table schema and row counts, including the required
+  `definition_sha256` that the review key uses. The table is the union of
   `04`'s revision parts; `05` deduplicates by `task_id` and keeps the highest
   revision sequence, so the exported table has one row per task.
 - Check that the authored prompt text is answer-free. The prompt has parts

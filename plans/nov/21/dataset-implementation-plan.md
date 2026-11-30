@@ -160,13 +160,13 @@ depends on it.
 | `P0-W2` | R-18, R-19 | Walking skeleton: one release row per fixture program | `test_pipeline_end_to_end` green on the fixture pool; a rerun is a no-op with byte-identical output | Closed; the two oracle records remain `proposed` calibration data (`P2-W4`) |
 | `P0-W3a` | R-1, R-4, R-19 | Extraction and execution depth on a 100-program slice: AST, CadQuery runtime, CAD graph, census | Extraction validation and persistence tests green on the slice; per-program time and memory recorded | Done 2026-11-28; owner `pass`, merged as `09bebd2` |
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
-| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Done 2026-11-30 for the accounting contract — the current pool ledger accounts for all 284 failure rows with 19 `extractor_gap` blockers (12 `missing_state`, 5 `fingerprint_collision`, 2 `internal`), and the `v2` residual sample is 300/300 clean over the 1,216-program release pool at `cadqa-graph-rules-w10`; the `03b` deficit ledger is derived at scale (2,653 construction deficits, all `no_request`); the owner waived the 19 rows on 2026-11-30 (1.3% of 1,475 programs, inside the 5% budget), and `P0-W6c`'s gate reads the accepted-absence document; the full-mode wiring is `P0-W6b` and the review gate is `P0-W6c` |
+| `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Done 2026-11-30 for the accounting contract — the current pool ledger accounts for all 284 failure rows with 19 `extractor_gap` blockers (12 `missing_state`, 5 `fingerprint_collision`, 2 `internal`), and the `v2` residual sample is 300/300 clean over the 1,216-program release pool at `cadqa-graph-rules-w10`; the `03b` deficit ledger is derived at scale (2,653 construction deficits, all `no_request`); the owner waived the 19 rows on 2026-11-30 (1.3% of 1,475 programs, inside the 5% budget), and `P0-W6c`'s gate reads the accepted-absence document; the full-mode wiring and the review gate are `P0-W6c` |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | In progress — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and one exercised slow-loop round are implemented; the full-pool plan cost is measured and fixed (`03a` census bounded and filtered, `O9` of the nov-28 rerun plan); the end-to-end plan run over the real pool is deferred to the revision after `O3b`, whose identity change re-executes `02b` anyway |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts and choices | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | In progress — clue, reference, provenance, and choice-description rendering and their tests landed; the constructed identity golden record is pinned and compared; the item closes on the owner's pool review against `prompt-content.md` §5 |
-| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the current run0002 with 51 real misses (run0007: 48); the pass condition needs a release-ready run or accepted misses, and the `full` export waits on `P0-W6c` |
-| `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
+| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the current run0002 with 51 real misses (run0007: 48); the pass condition needs a release-ready run or accepted misses, and the `full` export path itself is wired by `P0-W6c` |
+| `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | Code done 2026-11-30 — browser queue, clue colours, `pending`, and ledger views landed; `04` carries `definition_sha256`; `05` reads all three ledgers and the accepted-absence document, writes the absence ledger before the review gate, and the orchestrator no longer refuses `full`. The checkpoint waits on a release-ready run or accepted misses, because the current run is refused at the release-check gate first |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
 | `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
 
@@ -996,10 +996,9 @@ table and the row evidence are in
 [`w6b-release-check-pass.md`](../30/w6b-release-check-pass.md). The pass
 condition
 therefore still needs a release-ready run or the owner's accepted misses. The
-orchestrator also refuses the `full` validation mode itself: the docs require
-the three review ledgers in that mode, and the review gate that reads them is
-`P0-W6c`, so a complete export waits for that item. The owner's answer-column
-sign-off is the remaining review on this item.
+`full` validation mode is wired (the review gate that reads the three ledgers is
+`P0-W6c`), so the blocker is the release itself, not the export path. The
+owner's answer-column sign-off is the remaining review on this item.
 
 ### P0-W6c — review queue, ledgers, and the export gate
 
@@ -1025,14 +1024,22 @@ release gate derives the expected absence key set and blocks on an absence gap
 or an `extractor_gap` the owner has not accepted; and the residual sample meets
 `min(pool_size, 300)` at `bound_p = 0.01`.
 
-**State.** The browser half is implemented: the review queue and its matrix,
-the clue-coloured scene with labels, the `pending` verdict, and the read-only
-absence and residual ledger views. The `05` release gate is not: `05` still
-refuses the `full` validation mode, and the absence derivation and residual
-sample belong to `P0-W3c`. The owner waived the 19 `extractor_gap` rows of the
-2026-11-30 derivation on 2026-11-30, so the accepted-absence document is a
-review-gate input, not an open review. This item closes only when those two
-work items land and `05` gates the export on all three ledgers.
+**State.** The code is implemented. The browser half is the review queue and its
+matrix, the clue-coloured scene with labels, the `pending` verdict, and the
+read-only absence and residual ledger views. The `05` release gate now reads
+`--review-ledger`, `--residual-ledger`, and `--accepted-absences`, derives and
+writes the absence ledger before the review gate, and refuses the export on a
+missing review cell, a `defect`, a short or mismatched residual sample, or an
+unaccepted absence blocker. `04` copies `definition_sha256` into the release
+table, so the review key is the released definition, and the orchestrator no
+longer refuses the `full` validation mode. The owner waived the 19
+`extractor_gap` rows of the 2026-11-30 derivation, so the accepted-absence
+document is a review-gate input, not an open review. The checkpoint itself still
+needs a release-ready run or the owner's accepted misses: the current pool run
+is refused at the release-check gate before the review gate, so the full-mode
+evidence rests on the synthetic `TestRunFullExportWritesTheThreeReviewLedgers`
+and the unit gate tests until the balancing work produces a clean release; the
+W6b replay still reaches the release-check gate after the column patch.
 
 ### P0-W6d — evaluation material and grader
 

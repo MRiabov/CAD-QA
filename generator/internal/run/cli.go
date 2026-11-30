@@ -78,6 +78,7 @@ type RunOptions struct {
 	ReviewLedger              string
 	ResidualLedger            string
 	KnownMisses               string
+	AcceptedAbsences          string
 	From                      string
 	To                        string
 	Force                     []string
@@ -216,6 +217,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.ReviewLedger, "review-ledger", "", "dataset release task review ledger read by 05 under the full validation mode")
 	flags.StringVar(&options.ResidualLedger, "residual-ledger", "", "dataset release geometry residual ledger read by 05 under the full validation mode")
 	flags.StringVar(&options.KnownMisses, "known-misses", "", "JSON document of enforced release-check misses the owner accepts")
+	flags.StringVar(&options.AcceptedAbsences, "accepted-absences", "", "JSON document of extractor_gap absence rows the owner accepts")
 	flags.StringVar(&options.From, "from", "", "first pipeline stage doc stem")
 	flags.StringVar(&options.To, "to", "", "last pipeline stage doc stem")
 	flags.StringVar(&force, "force", "", "comma-separated pipeline stage stems or all")

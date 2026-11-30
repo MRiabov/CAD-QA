@@ -29,6 +29,9 @@ one row per column, so it is written once.
 
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.
+- Copy `definition_sha256` unchanged. `05` joins the task review ledger on it,
+  so the review gate can tell that the definition the reviewer saw is the one
+  the release row projects (`MC-115`).
 - Render an identity choice description from the entry's `description_point`
   with `dataset.choice.fact.centroid`, then wrap it by
   `dataset.choice.description`. Render a non-identity multiple-choice

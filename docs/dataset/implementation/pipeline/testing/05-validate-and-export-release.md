@@ -34,7 +34,8 @@ gate. No external benchmark set is supplied: it is a P1 input.
 **Then** assert the artifacts:
 
 - `release.parquet` has 12 rows, every column the contract marks required, and
-  unique `task_id`;
+  unique `task_id`; every row's `definition_sha256` equals the definition it
+  projects, so the review ledger can join it;
 - `prompt_sha256` matches the test's recomputation from `prompt` for every row,
   and no authored prompt part contains the gold answer;
 - `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
@@ -156,15 +157,22 @@ the manifest-last rule before `05` exists.
   count still blocks. The same inputs with `validation_mode: full` block as
   missing required inputs.
 - `test_05_review_gate` — a task review sample missing one answer format
-  blocks, and a `defect` verdict records its note and blocks.
+  blocks, and a `defect` verdict records its note and blocks. A `pending`
+  verdict is not an approval, a review whose `(definition_sha256,
+  prompt_sha256)` key no longer matches the release row does not cover it, and a
+  later pass supersedes an earlier defect for the same key.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
   zero-count capability cell with no row, and a remaining deficit entry with no
   row each block; a capability row blocks by its existence, an `extractor_gap`
   program or capacity row blocks, and the ledger carries no human verdict
-  column.
+  column. The owner's accepted-absence document removes the blocker of a
+  matching `extractor_gap` row and keeps the row; an entry that matches no row,
+  or a capability, duplicate-program, or missing-identity row, is an input
+  error.
 - `test_05_residual_sample_short` — a 299-program draw from a pool of 300 or
   more blocks; a full census passes; any `mismatch` blocks, and the ledger has
-  no disposition column to waive it.
+  no disposition column to waive it. A ledger naming another run, another
+  release, or a pool smaller than the release's program set blocks.
 - `test_05_no_partial_release` — a block after `release.parquet` is written
   leaves no `manifest.json` and no `dataset-card.md`, so the directory is not a
   release.
@@ -174,10 +182,10 @@ the manifest-last rule before `05` exists.
 
 ## Pool verification (pre-release)
 
-`05`'s `full` mode is not wired until `P0-W6b`, so the absence derivation is
-also verified directly over a real run. The check is a Go test in the `05`
-package and skips when the run directory is absent, because run state is
-repository-external:
+`05`'s `full` mode is wired as of `P0-W6c`, so the absence derivation also has
+a synthetic full-export test in the Go suite, and the real-run replay exercises
+the same derivation over a pool run. The pre-release derivation check skips when
+the run directory is absent, because run state is repository-external:
 
 ```bash
 CADQA_W3C_RUN_DIR=runs/manual_verification/p0-dev-pass-2026-11-30/runs/run0002 \
@@ -203,7 +211,27 @@ The derivation's unit tests are `TestAbsenceLedgerRecordsEveryRejectedProgram`,
 `TestAbsenceLedgerRequiresEveryDeclaredCell`,
 `TestAbsenceLedgerDuplicateProgramFailureBlocks`,
 `TestAbsenceLedgerIgnoresTaskFailures`, and
-`TestAbsenceLedgerCapacityFromDeficit`.
+`TestAbsenceLedgerCapacityFromDeficit`. The full-mode review gate's tests are
+`TestReviewGateRequiresACurrentPassForEveryCell`,
+`TestReviewGateDefectBlocksAReleaseRow`,
+`TestReviewGateStaleKeyDoesNotCoverTheRow`,
+`TestReviewGateLatestVerdictWins`,
+`TestReviewGateSixToTenTierCountsTasks`,
+`TestAcceptedAbsenceWaivesAnExtractorGapRow`,
+`TestAcceptedAbsenceRejectsACapabilityRow`,
+`TestAcceptedAbsenceMatchingNoRowIsAnInputError`,
+`TestAcceptedAbsenceRequiresReasonOwnerAndUniqueKey`,
+`TestResidualLedgerAcceptsACleanDraw`,
+`TestResidualLedgerShortSampleBlocks`,
+`TestResidualLedgerMismatchBlocks`,
+`TestResidualLedgerRejectsAnImpossibleDraw`, and
+`TestResidualLedgerNamesTheRunReleaseAndPool`. The end-to-end wiring is
+`TestRunFullExportWritesTheThreeReviewLedgers` and
+`TestRunFullExportBlocksWithoutAReviewPass`: the first exports a small release
+with all three ledgers and checks the manifest hashes and artifact copies, the
+second removes the pass and asserts no manifest is written, and
+`TestRunFullExportRecordsAnAcceptedAbsence` waives an `extractor_gap` row and
+checks the accepted-document hash, count, copy, and retained ledger row.
 
 The dataset release geometry residual ledger is written by
 [`residual_sample.py`](../../devtools/residual-sample.md), not by `05`, and has
@@ -237,8 +265,10 @@ each row is the owner's known-miss or replan input.
 `TestReplay05FullOverPoolRun` runs the whole pipeline stage `05` over the same
 run into a temporary release root. It asserts that `05` refuses the release at
 the check gate and writes no manifest, so the replay pins the blocking path on
-real data without a release-ready run. The recorded table and row evidence are
-in
+real data without a release-ready run. The named run predates the required
+`definition_sha256` release column, so the replay patches that column from the
+`03b` definitions before it calls `05`; it does not rewrite the run. The
+recorded table and row evidence are in
 [`w6b-release-check-pass.md`](../../../../../plans/nov/30/w6b-release-check-pass.md).
 
 ## P1 transfer overlap (not P0)

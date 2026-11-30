@@ -35,6 +35,9 @@ func validateTable(table iocontracts.ReleaseTable, completeness []iocontracts.Gr
 }
 
 func validateRow(row iocontracts.ReleaseRow) error {
+	if strings.TrimSpace(row.DefinitionSHA256) == "" {
+		return fmt.Errorf("definition_sha256 is empty")
+	}
 	if strings.TrimSpace(row.Prompt) == "" {
 		return fmt.Errorf("prompt is empty")
 	}

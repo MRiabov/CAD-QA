@@ -34,7 +34,8 @@ the task reasoning step support table, the `TaskQuotaPlan` support hash,
 external dataset manifest, the failure partitions, the deficit ledger, and the
 owner's accepted-miss document from `--known-misses`; its Inputs section lists
 them. Under the `full` validation mode it also reads the task and residual
-dataset release review ledgers; `05` writes the absence ledger itself. It writes
+dataset release review ledgers and the owner's accepted-absence document from
+`--accepted-absences`; `05` writes the absence ledger itself. It writes
 the family-to-split registry next to the release. The external benchmark program
 set and the transfer overlap are P1.
 

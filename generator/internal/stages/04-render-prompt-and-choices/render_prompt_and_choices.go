@@ -455,6 +455,7 @@ func project(
 	}
 	return iocontracts.ReleaseRow{
 		TaskID:                   definition.TaskID,
+		DefinitionSHA256:         definition.DefinitionSHA256,
 		Split:                    definition.Split,
 		Subset:                   definition.Subset,
 		Prompt:                   prompt,

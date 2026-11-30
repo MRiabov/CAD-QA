@@ -974,6 +974,21 @@ accept.
 
 ---
 
+### Accepted absence
+
+An `extractor_gap` row of the **Dataset release absence ledger** the owner
+accepts, with a reason and an owner, keyed by the ledger identity
+`(pipeline_stage, subject_kind, subject_identity)`. The row stays in the ledger;
+the acceptance removes its blocker only. An entry that matches no row, or a
+capability, duplicate-program, or missing-identity row, is an input error, so
+the document can never waive a capability gap or an ambiguous rejection.
+`In code:` `accepted-absences.json`, supplied by `--accepted-absences`.
+`Distinct from:` a
+**Known miss**, which accepts a release-check report row rather than an absence
+ledger row.
+
+---
+
 ### Per-split check
 
 A release check with `scope: per_split` that measures one release split as its

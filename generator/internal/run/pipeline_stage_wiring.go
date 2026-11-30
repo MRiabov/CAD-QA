@@ -452,8 +452,19 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 			return pipelineStageResult{}, err
 		}
 	}
-	if checks.EffectiveValidationMode() != shared.ValidationModeSkeleton {
-		return pipelineStageResult{}, fmt.Errorf("05: the %s validation mode is not implemented in the walking skeleton; pass --checks with a skeleton policy", checks.EffectiveValidationMode())
+	reviewLedgerPath := e.options.ReviewLedger
+	if reviewLedgerPath == "" {
+		reviewLedgerPath = filepath.Join(
+			shared.PipelineStageDirectory(e.runDir, iocontracts.Stem05ValidateAndExportRelease),
+			"review-ledger.parquet",
+		)
+	}
+	residualLedgerPath := e.options.ResidualLedger
+	if residualLedgerPath == "" {
+		residualLedgerPath = filepath.Join(
+			shared.PipelineStageDirectory(e.runDir, iocontracts.Stem05ValidateAndExportRelease),
+			"residual-ledger.parquet",
+		)
 	}
 	tableParts, err := e.successParts(iocontracts.Stem04RenderPromptAndChoices)
 	if err != nil {
@@ -494,6 +505,9 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 		SupportTablePath:       filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet"),
 		PlanPartPaths:          planParts,
 		KnownMisses:            knownMisses,
+		ReviewLedgerPath:       reviewLedgerPath,
+		ResidualLedgerPath:     residualLedgerPath,
+		AcceptedAbsencesPath:   e.options.AcceptedAbsences,
 		ReleaseRoot:            filepath.Join(e.runDir, "release"),
 		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem05ValidateAndExportRelease),
 		GeneratorVersion:       e.manifest.GeneratorVersion,

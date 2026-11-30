@@ -352,6 +352,7 @@ it from there when it needs to recheck uniqueness.
 | Column | Format | Required | Meaning | Carries |
 |---|---|---|---|---|
 | `task_id` | string | yes | Stable release key. It must not encode the answer. | `TaskDefinition.task_id` |
+| `definition_sha256` | string | yes | Hash of the task definition this row projects. The review ledger keys a verdict on it, so a changed definition cannot reuse a stale review. | `TaskDefinition.definition_sha256`, copied |
 | `split` | enum `train`, `validation`, `test` | yes | Split assignment. The same CADEvolve program family stays in one split. | `TaskDefinition.split` |
 | `subset` | enum `warmup`, `main` | yes | Warmup is the labeled 1-step subset. | `TaskDefinition.subset` |
 | `prompt` | string | yes | Dataset user message: program text, question, task clues, and choices. A harness adds its own system prompt, answer instruction, and submission tool. | Rendered by `04` render prompt and choices |

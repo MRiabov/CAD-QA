@@ -13,8 +13,8 @@ import (
 
 // TestReplay05FullOverPoolRun runs pipeline stage 05 over a real run and
 // writes the release into a temporary root. It is an env-gated replay, not a
-// production export: the review gate is still P0-W6c, so the manifest's ledger
-// hashes stay null. It skips without CADQA_W6B_RUN_DIR.
+// production export: the runs it names are not release-ready, so the check gate
+// refuses them before the review gate runs. It skips without CADQA_W6B_RUN_DIR.
 func TestReplay05FullOverPoolRun(t *testing.T) {
 	runDir := os.Getenv("CADQA_W6B_RUN_DIR")
 	if runDir == "" {
@@ -57,6 +57,7 @@ func TestReplay05FullOverPoolRun(t *testing.T) {
 	}
 
 	tableParts := scanParts(t, runDir, iocontracts.Stem04RenderPromptAndChoices).SuccessParts
+	tableParts = withDefinitionHashes(t, runDir, tableParts)
 	planParts := scanParts(t, runDir, iocontracts.Stem03aAllocateTaskQuotas).SuccessParts
 	graphParts := scanParts(t, runDir, iocontracts.Stem02cBuildCADGraph).SuccessParts
 	completeness := make([]string, 0, len(graphParts))
@@ -158,6 +159,56 @@ func TestReplay05FullOverPoolRun(t *testing.T) {
 	if releaseManifest.AbsenceLedgerSHA256 == nil || *releaseManifest.AbsenceLedgerSHA256 == "" {
 		t.Error("manifest has no absence_ledger_sha256")
 	}
+}
+
+// withDefinitionHashes patches a pre-W6c run's release parts with the
+// definition_sha256 the review key needs. The column became required in W6c, so
+// a run produced before it cannot pass schema validation; the definition hash is
+// recorded in the 03b parts and the test supplies it without changing the run.
+func withDefinitionHashes(t *testing.T, runDir string, tableParts []string) []string {
+	t.Helper()
+	hashes := map[string]string{}
+	for _, part := range scanParts(t, runDir, iocontracts.Stem03bConstructTaskDefinitions).SuccessParts {
+		definitions, err := shared.ReadParquet[iocontracts.TaskDefinition](part)
+		if err != nil {
+			t.Fatalf("read definitions %s: %v", part, err)
+		}
+		for _, definition := range definitions {
+			hashes[definition.TaskID] = definition.DefinitionSHA256
+		}
+	}
+	directory := filepath.Join(t.TempDir(), "patched-04")
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		t.Fatalf("create patched table directory: %v", err)
+	}
+	patched := make([]string, 0, len(tableParts))
+	for _, part := range tableParts {
+		rows, err := shared.ReadParquet[iocontracts.ReleaseRow](part)
+		if err != nil {
+			t.Fatalf("read release table %s: %v", part, err)
+		}
+		for index := range rows {
+			if rows[index].DefinitionSHA256 != "" {
+				continue
+			}
+			hash, ok := hashes[rows[index].TaskID]
+			if !ok {
+				t.Fatalf("task %s has no 03b definition", rows[index].TaskID)
+			}
+			rows[index].DefinitionSHA256 = hash
+		}
+		target := filepath.Join(directory, filepath.Base(part))
+		if err := shared.WriteParquetPart(target, rows, shared.PartMetadata{
+			PipelineStage:    iocontracts.Stem04RenderPromptAndChoices,
+			SchemaVersion:    "cadqa-release-v1",
+			GeneratorVersion: "test",
+			Complete:         true,
+		}); err != nil {
+			t.Fatalf("write patched table %s: %v", target, err)
+		}
+		patched = append(patched, target)
+	}
+	return patched
 }
 
 func scanParts(t *testing.T, runDir string, stem iocontracts.PipelineStageStem) shared.PartSet {

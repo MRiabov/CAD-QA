@@ -44,7 +44,13 @@ type Input struct {
 	// KnownMisses are the owner's accepted enforced misses. The report rows the
 	// evaluator writes carry the measured counts; an enforced miss without an
 	// entry here refuses the export.
-	KnownMisses            []iocontracts.KnownMiss
+	KnownMisses []iocontracts.KnownMiss
+	// ReviewLedgerPath, ResidualLedgerPath, and AcceptedAbsencesPath are the
+	// full-mode review-gate inputs. The first two are required in that mode; the
+	// accepted-absence document is optional.
+	ReviewLedgerPath       string
+	ResidualLedgerPath     string
+	AcceptedAbsencesPath   string
 	ReleaseRoot            string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
@@ -107,9 +113,9 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		return Output{}, err
 	}
 	registry := familySplitRegistry(table)
-	absenceLedgerPath := ""
+	reviewGate := ReviewGateResult{}
 	if input.Checks.EffectiveValidationMode() == shared.ValidationModeFull {
-		absenceLedgerPath, err = deriveAndWriteAbsenceLedger(input, releaseID, failures, completeness)
+		reviewGate, err = evaluateFullReviewGate(input, releaseID, table, supportRows, failures, completeness)
 		if err != nil {
 			return Output{}, err
 		}
@@ -165,8 +171,24 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		cleanup()
 		return Output{}, err
 	}
-	if absenceLedgerPath != "" {
-		if err := copyFile(absenceLedgerPath, filepath.Join(staging, "absence-ledger.parquet")); err != nil {
+	if reviewGate.AbsenceLedgerPath != "" {
+		if err := copyFile(reviewGate.AbsenceLedgerPath, filepath.Join(staging, "absence-ledger.parquet")); err != nil {
+			cleanup()
+			return Output{}, err
+		}
+	}
+	if reviewGate.ReviewLedgerSHA256 != "" {
+		if err := copyFile(input.ReviewLedgerPath, filepath.Join(staging, "review-ledger.parquet")); err != nil {
+			cleanup()
+			return Output{}, err
+		}
+		if err := copyFile(input.ResidualLedgerPath, filepath.Join(staging, "residual-ledger.parquet")); err != nil {
+			cleanup()
+			return Output{}, err
+		}
+	}
+	if reviewGate.AcceptedAbsences != nil {
+		if err := copyFile(input.AcceptedAbsencesPath, filepath.Join(staging, "accepted-absences.json")); err != nil {
 			cleanup()
 			return Output{}, err
 		}
@@ -176,7 +198,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		cleanup()
 		return Output{}, err
 	}
-	if absenceLedgerPath != "" {
+	if reviewGate.AbsenceLedgerPath != "" {
 		absenceLedgerHash, err := shared.SHA256File(filepath.Join(staging, "absence-ledger.parquet"))
 		if err != nil {
 			cleanup()
@@ -184,6 +206,17 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		}
 		absenceLedgerHashText := string(absenceLedgerHash)
 		manifest.AbsenceLedgerSHA256 = &absenceLedgerHashText
+	}
+	if reviewGate.ReviewLedgerSHA256 != "" {
+		reviewLedgerHashText := reviewGate.ReviewLedgerSHA256
+		manifest.ReviewLedgerSHA256 = &reviewLedgerHashText
+		residualLedgerHashText := reviewGate.ResidualLedgerSHA256
+		manifest.ResidualLedgerSHA256 = &residualLedgerHashText
+	}
+	if reviewGate.AcceptedAbsences != nil {
+		acceptedHashText := reviewGate.AcceptedAbsences.SHA256
+		manifest.AcceptedAbsencesSHA256 = &acceptedHashText
+		manifest.AcceptedAbsenceCount = len(reviewGate.AcceptedAbsences.Entries)
 	}
 	registryHashText := string(registryHash)
 	manifest.FamilySplitRegistrySHA256 = &registryHashText
