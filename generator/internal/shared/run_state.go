@@ -31,6 +31,11 @@ const AllocationLockName = ".allocation.lock"
 // RunLockName is the per-run lock file.
 const RunLockName = "lock"
 
+// FailureTableName is the failure-record table inside a sharded part whose
+// directory is a pipeline stage's cache entry (02a and 02c). The table travels
+// with the success rows so a cache hit restores the shard's rejections too.
+const FailureTableName = "failures.parquet"
+
 // RunLock is the lock document.
 type RunLock struct {
 	RunID     string `json:"run_id"`
@@ -385,35 +390,70 @@ func ListPartPaths(directory string) ([]string, error) {
 	return paths, nil
 }
 
-// ScanPipelineStageParts lists committed parts. Only directories and files directly
-// under parts/ and failures/ count; a .tmp- path is an integrity error.
+// ScanPipelineStageParts lists committed parts. Directories and files directly
+// under parts/ are success parts; a sharded success part directory that carries
+// FailureTableName contributes that table to the failure partition. Direct
+// entries under failures/ are failure parts. A .tmp- path is an integrity
+// error.
 func ScanPipelineStageParts(runDir string, pipelineStage iocontracts.PipelineStageStem) (PartSet, error) {
 	var set PartSet
-	for _, directory := range []struct {
-		path    string
-		success *[]string
-	}{
-		{PipelineStagePartsDirectory(runDir, pipelineStage), &set.SuccessParts},
-		{PipelineStageFailuresDirectory(runDir, pipelineStage), &set.FailureParts},
-	} {
-		entries, err := os.ReadDir(directory.path)
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return PartSet{}, fmt.Errorf("scan %s: %w", directory.path, err)
+	partsDirectory := PipelineStagePartsDirectory(runDir, pipelineStage)
+	entries, err := os.ReadDir(partsDirectory)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return PartSet{}, fmt.Errorf("scan %s: %w", partsDirectory, err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
+			return PartSet{}, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(partsDirectory, name))
 		}
-		for _, entry := range entries {
-			name := entry.Name()
-			if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
-				return PartSet{}, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(directory.path, name))
-			}
-			*directory.success = append(*directory.success, filepath.Join(directory.path, name))
+		part := filepath.Join(partsDirectory, name)
+		set.SuccessParts = append(set.SuccessParts, part)
+		if !entry.IsDir() {
+			continue
 		}
+		failureTable := filepath.Join(part, FailureTableName)
+		if info, statErr := os.Stat(failureTable); statErr == nil && !info.IsDir() {
+			set.FailureParts = append(set.FailureParts, failureTable)
+		} else if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
+			return PartSet{}, fmt.Errorf("stat in-part failure table %s: %w", failureTable, statErr)
+		}
+	}
+	failuresDirectory := PipelineStageFailuresDirectory(runDir, pipelineStage)
+	entries, err = os.ReadDir(failuresDirectory)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return PartSet{}, fmt.Errorf("scan %s: %w", failuresDirectory, err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
+			return PartSet{}, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(failuresDirectory, name))
+		}
+		set.FailureParts = append(set.FailureParts, filepath.Join(failuresDirectory, name))
 	}
 	slices.Sort(set.SuccessParts)
 	slices.Sort(set.FailureParts)
 	return set, nil
+}
+
+// PipelineStageRequiresFailureTable reports whether every success part of the
+// pipeline stage must carry FailureTableName. 02a and 02c write their failure
+// rows into the shard part because that directory is its cache entry, so a part
+// without the table is from the pre-fix layout and is not complete.
+func PipelineStageRequiresFailureTable(pipelineStage iocontracts.PipelineStageStem) bool {
+	switch pipelineStage {
+	case iocontracts.Stem02aExtractCadQueryAST, iocontracts.Stem02cBuildCADGraph:
+		return true
+	default:
+		return false
+	}
+}
+
+// PartHasFailureTable reports whether a part directory carries the in-part
+// failure table.
+func PartHasFailureTable(part string) bool {
+	info, err := os.Stat(filepath.Join(part, FailureTableName))
+	return err == nil && !info.IsDir()
 }
 
 // VerifyPipelineStageMarker reports whether a marker matches the current identity and
@@ -429,6 +469,13 @@ func VerifyPipelineStageMarker(runDir string, marker *iocontracts.PipelineStageC
 	set, err := ScanPipelineStageParts(runDir, marker.PipelineStage)
 	if err != nil {
 		return false, err
+	}
+	if PipelineStageRequiresFailureTable(marker.PipelineStage) {
+		for _, part := range set.SuccessParts {
+			if !PartHasFailureTable(part) {
+				return false, nil
+			}
+		}
 	}
 	partsHash, err := HashParts(set.SuccessParts)
 	if err != nil {

@@ -33,7 +33,7 @@ this document owns ownership, lifecycle, and format, not field definitions.
 | Dataset release absence ledger | `05` | `05`, auditors | `(pipeline_stage, subject_kind, subject_identity)` | Parquet | One derived row per absent program, capability, or capacity; the disposition is copied from the upstream failure row and a capability row carries none, blocking by its existence. There is no human verdict. `05` copies it into the release as a control document and records `absence_ledger_sha256`; excluded from `release_id`. |
 | Dataset release geometry residual ledger | Residual sample tool (`residual_sample.py`) | `05`, auditors | `(run_id, program_id)` | Parquet | One row per program drawn uniformly from the pinned dataset release program pool; any `mismatch` blocks. `05` copies it into the release as a control document and records `residual_ledger_sha256`; excluded from `release_id`. |
 | Task reasoning step support table | `03a` | `03a`, `05`, reviewers | Constructor version, fixture set hash, and implementation scope | Parquet | One derived table used to check coverage and to define the balance denominator; a run artifact, not a release file. `03a` writes it and `05` reads it. |
-| Pipeline stage failure record | Every rejecting pipeline stage | `05` | `failure_id` | Parquet | One partition per pipeline stage, written as Parquet parts. A failure row is a completed unit for resume. Schema in [`failure-record.md`](failure-record.md). |
+| Pipeline stage failure record | Every rejecting pipeline stage | `05` | `failure_id` | Parquet | One partition per pipeline stage. A sharded stage whose part directory is its cache entry (`02a`, `02c`) writes `failures.parquet` inside that part; every other rejecting stage writes Parquet parts under `failures/`. A failure row is a completed unit for resume. Schema in [`failure-record.md`](failure-record.md). |
 | Run manifest | Orchestrator | Every pipeline stage, `status`, reviewers | `run_id` | JSON | Declared inputs, generator and component versions, policy file hashes, the run-level `TolerancePolicy`, and the local `run_number`. Written once before the first pipeline stage. Schema in [`run-contract.md`](run-contract.md). |
 | Pipeline stage completion marker | Orchestrator, for each pipeline stage | Orchestrator, downstream pipeline stages, `status` | Pipeline stage identity plus `parts_sha256` | JSON | One per pipeline stage that writes an artifact. Written after the last Parquet part is durable. Schema in [`run-contract.md`](run-contract.md). |
 | Tolerance policy | Release authoring | Orchestrator, `02c` | Policy version plus file hash | YAML | `generator/config/tolerance.yaml`; the six `TolerancePolicy` entries. Copied into the run manifest with `tolerance_policy_version` and `tolerance_policy_sha256`. |
@@ -45,7 +45,9 @@ this document owns ownership, lifecycle, and format, not field definitions.
 
 `Failures` is one partition per rejecting pipeline stage. Each pipeline stage
 writes its own partition, and `05` merges the partitions into
-`failures.parquet`. The row schema,
+`failures.parquet`. The partition is the `failures/` parts plus the
+`failures.parquet` inside every sharded part whose directory is a pipeline stage's
+cache entry, so a cached shard carries its own rejections. The row schema,
 dedupe key, merge, and reconciliation rules are in
 [`failure-record.md`](failure-record.md).
 
@@ -81,7 +83,8 @@ the CAD graph.
 ## Lifecycle rules
 
 - An artifact has exactly one writer. The failure record is one partition per
-  pipeline stage, so each partition has one writer.
+  pipeline stage, so each partition has one writer; a sharded stage that writes
+  `failures.parquet` inside its part is that part's only writer.
 - A committed artifact is immutable for its identity. A unit recompute writes a
   new part and replaces the superseded part; a part is never edited in place.
   The completion marker for a pipeline stage names the current part set.

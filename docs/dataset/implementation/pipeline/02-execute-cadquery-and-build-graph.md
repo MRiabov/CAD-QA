@@ -19,9 +19,9 @@ clues and answers can be checked against.
 
 | Sub-step | Input model | Output model | Persisted artifact |
 |---|---|---|---|
-| `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `ast_program.parquet` (one table with `ast_json`). |
+| `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `ast_program.parquet` (one table with `ast_json`) and `failures.parquet` in the shard part. |
 | `02b` | `NormalizedProgram`, `CadQueryAstExtractionResult` | `CadQueryRuntimeExtractionResult` | `runtime_*` tables or a `FailureTombstone`. |
-| `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, `NormalizedProgram`, `TolerancePolicy`, `implementation_scope` | `CadGraph`, `GraphCompletenessReport` | `nodes.parquet`, `relations.parquet`, `measurements.parquet`, `completeness.parquet`. |
+| `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult`, `NormalizedProgram`, `TolerancePolicy`, `implementation_scope` | `CadGraph`, `GraphCompletenessReport` | `nodes.parquet`, `relations.parquet`, `measurements.parquet`, `completeness.parquet`, and `failures.parquet` in the shard part. |
 
 The sub-step docs own the fields and algorithms. This table owns which model and
 artifact crosses each sub-step boundary.
@@ -58,7 +58,7 @@ A failure is a CadQuery program runtime extraction result, not a separate
 pipeline stage: the execution boundary returns either snapshots or a failure
 tombstone, and `02b` also writes one failure record row for the partition.
 
-## Known gap: silent program loss (missing)
+## Resolved gap: silent program loss (2026-11-30)
 
 `05` reconcile counts every program that enters a pipeline stage and refuses
 the export
@@ -79,14 +79,17 @@ read an unexplained gap. A forced `--no-cache` rerun on 2026-11-29 produced
 `02a` 1,475 rows with **25 failures** and `02c` 1,214 rows with **76 failures**,
 and `05` then exported the release.
 
-The defect is in the cache, not in a pipeline stage. `02a` writes its failure
-records to
-`<stage>/failures/<shard>.parquet`, outside the per-shard part directory, while
-the directory cache stores and restores only the part directory. A cache hit
-therefore returns a shard's `ast_program` rows with its rejection rows but
-without the failure records, and `02a` reports none. The part
-directory must
-carry every table its shard produced, which is the layout `02b` already uses
-(`parts/<hash>/runtime_failures.parquet`); `02c` is short 76 programs for the
-same class of reason. Tracked as `O9` in
+The defect was in the cache, not in a pipeline stage. `02a` wrote its failure
+records to `<stage>/failures/<shard>.parquet`, outside the per-shard part
+directory, while the directory cache stored and restored only the part. A cache
+hit therefore returned a shard's `ast_program` rows with its rejection rows but
+without the failure records, and `02a` reported none. `02c` was short 76
+programs for the same class of reason.
+
+The fix is the part layout: `02a` and `02c` write `failures.parquet` inside the
+shard part directory, so the shard's cache entry carries every table it
+produced. `ScanPipelineStageParts` reads that file as part of the failure
+partition, a part without it is not complete, and a cache entry without it is
+rejected and rebuilt rather than reused. The legacy `<stage>/failures/` files
+are removed by the next pass of those stages. Tracked as `O10` in
 [`extraction-rerun-optimization.md`](../../../../plans/nov/28/extraction-rerun-optimization.md#11-the-rerun-budget).

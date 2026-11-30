@@ -65,9 +65,11 @@ The result is one `ast_program` row with the program envelope and the document
 serialized to `ast_json` (`EX-27`). The canonical encoding, member order, JSON
 logical type, hash input, and reader rejection rules are in
 [`extraction/ast-schema.md`](extraction/ast-schema.md). There are no AST child
-tables and no `ast_failures` table. A rejection writes the row with
-`ast_status = failure`, no `ast_json`, and the failure columns; the shared
-`FailureRecord` partition carries the rejection for reconciliation.
+tables and no `ast_failures` AST table. A rejection writes the row with
+`ast_status = failure`, no `ast_json`, and the failure columns. The shard part
+also carries `failures.parquet`, the shard's shared `FailureRecord` rows, so a
+cache hit or a forced replay restores the rejections with the AST rows instead
+of reporting an unexplained program loss.
 
 ## Field contracts
 

@@ -210,6 +210,16 @@ func (c Cache) StoreFile(pipelineStage iocontracts.PipelineStageStem, identity i
 	return linkOrCopy(partPath, target, false)
 }
 
+// RemoveEntry removes one exact cache entry. A caller that detects an entry
+// from an older part layout removes it before rebuilding, because
+// StoreDirectory does not overwrite an existing entry.
+func (c Cache) RemoveEntry(pipelineStage iocontracts.PipelineStageStem, identity iocontracts.Sha256) error {
+	if c.Root == "" {
+		return nil
+	}
+	return os.RemoveAll(c.EntryDirectory(pipelineStage, identity))
+}
+
 // StoreDirectory links or copies a multi-file part directory into the cache.
 func (c Cache) StoreDirectory(pipelineStage iocontracts.PipelineStageStem, identity iocontracts.Sha256, partDir string) error {
 	if c.Disabled || c.Root == "" {

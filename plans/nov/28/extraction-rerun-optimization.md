@@ -25,8 +25,8 @@ approval first.
 
 **Implementation state, 2026-11-29** (branches `p0-rerun-optimization`,
 `p0-rerun-o4-o8`, and `o3b-runtime-unit-identity`): `O1`, `O2`, `O3a`, `O3b`,
-`O7a`–`O7c`, `O8`, and `O9` are implemented; `O5`, `O5a`, `O6`, and `O7d` are
-open;
+`O7a`–`O7c`, `O8`, `O9`, and `O10` are implemented; `O5`, `O5a`, `O6`, and
+`O7d` are open;
 `O4` is a measured no-go
 ([`DS-ADR-25`](../../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 `O5a` was filed by the `P0-W3c` pool run: that run selected a cold cache
@@ -48,6 +48,15 @@ representation `DS-ADR-15` excludes; the rows are byte-identical. Measured on
 the 1,273-graph pool: the census is 34 s and 7.1 GiB allocated at `--jobs 1`
 (55 s and 45 GiB before), and one 94-program part peaks at 246 MiB instead of
 1.2 GiB, so the `--jobs` memory bound stopped admitting one part at a time.
+
+`O10` (2026-11-30) fixes the run0007 loss: `02a` and `02c` now write
+`failures.parquet` inside the shard part, so the directory cache carries the
+rejections. A part without the file is not complete, and a cache entry without
+it is removed and rebuilt; the legacy `<stage>/failures/` files are removed by
+the next pass. The change adds a file to every `02a`/`02c` part, so a pre-fix
+run resumes by recomputing those stages from a corrected cache rather than by
+`--force`, whose byte-identity check would reject the new layout as a changed
+part.
 
 `O8` narrows the `01a`–`02a` identities to the inputs their rows read: a release
 seed, a plan seed, the implementation scope, the external-dataset URI, and an
@@ -513,6 +522,8 @@ uv run pytest -q tests/manual_verification/test_brep_projection.py
 | `O7a`-`O7c` | `docs/dataset/implementation/pipeline/02c-build-cad-graph.md` | Language and parallelism: pass bound, one program in memory, shard written once |
 | `O8` | `docs/dataset/implementation/run-contract.md` | Section 6: a pipeline stage's identity names only the inputs its rows depend on (implemented 2026-11-28); the `journal_shard_count` cache-key caveat is recorded |
 | `O8` | `docs/dataset/implementation/pipeline/01a`–`02a` step docs | The input set each pipeline stage's identity names; no edit was needed, their `Input / output` and `Identity and resume` sections already name it |
+| `O10` | `docs/dataset/implementation/run-contract.md`, `failure-record.md`, `artifacts.md` | A sharded stage whose part directory is its cache entry writes `failures.parquet` inside that part; the failure partition reads it |
+| `O10` | `docs/dataset/implementation/pipeline/02a-extract-cadquery-ast.md`, `02c-build-cad-graph.md` | The persisted part carries the shard's rejection rows |
 | `O4` | `docs/dataset/implementation/decisions.md` | `DS-ADR-25`: the shape projection is a no-go |
 | `O4` | `docs/dataset/implementation/devtools/brep-projection.md` | The determinism and cost tool |
 | `O4` | `docs/dataset/implementation/pipeline/02b-execute-cadquery.md` | No edit: not adopted |
@@ -539,7 +550,7 @@ renegotiated per fix:
   extraction changes.
 - A round that has to change *produced rows* pays one cold pass for the changed
   stage and then returns to the budget. A round that only adds failure records
-  must not pay it at all: see `O9`.
+  must not pay it at all: see `O10`.
 
 Measured on `run0007` (pool of 1,500 programs, `--jobs 3`, warm cache): `01a`
 12.6 s, `02a` 0.26 s, `02b` 16.7 s (1,475 units reused), `02c` 29 s,
@@ -557,4 +568,4 @@ only the cached copy lost them.
 
 | Item | Change | Owner document | Pass condition | Depends |
 |---|---|---|---|---|
-| `O9` | A pipeline stage's cache entry must carry its failure records. `02a` writes them to `<stage>/failures/` outside the per-shard part directory, and the directory cache stores and restores only the part, so a cache hit returns the shard's rows with no failure records: `run0007` finished `02a` in 0.26 s with 25 rejection rows in `ast_program.parquet` and `failure_count: 0`, and `05` then read 1,500 entered, 1,475 left, 0 recorded. `02c` is short 76 programs with no failure record for the same class of reason. | [`02a-extract-cadquery-ast.md`](../../../docs/dataset/implementation/pipeline/02a-extract-cadquery-ast.md); [`02c-build-cad-graph.md`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md); [`artifacts.md`](../../../docs/dataset/implementation/artifacts.md) for the part layout | A stage part directory holds every table its shard produced, failure records included, following the `02b` layout; `ScanPipelineStageParts` finds failure records inside a part directory; a cache-hit rerun of `02a` and `02c` reproduces `failure_count` exactly; a forced rerun of `02a` and `02c` on an unchanged input restores both stages from cache in seconds and closes `05` reconciliation | `O8` |
+| `O10` | **Implemented 2026-11-30.** A pipeline stage's cache entry must carry its failure records. `02a` wrote them to `<stage>/failures/` outside the per-shard part directory, and the directory cache stores and restores only the part, so a cache hit returned the shard's rows with no failure records: `run0007` finished `02a` in 0.26 s with 25 rejection rows in `ast_program.parquet` and `failure_count: 0`, and `05` then read 1,500 entered, 1,475 left, 0 recorded. `02c` was short 76 programs with no failure record for the same class of reason. `02a` and `02c` now write `failures.parquet` inside the shard part; a part or cache entry without it is incomplete and is rebuilt; legacy standalone failure files are removed by the next pass. | [`02a-extract-cadquery-ast.md`](../../../docs/dataset/implementation/pipeline/02a-extract-cadquery-ast.md); [`02c-build-cad-graph.md`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md); [`artifacts.md`](../../../docs/dataset/implementation/artifacts.md) for the part layout | A stage part directory holds every table its shard produced, failure records included; `ScanPipelineStageParts` finds the in-part failure table; a cache-hit rerun of `02a` and `02c` reproduces `failure_count` exactly; a pre-fix part or cache entry is rebuilt rather than reused | `O8` |

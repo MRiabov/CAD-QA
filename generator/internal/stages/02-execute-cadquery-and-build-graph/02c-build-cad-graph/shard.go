@@ -58,12 +58,15 @@ func (e *TableCountError) Error() string {
 	return fmt.Sprintf("02c scratch table %s has %d rows, want 1", e.Table, e.Count)
 }
 
-// Shard is the merged graph of every accepted program in one journal shard.
+// Shard is the merged graph of every accepted program in one journal shard,
+// plus the shard's rejected programs. The failures travel in the part because
+// the shard directory is its cache entry.
 type Shard struct {
 	Nodes        []iocontracts.CADGraphEntity
 	Relations    []iocontracts.GraphRelation
 	Measurements []iocontracts.GraphMeasurement
 	Reports      []iocontracts.GraphCompletenessReport
+	Failures     []shared.FailureRecord
 }
 
 // Add appends one program's tables to the shard.
@@ -90,23 +93,29 @@ func WriteShard(
 	complete bool,
 ) error {
 	sortShard(&shard)
-	return shared.WriteMultiFilePart(target, graphFiles(
+	metadata := shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem02cBuildCADGraph,
+		Shard:                  shardLabel(shardIndex, shardCount),
+		ArtifactIdentitySHA256: identity,
+		SchemaVersion:          GraphSchemaVersion,
+		GeneratorVersion:       generatorVersion,
+		Complete:               complete,
+	}
+	files := graphFiles(
 		shard.Nodes,
 		shard.Relations,
 		shard.Measurements,
 		shard.Reports,
-		shared.PartMetadata{
-			PipelineStage:          iocontracts.Stem02cBuildCADGraph,
-			Shard:                  shardLabel(shardIndex, shardCount),
-			ArtifactIdentitySHA256: identity,
-			SchemaVersion:          GraphSchemaVersion,
-			GeneratorVersion:       generatorVersion,
-			Complete:               complete,
-		},
-	))
+		metadata,
+	)
+	files[shared.FailureTableName] = func(path string) error {
+		return shared.WriteParquetPart(path, shard.Failures, metadata)
+	}
+	return shared.WriteMultiFilePart(target, files)
 }
 
 func sortShard(shard *Shard) {
+	shared.SortFailureRecords(shard.Failures)
 	slices.SortFunc(shard.Nodes, func(left, right iocontracts.CADGraphEntity) int {
 		if order := cmp.Compare(left.ProgramID, right.ProgramID); order != 0 {
 			return order
@@ -170,5 +179,6 @@ func (s Shard) Clone() Shard {
 		Relations:    slices.Clone(s.Relations),
 		Measurements: slices.Clone(s.Measurements),
 		Reports:      slices.Clone(s.Reports),
+		Failures:     slices.Clone(s.Failures),
 	}
 }

@@ -184,7 +184,9 @@ the run directories.
     external-dataset-manifest.json
     stage.json
   02a-extract-cadquery-ast/
-    parts/shard-<nn>-<sha256>.parquet
+    parts/shard-<nn>-<sha256>/
+      ast_program.parquet
+      failures.parquet
     stage.json
   02b-execute-cadquery/
     parts/<program_sha256>/
@@ -198,6 +200,7 @@ the run directories.
       relations.parquet
       measurements.parquet
       completeness.parquet
+      failures.parquet
     stage.json
   03a-allocate-task-quotas/
     parts/task-quota-plan-<plan_version>.parquet
@@ -225,8 +228,11 @@ the run directories.
 
 Each directory is named after its pipeline stage doc stem. `parts/` holds the
 durable Parquet parts; `failures/` holds the Parquet failure parts of a
-rejecting pipeline stage. A part file name is for humans; the Parquet metadata
-is authoritative.
+rejecting pipeline stage. A sharded stage whose cache entry is the shard part
+directory (`02a`, `02c`) writes its failure rows as `failures.parquet` inside
+that part, so a cache hit or a forced replay carries the rejections with the
+success rows. A part file name is for humans; the Parquet metadata is
+authoritative.
 
 `03c` resolve deficits is a controller, not a data writer. It has no directory
 and no data artifact; it appends its decisions to `03b`'s deficit ledger. It
@@ -315,9 +321,9 @@ is a contract violation, not a performance tuning choice.
 | `01c` fetch program pool | fetch batch | `parts/part-<sequence>-<sha256>.parquet` | per batch, at most 30 seconds | `program_id` rows |
 | `01d` normalize programs | program | `parts/shard-<nn>-<sha256>.parquet`, many programs per file with a `raw_program_sha256` column | per shard, at most 30 seconds | `raw_program_sha256` rows |
 | `01e` write external dataset manifest | manifest | `external-dataset-manifest.json` | single write | Pipeline stage completion marker |
-| `02a` extract CadQuery AST | program | `parts/shard-<nn>-<sha256>/`, the seven AST tables with a `program_sha256` column | per shard, at most 30 seconds | `program_sha256` rows |
+| `02a` extract CadQuery AST | program | `parts/shard-<nn>-<sha256>/`, the AST table and the shard's `failures.parquet` | per shard, at most 30 seconds | `program_sha256` rows |
 | `02b` execute CadQuery | program | `parts/<program_sha256>/`, the runtime tables | per program | `program_sha256` |
-| `02c` build CAD graph | program | `parts/shard-<nn>-<sha256>/`, many programs per shard with a `program_id` column | per shard, at most 30 seconds | `program_id` rows |
+| `02c` build CAD graph | program | `parts/shard-<nn>-<sha256>/`, the graph tables and the shard's `failures.parquet` | per shard, at most 30 seconds | `program_id` rows |
 | `03a` allocate task quotas | plan revision | `parts/task-quota-plan-<plan_version>.parquet` | single write per revision | `plan_version` |
 | `03b` construct task definitions | task | `parts/shard-<nn>-<sequence>-<sha256>.parquet` and `failures/shard-<nn>-<sequence>-<sha256>.parquet`, many task rows per file | per shard, at most 30 seconds | `task_id` rows |
 | `03c` resolve deficits | control decision | no data artifact; `03b`'s deficit ledger | per decision | Plan version and accepted counts |
@@ -332,9 +338,12 @@ interval; a shard would lose a whole execution on a crash. A crash in a sharded
 stage loses at most the rows not yet flushed, which the flush interval already
 bounds. `01c` and `05` keep their batch and release layouts.
 
-A rejecting pipeline stage writes its failure rows to `failures/` with the same
-flush rule. A failure row is a completed unit: resume does not retry it. The
-failure partition is owned by [`failure-record.md`](failure-record.md).
+A rejecting pipeline stage writes its failure rows with the same flush rule. A
+sharded pipeline stage writes them as `failures.parquet` inside the shard part directory
+when that directory is also its cache entry (`02a`, `02c`); every
+other rejecting pipeline stage writes them to `failures/`. A failure row is a completed unit:
+resume does not retry it. The failure partition is owned by
+[`failure-record.md`](failure-record.md).
 
 ### 4.3 Async writer
 

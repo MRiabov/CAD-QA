@@ -180,7 +180,10 @@ def test_02a_ast_document(tmp_path: Path) -> None:
     tables = run_pipeline_stage(tmp_path, [golden["text"]])
     assert set(tables) == {"ast_program.parquet"}
     part = tmp_path / "out" / "parts" / f"shard-00-{IDENTITY}" / "ast_program.parquet"
-    assert [path.name for path in part.parent.iterdir()] == ["ast_program.parquet"]
+    assert sorted(path.name for path in part.parent.iterdir()) == [
+        "ast_program.parquet",
+        "failures.parquet",
+    ]
     table = pq.read_table(part)
     assert isinstance(table.schema.field("ast_json").type, pa.JsonType)
     program_row = tables["ast_program.parquet"][0]
@@ -709,5 +712,19 @@ def test_02a_signature_conformance(call: str, reason: str) -> None:
 def tables_failure(directory: Path, text: str) -> dict[str, Any]:
     directory.mkdir(parents=True)
     run_pipeline_stage(directory, [text])
-    failure_part = directory / "out" / "failures" / f"shard-00-{IDENTITY}.parquet"
+    failure_part = (
+        directory / "out" / "parts" / f"shard-00-{IDENTITY}" / "failures.parquet"
+    )
     return pq.read_table(failure_part).to_pylist()[0]
+
+
+def test_02a_failure_part_lives_in_the_shard_part(tmp_path: Path) -> None:
+    text = program('wp = cq.Workplane("XY")', "result = wp.magic()")
+    run_pipeline_stage(tmp_path, [text])
+    part = tmp_path / "out" / "parts" / f"shard-00-{IDENTITY}"
+    assert (part / "ast_program.parquet").exists()
+    assert (part / "failures.parquet").exists()
+    assert not (tmp_path / "out" / "failures").exists()
+    failures = pq.read_table(part / "failures.parquet").to_pylist()
+    assert len(failures) == 1
+    assert failures[0]["pipeline_stage"] == "02a_extract_cadquery_ast"

@@ -67,4 +67,6 @@ WRITE:
   `../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list`)
 - one `ast_program` Parquet table: the program envelope and `ast_json`; no AST
   child tables and no geometry measurements
+- `failures.parquet` inside the shard part: the shard's failure rows, so the
+  part directory carries everything its cache entry must restore
 - failure partition `02a_extract_cadquery_ast`

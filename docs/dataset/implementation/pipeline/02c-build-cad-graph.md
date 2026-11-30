@@ -25,7 +25,10 @@ construction algorithm and persistence schema live in the
   ([`run-contract.md#6-pipeline-stage-identity`](../run-contract.md#6-pipeline-stage-identity)).
 - Output: `CadGraph` and one `GraphCompletenessReport` per program, persisted as
   `nodes.parquet`, `relations.parquet`, `measurements.parquet`, and
-  `completeness.parquet` in the graph part.
+  `completeness.parquet` in the graph part. The graph part also carries
+  `failures.parquet`, the shard's shared `FailureRecord` rows, because the shard
+  part directory is the cache entry and a cached shard must restore its
+  rejections with its graphs.
 
 `02c` reads the program's `ast_program` row and decodes `ast_json` into
 `CadQueryAstDocument`; it rejects the same rows `02b` rejects

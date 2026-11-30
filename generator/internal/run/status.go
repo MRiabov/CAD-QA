@@ -54,6 +54,15 @@ func Status(ctx context.Context, runDir string, output io.Writer) error {
 			if err != nil {
 				return &BlockedError{Message: err.Error()}
 			}
+			// An in-part failure table is part of the failure partition, not
+			// the success row count.
+			if shared.PartHasFailureTable(part) {
+				failureRows, err := shared.CountParquetRows(filepath.Join(part, shared.FailureTableName))
+				if err != nil {
+					return &BlockedError{Message: err.Error()}
+				}
+				count -= failureRows
+			}
 			rows += count
 		}
 		for _, part := range set.FailureParts {

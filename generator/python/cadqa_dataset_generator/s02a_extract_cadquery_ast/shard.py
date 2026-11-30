@@ -1,7 +1,10 @@
 """02a shard writer: extract one shard of normalized programs into parts.
 
 The extractor is in :mod:`extract`; this module reads the `01d` normalized
-parts, writes the AST tables and the failure part, and returns the 02a result.
+parts, writes the AST tables and the shard's failure rows into one shard part,
+and returns the 02a result. The failure rows live in the part, not in a sibling
+`failures/` directory, because the part directory is what the shared cache
+stores and restores; a cached shard must carry its rejections.
 """
 
 from __future__ import annotations
@@ -75,11 +78,7 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
         / "parts"
         / f"shard-{request.shard_index:02d}-{request.artifact_identity_sha256}"
     )
-    failure_part = (
-        output
-        / "failures"
-        / f"shard-{request.shard_index:02d}-{request.artifact_identity_sha256}.parquet"
-    )
+    failure_table_path = part_directory / "failures.parquet"
     part_directory.parent.mkdir(parents=True, exist_ok=True)
     success_tracker = FlushTracker(request.flush_interval_ms, request.flush_rows)
     failure_tracker = FlushTracker(request.flush_interval_ms, request.flush_rows)
@@ -87,25 +86,18 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
     writer = PartWriter()
 
     def write_part(complete: bool) -> None:
-        if any(ast_rows.values()):
-            tables = {
-                name: table_from_rows(ast_rows.get(name, []), schema)
-                for name, schema in AST_TABLES.items()
-            }
-            writer.submit(
-                lambda: _write_tables(part_directory, tables, request, complete)
+        if not any(ast_rows.values()) and not failure_rows:
+            return
+        tables = {
+            name: table_from_rows(ast_rows.get(name, []), schema)
+            for name, schema in AST_TABLES.items()
+        }
+        failure_table = table_from_rows(failure_rows, FAILURE_RECORD)
+        writer.submit(
+            lambda: _write_tables(
+                part_directory, tables, failure_table, request, complete
             )
-        if failure_rows:
-            table = table_from_rows(failure_rows, FAILURE_RECORD)
-            metadata = {
-                "cadqa.pipeline_stage": PIPELINE_STAGE,
-                "cadqa.shard": f"{request.shard_index:02d}-of-{request.shard_count:02d}",
-                "cadqa.artifact_identity_sha256": request.artifact_identity_sha256,
-                "cadqa.schema_version": AST_SCHEMA_VERSION,
-                "cadqa.generator_version": request.generator_version,
-                "cadqa.complete": "true" if complete else "false",
-            }
-            writer.submit(lambda: write_parquet_atomic(failure_part, table, metadata))
+        )
 
     def flush_if_due() -> None:
         if success_tracker.due() or failure_tracker.due():
@@ -166,8 +158,8 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
         write_part(True)
     finally:
         writer.close()
-    part_path = str(part_directory) if any(ast_rows.values()) else ""
-    failure_path = str(failure_part) if failure_rows else ""
+    part_path = str(part_directory) if any(ast_rows.values()) or failure_rows else ""
+    failure_path = str(failure_table_path) if failure_rows else ""
     return S02aExtractCadqueryAstResult(
         ast_part_directory=part_path,
         failure_part_path=failure_path,
@@ -180,26 +172,25 @@ def run(request: S02aExtractCadqueryAstRequest) -> S02aExtractCadqueryAstResult:
 def _write_tables(
     part_directory: Path,
     tables: Mapping[str, pa.Table],
+    failure_table: pa.Table,
     request: S02aExtractCadqueryAstRequest,
     complete: bool = True,
 ) -> None:
     part_directory.parent.mkdir(parents=True, exist_ok=True)
     temporary = part_directory.parent / f".{part_directory.name}.tmp-{uuid.uuid4().hex}"
     temporary.mkdir(parents=True, exist_ok=False)
+    metadata = {
+        "cadqa.pipeline_stage": PIPELINE_STAGE,
+        "cadqa.shard": f"{request.shard_index:02d}-of-{request.shard_count:02d}",
+        "cadqa.artifact_identity_sha256": request.artifact_identity_sha256,
+        "cadqa.schema_version": AST_SCHEMA_VERSION,
+        "cadqa.generator_version": request.generator_version,
+        "cadqa.complete": "true" if complete else "false",
+    }
     try:
         for file_name in AST_TABLES:
-            write_parquet_atomic(
-                temporary / file_name,
-                tables[file_name],
-                {
-                    "cadqa.pipeline_stage": PIPELINE_STAGE,
-                    "cadqa.shard": f"{request.shard_index:02d}-of-{request.shard_count:02d}",
-                    "cadqa.artifact_identity_sha256": request.artifact_identity_sha256,
-                    "cadqa.schema_version": AST_SCHEMA_VERSION,
-                    "cadqa.generator_version": request.generator_version,
-                    "cadqa.complete": "true" if complete else "false",
-                },
-            )
+            write_parquet_atomic(temporary / file_name, tables[file_name], metadata)
+        write_parquet_atomic(temporary / "failures.parquet", failure_table, metadata)
         sync_directory(temporary)
         replace_directory(temporary, part_directory)
     finally:

@@ -138,6 +138,11 @@ rule before the 02a depth pass.
   `02a_extract_cadquery_ast`, the reason code from the closed set, the reason's
   `disposition`, `program_line` and `program_span` in the shared failure record,
   the failure columns on the AST row, and the same `failure_id` on a re-run.
+- `test_02a_failure_part_lives_in_the_shard_part` — the failure record is
+  `failures.parquet` inside the shard part directory, next to
+  `ast_program.parquet`, and not a sibling `failures/` part.
+  `TestScanPipelineStagePartsFindsInPartFailures` and the end-to-end
+  cached-rejection subtests cover restoring that file with the part.
 - `test_02a_unknown_method_is_not_a_partial_extraction` — one allowlisted call
   before one unknown call yields no document, not a document with the first
   operation.

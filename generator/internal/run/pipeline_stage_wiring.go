@@ -239,7 +239,7 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 			return pipelineStageResult{}, context.Canceled
 		}
 		part := filepath.Join(partsDirectory, fmt.Sprintf("shard-%02d-%s", shard, identity))
-		if metadata, err := shared.ReadPartMetadata(part); err == nil && metadata["cadqa.artifact_identity_sha256"] == string(identity) && metadata["cadqa.complete"] == "true" {
+		if metadata, err := shared.ReadPartMetadata(part); err == nil && metadata["cadqa.artifact_identity_sha256"] == string(identity) && metadata["cadqa.complete"] == "true" && shared.PartHasFailureTable(part) {
 			continue
 		}
 		pending = append(pending, shard)
@@ -250,7 +250,15 @@ func (e *environment) pipelineStage02a(ctx context.Context) (pipelineStageResult
 		if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02aExtractCadQueryAST, cacheIdentity, part); cacheErr != nil {
 			e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02aExtractCadQueryAST, "shard", shard, "error", cacheErr)
 		} else if hit {
-			return nil
+			if shared.PartHasFailureTable(part) {
+				return nil
+			}
+			// A pre-fix cache entry stored only the success rows. Remove it so
+			// the rebuild replaces it instead of leaving the rejections behind.
+			e.logger.Warn("cache entry has no in-part failure table", "pipeline_stage", iocontracts.Stem02aExtractCadQueryAST, "shard", shard)
+			if err := e.cache.RemoveEntry(iocontracts.Stem02aExtractCadQueryAST, cacheIdentity); err != nil {
+				return err
+			}
 		}
 		var result shared.S02aExtractCadqueryAstResult
 		if err := worker.Run(ctx, shared.S02aExtractCadqueryAstRequest{

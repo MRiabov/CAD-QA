@@ -71,4 +71,6 @@ WRITE:
 - one `GraphCompletenessReport` per accepted graph, including its `derived_rows`
 - `nodes.parquet`, `relations.parquet`, `measurements.parquet`,
   `completeness.parquet`
+- `failures.parquet` inside the shard part: the shard's failure rows, so the
+  part directory carries everything its cache entry must restore
 - failure partition `02c_build_cad_graph`

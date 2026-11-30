@@ -134,6 +134,12 @@ back as null, not as an empty string. A P0 graph carries no such entity, so this
 test writes the row directly instead of going through the builder
 (`DS-REQ-40`).
 
+`TestScanPipelineStagePartsFindsInPartFailures` — a shard part carries
+`failures.parquet` inside its directory, and `ScanPipelineStageParts` reports
+that file as part of the failure partition. The end-to-end cached graph
+rejection subtest then deletes the run parts, restores the shard from cache, and
+asserts the same failure count and row.
+
 ## What this does not prove
 
 - That the box-with-hole report is the chain's report. The box-with-hole graph

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -622,7 +623,10 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("new environment: %v", err)
 		}
-		environment.cache.Disabled = true
+		// A fresh cache keeps this test from restoring the pre-rejection shard.
+		// The first pass builds the rejection into a cache entry; the second
+		// removes the run parts and proves the entry restores the failure row.
+		environment.cache = shared.Cache{Root: t.TempDir()}
 		result, err := environment.pipelineStage02c(context.Background())
 		if err != nil {
 			t.Fatalf("02c: %v", err)
@@ -645,6 +649,15 @@ func TestPipelineEndToEnd(t *testing.T) {
 			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "shard-") {
 				t.Fatalf("02c wrote a non-shard part %q", entry.Name())
 			}
+			if !shared.PartHasFailureTable(filepath.Join(part, entry.Name())) {
+				t.Fatalf("02c part %q has no %s", entry.Name(), shared.FailureTableName)
+			}
+		}
+		if entries, err := os.ReadDir(filepath.Join(runDir, "02c-build-cad-graph", "failures")); err == nil && len(entries) != 0 {
+			t.Fatalf("02c wrote %d standalone failure parts", len(entries))
+		}
+		if err := os.RemoveAll(part); err != nil {
+			t.Fatalf("remove graph parts before the cache pass: %v", err)
 		}
 		resumed, err := environment.pipelineStage02c(context.Background())
 		if err != nil {
@@ -656,13 +669,18 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if resumed.FailureCount != 1 {
 			t.Fatalf("02c resume reports %d failures, want the shard's own row", resumed.FailureCount)
 		}
-		// The direct stage call wrote a partial 02c part set without a marker.
-		// Restore the committed graph so the later run-contract subtests start
-		// from a consistent run directory.
-		restored := options
-		restored.Force = []string{"02c-build-cad-graph"}
+		// The direct stage calls wrote a rejection part set without a marker.
+		// Drop it and let a normal pass restore the committed graph from the
+		// shared cache so the later run-contract subtests start from the
+		// committed part set.
+		if err := os.RemoveAll(part); err != nil {
+			t.Fatalf("remove graph parts before the restore: %v", err)
+		}
+		if err := os.Remove(filepath.Join(runDir, "02c-build-cad-graph", "stage.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("remove the 02c marker before the restore: %v", err)
+		}
 		logs.Reset()
-		if err := Run(context.Background(), restored, &logs); err != nil {
+		if err := Run(context.Background(), options, &logs); err != nil {
 			t.Fatalf("restore 02c after the rejection test: %v\nlogs:\n%s", err, logs.String())
 		}
 	})
@@ -711,11 +729,16 @@ func TestPipelineEndToEnd(t *testing.T) {
 		// cascade; a later by-design 03b rejection on an accepted program is
 		// still a row, not a cascade.
 		astRejections := 0
+		rejectedProgram := ""
 		for _, failure := range failures {
 			if failure.PipelineStage == iocontracts.PipelineStage02aExtractCadqueryAst {
 				if failure.ReasonCode == "" {
 					t.Fatalf("02a failure row = %#v, want a reason", failure)
 				}
+				if failure.InputSHA256 == nil {
+					t.Fatalf("02a failure row = %#v, want an input hash", failure)
+				}
+				rejectedProgram = *failure.InputSHA256
 				astRejections++
 				continue
 			}
@@ -732,6 +755,57 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 		if len(parts) != len(pool.Programs)-1 {
 			t.Fatalf("02b committed %d parts, want %d", len(parts), len(pool.Programs)-1)
+		}
+
+		// The rejected shard's failure row is inside its cacheable part. Drop
+		// the run parts, restore from cache, and require the rejection back.
+		rejectedManifest, err := shared.ReadRunManifest(rejectedRunDir)
+		if err != nil {
+			t.Fatalf("read rejected run manifest: %v", err)
+		}
+		environment, err := newEnvironment(rejectedRunDir, rejectedManifest, rejectedOptions, newLogger(LogLevelError, &bytes.Buffer{}))
+		if err != nil {
+			t.Fatalf("new rejected environment: %v", err)
+		}
+		partsDirectory := filepath.Join(rejectedRunDir, "02a-extract-cadquery-ast", "parts")
+		if err := os.RemoveAll(partsDirectory); err != nil {
+			t.Fatalf("remove rejected AST parts: %v", err)
+		}
+		identity := environment.pipelineStageIdentityValue(iocontracts.Stem02aExtractCadQueryAST)
+		rejectedShard := shared.ShardFor(rejectedProgram, rejectedManifest.JournalShardCount)
+		cacheIdentity := shared.SHA256Bytes([]byte(fmt.Sprintf("%s\x00%d", identity, rejectedShard)))
+		cacheEntry := environment.cache.EntryDirectory(iocontracts.Stem02aExtractCadQueryAST, cacheIdentity)
+		cachedFailureTable := filepath.Join(cacheEntry, shared.FailureTableName)
+		if !shared.PartHasFailureTable(cacheEntry) {
+			t.Fatalf("rejected shard cache entry %s has no %s", cacheEntry, shared.FailureTableName)
+		}
+		restored, err := environment.pipelineStage02a(context.Background())
+		if err != nil {
+			t.Fatalf("cached 02a: %v", err)
+		}
+		if restored.FailureCount != 1 {
+			t.Fatalf("cached 02a reports %d failures, want 1", restored.FailureCount)
+		}
+		restoredFailures, err := environment.failureRecords(iocontracts.Stem02aExtractCadQueryAST)
+		if err != nil {
+			t.Fatalf("read restored 02a failures: %v", err)
+		}
+		if len(restoredFailures) != 1 || restoredFailures[0].ReasonCode == "" {
+			t.Fatalf("restored 02a failures = %#v", restoredFailures)
+		}
+		// A restored cache entry links its file into the run part, so the same
+		// inode proves the worker did not produce the rejection.
+		restoredPart := filepath.Join(partsDirectory, fmt.Sprintf("shard-%02d-%s", rejectedShard, identity))
+		cachedInfo, err := os.Stat(cachedFailureTable)
+		if err != nil {
+			t.Fatalf("stat cached failure table: %v", err)
+		}
+		restoredInfo, err := os.Stat(filepath.Join(restoredPart, shared.FailureTableName))
+		if err != nil {
+			t.Fatalf("stat restored failure table: %v", err)
+		}
+		if !os.SameFile(cachedInfo, restoredInfo) {
+			t.Fatalf("restored failure table is not the cache entry's file")
 		}
 	})
 

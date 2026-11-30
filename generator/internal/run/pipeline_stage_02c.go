@@ -39,7 +39,6 @@ func (e *environment) pipelineStage02c(ctx context.Context) (pipelineStageResult
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
-	pipelineIdentity := e.pipelineStageIdentityValue(iocontracts.Stem02cBuildCADGraph)
 	shardCount := e.manifest.JournalShardCount
 	if shardCount < 1 {
 		shardCount = 1
@@ -97,7 +96,7 @@ func (e *environment) pipelineStage02c(ctx context.Context) (pipelineStageResult
 				return
 			}
 			defer func() { <-sem }()
-			result, shardErr := e.cadGraphShard(ctx, shard, shards[shard], shardCount, partsDirectory, pipelineIdentity, shardKeys[shard], unitIdentities, scope)
+			result, shardErr := e.cadGraphShard(ctx, shard, shards[shard], shardCount, partsDirectory, shardKeys[shard], unitIdentities, scope)
 			if shardErr != nil {
 				errs <- shardErr
 				cancel()
@@ -146,7 +145,6 @@ func (e *environment) cadGraphShard(
 	programs []iocontracts.NormalizedProgram,
 	shardCount int,
 	partsDirectory string,
-	pipelineIdentity iocontracts.Sha256,
 	shardIdentity iocontracts.Sha256,
 	unitIdentities map[string]iocontracts.Sha256,
 	scope cadqueryScopeConstants,
@@ -158,7 +156,8 @@ func (e *environment) cadGraphShard(
 	result := cadGraphShardResult{Shard: shard, Outputs: map[string]string{}}
 	if metadata, metadataErr := shared.ReadPartMetadata(partPath); metadataErr == nil &&
 		metadata["cadqa.artifact_identity_sha256"] == string(shardIdentity) &&
-		metadata["cadqa.complete"] == "true" {
+		metadata["cadqa.complete"] == "true" &&
+		shared.PartHasFailureTable(partPath) {
 		reports, reportErr := shared.ReadParquet[iocontracts.GraphCompletenessReport](filepath.Join(partPath, "completeness.parquet"))
 		if reportErr != nil {
 			return cadGraphShardResult{}, reportErr
@@ -174,17 +173,25 @@ func (e *environment) cadGraphShard(
 	if hit, cacheErr := e.cache.RestoreDirectory(iocontracts.Stem02cBuildCADGraph, shardIdentity, partPath); cacheErr != nil {
 		e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem02cBuildCADGraph, "shard", shard, "error", cacheErr)
 	} else if hit {
-		reports, reportErr := shared.ReadParquet[iocontracts.GraphCompletenessReport](filepath.Join(partPath, "completeness.parquet"))
-		if reportErr != nil {
-			return cadGraphShardResult{}, reportErr
+		if shared.PartHasFailureTable(partPath) {
+			reports, reportErr := shared.ReadParquet[iocontracts.GraphCompletenessReport](filepath.Join(partPath, "completeness.parquet"))
+			if reportErr != nil {
+				return cadGraphShardResult{}, reportErr
+			}
+			result.Rows = int64(len(reports))
+			result.UnitsReused = len(reports)
+			result.Reused = true
+			for _, report := range reports {
+				result.Outputs[strings.TrimPrefix(report.ProgramID, "cadqaprog:")] = partPath
+			}
+			return result, nil
 		}
-		result.Rows = int64(len(reports))
-		result.UnitsReused = len(reports)
-		result.Reused = true
-		for _, report := range reports {
-			result.Outputs[strings.TrimPrefix(report.ProgramID, "cadqaprog:")] = partPath
+		// A pre-fix cache entry stored only the graph tables. Remove it so the
+		// rebuild replaces it instead of leaving the shard's rejections behind.
+		e.logger.Warn("cache entry has no in-part failure table", "pipeline_stage", iocontracts.Stem02cBuildCADGraph, "shard", shard)
+		if err := e.cache.RemoveEntry(iocontracts.Stem02cBuildCADGraph, shardIdentity); err != nil {
+			return cadGraphShardResult{}, err
 		}
-		return result, nil
 	}
 	if err := os.RemoveAll(partPath); err != nil {
 		return cadGraphShardResult{}, fmt.Errorf("remove an incomplete 02c shard: %w", err)
@@ -232,25 +239,8 @@ func (e *environment) cadGraphShard(
 		result.Outputs[program.ProgramSHA256] = partPath
 	}
 	result.Rows = int64(len(merged.Reports))
-	failurePath := filepath.Join(shared.PipelineStageFailuresDirectory(e.runDir, iocontracts.Stem02cBuildCADGraph), fmt.Sprintf("shard-%02d-%s.parquet", shard, pipelineIdentity))
-	if len(result.Failures) == 0 {
-		if err := os.Remove(failurePath); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return cadGraphShardResult{}, err
-		}
-	} else {
-		shared.SortFailureRecords(result.Failures)
-		if err := shared.WriteParquetPart(failurePath, result.Failures, shared.PartMetadata{
-			PipelineStage:          iocontracts.Stem02cBuildCADGraph,
-			Shard:                  fmt.Sprintf("%02d-of-%02d", shard, shardCount),
-			ArtifactIdentitySHA256: pipelineIdentity,
-			SchemaVersion:          build_cad_graph.GraphSchemaVersion,
-			GeneratorVersion:       e.manifest.GeneratorVersion,
-			Complete:               true,
-		}); err != nil {
-			return cadGraphShardResult{}, err
-		}
-	}
-	if merged.Empty() {
+	merged.Failures = result.Failures
+	if merged.Empty() && len(merged.Failures) == 0 {
 		return result, nil
 	}
 	if err := build_cad_graph.WriteShard(partPath, merged, shardIdentity, e.manifest.GeneratorVersion, shard, shardCount, true); err != nil {

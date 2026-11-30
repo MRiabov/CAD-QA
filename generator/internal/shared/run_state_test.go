@@ -3,6 +3,7 @@ package shared
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -229,5 +230,84 @@ func TestRemoveStaleTemporaryPathsSweepsAFileAndADirectory(t *testing.T) {
 			names = append(names, entry.Name())
 		}
 		t.Fatalf("parts after the sweep are %v, want only part-c.parquet", names)
+	}
+}
+
+func TestScanPipelineStagePartsFindsInPartFailures(t *testing.T) {
+	runDir := t.TempDir()
+	part := filepath.Join(PipelineStagePartsDirectory(runDir, iocontracts.Stem02aExtractCadQueryAST), "shard-00-"+string(iocontracts.Sha256("a")))
+	if err := os.MkdirAll(part, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	inPart := filepath.Join(part, FailureTableName)
+	if err := WriteParquetPart(inPart, []FailureRecord{}, PartMetadata{
+		PipelineStage:          iocontracts.Stem02aExtractCadQueryAST,
+		ArtifactIdentitySHA256: "a",
+		SchemaVersion:          "test",
+		GeneratorVersion:       "test",
+		Complete:               true,
+	}); err != nil {
+		t.Fatalf("write in-part failure table: %v", err)
+	}
+	legacy := filepath.Join(PipelineStageFailuresDirectory(runDir, iocontracts.Stem02aExtractCadQueryAST), "shard-00-a.parquet")
+	if err := WriteParquetPart(legacy, []FailureRecord{}, PartMetadata{
+		PipelineStage:          iocontracts.Stem02aExtractCadQueryAST,
+		ArtifactIdentitySHA256: "a",
+		SchemaVersion:          "test",
+		GeneratorVersion:       "test",
+		Complete:               true,
+	}); err != nil {
+		t.Fatalf("write legacy failure part: %v", err)
+	}
+
+	set, err := ScanPipelineStageParts(runDir, iocontracts.Stem02aExtractCadQueryAST)
+	if err != nil {
+		t.Fatalf("scan parts: %v", err)
+	}
+	if len(set.SuccessParts) != 1 || set.SuccessParts[0] != part {
+		t.Fatalf("success parts = %v, want %s", set.SuccessParts, part)
+	}
+	wantFailures := []string{inPart, legacy}
+	slices.Sort(wantFailures)
+	if !slices.Equal(set.FailureParts, wantFailures) {
+		t.Fatalf("failure parts = %v, want %v", set.FailureParts, wantFailures)
+	}
+}
+
+func TestVerifyPipelineStageMarkerRejectsAPartWithoutTheFailureTable(t *testing.T) {
+	runDir := t.TempDir()
+	part := filepath.Join(PipelineStagePartsDirectory(runDir, iocontracts.Stem02aExtractCadQueryAST), "shard-00-"+"a")
+	if err := os.MkdirAll(part, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteParquetPart(filepath.Join(part, "ast_program.parquet"), []iocontracts.ASTProgramRow{}, PartMetadata{
+		PipelineStage:          iocontracts.Stem02aExtractCadQueryAST,
+		ArtifactIdentitySHA256: "a",
+		SchemaVersion:          "test",
+		GeneratorVersion:       "test",
+		Complete:               true,
+	}); err != nil {
+		t.Fatalf("write AST part: %v", err)
+	}
+	partsHash, err := HashParts([]string{part})
+	if err != nil {
+		t.Fatalf("hash parts: %v", err)
+	}
+	marker := iocontracts.PipelineStageCompletionMarker{
+		PipelineStage:               iocontracts.Stem02aExtractCadQueryAST,
+		PipelineStageIdentitySHA256: "a",
+		PartsSHA256:                 partsHash,
+		PartCount:                   1,
+		Complete:                    true,
+	}
+	if err := WritePipelineStageMarker(runDir, marker); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+	complete, err := VerifyPipelineStageMarker(runDir, &marker, "a")
+	if err != nil {
+		t.Fatalf("verify marker: %v", err)
+	}
+	if complete {
+		t.Fatalf("a part without %s was accepted as complete", FailureTableName)
 	}
 }

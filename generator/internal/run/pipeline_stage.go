@@ -706,6 +706,20 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 	if err != nil {
 		return err
 	}
+	if pipelineStage == iocontracts.Stem02aExtractCadQueryAST || pipelineStage == iocontracts.Stem02cBuildCADGraph {
+		// 02a and 02c now carry their failure rows inside the shard part. A
+		// standalone failure part from the earlier layout is superseded; the
+		// pipeline stage rebuilds a part that lacks the in-part table.
+		if err := e.removeLegacyFailureParts(pipelineStage); err != nil {
+			return err
+		}
+		if pipelineStage == iocontracts.Stem02cBuildCADGraph {
+			// A 02c success part is keyed by the shard's sorted unit identities
+			// and swept by the 02c pass itself.
+			return nil
+		}
+		set.FailureParts = nil
+	}
 	// 02b writes one part per program and records that program's unit identity,
 	// not the identity of its pipeline stage: the unit is what the cache key names, and
 	// an unrelated version bump must not delete a capture whose inputs are
@@ -718,12 +732,6 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 		}
 	}
 	parts := append(append([]string{}, set.SuccessParts...), set.FailureParts...)
-	if pipelineStage == iocontracts.Stem02cBuildCADGraph {
-		// 02c success parts are keyed by the shard's sorted unit identities,
-		// which graph assembly computes; its failure parts still carry the
-		// run-level identity, because a rejection belongs to a pipeline stage.
-		parts = append([]string{}, set.FailureParts...)
-	}
 	for _, part := range parts {
 		metadata, err := shared.ReadPartMetadata(part)
 		if err != nil {
@@ -746,6 +754,24 @@ func (e *environment) removeStaleParts(pipelineStage iocontracts.PipelineStageSt
 			continue
 		}
 		e.logger.Info("remove stale part", "pipeline_stage", pipelineStage, "part", part)
+		if err := os.RemoveAll(part); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeLegacyFailureParts removes a pipeline stage's standalone failure parts
+// after 02a or 02c moved its failure records inside the shard part. A missing
+// directory is empty.
+func (e *environment) removeLegacyFailureParts(pipelineStage iocontracts.PipelineStageStem) error {
+	directory := shared.PipelineStageFailuresDirectory(e.runDir, pipelineStage)
+	parts, err := shared.ListPartPaths(directory)
+	if err != nil {
+		return err
+	}
+	for _, part := range parts {
+		e.logger.Info("remove legacy failure part", "pipeline_stage", pipelineStage, "part", part)
 		if err := os.RemoveAll(part); err != nil {
 			return err
 		}
