@@ -30,7 +30,7 @@ anything.
   the data doc.
 
 **Related docs.** `harness.md` and `baselines.md` (current descriptive docs);
-`../fine-tuning/decisions.md`; `../../../plans/oct-8/trust-audit.md` (Phase 0
+`../fine-tuning/decisions.md`; `../../../plans/oct/8/trust-audit.md` (Phase 0
 audit units TA-A*, TA-C*); `../../PRD.md` (evaluation contract).
 
 ---

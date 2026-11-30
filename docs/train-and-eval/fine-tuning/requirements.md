@@ -62,7 +62,7 @@ reused verbatim (FT-D12).
 
 - **Q4.** Reconcile the `liquid-finetune` CUDA pin (`vllm==0.22.0`) with the
   serving need (LFM2.5 native `Lfm2ForCausalLM` ≥0.23) — one tracked environment
-  or two (`pipeline/07-serving.md` Q2; `../../../plans/oct-8/trust-audit.md`
+  or two (`pipeline/07-serving.md` Q2; `../../../plans/oct/8/trust-audit.md`
   Q3). **Current state (2026-10-19):** upstream `main` still pins `vllm==0.22.0`
   (`pyproject.toml`/`uv.lock`); the LFM2.5 vLLM recipe states ≥0.23.0. SFT and
   evaluation use HF Transformers and are unaffected. The 0.22-vs-0.23 gap is

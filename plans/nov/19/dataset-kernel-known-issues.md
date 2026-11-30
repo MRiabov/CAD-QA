@@ -36,7 +36,7 @@ The dangerous mode is 2: it fails quietly and `05` can pass the result.
 
 The previous graph audit already showed that graph completeness, not task text,
 is the historical failure mode. From
-`plans/oct-22/cq-query-scratch-experiment.md`:
+`plans/oct/22/cq-query-scratch-experiment.md`:
 
 | Old-graph fact | Result |
 |---|---|

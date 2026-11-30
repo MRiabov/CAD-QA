@@ -10,7 +10,7 @@ Audience note: terms follow `docs/glossary.md`. Read that first if a term is unc
 
 The dataset-generation pipeline turns normalized CadQuery programs into verifiable QA rows.
 It is the `dataset_generation` package (today `dataset/`), which is **immutable**: the docs
-describe what it does, not what it should do (`plans/oct-7/restructure-docs.md`). Low-hop
+describe what it does, not what it should do (`plans/oct/7/restructure-docs.md`). Low-hop
 rows and high-hop CAD BrowseComp rows are slices of the same machinery; there is no
 separate simple-QA pipeline (`README.md`).
 
@@ -127,7 +127,7 @@ LLM model input; `private` carries `gold_answer`, `query_program`, `candidate_tr
   while `dataset/trace.py::TraceRecord` carries it. `specs/schema.md::DatasetRow` omits
   `source_path`, `source_hash`, `source_metadata`, `split_group`, `prompt_version`,
   `prompt_template_id`, and `clue_map`. The code is authoritative here; `specs/` is being
-  superseded (`plans/oct-7/restructure-docs.md`).
+  superseded (`plans/oct/7/restructure-docs.md`).
 - **Q2.** Whether a terse, runnable WHAT layer per pipeline is needed in addition to these step
   docs is open (D14 in the restructure plan).
 

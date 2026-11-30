@@ -1,7 +1,7 @@
 # Development plan
 
 **Status:** active, 2026-10-07. Based on the plan
-`plans/oct-7/restructure-docs.md`. This is the project-level plan (what to build
+`plans/oct/7/restructure-docs.md`. This is the project-level plan (what to build
 and in what order); the restructure plan is about how the docs are organised. A
 live, owner-facing checklist lives in `_audit/owner-audit-todo.md`.
 
@@ -32,7 +32,7 @@ not a work item). They are different number spaces.
 
 Establish what the code actually does, so later numbers are trustworthy. The
 owner-facing checklist is `_audit/owner-audit-todo.md` (group C); the program is
-`plans/oct-8/trust-audit.md`.
+`plans/oct/8/trust-audit.md`.
 
 - Highest-risk items: the grader
   (`train_and_eval/grading/grade.py::grade_public_private`) versus the reward
@@ -88,7 +88,7 @@ decision is recorded (FT-D11) before Phase 3 design.
 
 Phase 1 implements the dataset requirement scope in priority order. The ordered
 work lists, exit criteria, and the requirement-to-item mapping are in
-[`plans/nov-21/dataset-implementation-plan.md`](../plans/nov-21/dataset-implementation-plan.md).
+[`plans/nov/21/dataset-implementation-plan.md`](../plans/nov/21/dataset-implementation-plan.md).
 
 - The `P0` list ends with the first real release: task reasoning steps 1–5, the
   P0 task vocabulary, and the P0 checks.
@@ -102,7 +102,7 @@ Run cost-effective models on the primary `numpy` harness over the hard slice;
 log every call; grade with the audited grader. Re-run or retire the stale
 shortcut baselines. See `train-and-eval/evaluation/baselines.md`. This is the
 LLM-model R-5 claim; the dataset-side floor is the P1 `03b` R-5 quality gate in
-[`plans/nov-21/dataset-implementation-plan.md`](../plans/nov-21/dataset-implementation-plan.md#p1-work-list).
+[`plans/nov/21/dataset-implementation-plan.md`](../plans/nov/21/dataset-implementation-plan.md#p1-work-list).
 
 **Pass condition:** baseline tables reproducible; grader verified; outputs
 archived.

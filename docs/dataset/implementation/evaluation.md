@@ -197,6 +197,6 @@ Verification:
 
 - Accuracy by the PRD's `relation_families` and `measurement_scopes` cannot be
   reported from the current release columns
-  ([`plans/nov-21/paper-promise-audit.md`](../../../plans/nov-21/paper-promise-audit.md#schema-gap-the-evaluation-contract-will-not-fix)).
+  ([`plans/nov/21/paper-promise-audit.md`](../../../plans/nov/21/paper-promise-audit.md#schema-gap-the-evaluation-contract-will-not-fix)).
   The grader reports per-answer counts only until the release carries those
   dimensions or a documented derivation exists.

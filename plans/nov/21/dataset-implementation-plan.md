@@ -16,16 +16,16 @@ This document owns the order in which the replacement dataset generator is
 built, keyed by the requirement scope each work item implements. It does not own
 any contract: every change it schedules is written into the owner document named
 in the tables below. Each pipeline stage contract is owned by
-[`docs/dataset/implementation/pipeline/`](../../docs/dataset/implementation/pipeline/00-end-to-end.md),
+[`docs/dataset/implementation/pipeline/`](../../../docs/dataset/implementation/pipeline/00-end-to-end.md),
 the file layout by
-[`file-trees.md`](../../docs/dataset/implementation/file-trees.md), and the
+[`file-trees.md`](../../../docs/dataset/implementation/file-trees.md), and the
 execution rules by
-[`run-contract.md`](../../docs/dataset/implementation/run-contract.md).
+[`run-contract.md`](../../../docs/dataset/implementation/run-contract.md).
 
 It exists because three fragments implied three different orders:
 `file-trees.md` §Bootstrap order is bottom-up per pipeline stage,
-`plans/nov-19/03b-task-construction-design.md` §Milestones is depth-first inside
-`03b` only, and `plans/nov-21/dataset-architecture-audit.md` §Recommended
+`plans/nov/19/03b-task-construction-design.md` §Milestones is depth-first inside
+`03b` only, and `plans/nov/21/dataset-architecture-audit.md` §Recommended
 pre-implementation order is about documents, not code.
 
 This is an implementation plan. Documentation and contract edits are not work
@@ -37,9 +37,9 @@ below is a prerequisite, not a work item; `P0-W1` is only its historical name.
 ## Scoping rule
 
 `P0`, `P1`, and `P2` are the requirement scopes in
-[`PRD.md` section 8](../../docs/dataset/requirements/PRD.md#8-size-and-mix-of-the-benchmark-dataset-release)
+[`PRD.md` section 8](../../../docs/dataset/requirements/PRD.md#8-size-and-mix-of-the-benchmark-dataset-release)
 and
-[`DS-ADR-01`](../../docs/dataset/implementation/decisions.md#ds-adr-01--p0p1p2-are-implementation-order-not-task-labels):
+[`DS-ADR-01`](../../../docs/dataset/implementation/decisions.md#ds-adr-01--p0p1p2-are-implementation-order-not-task-labels):
 implementation order for requirements and generation inputs. This plan is keyed
 by them and by nothing else.
 
@@ -64,7 +64,7 @@ artifact. It is not a new requirement scope, and the parent number stays fixed
 so existing references to `P0-W3`–`P0-W7` remain valid.
 
 The project schedule is a different axis: `Phase 0`–`Phase 6` in
-[`docs/development-plan.md`](../../docs/development-plan.md) are the research
+[`docs/development-plan.md`](../../../docs/development-plan.md) are the research
 plan over months. `Phase 1` consumes the `P0` work list and then the `P1` work
 list; the later phases consume the release. `Phase N` is a schedule phase and
 `PN` is a requirement scope, so they are never the same number space.
@@ -137,7 +137,7 @@ independent risk poles and strict DAG order serializes them:
 
 DAG order answers the second question last, which is the project-scale version
 of the failure recorded in
-[`plans/nov-20/vocabulary-scope-risk.md`](../nov-20/vocabulary-scope-risk.md):
+[`plans/nov/20/vocabulary-scope-risk.md`](../20/vocabulary-scope-risk.md):
 breadth-first work with no feedback signal. Hardest-first alone is also wrong:
 `03b` cannot be debugged without a graph and a release row, and `02b` built
 without a consumer produces graph fields nothing reads.
@@ -195,10 +195,10 @@ predicate on the CadQuery selector (`MC-111`). The remaining `P0-W3a` work is
 the measured `scope-constants` pass and the 100-program slice report. `P0-W6d`
 landed the prompt-only view and grader in `generator/internal/evaluation/`, with
 the contract in
-[`evaluation.md`](../../docs/dataset/implementation/evaluation.md).
+[`evaluation.md`](../../../docs/dataset/implementation/evaluation.md).
 
 The five `03b` construction milestones in
-[`plans/nov-19/03b-task-construction-design.md`](../nov-19/03b-task-construction-design.md#milestones)
+[`plans/nov/19/03b-task-construction-design.md`](../19/03b-task-construction-design.md#milestones)
 are local to `03b` and are numbered `03b-M1`–`03b-M5`:
 
 | `03b` milestone | Lands in |
@@ -246,11 +246,11 @@ Closed since the audit's contract close-out table:
   derives the expected absence key set and blocks on a gap, a capability row, or
   an `extractor_gap`; the manifest records the three ledger hashes. The ledger
   schemas are in
-  [`release-dataset-contract.md`](../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-review-ledgers),
+  [`release-dataset-contract.md`](../../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-review-ledgers),
   the frontend is
-  [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md),
+  [`devtools/dataset-browser.md`](../../../docs/dataset/implementation/devtools/dataset-browser.md),
   and the review gate is
-  [`05` validate and export release](../../docs/dataset/implementation/pipeline/05-validate-and-export-release.md#review-gate).
+  [`05` validate and export release](../../../docs/dataset/implementation/pipeline/05-validate-and-export-release.md#review-gate).
 - `DA-4` / `MC-53` — `DS-REQ-15` makes `same_answer` the construction comparison
   and the grader's comparison, and `b-answer-semantics.md` rechecks the
   answer-equivalent set against it.
@@ -260,7 +260,7 @@ Closed since the audit's contract close-out table:
 - `DA-7` / `MC-63` — R-5 is re-scoped to P1. `03b` runs the P1
   `shortcut_resistance` quality gate over the answer dependency chain; the
   requirement is
-  [`requirements/shortcut-resistance.md`](../../docs/dataset/requirements/shortcut-resistance.md)
+  [`requirements/shortcut-resistance.md`](../../../docs/dataset/requirements/shortcut-resistance.md)
   and the implementation is `P1-W5`. The P0 release makes no R-5 claim.
 - `DA-13` / `MC-44` — the support-table derivation is written in
   `task-step-support.md` and `testing/00-support-tables.md`. The coverage
@@ -347,17 +347,17 @@ skeleton rows and recorded `pass`; the two extraction-graph oracles remain
   chain input: its graph and `GraphCompletenessReport` are built by the `02c`
   test, and the extraction-graph oracles are direct `02c` checks.
 - `02c` writes the `GraphCompletenessReport` for each graph it builds from
-  [`extraction/graph-completeness.md`](../../docs/dataset/implementation/pipeline/extraction/graph-completeness.md);
+  [`extraction/graph-completeness.md`](../../../docs/dataset/implementation/pipeline/extraction/graph-completeness.md);
   the expected set comes from the upstream extraction records and the contract
   rules, not from the graph. The oracle set calibrates those rules.
 - The two extraction-graph oracles (`box-with-hole`, `rotated-box`) are checked
   in under
-  [`testing/oracles/extraction-graph/`](../../docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/)
+  [`testing/oracles/extraction-graph/`](../../../docs/dataset/implementation/pipeline/testing/oracles/extraction-graph/)
   and remain `proposed` calibration data; per-cell verification is `P2-W4`.
 - `03a` emits a one-cell plan covering the three fixture programs, typed from
   its own doc even though the allocation is trivial.
 - `03b` landed the plumbing milestone (`03b-M1`) from
-  `plans/nov-19/03b-task-construction-design.md`: final solid state target,
+  `plans/nov/19/03b-task-construction-design.md`: final solid state target,
   volume answer, number format, one step, no clue search. The W2 test asserts
   the row structurally against the graph measurement; golden records start at
   `03b-M2`.
@@ -372,7 +372,7 @@ skeleton rows and recorded `pass`; the two extraction-graph oracles remain
   and the schema is the one `P0-W6c`'s review queue consumes.
 
 **Pass condition (met at `4254272`).**
-[`TestPipelineEndToEnd`](../../generator/internal/run/end_to_end_test.go)
+[`TestPipelineEndToEnd`](../../../generator/internal/run/end_to_end_test.go)
 implements `test_pipeline_end_to_end` from `testing/00-end-to-end.md` and is
 green on the fixture pool; a second run with the same inputs executes no unit,
 writes no part, and produces byte-identical `release.parquet`;
@@ -401,7 +401,7 @@ carries the definition's `gold_answer` unchanged, equal to the final solid
 state's measured volume in the graph, with one possible answer, one reasoning
 step, and no clues. It does not compare a golden record. Golden records start at
 `03b-M2`;
-[`golden/box-with-hole.json`](../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json)
+[`golden/box-with-hole.json`](../../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json)
 remains the `02a`/`02b`/`02c` fixture and the `P0-W4a` construction record. The
 fixture pool is the committed three-row CADEvolve copy in
 `testing/fixtures/pipeline-pool.json`, and box-with-hole is a direct
@@ -440,7 +440,7 @@ Started first of the two concurrent tracks. `MC-75`'s row-level resume landed in
   inside the `DS-ADR-15` budget. `02b` also measures the region solid and the
   CadQuery profile area, and `02c` copies them (`MC-85`).
 - The `ImplementationScope` record and the per-program timing table from
-  [`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md)
+  [`scope-constants.md`](../../../docs/dataset/implementation/scope-constants.md)
   (`MC-84`).
 - Shard parts for `01d`, `02a`, and `02c`; `02b` stays one unit per part
   (`DS-ADR-08`).
@@ -560,7 +560,7 @@ at draw index 216, has a face-identity mismatch: `missing_face` 2,
 `orphan_face` 4, `orphan_has_edge`, and `state_face_count` 101 vs 103.
 
 That mismatch is diagnosed in
-[`validation.md#invalid-final-state`](../../docs/dataset/implementation/pipeline/extraction/validation.md#invalid-final-state):
+[`validation.md#invalid-final-state`](../../../docs/dataset/implementation/pipeline/extraction/validation.md#invalid-final-state):
 the program's final fillet returns an invalid shape (`is_valid = false`), and
 repeated fresh executions of its canonical text produce
 100–103 faces, with edges 294, vertices 196, and volume
@@ -575,7 +575,7 @@ a generator defect: `02c` rejects it as `invalid_final_state` (`corpus_defect`),
 the accepted-graph and residual pools carry only valid final states, and the
 differential does not compare `is_valid` because pool membership is the validity
 rule (`EX-32`,
-[`decisions.md`](../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+[`decisions.md`](../../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
 
 **Owner waiver, 2026-11-28.** `invalid_final_state` rejects 82 of the 1,276
 programs entering `02c` (6.4%), above the 5% failure budget. The owner waived
@@ -605,9 +605,9 @@ curved-edge mismatches, and the first is fixed here:
    differential; the graph rule set moves to `w8` and the differential to `v2`.
 
 The fingerprint field list itself is now consistent:
-[`canonicalization.md`](../../docs/dataset/implementation/pipeline/extraction/canonicalization.md)
+[`canonicalization.md`](../../../docs/dataset/implementation/pipeline/extraction/canonicalization.md)
 names `centroid` like
-[`entities.md`](../../docs/dataset/implementation/pipeline/extraction/cadquery/features/entities.md)
+[`entities.md`](../../../docs/dataset/implementation/pipeline/extraction/cadquery/features/entities.md)
 and the builder.
 
 **Pass condition.** Every absent program, capability, or capacity has a dataset
@@ -622,13 +622,13 @@ Started roughly a week after `P0-W3a`.
 **Input: the gold matrix is complete.** The owner approved the hand-authored set
 on 2026-11-25 and accepted the three re-verified records on 2026-11-27; it is
 recorded outside the oracle files: the eight P0 prompts in
-[`prompt-examples.md`](../../docs/dataset/requirements/views/prompt-examples.md#p0)
+[`prompt-examples.md`](../../../docs/dataset/requirements/views/prompt-examples.md#p0)
 (including the comparison and provenance clue types), every P0 reference form in
-[`reference-forms.md`](../../docs/dataset/requirements/views/reference-forms.md#p0),
+[`reference-forms.md`](../../../docs/dataset/requirements/views/reference-forms.md#p0),
 and the clue strings in
-[`clue-list.md`](../../docs/dataset/requirements/views/clue-list.md#p0).
+[`clue-list.md`](../../../docs/dataset/requirements/views/clue-list.md#p0).
 Thirteen cases also have an executable record under
-[`oracles/task-construction/`](../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md),
+[`oracles/task-construction/`](../../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md),
 with a gold query that runs without generator code; all thirteen are `verified`
 as the oracle README records. `03b` matches the records by answer, clue chain,
 and evidence, and treats an approved worked example as the gold for a cell with
@@ -647,7 +647,7 @@ no record. §9 of the oracle README counts records only; it is reworded when
   tests for those shapes: every accepted task is answer-unique under the
   `same_answer` predicate (`DS-REQ-15`), every clue narrows, and every clue is
   true of all final possible answers. The set is enumerated in
-  [`golden/README.md`](../../docs/dataset/implementation/pipeline/testing/golden/README.md#7-the-m2-record-set).
+  [`golden/README.md`](../../../docs/dataset/implementation/pipeline/testing/golden/README.md#7-the-m2-record-set).
 - The owner reviews a rendered sample of 15–30 constructed definitions on real
   graphs, at least one per target/answer group. The sample takes the accepted
   `TaskDefinition` rows at the run's current plan version, groups them by
@@ -669,7 +669,7 @@ that were missing (`test_03b_validity_record_is_complete`,
 partial rows (constructed-row `predicate_margin`, the disagreeing-answer
 `prompt_ambiguous` group, and the `m`-distinct-answer necessary-clue bound) have
 named cases. The implementation map in the
-[`03b` construction test contract](../../docs/dataset/implementation/pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md#implementation-map)
+[`03b` construction test contract](../../../docs/dataset/implementation/pipeline/testing/03-task-generation/03b-construct-task-definitions/a-construction.md#implementation-map)
 is the inventory. What remains is the owner checkpoint, not constructor code:
 the 15–30 rendered definitions.
 
@@ -733,7 +733,7 @@ stands, and the deferred definition review moves to the `P0-W6a`/`P0-W6c`
 checkpoints, so this item may proceed.
 
 - The full-vocabulary milestone (`03b-M3`): every P0 value in the
-  [P0 task vocabulary matrix](../../docs/dataset/requirements/views/p0-task-vocabulary.md)
+  [P0 task vocabulary matrix](../../../docs/dataset/requirements/views/p0-task-vocabulary.md)
   — 12 answer meanings, 6 answer formats, 3 clue types, 2 clue reduction forms,
   7 target categories, at task reasoning step counts 1–5. Aggregation is P1 and
   the P2 extras stay out; `CadQuery workplane`, `Scalar value`, `Feature`, and
@@ -751,17 +751,17 @@ checkpoints, so this item may proceed.
   distinguishing facts in `b-answer-semantics.md`.
 - The provisional construction limits (200 candidates, 64 facts, 20,000
   expansions, 64 rechecks) are measured and either confirmed or replaced in the
-  [`scope-constants`](../../docs/dataset/implementation/scope-constants.md)
+  [`scope-constants`](../../../docs/dataset/implementation/scope-constants.md)
   record.
 - **Yield per program is measured on 50–100 real graphs** by the
-  [`yield report`](../../docs/dataset/implementation/devtools/yield-report.md).
+  [`yield report`](../../../docs/dataset/implementation/devtools/yield-report.md).
   That number, not a schedule estimate, decides whether 10,000 tasks are
   reachable, how much expansion `03c` must do, and whether the P0 task
   vocabulary needs to shrink.
 
 **State.** The vocabulary half is implemented: `03b` resolves every P0 answer
 meaning on the category set in
-[`capability-coverage.md`](../../docs/dataset/requirements/views/capability-coverage.md),
+[`capability-coverage.md`](../../../docs/dataset/requirements/views/capability-coverage.md),
 builds the multiple-choice pool from the penultimate answer candidate set, and
 reads the four construction limits from the scope-constants record; `03a` plans
 the full P0 task vocabulary from the census. The twenty-one records carry every
@@ -875,11 +875,11 @@ allocation. Each `02c` table decoded as one slice of a whole part, every row was
 retained, and a part cost 1.2 GiB resident, so the `--jobs` memory bound
 admitted one part at a time. `03a` now reads each table in bounded chunks and
 keeps only the rows a census answer reads
-([`a-support-derivation.md`](../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#decode-cost)).
+([`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#decode-cost)).
 Over the real 1,273-graph pool the census takes 34 s and allocates 7.1 GiB at
 `--jobs 1` (55 s and 45 GiB before) and 10–14 s at `--jobs 8`; one 94-program
 part peaks at 246 MiB. The allocation is linear in families and is not the cost
-([`O9`](../nov-28/extraction-rerun-optimization.md)).
+([`O9`](../28/extraction-rerun-optimization.md)).
 
 **Deferred run.** A current-revision plan run over the real pool was stopped
 after `02b` had re-executed 908 of 1,472 programs. The `P0-W4b` construction
@@ -936,7 +936,7 @@ capability has no accepted graph.
 ### P0-W6c — review queue, ledgers, and the export gate
 
 - The dataset browser's review queue and its sampled matrix, per
-  [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
+  [`devtools/dataset-browser.md`](../../../docs/dataset/implementation/devtools/dataset-browser.md);
   the browser and its ledger write already exist from `P0-W2`, and `P0-W6c` adds
   the coverage-gap queue, the clue-coloured scene, and the `pending` rows.
 - The dataset release absence and geometry residual ledgers from `P0-W3c`, and
@@ -963,7 +963,7 @@ and `05` gates the export on all three ledgers.
 dataset-generator code; this item is listed here only because the first `P0`
 release depends on it. Implement it in the train-and-eval tree, and keep its
 contract in
-[`docs/train-and-eval/evaluation/`](../../docs/train-and-eval/evaluation/README.md).
+[`docs/train-and-eval/evaluation/`](../../../docs/train-and-eval/evaluation/README.md).
 It is not a dataset work item and does not belong under `generator/` or
 `docs/dataset/implementation/`.
 
@@ -974,7 +974,7 @@ It is not a dataset work item and does not belong under `generator/` or
 
 **Landed.** `generator eval prompt-only` and `generator eval grade` read an
 exported release table without a run lock. The contract is
-[`evaluation.md`](../../docs/dataset/implementation/evaluation.md); the LLM
+[`evaluation.md`](../../../docs/dataset/implementation/evaluation.md); the LLM
 model invocation harness stays external (`DS-ADR-20`).
 
 ## P0-W7 — first P0 release: tag, manifest, and sign-off
@@ -1054,7 +1054,7 @@ points into passes and names the seams they do not cover.
 | `P0-W3b` | the full-pool completeness report | Does every missing, orphan, or unclassified row have a contract sentence? The box-with-hole and rotated-box oracle records are offered as calibration evidence, not a release-gate requirement. | completeness report; the oracle records when consulted | `P0-W4a` | ~1 h |
 | `P0-W3c` | the absence and residual ledgers | Does every absence account for an upstream subject, and does the sample contain a residual defect? | the dataset browser's read-only absence and residual ledger views; the absence view can hold the pre-release derivation before the first `05` export | `P0-W5` and the `P0-W6c` review gate | per the sampling policy |
 | `P0-W4a` | the rendered definition sample | The quality gate before scale: 15–30 constructed definitions on real graphs, rendered through `04` and `05` `skeleton`, at least one per M2 target/answer group (`solid_state`/`volume`, `face`/`area`, `edge`/`length`). The owner waived the full review on 2026-11-28 because the skeleton prompt does not render clues; the deferred review moves to `P0-W6a`. | the dataset browser Tasks view over the rendered sample and its task review rows | `P0-W4b` (waived 2026-11-28; W4b may proceed); the sample comes from the first M2-only `P0-W5` plan revision | ~1–2 h |
-| `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
+| `P0-W4b` | the full-vocabulary sample and yield | Does every matrix row have a real definition or a recorded deferral, and does the yield number support the release task count? | the dataset browser sample (definitions mode until `P0-W6a` renders prompts) and the [yield report](../../../docs/dataset/implementation/devtools/yield-report.md) | `P0-W5` | ~1–2 h |
 | `P0-W5` | the deficit ledger | Accept or reject each miss and each expansion round. `known_misses` is an owner decision. | deficit ledger and plan | `P0-W6b` | ~30 min |
 | `P0-W6a` | the first rendered prompts | Does each prompt read as a question, is the answer absent, and do the clue-bound entities resolve to the labelled scene entities? | the dataset browser Tasks view on the rendered release and its task review rows | `P0-W6b` | ~1 h |
 | `P0-W6b` | the release checks and answer columns | Does every P0 check report a real pass or a justified `known_miss`, and are the answer columns the ones the grader uses? | release manifest and dataset card; the dataset browser for the sampled rows | `P0-W7` | ~1 h |
@@ -1115,7 +1115,7 @@ reviews in the frontend.
   dataset browser's approval action, so no owner judgement is throwaway.
   `tools/manual-verification/dataset_browser.py` and the ledger are the one
   human review frontend in
-  [`devtools/dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md);
+  [`devtools/dataset-browser.md`](../../../docs/dataset/implementation/devtools/dataset-browser.md);
   the coverage-gap queue with the full matrix lands in `P0-W6c`.
 - `P0-W3b`'s oracle records are calibration evidence, not a release-gate
   requirement: a `proposed` record is not evidence until a human verifies it,
@@ -1127,14 +1127,14 @@ reviews in the frontend.
 
 | Document | Owns |
 |---|---|
-| [`docs/development-plan.md`](../../docs/development-plan.md) | Project phases 0–6, the schedule. `Phase 1` consumes the `P0` list, then the `P1` list. |
+| [`docs/development-plan.md`](../../../docs/development-plan.md) | Project phases 0–6, the schedule. `Phase 1` consumes the `P0` list, then the `P1` list. |
 | This document | The `P0`/`P1`/`P2` work lists and where each contract gap lands. |
-| [`plans/nov-19/03b-task-construction-design.md`](../nov-19/03b-task-construction-design.md) | The `03b` construction algorithm and `03b-M1`–`03b-M5`. |
-| [`plans/nov-21/dataset-architecture-audit.md`](dataset-architecture-audit.md) | The `DA-*` findings this plan schedules. |
-| [`plans/nov-21/performance-audit.md`](performance-audit.md) | The `PA-*` findings, closed as decisions in `ef3ac58`; `PA-2`'s implementation gap closed in `aab1512`. |
-| [`docs/dataset/implementation/missing-contracts.md`](../../docs/dataset/implementation/missing-contracts.md) | The live `MC-*` backlog. |
-| [`docs/dataset/requirements/decisions.md`](../../docs/dataset/requirements/decisions.md) | The `DS-REQ-*` decisions every work item implements. |
-| [`docs/dataset/implementation/decisions.md`](../../docs/dataset/implementation/decisions.md) | The `DS-ADR-*` decisions every work item implements. |
+| [`plans/nov/19/03b-task-construction-design.md`](../19/03b-task-construction-design.md) | The `03b` construction algorithm and `03b-M1`–`03b-M5`. |
+| [`plans/nov/21/dataset-architecture-audit.md`](dataset-architecture-audit.md) | The `DA-*` findings this plan schedules. |
+| [`plans/nov/21/performance-audit.md`](performance-audit.md) | The `PA-*` findings, closed as decisions in `ef3ac58`; `PA-2`'s implementation gap closed in `aab1512`. |
+| [`docs/dataset/implementation/missing-contracts.md`](../../../docs/dataset/implementation/missing-contracts.md) | The live `MC-*` backlog. |
+| [`docs/dataset/requirements/decisions.md`](../../../docs/dataset/requirements/decisions.md) | The `DS-REQ-*` decisions every work item implements. |
+| [`docs/dataset/implementation/decisions.md`](../../../docs/dataset/implementation/decisions.md) | The `DS-ADR-*` decisions every work item implements. |
 
 ## What is already done
 

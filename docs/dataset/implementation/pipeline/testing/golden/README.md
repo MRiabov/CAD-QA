@@ -296,7 +296,7 @@ cut.
 | `box-identity-top-face` | `box-identity-top-face` | `face` | `identity` | one property position clue, 1 step | exists |
 
 `box-identity-top-face` is the constructed golden record
-([`P0-W6a`](../../../../../../plans/nov-21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices)):
+([`P0-W6a`](../../../../../../plans/nov/21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices)):
 it carries the `Identity` and `Multiple choice` P0 task-vocabulary cells
 (`DS-REQ-42`) because the lettered pool exists only after construction. Its
 `choices` pin the option labels and the six face references; its `gold_answer`

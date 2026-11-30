@@ -1,7 +1,7 @@
 # CAD-QA documentation conventions
 
 **Status:** active — initial version, 2026-10-07. Based on the plan
-`plans/oct-7/restructure-docs.md`.
+`plans/oct/7/restructure-docs.md`.
 
 This is the contract for how CAD-QA docs are structured and written. It is the
 meta-doc: every other doc follows it and, eventually, lint enforces it. Read it
@@ -80,6 +80,11 @@ docs/
     CA2Img-GanttChart-mermaid.png
 docs/experiments/YYYY-MM-DD-<slug>.md   # dated experiment records
 ```
+
+`plans/` holds dated working plans outside the canonical tree, grouped by
+month and day: `plans/<month>/<day>/<slug>.md`, for example
+`plans/oct/7/restructure-docs.md`. A plan records order and state; it is not a
+contract.
 
 `_audit/` is a throwaway, owner-private working area (for example
 `_audit/owner-audit-todo.md`). `_archive/` holds superseded docs kept as raw
@@ -289,7 +294,7 @@ treated as a P0/P1 commitment.
   (`clue_type`); a leading verb does not qualify it (`get_type` is a hit). Go
   syntax comes from `tools/dont-say-go`, which uses `go/parser`; the checker
   never guesses at Go comments or literals. The plan that rejected a
-  hand-written Go lexer is `plans/nov-21/dont-say-naming-check.md`.
+  hand-written Go lexer is `plans/nov/21/dont-say-naming-check.md`.
 - **Clean code: P2.** The checker enforces the name ratchet now; the naming
   sweep itself is tracked in `development-plan.md` Phase 6 and is visibility
   only, not P0/P1.

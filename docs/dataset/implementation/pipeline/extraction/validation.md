@@ -143,7 +143,7 @@ The rejection is above the 5% failure budget. The owner waived the budget for
 `invalid_final_state` in the `P0-W3c` checkpoint: an invalid final solid is
 degenerate corpus input, not a generator defect. The waiver covers no other
 reason. The rule and its worked examples are in
-[`manual-verification-protocol.md`](../../../../../plans/nov-21/manual-verification-protocol.md#failure-budget).
+[`manual-verification-protocol.md`](../../../../../plans/nov/21/manual-verification-protocol.md#failure-budget).
 
 **Status:** `exists` — the reason is in the `02c` reason set and the builder
 checks it in `02c-build-cad-graph/final_state.go::checkFinalStateValidity`. The

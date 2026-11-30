@@ -20,8 +20,8 @@ the repository's contracts; every fact it names has its home in `docs/`.
 | Developer tools | [`docs/dataset/implementation/devtools/README.md`](docs/dataset/implementation/devtools/README.md) |
 | Whether a performance change is in scope | [`DS-ADR-15`](docs/dataset/implementation/decisions.md#ds-adr-15--run-wall-time-is-cadquery-execution-not-graph-work) |
 | What is open, and who decides it | [`open-questions.md`](docs/dataset/implementation/open-questions.md) and [`missing-contracts.md`](docs/dataset/implementation/missing-contracts.md) |
-| What to build next, and where it stands | [`plans/nov-21/dataset-implementation-plan.md`](plans/nov-21/dataset-implementation-plan.md) |
-| Why the next extraction pass costs what it does | [`plans/nov-28/extraction-rerun-optimization.md`](plans/nov-28/extraction-rerun-optimization.md) |
+| What to build next, and where it stands | [`plans/nov/21/dataset-implementation-plan.md`](plans/nov/21/dataset-implementation-plan.md) |
+| Why the next extraction pass costs what it does | [`plans/nov/28/extraction-rerun-optimization.md`](plans/nov/28/extraction-rerun-optimization.md) |
 
 ## Docs first (blocks implementation)
 
@@ -278,6 +278,6 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   defect to patch before the checkpoint, not a miss to report; only the owner
   can waive it, and the waiver is recorded with the verdict. The rule and its
   worked examples are in
-  [`manual-verification-protocol.md`](plans/nov-21/manual-verification-protocol.md#failure-budget).
+  [`manual-verification-protocol.md`](plans/nov/21/manual-verification-protocol.md#failure-budget).
 - Report every non-text artifact (screenshot, render, PDF, log, archive) with
   its full absolute path.

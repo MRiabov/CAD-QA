@@ -1,7 +1,7 @@
 """Re-derive the shape-derived 02b tables from BREP and compare them.
 
 The tool is the `O4` determinism and cost check in
-``plans/nov-28/extraction-rerun-optimization.md``. It executes each selected
+``plans/nov/28/extraction-rerun-optimization.md``. It executes each selected
 program exactly as ``02b`` does, exports every solid state to BREP, reads the
 BREP back, and re-derives the shape-derived runtime tables with the worker's own
 capture functions. It reports per-table equality; it is a measurement, not a

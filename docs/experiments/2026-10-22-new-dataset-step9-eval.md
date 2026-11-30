@@ -142,7 +142,7 @@ edge, or reference.
   `runs/new_dataset_step9_eval_64k_20261022/deepseek__deepseek-v4.1-flash-1017/`
 - Review page: `runs/new_dataset_step9_eval_64k_20261022/review.html`
 - Code: `experiments/old/new_dataset_eval_scratch/`
-- Plan: `plans/oct-22/new-dataset-eval-scratch-experiment.md`
+- Plan: `plans/oct/22/new-dataset-eval-scratch-experiment.md`
 
 ## Next steps
 

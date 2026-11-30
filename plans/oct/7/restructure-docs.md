@@ -1,6 +1,6 @@
 # Restructure docs — plan (2026-10-07)
 
-**Status:** active. This is the only file in `plans/oct-7/`.
+**Status:** active. This is the only file in `plans/oct/7/`.
 
 It plans a documentation restructure: author clearer, canonical docs under
 `docs/` that capture intent (PRD), per-pipeline-stage requirements, development
@@ -103,7 +103,7 @@ references are rewired; `tools/check_dont_say.py` now scans `dataset/`. Tests:
 
 ## 0. Working agreement
 
-- Plans live in `plans/<mon-dd>/` and stay in the primary checkout.
+- Plans live in `plans/<month>/<day>/` and stay in the primary checkout.
 - Repo / code / doc changes go in a worktree feature branch. We are
   **not parallelising** right now, so this is deferred; revisit when parallel
   work resumes.
@@ -264,10 +264,10 @@ Rules:
 - `docs/docs-conventions.md` — the meta doc encoding the whole structure:
   directories, filenames, required sections, decisions/glossary rules, status
   and priority markers, and what the lint enforces.
-- Modeled on `~/Work/business/placis/.../docs-conventions.md` (that repo is a
+- Modeled on `~/Work/business/placis/.../../docs-conventions.md` (that repo is a
   CRUD API and does not transfer directly; the *conventions doc* idea does).
 - Cross-references name the target by heading/anchor or stable id
-  (`.../04-sft.md#requirement`, `<feature>/decisions.md#<anchor>`) — never by
+  (`.../../04-sft.md#requirement`, `<feature>/decisions.md#<anchor>`) — never by
   line number, so links survive edits. Headings are therefore part of the
   interface: rename deliberately, and keep anchors stable.
 - Markdown is formatter-enforced (`rumdl`; see lint above), so docs stay
@@ -401,7 +401,7 @@ Rules:
   advisory here ("to hell with 800 lines"), not blocking.
   **Superseded 2026-11-21:** the repository gate is `tools/ci_cd/file-length`
   (warn above 800, fail above 1,200); see
-  [`docs/dataset/implementation/file-trees.md`](../../docs/dataset/implementation/file-trees.md#file-length).
+  [`docs/dataset/implementation/file-trees.md`](../../../docs/dataset/implementation/file-trees.md#file-length).
 - Coupling is one-way: `train_and_eval/` consumes `dataset/` outputs through the
   documented rows I/O contract (the Dataset file + answer contract) only;
   `dataset/` never imports `train_and_eval/`.

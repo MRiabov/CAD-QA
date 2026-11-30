@@ -290,7 +290,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
   and `has_vertex` have no P0 prompt phrase and are not in the vocabulary.
   `graph.go` and `facts.go` carry the same restriction.
 - `MC-107` — the `03b-M2`/`03b-M3` milestone text in
-  [`03b-task-construction-design.md`](../../../plans/nov-19/03b-task-construction-design.md#milestones)
+  [`03b-task-construction-design.md`](../../../plans/nov/19/03b-task-construction-design.md#milestones)
   now matches the plan: M2 is `solid_state`/`face`/`edge` ×
   `volume`/`area`/`length`, and M3 is the remaining P0 task vocabulary with
   aggregation at P1. The remaining M2 record set is `MC-102`.

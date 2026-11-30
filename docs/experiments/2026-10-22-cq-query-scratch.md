@@ -85,7 +85,7 @@ With up to 8 execution turns, step 9 reached 56/60 (93.3%): 2 `wrong` and
   `runs/cq_query_scratch_20261022/archive_openrouter_partial/` (65 calls, 33
   `api_error`; not used).
 - Code: `experiments/old/cq_query_scratch/`.
-- Plan: `plans/oct-22/cq-query-scratch-experiment.md`.
+- Plan: `plans/oct/22/cq-query-scratch-experiment.md`.
 
 ## Next steps (planned, not run)
 

@@ -1,6 +1,6 @@
 """Reproduce the first-release review findings against one release table.
 
-The review record is ``plans/nov-29/first-dataset-bugs-review.md``. Each
+The review record is ``plans/nov/29/first-dataset-bugs-review.md``. Each
 finding there names a number that a person can check without trusting the
 review: a count of rows, a ratio, or a geometry claim. This script recomputes
 those numbers from the release table, and for the three findings whose claim is

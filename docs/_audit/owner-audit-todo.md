@@ -4,7 +4,7 @@
 Not part of the canonical doc tree; not linted. Move or delete when done.
 
 Legend: `[ ]` todo · `[x]` done · `(D#)` links a decision in
-`plans/oct-7/restructure-docs.md`.
+`plans/oct/7/restructure-docs.md`.
 
 ## A. Decisions to confirm
 

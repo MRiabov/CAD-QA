@@ -13,7 +13,7 @@ Local decisions for the `dataset_generation` unit, in ADR format
 - **Status:** accepted.
 - **Context:** The dataset-generation pipeline was written by an agent, a prior refactor
   was moot, and the intent behind the current code is (probably) fine
-  (`plans/oct-7/restructure-docs.md`).
+  (`plans/oct/7/restructure-docs.md`).
 - **Decision:** Treat `dataset_generation` (today `dataset/`) as immutable. New docs describe
   executed behaviour; they do not justify refactors. Change generation code only when a P0
   thesis claim is directly blocked by a verified bug, minimally, on a branch.
@@ -24,7 +24,7 @@ Local decisions for the `dataset_generation` unit, in ADR format
 
 - **Status:** accepted.
 - **Context:** `specs/` and `docs/` grew independently and drifted; `specs/` states intent
-  but nothing demonstrates behaviour (`plans/oct-7/restructure-docs.md`, D2).
+  but nothing demonstrates behaviour (`plans/oct/7/restructure-docs.md`, D2).
 - **Decision:** Fold `specs/` semantics into `docs/dataset/`; treat `specs/dataset-spec.md`,
   `specs/benchmark-task-spec.md`, `specs/multi-hop-qa-task-spec.md`,
   `specs/generation_policy.md`, and `specs/schema.md` as input material. `specs/` is left

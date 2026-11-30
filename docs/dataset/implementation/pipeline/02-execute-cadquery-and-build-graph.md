@@ -89,4 +89,4 @@ directory must
 carry every table its shard produced, which is the layout `02b` already uses
 (`parts/<hash>/runtime_failures.parquet`); `02c` is short 76 programs for the
 same class of reason. Tracked as `O9` in
-[`extraction-rerun-optimization.md`](../../../../plans/nov-28/extraction-rerun-optimization.md#11-the-rerun-budget).
+[`extraction-rerun-optimization.md`](../../../../plans/nov/28/extraction-rerun-optimization.md#11-the-rerun-budget).

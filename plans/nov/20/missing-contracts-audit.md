@@ -71,11 +71,11 @@ defect was not fixed.
 still says:
 
 ```text
-It is not the release manifest defined in `../requirements/release-dataset-contract.md`.
+It is not the release manifest defined in `../../requirements/release-dataset-contract.md`.
 ```
 
 From `docs/dataset/implementation/pipeline/`, the correct path is
-`../../requirements/release-dataset-contract.md`. The closing commit
+`../../../requirements/release-dataset-contract.md`. The closing commit
 (`1d0af2b`) changed only `missing-contracts.md`, `implementation/README.md`,
 and `00-end-to-end.md`; `01e` was not touched.
 

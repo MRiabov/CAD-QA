@@ -6,7 +6,7 @@ This directory documents the CAD-QA benchmark-generation pipeline: the code that
 normalized CadQuery programs into verifiable QA rows. It is the
 `dataset_generation` package (today `dataset/`). The dataset-generation pipeline is
 **immutable**: these docs describe what the code does; they do not justify refactors
-(`plans/oct-7/restructure-docs.md`).
+(`plans/oct/7/restructure-docs.md`).
 
 ## Reading order
 
@@ -56,7 +56,7 @@ The step-by-step commands are in `../experiment_execution_runbook.md`.
   records the actual behaviour and the discrepancy is captured as a local decision or open
   question — it is not silently fixed here.
 - `specs/` is superseded and is being split into these docs
-  (`plans/oct-7/restructure-docs.md`). Treat `specs/dataset-spec.md`,
+  (`plans/oct/7/restructure-docs.md`). Treat `specs/dataset-spec.md`,
   `specs/benchmark-task-spec.md`, `specs/multi-hop-qa-task-spec.md`,
   `specs/generation_policy.md`, and `specs/schema.md` as input material, not current
   specs.

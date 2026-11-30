@@ -297,7 +297,7 @@ realized cells is `extraction_capability_coverage` in
 [`05`](../../../05-validate-and-export-release/release-checks.md#extraction-capability-coverage).
 
 Per-cell coverage is `P2-W4` in the
-[implementation plan](../../../../../../../plans/nov-21/dataset-implementation-plan.md#p2-work-list).
+[implementation plan](../../../../../../../plans/nov/21/dataset-implementation-plan.md#p2-work-list).
 When it is promoted, a record gains a `cells` list carrying the must-extract
 cell identity from
 [`validation.md`](../../../extraction/validation.md#the-must-extract-capability-set),

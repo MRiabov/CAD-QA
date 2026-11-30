@@ -122,20 +122,20 @@ difference has a contract sentence behind it.
 ## Pass 3 — Batch tour
 
 **Iteration and certification.** The 100-program run is the
-[iteration pass](../../docs/glossary.md#iteration-pass); debug an extraction
-revision there, not at pool scale. The full active-pool run is the
-[certification pass](../../docs/glossary.md#certification-pass), recorded once
-per extraction revision in the work item's checkpoint. A second full-pool pass
-inside one work item needs a recorded pool-only defect — one the slice cannot
-reproduce — or an owner waiver, and the waiver is recorded with the verdict. An
-iteration pass runs `02c` on the slice; leaving it at `--to 02b` lets a
-graph-side defect reach certification untested.
+[iteration pass](../../../docs/glossary.md#iteration-pass); debug an
+extraction revision there, not at pool scale. The full active-pool run is the
+[certification pass](../../../docs/glossary.md#certification-pass), recorded
+once per extraction revision in the work item's checkpoint. A second full-pool
+pass inside one work item needs a recorded pool-only defect — one the slice
+cannot reproduce — or an owner waiver, and the waiver is recorded with the
+verdict. An iteration pass runs `02c` on the slice; leaving it at `--to 02b`
+lets a graph-side defect reach certification untested.
 
 Run 100 programs, then the full active pool. Read one report, not rows. The
 report is the per-program timing table plus the distributions in
-[`scope-constants.md`](../../docs/dataset/implementation/scope-constants.md) and
-the construction yield report; if a field below is not in them, add it before
-the pass.
+[`scope-constants.md`](../../../docs/dataset/implementation/scope-constants.md)
+and the construction yield report; if a field below is not in them, add it
+before the pass.
 
 | Field | Why |
 |---|---|
@@ -158,7 +158,7 @@ Then spot-check, not audit:
   the pinned dataset release program pool at the stated seed and size
   `min(pool_size, 300)` at `bound_p = 0.01`; verify the draw, not only the
   result
-  ([`release-dataset-contract.md`](../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)).
+  ([`release-dataset-contract.md`](../../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger)).
 
 Pass: no failure reason is unexplained; every distribution sits inside a stated
 range; every support-table cell has a witness or a reason; every rejected
@@ -229,7 +229,7 @@ Worked examples from `P0-W3a`:
 | R-2 exactly one answer | Pass 1, uniqueness rule | rejection counts for ambiguity |
 | R-3 multiple choice fair | Pass 4, one MC row | choice-pool size and label distribution |
 | R-4 95% built shape | Pass 1, answer-from-text test | `built_shape_share_floor` |
-| R-5 no trivial shortcuts | P1 — read the `03b` rejection count against [`views/shortcut-resistance.md`](../../docs/dataset/requirements/views/shortcut-resistance.md) | `shortcut_resistance` rejects; the P0 release makes no claim |
+| R-5 no trivial shortcuts | P1 — read the `03b` rejection count against [`views/shortcut-resistance.md`](../../../docs/dataset/requirements/views/shortcut-resistance.md) | `shortcut_resistance` rejects; the P0 release makes no claim |
 | R-6 no answer leakage | Pass 1, read the prompt | answer-in-prompt check |
 | R-7 answer formats | one row per format | per-step format mix |
 | R-8 coverage | support table against the release | coverage checks |
@@ -259,7 +259,7 @@ them in the owner documents before the corresponding pass is evidence.
 Seam 8 closed on 2026-11-28: the owner ruled an invalid final solid is
 degenerate corpus input, so `02c` rejects it as `invalid_final_state`
 (`corpus_defect`) instead of the residual differential comparing `is_valid`
-([`EX-32`](../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
+([`EX-32`](../../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
 The accepted-graph and residual pools contain only valid final states, and the
 owner waived the 5% failure budget for this reason in the `P0-W3c` checkpoint.
 The W3c run must recompute `02c` at the new rule set before its counts and draw
@@ -270,7 +270,7 @@ Seam 6 closed on 2026-11-28: the owner removed every non-solid bounding box
 
 The dataset release absence and geometry residual review work closed on
 2026-11-27: the contract is in
-[`release-dataset-contract.md`](../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-review-ledgers),
+[`release-dataset-contract.md`](../../../docs/dataset/requirements/release-dataset-contract.md#dataset-release-review-ledgers),
 and `05` gates on both ledgers.
 
 ## Additions to the owner verification table
@@ -286,7 +286,7 @@ and `05` gates on both ledgers.
 | `P0-W6a` | Pass 1 on one rendered row: the prompt reads as a question, the answer is absent, and the clue-bound entities resolve | the dataset browser and one task review row | ~1 h |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |
 | `P0-W7` | Pass 3 on the full pool, Pass 4 on the release | timing table, yield report, and release trace | ~2 h |
-| `P1-W5` | The shortcut-resistance view — reviewed 2026-11-25; re-check if the threshold or topology list changes | [`views/shortcut-resistance.md`](../../docs/dataset/requirements/views/shortcut-resistance.md) | ~30 min |
+| `P1-W5` | The shortcut-resistance view — reviewed 2026-11-25; re-check if the threshold or topology list changes | [`views/shortcut-resistance.md`](../../../docs/dataset/requirements/views/shortcut-resistance.md) | ~30 min |
 
 ## What not to verify manually
 

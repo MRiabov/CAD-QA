@@ -253,7 +253,7 @@ edge whose centroid Z coordinate is less than -2.505`.
 
 **Where.** `04-render-prompt-and-choices/render_reference.go:66` chooses `"a"`
 or `"the"` and never `"an"`;
-[`prompt-templates.md`](../../docs/dataset/implementation/prompt-templates.md)
+[`prompt-templates.md`](../../../docs/dataset/implementation/prompt-templates.md)
 section 4 documents the same two forms. `edge` is the only vowel-initial noun in
 the reference vocabulary, so the defect is bounded but visible in a fifth of the
 release.
@@ -480,7 +480,7 @@ Go: a template group would need one ID per condition and set-size pair, or
 Jinja-style composition, which is harder to write and validate than the typed
 switch in `04`. The phrase grammar is now a documented closed vocabulary in
 `prompt-templates.md` section 4 and is pinned by the `04` render test
-([`DS-ADR-26`](../../docs/dataset/implementation/decisions.md#ds-adr-26--04-composes-the-reference-phrase-it-does-not-template-it)).
+([`DS-ADR-26`](../../../docs/dataset/implementation/decisions.md#ds-adr-26--04-composes-the-reference-phrase-it-does-not-template-it)).
 The rest of "prompt copy is data" is unchanged. `03b`'s unused prose builder was
 removed so it stores typed facts only; it composed no LLM-facing string.
 
@@ -554,7 +554,7 @@ already tracked by the plan.
 
 The release-wide numbers are recomputed by
 `tools/manual-verification/check_release_findings.py`; the contract is
-[`check-release-findings.md`](../../docs/dataset/implementation/devtools/check-release-findings.md).
+[`check-release-findings.md`](../../../docs/dataset/implementation/devtools/check-release-findings.md).
 
 ```bash
 RELEASE=runs/manual_verification/w5-plan-full-pool/runs/run0007/release/current

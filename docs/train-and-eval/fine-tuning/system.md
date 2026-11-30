@@ -16,7 +16,7 @@ RL-readiness gate, the reward-hacking audit, and the on-policy stages.
 
 **Related docs.** `../../prior-art.md` (refs [1]–[33]);
 `decisions.md` (FT-D*); `../../PRD.md`;
-`../../../plans/oct-8/trust-audit.md`.
+`../../../plans/oct/8/trust-audit.md`.
 
 ---
 
@@ -434,11 +434,11 @@ point to the owning doc.
 - `../evaluation/plan.md` Q5 — canonical BenchCAD transfer target (full
   `qa_code` / Spatial Reasoning axis / hard family subset), and whether
   `edit_code` T4/T5 is in scope at 2–4B.
-- `../../../plans/oct-8/trust-audit.md` Q1 — accept the accidental-misuse-guard
+- `../../../plans/oct/8/trust-audit.md` Q1 — accept the accidental-misuse-guard
   threat assumptions, or require kernel isolation before the external claim.
-- `../../../plans/oct-8/trust-audit.md` Q3 — one tracked environment, or
+- `../../../plans/oct/8/trust-audit.md` Q3 — one tracked environment, or
   separate SFT and serving environments.
-- `../../../plans/oct-8/trust-audit.md` Q4 — GPU parity + SFT re-run in Phase 0,
+- `../../../plans/oct/8/trust-audit.md` Q4 — GPU parity + SFT re-run in Phase 0,
   or the top of Phase 1.
 - `data.md` Q5 / `docs/train-and-eval/datasets.md` Q3 — do evaluation dataset
   roles split into `target` / `guard`.

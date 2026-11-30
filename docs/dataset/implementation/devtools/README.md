@@ -42,7 +42,7 @@ contract; it does not stay here.
 - A tool that runs CadQuery over many items executes them in one process and
   imports the kernel once. A cold `import cadquery` costs seconds and hundreds
   of megabytes ([measurement
-  log](../../../../plans/nov-21/performance-audit.md#measurement-log)), while a
+  log](../../../../plans/nov/21/performance-audit.md#measurement-log)), while a
   hand-written oracle query's geometry costs a fraction of a second, so one
   process per item pays that import once per item for no gain. Keep items
   isolated by giving each a fresh namespace and catching its failure as a row,

@@ -37,7 +37,7 @@ rendering and parsing are re-authored.
 **Related docs.** `system.md` (the staged post-training loop and the
 RL-readiness gate); `../../prior-art.md` (external evidence, refs [1]–[33]);
 `../../PRD.md` (research contract); `decisions.md` (FT-D* decisions);
-`../../../plans/oct-8/trust-audit.md` (Phase 0 check).
+`../../../plans/oct/8/trust-audit.md` (Phase 0 check).
 
 ---
 

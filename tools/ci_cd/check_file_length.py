@@ -78,7 +78,7 @@ EXEMPTIONS: tuple[Exemption, ...] = (
         ),
     ),
     Exemption(
-        path="plans/nov-21/dataset-implementation-plan.md",
+        path="plans/nov/21/dataset-implementation-plan.md",
         reason=(
             "Live ordered P0/P1/P2 work plan; its sections are cited by name, so "
             "splitting scatters the read order and breaks live cross-references. "

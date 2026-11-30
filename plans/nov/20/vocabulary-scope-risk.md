@@ -4,7 +4,7 @@
 about how the dataset vocabulary is being designed, with a proposed mitigation
 and a way to test it.
 
-**Related:** `plans/nov-19/03b-task-construction-design.md`,
+**Related:** `plans/nov/19/03b-task-construction-design.md`,
 `docs/dataset/requirements/graph-content.md`,
 `docs/dataset/implementation/missing-contracts.md`.
 
@@ -123,7 +123,7 @@ evidence rather than by argument.
 ## Current position
 
 No construction decision remains open in
-`plans/nov-19/03b-task-construction-design.md`. `D3` was withdrawn into graph
+`plans/nov/19/03b-task-construction-design.md`. `D3` was withdrawn into graph
 completeness, and `D4` was folded into the answer equality defined by
 `DS-REQ-15`. Two of the original eleven decisions dissolved into contracts that
 already existed, which is evidence that the open count shrank by consolidation

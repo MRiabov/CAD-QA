@@ -3,7 +3,7 @@
 
 **Status:** active, 2026-10-20. Second-pass review of the Phase 3
 fine-tuning/evaluation docs. The first-pass review is
-[`../oct-10/llm-engineering-audit.md`](../oct-10/llm-engineering-audit.md)
+[`../10/llm-engineering-audit.md`](../10/llm-engineering-audit.md)
 (LE-1–LE-18); this file adds LR-1–LR-12 and their encoding status.
 
 ## Second-pass review (2026-10-20)

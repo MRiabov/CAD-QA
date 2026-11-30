@@ -209,7 +209,7 @@ recoverable.
   - Deletion is destructive and is done on a branch, with the audit as the
     justification. `dataset/` stays immutable (DD-01); `train_and_eval/` does
     not.
-- Detail: FT-D11; `plans/oct-7/restructure-docs.md` (Code-change policy);
+- Detail: FT-D11; `plans/oct/7/restructure-docs.md` (Code-change policy);
   `system.md`.
 
   **Update (2026-10-09).** The old `train_and_eval/` implementation is

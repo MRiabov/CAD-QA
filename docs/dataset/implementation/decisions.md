@@ -719,7 +719,7 @@ meaning.
 ## DS-ADR-25 — A persisted shape does not re-project the runtime capture
 
 - **Status:** accepted (2026-11-28). `O4` of
-  [`extraction-rerun-optimization.md`](../../../plans/nov-28/extraction-rerun-optimization.md)
+  [`extraction-rerun-optimization.md`](../../../plans/nov/28/extraction-rerun-optimization.md)
   is a no-go.
 - **Context:** `02b` derives a state's rows from the live OCC shape and discards
   the shape when the child exits. The plan proposed persisting each state's
@@ -764,7 +764,7 @@ meaning.
 ## DS-ADR-26 — `04` composes the reference phrase, it does not template it
 
 - **Status:** accepted (2026-11-29). Resolves `B10` of
-  [`first-dataset-bugs-review.md`](../../../plans/nov-29/first-dataset-bugs-review.md).
+  [`first-dataset-bugs-review.md`](../../../plans/nov/29/first-dataset-bugs-review.md).
 - **Context:** The prompt-copy rule put every LLM-facing string in
   `prompts.yaml`, and a review of run0007 found two escapes: `04` built a
   reference phrase as `determiner + noun + " facing " + axis`, and `03b` had an

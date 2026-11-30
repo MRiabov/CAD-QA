@@ -410,7 +410,7 @@ measurable basis.
 
 ## Other audit dependencies
 
-These are already recorded in `plans/nov-21/dataset-architecture-audit.md`; they
+These are already recorded in `plans/nov/21/dataset-architecture-audit.md`; they
 affect the paper's claims but are not re-litigated here.
 
 - `DA-2` — evaluation material and grader have no owner. Known; excluded from

@@ -48,7 +48,7 @@ the observational support table, which is the defect `DS-REQ-42` removes.
 
 | Answer meaning | P0 task vocabulary evidence | Status |
 |---|---|---|
-| Identity | the constructed golden record at [`P0-W6a`](../../../../plans/nov-21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices) | Deferred to construction: identity's only native format is multiple choice, so its answer is the constructed pool. The `box-identity-top-face` oracle is rejected and is not P0 task vocabulary evidence; it answers with `max_z`, the `position` value of its own clue, not an entity candidate. |
+| Identity | the constructed golden record at [`P0-W6a`](../../../../plans/nov/21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices) | Deferred to construction: identity's only native format is multiple choice, so its answer is the constructed pool. The `box-identity-top-face` oracle is rejected and is not P0 task vocabulary evidence; it answers with `max_z`, the `position` value of its own clue, not an entity candidate. |
 | Volume | [`box-volume`](../../implementation/pipeline/testing/oracles/task-construction/box-volume.json) | Covered by the verified `box-volume` record; the `box-with-hole-region-volume` record is rejected, so the region volume is not P0 task vocabulary evidence (`MC-113`). |
 | Area | [`box-with-hole-top-face-area`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-top-face-area.json), [`box-with-hole-hole-floor-area`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-hole-floor-area.json), [`box-with-hole-face-area-earlier-clue`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-face-area-earlier-clue.json) | Covered; the top-face, hole-floor, and earlier-clue records are verified; the `box-with-hole-profile-area` record is re-asked and awaits review. <!-- dont-say: allow --> |
 | Length | [`box-with-hole-edge-length`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-edge-length.json) | Covered; the three-step record is verified. |
@@ -70,7 +70,7 @@ replacement lands.
 
 | Answer format | P0 task vocabulary evidence | Status |
 |---|---|---|
-| Multiple choice | the constructed golden record at [`P0-W6a`](../../../../plans/nov-21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices) | Deferred to construction: the lettered pool is a `03b` output, so no pre-construction oracle can carry this row. The `box-identity-top-face` oracle is rejected and is not P0 task vocabulary evidence. |
+| Multiple choice | the constructed golden record at [`P0-W6a`](../../../../plans/nov/21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices) | Deferred to construction: the lettered pool is a `03b` output, so no pre-construction oracle can carry this row. The `box-identity-top-face` oracle is rejected and is not P0 task vocabulary evidence. |
 | Number | the Volume, Area, Length, Distance, Angle, and Material change records | Covered |
 | Integer | [`box-face-count`](../../implementation/pipeline/testing/oracles/task-construction/box-face-count.json), [`box-with-hole-topology-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-topology-change.json) | Covered |
 | Yes or no | [`box-membership-inside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-inside.json), [`box-membership-outside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-outside.json) | Covered, both labels |
@@ -157,7 +157,7 @@ one. They are requirements, not this view's rules.
 
 ## The `P0-W4b` pass condition
 
-[`P0-W4b`](../../../../plans/nov-21/dataset-implementation-plan.md#p0-w4b--full-p0-task-vocabulary-multiple-choice-and-yield-03b-m3)
+[`P0-W4b`](../../../../plans/nov/21/dataset-implementation-plan.md#p0-w4b--full-p0-task-vocabulary-multiple-choice-and-yield-03b-m3)
 passes the vocabulary half when every row above has its P0 task vocabulary
 evidence: a verified task-construction oracle, the constructed golden record at
 `P0-W6a` for the pool cell, or the recorded deferral. An uncovered row is a

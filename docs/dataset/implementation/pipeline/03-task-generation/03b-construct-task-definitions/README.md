@@ -80,7 +80,7 @@ choice pool, bind a new target, compute the answer, or decide validity.
 
 A `03b` pass over the pool is 384.8 s on the reference host, above the 30-second
 threshold the dev cache uses (`DR3` of
-[`plans/nov-29/dev-reuse-and-declared-invalidation.md`](../../../../../../plans/nov-29/dev-reuse-and-declared-invalidation.md)),
+[`plans/nov/29/dev-reuse-and-declared-invalidation.md`](../../../../../../plans/nov/29/dev-reuse-and-declared-invalidation.md)),
 so `03b` has a dev namespace beside `02b`. `generator run` is a dev run and
 `--exact` never reads a dev entry. A dev run is not a certification pass: a
 reused row keeps the provenance it was constructed under (`DS-ADR-07`,

@@ -10,7 +10,7 @@ split, and marks which proposals have landed.
 This plan is the working record; the module contract and its decisions are the
 authority.
 
-**Companion docs:** `plans/nov-19/dataset-kernel-known-issues.md` (KI-DS-REQ-01,
+**Companion docs:** `plans/nov/19/dataset-kernel-known-issues.md` (KI-DS-REQ-01,
 KI-DS-REQ-02, KI-DS-REQ-03),
 `docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md`
 and its sub-documents, and `docs/dataset/requirements/task-structure.md`.
@@ -242,7 +242,7 @@ scoring time.
 
 `Count` is P0; `Rank` and `CadQuery workplane state` are P1; `Validity` is P2.
 The equality rules are the ones in
-[`b-answer-semantics.md`](../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-equality);
+[`b-answer-semantics.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#answer-equality);
 the `DS-REQ-15` requirement that each meaning has one is satisfied there.
 
 ## Describing a clue
@@ -725,7 +725,7 @@ the authority. A row marked Outstanding is still implementation or doc work.
 These are `03b-M1`–`03b-M5`: milestones local to `03b`. They are not project
 phases and not `P0` work items. The build order, and where each of these lands,
 is
-[`plans/nov-21/dataset-implementation-plan.md`](../../plans/nov-21/dataset-implementation-plan.md#p0-work-list).
+[`plans/nov/21/dataset-implementation-plan.md`](../21/dataset-implementation-plan.md#p0-work-list).
 
 | Milestone | State | Lands in |
 |---|---|---|
@@ -741,7 +741,7 @@ All five land in one Go package,
 `ClueGenerator`, `ChainSearch`, `AnswerResolver`, and `Validator` in the diagram
 above are components of that package, not separate packages. Read the canonical
 contract in
-[`03b-construct-task-definitions/README.md`](../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md)
+[`03b-construct-task-definitions/README.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md)
 and its sub-documents before changing the package; this plan supplies the
 milestone order, not a second contract.
 
@@ -756,12 +756,12 @@ this milestone.
 volume, area, or length; two to three steps. Property and relation clues only.
 Build the narrowing record, the uniqueness check, and the multiple-choice pool
 from the penultimate set. The committed record is
-[`testing/golden/box-with-hole.json`](../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json),
+[`testing/golden/box-with-hole.json`](../../../docs/dataset/implementation/pipeline/testing/golden/box-with-hole.json),
 an edge/length task rebuilt under the current field names. The remaining M2
 records are a `P0-W4a` work item.
 
 **`03b-M3` — full vocabulary.** The remaining P0 vocabulary from the
-[P0 vocabulary matrix](../../docs/dataset/requirements/views/p0-task-vocabulary.md):
+[P0 vocabulary matrix](../../../docs/dataset/requirements/views/p0-task-vocabulary.md):
 comparison, provenance, distance, angle, region, identity with a multiple-choice
 answer, `selected_in_earlier_clue`, the feature, vertex, CadQuery profile, and
 region targets, and task reasoning step counts 4 and 5. Aggregation is P1, as
@@ -819,7 +819,7 @@ the record format is in
 
 `03b-M1` has landed; `03b-M2` is the next construction work. The concern that
 the vocabulary may be growing without a stopping rule is recorded in
-`plans/nov-20/vocabulary-scope-risk.md`. Its mitigation is to build the plumbing
+`plans/nov/20/vocabulary-scope-risk.md`. Its mitigation is to build the plumbing
 milestone first and keep the release scope at P0, as the PRD defines it.
 
 ## References
@@ -833,4 +833,4 @@ milestone first and keep the release scope at P0, as the PRD defines it.
 - `docs/dataset/requirements/task-structure.md`
 - `docs/dataset/requirements/graph-content.md`
 - `docs/dataset/implementation/task-step-support.md`
-- `plans/nov-19/dataset-kernel-known-issues.md`
+- `plans/nov/19/dataset-kernel-known-issues.md`

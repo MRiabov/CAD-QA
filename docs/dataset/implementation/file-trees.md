@@ -480,7 +480,7 @@ queue by coverage gap, records the task review ledger, and shows the derived
 absence and residual ledgers read-only. The per-program timing report is now a
 `02b` run artifact, not a devtool (`scope-constants.md` §4). `yield_report.py`
 is the construction yield report the
-[manual-verification protocol](../../../plans/nov-21/manual-verification-protocol.md)
+[manual-verification protocol](../../../plans/nov/21/manual-verification-protocol.md)
 requires for the batch passes. `residual_sample.py` writes the dataset release
 geometry residual ledger that `05` gates on; `05` derives the absence ledger
 from its own inputs.
@@ -536,7 +536,7 @@ have no row in this table.
 ## Bootstrap order
 
 The work-item order is owned by
-[`plans/nov-21/dataset-implementation-plan.md`](../../../plans/nov-21/dataset-implementation-plan.md).
+[`plans/nov/21/dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md).
 This section is the file and package bootstrap order within those work items.
 
 1. `go.mod`, `main.go`, `internal/run/`, `internal/shared/`, and

@@ -127,7 +127,7 @@ def test_is_exempt_matches_repository_relative_globs() -> None:
 
 def test_confirmed_record_documents_are_exempt_individually() -> None:
     confirmed = {
-        "plans/nov-21/dataset-implementation-plan.md",
+        "plans/nov/21/dataset-implementation-plan.md",
         "docs/glossary.md",
         "docs/dataset/requirements/decisions.md",
         "docs/dataset/implementation/decisions.md",
@@ -137,7 +137,7 @@ def test_confirmed_record_documents_are_exempt_individually() -> None:
     # The rule is per file, not per class: other plans, ADR logs, and contracts
     # are not covered.
     assert not is_exempt(
-        Path("plans/nov-19/03b-task-construction-design.md"), EXEMPTIONS
+        Path("plans/nov/19/03b-task-construction-design.md"), EXEMPTIONS
     )
     assert not is_exempt(
         Path("docs/dataset/implementation/pipeline/extraction/decisions.md"),

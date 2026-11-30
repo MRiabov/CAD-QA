@@ -15,8 +15,8 @@ dated records under `docs/experiments/`, but cannot re-run it.
 | `cq_query_scratch/` | Can a model write a CadQuery query that returns the gold answer, by task reasoning step count? | [`docs/experiments/2026-10-22-cq-query-scratch.md`](../../docs/experiments/2026-10-22-cq-query-scratch.md) | `runs/cq_query_scratch_20261022/` |
 | `new_dataset_eval_scratch/` | Does the re-specified no-kernel answer task have headroom, and how does CadQuery access change it? | [`docs/experiments/2026-10-22-new-dataset-step9-eval.md`](../../docs/experiments/2026-10-22-new-dataset-step9-eval.md) | `runs/new_dataset_step9_eval_64k_20261022/` |
 
-Plans: [`plans/oct-22/cq-query-scratch-experiment.md`](../../plans/oct-22/cq-query-scratch-experiment.md)
-and [`plans/oct-22/new-dataset-eval-scratch-experiment.md`](../../plans/oct-22/new-dataset-eval-scratch-experiment.md).
+Plans: [`plans/oct/22/cq-query-scratch-experiment.md`](../../plans/oct/22/cq-query-scratch-experiment.md)
+and [`plans/oct/22/new-dataset-eval-scratch-experiment.md`](../../plans/oct/22/new-dataset-eval-scratch-experiment.md).
 
 ## Running it
 

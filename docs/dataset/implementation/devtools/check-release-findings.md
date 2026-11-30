@@ -51,7 +51,7 @@ read as an option.
 
 `census` reports `open` or `clear` per finding and prints up to two task IDs
 that show it. It covers the table-level findings of
-[`plans/nov-29/first-dataset-bugs-review.md`](../../../../plans/nov-29/first-dataset-bugs-review.md):
+[`plans/nov/29/first-dataset-bugs-review.md`](../../../../plans/nov/29/first-dataset-bugs-review.md):
 option length and repeated noun phrases, the correct-choice position
 distribution, grading tolerance against the stated precision, scientific
 notation in prose, the indefinite article, zero and zero-extent answers,

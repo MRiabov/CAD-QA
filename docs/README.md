@@ -3,7 +3,7 @@
 **Status:** being restructured (2026-10-07). The conventions below are the
 target pattern; the existing docs (`implementation_status.md`, handoffs,
 runbooks, this directory's older files) are being migrated or retired. See
-`plans/oct-7/restructure-docs.md` for the plan and `development-context.md` for
+`plans/oct/7/restructure-docs.md` for the plan and `development-context.md` for
 the current state.
 
 This directory is the canonical documentation for CAD-QA: a benchmark for

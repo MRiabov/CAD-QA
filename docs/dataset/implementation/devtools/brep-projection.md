@@ -4,7 +4,7 @@
 `P0-W3a` slice the same day. The result is a no-go for the projection
 ([`DS-ADR-25`](../decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 The tool is the determinism and cost check for `O4` of
-[`extraction-rerun-optimization.md`](../../../../plans/nov-28/extraction-rerun-optimization.md#4-work-items).
+[`extraction-rerun-optimization.md`](../../../../plans/nov/28/extraction-rerun-optimization.md#4-work-items).
 It does not change a pipeline stage; it measures whether a state's persisted
 shape can stand in for the executed shape in the shape-derived runtime tables.
 
