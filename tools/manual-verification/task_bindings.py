@@ -5,11 +5,19 @@ binding. This module reads the run's ``TaskDefinition`` set and the ``02c``
 CAD graph entities, then maps a definition's target and clue-bound entity keys to
 the geometric fingerprints the scene uses for colouring.
 
+A clue reference is a set, not one entity. A comparison turns on the member
+whose compared reading is nearest the target's, so the scene labels that
+closest member; a relation has no single compared reading, so it labels every
+member. A member that is not a face, edge, or vertex on the final solid (a
+region, for example) is marked at its graph centroid instead, so a reference is
+findable without pretending the final solid carries it.
+
 This is a manual-verification devtool. The generator never imports it.
 """
 
 from __future__ import annotations
 
+import math
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,9 +25,100 @@ from uuid import UUID
 
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
-from task_scene import CLUE_COLORS, TARGET_COLOR, Highlight, merge_highlight
+from task_scene import (
+    CLUE_COLORS,
+    QUESTION_REF,
+    REF_SUFFIX,
+    TARGET_COLOR,
+    Highlight,
+    merge_highlight,
+)
 
 ENTITY_CATEGORIES = frozenset({"face", "edge", "vertex"})
+MEASURE_CENTROID = "centroid"
+
+
+class Point3D(BaseModel):
+    """One graph point, as ``02c`` stores it."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    x: float = Field()
+    y: float = Field()
+    z: float = Field()
+
+
+class MeasurementValue(BaseModel):
+    """The tagged value of one graph measurement."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    value_kind: str = Field(alias="kind", min_length=1)
+    scalar: float | None = None
+    integer: int | None = None
+    point: Point3D | None = None
+
+
+class GraphMeasurement(BaseModel):
+    """One ``measurements.parquet`` row, reduced to what the scene reads."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    measurement_type: str = Field(min_length=1)
+    value: MeasurementValue
+
+
+class ComparisonCheck(BaseModel):
+    """The measured reading a comparison clue turns on."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    measurement: str = Field(min_length=1)
+    comparator: str = Field(min_length=1)
+
+
+class RelationCheck(BaseModel):
+    """The relation a clue names; its reference is its object set."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    relation_type: str = Field(min_length=1)
+
+
+class AngleRelationCheck(BaseModel):
+    """The measured angle relation; its object is a set of faces."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    measurement: str = Field(min_length=1)
+    comparator: str = Field(min_length=1)
+
+
+class ClueCheck(BaseModel):
+    """The check groups a clue may carry; only some name a reference set."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    comparison: ComparisonCheck | None = None
+    relation: RelationCheck | None = None
+    angle_relation: AngleRelationCheck | None = None
+
+
+class EvidenceGraphEntity(BaseModel):
+    """The CAD graph entity an evidence reference names."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    entity_key: UUID | None = Field(default=None, alias="node_id")
+
+
+class ClueEvidenceRef(BaseModel):
+    """One reference row a clue read; an entity row names a reference member."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    value_kind: str = Field(alias="kind", min_length=1)
+    entity: EvidenceGraphEntity | None = Field(default=None, alias="node")
 
 
 class TargetBinding(BaseModel):
@@ -33,11 +132,12 @@ class TargetBinding(BaseModel):
 
 
 class ClueResult(BaseModel):
-    """The bound entities and counts of one clue."""
+    """The bound entities, evidence rows, and counts of one clue."""
 
     model_config = ConfigDict(extra="ignore")
 
     bound_entities: list[UUID] = Field(default_factory=list)
+    evidence_refs: list[ClueEvidenceRef] = Field(default_factory=list)
 
 
 class TaskClue(BaseModel):
@@ -48,6 +148,7 @@ class TaskClue(BaseModel):
     clue_id: str = Field(min_length=1)
     order: int = Field(ge=1)
     clue_type: str = Field(min_length=1)
+    check: ClueCheck = Field(default_factory=ClueCheck)
     result: ClueResult
 
 
@@ -62,6 +163,7 @@ class TaskDefinitionRow(BaseModel):
     program_sha256: str = Field(min_length=64, max_length=64)
     target_binding: TargetBinding
     task_clues: list[TaskClue] = Field(default_factory=list)
+    reference_clue_id: str | None = None
 
 
 def definition_part_paths(definitions: Path) -> list[Path]:
@@ -120,15 +222,17 @@ def graph_entity_paths(graph: Path) -> list[Path]:
 
 
 class ProgramEntities:
-    """The final-state entity key to ``(category, fingerprint)`` map of one program."""
+    """The final-state entity map, CAD graph entity types, and graph identity."""
 
     def __init__(
         self,
         entities: dict[UUID, tuple[str, str]],
         identity: str | None = None,
+        entity_types: dict[UUID, str] | None = None,
     ) -> None:
         self.entities = entities
         self.identity = identity
+        self.entity_types = entity_types or {}
 
 
 class GraphIndex:
@@ -138,9 +242,11 @@ class GraphIndex:
         self.paths = paths
         self._lock = threading.Lock()
         self._cache: dict[str, ProgramEntities] = {}
+        self._measurements: dict[str, dict[tuple[UUID, str], GraphMeasurement]] = {}
 
     def entities(self, program_id: str) -> ProgramEntities:
         """Read the final state's face, edge, and vertex entities for one program."""
+
         with self._lock:
             cached = self._cache.get(program_id)
         if cached is not None:
@@ -161,7 +267,11 @@ class GraphIndex:
             rows.extend(table.to_pylist())
         final_state: str | None = None
         graph_identity: str | None = None
+        entity_types: dict[UUID, str] = {}
         for row in rows:
+            cad_graph_key = row.get("node_id")
+            if cad_graph_key is not None:
+                entity_types[cad_graph_key] = row["node_type"]
             if row["node_type"] == "cadquery_program" and graph_identity is None:
                 attributes = row.get("attributes") or {}
                 program_attributes = attributes.get("cadquery_program") or {}
@@ -188,7 +298,7 @@ class GraphIndex:
                 if fingerprint is None or cad_graph_key is None:
                     continue
                 entities[cad_graph_key] = (entity_type, fingerprint)
-        result = ProgramEntities(entities, graph_identity)
+        result = ProgramEntities(entities, graph_identity, entity_types)
         with self._lock:
             self._cache[program_id] = result
         return result
@@ -198,18 +308,163 @@ class GraphIndex:
 
         return self.entities(program_id).identity
 
+    def measurements(self, program_id: str) -> dict[tuple[UUID, str], GraphMeasurement]:
+        """Read one program's measurement rows, keyed by CAD graph entity and type."""
+
+        with self._lock:
+            cached = self._measurements.get(program_id)
+        if cached is not None:
+            return cached
+        rows: list[dict[str, Any]] = []
+        for path in self.paths:
+            measurement_path = path.with_name("measurements.parquet")
+            if not measurement_path.is_file():
+                continue
+            table = pq.read_table(
+                measurement_path,
+                columns=[
+                    "program_id",
+                    "subject_node_id",
+                    "measurement_type",
+                    "value",
+                ],
+                filters=[("program_id", "=", program_id)],
+            )
+            rows.extend(table.to_pylist())
+        measurements: dict[tuple[UUID, str], GraphMeasurement] = {}
+        for row in rows:
+            entity_key = row.get("subject_node_id")
+            if entity_key is None:
+                continue
+            measurement = GraphMeasurement.model_validate(row)
+            measurements[(entity_key, measurement.measurement_type)] = measurement
+        with self._lock:
+            self._measurements[program_id] = measurements
+        return measurements
+
+
+def _reading(
+    measurements: dict[tuple[UUID, str], GraphMeasurement],
+    entity_key: UUID,
+    name: str,
+) -> float | None:
+    """One task-level measurement name on one CAD graph entity, or none.
+
+    This mirrors ``03b``'s ``graphView.measuredValue`` for the names a
+    comparison uses: ``centroid_x`` reads the x component of the ``centroid``
+    row, and the count names read the integer value.
+    """
+
+    match name:
+        case "centroid_x" | "centroid_y" | "centroid_z":
+            measurement = measurements.get((entity_key, MEASURE_CENTROID))
+            if measurement is None or measurement.value.point is None:
+                return None
+            point = measurement.value.point
+            match name:
+                case "centroid_x":
+                    return point.x
+                case "centroid_y":
+                    return point.y
+                case _:
+                    return point.z
+        case "area" | "length" | "volume" | "volume_change":
+            measurement = measurements.get((entity_key, name))
+            if measurement is None or measurement.value.scalar is None:
+                return None
+            return measurement.value.scalar
+        case "face_count" | "edge_count" | "vertex_count":
+            measurement = measurements.get((entity_key, name))
+            if measurement is None or measurement.value.integer is None:
+                return None
+            return float(measurement.value.integer)
+        case _:
+            return None
+
+
+def _comparison_holds(left: float, comparator: str, right: float) -> bool:
+    """Whether the target reading stands in the named relation to a member."""
+
+    match comparator:
+        case "lt":
+            return left < right
+        case "le":
+            return left <= right
+        case "gt":
+            return left > right
+        case "ge":
+            return left >= right
+        case "eq":
+            return math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-9)
+        case _:
+            return False
+
+
+def reference_members(clue: TaskClue) -> list[UUID]:
+    """The reference set a clue read, from the entity evidence rows it recorded."""
+
+    members: list[UUID] = []
+    for reference in clue.result.evidence_refs:
+        if reference.value_kind != "node" or reference.entity is None:
+            continue
+        entity_key = reference.entity.entity_key
+        if entity_key is not None and entity_key not in members:
+            members.append(entity_key)
+    return members
+
+
+def drawn_reference_members(
+    clue: TaskClue,
+    target_key: UUID | None,
+    measurements: dict[tuple[UUID, str], GraphMeasurement],
+) -> list[UUID]:
+    """The reference members the scene labels for one clue.
+
+    A comparison turns on one member: the one whose compared reading is nearest
+    the target's and still satisfies the comparator, so the labels do not spread
+    over the whole set. A relation names its whole object set, and a comparison
+    whose measurements the graph does not carry falls back to the whole set.
+    """
+
+    members = reference_members(clue)
+    check = clue.check.comparison
+    if check is None or target_key is None or len(members) < 2:
+        return members
+    target_value = _reading(measurements, target_key, check.measurement)
+    if target_value is None:
+        return members
+    candidates: list[tuple[float, float, UUID]] = []
+    for member in members:
+        value = _reading(measurements, member, check.measurement)
+        if value is None:
+            continue
+        if not _comparison_holds(target_value, check.comparator, value):
+            continue
+        candidates.append((abs(value - target_value), value, member))
+    if not candidates:
+        return members
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return [candidates[0][2]]
+
 
 def build_highlights(
     definition: TaskDefinitionRow | None,
     graph: GraphIndex | None,
 ) -> dict[tuple[str, str], Highlight]:
-    """Map a definition's bound entities to scene colours and labels."""
+    """Map a definition's target, bound sets, and references to scene colours."""
 
     if definition is None or graph is None:
         return {}
-    entities = graph.entities(definition.program_id).entities
+    program = graph.entities(definition.program_id)
+    entities = program.entities
     if not entities:
         return {}
+    measurements = graph.measurements(definition.program_id)
+    target_key = (
+        definition.target_binding.entity_key
+        if definition.target_binding.binding_kind == "entity"
+        else None
+    )
     highlights: dict[tuple[str, str], Highlight] = {}
 
     def bind(cad_graph_key: UUID | None, highlight: Highlight) -> None:
@@ -223,9 +478,31 @@ def build_highlights(
             highlight if existing is None else merge_highlight(existing, highlight)
         )
 
+    def bind_point(cad_graph_key: UUID, highlight: Highlight) -> None:
+        """Mark a reference member that has no geometry on the final solid."""
+
+        measurement = measurements.get((cad_graph_key, MEASURE_CENTROID))
+        if measurement is None or measurement.value.point is None:
+            return
+        point = measurement.value.point
+        entity_type = program.entity_types.get(cad_graph_key, "CAD graph entity")
+        marker = Highlight(
+            key=highlight.key,
+            label=highlight.label,
+            detail=f"{highlight.detail} ({entity_type})",
+            color=highlight.color,
+            rank=highlight.rank,
+            center=(point.x, point.y, point.z),
+        )
+        key = ("point", str(cad_graph_key))
+        existing = highlights.get(key)
+        highlights[key] = (
+            marker if existing is None else merge_highlight(existing, marker)
+        )
+
     for clue in sorted(definition.task_clues, key=lambda item: item.order):
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]
-        highlight = Highlight(
+        set_highlight = Highlight(
             key=f"clue-{clue.order}",
             label=str(clue.order),
             detail=f"clue {clue.order}: {clue.clue_type}",
@@ -233,7 +510,41 @@ def build_highlights(
             rank=clue.order + 1,
         )
         for cad_graph_key in clue.result.bound_entities:
-            bind(cad_graph_key, highlight)
+            bind(cad_graph_key, set_highlight)
+        reference_highlight = Highlight(
+            key=f"clue-{clue.order}-ref",
+            label=f"{clue.order}{REF_SUFFIX}",
+            detail=f"the reference of clue {clue.order}: {clue.clue_type}",
+            color=color,
+            rank=clue.order + 1,
+        )
+        for cad_graph_key in drawn_reference_members(clue, target_key, measurements):
+            if cad_graph_key in entities:
+                bind(cad_graph_key, reference_highlight)
+            else:
+                bind_point(cad_graph_key, reference_highlight)
+
+    # A pair answer question names a set as its other end; the definition
+    # records the clue that bound it.
+    if definition.reference_clue_id is not None:
+        reference_clue = next(
+            (
+                clue
+                for clue in definition.task_clues
+                if clue.clue_id == definition.reference_clue_id
+            ),
+            None,
+        )
+        if reference_clue is not None:
+            question_reference = Highlight(
+                key="question-ref",
+                label=QUESTION_REF,
+                detail="the reference the question names",
+                color=TARGET_COLOR,
+                rank=1,
+            )
+            for cad_graph_key in reference_clue.result.bound_entities:
+                bind(cad_graph_key, question_reference)
 
     target = definition.target_binding
     if target.binding_kind == "entity":

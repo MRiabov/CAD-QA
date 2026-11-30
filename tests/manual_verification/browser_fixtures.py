@@ -129,9 +129,15 @@ def write_definitions(
     hashes: list[str] | None = None,
     bindings: dict[str, tuple[UUID | None, list[tuple[int, str, list[UUID]]]]]
     | None = None,
+    checks: dict[str, dict[int, dict[str, Any]]] | None = None,
+    references: dict[str, dict[int, list[UUID]]] | None = None,
+    reference_clue_ids: dict[str, str] | None = None,
 ) -> None:
     hashes = hashes or [f"{index:064x}" for index in range(4, 4 + len(tasks))]
     bindings = bindings or {}
+    checks = checks or {}
+    references = references or {}
+    reference_clue_ids = reference_clue_ids or {}
     target = pa.struct(
         [
             ("kind", pa.string()),
@@ -146,13 +152,42 @@ def write_definitions(
             ("measurement_name", pa.string()),
         ]
     )
-    clue_result = pa.struct([("bound_entities", pa.list_(pa.uuid()))])
-    clue_binary_result = pa.struct([("bound_entities", pa.list_(pa.binary(16)))])
+    comparison = pa.struct([("measurement", pa.string()), ("comparator", pa.string())])
+    relation = pa.struct([("relation_type", pa.string())])
+    angle_relation = pa.struct(
+        [("measurement", pa.string()), ("comparator", pa.string())]
+    )
+    check = pa.struct(
+        [
+            ("comparison", comparison),
+            ("relation", relation),
+            ("angle_relation", angle_relation),
+        ]
+    )
+    evidence_node = pa.struct([("node_id", pa.uuid())])
+    evidence_node_binary = pa.struct([("node_id", pa.binary(16))])
+    evidence_ref = pa.struct([("kind", pa.string()), ("node", evidence_node)])
+    evidence_ref_binary = pa.struct(
+        [("kind", pa.string()), ("node", evidence_node_binary)]
+    )
+    clue_result = pa.struct(
+        [
+            ("bound_entities", pa.list_(pa.uuid())),
+            ("evidence_refs", pa.list_(evidence_ref)),
+        ]
+    )
+    clue_binary_result = pa.struct(
+        [
+            ("bound_entities", pa.list_(pa.binary(16))),
+            ("evidence_refs", pa.list_(evidence_ref_binary)),
+        ]
+    )
     clue = pa.struct(
         [
             ("clue_id", pa.string()),
             ("order", pa.int64()),
             ("clue_type", pa.string()),
+            ("check", check),
             ("result", clue_result),
         ]
     )
@@ -161,6 +196,7 @@ def write_definitions(
             ("clue_id", pa.string()),
             ("order", pa.int64()),
             ("clue_type", pa.string()),
+            ("check", check),
             ("result", clue_binary_result),
         ]
     )
@@ -175,13 +211,27 @@ def write_definitions(
                 "measurement_name": None,
             }
         )
+        task_checks = checks.get(task[0], {})
+        task_references = references.get(task[0], {})
         clue_values.append(
             [
                 {
                     "clue_id": f"{task[0]}:clue-{order}",
                     "order": order,
                     "clue_type": clue_type,
-                    "result": {"bound_entities": [key.bytes for key in keys]},
+                    "check": {
+                        "comparison": None,
+                        "relation": None,
+                        "angle_relation": None,
+                        **task_checks.get(order, {}),
+                    },
+                    "result": {
+                        "bound_entities": [key.bytes for key in keys],
+                        "evidence_refs": [
+                            {"kind": "node", "node": {"node_id": key.bytes}}
+                            for key in task_references.get(order, [])
+                        ],
+                    },
                 }
                 for order, clue_type, keys in clues
             ]
@@ -196,6 +246,7 @@ def write_definitions(
             "task_clues": pa.array(clue_values, type=pa.list_(clue_binary)).cast(
                 pa.list_(clue)
             ),
+            "reference_clue_id": [reference_clue_ids.get(task[0]) for task in tasks],
         }
     )
     pq.write_table(table, path)
@@ -238,6 +289,7 @@ def write_cad_graph_entities(
     program_id: str = "cadqaprog:shared",
     state_id: str = "state-1",
     entities: list[tuple[str, str]],
+    regions: list[UUID] | None = None,
 ) -> None:
     point = pa.struct([("x", pa.float64()), ("y", pa.float64()), ("z", pa.float64())])
     bbox = pa.struct([("min", point), ("max", point)])
@@ -305,6 +357,18 @@ def write_cad_graph_entities(
         else:
             group["vertex"] = {"fingerprint_sha256": fingerprint}
         attribute_values.append(group)
+    for region_key in regions or []:
+        cad_graph_keys.append(region_key)
+        entity_categories.append("region")
+        state_ids.append(None)
+        attribute_values.append(
+            {
+                "face": None,
+                "edge": None,
+                "vertex": None,
+                "solid_state": None,
+            }
+        )
     table = pa.table(
         {
             "program_id": [program_id] * len(cad_graph_keys),
@@ -312,6 +376,50 @@ def write_cad_graph_entities(
             "node_type": entity_categories,
             "state_id": state_ids,
             "attributes": pa.array(attribute_values, type=attributes),
+        }
+    )
+    pq.write_table(table, path)
+
+
+def write_cad_graph_measurements(
+    path: Path,
+    *,
+    program_id: str = "cadqaprog:shared",
+    measurements: list[tuple[UUID, str, dict[str, Any]]],
+) -> None:
+    """Write the CAD graph entity measurements the scene reads for references."""
+
+    point = pa.struct([("x", pa.float64()), ("y", pa.float64()), ("z", pa.float64())])
+    value = pa.struct(
+        [
+            ("kind", pa.string()),
+            ("scalar", pa.float64()),
+            ("integer", pa.int64()),
+            ("boolean", pa.bool_()),
+            ("point", point),
+        ]
+    )
+    values = [
+        {
+            "kind": "scalar",
+            "scalar": None,
+            "integer": None,
+            "boolean": None,
+            "point": None,
+            **measurement,
+        }
+        for _, _, measurement in measurements
+    ]
+    table = pa.table(
+        {
+            "program_id": [program_id] * len(measurements),
+            "subject_node_id": pa.array(
+                [entity_key for entity_key, _, _ in measurements], type=pa.uuid()
+            ),
+            "measurement_type": [
+                measurement_kind for _, measurement_kind, _ in measurements
+            ],
+            "value": pa.array(values, type=value),
         }
     )
     pq.write_table(table, path)

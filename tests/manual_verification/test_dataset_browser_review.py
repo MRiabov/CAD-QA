@@ -26,6 +26,7 @@ from browser_fixtures import (
     post_json,
     write_absence_ledger,
     write_cad_graph_entities,
+    write_cad_graph_measurements,
     write_definitions,
     write_release,
     write_residual_ledger,
@@ -33,7 +34,7 @@ from browser_fixtures import (
 )
 from dataset_browser import LedgerStore, TaskIndex, build_handler
 from task_bindings import GraphIndex, graph_entity_paths, load_task_definitions
-from task_geometry import edge_fingerprint, face_fingerprint
+from task_geometry import edge_center, edge_fingerprint, face_center, face_fingerprint
 from task_ledgers import (
     absence_page,
     load_absence_ledger,
@@ -319,6 +320,241 @@ def test_scene_is_neutral_without_a_graph(tmp_path: Path) -> None:
     scene = index.scene(TASKS[0][0])
     assert scene.labels == []
     assert {item.key for item in scene.legend} == {"body", "edge"}
+
+
+def test_release_scene_labels_the_closest_comparison_reference(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    edges = list(shape.Edges())
+    target = max(edges, key=lambda candidate: candidate.Length())
+    reference_long = next(
+        edge for edge in edges if edge.Length() == pytest.approx(10.0)
+    )
+    reference_short = next(
+        edge for edge in edges if edge.Length() == pytest.approx(5.0)
+    )
+    target_key = cad_graph_key("cadqaprog:shared", "edge", edge_fingerprint(target))
+    long_key = cad_graph_key(
+        "cadqaprog:shared", "edge", edge_fingerprint(reference_long)
+    )
+    short_key = cad_graph_key(
+        "cadqaprog:shared", "edge", edge_fingerprint(reference_short)
+    )
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[
+            ("edge", edge_fingerprint(target)),
+            ("edge", edge_fingerprint(reference_long)),
+            ("edge", edge_fingerprint(reference_short)),
+        ],
+    )
+    write_cad_graph_measurements(
+        graph / "measurements.parquet",
+        measurements=[
+            (target_key, "length", {"kind": "scalar", "scalar": 20.0}),
+            (long_key, "length", {"kind": "scalar", "scalar": 10.0}),
+            (short_key, "length", {"kind": "scalar", "scalar": 5.0}),
+        ],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={task[0]: (target_key, [(1, "comparison", [target_key])])},
+        checks={
+            task[0]: {1: {"comparison": {"measurement": "length", "comparator": "gt"}}}
+        },
+        references={task[0]: {1: [long_key, short_key]}},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    references = [label for label in scene.labels if label.text == "1-ref"]
+    assert len(references) == 1
+    assert references[0].position == pytest.approx(edge_center(reference_long))
+    assert any(part.key == "clue-1-ref" for part in scene.parts)
+
+
+def test_release_scene_labels_every_relation_reference(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    target = max(shape.Edges(), key=lambda candidate: candidate.Length())
+    faces = list(shape.Faces())
+    top = max(faces, key=lambda face: face.Center().z)
+    bottom = min(faces, key=lambda face: face.Center().z)
+    target_key = cad_graph_key("cadqaprog:shared", "edge", edge_fingerprint(target))
+    top_key = cad_graph_key("cadqaprog:shared", "face", face_fingerprint(top))
+    bottom_key = cad_graph_key("cadqaprog:shared", "face", face_fingerprint(bottom))
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[
+            ("edge", edge_fingerprint(target)),
+            ("face", face_fingerprint(top)),
+            ("face", face_fingerprint(bottom)),
+        ],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={task[0]: (target_key, [(1, "relation", [target_key])])},
+        checks={task[0]: {1: {"relation": {"relation_type": "has_edge"}}}},
+        references={task[0]: {1: [top_key, bottom_key]}},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    positions = {
+        tuple(round(value, 4) for value in label.position)
+        for label in scene.labels
+        if label.text == "1-ref"
+    }
+    assert positions == {
+        tuple(round(value, 4) for value in face_center(top)),
+        tuple(round(value, 4) for value in face_center(bottom)),
+    }
+
+
+def test_release_scene_marks_a_region_reference_at_its_centroid(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    top = max(shape.Faces(), key=lambda face: face.Center().z)
+    target_key = cad_graph_key("cadqaprog:shared", "face", face_fingerprint(top))
+    region_key = uuid4()
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[("face", face_fingerprint(top))],
+        regions=[region_key],
+    )
+    write_cad_graph_measurements(
+        graph / "measurements.parquet",
+        measurements=[
+            (
+                target_key,
+                "centroid",
+                {"kind": "point", "point": {"x": 0.0, "y": 0.0, "z": 5.0}},
+            ),
+            (
+                region_key,
+                "centroid",
+                {"kind": "point", "point": {"x": 1.0, "y": 2.0, "z": 2.0}},
+            ),
+        ],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={task[0]: (target_key, [(1, "comparison", [target_key])])},
+        checks={
+            task[0]: {
+                1: {
+                    "comparison": {
+                        "measurement": "centroid_z",
+                        "comparator": "gt",
+                    }
+                }
+            }
+        },
+        references={task[0]: {1: [region_key]}},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    reference = next(label for label in scene.labels if label.text == "1-ref")
+    # A point label sits above its marker on a leader line.
+    assert reference.position[:2] == pytest.approx((1.0, 2.0))
+    assert reference.position[2] > 2.0
+    assert any(part.key == "clue-1-ref" and part.marker for part in scene.parts)
+
+
+def test_release_scene_labels_a_pair_answer_question_reference(
+    tmp_path: Path,
+) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    faces = list(shape.Faces())
+    top = max(faces, key=lambda face: face.Center().z)
+    bottom = min(faces, key=lambda face: face.Center().z)
+    top_key = cad_graph_key("cadqaprog:shared", "face", face_fingerprint(top))
+    bottom_key = cad_graph_key("cadqaprog:shared", "face", face_fingerprint(bottom))
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[
+            ("face", face_fingerprint(top)),
+            ("face", face_fingerprint(bottom)),
+        ],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={
+            task[0]: (
+                top_key,
+                [(1, "property", [bottom_key])],
+            )
+        },
+        reference_clue_ids={task[0]: f"{task[0]}:clue-1"},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    reference = next(label for label in scene.labels if label.text == "Q-ref,1")
+    assert reference.position == pytest.approx(face_center(bottom))
+    assert reference.color == TARGET_COLOR
 
 
 def write_ledgers(tmp_path: Path) -> tuple[Path, Path]:

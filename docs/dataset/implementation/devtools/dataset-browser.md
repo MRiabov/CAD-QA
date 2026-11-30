@@ -1,7 +1,9 @@
 # Dataset browser
 
 **Status:** available, 2026-11-23; broadened from a task-list viewer into the
-one human review frontend on 2026-11-27. Browsing a release table or the
+one human review frontend on 2026-11-27; a release clue reference marks its
+closest compared member and falls back to a graph-centroid point when it is not
+on the final solid, 2026-11-30. Browsing a release table or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 clue-coloured scene with clue labels, the `pending` verdict, the per-card
@@ -119,7 +121,10 @@ the CAD graph: the release row does not carry the clue-to-entity binding. The
 browser matches a graph entity to the shape by the geometric fingerprint — face
 centroid, area, normal, and bounding box; unordered edge endpoints, length, and
 centroid; vertex point — and two entities in one state and category with the
-same fingerprint are rejected at graph build, so the match is unique.
+same fingerprint are rejected at graph build, so the match is unique. A clue
+reference comes from the reference rows the definition recorded, and the
+comparison that picks its closest member reads the graph's
+`measurements.parquet`, which sits beside `nodes.parquet` in each `02c` part.
 
 The scene has four toggles, all on by default. **x-ray** draws the target and
 clue-bound entities through the solid, so an occluded target edge or a face
@@ -320,12 +325,28 @@ bare clue number for the set a clue leaves, and `<order>-ref` for a clue
 reference. One entity can carry more than one binding — the chamfer record's two
 clues name the same back face — so a shared entity is drawn once in its earliest
 binding's colour (the target is earliest) and labelled with every binding it
-carries, such as `Q-ref,1-ref,2-ref` or `T,1`. A binding that resolves to
-several entities — a reference filter such as `axis: +x`, or the set a clue
-leaves — gives every one of those entities its own sprite, so a coloured entity
-is never left unlabelled. The legend has one row per distinct label, however
-many entities carry it. A task whose definition or graph is unavailable keeps
-the neutral single-colour scene.
+carries, such as `Q-ref,1-ref,2-ref` or `T,1`. The set a clue leaves, and a
+pair answer's question reference, resolve to every member and give each one its
+own sprite, so a coloured entity is never left unlabelled. The legend has one
+row per distinct label, however many entities carry it. A task whose definition
+or graph is unavailable keeps the neutral single-colour scene.
+
+A release scene resolves a clue reference from the reference rows the
+`TaskDefinition` records (`result.evidence_refs`), not by re-evaluating the
+reference filter. A comparison names a set, and the reviewer needs the member
+the comparison actually turns on, so the browser labels only the **closest
+member**: the member whose reading of the compared measurement is nearest the
+target's while still satisfying the comparator, which is the largest edge
+below the target length for `>`, the smallest above it for `<`. A relation or
+angle-relation reference has no single compared reading, so every member is
+labelled. A reference to a region, feature, or other CAD graph entity that is
+not a final-solid face, edge, or vertex is drawn as a point marker at that
+CAD graph entity's centroid, under the same `<order>-ref` label and connector
+line as a membership probe, so a region reference is findable on the scene
+instead of only in the clue text. The marker is an answer cue: the `solution`
+toggle hides it with the other highlights. An entity the graph measures no
+centroid for is left in the clue text. Gold mode keeps its own descriptor
+resolution, described under [Gold oracles](#gold-oracles).
 
 `vp check` formats, lints, and checks the app; `vp build` writes `dist/`. The
 workflow is the `vite-plus` skill. `vp test` is available for component tests
@@ -413,11 +434,13 @@ stays visible. Labels keep one screen size as the camera zooms, so a label does
 not cover the shape the reviewer is looking at, and a long merged label shrinks
 to fit its card.
 
-Only a `face`, `edge`, or `vertex` reference has an entity on the final solid.
-A `solid_state`, `region`, `feature`, CadQuery-profile, or operation reference
-stays in the clue text and is not coloured: the final solid does not carry those
-entities. A record whose target is one of them keeps the neutral scene, and the
-`Target category` row in the `Other` group says why.
+In gold mode only a `face`, `edge`, or `vertex` reference has an entity on the
+final solid. A `solid_state`, `region`, `feature`, CadQuery-profile, or
+operation reference stays in the clue text and is not coloured: the final solid
+does not carry those entities. The release scene instead marks a reference node
+that has a graph centroid as a point, as described under
+[Frontend](#frontend). A record whose target is one of them keeps the neutral
+scene, and the `Target category` row in the `Other` group says why.
 
 ## Human step
 
