@@ -12,6 +12,12 @@ release from the external dataset metadata.
   supplemental deltas, derived `tier`, `cadevolve_program_family_id`,
   `policy_version`, `seed`, the policy values, counts, and exclusions.
 
+The `01b` completion marker's `row_count` is the active set size, not the number
+of selection rows. Reserve rows are selected and fetched but not normalized
+until `03c` promotes one, and the `05` program chain enters at this active count
+([`05-validate-and-export-release.md`](05-validate-and-export-release.md#failure-record)).
+A supplemental delta adds to the count; a promoted reserve row moves into it.
+
 The run manifest records the `SelectionPolicy` values, its canonical hash, and
 the seed. A changed policy or seed changes `run_id` and requires a new run
 directory. See

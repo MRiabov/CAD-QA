@@ -220,8 +220,12 @@ func (e *environment) expandProgramPool(ctx context.Context, request iocontracts
 	if err != nil {
 		return 0, err
 	}
+	// 01b's marker counts the active set, not every selected row: the reserve
+	// rows in `selection.Rows` are fetched by 01c but never normalized or
+	// graphed until 03c promotes one, so counting them here would make 05's
+	// program-chain reconciliation see programs that never entered 01d.
 	if err := e.writeMarker(iocontracts.Stem01bSelectProgramPool, e.pipelineStageIdentityValue(iocontracts.Stem01bSelectProgramPool), pipelineStageResult{
-		RowCount: int64(len(selection.Rows) + output.Added),
+		RowCount: int64(len(selection.ActiveIDs) + output.Added),
 		Outputs:  map[string]string{"delta": output.PartPath},
 	}); err != nil {
 		return 0, err
