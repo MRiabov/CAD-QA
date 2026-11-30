@@ -26,7 +26,7 @@ import (
 // ConstructorVersion is the 03b-M3 constructor version. The fact vocabulary, the
 // answer vocabulary, the choice-pool rule, and the cost constants are part of it
 // (TG-13).
-const ConstructorVersion = "03b-m3-v6"
+const ConstructorVersion = "03b-m3-v7"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool

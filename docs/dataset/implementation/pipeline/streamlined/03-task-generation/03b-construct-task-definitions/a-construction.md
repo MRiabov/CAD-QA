@@ -80,6 +80,11 @@ TRANSFORM:
 
 - bind the target directly when the category has exactly one instance, otherwise
   by the ordered clues; the binding resolves to exactly one entity
+- never bind a CadQuery profile target directly: a 0-clue CadQuery profile task
+  is rejected as `no_cover` with detail "a CadQuery profile target needs a
+  clue", because the CadQuery profile is a construction-only entity and its
+  area is a 2D sketch property (a shortcut); a clue-bearing CadQuery profile
+  task is unaffected
 - a value answer binds the entity the clues end on; the answer-equivalent set
   may hold several equal-answer entities, and the kept definition binds the
   first witness in stable candidate order (`DS-REQ-15`, `DS-REQ-35`); a scalar

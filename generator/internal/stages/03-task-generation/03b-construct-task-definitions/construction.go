@@ -279,6 +279,15 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if len(chain) > p.limits.Rechecks {
 		return iocontracts.TaskDefinition{}, nil, errConstructionBudget
 	}
+	// A CadQuery profile target is always bound by a clue. A CadQuery profile
+	// is a construction-only entity and its area is a 2D sketch property, so a
+	// 0-clue CadQuery profile task is a shortcut, not a shape-dependent answer.
+	if len(chain) == 0 && projected.category == iocontracts.TargetCadQueryProfile {
+		return iocontracts.TaskDefinition{}, &rejection{
+			reason: "no_cover",
+			detail: "a CadQuery profile target needs a clue; a 0-clue CadQuery profile task is a shortcut",
+		}, nil
+	}
 	p.recordCost(func(sample *constructionCost) { sample.Rechecks = len(chain) })
 	before, after, final := applyChain(possible, chain)
 	evidence, err := projected.answerEvidence(p.graph, witness, final)

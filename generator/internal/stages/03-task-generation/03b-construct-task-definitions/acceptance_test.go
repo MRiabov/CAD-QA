@@ -178,3 +178,56 @@ func Test03bNecessaryClueBound(t *testing.T) {
 		t.Fatalf("no chain at the necessary-clue bound was accepted")
 	}
 }
+
+// Test03bZeroClueProfileTargetIsRejected pins that a CadQuery profile target
+// always needs a clue: a 0-clue CadQuery profile task is a 2D sketch area, a
+// shortcut, so construction stops with no_cover instead of writing the
+// definition.
+func Test03bZeroClueProfileTargetIsRejected(t *testing.T) {
+	programText := "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\nplane = top.workplane()\nhole = plane.circle(2)\nresult = hole.cutBlind(-2)\n"
+	graphDirectory, program := buildGraph(t, programText)
+	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
+		Split:                    iocontracts.SplitTrain,
+		GraphDirectory:           graphDirectory,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetCadQueryProfile, iocontracts.AnswerArea, iocontracts.FormatNumber)
+	if err != nil {
+		t.Fatalf("project profile answers: %v", err)
+	}
+	if projected.size() != 1 {
+		t.Fatalf("profile candidates = %d, want 1", projected.size())
+	}
+	builds := []struct {
+		name string
+		run  func() (iocontracts.TaskDefinition, *rejection, error)
+	}{
+		{"witness", func() (iocontracts.TaskDefinition, *rejection, error) {
+			return pass.constructWitness(projected, 0, 0)
+		}},
+		{"given", func() (iocontracts.TaskDefinition, *rejection, error) {
+			return pass.constructGiven(projected, nil)
+		}},
+	}
+	for _, build := range builds {
+		definition, rejected, err := build.run()
+		if err != nil {
+			t.Fatalf("%s: construct: %v", build.name, err)
+		}
+		if rejected == nil {
+			t.Fatalf("%s: a 0-clue profile task was constructed as %s", build.name, definition.TaskID)
+		}
+		if rejected.reason != "no_cover" {
+			t.Fatalf("%s: rejection = %q, want no_cover", build.name, rejected.reason)
+		}
+		if !strings.Contains(rejected.detail, "profile") || !strings.Contains(rejected.detail, "clue") {
+			t.Fatalf("%s: detail %q does not name the profile target's missing clue", build.name, rejected.detail)
+		}
+	}
+}

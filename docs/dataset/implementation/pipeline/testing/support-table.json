@@ -3,10 +3,10 @@
     "dimension": "target_category",
     "dimension_value": "cadquery_profile",
     "task_reasoning_step_count": 1,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "979c83f5f66f374a1be68d6d3d672e1d1a3e14223985deebbb17c6ebfe076850"
+    "reason_code": "no_valid_construction",
+    "witness_program_sha256": null
   },
   {
     "dimension": "target_category",
@@ -588,10 +588,10 @@
     "dimension": "answer_meaning",
     "dimension_value": "area",
     "task_reasoning_step_count": 1,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "979c83f5f66f374a1be68d6d3d672e1d1a3e14223985deebbb17c6ebfe076850"
+    "reason_code": "no_valid_construction",
+    "witness_program_sha256": null
   },
   {
     "dimension": "answer_meaning",

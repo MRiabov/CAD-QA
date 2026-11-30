@@ -41,6 +41,12 @@ measurement instance, but no P0 task uses one. A task target and an answer
 measurement are different: the target is the entity the task asks about; the
 answer meaning says what is reported about it.
 
+A CadQuery profile target is always bound by a clue. A 0-clue CadQuery profile
+task is not constructed: the CadQuery profile is a construction-only entity and
+its area is a 2D sketch property, so the task is a shortcut. The rejection
+reason is `no_cover`, and its detail says the CadQuery profile target needs a
+clue. A clue-bearing CadQuery profile task is not affected by this rule.
+
 ## Task clue predicate schema
 
 A task clue is one typed predicate. It is not a sentence template.
