@@ -1,5 +1,12 @@
 import type { TaskQuery } from "./api";
-import type { Facets, ReviewQueueEntry, ReviewQueuePage, TaskPage, TaskSummary } from "./types";
+import type {
+  Facets,
+  ReviewQueueEntry,
+  ReviewQueuePage,
+  ReviewVerdict,
+  TaskPage,
+  TaskSummary,
+} from "./types";
 
 interface TaskListProps {
   facets: Facets | null;
@@ -39,11 +46,10 @@ function Select({
   );
 }
 
-function QueueMeta({ entry, gold }: { entry: ReviewQueueEntry; gold: boolean }) {
+function QueueMeta({ entry }: { entry: ReviewQueueEntry }) {
   const cell = entry.cell;
   return (
     <span className="task-card-queue">
-      {gold ? null : <span className={`verdict-badge ${entry.verdict}`}>{entry.verdict}</span>}
       <span className="queue-cell">
         {cell.clue_type} · {cell.answer_meaning} · {cell.answer_format} · step {entry.tier}
       </span>
@@ -52,6 +58,27 @@ function QueueMeta({ entry, gold }: { entry: ReviewQueueEntry; gold: boolean }) 
       </span>
     </span>
   );
+}
+
+interface VerdictBadge {
+  label: string;
+  className: ReviewVerdict;
+}
+
+function verdictBadge(task: TaskSummary): VerdictBadge | null {
+  // A release row's ledger verdict and a gold record's record state are the
+  // same thing to the reviewer: the card's verdict. Read either into one badge.
+  if (task.review_verdict !== null) {
+    return { label: task.review_verdict, className: task.review_verdict };
+  }
+  if (task.verification_status === null) return null;
+  if (task.rejection_reason !== null) {
+    return { label: "rejected", className: "defect" };
+  }
+  return {
+    label: task.verification_status,
+    className: task.verification_status === "verified" ? "pass" : "pending",
+  };
 }
 
 function TaskCard({
@@ -67,6 +94,7 @@ function TaskCard({
   entry: ReviewQueueEntry | null;
   gold: boolean;
 }) {
+  const badge = verdictBadge(task);
   return (
     <button type="button" className={`task-card${active ? " active" : ""}`} onClick={onSelect}>
       <span className="task-card-head">
@@ -75,23 +103,13 @@ function TaskCard({
             ? `${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`
             : `${task.split} · ${task.subset} · ${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`}
         </span>
-        {gold && task.verification_status !== null ? (
-          <span
-            className={`verdict-badge ${
-              task.rejection_reason !== null
-                ? "defect"
-                : task.verification_status === "verified"
-                  ? "pass"
-                  : "pending"
-            }`}
-          >
-            {task.rejection_reason !== null ? "rejected" : task.verification_status}
-          </span>
-        ) : null}
+        {badge === null ? null : (
+          <span className={`verdict-badge ${badge.className}`}>{badge.label}</span>
+        )}
       </span>
       <span className="task-card-prompt">{task.preview}</span>
       <span className="task-card-answer">{task.answer}</span>
-      {entry === null ? null : <QueueMeta entry={entry} gold={gold} />}
+      {entry === null ? null : <QueueMeta entry={entry} />}
     </button>
   );
 }

@@ -67,6 +67,7 @@ export interface TaskSummary {
   task_reasoning_step_count: number;
   program_id: string;
   preview: string;
+  review_verdict: ReviewVerdict | null;
   verification_status: VerificationStatus | null;
   rejection_reason: string | null;
 }

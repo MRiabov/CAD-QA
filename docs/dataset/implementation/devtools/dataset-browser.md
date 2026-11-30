@@ -4,9 +4,10 @@
 one human review frontend on 2026-11-27. Browsing a release table or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
-clue-coloured scene with clue labels, the `pending` verdict, the floor axes
-grid, and the read-only absence and geometry residual ledger views are
-`available`, as is the clipboard diagnostics hand-off.
+clue-coloured scene with clue labels, the `pending` verdict, the per-card
+verdict badge for both inputs, the floor axes grid, and the read-only absence
+and geometry residual ledger views are `available`, as is the clipboard
+diagnostics hand-off.
 
 `tools/manual-verification/dataset_browser.py` serves a local JSON API over one
 release `release.parquet`, one directory of
@@ -246,7 +247,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | Route | Returns |
 |---|---|
 | `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the filter values the data contains, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
-| `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries. `order=random` with a `seed` is stable. |
+| `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
 | `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values. |
@@ -269,8 +270,14 @@ replaces the file order with the priority order while keeping the same list
 and filters, so the queue is a sort over the Tasks view. The priority is the
 coverage gap for a release and the verdict state for gold; gold opens in the
 queue order because its input is the review set, and the toggle returns it to
-file order. A gold queue entry adds its cell and reason under the card, and the
-card keeps its own gold status badge at the top right. The detail panel groups
+file order. Every card carries one verdict badge at the top right, whichever
+input it came from: a release row's latest ledger verdict (`pass`, `pending`,
+`defect`) or a gold record's state (`proposed`, `verified`, `stale`,
+`rejected`). A release row with no row for its current
+`(definition_sha256, prompt_sha256)` key carries no badge, so a verdict against
+an older definition or prompt does not label the task the reviewer would open
+now. A queue entry adds its cell and reason under the card rather than
+repeating the badge. The detail panel groups
 its content into `Task`, `Solution`, and `Other`, in that order. `Task` holds
 the `Full prompt`, the question, the program, and, for a gold record, the clue
 chain; `Solution` holds the answer, the verification, and the gold query;

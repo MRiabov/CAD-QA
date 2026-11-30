@@ -584,6 +584,59 @@ def test_review_store_supersedes_and_requires_a_defect_note(tmp_path: Path) -> N
         store.append(row, ReviewVerdict.DEFECT, "  ", "f" * 64, 1)
 
 
+def test_page_summary_carries_the_latest_release_verdict(tmp_path: Path) -> None:
+    """A release card reads its verdict from the ledger, as a gold card reads its state."""
+
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions)
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    index = TaskIndex(
+        load_release_rows(table), tmp_path / "cache", "release", review_store=store
+    )
+
+    def verdicts() -> dict[str, ReviewVerdict | None]:
+        page = index.page(
+            offset=0,
+            limit=50,
+            search="",
+            split="",
+            subset="",
+            target_category="",
+            answer_meaning="",
+            order="file",
+            seed="0",
+        )
+        return {task.task_id: task.review_verdict for task in page.tasks}
+
+    assert set(verdicts().values()) == {None}
+
+    row = index.by_id["cadqatask:aaa"]
+    store.append(
+        row, ReviewVerdict.DEFECT, "the target edge is the wrong one", "d" * 64, 1
+    )
+    assert verdicts()["cadqatask:aaa"] is ReviewVerdict.DEFECT
+
+    store.append(row, ReviewVerdict.PASS, None, "e" * 64, 1)
+    assert verdicts()["cadqatask:aaa"] is ReviewVerdict.PASS
+    assert verdicts()["cadqatask:bbb"] is None
+
+    # A verdict against an older prompt key does not label the current card.
+    store.append(
+        row.model_copy(update={"prompt_sha256": "f" * 64}),
+        ReviewVerdict.DEFECT,
+        "the older prompt was wrong",
+        "f" * 64,
+        1,
+    )
+    assert verdicts()["cadqatask:aaa"] is ReviewVerdict.PASS
+
+
 def test_api_records_a_review_and_reads_it_back(tmp_path: Path) -> None:
     pytest.importorskip("cadquery")
     table = tmp_path / "release.parquet"
@@ -628,6 +681,11 @@ def test_api_records_a_review_and_reads_it_back(tmp_path: Path) -> None:
         latest = get_json(f"{origin}/api/reviews?task_id=cadqatask:aaa")
         assert latest["review"]["verdict"] == "pass"
         assert latest["review"]["scene_version"] == SCENE_VERSION
+
+        page = get_json(f"{origin}/api/tasks?limit=50")
+        verdicts = {task["task_id"]: task["review_verdict"] for task in page["tasks"]}
+        assert verdicts["cadqatask:aaa"] == "pass"
+        assert verdicts["cadqatask:bbb"] is None
     finally:
         server.shutdown()
         server.server_close()

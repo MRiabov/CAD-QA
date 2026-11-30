@@ -150,6 +150,14 @@ class DiagnosticEntry(BaseModel):
     value: str = Field(min_length=1, max_length=500)
 
 
+class ReviewVerdict(StrEnum):
+    """The closed verdict set of the task review ledger."""
+
+    PENDING = "pending"
+    PASS = "pass"
+    DEFECT = "defect"
+
+
 class TaskRow(BaseModel):
     """One task the browser shows, from a release table or a gold record.
 
@@ -195,6 +203,7 @@ class TaskSummary(BaseModel):
     task_reasoning_step_count: int = Field(ge=0)
     program_id: str = Field(min_length=1)
     preview: str = Field(min_length=1, max_length=240)
+    review_verdict: ReviewVerdict | None = Field(default=None)
     verification_status: str | None = Field(default=None)
     rejection_reason: str | None = Field(default=None)
 
@@ -459,8 +468,13 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
     )
 
 
-def summary(row: TaskRow) -> TaskSummary:
-    """One list row for the browser."""
+def summary(row: TaskRow, review: TaskReview | None = None) -> TaskSummary:
+    """One list row for the browser.
+
+    A release row's verdict comes from the task review ledger and is passed in,
+    because the row itself does not carry it; a gold record's state comes from
+    the record. Both become the card's verdict badge in the frontend.
+    """
 
     oracle = row.oracle
     return TaskSummary(
@@ -473,6 +487,7 @@ def summary(row: TaskRow) -> TaskSummary:
         task_reasoning_step_count=row.task_reasoning_step_count,
         program_id=row.program_id,
         preview=row.preview,
+        review_verdict=review.verdict if review is not None else None,
         verification_status=(
             oracle.verification.status.value if oracle is not None else None
         ),
@@ -505,14 +520,6 @@ def detail(row: TaskRow) -> TaskDetail:
         diagnostics=row.diagnostics,
         oracle=row.oracle,
     )
-
-
-class ReviewVerdict(StrEnum):
-    """The closed verdict set of the task review ledger."""
-
-    PENDING = "pending"
-    PASS = "pass"
-    DEFECT = "defect"
 
 
 class TaskReview(BaseModel):
@@ -597,6 +604,19 @@ class ReviewStore:
         self.definition_hashes = definition_hashes
         self.reviewer = reviewer
         self._lock = threading.Lock()
+        self._latest: dict[tuple[str, str, str], TaskReview] | None = None
+
+    def _latest_by_key(self) -> dict[tuple[str, str, str], TaskReview]:
+        """The ledger's last row per review key, read once per ledger state."""
+
+        if self._latest is None:
+            latest: dict[tuple[str, str, str], TaskReview] = {}
+            for review in self.reviews():
+                latest[
+                    (review.task_id, review.definition_sha256, review.prompt_sha256)
+                ] = review
+            self._latest = latest
+        return self._latest
 
     @property
     def enabled(self) -> bool:
@@ -648,14 +668,19 @@ class ReviewStore:
 
         if definition_sha256 is None or prompt_sha256 is None:
             return None
-        matching = [
-            review
-            for review in self.reviews()
-            if review.task_id == task_id
-            and review.definition_sha256 == definition_sha256
-            and review.prompt_sha256 == prompt_sha256
-        ]
-        return matching[-1] if matching else None
+        return self._latest_by_key().get((task_id, definition_sha256, prompt_sha256))
+
+    def latest_for_row(self, row: TaskRow) -> TaskReview | None:
+        """The latest row for the row's current definition and prompt key.
+
+        A row from a release table has no definition hash until the index
+        attaches one, so the store's definition map is the fallback.
+        """
+
+        definition_sha256 = row.definition_sha256 or self.definition_hashes.get(
+            row.task_id
+        )
+        return self.latest_for(row.task_id, definition_sha256, row.prompt_sha256)
 
     def append(
         self,
@@ -708,6 +733,7 @@ class ReviewStore:
             temporary = self.ledger_path.with_name(self.ledger_path.name + ".tmp")
             pq.write_table(combined, temporary)
             os.replace(temporary, self.ledger_path)
+        self._latest = None
         return review
 
 

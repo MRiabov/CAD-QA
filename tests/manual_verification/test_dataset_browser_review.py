@@ -175,6 +175,7 @@ def test_queue_orders_by_gap_then_tier_target(tmp_path: Path) -> None:
     page = queue.page(rows, offset=0, limit=50)
     assert entry(page, "cadqatask:a").coverage_gap is False
     assert entry(page, "cadqatask:a").verdict is ReviewVerdict.PASS
+    assert entry(page, "cadqatask:a").task.review_verdict is ReviewVerdict.PASS
     # The 7-step cell is still uncovered, so those tasks lead the queue.
     assert {item.task.task_id for item in page.entries[:2]} == {
         "cadqatask:d",

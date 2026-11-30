@@ -74,6 +74,7 @@ from task_release import (
     ReviewStore,
     TaskDetail,
     TaskPage,
+    TaskReview,
     TaskRow,
     default_review_ledger_path,
     detail,
@@ -203,6 +204,7 @@ class TaskIndex:
         self.scene_lock = threading.Lock()
         self.definitions = definitions or {}
         self.graph = graph
+        self.review_store = review_store
         self.review_queue = review_queue
         self.gold_store = gold_store
         for row in self.rows:
@@ -275,6 +277,13 @@ class TaskIndex:
             rows = [row for row in rows if row.answer_meaning == answer_meaning]
         return rows
 
+    def _latest_review(self, row: TaskRow) -> TaskReview | None:
+        """One task's current verdict, or none when the ledger has no row for it."""
+
+        if self.review_store is None:
+            return None
+        return self.review_store.latest_for_row(row)
+
     def page(
         self,
         *,
@@ -306,7 +315,7 @@ class TaskIndex:
             total=total,
             offset=offset,
             limit=limit,
-            tasks=[summary(row) for row in window],
+            tasks=[summary(row, self._latest_review(row)) for row in window],
         )
 
     def queue(

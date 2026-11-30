@@ -21,7 +21,14 @@ from pathlib import Path
 import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
 from task_oracle_schema import TaskOracle, VerificationStatus
-from task_release import ReviewStore, ReviewVerdict, TaskRow, TaskSummary, summary
+from task_release import (
+    ReviewStore,
+    ReviewVerdict,
+    TaskReview,
+    TaskRow,
+    TaskSummary,
+    summary,
+)
 
 SUPPORT_COLUMNS = {
     "dimension",
@@ -184,29 +191,16 @@ class ReviewQueue:
     ) -> ReviewQueuePage:
         """Order the filtered rows by coverage gap and slice one page."""
 
-        latest: dict[tuple[str, str, str], tuple[ReviewVerdict, str]] = {}
-        for review in self.review_store.reviews():
-            latest[(review.task_id, review.definition_sha256, review.prompt_sha256)] = (
-                review.verdict,
-                review.reviewed_at,
-            )
-
-        def current(row: TaskRow) -> tuple[ReviewVerdict, str] | None:
-            definition_sha256 = (
-                row.definition_sha256
-                or self.review_store.definition_hashes.get(row.task_id)
-            )
-            if definition_sha256 is None or row.prompt_sha256 is None:
-                return None
-            return latest.get((row.task_id, definition_sha256, row.prompt_sha256))
+        def current(row: TaskRow) -> TaskReview | None:
+            return self.review_store.latest_for_row(row)
 
         cells_by_task: dict[str, list[ReviewCell]] = {}
         cell_passes: dict[tuple[str, str, str, int], set[str]] = {}
         tier_tasks: dict[int, set[str]] = {}
         tier_passes: dict[int, set[str]] = {}
         for row in self.rows:
-            verdict = current(row)
-            passed = verdict is not None and verdict[0] is ReviewVerdict.PASS
+            review = current(row)
+            passed = review is not None and review.verdict is ReviewVerdict.PASS
             if passed:
                 tier_passes.setdefault(row.task_reasoning_step_count, set()).add(
                     row.task_id
@@ -246,13 +240,15 @@ class ReviewQueue:
                 reason = ReviewQueueReason.STEP_ORDER
             else:
                 reason = ReviewQueueReason.STABLE_ORDER
-            verdict, reviewed_at = current(row) or (ReviewVerdict.PENDING, None)
+            review = current(row)
             entry = ReviewQueueEntry(
-                task=summary(row),
+                task=summary(row, review),
                 cell=(uncovered[0] if uncovered else cells[0]),
                 tier=step,
-                verdict=verdict,
-                reviewed_at=reviewed_at,
+                verdict=(
+                    review.verdict if review is not None else ReviewVerdict.PENDING
+                ),
+                reviewed_at=review.reviewed_at if review is not None else None,
                 coverage_gap=has_gap,
                 reason=reason,
             )

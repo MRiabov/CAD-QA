@@ -237,6 +237,7 @@ export default function App() {
       defect_note: note.trim() === "" ? null : note.trim(),
     });
     setLoadedReview({ taskId, value });
+    setPageVersion((current) => current + 1);
     setQueueVersion((current) => current + 1);
   };
 
