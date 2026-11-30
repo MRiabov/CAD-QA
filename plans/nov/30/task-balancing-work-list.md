@@ -40,6 +40,73 @@ sequence is:
 The order is a sequence, not a dependency claim: an item may move earlier when
 its listed dependencies are done.
 
+### RB dependency graph and parallel waves
+
+Each item's **Depends on:** line is authoritative; the graph and waves below are
+a derived view of those lines and add no new dependency. A wave is a set of
+items that can run concurrently once the previous wave is complete.
+
+```mermaid
+graph TD
+  RB3["RB3 — stop details, costs.json"] --> RB4["RB4 — measured step count"]
+  RB3 --> RB5
+  RB4 --> RB5["RB5 — target ledger, fill scheduler"]
+  RB5 --> RB6["RB6 — 6–10 assertion, measurement run"]
+  RB5 --> RB8["RB8 — 03d selection, shared evaluator"]
+  RB6 --> RB7["RB7 — lazy supply, pool sizing"]
+  RB8 --> RB9["RB9 — dev mode"]
+  RB8 --> RB10["RB10 — reproducible, cacheable"]
+  RB8 --> RB12["RB12 — release-check parity"]
+  RB9 --> RB11["RB11 — incremental top-up"]
+  RB10 --> RB11
+  RB1["RB1 — family arithmetic"] -.->|invariant in| RB5
+  RB2["RB2 — shape selection"] -.->|invariant in| RB5
+  RB1 -.->|fallback only| RB2
+```
+
+**Hard prerequisites.** `RB3 -> RB4 -> RB5` is a serial trunk. RB5 consumes RB3
+and RB4 and encodes RB1 and RB2 as invariant tests, so those two are not
+separate work. After RB5 the chain forks: RB6 and RB8 are independent (RB6 needs
+RB4 and RB5, RB8 needs RB5), and after RB8 the items RB9, RB10, and RB12 are
+independent. RB11 is the only item blocked by two others, RB9 and RB10. RB7 is
+unblocked once RB6 is done and may run beside RB9, RB10, and RB12, but §1 defers
+it until after RB11 so the dev loop settles first.
+
+**Critical path.** `RB3 -> RB4 -> RB5 -> RB8 -> RB9 (or RB10) -> RB11`. RB6 and
+RB7 form a side branch off RB5. Parallel work shortens the schedule only in the
+two windows after RB5 and after RB8; it cannot shorten the trunk.
+
+| Wave | Concurrent items | Blocked by |
+|---|---|---|
+| 0 | RB3 | none |
+| 1 | RB4 | RB3 |
+| 2 | RB5 | RB3, RB4 |
+| 3 | RB6, RB8 | RB5 (RB6 also RB4) |
+| 4 | RB7, RB9, RB10, RB12 | RB6 for RB7; RB8 for the rest |
+| 5 | RB11 | RB9, RB10 |
+
+**What limits concurrency.** Parallel agents must not edit the same files. The
+expected collisions, read from the file areas each item names, are:
+
+| File or area | Items | Note |
+|---|---|---|
+| `generator/config/balance.yaml` | RB5, RB6, RB8, RB10 | RB6 and RB8 add keys |
+| `generator/config/release-checks.yaml` | RB5, RB8, RB12 | shared evaluator rows |
+| Run manifest and `run.json` | RB9, RB10, RB11 | serialize these |
+| `03b` package | RB3, RB4, RB5, RB10, RB11 | RB4 and RB5 overlap |
+| `01b` and `01c` program pool | RB7, RB9 | RB7 deferred past RB11 |
+
+Because of these, useful concurrency is about three agents: the serial trunk
+plus two independent tracks after RB5. RB1 and RB2 are fallback work and are not
+scheduled; RB5 carries their invariants.
+
+**Orchestrator assignment.** Give one agent the trunk `RB3 -> RB4 -> RB5`; it
+is a single handoff-free chain and RB5 is the long pole. Then run one agent on
+RB6 (launch its full-pool measurement so its wall-clock overlaps the other
+track) and one on RB8. After RB8, run RB9 and RB10 in series on one agent
+because both add manifest fields, and run RB12 beside them. RB11 follows RB9 and
+RB10. RB7 follows RB6 and is held until RB11 completes.
+
 ### RB1 — Correct the family allocation arithmetic
 
 **State:** proposed, as an invariant and fallback. **Depends on:** none.
