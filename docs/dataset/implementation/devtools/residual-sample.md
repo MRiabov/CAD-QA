@@ -73,11 +73,12 @@ The tool reads exactly these inputs:
   persisted nodes, relations, and measurements;
 - the `02b` runtime parts, for the state and entity tables the graph was built
   from, when the differential needs the state identity;
-- the release table `<run_dir>/05-validate-and-export-release/release.parquet`,
-  only when it exists, for the release program pool filter. The tool does not
-  require a release to run: a pre-release run draws from the pinned `01c` pool
-  and records `release_id` as the computed id for the release the run would
-  produce.
+- the release table `<run_dir>/release/current/release.parquet`, only when it
+  exists, for the release program pool filter. `05` writes the table under
+  `release/<release_id>/` and points `release/current` at it; the `05` pipeline
+  stage directory holds no release table. The tool does not require a release to
+  run: a pre-release run draws from the pinned `01c` pool and records
+  `release_id` as the computed id for the release the run would produce.
 
 The **pinned dataset release program pool** is the selected program set the
 release would draw tasks from: the `01c` pool rows whose `program_id` appears in

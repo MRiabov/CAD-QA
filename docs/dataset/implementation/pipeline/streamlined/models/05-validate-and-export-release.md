@@ -61,6 +61,8 @@ type ReleaseManifest struct { // JSON: manifest.json
 	ReviewLedgerSHA256                *string             `json:"review_ledger_sha256"`
 	AbsenceLedgerSHA256               *string             `json:"absence_ledger_sha256"`
 	ResidualLedgerSHA256              *string             `json:"residual_ledger_sha256"`
+	AcceptedAbsencesSHA256            *string             `json:"accepted_absences_sha256"`
+	AcceptedAbsenceCount              int                 `json:"accepted_absence_count"`
 	FailureCount                      int                 `json:"failure_count"`
 }
 ```
@@ -72,14 +74,16 @@ type ReleaseManifest struct { // JSON: manifest.json
 of the `dataset release task review ledger`, the
 `dataset release absence ledger`, and the
 `dataset release geometry residual ledger`, and excludes them from the identity.
-The external benchmark fields are validation provenance and are excluded for the
-same reason. `support_schema_version` and `support_table_sha256` are also
-validation provenance: the table is a run input that `05` verifies, not a
-release artifact, so it is excluded from `release_id`.
+The accepted-absence document's hash and count are review provenance and are
+excluded for the same reason. The external benchmark fields are validation
+provenance and are excluded for the same reason. `support_schema_version` and
+`support_table_sha256` are also validation provenance: the table is a run input
+that `05` verifies, not a release artifact, so it is excluded from `release_id`.
 
 The support-table fields and the three ledger hashes are null in a `skeleton`
 export: it reads no support table and no ledger. The `full` validation mode
-requires all of them. The external benchmark fields are null at P0 and set at
+requires all of them. The accepted-absence fields are null and 0 when no
+document is supplied. The external benchmark fields are null at P0 and set at
 P1.
 
 ## ExternalBenchmarkProgramSet (Parquet)

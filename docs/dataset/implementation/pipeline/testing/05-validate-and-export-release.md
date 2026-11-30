@@ -143,24 +143,28 @@ the manifest-last rule before `05` exists.
 
 ## Pool verification (pre-release)
 
-`05` cannot run its `full` mode before a release exists, so the absence
-derivation is also verified directly over a real pre-release pool run. The check
-is a Go test in the `05` package and skips when the run directory is absent,
-because run state is repository-external:
+`05`'s `full` mode is not wired until `P0-W6b`, so the absence derivation is
+also verified directly over a real run. The check is a Go test in the `05`
+package and skips when the run directory is absent, because run state is
+repository-external:
 
 ```bash
-CADQA_W3C_RUN_DIR=runs/manual_verification/p0-w3c-absence/runs/run0001 \
-CADQA_W3C_ABSENCE_OUT=runs/manual_verification/p0-w3c-absence \
+CADQA_W3C_RUN_DIR=runs/manual_verification/p0-dev-pass-2026-11-30/runs/run0002 \
+CADQA_W3C_ABSENCE_OUT=runs/manual_verification/p0-w3c-absence/absence-w10 \
   (cd generator && go test -count=1 \
     ./internal/stages/05-validate-and-export-release/ \
     -run TestAbsenceLedgerOverPoolRun)
 ```
 
 `TestAbsenceLedgerOverPoolRun` derives the ledger from the run's failure
-partitions and `GraphCompletenessReport` set, asserts the program rows by reason
-and disposition, asserts that every declared must-extract cell is realized, and
-asserts the blocker set. With `CADQA_W3C_ABSENCE_OUT` set it writes
-`absence-ledger.parquet`, which is the file the dataset browser reads.
+partitions and `GraphCompletenessReport` set, and asserts the invariants the
+contract fixes: one program row per failure record, a reason on every program
+row, every declared must-extract cell realized, one blocker per `extractor_gap`
+row, and a blocked ledger exactly when an `extractor_gap` row exists. The
+failure distribution is not pinned because it belongs to the pool run, not to
+the code. With `CADQA_W3C_ABSENCE_OUT` set it writes `absence-ledger.parquet`,
+which is the file the dataset browser reads. The 2026-11-30 derivation produces
+284 program rows and 19 `extractor_gap` blockers.
 
 The derivation's unit tests are `TestAbsenceLedgerRecordsEveryRejectedProgram`,
 `TestAbsenceLedgerBlocksAnExtractorGap`,

@@ -253,7 +253,6 @@ them in the owner documents before the corresponding pass is evidence.
 | 2 | The extraction-graph oracle does not calibrate the P0 clue vocabulary | Both records are `final_state`, exclude CadQuery profiles, CadQuery workplanes, `uses`, `derived_from`, effects, and selectors, and carry `capabilities: []` | The extraction calibration set covers final-state topology and per-entity measurements on two boxes; provenance, pair relations, effects, and membership are uncalibrated there (the task-construction records and the prompt examples cover the task-side vocabulary) |
 | 3 | The kernel-oracle capture check has no contract | The plan names it; `graph-completeness.md` now scopes it to dev-mode calibration | Production is projection-only, so this is not a release blocker; the dev-mode path still needs a tolerance rule before it is evidence |
 | 4 | No negative control is scheduled | The owner table lists reviews, not mutations | Every green check is unproven until Pass 0 runs |
-| 5 | The failure budget and the absence review gate disagree on extractor gaps | `05` blocks every `extractor_gap` row; this protocol accepts a miss of 5% or less. The W3b pool leaves 36 such rows in three classes: `fingerprint_collision` 23, `missing_state` 12, `internal` 1; the W3c pool run leaves the same 36 | The absence ledger will block a release on rows the budget says the owner may accept. Either the three classes are fixed, or the review gate needs an owner-recorded waiver rule; the budget cannot waive it today |
 | 7 | The `02b` rejection count depends on the cache selected and on execution load | The same pool produced 157 `02b` rejections on W3b (31 `timeout`) and 196 on the W3c run (71 `timeout`); the W3c run used `runs/cache`, not W3b's warm `runs/manual_verification/p0-w3b-full-pool/runs/cache`, so it re-executed 1,304 byte-identical units and 38 formerly successful programs timed out; 28 programs W3b rejected at `02a` now normalize | A cold cache plus a 30-second wall-clock limit turns machine load into a corpus-defect verdict. A new run must select the warm cache or carry forward unit-identical parts; the certification pass must also pin `--jobs` |
 
 Seam 8 closed on 2026-11-28: the owner ruled an invalid final solid is
@@ -262,11 +261,26 @@ degenerate corpus input, so `02c` rejects it as `invalid_final_state`
 ([`EX-32`](../../../docs/dataset/implementation/pipeline/extraction/decisions.md#ex-32--an-invalid-final-solid-is-a-corpus-defect)).
 The accepted-graph and residual pools contain only valid final states, and the
 owner waived the 5% failure budget for this reason in the `P0-W3c` checkpoint.
-The W3c run must recompute `02c` at the new rule set before its counts and draw
+The 2026-11-30 run recomputed `02c` at the new rule set
+(`cadqa-graph-rules-w10`); its accepted graph set and its `v2` residual draw
 reflect the rejection.
 
 Seam 6 closed on 2026-11-28: the owner removed every non-solid bounding box
 (`DS-ADR-24`), so the residual differential compares only the solid state box.
+
+Seam 5 closed on 2026-11-30: the owner waived the 19 `extractor_gap` rows the
+current pool leaves (12 `missing_state`, 5 `fingerprint_collision`, 2
+`internal`). They are 1.3% of the 1,475 programs entering `02b`, and each reason
+class is under 1% of that pipeline stage's input, so the waiver is inside the
+failure budget. The owner declined row-level review; the rows stay in the
+absence ledger, and the review gate accepts them through an accepted-absence
+document keyed by ledger identity
+`(pipeline_stage, subject_kind, subject_identity)`, with a reason and owner. The
+document is `P0-W6c`'s, not the ledger's: the derivation still records every row
+and every `extractor_gap` disposition, and an acceptance that matches no row is
+an input error. The current 19 identities are
+the ones the 2026-11-30 derivation writes under
+`runs/manual_verification/p0-w3c-absence/absence-w10/`.
 
 The dataset release absence and geometry residual review work closed on
 2026-11-27: the contract is in
@@ -281,7 +295,7 @@ and `05` gates on both ledgers.
 | `P0-W3b` | Pass 0 on the completeness report and reconciliation | mutation log | ~30 min |
 | `P2-W4` (optional at P0) | Pass 0 on the oracle checker, and Pass 2 on one hard program with the oracle builder/allowlist diff | mutation log, hand table, and oracle record | when the trigger fires |
 | `P0-W3a` | Pass 3 on the 100-program slice: the timing table, the scope-constant distributions, and ten failures | `02b` timing table, scope-constants record, and failure rows | ~1–2 h |
-| `P0-W3c` | Pass 3 on the absence ledger and residual sample | the two ledgers; the absence ledger from the pre-release derivation is readable in the browser before the first export | per the sampling policy |
+| `P0-W3c` | Pass 3 on the absence ledger and residual sample; the owner waived row-level review of the 19 `extractor_gap` identities on 2026-11-30 | the two ledgers and the accepted-absence decision; the absence ledger from the pre-release derivation is readable in the browser before the first export | per the sampling policy |
 | `P0-W4a` | The rendered definition sample: 15–30 constructed definitions, at least one per M2 target/answer group | the Tasks view over the rendered sample and its task review rows | ~1–2 h |
 | `P0-W6a` | Pass 1 on one rendered row: the prompt reads as a question, the answer is absent, and the clue-bound entities resolve | the dataset browser and one task review row | ~1 h |
 | `P0-W6b` | Pass 0 on the release checks, Pass 4 consumer read-back | mutation log and five-row trace | ~1 h |

@@ -144,7 +144,12 @@ TRANSFORM:
 - dataset release absence ledger: derive it from the failure partitions, the
   `GraphCompletenessReport` set, and the deficit ledger, one row per expected
   key; a missing key, a capability row, or an upstream `disposition` of
-  `extractor_gap` blocks; the ledger carries no human verdict
+  `extractor_gap` blocks unless the owner's accepted-absence document names the
+  row's ledger identity; the ledger carries no human verdict
+- owner accepted-absence document: one entry per accepted `extractor_gap` row,
+  keyed by `(pipeline_stage, subject_kind, subject_identity)`, with a reason and
+  owner; an entry that matches no row is an input error, and it never accepts a
+  capability, duplicate, or missing-identity row
 - dataset release geometry residual ledger: require it to name the run and the
   pinned dataset release program pool, meet `sample_size >= min(pool_size, 300)`
   at `bound_p = 0.01`, hold one row per drawn program, and carry no `mismatch`;

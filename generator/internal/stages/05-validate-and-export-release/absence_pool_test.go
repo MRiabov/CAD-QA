@@ -86,11 +86,18 @@ func TestAbsenceLedgerOverPoolRun(t *testing.T) {
 	t.Logf("reports: %d, failure rows: %d", len(reports), len(failures))
 	bySubjectKind := map[iocontracts.AbsenceSubjectKind]int{}
 	byReason := map[string]int{}
+	byDisposition := map[iocontracts.FailureDisposition]int{}
 	blockers := map[AbsenceBlockKind]int{}
 	for _, row := range ledger.Rows {
 		bySubjectKind[row.SubjectKind]++
 		if row.ReasonCode != nil {
 			byReason[*row.ReasonCode]++
+		}
+		if row.Disposition != nil {
+			byDisposition[*row.Disposition]++
+		}
+		if row.SubjectKind == iocontracts.AbsenceProgram && (row.ReasonCode == nil || *row.ReasonCode == "") {
+			t.Errorf("program row %s carries no failure reason", row.SubjectIdentity)
 		}
 	}
 	for _, blocker := range ledger.Blockers {
@@ -98,7 +105,8 @@ func TestAbsenceLedgerOverPoolRun(t *testing.T) {
 	}
 	// The pool run is repository-external state, so its failure distribution is
 	// not pinned here: a code revision changes which programs are rejected. The
-	// invariant is exhaustive accounting, one program row per failure record.
+	// invariant is exhaustive accounting, one row per failure record, and one
+	// blocker per row whose disposition is extractor_gap.
 	if bySubjectKind[iocontracts.AbsenceProgram] != len(failures) {
 		t.Errorf("program rows = %d, want one per failure row (%d); reasons: %v", bySubjectKind[iocontracts.AbsenceProgram], len(failures), byReason)
 	}
@@ -109,18 +117,16 @@ func TestAbsenceLedgerOverPoolRun(t *testing.T) {
 		t.Errorf("capability rows = %d, want 0; the full pool realizes every declared cell", bySubjectKind[iocontracts.AbsenceCapability])
 	}
 	if bySubjectKind[iocontracts.AbsenceCapacity] != 0 {
-		t.Errorf("capacity rows = %d, want 0; this run has no task layer", bySubjectKind[iocontracts.AbsenceCapacity])
+		t.Errorf("capacity rows = %d, want 0; this derivation passes no deficit ledger", bySubjectKind[iocontracts.AbsenceCapacity])
 	}
-	extractorGap := byReason["fingerprint_collision"] + byReason["missing_state"] + byReason["internal"]
-	if extractorGap != 36 {
-		t.Errorf("extractor_gap reason rows = %d, want 36; reasons: %v", extractorGap, byReason)
+	extractorGap := byDisposition[iocontracts.FailureDispositionExtractorGap]
+	if blockers[AbsenceBlockExtractorGap] != extractorGap {
+		t.Errorf("extractor_gap blockers = %d, want one per extractor_gap row (%d); reasons: %v", blockers[AbsenceBlockExtractorGap], extractorGap, byReason)
 	}
-	if blockers[AbsenceBlockExtractorGap] != 36 {
-		t.Errorf("extractor_gap blockers = %d, want 36", blockers[AbsenceBlockExtractorGap])
+	if ledger.Blocked() != (extractorGap > 0) {
+		t.Errorf("ledger.Blocked() = %v, want %v for %d extractor_gap rows", ledger.Blocked(), extractorGap > 0, extractorGap)
 	}
-	if !ledger.Blocked() {
-		t.Error("the pool ledger does not block, but 36 extractor_gap rows exist")
-	}
+	t.Logf("program rows: %d, extractor_gap rows: %d, reasons: %v", bySubjectKind[iocontracts.AbsenceProgram], extractorGap, byReason)
 
 	out := os.Getenv("CADQA_W3C_ABSENCE_OUT")
 	if out == "" {

@@ -235,6 +235,19 @@ def graph_program_parts(run_dir: Path) -> dict[str, tuple[Path, str]]:
     return programs
 
 
+def release_table_path(run_dir: Path) -> Path | None:
+    """The current release table, when this run has exported one.
+
+    `05` writes `release/<release_id>/release.parquet` and replaces
+    `release/current` with a symlink to that directory. The `05` pipeline stage
+    directory holds no release table, so a reader that looks there always sees
+    the pre-release accepted-graph pool even after a release exists.
+    """
+
+    path = run_dir / "release" / "current" / "release.parquet"
+    return path if path.is_file() else None
+
+
 def build_pool(run_dir: Path) -> list[PoolProgram]:
     """The pinned program pool, pre-release.
 
@@ -246,8 +259,8 @@ def build_pool(run_dir: Path) -> list[PoolProgram]:
 
     normalized = read_normalized_programs(run_dir)
     graph_programs = sorted(graph_program_parts(run_dir))
-    release_path = run_dir / "05-validate-and-export-release" / "release.parquet"
-    if release_path.is_file():
+    release_path = release_table_path(run_dir)
+    if release_path is not None:
         release_programs = {
             row["program_id"]
             for row in pq.read_table(release_path, columns=["program_id"]).to_pylist()
@@ -946,9 +959,7 @@ def run(args: argparse.Namespace) -> int:
             "run_id": run_id,
             "release_id": release,
             "pool": "release"
-            if (
-                run_dir / "05-validate-and-export-release" / "release.parquet"
-            ).is_file()
+            if release_table_path(run_dir) is not None
             else "accepted_graphs",
             "sample_seed": draw_result.seed,
             "pool_sha256": draw_result.pool_sha256,

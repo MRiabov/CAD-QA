@@ -164,6 +164,57 @@ def test_residual_sample_release_id_agrees_with_export(tmp_path: Path) -> None:
     assert sample.release_id(run_dir) == RELEASE_ID_WANT
 
 
+# test_residual_sample_pool_uses_the_current_release
+def test_residual_sample_pool_uses_the_current_release(tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    run_dir = tmp_path / "run0001"
+    all_programs = [f"cadqaprog:{index:064x}" for index in range(3)]
+    normalized = run_dir / "01d-normalize-programs" / "parts"
+    normalized.mkdir(parents=True)
+    pq.write_table(
+        pa.table(
+            {
+                "program_id": all_programs,
+                "program_sha256": [program.split(":")[1] for program in all_programs],
+                "canonical_text": ["result = None" for _ in all_programs],
+            }
+        ),
+        normalized / "shard-00.parquet",
+    )
+    shard = run_dir / "02c-build-cad-graph" / "parts" / "shard-00"
+    shard.mkdir(parents=True)
+    pq.write_table(
+        pa.table(
+            {
+                "program_id": all_programs,
+                "graph_artifact_sha256": ["a" * 64 for _ in all_programs],
+            }
+        ),
+        shard / "completeness.parquet",
+    )
+
+    assert sample.release_table_path(run_dir) is None
+    assert [
+        program.program_id for program in sample.build_pool(run_dir)
+    ] == all_programs
+
+    release_dir = run_dir / "release" / "cadqarel:fixture"
+    release_dir.mkdir(parents=True)
+    pq.write_table(
+        pa.table({"program_id": all_programs[:2]}), release_dir / "release.parquet"
+    )
+    (run_dir / "release" / "current").symlink_to("cadqarel:fixture")
+
+    assert sample.release_table_path(run_dir) == (
+        run_dir / "release" / "current" / "release.parquet"
+    )
+    assert [program.program_id for program in sample.build_pool(run_dir)] == (
+        all_programs[:2]
+    )
+
+
 # test_residual_sample_differential_version
 def test_residual_sample_differential_version(tmp_path: Path) -> None:
     program = pool(1)[0]

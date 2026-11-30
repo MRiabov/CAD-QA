@@ -129,14 +129,20 @@ cannot silently omit a check the skeleton skips.
   current `pass` per required sampling cell. The dataset release absence ledger
   is derived from the failure partitions, the `GraphCompletenessReport` set, and
   the deficit ledger, and blocks on a missing key, on a capability row, or on an
-  `extractor_gap` disposition. A capability row blocks by its existence because
-  it is this ledger's copy of the miss `extraction_capability_coverage` reports,
-  and it carries no disposition for the review gate to read. The dataset release
-  geometry residual ledger requires the `min(pool_size, 300)` draw and no
-  mismatch. A gap, a `defect`, an `extractor_gap`, or a `mismatch` blocks the
-  export.
+  `extractor_gap` disposition the owner has not accepted. A capability row
+  blocks by its existence because it is this ledger's copy of the miss
+  `extraction_capability_coverage` reports, and it carries no disposition for
+  the review gate to read. The dataset release geometry residual ledger requires
+  the `min(pool_size, 300)` draw and no mismatch. A gap, a `defect`, an
+  unaccepted `extractor_gap`, or a `mismatch` blocks the export. The owner's
+  accepted-absence document is keyed by ledger identity
+  `(pipeline_stage, subject_kind, subject_identity)`, carries a reason and
+  owner per entry, and an entry that matches no row is an input error; it can
+  accept an `extractor_gap` row only, never a capability, duplicate, or
+  missing-identity row.
 - Under the `full` validation mode, copy the three dataset release review
-  ledgers into the release as internal control documents.
+  ledgers, and the accepted-absence document when one is supplied, into the
+  release as internal control documents.
 - Write `release.parquet`, `failures.parquet`, `manifest.json`, and
   `dataset-card.md`.
 - Under the `full` validation mode, require the support table's schema version
@@ -262,7 +268,9 @@ from the failure partitions, the `GraphCompletenessReport` set, and the deficit
 ledger, and writes one derived row per key. A missing key blocks. A capability
 row blocks by its existence, because it is the ledger's copy of the miss
 `extraction_capability_coverage` reports; it carries no disposition. A program
-or capacity row whose upstream `disposition` is `extractor_gap` blocks. There is
+or capacity row whose upstream `disposition` is `extractor_gap` blocks unless
+the owner's accepted-absence document names its ledger identity; the document
+and its validation rule are in the review-gate bullet above. There is
 no human verdict on this ledger: its disposition is copied from the upstream
 artifact, and a capacity deficit the owner accepts is recorded in
 `known_misses`, not as a review row.
@@ -345,7 +353,10 @@ and the card outline is section 8. `05` owns both.
   `absence_ledger_sha256`, and `residual_ledger_sha256` from the three ledgers.
   They are excluded from the `release_id` inputs: they are review provenance,
   not generation inputs, so re-reviewing a release does not change its identity.
-  The `skeleton` validation mode records all three as null.
+  The `skeleton` validation mode records all three as null. When the owner
+  supplies an accepted-absence document, record `accepted_absences_sha256` and
+  `accepted_absence_count`; they are review provenance and excluded from
+  `release_id` in the same way.
 - At P1, record `external_benchmark_id`, `external_benchmark_revision`,
   `external_benchmark_split`, and `external_benchmark_program_set_sha256` from
   the validated set and the run manifest. They are validation provenance, not

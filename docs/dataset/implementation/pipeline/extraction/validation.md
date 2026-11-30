@@ -147,8 +147,8 @@ reason. The rule and its worked examples are in
 
 **Status:** `exists` — the reason is in the `02c` reason set and the builder
 checks it in `02c-build-cad-graph/final_state.go::checkFinalStateValidity`. The
-W3c run must recompute `02c` at the current rule set before its accepted count
-and residual draw reflect the rejection; `EX-34` moved the set to
+2026-11-30 run recomputed `02c` at `cadqa-graph-rules-w10`, so its accepted
+count and residual draw reflect the rejection; `EX-34` moved the set to
 `cadqa-graph-rules-w10`, so that recompute also applies the degenerate-final
 state gate.
 

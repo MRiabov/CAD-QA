@@ -40,8 +40,9 @@ A release directory contains:
 | `failures.parquet` | Rejected programs and tasks with reasons. | One per rejection; may be empty. |
 
 Internal control documents are copied into the release but are not consumer
-artifacts: `review-ledger.parquet`, `absence-ledger.parquet`, and
-`residual-ledger.parquet`. They record review provenance and are excluded from
+artifacts: `review-ledger.parquet`, `absence-ledger.parquet`,
+`residual-ledger.parquet`, and, when the owner supplies one,
+`accepted-absences.json`. They record review provenance and are excluded from
 `release_id`.
 
 The task reasoning step support table is not a release file. It is a derived run
@@ -527,6 +528,7 @@ for one row.
 | `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. Null in a `skeleton` export. |
 | `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. Null in a `skeleton` export. |
 | `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. Null in a `skeleton` export. |
+| `accepted_absences_sha256`, `accepted_absence_count` | SHA-256 of the owner's accepted-absence document and the number of entries it accepts. Null and 0 when no document is supplied, including every `skeleton` export. |
 
 The manifest is not a table. It describes the release and is never passed to
 the LLM model.
