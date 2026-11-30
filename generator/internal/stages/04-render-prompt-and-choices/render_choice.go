@@ -30,7 +30,7 @@ func renderChoiceBlock(
 	descriptions := make([]string, 0, len(definition.ChoicePool))
 	seen := map[string]string{}
 	for _, entry := range definition.ChoicePool {
-		description, err := renderChoiceDescription(dataset, definition.TargetCategory, entry, seed)
+		description, err := renderChoiceDescription(dataset, definition.TargetCategory, definition.TargetBinding, entry, seed)
 		if err != nil {
 			return nil, nil, fmt.Errorf("choice %s: %w", entry.Label, err)
 		}
@@ -67,18 +67,19 @@ func renderChoiceBlock(
 func renderChoiceDescription(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
+	targetBinding iocontracts.TargetBinding,
 	entry iocontracts.ChoicePoolEntry,
 	seed uint64,
 ) (string, error) {
 	if entry.DescriptionPoint != nil {
-		return renderChoiceCentroid(dataset, targetCategory, *entry.DescriptionPoint, seed)
+		return renderChoiceCentroid(dataset, targetCategory, targetBinding, *entry.DescriptionPoint, seed)
 	}
 	if len(entry.DistinguishingFacts) == 0 {
 		return "", errors.New("the pool entry has no description point or distinguishing fact")
 	}
 	phrases := make([]string, 0, len(entry.DistinguishingFacts))
 	for index, fact := range entry.DistinguishingFacts {
-		phrase, err := renderChoiceFact(dataset, targetCategory, fact, seed)
+		phrase, err := renderChoiceFact(dataset, targetCategory, targetBinding, fact, seed)
 		if err != nil {
 			return "", fmt.Errorf("fact %d: %w", index+1, err)
 		}
@@ -92,19 +93,40 @@ func renderChoiceDescription(
 func renderChoiceCentroid(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
+	targetBinding iocontracts.TargetBinding,
 	point iocontracts.Point3D,
 	seed uint64,
 ) (string, error) {
-	target, err := labelPlaceholder(dataset, "target_category", string(targetCategory))
+	targetKey, err := targetCategoryKey(targetCategory, targetBinding)
+	if err != nil {
+		return "", err
+	}
+	target, err := labelPlaceholder(dataset, "target_category", targetKey)
+	if err != nil {
+		return "", err
+	}
+	measure, err := centroidPointLabel(dataset, targetCategory)
 	if err != nil {
 		return "", err
 	}
 	return renderChoiceTemplate(dataset, "dataset.choice.fact.centroid", seed, map[string]placeholderValue{
-		"target_label": target,
-		"x":            numberValue(canonicalCoordinateText(point.X)),
-		"y":            numberValue(canonicalCoordinateText(point.Y)),
-		"z":            numberValue(canonicalCoordinateText(point.Z)),
+		"target_label":   target,
+		"centroid_label": measure,
+		"x":              numberValue(canonicalCoordinateText(point.X)),
+		"y":              numberValue(canonicalCoordinateText(point.Y)),
+		"z":              numberValue(canonicalCoordinateText(point.Z)),
 	})
+}
+
+// centroidPointLabel names the centroid a category's identity choice reports:
+// area centroid for a face, length centroid for an edge, the vertex position,
+// and center of mass for a region or solid state. A category with no centroid
+// point is a render defect, not a bare "centroid" (DS-REQ-47).
+func centroidPointLabel(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory) (placeholderValue, error) {
+	if category == "" {
+		return placeholderValue{}, errors.New("an identity choice has no target category")
+	}
+	return labelPlaceholder(dataset, "centroid_point", string(category))
 }
 
 // renderChoiceFact renders one typed fact as a noun phrase. The template is
@@ -112,10 +134,15 @@ func renderChoiceCentroid(
 func renderChoiceFact(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
+	targetBinding iocontracts.TargetBinding,
 	fact iocontracts.ChoiceFact,
 	seed uint64,
 ) (string, error) {
-	target, err := labelPlaceholder(dataset, "target_category", string(targetCategory))
+	targetKey, err := targetCategoryKey(targetCategory, targetBinding)
+	if err != nil {
+		return "", err
+	}
+	target, err := labelPlaceholder(dataset, "target_category", targetKey)
 	if err != nil {
 		return "", err
 	}
@@ -167,7 +194,7 @@ func renderChoiceFact(
 			values["value"] = numberValue(*condition.Threshold)
 			return renderChoiceTemplate(dataset, "dataset.choice.fact.property.direction", seed, values)
 		case condition.Range != nil:
-			measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+			measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
 			if err != nil {
 				return "", err
 			}
@@ -179,7 +206,7 @@ func renderChoiceFact(
 			if condition.Threshold == nil {
 				return "", fmt.Errorf("measurement %q has no threshold or range", condition.Measurement)
 			}
-			measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+			measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
 			if err != nil {
 				return "", err
 			}
@@ -197,7 +224,11 @@ func renderChoiceFact(
 			return "", errors.New("a comparison fact has no check")
 		}
 		condition := fact.Comparison
-		measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+		measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
+		if err != nil {
+			return "", err
+		}
+		referenceMeasurement, err := metricPlaceholder(dataset, referenceCategory(targetCategory, condition.Reference), condition.Measurement)
 		if err != nil {
 			return "", err
 		}
@@ -211,7 +242,7 @@ func renderChoiceFact(
 		}
 		values["measurement_label"] = measurement
 		values["comparator_label"] = comparator
-		values["reference_measurement_label"] = measurement
+		values["reference_measurement_label"] = referenceMeasurement
 		values["reference"] = referenceValue(reference)
 		return renderChoiceTemplate(dataset, "dataset.choice.fact.comparison", seed, values)
 	case "relation":

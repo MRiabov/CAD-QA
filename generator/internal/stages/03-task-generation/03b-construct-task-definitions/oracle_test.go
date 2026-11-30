@@ -571,6 +571,9 @@ func oracleBinding(descriptor *taskOracleDescriptor) (iocontracts.BindingRef, er
 			binding.Position = &value
 		case "axis":
 			binding.Axis = &value
+		case "region_sign":
+			sign := iocontracts.RegionSign(value)
+			binding.RegionSign = &sign
 		case "measurement", "comparator", "threshold", "clue_id":
 			// The measured-value condition is assembled below; a clue_id names
 			// the earlier clue's set and is handled above.

@@ -45,7 +45,7 @@ the clue (`task-structure.md` section 2.1).
 | Operation | the target operation | Which operation satisfies these conditions? |
 | CadQuery profile | the target CadQuery profile | What is the area of the circular CadQuery profile? |
 | CadQuery workplane | the target CadQuery workplane | Which CadQuery workplane satisfies these conditions? |
-| Region | the target region | What is the volume of the target region? |
+| Region | the target added material / the target removed material | What is the volume of the target removed material? |
 | Feature | the target feature | Which feature satisfies these conditions? |
 
 A target is never named by its category alone. A task with no clue replaces the
@@ -54,7 +54,9 @@ shell with a condition from the category's section below — for example
 clue-bearing task keeps the shell; the clue is the condition. The final solid
 state is the one shell that is already a condition.
 
-Vertex, CadQuery profile, and Region are P0 and have no task yet;
+Vertex, CadQuery profile, and Region are P0; the region record is constructed
+but proposed pending owner verification, and the vertex and CadQuery profile
+records have no verified task yet.
 [`capability-coverage.md`](capability-coverage.md) records those gaps. A Feature
 target is P1
 ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
@@ -83,7 +85,7 @@ and is P1 with no question template yet.
 | Direction, shorthand | a face facing `<axis>` | a face facing +z | the outward normal is along that axis |
 | Direction, measured | a `<category>` whose outward normal is `<comparator>` `<value>` degrees of `<axis>` | a face whose outward normal is within 45 degrees of +z | the face is planar; the threshold sits between two candidate angles |
 | Measurement | a `<category>` whose `<metric>` is `<comparator>` `<value>` | a face whose area is greater than 10 | one condition; the threshold sits between two candidate values |
-| Centroid coordinate | a `<category>` whose `<metric>` is `<comparator>` `<value>` | a face whose centroid X coordinate is less than 0 | one condition; the metric names the axis |
+| Centroid coordinate | a `<category>` whose `<metric>` is `<comparator>` `<value>` | a face whose area centroid X coordinate is less than 0 | one condition; the metric names the axis |
 | Earlier clue | the faces from clue `<n>` | the faces from clue 1 | the clue is not the first |
 | Operation that created it | — | — | `missing`: no reference phrase; only the provenance clue says "created by" |
 
@@ -154,14 +156,28 @@ category in section 2.1; if it ships, its target phrase is
 
 ### A region
 
-| Thing | Phrase | Example | Usable when |
-|---|---|---|---|
-| Region | — | — | `missing`: no reference phrase, so a clue cannot reference one |
+The graph noun "region" is never rendered (`DS-REQ-47`). A region is named by
+the material it is: **added material** for an `add_material` or `construction`
+operation, **removed material** for a `remove_material` operation.
 
-A region is a target only. The question asks for its volume, area, bounding
-box, or centroid, and carries the narrowing condition when no clue does
-(`task-structure.md` section 2.1). A region has no reference phrase, so a clue
-cannot use a region as a reference set.
+| Form | Phrase | Example | Usable when |
+|---|---|---|---|
+| Target | the target added material / the target removed material | What is the volume of the target removed material? | the target's material sign is known |
+| Reference, added | the material a CadQuery operation adds | the material a CadQuery operation adds whose center of mass Z coordinate is greater than 2 | one condition at most |
+| Reference, removed | the material a CadQuery operation removes | the material a CadQuery operation removes whose center of mass Y coordinate is less than 52.5 | one condition at most |
+
+A region is a candidate only when its operation's after state is the final solid
+state or an ancestor of it. A tool body that no final state contains is not a
+region candidate. The candidate set is every eligible region of the requested
+sign; a reference states at most one condition over it, and the condition is
+read existentially when the set has several members. A region target asks for
+its volume, area, or center of mass, and carries the narrowing condition when no
+clue does (`task-structure.md` section 2.1).
+
+A centroid of added or removed material is the **center of mass**, never a bare
+"centroid"; a face uses **area centroid**, an edge **length centroid**, and a
+vertex its own **X/Y/Z coordinate**. The qualification is part of the clue
+sentence and the identity-choice option line, not only this table.
 
 ### A point
 

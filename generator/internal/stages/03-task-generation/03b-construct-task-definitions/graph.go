@@ -157,7 +157,28 @@ func (g *graphView) candidates(category iocontracts.TargetCategory) []uuid.UUID 
 		if entity.StateID != nil && *entity.StateID != state {
 			continue
 		}
+		if category == iocontracts.TargetRegion {
+			region := entity.Attributes.Region
+			if region == nil || !region.InFinalChain {
+				continue
+			}
+		}
 		result = append(result, key)
+	}
+	return result
+}
+
+// regionCandidates returns the eligible regions of one sign. A region is
+// eligible only when its after state is the final state or an ancestor of it,
+// which candidates already enforces (DS-REQ-47).
+func (g *graphView) regionCandidates(sign iocontracts.RegionSign) []uuid.UUID {
+	members := g.candidates(iocontracts.TargetRegion)
+	result := make([]uuid.UUID, 0, len(members))
+	for _, key := range members {
+		region := g.nodes[key].Attributes.Region
+		if region != nil && region.RegionSign == sign {
+			result = append(result, key)
+		}
 	}
 	return result
 }
@@ -759,7 +780,6 @@ func (g *graphView) objectSets() []objectSet {
 		iocontracts.TargetFace,
 		iocontracts.TargetEdge,
 		iocontracts.TargetVertex,
-		iocontracts.TargetRegion,
 	}
 	for _, category := range categories {
 		members := g.candidates(category)
@@ -770,7 +790,15 @@ func (g *graphView) objectSets() []objectSet {
 		if category == iocontracts.TargetFace {
 			sets = append(sets, g.faceObjectSets(members)...)
 		}
-		sets = append(sets, g.measuredObjectSets(category, members)...)
+		sets = append(sets, g.measuredObjectSets(category, members, "")...)
+	}
+	for _, sign := range []iocontracts.RegionSign{iocontracts.RegionAdded, iocontracts.RegionRemoved} {
+		members := g.regionCandidates(sign)
+		if len(members) == 0 {
+			continue
+		}
+		sets = append(sets, objectSet{category: iocontracts.TargetRegion, regionSign: sign, members: members})
+		sets = append(sets, g.measuredObjectSets(iocontracts.TargetRegion, members, sign)...)
 	}
 	return sets
 }
@@ -822,7 +850,7 @@ func (g *graphView) faceObjectSets(members []uuid.UUID) []objectSet {
 // names. Each cut of a measurement's distinct values supplies a less-than and a
 // greater-than set; a bounded number of the most separating cuts per measurement
 // keeps the vocabulary finite and the cost predictable.
-func (g *graphView) measuredObjectSets(category iocontracts.TargetCategory, members []uuid.UUID) []objectSet {
+func (g *graphView) measuredObjectSets(category iocontracts.TargetCategory, members []uuid.UUID, regionSign iocontracts.RegionSign) []objectSet {
 	sets := make([]objectSet, 0, 16)
 	for _, name := range acceptedMeasurementNames(category) {
 		values := make([]float64, 0, len(members))
@@ -894,7 +922,12 @@ func (g *graphView) measuredObjectSets(category iocontracts.TargetCategory, memb
 					continue
 				}
 				condition := check
-				sets = append(sets, objectSet{category: category, predicate: &condition, members: subsets})
+				sets = append(sets, objectSet{
+					category:   category,
+					regionSign: regionSign,
+					predicate:  &condition,
+					members:    subsets,
+				})
 			}
 		}
 	}
@@ -923,6 +956,7 @@ type objectSet struct {
 	faceSurfaceKind string
 	position        string
 	axis            string
+	regionSign      iocontracts.RegionSign
 	predicate       *iocontracts.PropertyCheck
 	members         []uuid.UUID
 }
@@ -944,6 +978,10 @@ func (s objectSet) binding() iocontracts.BindingRef {
 		axis := s.axis
 		reference.Axis = &axis
 	}
+	if s.regionSign != "" {
+		regionSign := s.regionSign
+		reference.RegionSign = &regionSign
+	}
 	if s.predicate != nil {
 		predicate := *s.predicate
 		reference.Predicate = &predicate
@@ -952,7 +990,7 @@ func (s objectSet) binding() iocontracts.BindingRef {
 }
 
 func (s objectSet) key() string {
-	key := string(s.category) + "|" + s.faceSurfaceKind + "|" + s.position + "|" + s.axis
+	key := string(s.category) + "|" + s.faceSurfaceKind + "|" + s.position + "|" + s.axis + "|" + string(s.regionSign)
 	if s.predicate != nil {
 		key += "|" + s.predicate.Measurement + "|" + s.predicate.Comparator
 		if s.predicate.Threshold != nil {

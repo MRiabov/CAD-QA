@@ -63,6 +63,14 @@ wire. A construction sketch adds no wire and is not a CadQuery profile.
 Every entity belongs to exactly one CadQuery program. An entity without a
 program is not part of a task.
 
+A region is the material one solid state producing operation adds or removes.
+Its
+`in_final_chain` attribute is true when the region's after state is the final
+solid state or an ancestor of it, and false for a tool body that no final state
+contains. `03b` uses the attribute to exclude a tool body from the region
+candidate set (`DS-REQ-47`), so a question or clue never names material that is
+not part of the final part.
+
 Measurements are not entities. They are defined in section 4.
 
 ### 2.1 Face attributes

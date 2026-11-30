@@ -507,14 +507,15 @@ numbers are the citation keys and never change meaning.
   differs only by the bound entity. The release would carry two rows for one
   task and repeat the prompt.
 - **Decision:** Two definitions share a **prompt identity** when they agree on
-  `program_sha256`, target category, canonical task clue sequence, answer
-  meaning, answer format, and choice pool. Construction groups definitions by
-  prompt identity before acceptance. A group that agrees on the gold answer
-  keeps one definition, chosen by stable candidate order, and records the others
-  as `prompt_unique` duplicates; a duplicate is not accepted and does not
-  consume quota. A group whose definitions disagree on the gold answer is a
-  `prompt_ambiguous` defect, and the pass accepts none of them. The kept
-  definition's answer-equivalent set still holds every equal-answer candidate.
+  `program_sha256`, target category, a region target's sign, canonical task clue
+  sequence, answer meaning, answer format, and choice pool. Construction groups
+  definitions by prompt identity before acceptance. A group that agrees on the
+  gold answer keeps one definition, chosen by stable candidate order, and
+  records the others as `prompt_unique` duplicates; a duplicate is not accepted
+  and does not consume quota. A group whose definitions disagree on the gold
+  answer is a `prompt_ambiguous` defect, and the pass accepts none of them. The
+  kept definition's answer-equivalent set still holds every equal-answer
+  candidate.
 - **Consequences:** A release row has a distinct prompt identity, so the release
   cannot repeat a prompt. `task_id` stays binding-specific, so resume and the
   definition-integrity rule are unchanged. A duplicate is a construction
@@ -1059,11 +1060,12 @@ numbers are the citation keys and never change meaning.
   distinguishing property, so the implementation had widened the requirement.
 - **Decision:** An identity option is described by the candidate entity's
   centroid at the stated coordinate precision: the area centroid of a face, the
-  curve centroid of an edge, the point of a vertex, the center of mass of a
-  region or solid state. The definition stores the point; `04` renders it. A
-  pool whose entries share a centroid at that precision, or whose subject has no
-  centroid measurement, is rejected as `choice_pool_valid`. There is no
-  conjunction and no fact selection at P0.
+  length centroid of an edge, the position of a vertex, the center of mass of
+  added or removed material or a solid state. The rendered description names
+  that measure, never a bare "centroid" (`DS-REQ-47`). The definition stores the
+  point; `04` renders it. A pool whose entries share a centroid at that
+  precision, or whose subject has no centroid measurement, is rejected as
+  `choice_pool_valid`. There is no conjunction and no fact selection at P0.
 - **Consequences:** `prompt-content.md` §5, `views/prompt-examples.md`,
   `b-answer-semantics.md`, the `04` step doc and its mirrors, the release
   contract, the typed choice-pool model, `prompts.yaml`, `03b`, and `04` carry
@@ -1073,3 +1075,40 @@ numbers are the citation keys and never change meaning.
   choice keeps its typed fact description. Whether P1 expands from the centroid
   when it is ambiguous is `b-answer-semantics.md` Q1; the owner leans to keeping
   it centroid-only.
+
+---
+
+## DS-REQ-47 — A region is named by its material, never by the graph noun
+
+- **Status:** accepted (2026-11-30).
+- **Context:** The 2026-11-30 review rejected a comparison clue that said
+  "a region whose centroid Y coordinate is less than 52.5". The graph term
+  "region" is a region of material one operation changes
+  (`graph-content.md` §2), but a reader of the prompt has no way to know that,
+  and the phrase did not say whether the centroid was a volume, area, or surface
+  centroid. `MC-113` recorded the same gap for the region target. The owner
+  decided that the prompt must never use the graph noun, that a region is named
+  by the material it is, and that a centroid is qualified by the measure it
+  names.
+- **Decision:** The prompt never says "region". A region target is
+  **the target added material** or **the target removed material**, chosen from
+  the region target's sign. A region reference is
+  **the material a CadQuery operation adds** or
+  **the material a CadQuery operation removes**. A region reference carries at
+  most one condition, like every other reference. A region is eligible only when
+  its operation's after state is the final solid state or an ancestor of it; a
+  tool body that no final state contains is not a region candidate. Every
+  centroid is rendered by its own measure: **area centroid** for a face,
+  **length centroid** for an edge, the vertex's own **X/Y/Z coordinate**, and
+  **center of mass** for added or removed material or a solid state. The
+  qualification is prompt copy, not just a glossary entry: the clue must say
+  "center of mass X coordinate", not "centroid X coordinate", when the subject
+  or reference is added or removed material. An identity choice description uses
+  the same measure, so its option line says "area centroid", "length centroid",
+  "position", or "center of mass", never a bare "centroid".
+- **Consequences:** `task-structure.md` §2.1, `views/reference-forms.md`,
+  `views/capability-coverage.md`, `prompt-content.md` §4, `prompt-templates.md`
+  §4–§6, the `03b` construction doc and its mirrors, the `04` doc and its
+  mirrors, `prompts.yaml`, `03b`, `04`, the graph region attribute, and the
+  region oracles carry the rule. `MC-113` closes. A region target whose sign is
+  missing is a construction defect, not a prompt that falls back to "region".

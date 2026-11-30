@@ -45,7 +45,7 @@ A pool entry is typed:
 | `label` | The position label, `A` to `G`. |
 | `candidate` | The answer value, in the canonical representation of the answer meaning. For an identity answer the candidate is an **entity answer**: the graph entity's ID and type, which is audit data. The text the option shows is the entry's rendered description, produced by `04` from `description_point` for an identity answer or from `distinguishing_facts` for a non-identity multiple-choice answer (`TG-8`). For a multiple-choice task `gold_answer` is the label that denotes it, not the candidate. |
 | `subject_entity_key` | The entity the candidate describes, when the candidate is a value computed from an entity. It is null for a scalar target. Two numeric candidates with no distinct subject cannot be distinguished by a fact. |
-| `description_point` | The candidate entity's `centroid` measurement in the program frame: the area centroid of a face, the curve centroid of an edge, the point of a vertex, the center of mass of a region or solid state. Present exactly when the answer meaning is identity. The option text is rendered from it by `04`. |
+| `description_point` | The candidate entity's `centroid` measurement in the program frame: the area centroid of a face, the length centroid of an edge, the position of a vertex, the center of mass of added or removed material or a solid state. Present exactly when the answer meaning is identity. The option text is rendered from it by `04`. |
 | `distinguishing_facts` | The typed graph facts a non-identity multiple-choice description is rendered from. Empty for an identity entry. |
 | `error_mode` | Why a P2 near-miss is wrong. Null in P0 and P1. |
 
@@ -174,7 +174,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
 | Count | The number of entities in the bound set. | Set size. |
 | Membership | Inside or outside, from the point probe. | Probe classification. |
-| Position | The declared point: face area centroid, edge midpoint, vertex point, region center of mass, or solid state center of mass. | Kernel point or graph centroid. |
+| Position | The declared point: face area centroid, edge midpoint, vertex point, added/removed material center of mass, or solid state center of mass. | Kernel point or graph centroid. |
 | Extent | The minimum and maximum corner of the bounding box in the program frame. | Graph bounding box. |
 | Material change | The signed volume or count the bound operation adds or removes. | Signed volume change or feature count. |
 | Topology change | The signed change in the declared category. | Topology change. |
@@ -200,11 +200,12 @@ from the artifact and the rule.
 the declared point kind for a position, the point for a membership, the category
 for a topology change, and the directed axis for a face–axis angle
 (`DS-REQ-39`). A position answer's parameter is `position_point` with a
-`point_kind` — face area centroid, edge midpoint, vertex point, region center of
-mass, or solid-state center of mass — not the coordinates. The coordinates come
-from the resolver and stay in `answer_evidence`; putting them in the parameter
-would render the answer into the prompt. A material change declares no
-parameter: its sign carries the direction, so a cut answers a negative number.
+`point_kind` — face area centroid, edge midpoint, vertex point, added/removed
+material center of mass, or solid-state center of mass — not the coordinates.
+The coordinates come from the resolver and stay in `answer_evidence`; putting
+them in the parameter would render the answer into the prompt. A material change
+declares no parameter: its sign carries the direction, so a cut answers a
+negative number.
 
 The membership point is both the question parameter and the point the probe
 classifies, bound once. `04` renders the question from `answer_parameter`, so it

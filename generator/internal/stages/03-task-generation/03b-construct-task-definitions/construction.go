@@ -16,6 +16,22 @@ import (
 // a deficit with detail `construction_budget`, not a failure row.
 var errConstructionBudget = errors.New("construction budget exhausted")
 
+// targetBindingFor binds one target entity. A region target also records its
+// sign, so 04 can name the material instead of the graph noun (DS-REQ-47).
+func targetBindingFor(graph *graphView, category iocontracts.TargetCategory, entityKey uuid.UUID) (iocontracts.TargetBinding, error) {
+	binding := iocontracts.TargetBinding{ValueKind: "entity", EntityKey: pointerTo(entityKey)}
+	if category != iocontracts.TargetRegion {
+		return binding, nil
+	}
+	region := graph.nodes[entityKey].Attributes.Region
+	if region == nil {
+		return iocontracts.TargetBinding{}, fmt.Errorf("region target %s has no region attributes", entityKey)
+	}
+	sign := region.RegionSign
+	binding.RegionSign = &sign
+	return binding, nil
+}
+
 // rejection is one witnessed attempt that produced no definition.
 type rejection struct {
 	reason string
@@ -345,7 +361,10 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if len(taskClues) == 0 {
 		possibleCount = 1
 	}
-	binding := iocontracts.TargetBinding{ValueKind: "entity", EntityKey: pointerTo(projected.rows[witness].entityKey)}
+	binding, err := targetBindingFor(p.graph, projected.category, projected.rows[witness].entityKey)
+	if err != nil {
+		return iocontracts.TaskDefinition{}, nil, err
+	}
 	native := projected.format
 	referenceClueID := p.referenceClueID(chain, projected, bindings)
 	answerParameter := p.answerParameter(projected, witness)

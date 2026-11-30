@@ -89,6 +89,26 @@ error, not a rendered phrase.
 `label.position_parameter` entry for the `point_kind`, never the coordinates, so
 the answer value does not appear in the question.
 
+`test_04_region_material_phrase` — a region target renders "the target added
+material" or "the target removed material" from `TargetBinding.region_sign`, and
+a region reference renders "the material a CadQuery operation adds/removes" from
+`BindingRef.region_sign`. The rendered prompt contains no "region", the region
+reference keeps "the material ..." for a one-member and a several-member set,
+and a region target or reference with no sign stops the render as a `03b`
+defect.
+
+`test_04_centroid_measure_label` — a `centroid_x`, `centroid_y`, or `centroid_z`
+reading renders the `label.metric` row keyed `centroid_<axis>_<category>`: "area
+centroid" for a face, "length centroid" for an edge, the vertex's own
+coordinate, and "center of mass" for added or removed material or a solid state.
+An identity choice description renders the category's `label.centroid_point`
+row, so its option line says "area centroid", "length centroid", "position", or
+"center of mass", never a bare "centroid".
+`TestChoiceDescriptionNamesTheCentroidMeasure` implements the identity-choice
+half; a category with no centroid point stops the choice render.
+A comparison whose subject and reference are different categories uses each
+category's label, so the clue never says bare "centroid X coordinate".
+
 `test_04_seed_selects_a_variant` — a template with two variants renders the same
 variant for the same release seed and `task_id`, and a changed release seed
 selects a different variant for at least one of twenty tasks. The test asserts

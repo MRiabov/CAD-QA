@@ -47,8 +47,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 5
-version: cadqa_prompt_v15
+schema_version: 6
+version: cadqa_prompt_v19
 
 namespaces:
   dataset:
@@ -166,8 +166,9 @@ metric name, a relation name, a comparator, and a target category are
 `03b` stores typed values, not prose. `04` renders an operation or CadQuery
 CadQuery profile description from the typed provenance expression and the
 `dataset.provenance.operation_label` or `.profile_label` template. It renders an
-identity choice description from the entry's `description_point` and
-`dataset.choice.fact.centroid`, and a non-identity multiple-choice description
+identity choice description from the entry's `description_point`,
+`dataset.choice.fact.centroid`, and the category's `label.centroid_point` row,
+and a non-identity multiple-choice description
 from the entry's typed `ChoiceFact` list and the `dataset.choice.fact.<shape>`
 templates. The shape is the fact's check shape, selected exactly as a clue
 selects its template: a categorical fact names its feature, a property fact
@@ -217,6 +218,8 @@ The allowed forms are:
   `face whose area is greater than 10`;
 - `<category> touching the <position> of the axis-aligned bounding box`, such as
   `face touching the top of the axis-aligned bounding box`;
+- `the material a CadQuery operation adds` or `the material a CadQuery operation
+  removes` for a region reference (`DS-REQ-47`);
 - `<categories> from clue N` for an earlier clue's result;
 - `the <extreme> of the faces from clue N`, such as
   `the largest of the faces from clue 1`, for an `aggregated` face reference
@@ -224,13 +227,17 @@ The allowed forms are:
 
 A filtered reference is a set, and its article follows the set size: `the` for
 one element ("the cylindrical face" when the program has one), the indefinite
-article for several ("a face facing +z" when several do, "an edge whose centroid
-Z coordinate is less than -2.505"), and the plural for an earlier clue ("the
-faces from clue 1"). The indefinite article is `a` or `an` by the first sound of
-the phrase, as `edge` takes `an` and `face` takes `a`. It uses the presentation
-position, not the canonical position, for that plural (`TG-7`). A reference
-never uses a position as a proper noun ("the top face"); the touching form above
-is the condition. The template never builds a reference from a graph identifier.
+article for several ("a face facing +z" when several do, "an edge whose length
+centroid Z coordinate is less than -2.505"), and the plural for an earlier clue
+("the faces from clue 1"). The indefinite article is `a` or `an` by the first
+sound of the phrase, as `edge` takes `an` and `face` takes `a`. It uses the
+presentation position, not the canonical position, for that plural (`TG-7`). A
+reference never uses a position as a proper noun ("the top face"); the touching
+form above is the condition. The template never builds a reference from a graph
+identifier. A region reference is the exception to the set-size article: it is
+the mass noun **the material a CadQuery operation adds/removes** whatever the
+set size, and its one condition follows as `whose ...` (`DS-REQ-47`). The graph
+noun "region" is never rendered.
 
 The phrase grammar is renderer code, not a template group (`DS-ADR-26`). The
 determiner, the condition connector, and the `from clue N` form are a closed
@@ -258,8 +265,10 @@ The P0 label tables are:
 
 | Table | Key examples | Used by |
 |---|---|---|
-| `target_category` | `face`, `edge`, `solid_state`, `operation` | `label.target_category` |
-| `metric` | `volume`, `face_area`, `distance`, `face_count`, `centroid_x` | `label.metric` |
+| `target_category` | `face`, `edge`, `solid_state`, `operation`, `region_added`, `region_removed` | `label.target_category` |
+| `metric` | `volume`, `face_area`, `distance`, `face_count`, `centroid_x`, `centroid_x_region` | `label.metric` |
+| `region_material` | `added`, `removed` | `label.region_material` |
+| `centroid_point` | `face`, `edge`, `vertex`, `region`, `solid_state` | `label.centroid_point` |
 | `comparator` | `gt`, `ge`, `lt`, `le`, `eq` | `label.comparator` |
 | `relation` | `adjacent_to`, `has_edge`, `has_vertex` | `label.relation` |
 | `position_parameter` | `face_centroid`, `edge_midpoint`, `vertex_point`, `region_centroid`, `solid_state_centroid` | `label.position_parameter` |
@@ -270,6 +279,17 @@ The P0 label tables are:
 | `frame_position` | `min_x`…`max_z` | `label.frame_position` |
 | `cadquery_profile_kind` | `rectangle`, `circle`, `ellipse`, `polygon`, `slot` | `label.cadquery_profile_kind` |
 | `choice_label` | `A`, `B`, `C` | `label.choice_label` |
+
+The `metric` table carries one centroid row per category and axis, keyed
+`centroid_<axis>_<category>`. It is consulted whenever a clue or a choice fact
+states `centroid_x`, `centroid_y`, or `centroid_z`: a face reads **area
+centroid**, an edge **length centroid**, a vertex its own **X/Y/Z coordinate**,
+and the **center of mass** of added or removed material or a solid state. The
+generic `centroid_x` row stays as the category-free reading; a category/axis
+pair with no row is a render-time defect, not a fallback to
+`centroid X coordinate` (`DS-REQ-47`). An identity choice description does not
+read the `metric` table; it reads the `centroid_point` table, which carries the
+whole-point measure for its category.
 
 A label table is not a vocabulary of allowed graph values. The CAD graph owns
 that vocabulary. The table is the display layer: a value with no row is a
@@ -290,7 +310,10 @@ A new table is a schema change: bump `schema_version` and `version`, and add
 the renderer support. Schema version 4 removed the `unit`
 table: CadQuery is unitless, the release has no unit column, and no template
 renders a unit. Schema version 5 added `cadquery_profile_kind`, so a provenance
-clue can name the CadQuery profile it reads.
+clue can name the CadQuery profile it reads. Schema version 6 added the
+`region_material` and `centroid_point` tables and the category-specific
+`centroid_<axis>_<category>` rows, so a region reference names its material and
+a centroid names its measure (`DS-REQ-47`).
 
 ## 6. Templates and selection
 
@@ -314,7 +337,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
 | CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text. |
 | Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice, after its description is rendered. |
-| Choice description, identity centroid | `dataset.choice.fact.centroid` | `answer_meaning=identity`; the entry's `description_point` at the stated coordinate precision. |
+| Choice description, identity centroid | `dataset.choice.fact.centroid` | `answer_meaning=identity`; the entry's `description_point` at the stated coordinate precision, with the category's `centroid_point` measure. |
 | Choice fact, face position | `dataset.choice.fact.categorical.position` | `ChoiceFact.categorical` with feature `position`. |
 | Choice fact, face surface kind | `dataset.choice.fact.categorical.face_surface_kind` | `ChoiceFact.categorical` with feature `face_surface_kind`. |
 | Choice fact, measurement threshold | `dataset.choice.fact.property.threshold` | `ChoiceFact.measurement` with `threshold`. |

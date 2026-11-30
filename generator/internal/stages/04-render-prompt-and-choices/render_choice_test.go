@@ -9,7 +9,7 @@ import (
 
 func renderOneFact(t *testing.T, dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, fact iocontracts.ChoiceFact) string {
 	t.Helper()
-	phrase, err := renderChoiceFact(dataset, category, fact, 0)
+	phrase, err := renderChoiceFact(dataset, category, iocontracts.TargetBinding{}, fact, 0)
 	if err != nil {
 		t.Fatalf("render choice fact: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestChoiceDescriptionJoinsItsFactsInOrder(t *testing.T) {
 		},
 	}
 
-	description, err := renderChoiceDescription(dataset, iocontracts.TargetFace, entry, 0)
+	description, err := renderChoiceDescription(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, entry, 0)
 	if err != nil {
 		t.Fatalf("render description: %v", err)
 	}
@@ -212,14 +212,52 @@ func TestChoiceDescriptionRendersTheCentroid(t *testing.T) {
 		DescriptionPoint: &iocontracts.Point3D{X: 0, Y: -10.000001, Z: 2.5},
 	}
 
-	description, err := renderChoiceDescription(dataset, iocontracts.TargetEdge, entry, 0)
+	description, err := renderChoiceDescription(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, entry, 0)
 	if err != nil {
 		t.Fatalf("render description: %v", err)
 	}
 
-	want := "the edge whose centroid is (0, -10, 2.5)"
+	want := "the edge whose length centroid is (0, -10, 2.5)"
 	if description != want {
 		t.Fatalf("description = %q, want %q", description, want)
+	}
+}
+
+// TestChoiceDescriptionNamesTheCentroidMeasure pins DS-REQ-47 on the identity
+// option: the description names the category's centroid, never a bare
+// "centroid".
+func TestChoiceDescriptionNamesTheCentroidMeasure(t *testing.T) {
+	dataset := testDataset(t)
+	removed := iocontracts.RegionRemoved
+	entry := iocontracts.ChoicePoolEntry{
+		Label:            "A",
+		DescriptionPoint: &iocontracts.Point3D{X: 1, Y: 2, Z: 3},
+	}
+	cases := []struct {
+		name     string
+		category iocontracts.TargetCategory
+		binding  iocontracts.TargetBinding
+		want     string
+	}{
+		{"face", iocontracts.TargetFace, iocontracts.TargetBinding{}, "the face whose area centroid is (1, 2, 3)"},
+		{"edge", iocontracts.TargetEdge, iocontracts.TargetBinding{}, "the edge whose length centroid is (1, 2, 3)"},
+		{"vertex", iocontracts.TargetVertex, iocontracts.TargetBinding{}, "the vertex whose position is (1, 2, 3)"},
+		{"region", iocontracts.TargetRegion, iocontracts.TargetBinding{RegionSign: &removed}, "the removed material whose center of mass is (1, 2, 3)"},
+		{"solid state", iocontracts.TargetSolidState, iocontracts.TargetBinding{}, "the solid state whose center of mass is (1, 2, 3)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			description, err := renderChoiceDescription(dataset, tc.category, tc.binding, entry, 0)
+			if err != nil {
+				t.Fatalf("render description: %v", err)
+			}
+			if description != tc.want {
+				t.Fatalf("description = %q, want %q", description, tc.want)
+			}
+		})
+	}
+	if _, err := renderChoiceDescription(dataset, iocontracts.TargetOperation, iocontracts.TargetBinding{}, entry, 0); err == nil {
+		t.Fatal("an operation choice rendered a centroid without a measure")
 	}
 }
 

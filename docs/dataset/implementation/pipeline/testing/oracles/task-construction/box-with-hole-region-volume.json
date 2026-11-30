@@ -6,16 +6,11 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored region volume task. The program has one region, the material the cutBlind operation removes; the question names it directly. The gold query computes the volume difference with plain CadQuery. The owner rejected it on 2026-11-29; the reason is in the rejection block.",
+    "rationale": "Hand-authored region volume task. The program has one eligible removed region, the material the cutBlind operation removes; the question names it as the target removed material. The gold query computes the volume difference with plain CadQuery.",
     "gold_query": {
       "status": "passed",
       "stdout": "25.13",
       "checked_at": "2026-11-28"
-    },
-    "rejection": {
-      "reason": "can't ask \"the volume of the target region\" if there are at least three regions possible - box, hole, box after hole.",
-      "rejected_by": "MRiabov",
-      "rejected_at": "2026-11-29"
     }
   },
   "environment": {
@@ -31,7 +26,7 @@
   },
   "task": {
     "target_category": "region",
-    "question": "What is the volume of the target region?",
+    "question": "What is the volume of the target removed material?",
     "state_scope": "final",
     "possible_answer_count": 1,
     "task_reasoning_step_count": 1,
@@ -39,7 +34,7 @@
     "native_answer_format": "number",
     "answer_format": "number",
     "geometry_required": true,
-    "uniqueness": "The program has one region, the material the cutBlind operation removes."
+    "uniqueness": "The program has one eligible region, the material the cutBlind operation removes."
   },
   "clues": [],
   "answer": {
@@ -96,6 +91,6 @@
   },
   "excluded": [],
   "notes": [
-    "The region is the removed material; its volume is positive 25.13, while the operation material change is -25.13."
+    "The region is the removed material; its volume is positive 25.13, while the operation material change is -25.13. The prompt names it as the target removed material (DS-REQ-47)."
   ]
 }

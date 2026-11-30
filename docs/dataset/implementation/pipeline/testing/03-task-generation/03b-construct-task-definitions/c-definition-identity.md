@@ -10,6 +10,11 @@
 `test_03b_duplicate_definition` — a second definition with the same canonical
 identity is recorded as `definition_unique` and does not consume quota.
 
+`test_03b_prompt_identity_region_sign` — two region targets that differ only by
+sign have different prompt identities, because one renders added material and
+the other removed material; two targets with the same sign share one identity.
+`TestPromptIdentitySeparatesRegionSigns` implements it (`DS-REQ-47`).
+
 `test_03b_definition_immutable` — a re-run with the same input versions produces
 a byte-identical definition and `definition_sha256`; a changed `plan_version`
 does not change either.

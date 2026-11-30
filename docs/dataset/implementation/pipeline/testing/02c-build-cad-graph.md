@@ -73,6 +73,11 @@ the form's convention. A missing normal, a missing vertex centroid, or a
 straight edge without exactly two vertices is `extractor_gap`. A curved edge is
 not a P0 `angle` or derived `distance` endpoint (`DS-REQ-39`, `DS-REQ-41`).
 
+`TestRegionInFinalChain` — the final state's effect chain is followed from each
+effect's before state; a construction region on that chain carries
+`in_final_chain = true`, a tool body that no final state contains carries false,
+and a repeated state in the chain rejects the graph (`DS-REQ-47`).
+
 `test_02c_state_size_rejection` — a program whose state exceeds
 `max_state_entities` is rejected with reason `state_size_limit`, the state, the
 count, the limit, and disposition `by_design`; no partial graph is written. The

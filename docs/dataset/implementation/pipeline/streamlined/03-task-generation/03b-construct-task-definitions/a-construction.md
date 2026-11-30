@@ -21,7 +21,9 @@ TRANSFORM:
   a time (`TG-16`)
 - for one quota target, `possible_answers` = all entities of the target category
   in `state_scope`; `state_scope = final` in P0; a scalar target is deferred and
-  no P0 task uses one
+  no P0 task uses one; a region is a candidate only when its operation's after
+  state is the final state or an ancestor of it, read from
+  `region.in_final_chain` (`DS-REQ-47`), so a tool body is excluded
 - project candidate rows once per pass: stable row order, fact bitsets, and the
   canonical answer plus its `same_answer` group for each answer meaning in the
   plan; never recompute `answer(candidate)` inside the witness or cover loop
@@ -111,6 +113,10 @@ TRANSFORM:
   `clue_reduction_form`:
   `filtered, selected_in_earlier_clue, aggregated, or cross_state`; a clue with
   no reference has no form
+- a region reference carries `region_sign` (`added` or `removed`) and is the
+  material a CadQuery operation adds/removes; a region target carries the same
+  sign on `TargetBinding`, so `04` renders "added material"/"removed material"
+  and never "region" (`DS-REQ-47`); a region binding with no sign is rejected
 - no task uses these combinations: property with any reduction form; comparison
   with `selected_in_earlier_clue` (the set an earlier clue left makes the
   comparison an ordering predicate); aggregation with `aggregated`;
@@ -175,11 +181,11 @@ TRANSFORM:
 - an invalid definition writes a failure row naming the failed check, or
   `no_cover` when the cover search found no chain; the definition does not
   consume quota and does not reach `04`
-- a definition whose prompt identity (program, target category, canonical clue
-  sequence, answer meaning, answer format, choice pool) is already accepted is a
-  `prompt_unique` duplicate and is not accepted; a prompt identity whose gold
-  answers disagree is `prompt_ambiguous` and none of its definitions is accepted
-  (`DS-REQ-35`)
+- a definition whose prompt identity (program, target category, a region
+  target's sign, canonical clue sequence, answer meaning, answer format, choice
+  pool) is already accepted is a `prompt_unique` duplicate and is not accepted;
+  a prompt identity whose gold answers disagree is `prompt_ambiguous` and none
+  of its definitions is accepted (`DS-REQ-35`)
 - a state without a surviving probe is a `probe_deficit` in the target ledger,
   not a failure row
 - the failure reason set is closed: a check name from this section, `no_cover`,

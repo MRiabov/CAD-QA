@@ -2,8 +2,9 @@
 
 **Status:** ephemeral audit backlog, 2026-11-20; reopened 2026-11-25 and
 2026-11-27 for the P0-W2 audit, reopened 2026-11-27 for the P0-W3 audit, closed
-2026-11-28 by the P0-technical-contracts pass, and reopened 2026-11-29 for the
-CadQuery profile granularity and area and the region target-binding questions.
+2026-11-28 by the P0-technical-contracts pass, reopened 2026-11-29 for the
+CadQuery profile granularity and area and the region target-binding questions,
+and closed 2026-11-30 by the region-material pass.
 The identity-choice question opened and closed in the 2026-11-29 candidate-text
 pass. This is not the contract. Each entry names an absent or contradictory
 contract. When the contract is written into its owner doc, delete the entry.
@@ -26,8 +27,11 @@ contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
 Two entries were open: `MC-113`, the region target binding and candidate set,
-and `MC-115`, the task review ledger's missing definition hash. `MC-115` closed
-in the 2026-11-30 W6c review-gate pass: the release table now carries
+and `MC-115`, the task review ledger's missing definition hash. `MC-113` closed
+in the 2026-11-30 region-material pass: the prompt never says "region", a region
+reference is "the material a CadQuery operation adds/removes", and the candidate
+set is the regions on the final state's chain (`DS-REQ-47`). `MC-115` closed in
+the 2026-11-30 W6c review-gate pass: the release table now carries
 `definition_sha256` and `05` joins the review ledger on it. The
 2026-11-29 CadQuery-profile pass closed `MC-112`, the CadQuery profile
 granularity and area question. `MC-114` closed in the 2026-11-29 candidate-text
@@ -60,75 +64,13 @@ are unchanged.
 
 ## Decisions needed from the owner
 
-- `MC-113` — which regions are candidates for a region target, and what phrase
-  lets a clue reference one?
+None. `MC-113` closed in the 2026-11-30 region-material pass.
 
 ## P0
 
 ### Product (P0)
 
-#### MC-113 — a region target has no reference form and no candidate-set rule
-
-[`task-structure.md`](../requirements/task-structure.md) defines a region as
-"the material a feature adds, or the material it removes", a P0 target only.
-[`runtime.md`](pipeline/extraction/cadquery/algorithm/runtime.md#regions-and-cadquery-profile-areas)
-says a construction operation's region is its whole after state and a
-`remove_material` region is `before - after`. For the
-`box-with-hole-region-volume` program, `wp.box(10,20,5)` is a construction
-region of `1000` and `cutBlind(-2)` is a removed region of `25.13`.
-[`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says
-no phrase names a region, and
-[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
-gives a region no reference phrase.
-
-The 2026-11-29 target-condition rule
-([`task-structure.md`](../requirements/task-structure.md#21-task-target))
-decides the binding form: a target carries a condition, and a category with one
-member is not a reference. A region target therefore takes the property-clue
-binding below, such as "The target region has a volume below `100`"; "the target
-region" alone is not a target. The rule does not decide the candidate set, and
-it gives a region no reference phrase, so the reference side stays open.
-
-The `box-with-hole-region-volume` record asks "What is the volume of the target
-region?" with no clue and claims one region, the removed material. The program
-has at least the construction region and the removed region. The final solid is
-a solid state, not a region, and the record states no condition, so a reader
-cannot tell which region "the target region" means. The owner rejected the
-record on 2026-11-29; the target-condition rule above makes the fix a
-condition, not a phrase.
-
-The same gap appears on the reference side. `stacked-vertex-position-step-5`
-clues 3 and 4 compare the target vertex with "a region whose Z centroid is
-greater than `2.911`" and "a region whose Y centroid is less than `-4`".
-[`reference-forms.md`](../requirements/views/reference-forms.md#a-region) says a
-region has no reference phrase, and
-[`capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories)
-gives a region no reference phrase, so those clues violate the current
-contract. The prompt also never tells the reader what a region is: the
-graph definition is "the material a feature adds, or the material it removes",
-and the program has a construction region (the box), four removed regions (the
-cuts), and a final solid state. "A region" could mean any of them, and the
-filtered phrase in clue 4 leaves at least two of the removed regions.
-
-Two questions remain:
-
-- the region candidate set: every construction, add, or remove region in the
-  program; only the feature-added and feature-removed regions; or only the
-  regions of the final state;
-- a region reference form, such as "the removed material" or "the material the
-  `<operation>` removes", so a clue can reference a region. The target side no
-  longer needs one.
-
-**Recommendation:** Re-ask `box-with-hole-region-volume` with the property clue
-"The target region has a volume below `100`", which narrows the `1000`
-construction region and the `25.13` removed region to the removed one and makes
-the record two steps. Define the region candidate set as every construction,
-add, or remove region of the program; the clue makes the construction region a
-candidate it then removes. For the reference side, add a region reference form
-keyed by the operation and sign ("the material the `cutBlind` operation
-removes"); until it lands, `stacked-vertex-position-step-5` stays rejected
-because its region clues are undefined. Update `reference-forms.md`,
-`capability-coverage.md`, the region oracle, and the stacked vertex oracle.
+None.
 
 ### Technical (P0)
 
@@ -165,6 +107,27 @@ closed in the 2026-11-25 benchmark-program-set pass.
   release contract, the `04` step doc, and `golden/README.md`. The
   `box-identity-top-face` oracle stays review history, and `Identity` and
   `Multiple choice` remain carried by the constructed `P0-W6a` record.
+
+## Closed in the 2026-11-30 region-material pass
+
+- `MC-113` — a region target had no reference form and no candidate-set rule.
+  `DS-REQ-47` decides both halves: the prompt never uses the graph noun
+  "region", a region target is **the target added material** or
+  **the target removed material**, a region reference is
+  **the material a CadQuery operation adds/removes**, and a region is a
+  candidate only when its operation's after state is the final solid state or an
+  ancestor of it. A region reference carries at most one condition. A region
+  centroid renders as **center of mass**, never bare "centroid". The contract is
+  in
+  [`views/reference-forms.md`](../requirements/views/reference-forms.md#a-region),
+  [`views/capability-coverage.md`](../requirements/views/capability-coverage.md#p0-categories),
+  [`task-structure.md`](../requirements/task-structure.md) §2.1,
+  [`prompt-content.md`](../requirements/prompt-content.md) §4,
+  [`prompt-templates.md`](prompt-templates.md) §4–§6, the `03b` construction
+  doc, and the graph `region.in_final_chain` attribute. The
+  `stacked-vertex-position-step-5` and `box-with-hole-region-volume` oracles
+  carry the new wording, and `test_03b_region_candidate_scope` plus the `04`
+  render tests pin it.
 
 ## Closed in the 2026-11-30 W6c review-gate pass
 

@@ -19,7 +19,7 @@ func renderClueList(
 ) ([]string, error) {
 	clues := make([]string, 0, len(definition.TaskClues))
 	for _, clue := range definition.TaskClues {
-		rendered, err := renderClue(dataset, definition.TargetCategory, clue, seed)
+		rendered, err := renderClue(dataset, definition.TargetCategory, definition.TargetBinding, clue, seed)
 		if err != nil {
 			return nil, fmt.Errorf("clue %s: %w", clue.ClueID, err)
 		}
@@ -34,10 +34,11 @@ func renderClueList(
 func renderClue(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
+	targetBinding iocontracts.TargetBinding,
 	clue iocontracts.TaskClue,
 	seed uint64,
 ) (string, error) {
-	subject, err := clueSubject(dataset, targetCategory, clue)
+	subject, err := clueSubject(dataset, targetCategory, targetBinding, clue)
 	if err != nil {
 		return "", err
 	}
@@ -61,10 +62,11 @@ func renderClue(
 func clueSubject(
 	dataset iocontracts.PromptNamespace,
 	targetCategory iocontracts.TargetCategory,
+	targetBinding iocontracts.TargetBinding,
 	clue iocontracts.TaskClue,
 ) (string, error) {
 	if clue.Subject.ValueKind == "target" {
-		return targetPhrase(dataset, targetCategory)
+		return targetPhrase(dataset, targetCategory, targetBinding)
 	}
 	reduction := referenceReduction(clue.Subject, clue.Result.ClueReductionForm)
 	return referencePhrase(dataset, clue.Subject, reduction, len(clue.Result.EvidenceRefs), false)
@@ -122,7 +124,7 @@ func clueTemplateValues(
 			values["value"] = numberValue(*condition.Threshold)
 			return "dataset.clue.property.direction", values, nil
 		case condition.Range != nil:
-			measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+			measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
 			if err != nil {
 				return "", nil, err
 			}
@@ -131,7 +133,7 @@ func clueTemplateValues(
 			values["range_max"] = numberValue(condition.Range.Maximum)
 			return "dataset.clue.property.range", values, nil
 		default:
-			measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+			measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
 			if err != nil {
 				return "", nil, err
 			}
@@ -176,7 +178,11 @@ func clueTemplateValues(
 		return "dataset.clue.relation.angle", values, nil
 	case check.Comparison != nil:
 		condition := check.Comparison
-		measurement, err := labelPlaceholder(dataset, "metric", condition.Measurement)
+		measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
+		if err != nil {
+			return "", nil, err
+		}
+		referenceMeasurement, err := metricPlaceholder(dataset, referenceCategory(targetCategory, condition.Reference), condition.Measurement)
 		if err != nil {
 			return "", nil, err
 		}
@@ -190,7 +196,7 @@ func clueTemplateValues(
 		}
 		values["measurement_label"] = measurement
 		values["comparator_label"] = comparator
-		values["reference_measurement_label"] = measurement
+		values["reference_measurement_label"] = referenceMeasurement
 		values["reference"] = referenceValue(reference)
 		return "dataset.clue.comparison", values, nil
 	case check.Provenance != nil:
@@ -237,6 +243,25 @@ func referenceReduction(binding iocontracts.BindingRef, fallback *iocontracts.Cl
 		return *fallback
 	}
 	return iocontracts.ReductionFiltered
+}
+
+// referenceCategory returns the category a reference binding names, or the
+// target category when the binding does not carry one.
+func referenceCategory(targetCategory iocontracts.TargetCategory, binding iocontracts.BindingRef) iocontracts.TargetCategory {
+	if binding.Category == nil || *binding.Category == "" {
+		return targetCategory
+	}
+	return iocontracts.TargetCategory(*binding.Category)
+}
+
+// metricPlaceholder renders a metric label as a typed placeholder, carrying
+// the table it came from so the renderer can enforce the declared form.
+func metricPlaceholder(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, measurement string) (placeholderValue, error) {
+	table, key, err := metricTableKey(category, measurement)
+	if err != nil {
+		return placeholderValue{}, err
+	}
+	return labelPlaceholder(dataset, table, key)
 }
 
 // checkReference returns the reference binding a clue check reads.

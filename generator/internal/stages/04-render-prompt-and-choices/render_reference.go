@@ -10,13 +10,44 @@ import (
 )
 
 // targetPhrase renders the task target as a noun phrase. The target is unique
-// by construction, so it always takes the definite article.
-func targetPhrase(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory) (string, error) {
-	label, err := labelValue(dataset, "target_category", string(category))
+// by construction, so it always takes the definite article. A region target is
+// named by its material, not by the graph noun (DS-REQ-47).
+func targetPhrase(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, binding iocontracts.TargetBinding) (string, error) {
+	label, err := targetCategoryLabel(dataset, category, binding)
 	if err != nil {
 		return "", err
 	}
 	return "the target " + label, nil
+}
+
+// targetCategoryLabel selects the prompt label for a target category. A region
+// target uses its sign: added material or removed material. A region target
+// without a sign is a construction defect, never a "region" fallback.
+func targetCategoryLabel(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, binding iocontracts.TargetBinding) (string, error) {
+	key, err := targetCategoryKey(category, binding)
+	if err != nil {
+		return "", err
+	}
+	return labelValue(dataset, "target_category", key)
+}
+
+// targetCategoryKey maps a target category to its label key. A region target
+// reads its sign, so the prompt says added material or removed material.
+func targetCategoryKey(category iocontracts.TargetCategory, binding iocontracts.TargetBinding) (string, error) {
+	if category != iocontracts.TargetRegion {
+		return string(category), nil
+	}
+	if binding.RegionSign == nil {
+		return "", errors.New("a region target has no region sign")
+	}
+	switch *binding.RegionSign {
+	case iocontracts.RegionAdded:
+		return "region_added", nil
+	case iocontracts.RegionRemoved:
+		return "region_removed", nil
+	default:
+		return "", fmt.Errorf("region target has unknown sign %q", *binding.RegionSign)
+	}
 }
 
 // referencePhrase renders one BindingRef as a full noun phrase with its
@@ -59,6 +90,9 @@ func filteredPhrase(
 		return "", errors.New("a filtered reference has no category")
 	}
 	category := iocontracts.TargetCategory(*binding.Category)
+	if category == iocontracts.TargetRegion {
+		return regionMaterialPhrase(dataset, binding)
+	}
 	noun, err := labelValue(dataset, "target_category", string(category))
 	if err != nil {
 		return "", err
@@ -93,7 +127,7 @@ func filteredPhrase(
 		}
 		body = noun + " facing " + axis
 	case binding.Predicate != nil:
-		predicate, err := predicatePhrase(dataset, *binding.Predicate)
+		predicate, err := predicatePhrase(dataset, category, *binding.Predicate)
 		if err != nil {
 			return "", err
 		}
@@ -137,9 +171,37 @@ func indefiniteArticle(phrase string) string {
 	}
 }
 
+// regionMaterialPhrase renders a region reference as the material a CadQuery
+// operation adds or removes. It is a mass noun, so the determiner does not
+// follow the bound-set size. Its one condition follows as "whose ...".
+func regionMaterialPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef) (string, error) {
+	if binding.RegionSign == nil {
+		return "", errors.New("a region reference has no region sign")
+	}
+	if *binding.RegionSign != iocontracts.RegionAdded && *binding.RegionSign != iocontracts.RegionRemoved {
+		return "", fmt.Errorf("region reference has unknown sign %q", *binding.RegionSign)
+	}
+	if binding.FaceSurfaceKind != nil || binding.Position != nil || binding.Axis != nil {
+		return "", errors.New("a region reference only supports a measurement condition")
+	}
+	material, err := labelValue(dataset, "region_material", string(*binding.RegionSign))
+	if err != nil {
+		return "", err
+	}
+	if binding.Predicate == nil {
+		return material, nil
+	}
+	predicate, err := predicatePhrase(dataset, iocontracts.TargetRegion, *binding.Predicate)
+	if err != nil {
+		return "", err
+	}
+	return material + " whose " + predicate, nil
+}
+
 // predicatePhrase renders a measurement condition without an article. A
-// direction names the program axis; a range states both bounds.
-func predicatePhrase(dataset iocontracts.PromptNamespace, check iocontracts.PropertyCheck) (string, error) {
+// direction names the program axis; a range states both bounds. A centroid
+// names its measure through the category's centroid_metric label.
+func predicatePhrase(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, check iocontracts.PropertyCheck) (string, error) {
 	if check.Axis != nil {
 		axis, err := labelValue(dataset, "axis", *check.Axis)
 		if err != nil {
@@ -154,7 +216,7 @@ func predicatePhrase(dataset iocontracts.PromptNamespace, check iocontracts.Prop
 		}
 		return "outward normal is " + comparator + " " + *check.Threshold + " degrees from " + axis, nil
 	}
-	measurement, err := labelValue(dataset, "metric", check.Measurement)
+	measurement, err := metricLabel(dataset, category, check.Measurement)
 	if err != nil {
 		return "", err
 	}
@@ -169,6 +231,33 @@ func predicatePhrase(dataset iocontracts.PromptNamespace, check iocontracts.Prop
 		return "", fmt.Errorf("measurement %q has no threshold or range", check.Measurement)
 	}
 	return measurement + " is " + comparator + " " + *check.Threshold, nil
+}
+
+// metricLabel renders a measurement name. A centroid component is qualified by
+// the category's measure: area centroid for a face, length centroid for an
+// edge, point for a vertex, center of mass for a region or solid state. A
+// category/axis pair with no label is a render defect, not a bare "centroid".
+func metricLabel(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, measurement string) (string, error) {
+	table, key, err := metricTableKey(category, measurement)
+	if err != nil {
+		return "", err
+	}
+	return labelValue(dataset, table, key)
+}
+
+// metricTableKey names the label table and key for one measurement. A centroid
+// component selects the category's centroid_metric row; every other reading
+// selects the generic metric row.
+func metricTableKey(category iocontracts.TargetCategory, measurement string) (string, string, error) {
+	switch measurement {
+	case "centroid_x", "centroid_y", "centroid_z":
+	default:
+		return "metric", measurement, nil
+	}
+	if category == "" {
+		return "", "", fmt.Errorf("centroid measurement %q has no subject category", measurement)
+	}
+	return "metric", measurement + "_" + string(category), nil
 }
 
 // earlierCluePhrase renders a set bound by an earlier clue. Such a set is

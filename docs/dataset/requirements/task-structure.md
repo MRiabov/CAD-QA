@@ -56,7 +56,7 @@ The task target is the entity or value the task asks about.
 | Path | A curve used by a sweep or a path operation. | P1 |
 | Path point | A point on a path. | P1 |
 | Path segment | A segment of a path. | P1 |
-| Region | The material a feature adds, or the material it removes. | P0 |
+| Region | The material a feature adds, or the material it removes. The prompt calls an added region **added material** and a removed region **removed material**; it never uses the graph noun (`DS-REQ-47`). | P0 |
 | CadQuery selector result | The entities a CadQuery selector actually selected. | P1 |
 | Scalar value | A measurement instance whose value is the answer. The subject need not be unique. | P1 |
 
@@ -301,7 +301,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Count | A number of entities. | P0 |
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
-| Position | A point location in space, declared by the question: a face centroid, an edge midpoint, a vertex point, a region centroid, or a solid state centroid. | P0 |
+| Position | A point location in space, declared by the question: a face centroid, an edge midpoint, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
 | Extent | A minimum and maximum corner. | P0 |
 | CadQuery workplane state | The frame of a CadQuery workplane. | P1 |
 | Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P0 |
@@ -310,7 +310,8 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 
 Position, membership, topology change, and a face–axis angle declare a parameter
 in the question: the declared point kind for a position (face centroid, edge
-midpoint, vertex point, region centroid, or solid-state centroid), the point for
+midpoint, vertex point, added/removed material center of mass, or
+solid-state centroid), the point for
 a membership, the category for a topology change, and the directed axis for a
 face–axis angle. A position parameter is a point kind, not coordinates; the
 coordinates are the answer. The parameter is part of the task definition and the
@@ -340,7 +341,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Count | `Count`, or a stored count such as `face_count`. | the counted entity kind |
 | Rank | A 1-based position in a reference set ordered by one measurement and one direction. Derived by the task, not a stored measurement. | the ordering measurement and direction |
 | Membership | The `is_inside` predicate on a solid state. | the point or point probe |
-| Position | `Centroid` of the task target entity or solid state. | face centroid, edge midpoint, vertex point, region centroid, or solid state centroid |
+| Position | `Centroid` of the task target entity or solid state. | face centroid, edge midpoint, vertex point, added/removed material center of mass, or solid state centroid |
 | Extent | `Bounding box`. | none |
 | CadQuery workplane state | `CadQuery workplane frame`. | none |
 | Material change | `Volume change`. | none; the sign carries add or remove |

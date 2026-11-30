@@ -72,7 +72,10 @@ binding.
    region purposes: it keeps its AST feature kind but creates no region, no
    `adds_material`/`removes_material` relation, and no region measurement. A
    runtime region row is authoritative even when its volume rounds to zero, so a
-   non-empty sliver still creates its region.
+   non-empty sliver still creates its region. Set `in_final_chain` from the
+   runtime effect chain: true when the region's after state is the final solid
+   state or an ancestor of it, false for a tool body that no final state
+   contains (`DS-REQ-47`).
 8. Create one `point_probe` CAD graph entity for every runtime point probe. Copy
    the probe index, classification, and classifier; attach the probe point and
    distance as measurements.

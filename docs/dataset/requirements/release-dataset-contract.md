@@ -367,7 +367,7 @@ it from there when it needs to recheck uniqueness.
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
 | `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
-| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered centroid description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
+| `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered, measure-qualified centroid description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
 | `geometry_required` | boolean | yes | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. | `TaskDefinition.geometry_required` |
 | `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. | `TaskDefinition.gold_answer` |
@@ -417,19 +417,20 @@ A harness adds its system prompt, answer instruction, and submission tool from
 the answer metadata without changing the row, so `prompt_sha256` still
 identifies the dataset content. A structured prompt record can be regenerated
 for audit if needed. The `choices` column is not a copy of the rendered choice
-lines: it holds the label and the option text, which is the rendered centroid
-description for an identity choice and the answer value for another format.
+lines: it holds the label and the option text, which is the rendered,
+measure-qualified centroid description for an identity choice and the answer
+value for another format.
 
 A label is a position, not an answer. For a multiple-choice row,
 `gold_answer.label` is the label the LLM model must return, and `choices` maps
-every label to the option text the prompt shows — the rendered centroid
-description for an identity choice, the answer value for another format. The
-entity an identity choice denotes stays in the answer columns' audit `entity`
-group, not in `choices`, so the answer value is recoverable from the release
-while the option text remains reader-facing. The description basis — the
-centroid `description_point` for an identity choice, the typed distinguishing
-facts otherwise — stays in the task definition, because the release does not
-need it.
+every label to the option text the prompt shows — the rendered,
+measure-qualified centroid description for an identity choice, the answer value
+for another format. The entity an identity choice denotes stays in the answer
+columns' audit `entity` group, not in `choices`, so the answer value is
+recoverable from the release while the option text remains reader-facing. The
+description basis — the centroid `description_point` for an identity choice, the
+typed distinguishing facts otherwise — stays in the task definition, because the
+release does not need it.
 
 The `prompt` column is answer-free. It must not contain the answer value the
 label denotes, content derived from that answer value, hidden entity
@@ -634,7 +635,7 @@ release:
 | Angle | Two faces: the angle between the outward normals, 0–180°. Two edges: the acute angle between the lines, 0–90°. Degrees. Parallel and perpendicular are renderings of 0 or 180° and 90° (`DS-REQ-36`), not separate values. |
 | Distance | The shortest distance between the two entities' geometry, at their closest points, or from the point to the nearest point of the entity. Millimetres; 0 when they touch or intersect. Never the distance between centroids. |
 | Material change | Signed: added material is positive, a cut is negative. |
-| Position | The point the question declares: a face area centroid, an edge midpoint, a vertex point, a region center of mass, or a solid state center of mass. A centroid is the measure-weighted center: the volume centroid (the center of mass under uniform density) for a solid state or region, the area centroid for a face, the length centroid for an edge, and the point for a vertex. The center of the bounding box is a different point and is never this answer. |
+| Position | The point the question declares: a face area centroid, an edge midpoint, a vertex point, an added or removed material center of mass, or a solid state center of mass. A centroid is the measure-weighted center: the volume centroid (the center of mass under uniform density) for a solid state or added/removed material, the area centroid for a face, the length centroid for an edge, and the point for a vertex. The center of the bounding box is a different point and is never this answer. |
 | Topology change | The signed change in the entity category the question declares. |
 | Membership | Inside or outside. A point within the clear-case margin of a face surface is not used, so "on the boundary" is never an answer. |
 | Answer precision | Four significant figures by default (`DS-REQ-14`). The stated precision is the precision a scorer compares at. |

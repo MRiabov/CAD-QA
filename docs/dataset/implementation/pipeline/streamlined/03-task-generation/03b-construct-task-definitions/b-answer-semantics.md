@@ -94,7 +94,7 @@ TRANSFORM:
 - material change → the signed volume or count the bound operation adds or
   removes; a cut answers a negative number; `answer_parameter` is null
 - position → the declared point (face area centroid, edge midpoint, vertex
-  point, region center of mass, or state center of mass)
+  point, added/removed material center of mass, or state center of mass)
 - extent → minimum and maximum corner of the bounding box in the program frame
 - topology change → the signed change in the declared category
 - when the task is multiple choice, `gold_answer` is the pool label whose

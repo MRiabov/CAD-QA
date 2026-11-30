@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 5
-version: cadqa_prompt_v17
+schema_version: 6
+version: cadqa_prompt_v19
 
 namespaces:
   dataset:
@@ -35,7 +35,8 @@ namespaces:
         vertex: "vertex"
         cadquery_profile: "CadQuery profile"
         cadquery_workplane: "CadQuery workplane"
-        region: "region"
+        region_added: "added material"
+        region_removed: "removed material"
         scalar_value: "measured value"
         # p1
         cadquery_program: "CadQuery program"
@@ -44,6 +45,21 @@ namespaces:
         path_point: "path point"
         path_segment: "path segment"
         cadquery_selector_result: "CadQuery selector result"
+
+      # Display copy for a region reference. The prompt names the material, not
+      # the graph noun (DS-REQ-47).
+      region_material:
+        added: "the material a CadQuery operation adds"
+        removed: "the material a CadQuery operation removes"
+
+      # Display copy for the centroid an identity choice reports. The measure
+      # follows the category, never a bare "centroid" (DS-REQ-47).
+      centroid_point:
+        face: "area centroid"
+        edge: "length centroid"
+        vertex: "position"
+        region: "center of mass"
+        solid_state: "center of mass"
 
       # Display copy for a measurement. A graph measurement with no row here is
       # a render-time validation error, not an underscore-replaced fallback.
@@ -56,10 +72,26 @@ namespaces:
         edge_length: "edge length"
         distance: "distance"
         angle: "angle"
-        centroid: "centroid"
+        # A centroid component names its measure. A category/axis pair with no
+        # row is a render-time error, never a bare "centroid" (DS-REQ-47).
         centroid_x: "centroid X coordinate"
         centroid_y: "centroid Y coordinate"
         centroid_z: "centroid Z coordinate"
+        centroid_x_face: "area centroid X coordinate"
+        centroid_y_face: "area centroid Y coordinate"
+        centroid_z_face: "area centroid Z coordinate"
+        centroid_x_edge: "length centroid X coordinate"
+        centroid_y_edge: "length centroid Y coordinate"
+        centroid_z_edge: "length centroid Z coordinate"
+        centroid_x_vertex: "X coordinate"
+        centroid_y_vertex: "Y coordinate"
+        centroid_z_vertex: "Z coordinate"
+        centroid_x_region: "center of mass X coordinate"
+        centroid_y_region: "center of mass Y coordinate"
+        centroid_z_region: "center of mass Z coordinate"
+        centroid_x_solid_state: "center of mass X coordinate"
+        centroid_y_solid_state: "center of mass Y coordinate"
+        centroid_z_solid_state: "center of mass Z coordinate"
         bounding_box: "bounding box"
         count: "count"
         face_count: "face count"
@@ -393,10 +425,11 @@ namespaces:
 
       dataset.choice.fact.centroid:
         variants:
-          - "the {{target_label}} whose centroid is ({{x}}, {{y}}, {{z}})"
-          - "the {{target_label}} at centroid ({{x}}, {{y}}, {{z}})"
+          - "the {{target_label}} whose {{centroid_label}} is ({{x}}, {{y}}, {{z}})"
+          - "the {{target_label}} at the {{centroid_label}} ({{x}}, {{y}}, {{z}})"
         placeholders:
           target_label: label.target_category
+          centroid_label: label.centroid_point
           x: number
           y: number
           z: number

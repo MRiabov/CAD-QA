@@ -34,7 +34,11 @@ func questionValues(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 ) (map[string]placeholderValue, error) {
-	target, err := labelPlaceholder(dataset, "target_category", string(definition.TargetCategory))
+	targetKey, err := targetCategoryKey(definition.TargetCategory, definition.TargetBinding)
+	if err != nil {
+		return nil, err
+	}
+	target, err := labelPlaceholder(dataset, "target_category", targetKey)
 	if err != nil {
 		return nil, err
 	}

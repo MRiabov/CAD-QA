@@ -260,23 +260,29 @@ type TargetBinding struct {
 	ValueKind       string     `json:"kind"             parquet:"kind"`
 	EntityKey       *uuid.UUID `json:"node_id"          parquet:"node_id,optional"`
 	MeasurementName *string    `json:"measurement_name" parquet:"measurement_name,optional"`
+	// RegionSign is added or removed for a region target. The prompt names the
+	// target by its material, never by the graph noun (DS-REQ-47).
+	RegionSign *RegionSign `json:"region_sign,omitempty" parquet:"region_sign,optional"`
 }
 
 // BindingRef is the set expression a clue reads.
 type BindingRef struct {
-	ValueKind         string            `json:"kind"               parquet:"kind"`
-	ClueReductionForm *string           `json:"clue_reduction_form" parquet:"clue_reduction_form,optional"`
-	ClueID            *string           `json:"clue_id"            parquet:"clue_id,optional"`
-	Category          *string           `json:"category"           parquet:"category,optional"`
-	FaceSurfaceKind   *string           `json:"face_surface_kind"  parquet:"face_surface_kind,optional"`
-	Position          *string           `json:"position"           parquet:"position,optional"`
-	Provenance        *string           `json:"provenance"         parquet:"provenance,optional"`
-	Axis              *string           `json:"axis"               parquet:"axis,optional"`
-	Predicate         *PropertyCheck    `json:"predicate"          parquet:"predicate,optional"`
-	Aggregation       *AggregationCheck `json:"aggregation"        parquet:"aggregation,optional"`
-	StateScope        *string           `json:"state_scope"        parquet:"state_scope,optional"`
-	MeasurementName   *string           `json:"measurement_name"   parquet:"measurement_name,optional"`
-	Literal           *string           `json:"literal"            parquet:"literal,optional"`
+	ValueKind         string  `json:"kind"               parquet:"kind"`
+	ClueReductionForm *string `json:"clue_reduction_form" parquet:"clue_reduction_form,optional"`
+	ClueID            *string `json:"clue_id"            parquet:"clue_id,optional"`
+	Category          *string `json:"category"           parquet:"category,optional"`
+	// RegionSign is added or removed for a region reference. The prompt renders
+	// the material a CadQuery operation adds or removes (DS-REQ-47).
+	RegionSign      *RegionSign       `json:"region_sign,omitempty" parquet:"region_sign,optional"`
+	FaceSurfaceKind *string           `json:"face_surface_kind"  parquet:"face_surface_kind,optional"`
+	Position        *string           `json:"position"           parquet:"position,optional"`
+	Provenance      *string           `json:"provenance"         parquet:"provenance,optional"`
+	Axis            *string           `json:"axis"               parquet:"axis,optional"`
+	Predicate       *PropertyCheck    `json:"predicate"          parquet:"predicate,optional"`
+	Aggregation     *AggregationCheck `json:"aggregation"        parquet:"aggregation,optional"`
+	StateScope      *string           `json:"state_scope"        parquet:"state_scope,optional"`
+	MeasurementName *string           `json:"measurement_name"   parquet:"measurement_name,optional"`
+	Literal         *string           `json:"literal"            parquet:"literal,optional"`
 }
 
 // PropertyCheck is a measurement comparator. Axis is the directed program axis

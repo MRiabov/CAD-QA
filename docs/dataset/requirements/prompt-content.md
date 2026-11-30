@@ -88,6 +88,10 @@ when they are ordered by area from largest to smallest?" The set, the ordering
 measurement, and the direction are stated; the ordinal is the answer and is
 1-based (`task-structure.md` section 2.2).
 
+A region target is asked as "the target added material" or "the target removed
+material", chosen from the region's sign. The prompt never uses the graph noun
+"region" (`DS-REQ-47`).
+
 The question is not a task clue. It tells the LLM model what task target
 category the answer is about and what to answer.
 
@@ -150,7 +154,7 @@ wording for each clue type; it does not redefine them.
 | Property, categorical feature | "The task target is <face surface kind>." / "The task target touches the <position> of the axis-aligned bounding box." |
 | Relation, named | "The task target is <relation> <other entity>." |
 | Relation, angle | "The angle between the task target and <reference> is <comparison> <value> degrees." |
-| Comparison | "The <measurement> of the task target is <comparison> the <measurement> of <reference>." |
+| Comparison | "The <measurement> of the task target is <comparison> the <measurement> of <reference>." A centroid names its measure: "area centroid", "length centroid", "position", or "center of mass". |
 | Aggregation, extreme | "Among the remaining <categories>, choose the one with the <extreme> <measurement>." |
 | Aggregation, rank | "Among the remaining <categories>, choose the one with the <ordinal> <direction> <measurement>." |
 | Provenance | "The task target was created by <operation>." or "The task target uses <CadQuery profile>." |
@@ -195,6 +199,19 @@ and must be unambiguous on its own. A referenced entity that needs two
 conditions, and so two steps of its own, is out of P0 scope; it is the two-set
 join that `task-structure.md` section 9 Q3 defers.
 
+A region reference is named by the material it is: "the material a CadQuery
+operation adds" or "the material a CadQuery operation removes", never "a
+region". It accepts one condition, such as "whose center of mass Y coordinate is
+less than 52.5". The condition is read existentially when the set has several
+members.
+
+A centroid is named by the measure it is: "area centroid" for a face, "length
+centroid" for an edge, the vertex's own "X/Y/Z coordinate", and "center of
+mass" for added or removed material or a solid state. A clue about added or
+removed material never says bare "centroid": the sentence says "center of mass
+X coordinate", so the reader does not have to guess whether the centroid is a
+volume, area, or surface centroid (`DS-REQ-47`).
+
 A reference may also be an `aggregated` reduction of an earlier set of faces:
 "the largest of the faces from clue 1" or "the second largest of the faces from
 clue 1" (P1). It is one reference, not a second condition. A rank reference
@@ -211,7 +228,9 @@ Every rendered noun phrase takes its determiner from what its description
 selects in the program: `the` for exactly one element, the indefinite article
 (`a` or `an`, by the first sound of the phrase) for a condition that selects
 several, and the plural for a set bound by an earlier clue. No template supplies
-an article.
+an article. A region reference is a mass noun: it stays "the material a CadQuery
+operation adds/removes" whatever the set size, and its condition follows as
+"whose ...".
 
 An operation, CadQuery profile, or CadQuery workplane description takes `the`
 only when it selects exactly one element of its category in the program. Two
@@ -252,10 +271,10 @@ When the answer format is multiple choice, P0 and P1 require:
   category for identity, same unit and precision for numbers, same frame for
   coordinates, and the documented fields for structured answers;
 - for identity choices, describe each by its centroid at the stated coordinate
-  precision (the area centroid of a face, the curve centroid of an edge, the
-  point of a vertex, the center of mass of a region or solid state), never by a
-  variable name or an internal identifier; reject the task when two choices
-  share a centroid at that precision;
+  precision (the area centroid of a face, the length centroid of an edge, the
+  position of a vertex, the center of mass of added or removed material or a
+  solid state), never by a variable name or an internal identifier; reject the
+  task when two choices share a centroid at that precision;
 - every choice unique;
 - no choice description saying that it is correct or explaining how to select
   it;

@@ -423,7 +423,7 @@ count is a non-negative 64-bit integer.
 | `cadquery_path` | `CadQueryPathAttributes` | `path_kind: PathKind`, `is_closed: bool` |
 | `cadquery_path_point` | `CadQueryPathPointAttributes` | `index: int` |
 | `cadquery_path_segment` | `CadQueryPathSegmentAttributes` | `index: int`, `segment_kind: PathSegmentKind` |
-| `region` | `RegionAttributes` | `region_sign: RegionSign` |
+| `region` | `RegionAttributes` | `region_sign: RegionSign`, `in_final_chain: bool` |
 | `cadquery_selector_result` | `CadQuerySelectorResultAttributes` | `selector_id: str`, `selector_expression: str \| None`, `selector_kind: SelectorKind`, `source_line: int` |
 
 ### Attribute enums

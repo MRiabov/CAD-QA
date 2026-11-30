@@ -35,8 +35,9 @@ column, so it is written once.
 - Copy `definition_sha256` unchanged. `05` joins the task review ledger on it,
   so the review gate can tell that the definition the reviewer saw is the one
   the release row projects (`MC-115`).
-- Render an identity choice description from the entry's `description_point`
-  with `dataset.choice.fact.centroid`, then wrap it by
+- Render an identity choice description from the entry's `description_point`,
+  the category's `centroid_point` measure, and
+  `dataset.choice.fact.centroid`, then wrap it by
   `dataset.choice.description`. Render a non-identity multiple-choice
   description from the entry's typed `ChoiceFact` list, one
   `dataset.choice.fact.<kind>` phrase per fact, joined in the entry's recorded
@@ -78,21 +79,35 @@ decision.
   canonical order. The template is selected by the clue's typed check shape
   (the selection table in [`../prompt-templates.md`](../prompt-templates.md)
   section 6), and every placeholder is filled from typed definition fields.
-- A clue subject is the task target, rendered as `the target <category>`.
-  A reference clue's `reference` is a noun phrase built from its `BindingRef`
+- A clue subject is the task target, rendered as `the target <category>`. A
+  region target is the exception: its `TargetBinding.region_sign` selects **the
+  target added material** or **the target removed material**, and the prompt
+  never says "region" (`DS-REQ-47`). A region target with no sign stops the
+  render; it is a `03b` defect.
+- A reference clue's `reference` is a noun phrase built from its `BindingRef`
   and clue reduction form. `04` has no graph: the reference set's size is the
   number of entity references the clue result carries, one per bound member,
   and the determiner follows it: `the` for one member, the indefinite article
   (`a` or `an`, by the first sound of the phrase) for several. A set bound by an
   earlier clue is plural; an `aggregated` or `cross_state` reference is not a P0
   render and stops the render.
+- A region reference is the mass noun **the material a CadQuery operation adds**
+  or **the material a CadQuery operation removes**, selected by
+  `BindingRef.region_sign`; it keeps that determiner whatever the bound-set
+  size, and its one condition follows as `whose ...`. It never renders "region".
+- A centroid reading names its measure through the `label.metric` row keyed
+  `centroid_<axis>_<category>`: **area centroid** for a face,
+  **length centroid** for an edge, the vertex's own **X/Y/Z coordinate**, and
+  **center of mass** for added or removed material or a solid state. A generic
+  `centroid X coordinate` is not rendered when the category is known.
 - A provenance clue's operation or CadQuery profile label is rendered from the
   typed expression by `dataset.provenance.operation_label` or `.profile_label`.
   The label is definite because the expression names the program line.
 - An identity choice description is `dataset.choice.fact.centroid` filled from
-  the entry's `description_point`: the target category label and the three
-  coordinates at the stated coordinate precision, then wrapped by
-  `dataset.choice.description` with the entry's label.
+  the entry's `description_point`: the target category label, the category's
+  `centroid_point` measure, and the three coordinates at the stated coordinate
+  precision, then wrapped by `dataset.choice.description` with the entry's
+  label.
 - A non-identity choice description is the entry's typed `ChoiceFact` list: one
   `dataset.choice.fact.<shape>` phrase per fact, selected by the fact's check
   shape, joined with ` and ` in the entry's recorded fact order, then wrapped by

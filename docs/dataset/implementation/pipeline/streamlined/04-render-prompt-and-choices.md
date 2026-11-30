@@ -58,7 +58,10 @@ TRANSFORM:
     CadQuery profile expression)
 - fill a question's placeholders from typed definition fields, never from the
   answer text:
-  - `target_label` from `target_category`;
+  - `target_label` from `target_category`; a region target uses the
+    `region_sign` on the target binding to select `region_added` or
+    `region_removed`, so the prompt says "added material" or "removed material"
+    and never "region";
   - `parameter_label` from `answer_parameter.point_kind` through
     `label.position_parameter`;
   - `point` from `answer_parameter.point` as `(x, y, z)`, using each
@@ -75,6 +78,15 @@ TRANSFORM:
   indefinite article (`a` or `an`, by the first sound of the phrase); a set
   bound by an earlier clue is plural; the determiner and connector vocabulary is
   the renderer's (`DS-ADR-26`)
+- a region reference is the mass noun "the material a CadQuery operation adds"
+  or "the material a CadQuery operation removes", selected by
+  `BindingRef.region_sign`, with its one condition following as "whose ...";
+  never render "region"
+- a centroid reading names its measure through the `label.metric` row keyed
+  `centroid_<axis>_<category>`: area centroid for a face, length centroid for an
+  edge, the vertex's own coordinate, center of mass for added or removed
+  material or a solid state
+  (`DS-REQ-47`)
 - a pair answer's `reference` names the set its `reference_clue_id` clue bound,
   or the directed axis of a face-axis angle
 - a missing label table or key is a task defect that names what is missing;
@@ -94,7 +106,8 @@ TRANSFORM:
   labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
   answer
 - an identity choice description is `dataset.choice.fact.centroid` filled from
-  the entry's `description_point`, then wrapped by `dataset.choice.description`;
+  the entry's `description_point`, the category's `centroid_point` measure, and
+  the three coordinates, then wrapped by `dataset.choice.description`;
   a non-identity multiple-choice description is one fact phrase per typed fact,
   joined with ` and ` in the entry's recorded order, then wrapped by
   `dataset.choice.description`; a fact phrase's reference is indefinite because

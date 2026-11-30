@@ -27,6 +27,9 @@ TRANSFORM:
   zero, and a closed profile requires its area row, or the graph is
   `missing_required_measurement`; an operation with no region row has no region
   and needs none
+- set the region attribute `in_final_chain` from the runtime effect chain: true
+  when the region's after state is the final solid state or an ancestor of it,
+  false for a tool body that no final state contains (`DS-REQ-47`)
 - attach every point probe to its solid state; a probe with no state is a graph
   defect
 - assign graph IDs deterministically from their documented components

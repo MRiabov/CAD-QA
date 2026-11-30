@@ -294,10 +294,10 @@ how should the prompt define it?
 
 - Vertex is a P0 target category, "a vertex of a solid state"
   (`task-structure.md` §2.1). The P0 vocabulary matrix carries vertex targets
-  through `box-vertex-position` and the rejected
-  `stacked-vertex-position-step-5`; the covered evidence is at step count 4,
-  and the step-5 record is rejected for its region clues (`MC-113`), not for
-  its vertex.
+  through `box-vertex-position` and `stacked-vertex-position-step-5`; the
+  covered evidence is at step count 4, and the step-5 record is constructed by
+  the oracle test with removed-material clues and is proposed pending owner
+  verification (`DS-REQ-47`).
 - The graph has `Vertex`, `has_vertex` Edge → Vertex, and `endpoint_of` Edge
   endpoint → Edge (P1); it has no `vertex_kind` or `is_corner` field.
 - OCCT B-reps carry seam vertices (the ends of a periodic surface's seam),

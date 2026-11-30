@@ -355,7 +355,8 @@ type CadQueryPathSegmentAttributes struct {
 }
 
 type RegionAttributes struct {
-	RegionSign RegionSign `parquet:"region_sign"`
+	RegionSign   RegionSign `parquet:"region_sign"`
+	InFinalChain bool       `parquet:"in_final_chain"`
 }
 
 type CadQuerySelectorResultAttributes struct {

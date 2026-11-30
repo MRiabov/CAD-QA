@@ -456,6 +456,11 @@ type CadQueryPathSegmentAttributes struct {
 // RegionAttributes are the region graphEntity attributes.
 type RegionAttributes struct {
 	RegionSign RegionSign `parquet:"region_sign"`
+	// InFinalChain is true when the region's after state is the final solid
+	// state or an ancestor of it. A tool body that no final state contains is
+	// false, and 03b excludes it from the region answer candidate set
+	// (DS-REQ-47).
+	InFinalChain bool `parquet:"in_final_chain"`
 }
 
 // CadQuerySelectorResultAttributes are the CadQuery selector result graph entity attributes.

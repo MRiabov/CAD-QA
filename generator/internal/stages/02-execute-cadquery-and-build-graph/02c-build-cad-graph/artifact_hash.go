@@ -594,6 +594,7 @@ func (w *artifactHashWriter) optionalCadQueryPathSegmentAttributes(value *iocont
 
 func (w *artifactHashWriter) regionAttributes(value iocontracts.RegionAttributes) {
 	w.stringValue(string(value.RegionSign))
+	w.boolean(value.InFinalChain)
 }
 
 func (w *artifactHashWriter) optionalRegionAttributes(value *iocontracts.RegionAttributes) {

@@ -64,9 +64,9 @@ the graph has it.
 | edge | `centroid` | Position: the length centroid, the midpoint only for a straight edge |
 | vertex | `centroid` | Position: the vertex point |
 | CadQuery profile | `area` | Area |
-| region | `volume` | Volume; target only |
-| region | `area` | Area; target only |
-| region | `centroid` | Position: the center of mass; target only |
+| region | `volume` | Volume; target or reference condition |
+| region | `area` | Area; target or reference condition |
+| region | `centroid` | Position: the center of mass; target or reference condition |
 | point probe | `probe_point` | Membership: the point literal |
 | point probe | `distance_to_face_surface` | none: the clear-case margin evidence |
 | operation | `volume_change` | Material change |
@@ -127,19 +127,21 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | Operation | yes | yes | yes, by its effects only |
 | CadQuery profile | yes | yes, except `other` | yes, by CadQuery profile kind and area |
 | CadQuery workplane | P1 (`DS-REQ-42`) | none | no |
-| Region | yes | none | yes, by a property clue on the target |
+| Region | yes | yes, added or removed material | yes, by a property clue on the target |
 | Feature | yes | none | no |
 | CadQuery program | no | none | no |
 | Point probe | no: it supplies the membership point | none | no |
 
 ## Gaps recorded here
 
-- No reference phrase names a region, a feature, a vertex, or the operation that
-  created a face or edge. A region and a feature can only be a target; a region
-  target carries a property clue, and a vertex is reached by containment or by
-  its own centroid.
-- Vertex, CadQuery profile, and region are P0 and have no verified evidence yet;
-  the target questions are written, the construction is `03b` work, and the
+- A region reference names added or removed material, never the graph noun
+  (`DS-REQ-47`). A region target carries a property clue; a vertex is reached by
+  containment or by its own centroid. No reference phrase names a feature or the
+  operation that created a face or edge.
+- Vertex, CadQuery profile, and region are P0; the vertex and CadQuery profile
+  records have no verified task yet, and the region record is constructed but
+  proposed pending owner verification. The target questions are written, the
+  construction is `03b` work, and the
   [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record.
   The CadQuery profile record is rejected because its answer is a 2D sketch area
   computable from the program text (shortcut resistance). A feature target

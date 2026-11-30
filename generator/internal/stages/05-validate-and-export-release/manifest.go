@@ -329,7 +329,7 @@ func answerConvention(meaning iocontracts.AnswerMeaning) string {
 	case iocontracts.AnswerMaterialChange:
 		return "Signed: added material is positive, a cut is negative."
 	case iocontracts.AnswerPosition:
-		return "The point the question declares: a face area centroid, an edge midpoint, a vertex point, a region center of mass, or a solid state center of mass. A centroid is the measure-weighted center; the center of the bounding box is a different point and is never this answer."
+		return "The point the question declares: a face area centroid, an edge midpoint, a vertex point, an added or removed material center of mass, or a solid state center of mass. A centroid is the measure-weighted center; the center of the bounding box is a different point and is never this answer."
 	case iocontracts.AnswerTopologyChange:
 		return "The signed change in the entity category the question declares."
 	case iocontracts.AnswerMembership:

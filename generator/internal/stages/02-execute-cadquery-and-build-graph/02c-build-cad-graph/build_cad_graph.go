@@ -25,7 +25,7 @@ const GraphRuleSetVersion = "cadqa-graph-rules-w10"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).
-const GraphSchemaVersion = "cadqa-graph-v2"
+const GraphSchemaVersion = "cadqa-graph-v3"
 
 // Input is one 02c pass for one program.
 type Input struct {

@@ -387,9 +387,10 @@ type TaskDefinition struct { // Parquet
 }
 
 type TargetBinding struct { // exactly one group is non-null, matching Kind
-	Kind            string     `parquet:"kind"` // "entity" | "measurement"
-	NodeID          *uuid.UUID `parquet:"node_id"`
-	MeasurementName *string    `parquet:"measurement_name"`
+	Kind            string      `parquet:"kind"` // "entity" | "measurement"
+	NodeID          *uuid.UUID  `parquet:"node_id"`
+	MeasurementName *string     `parquet:"measurement_name"`
+	RegionSign      *RegionSign `parquet:"region_sign"` // region target: added or removed
 }
 
 type TaskClue struct {
@@ -406,6 +407,7 @@ type BindingRef struct { // exactly one group is non-null, matching Kind
 	ClueReductionForm *string         `parquet:"clue_reduction_form"` // filtered | selected_in_earlier_clue | aggregated | cross_state
 	ClueID            *string         `parquet:"clue_id"`             // earlier_clue: the clue whose set this reads
 	Category          *string         `parquet:"category"`            // filtered: the graph entity category the class is drawn from
+	RegionSign        *RegionSign     `parquet:"region_sign"`         // filtered region: added or removed material
 	FaceSurfaceKind   *string         `parquet:"face_surface_kind"`   // filtered: a FaceSurfaceKind value
 	Position          *string         `parquet:"position"`            // filtered: a frame extreme, min_x … max_z
 	Axis              *string         `parquet:"axis"`                // filtered: the program axis a direction condition names

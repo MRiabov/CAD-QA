@@ -478,7 +478,7 @@ review history.
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |
 | [`box-with-hole-hole-floor-area`](box-with-hole-hole-floor-area.json) | What is the area of the target face? | `12.57` |
 | [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the circular CadQuery profile? | `12.57` (rejected) <!-- dont-say: allow --> |
-| [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target region? | `25.13` |
+| [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target removed material? | `25.13` |
 | [`box-top-bottom-distance`](box-top-bottom-distance.json) | What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box? | `5` |
 | [`box-chamfer-slant-angle`](box-chamfer-slant-angle.json) | What is the angle between the target face and the face touching the back of the axis-aligned bounding box? | `45` |
 | [`box-bottom-face-area-by-angle`](box-bottom-face-area-by-angle.json) | What is the area of the target face? | `200` |
@@ -502,7 +502,7 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|
 | Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
-| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected; its target binding is the volume clue and its candidate set is `MC-113` |
+| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is constructed and proposed pending owner verification; its target is the removed material (`DS-REQ-47`) |
 | Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered by the three face-area records; the `box-with-hole-profile-area` record is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
@@ -524,11 +524,11 @@ Target categories:
 | Solid state | volume, face count, membership (both labels), extent | Covered |
 | Face | area (measured value, range, and categorical feature), position, distance, angle, earlier-clue adjacency | Covered |
 | Edge | length | Covered |
-| Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is rejected because its region clues are undefined (`MC-113`) |
+| Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is constructed and proposed pending owner verification (`DS-REQ-47`) |
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
 | CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
-| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected; re-askable with the volume clue, and the candidate set and reference side are `MC-113` |
+| Region | volume | Constructed and proposed pending owner verification; the target is the removed material and the question names it (`DS-REQ-47`) |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:
@@ -570,7 +570,7 @@ Task reasoning step count:
 | 2 | top-face area, top-face centroid, distance, bottom-face area | Covered |
 | 3 | edge length, chamfer angle, hole-floor area | Covered |
 | 4 | vertex position, earlier-clue face area | Covered |
-| 5 | stacked vertex position | Uncovered: the record is rejected; its region clues are undefined (`MC-113`) |
+| 5 | stacked vertex position | Constructed and proposed pending owner verification (`DS-REQ-47`) |
 | 6–10 | — | P1, gated by the dataset PRD section 6.1 |
 
 ## 10. What this set does not do

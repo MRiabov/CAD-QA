@@ -26,7 +26,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 	stateID := "state-final"
 	state := iocontracts.CADGraphEntity{
 		ProgramID:          programID,
-		GraphSchemaVersion: "cadqa-graph-v2",
+		GraphSchemaVersion: "cadqa-graph-v3",
 		EntityKey:          uuid.New(),
 		EntityType:         iocontracts.CADGraphEntitySolidState,
 		LocalID:            stateID,
@@ -43,7 +43,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		programSHA256: "synthetic-program",
 		identity:      "synthetic-graph",
 		runtimeHash:   "synthetic-runtime",
-		schemaVersion: "cadqa-graph-v2",
+		schemaVersion: "cadqa-graph-v3",
 		finalState:    state,
 		nodes:         map[uuid.UUID]iocontracts.CADGraphEntity{state.EntityKey: state},
 		byEntityType:  map[iocontracts.CADGraphEntityType][]uuid.UUID{iocontracts.CADGraphEntitySolidState: {state.EntityKey}},
@@ -57,7 +57,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		key := uuid.New()
 		entity := iocontracts.CADGraphEntity{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v2",
+			GraphSchemaVersion: "cadqa-graph-v3",
 			EntityKey:          key,
 			EntityType:         iocontracts.CADGraphEntityFace,
 			LocalID:            key.String(),
@@ -153,7 +153,7 @@ func TestCountsAreNotTaskClues(t *testing.T) {
 			t.Fatalf("a count reference fact was emitted: %#v", spec.check.Relation.Object.Predicate)
 		}
 	}
-	for _, set := range graph.measuredObjectSets(iocontracts.TargetFace, keys) {
+	for _, set := range graph.measuredObjectSets(iocontracts.TargetFace, keys, "") {
 		if set.predicate != nil && isCountName(set.predicate.Measurement, counts) {
 			t.Fatalf("a count reference set was emitted: %#v", set.predicate)
 		}
@@ -362,5 +362,40 @@ func TestPromptIdentityGroupsEqualAnswerWitnesses(t *testing.T) {
 	}
 	if len(identities) != 2 {
 		t.Fatalf("prompt identities = %d, want one per answer group", len(identities))
+	}
+}
+
+// TestPromptIdentitySeparatesRegionSigns pins the region target's material term
+// in the prompt identity: added and removed material render different questions
+// (DS-REQ-47).
+func TestPromptIdentitySeparatesRegionSigns(t *testing.T) {
+	added := iocontracts.RegionAdded
+	definition := iocontracts.TaskDefinition{
+		ProgramSHA256:  "synthetic-program",
+		TargetCategory: iocontracts.TargetRegion,
+		TargetBinding:  iocontracts.TargetBinding{ValueKind: "entity", RegionSign: &added},
+		AnswerMeaning:  iocontracts.AnswerVolume,
+		AnswerFormat:   iocontracts.FormatNumber,
+	}
+	addedIdentity, err := promptIdentityOf(definition)
+	if err != nil {
+		t.Fatalf("added prompt identity: %v", err)
+	}
+	removed := iocontracts.RegionRemoved
+	definition.TargetBinding.RegionSign = &removed
+	removedIdentity, err := promptIdentityOf(definition)
+	if err != nil {
+		t.Fatalf("removed prompt identity: %v", err)
+	}
+	if addedIdentity == removedIdentity {
+		t.Fatal("added and removed material share a prompt identity")
+	}
+	definition.TargetBinding.RegionSign = &added
+	repeatedIdentity, err := promptIdentityOf(definition)
+	if err != nil {
+		t.Fatalf("repeated added prompt identity: %v", err)
+	}
+	if repeatedIdentity != addedIdentity {
+		t.Fatal("the same region sign changed the prompt identity")
 	}
 }

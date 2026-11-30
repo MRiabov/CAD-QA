@@ -493,7 +493,7 @@ Aggregation stays P1 and is not a fact kind.
 | Direction | property | `angle(outward_normal, axis) < t` or `> t` | none | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.property.direction` |
 | Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | one filtered-reference condition; P0 uses face surface kind and face position, `P0-W4b` adds direction, measured value, and earlier clue | exact relation truth | `dataset.clue.relation` |
 | Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
-| Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
+| Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference, including the material a CadQuery operation adds or removes (`DS-REQ-47`) | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
 | Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.capability profile` |
 
 **A fact names only a labelled value.** A categorical feature, a filtered
@@ -515,8 +515,19 @@ A **reference set** is one entity category plus at most one condition
 | Face surface kind | a face of one face surface kind | `P0-W4a` |
 | Face position | a face touching one bounding-box extreme | `P0-W4a` |
 | Face direction | a face facing an axis, or whose outward normal is a stated angle from it | `P0-W4b` |
-| Measured value | a face or edge whose stated measurement compares to a stated value or range | `P0-W4b` |
+| Measured value | a face, edge, or region whose stated measurement compares to a stated value or range | `P0-W4b` |
+| Region sign | the material a CadQuery operation adds, or the material it removes (`DS-REQ-47`) | `P0-W4b` |
 | Earlier clue | the set an earlier clue left (`selected_in_earlier_clue`) | `P0-W4b` |
+
+A region reference is a set of eligible regions of one sign. A region is
+eligible only when its operation's after state is the final solid state or an
+ancestor of it; a tool body that no final state contains is not a candidate. The
+graph records the eligibility as the region attribute `in_final_chain`
+(`graph-persistence.md`), and `03b` filters the region candidates by it. A
+region target is an eligible region; its target binding records the region sign,
+so `04` can render **the target added material** or
+**the target removed material** without the graph noun. A region target with no
+sign is a construction defect, not a prompt that falls back to "region".
 
 A relation fact is emitted only for a relation whose phrase is in `prompts.yaml`
 and only in the direction that phrase reads: `adjacent_to` between faces, and
@@ -616,11 +627,11 @@ its maximum (`TG-2`). Overfill is rejected and recorded.
 
 Before acceptance, `03b` groups definitions by prompt identity (`DS-REQ-35` in
 [`requirements/decisions.md`](../../../../requirements/decisions.md)): program,
-target category, canonical clue sequence, answer meaning, answer format, and
-choice pool. A group whose definitions agree on the gold answer keeps one,
-chosen by stable candidate order; the others are `prompt_unique` duplicates and
-are not accepted. A group whose gold answers disagree is `prompt_ambiguous`, and
-the pass accepts none of them.
+target category, a region target's sign, canonical clue sequence, answer
+meaning, answer format, and choice pool. A group whose definitions agree on the
+gold answer keeps one, chosen by stable candidate order; the others are
+`prompt_unique` duplicates and are not accepted. A group whose gold answers
+disagree is `prompt_ambiguous`, and the pass accepts none of them.
 
 ### Cost budget
 

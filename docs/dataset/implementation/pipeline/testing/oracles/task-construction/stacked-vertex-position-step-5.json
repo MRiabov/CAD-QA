@@ -6,16 +6,11 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored five-step vertex position task. The program places four distinct cuts on one box with CenterOfBoundBox workplanes, so the final solid has twenty-two vertices and the target is a real three-edge corner of the rectangular pocket, not a seam or split vertex. The clue chain compares the vertex with a filtered +x face and two filtered regions, narrows 22 to 10 to 4 to 2 to 1, and the answer is the surviving vertex point. The owner rejected it on 2026-11-29; the reason is in the rejection block.",
+    "rationale": "Hand-authored five-step vertex position task. The program places four distinct cuts on one box with CenterOfBoundBox workplanes, so the final solid has twenty-two vertices and the target is a real three-edge corner of the rectangular pocket, not a seam or split vertex. The clue chain compares the vertex with a filtered +x face and two filtered removed-material sets, narrows 22 to 10 to 4 to 2 to 1, and the answer is the surviving vertex point. The region references were rewritten to the removed-material form (DS-REQ-47).",
     "gold_query": {
       "status": "passed",
       "stdout": "{\"x\": \"10\", \"y\": \"-9\", \"z\": \"5\"}",
       "checked_at": "2026-11-29"
-    },
-    "rejection": {
-      "reason": "A region is not a defined reference: clues 3 and 4 compare against 'a region' whose centroid is filtered, but a region has no reader-facing definition or reference form (MC-113).",
-      "rejected_by": "MRiabov",
-      "rejected_at": "2026-11-29"
     }
   },
   "environment": {
@@ -39,7 +34,7 @@
     "native_answer_format": "coordinate",
     "answer_format": "coordinate",
     "geometry_required": true,
-    "uniqueness": "The four clues leave one vertex. The first comparison keeps the vertices whose X is above the X centroid of a +X face, the X property removes the vertices above X 10.5, the region comparison keeps the vertices above the low regions, and the last comparison keeps the vertices below the far-Y regions. Removing any clue leaves at least two vertices."
+    "uniqueness": "The four clues leave one vertex. The first comparison keeps the vertices whose X is above the X centroid of a +X face, the X property removes the vertices above X 10.5, the removed-material comparison keeps the vertices above the low removed material, and the last comparison keeps the vertices below the far-Y removed material. Removing any clue leaves at least two vertices."
   },
   "clues": [
     {
@@ -87,7 +82,7 @@
       "order": 3,
       "clue_type": "comparison",
       "clue_reduction_form": "filtered",
-      "statement": "The Z coordinate of the target vertex is greater than the Z coordinate of a region whose Z centroid is greater than 2.911.",
+      "statement": "The Z coordinate of the target vertex is greater than the center of mass Z coordinate of the material a CadQuery operation removes whose center of mass Z coordinate is greater than 2.911.",
       "check": {
         "predicate_kind": "comparison",
         "measurement": "centroid_z",
@@ -95,6 +90,7 @@
         "reference": {
           "category": "region",
           "filters": {
+            "region_sign": "removed",
             "measurement": "centroid_z",
             "comparator": "gt",
             "threshold": "2.911"
@@ -110,7 +106,7 @@
       "order": 4,
       "clue_type": "comparison",
       "clue_reduction_form": "filtered",
-      "statement": "The Y coordinate of the target vertex is less than the Y coordinate of a region whose Y centroid is less than -4.",
+      "statement": "The Y coordinate of the target vertex is less than the center of mass Y coordinate of the material a CadQuery operation removes whose center of mass Y coordinate is less than -4.",
       "check": {
         "predicate_kind": "comparison",
         "measurement": "centroid_y",
@@ -118,6 +114,7 @@
         "reference": {
           "category": "region",
           "filters": {
+            "region_sign": "removed",
             "measurement": "centroid_y",
             "comparator": "lt",
             "threshold": "-4"

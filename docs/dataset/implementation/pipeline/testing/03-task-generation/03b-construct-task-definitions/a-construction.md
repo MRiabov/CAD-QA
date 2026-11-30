@@ -122,9 +122,11 @@ clue chain that leaves both produces one accepted definition whose
 sequence is a `prompt_unique` duplicate and is not accepted; it writes no
 failure row. A witness with a different clue sequence is a separate definition.
 
-`test_03b_prompt_ambiguous` — two definitions with the same prompt identity but
-different gold answers are rejected as `prompt_ambiguous`, write no accepted
-row, and leave the target as a deficit.
+`test_03b_prompt_ambiguous` — a region target's sign is part of the prompt
+identity, because it selects added material or removed material (`DS-REQ-47`).
+Two definitions with the same prompt identity but different gold answers are
+rejected as `prompt_ambiguous`, write no accepted row, and leave the target as a
+deficit.
 
 `test_03b_necessary_clue_bound` — a candidate set with `m` distinct answers
 accepts at most `m - 1` clue steps. A quota target that asks for `m` clue steps
@@ -154,6 +156,13 @@ properties that make the record evidence: every accepted task is answer-unique
 under `same_answer`, every clue narrows its candidate set, and every clue is
 true of all final answer-equivalent candidates. A mismatch is a constructor,
 graph, or contract defect; the record is not edited to match the constructor.
+
+`test_03b_region_candidate_scope` — a region whose operation's after state is
+the final state or an ancestor of it is a target and reference candidate; a tool
+body that no final state contains is not. A region target carries its sign in
+`TargetBinding.region_sign`, a region reference carries its sign in
+`BindingRef.region_sign`, and a region target with no sign is rejected as a
+construction defect rather than rendered as "region" (`DS-REQ-47`).
 
 ## Failure-mode tests
 
@@ -197,6 +206,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_zero_clue_profile_target` | `Test03bZeroClueProfileTargetIsRejected`. |
 | `test_03b_search_budget_stop` | `TestCoverSearchReportsBudgetExhaustion`. |
 | `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
+| `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope` and `Test03bRegionTargetCarriesSign`. |
 
 `P0-W4b` adds the oracle-record row; the vocabulary half is the twenty
 records in

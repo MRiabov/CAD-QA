@@ -583,6 +583,10 @@ func (b *builder) regionNodes() error {
 	for _, region := range b.records.Regions {
 		regionByOperation[region.OperationID] = region
 	}
+	finalChain, err := finalStateChain(b.records.States, b.records.Effects)
+	if err != nil {
+		return err
+	}
 	neutral := volumeNeutralOperations(b.records.Effects)
 	for _, operation := range b.records.Ops {
 		if !operation.IsStateProducing || operation.FeatureKind == nil {
@@ -609,12 +613,41 @@ func (b *builder) regionNodes() error {
 			localID,
 			nil,
 			&operation.OperationID,
-			iocontracts.CADGraphEntityAttributes{Region: &iocontracts.RegionAttributes{RegionSign: sign}},
+			iocontracts.CADGraphEntityAttributes{Region: &iocontracts.RegionAttributes{
+				RegionSign:   sign,
+				InFinalChain: finalChain[region.AfterStateID],
+			}},
 		); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// finalStateChain returns the final state and every state it was computed from,
+// following each effect's before state. A tool body's after state is not on this
+// chain, so its region is not a candidate (DS-REQ-47).
+func finalStateChain(states []iocontracts.RuntimeStateRow, effects []iocontracts.RuntimeEffectRow) (map[string]bool, error) {
+	final, ok := finalState(states)
+	if !ok {
+		return nil, fmt.Errorf("runtime has no solid state")
+	}
+	beforeByAfter := make(map[string]string, len(effects))
+	for _, effect := range effects {
+		if effect.BeforeStateID == nil {
+			continue
+		}
+		beforeByAfter[effect.AfterStateID] = *effect.BeforeStateID
+	}
+	chain := map[string]bool{}
+	for state := final.StateID; state != ""; {
+		if chain[state] {
+			return nil, fmt.Errorf("runtime effect chain repeats state %q", state)
+		}
+		chain[state] = true
+		state = beforeByAfter[state]
+	}
+	return chain, nil
 }
 
 func regionSign(featureKind string) (iocontracts.RegionSign, bool) {

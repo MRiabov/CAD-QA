@@ -1,6 +1,6 @@
 # Prompt examples
 
-**Status:** derived view, 2026-11-25. Eight prompts, as `04` renders them from
+**Status:** derived view, 2026-11-30. Nine prompts, as `04` renders them from
 `generator/config/prompts.yaml`, each with the program it builds on and the
 answer it asks for. The rules are [`prompt-content.md`](../prompt-content.md)
 and [`task-structure.md`](../task-structure.md); the copy is `prompts.yaml`.
@@ -20,8 +20,9 @@ prompt as text; the inner `python` fence is part of the prompt.
 **Rendering conventions.** Every block uses variant 0 of its template. Articles
 follow the renderer rule: `the` when the description selects one element of its
 category in the program, `a` when it selects several, plural for a set bound by
-an earlier clue. An identity choice's option line is the candidate's centroid at
-the stated coordinate precision; the choice block adds no clue. A
+an earlier clue. An identity choice's option line is the candidate's area
+centroid, length centroid, position, or center of mass at the stated coordinate
+precision, never a bare "centroid"; the choice block adds no clue. A
 non-multiple-choice answer has no choice block, and a task with no clue has an
 empty clue list; both leave a blank line at the end of the prompt.
 
@@ -39,7 +40,7 @@ Numbers are the graph values, computed with CadQuery 2.8.0; the script in
 
 ## P0
 
-All eight examples are P0. The P1 section lists the forms that are defined
+All nine examples are P0. The P1 section lists the forms that are defined
 but not shown.
 
 ### 1. Volume of the final solid state
@@ -262,6 +263,31 @@ The provenance clue names an operation by its method: the program calls
 separates the two faces the cut created: the wall is cylindrical and the floor
 is planar.
 
+### 9. Volume of the target removed material
+
+````text
+Directions use the program frame: +x is right, +y is back, +z is up.
+
+```python
+import cadquery as cq
+
+wp = cq.Workplane("XY")
+box = wp.box(10, 20, 5)
+top = box.faces(">Z")
+plane = top.workplane()
+hole = plane.circle(2)
+result = hole.cutBlind(-2)
+```
+
+What is the volume of the target removed material?
+
+````
+
+**Answer:** `25.13` mm^3, the cylinder the cut removes. **Counts:** 1 possible
+answer, no clues. The graph has one eligible removed region; the prompt names it
+by its material, not by the graph noun "region", and the volume is positive
+while the operation's material change is negative (`DS-REQ-47`).
+
 ### What the P0 examples do not show
 
 | Not shown | Why |
@@ -277,11 +303,11 @@ The choice block is a presentation wrapper, not a clue. On the 10 by 20 by 5
 box, five edge options render as:
 
 ```text
-A. the edge whose centroid is (0, -10, 2.5)
-B. the edge whose centroid is (0, 10, 2.5)
-C. the edge whose centroid is (5, 0, 2.5)
-D. the edge whose centroid is (-5, 0, 2.5)
-E. the edge whose centroid is (0, -10, -2.5)
+A. the edge whose length centroid is (0, -10, 2.5)
+B. the edge whose length centroid is (0, 10, 2.5)
+C. the edge whose length centroid is (5, 0, 2.5)
+D. the edge whose length centroid is (-5, 0, 2.5)
+E. the edge whose length centroid is (0, -10, -2.5)
 ```
 
 The full prompt is not shown because construction needs a five-candidate
@@ -340,6 +366,7 @@ top = b.faces(">Z")
 plane = top.workplane()
 hole = plane.circle(2)
 solid = hole.cutBlind(-2).val()
+print("removed material volume", canon(b.val().Volume() - solid.Volume()))
 for face in solid.Faces():
     print(
         "face",

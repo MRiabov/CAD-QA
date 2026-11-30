@@ -15,9 +15,10 @@ TRANSFORM:
   broad-to-narrow by narrowed-set size descending, tie-break by stable hash
 - identical canonical identity → duplicate; keep one and record the duplicate
 - prompt identity =
-  `(program_sha256, target category, canonical clue sequence, answer_meaning, answer_format, choice_pool)`;
-  keep one definition per identity; a group that disagrees on the gold answer is
-  `prompt_ambiguous` and none is accepted (`DS-REQ-35`)
+  `(program_sha256, target category, target_region_sign, canonical clue sequence, answer_meaning, answer_format, choice_pool)`;
+  `target_region_sign` is null for a non-region target; keep one definition per
+  identity; a group that disagrees on the gold answer is `prompt_ambiguous` and
+  none is accepted (`DS-REQ-35`)
 - `task_id = cadqatask:<sha256>` over the canonical task identity; the gold
   answer is not part of it
 - answer format, choice pool, and prompt wording are not part of `task_id`; the

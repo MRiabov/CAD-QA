@@ -40,9 +40,10 @@ classifier, and the margin. A point inside the clear-case margin is not used.
 
 `test_03b_position_parameter` — a Position answer's `answer_parameter` is
 `position_point` with a `point_kind` (face centroid, edge midpoint, vertex
-point, region centroid, or solid-state centroid), not coordinates. The resolver
-returns the declared point, `04` renders the question from the parameter, and a
-parameter carrying coordinates is a schema error, not a prompt leak.
+point, added/removed material center of mass, or solid-state centroid), not
+coordinates. The resolver returns the declared point, `04` renders the question
+from the parameter, and a parameter carrying coordinates is a schema error, not
+a prompt leak.
 
 `test_03b_same_answer_precision` — a number answer at 4 significant figures
 compares equal only at that precision; a coordinate compares componentwise; a

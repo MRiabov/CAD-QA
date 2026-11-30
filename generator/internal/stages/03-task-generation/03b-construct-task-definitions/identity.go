@@ -87,15 +87,17 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 // canonical clue sequence, answer meaning, answer format, and choice pool. The
 // clue results are evaluation state, not part of the prompt, so they are
 // cleared; the target binding is excluded because two equal-answer witnesses
-// share a prompt.
+// share a prompt. A region target's sign is prompt-relevant because it selects
+// added material or removed material (DS-REQ-47), so it stays in the key.
 type promptIdentity struct {
-	ProgramSHA256   string                        `json:"program_sha256"`
-	TargetCategory  iocontracts.TargetCategory    `json:"target_category"`
-	TaskClues       []iocontracts.TaskClue        `json:"task_clues"`
-	AnswerMeaning   iocontracts.AnswerMeaning     `json:"answer_meaning"`
-	AnswerFormat    iocontracts.AnswerFormat      `json:"answer_format"`
-	ReferenceClueID *string                       `json:"reference_clue_id"`
-	ChoicePool      []iocontracts.ChoicePoolEntry `json:"choice_pool"`
+	ProgramSHA256    string                        `json:"program_sha256"`
+	TargetCategory   iocontracts.TargetCategory    `json:"target_category"`
+	TargetRegionSign *iocontracts.RegionSign       `json:"target_region_sign,omitempty"`
+	TaskClues        []iocontracts.TaskClue        `json:"task_clues"`
+	AnswerMeaning    iocontracts.AnswerMeaning     `json:"answer_meaning"`
+	AnswerFormat     iocontracts.AnswerFormat      `json:"answer_format"`
+	ReferenceClueID  *string                       `json:"reference_clue_id"`
+	ChoicePool       []iocontracts.ChoicePoolEntry `json:"choice_pool"`
 }
 
 // normalizedClues returns the typed clues with their evaluation results
@@ -113,13 +115,14 @@ func normalizedClues(clues []iocontracts.TaskClue) []iocontracts.TaskClue {
 // promptIdentityOf hashes the prompt identity of one definition.
 func promptIdentityOf(definition iocontracts.TaskDefinition) (string, error) {
 	hash, err := shared.SHA256Canonical(promptIdentity{
-		ProgramSHA256:   definition.ProgramSHA256,
-		TargetCategory:  definition.TargetCategory,
-		TaskClues:       normalizedClues(definition.TaskClues),
-		AnswerMeaning:   definition.AnswerMeaning,
-		AnswerFormat:    definition.AnswerFormat,
-		ReferenceClueID: definition.ReferenceClueID,
-		ChoicePool:      definition.ChoicePool,
+		ProgramSHA256:    definition.ProgramSHA256,
+		TargetCategory:   definition.TargetCategory,
+		TargetRegionSign: definition.TargetBinding.RegionSign,
+		TaskClues:        normalizedClues(definition.TaskClues),
+		AnswerMeaning:    definition.AnswerMeaning,
+		AnswerFormat:     definition.AnswerFormat,
+		ReferenceClueID:  definition.ReferenceClueID,
+		ChoicePool:       definition.ChoicePool,
 	})
 	if err != nil {
 		return "", err

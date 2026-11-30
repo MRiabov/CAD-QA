@@ -202,7 +202,7 @@ func writeProgramFixture(t *testing.T, root, name string, volume float64) Progra
 	nodes := []iocontracts.CADGraphEntity{
 		{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v2",
+			GraphSchemaVersion: "cadqa-graph-v3",
 			EntityKey:          scriptKey,
 			EntityType:         iocontracts.CADGraphEntityCadQueryScript,
 			LocalID:            "program",
@@ -219,7 +219,7 @@ func writeProgramFixture(t *testing.T, root, name string, volume float64) Progra
 		},
 		{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v2",
+			GraphSchemaVersion: "cadqa-graph-v3",
 			EntityKey:          finalKey,
 			EntityType:         iocontracts.CADGraphEntitySolidState,
 			LocalID:            "state",
@@ -235,7 +235,7 @@ func writeProgramFixture(t *testing.T, root, name string, volume float64) Progra
 	}
 	measurements := []iocontracts.GraphMeasurement{{
 		ProgramID:          programID,
-		GraphSchemaVersion: "cadqa-graph-v2",
+		GraphSchemaVersion: "cadqa-graph-v3",
 		MeasurementID:      uuid.New(),
 		SubjectEntityKey:   finalKey,
 		MeasurementType:    iocontracts.MeasureVolume,
