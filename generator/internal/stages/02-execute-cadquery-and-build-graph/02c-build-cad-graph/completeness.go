@@ -44,6 +44,7 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 	report := iocontracts.GraphCompletenessReport{
 		ProgramID:               input.ProgramID,
 		GraphArtifactSHA256:     string(built.ArtifactSHA256),
+		GraphArtifactHashScheme: GraphArtifactHashScheme,
 		ExtractorVersion:        records.Program.ExtractorVersion,
 		CanonicalizationVersion: records.Program.CanonicalizationVersion,
 		TolerancePolicyVersion:  input.TolerancePolicyVersion,

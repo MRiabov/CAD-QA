@@ -608,6 +608,7 @@ type DerivedPredicateCompleteness struct {
 type GraphCompletenessReport struct {
 	ProgramID               string                         `parquet:"program_id"`
 	GraphArtifactSHA256     string                         `parquet:"graph_artifact_sha256"`
+	GraphArtifactHashScheme string                         `parquet:"graph_artifact_hash_scheme"`
 	ExtractorVersion        string                         `parquet:"extractor_version"`
 	CanonicalizationVersion string                         `parquet:"canonicalization_version"`
 	TolerancePolicyVersion  int                            `parquet:"tolerance_policy_version"`

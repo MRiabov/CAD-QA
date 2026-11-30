@@ -339,10 +339,10 @@ stage loses at most the rows not yet flushed, which the flush interval already
 bounds. `01c` and `05` keep their batch and release layouts.
 
 A rejecting pipeline stage writes its failure rows with the same flush rule. A
-sharded pipeline stage writes them as `failures.parquet` inside the shard part directory
-when that directory is also its cache entry (`02a`, `02c`); every
-other rejecting pipeline stage writes them to `failures/`. A failure row is a completed unit:
-resume does not retry it. The failure partition is owned by
+sharded pipeline stage writes them as `failures.parquet` inside the shard part
+directory when that directory is also its cache entry (`02a`, `02c`); every
+other rejecting pipeline stage writes them to `failures/`. A failure row is a
+completed unit: resume does not retry it. The failure partition is owned by
 [`failure-record.md`](failure-record.md).
 
 ### 4.3 Async writer
@@ -503,8 +503,9 @@ The **cache key is the unit identity**, never the identity of a pipeline stage.
 That identity is the completion marker and the run-level invalidation input; a
 run-level input that cannot change a unit's rows does not discard that unit's
 cached part. A sharded pipeline stage keys each part by its sorted shard
-identity — the hash of the shard's sorted unit identities — not by the identity
-of its pipeline stage.
+identity — the hash of the shard's sorted unit identities, plus a declared
+scheme value whose output the part stores (`02c`'s graph artifact hash scheme,
+`DS-ADR-27`) — not by the identity of its pipeline stage.
 
 ### Content identity and assignment
 
@@ -544,7 +545,7 @@ content identity, never the shard file hash.
 | `01e` | `01a` part hash, `01c` pool part hash, `01d` shard hashes, `external_dataset_manifest_schema` version. |
 | `02a` | `program_sha256`, `ast_extractor` version, `ast_schema` version, `canonicalization` version. |
 | `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, execution environment identifier, the runtime constants digest (the five scope constants `02b` reads), and the capture-plan digest. A construction or state-size constant `02b` does not read is not part of the unit identity. |
-| `02c` | The program's unit identity: program, `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_rule_set` version, `graph_builder` version, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256` and is the program's cache key; a sharded part's cache key is its sorted shard identity. A `02c` pipeline stage identity names the graph rule-set version too, so a rule-table change removes the completed pipeline stage's stale shard parts and recomputes `02c`. |
+| `02c` | The program's unit identity: program, `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_rule_set` version, `graph_builder` version, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256` and is the program's cache key; a sharded part's cache key is its sorted shard identity and the graph artifact hash scheme. A `02c` pipeline stage identity names the graph rule-set version too, so a rule-table change removes the completed pipeline stage's stale shard parts and recomputes `02c`. |
 | `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
 | `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`, `quota_target_key`. The `03a` plan part hash is a work-list input, not identity. |
 | `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
@@ -657,9 +658,11 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
 - A sharded stage caches at shard granularity. The key is the part's
   `artifact_identity_sha256`: the unit identity for a one-unit part, the sorted
   shard identity for a sharded part. The sorted shard identity is the hash of
-  the shard's sorted unit identities; it names no run-level input that cannot
-  change the shard's rows. A hit requires the same complete shard composition; a
-  partial shard is not cached until it is complete.
+  the shard's sorted unit identities, plus a declared scheme value whose output
+  the part stores (`02c`'s graph artifact hash scheme, `DS-ADR-27`); it names no
+  run-level input that cannot change the shard's rows. A hit requires the same
+  complete shard composition; a partial shard is not cached until it is
+  complete.
 
 `02b` execute CadQuery caches a failure tombstone like a success result; a
 tombstone is a result for the same cache key.

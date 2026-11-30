@@ -19,7 +19,7 @@ this document owns ownership, lifecycle, and format, not field definitions.
 | CadQuery program AST extraction result | `02a` | `02c` | Program hash, `ast_extractor` version, `ast_schema_version`, and canonicalization version | Parquet tables | No geometry measurements. |
 | CadQuery program runtime extraction result | `02b` | `02c` | Program hash, AST result hash, extractor and schema versions, Python/CadQuery/OCP versions, limits, and environment | Parquet tables | Either runtime captures or a failure tombstone; no raw BRep. |
 | CAD graph | `02c` | `03` | `graph_identity_sha256` (program hash, AST and runtime result hashes, graph schema, builder, tolerance policy, scope-constants hash, implementation scope) | Parquet tables | One graph per program, in a deterministic shard: `nodes.parquet`, `relations.parquet`, and `measurements.parquet`. |
-| CAD graph completeness report | `02c` | `05`, reviewers | `graph_artifact_sha256` (content hash of the graph rows) plus the `02c` identity inputs | Parquet | `completeness.parquet`, one `GraphCompletenessReport` per accepted graph, written next to the graph. Schema in [`pipeline/extraction/graph-completeness.md`](pipeline/extraction/graph-completeness.md#8-report). |
+| CAD graph completeness report | `02c` | `05`, reviewers | `graph_artifact_sha256` and `graph_artifact_hash_scheme` (content hash of the graph rows and the scheme that produced it) plus the `02c` identity inputs | Parquet | `completeness.parquet`, one `GraphCompletenessReport` per accepted graph, written next to the graph. Schema in [`pipeline/extraction/graph-completeness.md`](pipeline/extraction/graph-completeness.md#8-report). |
 | Task quota plan | `03a` | `03b`, `03c` | Plan version, seed, balance policy version, and scope-constants hash | Parquet | Quotas, per-program census, family profiles, split assignment, and construction attempt budgets. |
 | Prompt templates | Prompt authoring | `04` | Template version plus file hash | YAML | `generator/config/prompts.yaml`; dataset prompt copy in one `dataset` namespace. Evaluation prompts are harness-owned and outside this file. Schema in [`prompt-templates.md`](prompt-templates.md); a missing, extra, or untyped placeholder is a validation error. |
 | Balance policy | Release authoring | `03a`, `05` | Policy version plus file hash | YAML | `generator/config/balance.yaml`; every tunable quota and balance number. Not a scope. |
@@ -46,9 +46,9 @@ this document owns ownership, lifecycle, and format, not field definitions.
 `Failures` is one partition per rejecting pipeline stage. Each pipeline stage
 writes its own partition, and `05` merges the partitions into
 `failures.parquet`. The partition is the `failures/` parts plus the
-`failures.parquet` inside every sharded part whose directory is a pipeline stage's
-cache entry, so a cached shard carries its own rejections. The row schema,
-dedupe key, merge, and reconciliation rules are in
+`failures.parquet` inside every sharded part whose directory is a pipeline
+stage's cache entry, so a cached shard carries its own rejections. The row
+schema, dedupe key, merge, and reconciliation rules are in
 [`failure-record.md`](failure-record.md).
 
 Bulk run state is Parquet. A pipeline stage commits immutable Parquet parts as

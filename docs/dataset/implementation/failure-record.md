@@ -136,13 +136,13 @@ records the versions for the whole run; see
 ## Persistence and resume
 
 A rejecting pipeline stage writes its failure rows with the same flush rule as
-its success parts: after each rejected unit, or at most every 30 seconds. When
-a pipeline stage's shard part directory is also its cache entry (`02a`, `02c`), the
-failure rows are `failures.parquet` inside that part; otherwise they are Parquet
-parts under `failures/`. A failure row is a completed unit. Resume reads the
-failure partition — the `failures/` parts plus every `failures.parquet` inside a
-success part directory — and does not retry the unit. The flush also makes the
-part's `failures.parquet` complete for the rows it holds.
+its success parts: after each rejected unit, or at most every 30 seconds. When a
+pipeline stage's shard part directory is also its cache entry (`02a`, `02c`),
+the failure rows are `failures.parquet` inside that part; otherwise they are
+Parquet parts under `failures/`. A failure row is a completed unit. Resume reads
+the failure partition — the `failures/` parts plus every `failures.parquet`
+inside a success part directory — and does not retry the unit. The flush also
+makes the part's `failures.parquet` complete for the rows it holds.
 
 `occurrence_count` increases only when the unit is attempted again, which
 happens only under `--force`. A forced pipeline stage replaces its failure

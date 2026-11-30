@@ -128,6 +128,26 @@ set equality, and the state-size rejection before `02c` exists.
 
 ## Persistence test
 
+`TestArtifactSHA256IsPinned` pins the typed stream of
+`graph-persistence.md#graph-artifact-hash` for one program. A changed value is
+a new `GraphArtifactHashScheme` and a new recorded `graph_artifact_sha256`, not
+a refactor.
+
+`TestArtifactSHA256CoversEveryRowField` discovers every exported field of a
+CAD graph entity, CAD graph relation, and measurement row and asserts that
+setting it changes the hash. A field the encoder skips fails here.
+
+`TestArtifactSHA256RoundTripsThroughParquet` writes a graph whose every optional
+group and list is populated, reads the part back through `ReadTables`, and
+recomputes the stored hash and the stored scheme. It proves the pair a reader
+compares.
+
+`TestArtifactSHA256ReproducesPersistedParts` is the pool check: with
+`CADQA_GRAPH_POOL_DIR` naming a `02c` parts directory it groups each part's rows
+by program, re-sorts them into the hash order, and asserts every stored
+`graph_artifact_sha256` and `graph_artifact_hash_scheme`. It is skipped when the
+environment variable is unset.
+
 `TestCadQuerySelectorExpressionRoundTripsAsNull` — a P1 CadQuery selector result
 entity with a null `selector_expression` is written to `nodes.parquet` and reads
 back as null, not as an empty string. A P0 graph carries no such entity, so this

@@ -1,9 +1,12 @@
 package run
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 )
 
 func TestCadGraphShardIdentityIsOrderIndependentAndContentBound(t *testing.T) {
@@ -20,6 +23,21 @@ func TestCadGraphShardIdentityIsOrderIndependentAndContentBound(t *testing.T) {
 	units["b"] = "unit-b-2"
 	if changed := cadGraphShardIdentity(programs, units); changed == first {
 		t.Fatalf("a changed unit identity left the shard identity unchanged")
+	}
+}
+
+// TestCadGraphShardIdentityCoversTheArtifactHashScheme keeps a warm shard from
+// serving graph_artifact_sha256 values another scheme produced. The identity is
+// not only the sorted unit identities: the stored hashes are part of the part.
+func TestCadGraphShardIdentityCoversTheArtifactHashScheme(t *testing.T) {
+	programs := []iocontracts.NormalizedProgram{{ProgramID: "cadqaprog:a", ProgramSHA256: "a"}}
+	units := map[string]iocontracts.Sha256{"a": "unit-a"}
+	unitOnly := shared.SHA256Bytes([]byte(strings.Join([]string{"a\x00unit-a"}, "\n")))
+	if got := cadGraphShardIdentity(programs, units); got == unitOnly {
+		t.Fatal("the graph artifact hash scheme is not part of the shard identity")
+	}
+	if build_cad_graph.GraphArtifactHashScheme == "" {
+		t.Fatal("the graph artifact hash scheme has no value")
 	}
 }
 

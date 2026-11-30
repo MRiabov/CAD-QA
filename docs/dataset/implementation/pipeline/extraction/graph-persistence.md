@@ -530,6 +530,55 @@ its state. The CadQuery selector result carries a count measurement equal to the
 number of `selected_by` edges. A P0 graph carries no CadQuery selector result
 entity, so its P0 completeness report expects none (`DS-REQ-40`).
 
+## Graph artifact hash
+
+`graph_artifact_sha256` is the SHA-256 of a typed byte stream over one program's
+three tables. The scheme is `cadqa-graph-artifact-hash-v1`
+(`DS-ADR-27`), and the completeness report records it in
+`graph_artifact_hash_scheme`. A scheme value is never inferred from the hash: a
+reader either knows the recorded scheme or cannot compare the hash.
+
+The stream is, in order:
+
+1. the scheme value;
+2. `nodes`, its row count, and each CAD graph entity;
+3. `relations`, the relation row count, and each relation;
+4. `measurements`, the measurement row count, and each measurement.
+
+The scheme value and the three table names are strings. A row count is an
+unsigned 64-bit big-endian integer. A row is its fields in declaration order,
+and the encoding of each value is:
+
+| Value | Bytes |
+|---|---|
+| signed or unsigned integer | 8 bytes, big-endian; a signed value is two's complement |
+| boolean | 1 byte, `0` or `1` |
+| `float64` | the IEEE-754 bits, 8 bytes big-endian |
+| string and closed enum | 4-byte big-endian byte length, then the UTF-8 bytes |
+| `uuid.UUID` | its 16 bytes |
+| optional field | 1 presence byte, then the field value when present |
+| list | 4-byte element count, then each element |
+| struct | its fields in declaration order |
+| tagged union | its discriminator string, then every group as an optional field in declaration order; `attributes` is discriminated by the row's `node_type` |
+
+A list has no null form: a nil and an empty list both encode element count zero.
+The digest therefore reproduces from the persisted rows, where an absent
+optional list reads back as an empty list. A `float64` is hashed as its stored
+bits, never as decimal text.
+
+The hash order is the builder's order, not the part's storage order
+([Row order](#row-order) is a storage property):
+
+- `nodes.parquet` rows by CAD graph entity type, then `local_id`;
+- `relations.parquet` rows by CAD graph relation type, then the `from_node_id`
+  bytes, then the `to_node_id` bytes;
+- `measurements.parquet` rows by `measurement_type`, then the
+  `subject_node_id` bytes, then the `measurement_id` bytes.
+
+A reader that recomputes the digest sorts each program's rows into that order
+first. Every row field, including `program_id` and `graph_schema_version`, is
+part of the stream.
+
 ## Behavior
 
 The deterministic node, relation, and measurement mapping is in

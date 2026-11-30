@@ -21,7 +21,8 @@ construction algorithm and persistence schema live in the
   the scope-constants digest `02c` reads, and the implementation scope, and the
   report compares values under the policy. The graph identity is the program's
   unit identity and cache key; a shard's key is the hash of its sorted unit
-  identities
+  identities and the graph artifact hash scheme, because the shard stores those
+  artifact hashes
   ([`run-contract.md#6-pipeline-stage-identity`](../run-contract.md#6-pipeline-stage-identity)).
 - Output: `CadGraph` and one `GraphCompletenessReport` per program, persisted as
   `nodes.parquet`, `relations.parquet`, `measurements.parquet`, and
@@ -123,15 +124,17 @@ read by planning the way those two constants are read.
 
 Measured 2026-11-28 on the `P0-W3b` pool at `9713e43`: one program's assembled
 tables are 0.6 MiB (p50), 2.6 MiB (p90), and 15 MiB (maximum across 1,311
-graphs). The graph artifact hash materializes the canonical JSON of those
-tables, which is 4.3 MiB (p50), 19.4 MiB (p90), and 123 MiB (maximum), so the
-hash path holds about three copies of the JSON at once. At the contract
-concurrency of four passes, the builder's working set stays under 2 GiB; a pass
-that materializes the JSON for four maximum programs at once is the peak to
-watch. The measured hash cost is 30 ms per MB of canonical JSON, 312 s serial
-across the pool, and it is the largest identified single term inside `02c`;
-replacing it is a separate change because it alters every recorded
-`graph_artifact_sha256`.
+graphs). The former hash materialized the canonical JSON of those tables — 4.3
+MiB (p50), 19.4 MiB (p90), and 123 MiB (maximum), about three copies at once —
+at 30 ms per MB, 312 s serial across the pool, the largest identified single
+term inside the `02c` pipeline stage. The typed stream of
+[`graph-persistence.md#graph-artifact-hash`](extraction/graph-persistence.md#graph-artifact-hash)
+replaces it (`DS-ADR-27`): measured 2026-11-30 on the same 1,311 stored graphs
+(16 parts, 16,621,279 rows), the canonical JSON hash takes 371.6 s serial and
+the typed stream 18.0 s serial. The hash holds no text copy of the graph, so
+the builder's working set is the assembled tables times the concurrent passes
+and the hash adds no per-program copy. At the contract concurrency of four
+passes, that working set stays under 2 GiB.
 
 ## Completeness
 

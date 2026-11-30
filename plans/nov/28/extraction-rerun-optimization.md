@@ -23,10 +23,10 @@ what a selective rerun reused and recomputed. They are working labels in this
 plan; if a label enters a contract, it needs a glossary entry and the owner's
 approval first.
 
-**Implementation state, 2026-11-29** (branches `p0-rerun-optimization`,
-`p0-rerun-o4-o8`, and `o3b-runtime-unit-identity`): `O1`, `O2`, `O3a`, `O3b`,
-`O7a`–`O7c`, `O8`, `O9`, and `O10` are implemented; `O5`, `O5a`, `O6`, `O7d`,
-and `O11` are open;
+**Implementation state, 2026-11-30** (branches `p0-rerun-optimization`,
+`p0-rerun-o4-o8`, `o3b-runtime-unit-identity`, and `o7d-graph-artifact-hash`):
+`O1`, `O2`, `O3a`, `O3b`, `O7a`–`O7d`, `O8`, `O9`, and `O10` are implemented;
+`O5`, `O5a`, `O6`, and `O11` are open;
 `O4` is a measured no-go
 ([`DS-ADR-25`](../../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 `O5a` was filed by the `P0-W3c` pool run: that run selected a cold cache
@@ -66,6 +66,18 @@ identity plus the shard index; without it, two shard counts would collide on
 `shard-00` until a shard is keyed by its sorted unit identities. The 2.5-minute
 release-seed term should disappear on the next seed; that pass is not measured
 yet.
+
+`O7d` (2026-11-30) replaces the whole-graph canonical JSON hash with the typed
+stream of
+[`graph-persistence.md#graph-artifact-hash`](../../../docs/dataset/implementation/pipeline/extraction/graph-persistence.md#graph-artifact-hash)
+and records the scheme in `graph_artifact_hash_scheme`
+([`DS-ADR-27`](../../../docs/dataset/implementation/decisions.md#ds-adr-27--the-graph-artifact-hash-is-a-versioned-typed-stream-not-canonical-json)).
+Measured on the 1,311 stored pool graphs (16 parts, 16,621,279 rows), the
+canonical JSON hash takes 371.6 s serial and the typed stream 18.0 s, so a pool
+pass loses about 354 s of serial work. The 96-graph slice was re-hashed through
+the writer and read back: 96 of 96 stored values reproduced. A full-pool `02c`
+pass since the change has not run, so the wall-time change is `[unverified —
+needs a pool pass]`; the serial term is measured.
 
 `O4` is a no-go. On the full `P0-W3a` slice, 99 programs passed the AST
 extractor and 95 executed and re-projected; 85 of the 95 produced at least one
@@ -112,7 +124,7 @@ pass = setup + Σ(recomputed units × execution) + cache I/O + 02c close-out
 | `02b` cache store/restore | 510 MB, 13 Parquet files per unit; both directions copy each file with `fsync`, 19,136 files at 22 ms per file | [`run-contract.md#8-cache`](../../../docs/dataset/implementation/run-contract.md#8-cache); [`cache_index.go`](../../../generator/internal/shared/cache_index.go) `::StoreDirectory` and `::RestoreDirectory` |
 | `02c` cache store/restore | 7.8 GB: 3.5 GB of shard entries (16, mean 221 MB, max 282 MB) and 4.3 GB of per-program entries (1,311); the same directory copy path applies | `du` on `runs/manual_verification/p0-w3b-full-pool/runs/cache/02c-build-cad-graph`; [`pipeline_stage_wiring.go::pipelineStage02c`](../../../generator/internal/run/pipeline_stage_wiring.go) `::StoreDirectory` |
 | `02c` pipeline stage | 1,052,885 ms for 1,311 rows (17.5 min) at about one core; 16 shards, 3.5 GiB on disk | `02c-build-cad-graph/parts`; `run.log` 14:36:35 → 14:54:08 |
-| `02c` canonical JSON hash | 312 s serial over the pool (30% of the `02c` pipeline stage), 10.4 GB of JSON, 30 ms per MB; 957 s of summed hash CPU at eight workers | measured 2026-11-28 on the 1,311 per-program cache entries |
+| `02c` canonical JSON hash | 312 s serial over the pool (30% of the `02c` pipeline stage), 10.4 GB of JSON, 30 ms per MB; 957 s of summed hash CPU at eight workers | measured 2026-11-28 on the 1,311 per-program cache entries; replaced by `O7d` on 2026-11-30 |
 | Host | 8 cores, 14 GB RAM, about 8 GB available; the `02b` admission rule admits 3–4 children | `nproc`; `free -g`; [`run-contract.md#45-concurrency`](../../../docs/dataset/implementation/run-contract.md#45-concurrency) |
 | Slice | 100 programs, about 4 min per iteration pass, `02c` included | `runs/manual_verification/p0-w3a-slice/` |
 
@@ -193,12 +205,12 @@ in the earlier draft was a `02b` restore plus a cold `02c` build, not a warm
 pass; a warm pass was about 7.1 minutes before `O1` and is tens of seconds after
 it.
 
-The canonical JSON hash is 312 s serial, 30% of the `02c` pipeline stage, over
+The canonical JSON hash was 312 s serial, 30% of the `02c` pipeline stage, over
 10.4 GB of generated JSON at 30 ms per MB. At eight concurrent workers the same
 work took 957 s of summed hash CPU, so the `02c` pipeline stage is allocation-
-and memory-bound; more workers do not scale linearly. That is why the hash is
+and memory-bound; more workers do not scale linearly. That is why the hash was
 worth its own change, and why the concurrency fix is not expected to give a
-clean 4x.
+clean 4x. `O7d` replaced it on 2026-11-30.
 
 The time is not a Go-versus-Python cost; `02c` is Go-only. It is
 pipeline stage mechanics, and it contradicts the step's own Memory section and
@@ -213,7 +225,10 @@ the run contract:
 - `assemble.go::builder.finalize` hashes the whole graph with
   `shared.SHA256Canonical`, which marshals to JSON, decodes into `any`,
   re-encodes, and hashes. That is 4.3–123 MiB of canonical JSON per program,
-  10.4 GB over the pool, from tables of 0.6–15 MiB.
+  10.4 GB over the pool, from tables of 0.6–15 MiB. (Replaced 2026-11-30 by the
+  typed stream of
+  [`graph-persistence.md#graph-artifact-hash`](../../../docs/dataset/implementation/pipeline/extraction/graph-persistence.md#graph-artifact-hash),
+  `O7d`.)
 - each program is written as a scratch part, copied to the cache with `fsync`,
   read back with `build_cad_graph.ReadTables`, appended to the shard, then
   written again as part of the shard; the shard is copied to the cache after
@@ -289,15 +304,15 @@ now the larger one.
 | `O7a` | Run `02c` shards up to `min(--jobs, journal_shard_count)` passes, one pass per shard, per the contract. | [`02c-build-cad-graph.md#language-and-parallelism`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#language-and-parallelism); [`run-contract.md#45-concurrency`](../../../docs/dataset/implementation/run-contract.md#45-concurrency) | The `02c` pass uses the contract concurrency; the graph rows and the graph artifact hash are byte-identical; a test covers the concurrency and the shard ownership | — |
 | `O7b` | Assemble each program in memory and write its shard once: no per-program scratch write, cache copy, read-back, or mid-shard partial part. The per-program cache entry is dropped; a resume recomputes at most the in-flight shard. | [`02c-build-cad-graph.md#language-and-parallelism`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#language-and-parallelism); [`run-contract.md#8-cache`](../../../docs/dataset/implementation/run-contract.md#8-cache) | The pass has no per-program part on its path; the shard part is written once, complete; rows are byte-identical; the cache is only the complete shard entry | `O7a` |
 | `O7c` | Replace the allocating string comparators in `sortShard` and the graph finalizer with non-allocating ones. | [`02c-build-cad-graph.md`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md) | Row order and all rows are byte-identical; the sort allocates no `[]byte` per comparison | `O7b` |
-| `O7d` | Replace the whole-graph canonical JSON hash with a streaming typed hash. Measured at 312 s serial over the pool (30% of the `02c` pipeline stage). Deferred: the change alters every recorded `graph_artifact_sha256`, so it needs its own scheme-version decision and must not ride an identity fix. | [`02c-build-cad-graph.md#memory`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory); a decision in [`decisions.md`](../../../docs/dataset/implementation/decisions.md) | The decision records the scheme and its versioning; re-hashing the 100-slice reproduces the stored value under the new scheme; the plan's measurement is the baseline | `O7b` |
+| `O7d` | **Implemented 2026-11-30.** Replace the whole-graph canonical JSON hash with a streaming typed hash. The value was 312 s serial over the pool (30% of the `02c` pipeline stage) and materialized 4.3–123 MiB of text per program. The typed stream is named by `GraphArtifactHashScheme`, recorded in `graph_artifact_hash_scheme`, and the `02c` shard key covers it; the graph identity does not. | [`02c-build-cad-graph.md#memory`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory); [`graph-persistence.md#graph-artifact-hash`](../../../docs/dataset/implementation/pipeline/extraction/graph-persistence.md#graph-artifact-hash); [`DS-ADR-27`](../../../docs/dataset/implementation/decisions.md#ds-adr-27--the-graph-artifact-hash-is-a-versioned-typed-stream-not-canonical-json) | The decision records the scheme and its versioning; re-hashing the 100-slice reproduces the stored value under the new scheme; the plan's measurement is the baseline. Measured on the 1,311 stored pool graphs: 371.6 s serial canonical JSON, 18.0 s typed stream; the 96-graph slice reproduced 96 of 96 stored values. | `O7b` |
 | `O8` | **Implemented 2026-11-28.** Narrow the identity of each `01a`–`02a` pipeline stage to the inputs that pipeline stage reads, as `run-contract.md#6` already does for policy files: a release seed, a plan seed, or an unrelated component version must not re-run a pipeline stage whose rows cannot change. | [`run-contract.md#6-pipeline-stage-identity`](../../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); the `01a`–`02a` step docs for the input each pipeline stage reads | A changed `release_seed` reuses every `01a`–`02a` part; a changed `plan_seed` still invalidates the selection it names; a changed component version invalidates only those pipeline stages that read it; a test pins each pipeline stage's input set. The test and the identity change land; the next release-seed pass measures the reuse. | `O3a` |
 | `O9` | **Implemented 2026-11-29.** Read the `03a` census tables in bounded chunks through one reused row buffer, keep only the relation types and measurement types a census answer reads, and compare entity keys by bytes instead of `uuid.String()`. | [`a-support-derivation.md#decode-cost`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#decode-cost); [`run-contract.md#45-concurrency`](../../../docs/dataset/implementation/run-contract.md#45-concurrency) for the resident bound | The plan and its support table are byte-identical; one 94-program part peaks at 246 MiB (1.2 GiB before); the full-pool census is 34 s and 7.1 GiB allocated at `--jobs 1` (55 s and 45 GiB before); `census_part_resident_bytes` carries the measured bound | `O7c` |
 | `O11` | Make a controller re-entry incremental. Persist `graph_identity_sha256` in the `02c` completeness report so a `03b` dev hit needs no graph decode; run `03b` over only the programs whose dev key moved; replace their rows in the affected journal shard parts and keep the rest. | [`03b-construct-task-definitions.md#input--output`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md#input--output); [`03c-resolve-deficits.md#retry-accounting`](../../../docs/dataset/implementation/pipeline/03-task-generation/03c-resolve-deficits.md#retry-accounting); [`02c-build-cad-graph.md#memory`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory) for the added completeness column | A controller re-entry after one family's reassignment decodes only the parts that hold that family and writes only the shards whose rows changed; the affected definitions are byte-identical to the whole-stage pass; an unaffected program's rows and deficits are untouched; the stage marker covers every shard part | `O7b`, `TG-18` |
 
 `O7a` and `O7b` own the largest measured `02c` term, so they are fixed first.
-The hash (`O7d`) is measured and deferred: it is 30% of the serial stage, but it
-changes every recorded graph hash, so it needs a scheme-version decision and
-cannot share a failure with the identity fix.
+The hash (`O7d`) was measured and deferred until it had its own scheme-version
+decision; it is implemented now, and the measurement above is the baseline it
+moved.
 
 The plan keeps the pool out of the iteration loop (`O2`), not `02c` out of the
 slice: the slice runs through the graph so a graph-side defect is caught before
@@ -313,7 +328,8 @@ it.
    `O7a`–`O7c` fix the `02c` pipeline stage mechanics: concurrency, the
    per-program write/cache/read-back, the mid-shard partial part, and the
    allocating comparators. `O7a` and `O7b` are the largest measured win. `O7d`
-   (the hash) is measured and deferred to its own decision.
+   (the hash) followed on its own decision and branch, because it changes every
+   recorded artifact hash and must not ride an identity fix.
 2. **`O2`** next. It is documentation only, and it changes which pass the next
    fix is tested against.
 3. **`O3a`** before the next graph revision: it is the release-seed trigger, and
@@ -371,9 +387,10 @@ needs to be faster.
   a tail. So `memory_limit_bytes` is the lever, but changing it is a new
   execution environment and a full `02b` pass (`DS-ADR-15`), not a free win. The
   `02c` term was ~1.0 core and is now concurrency-bound; `O7a` owns it.
-- **The canonical hash on its own.** It is 30% of the serial `02c` pipeline
-  stage, but it alters every recorded `graph_artifact_sha256`; `O7d` keeps it a
-  separate, versioned change instead of riding the `02c` fix.
+- **The canonical hash on its own.** It was 30% of the serial `02c` pipeline
+  stage and altered every recorded `graph_artifact_sha256`, so `O7d` kept it a
+  separate, versioned change instead of riding the `02c` fix. It is now
+  `DS-ADR-27`.
 - **A hand-written rerun list.** It duplicates the recorded vector and rots on
   the next `01b` delta. The list is derived; the ledger is the record.
 - **STEP instead of BREP.** STEP is 3–5 times larger for no benefit here.
@@ -478,7 +495,10 @@ which depend on the fluent chain and the sketch. Those stay execution-bound.
 - **Q5.** Is the 3.5 GiB graph and the multi-minute `02c` close-out a defect
   against the `DS-ADR-15` estimate, and does it belong in a separate plan? The
   reading side is answered by `O9`: the graph's size is a file-size fact, not a
-  reader resident cost, once the read is bounded. The close-out stays `O7d`.
+  reader resident cost, once the read is bounded. The close-out is answered by
+  `O7d`: the artifact hash no longer materializes the graph as canonical JSON
+  (`DS-ADR-27`); the remaining close-out is assembly and shard write, measured
+  in `02c`'s finish line.
 - **Q6.** The `02b` restore is 17 s because `ValidatePart` reads the Parquet
   footer of every file in each cache entry. Is one validated file per entry
   enough, given the reader catches a corrupt data file later, or does the
@@ -519,6 +539,15 @@ uv run pytest -q tests/manual_verification/test_brep_projection.py
 (cd generator && CADQA_GRAPH_POOL_DIR=<parts> go test -count=1 -run '^$' \
   -bench BenchmarkPoolCensus -benchmem \
   ./internal/stages/03-task-generation/03a-allocate-task-quotas/)
+
+# O7d: the artifact hash is pinned, covers every row field, and round-trips a
+# part; the pool check re-hashes a 02c parts directory and compares the stored
+# value and scheme for every program.
+(cd generator && go test -count=1 -run '^TestArtifactSHA256' \
+  ./internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph/)
+(cd generator && CADQA_GRAPH_POOL_DIR=<parts> go test -count=1 \
+  -run '^TestArtifactSHA256ReproducesPersistedParts$' \
+  ./internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph/)
 ```
 
 ## 13. Contract edits this plan schedules
@@ -545,6 +574,11 @@ uv run pytest -q tests/manual_verification/test_brep_projection.py
 | `O5` | `docs/dataset/implementation/run-contract.md` | Selective rerun flag and rerun ledger |
 | `O5` | `docs/dataset/implementation/artifacts.md` | Rerun ledger as a run artifact |
 | `O6` | `docs/dataset/implementation/decisions.md` | Capture-family vector decision if adopted |
+| `O7d` | `docs/dataset/implementation/decisions.md` | `DS-ADR-27`: the typed stream, its scheme, and its shard-key rule |
+| `O7d` | `docs/dataset/implementation/pipeline/extraction/graph-persistence.md` | `#graph-artifact-hash`: the byte stream and the hash order |
+| `O7d` | `docs/dataset/implementation/pipeline/extraction/graph-completeness.md` | §8 report: `graph_artifact_hash_scheme` |
+| `O7d` | `docs/dataset/implementation/pipeline/02c-build-cad-graph.md` | The shard key and the memory measurement |
+| `O7d` | `docs/dataset/implementation/artifacts.md` | The report's hash and scheme fields |
 
 ## 11. The rerun budget
 

@@ -213,7 +213,8 @@ release file.
 | Field | Meaning |
 |---|---|
 | `program_id` | The program. |
-| `graph_artifact_sha256` | Content hash of the persisted graph rows the report covers; it is not the `02c` unit identity (`graph_identity_sha256`). |
+| `graph_artifact_sha256` | Content hash of the persisted graph rows the report covers, under the scheme in `graph_artifact_hash_scheme`; it is not the `02c` unit identity (`graph_identity_sha256`). |
+| `graph_artifact_hash_scheme` | The scheme of `graph_artifact_sha256` (`cadqa-graph-artifact-hash-v1`, [`graph-persistence.md#graph-artifact-hash`](graph-persistence.md#graph-artifact-hash), `DS-ADR-27`). |
 | `extractor_version`, `canonicalization_version` | The versions that produced the graph. |
 | `tolerance_policy_version`, `tolerance_policy_sha256` | The policy used for value comparison. |
 | `rows` | One `RelationCompleteness` per `(relation_kind, subject_kind, object_kind)` identity. |
@@ -226,6 +227,11 @@ A `RelationCompleteness` row carries `relation_kind`, `subject_kind`,
 `object_kind`, `expected_count`, `actual_count`, `missing_count`,
 `orphan_count`, `unclassified_count`, `expected_source`, `actual_source`, and
 the missing and orphan endpoint pairs with their evidence.
+
+The report is not one of the three graph tables: an additive report field
+changes no graph row, no `graph_identity_sha256`, and no `graph_schema_version`.
+A reader treats an absent report column as the empty value, so a part written
+before the column reads without migration.
 
 A `NodeCompleteness` row carries `node_kind`, `expected_count`, `actual_count`,
 `missing_count`, `orphan_count`, `unclassified_count`, `expected_source`, and

@@ -447,8 +447,10 @@ meaning.
   read-back is a **conformance fix**, not a performance proposal under this
   decision: it changes no graph row and no graph contract. The graph
   representation, ID width, and schema remain out of scope for run wall time.
-  The artifact hash is measured and remains a separate change because replacing
-  it alters every recorded `graph_artifact_sha256`.
+  The artifact hash was measured and replaced separately, because replacing it
+  alters every recorded `graph_artifact_sha256`
+  ([`DS-ADR-27`](#ds-adr-27--the-graph-artifact-hash-is-a-versioned-typed-stream-not-canonical-json),
+  2026-11-30).
 
 ## DS-ADR-16 — The external benchmark program set is a pinned external input, not a pipeline stage
 
@@ -789,3 +791,48 @@ meaning.
   list. `B10` is resolved without a `dataset.reference.*` template group. A new
   reference shape needs a code branch, a row in the form list, and a render
   test.
+
+## DS-ADR-27 — The graph artifact hash is a versioned typed stream, not canonical JSON
+
+- **Status:** accepted (2026-11-30). Implements `O7d` of
+  [`extraction-rerun-optimization.md`](../../../plans/nov/28/extraction-rerun-optimization.md).
+- **Context:** `graph_artifact_sha256` is the content hash of a program's
+  persisted graph rows
+  ([`graph-completeness.md#8`](pipeline/extraction/graph-completeness.md#8-report)),
+  and the residual sample keys its cache by it. It was the SHA-256 of the
+  canonical JSON of the three tables, produced by marshalling the rows,
+  decoding them into `any`, and re-encoding them. On the `P0-W3b` pool that
+  materialized 4.3–123 MiB of text per program, 10.4 GB in total, and the plan
+  measured 312 s of serial hash time, 30% of the `02c` pipeline stage before
+  `O7a`–`O7c`. The replacement must stay a deterministic content hash of the
+  rows: a hash of the Parquet file bytes would depend on the writer and the
+  compression settings, and a checksum of a subset would stop being a content
+  hash. It changes every recorded `graph_artifact_sha256`, so it needs its own
+  scheme and versioning rather than riding a graph-identity change.
+- **Decision:** The graph artifact hash is the SHA-256 of the typed byte stream
+  in
+  [`graph-persistence.md#graph-artifact-hash`](pipeline/extraction/graph-persistence.md#graph-artifact-hash),
+  named by `GraphArtifactHashScheme` (`cadqa-graph-artifact-hash-v1`). The
+  scheme value is the first item in the digested stream, `02c` feeds SHA-256 as
+  it walks the sorted rows, and the completeness report records the scheme in
+  `graph_artifact_hash_scheme`. A change to the encoding or to the covered
+  fields is a new scheme value: every recorded hash changes and none is
+  migrated. The `02c` shard key includes the scheme value, so a warm shard
+  cannot serve hashes another scheme produced. The scheme is not part of
+  `graph_identity_sha256`, because it changes no row and no unit identity: a
+  scheme change recomputes `02c` shards but no `02a`/`02b` unit and no
+  downstream identity. It changes no row, no `graph_schema_version`, and no
+  graph representation, so the exclusion of those as run-wall-time levers in
+  `DS-ADR-15` is untouched.
+- **Consequences:** The hash path holds no text copy of the graph; it allocates
+  only its scratch buffer. Measured 2026-11-30 on the 1,311 stored graphs of
+  the `P0-W3b` pool (16 parts, 16,621,279 rows): the canonical JSON hash takes
+  371.6 s serial and the typed stream 18.0 s serial, 20.6 times faster, so the
+  change removes about 354 s of serial work from a pool pass. The remaining
+  `02c` wall time is assembly and shard write across the concurrent passes,
+  which `O7a`–`O7c` already bound. An empty list and an absent list digest the
+  same, so the hash is reproducible from a persisted part where a list column
+  with no elements reads back as empty. A reader that compares
+  `graph_artifact_sha256` values must read `graph_artifact_hash_scheme`: a
+  cross-scheme comparison recomputes or is meaningless. A new scheme is a
+  declared revision with its own recompute, not a silent edit to the encoder.

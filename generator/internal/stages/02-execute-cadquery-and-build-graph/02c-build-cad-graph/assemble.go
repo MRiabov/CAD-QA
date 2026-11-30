@@ -1,7 +1,6 @@
 package build_cad_graph
 
 import (
-	"bytes"
 	"fmt"
 	"slices"
 	"sort"
@@ -9,7 +8,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
-	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 type graph struct {
@@ -859,39 +857,8 @@ func (b *builder) stateNode(stateID string) (uuid.UUID, error) {
 }
 
 func (b *builder) finalize() error {
-	slices.SortFunc(b.Nodes, func(left, right iocontracts.CADGraphEntity) int {
-		if left.EntityType != right.EntityType {
-			return compareStrings(string(left.EntityType), string(right.EntityType))
-		}
-		return compareStrings(left.LocalID, right.LocalID)
-	})
-	slices.SortFunc(b.Relations, func(left, right iocontracts.GraphRelation) int {
-		if left.RelationType != right.RelationType {
-			return compareStrings(string(left.RelationType), string(right.RelationType))
-		}
-		if order := bytes.Compare(left.FromEntityKey[:], right.FromEntityKey[:]); order != 0 {
-			return order
-		}
-		return bytes.Compare(left.ToEntityKey[:], right.ToEntityKey[:])
-	})
-	slices.SortFunc(b.Measurements, func(left, right iocontracts.GraphMeasurement) int {
-		if left.MeasurementType != right.MeasurementType {
-			return compareStrings(string(left.MeasurementType), string(right.MeasurementType))
-		}
-		if order := bytes.Compare(left.SubjectEntityKey[:], right.SubjectEntityKey[:]); order != 0 {
-			return order
-		}
-		return bytes.Compare(left.MeasurementID[:], right.MeasurementID[:])
-	})
-	hash, err := shared.SHA256Canonical(struct {
-		Nodes        []iocontracts.CADGraphEntity   `json:"nodes"`
-		Relations    []iocontracts.GraphRelation    `json:"relations"`
-		Measurements []iocontracts.GraphMeasurement `json:"measurements"`
-	}{b.Nodes, b.Relations, b.Measurements})
-	if err != nil {
-		return err
-	}
-	b.ArtifactSHA256 = hash
+	sortGraphRows(b.Nodes, b.Relations, b.Measurements)
+	b.ArtifactSHA256 = ArtifactSHA256(b.Nodes, b.Relations, b.Measurements)
 	return nil
 }
 

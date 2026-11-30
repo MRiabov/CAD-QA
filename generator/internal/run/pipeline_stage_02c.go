@@ -331,8 +331,10 @@ func (e *environment) cadGraphUnitIdentities(programs []iocontracts.NormalizedPr
 	return units, nil
 }
 
-// cadGraphShardIdentity hashes the shard's sorted unit identities. The order of
-// programs inside the shard is not content.
+// cadGraphShardIdentity hashes the shard's sorted unit identities and the graph
+// artifact hash scheme. The order of programs inside the shard is not content,
+// but the stored graph_artifact_sha256 is: a shard cached under another scheme
+// would serve hashes the current scheme cannot reproduce.
 func cadGraphShardIdentity(programs []iocontracts.NormalizedProgram, units map[string]iocontracts.Sha256) iocontracts.Sha256 {
 	pairs := make([]string, 0, len(programs))
 	for _, program := range programs {
@@ -341,7 +343,7 @@ func cadGraphShardIdentity(programs []iocontracts.NormalizedProgram, units map[s
 		}
 	}
 	slices.Sort(pairs)
-	return shared.SHA256Bytes([]byte(strings.Join(pairs, "\n")))
+	return shared.SHA256Bytes([]byte(build_cad_graph.GraphArtifactHashScheme + "\x00" + strings.Join(pairs, "\n")))
 }
 
 // sweepCadGraphParts removes committed shard parts whose identity is not one of
