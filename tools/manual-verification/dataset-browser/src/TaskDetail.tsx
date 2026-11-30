@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Code } from "./Code";
+import { buildDiagnostics, fullPrompt } from "./diagnostics";
 import { PromptCode } from "./PromptCode";
 import type {
+  Facets,
   GoldVerdict,
   OracleRecord,
   ReviewVerdict,
@@ -16,6 +18,7 @@ interface TaskDetailProps {
   scene: ScenePayload | null;
   sceneError: string | null;
   review: TaskReview | null;
+  facets: Facets | null;
   reviewEnabled: boolean;
   reviewReason: string | null;
   onReview: (verdict: ReviewVerdict, note: string) => Promise<void>;
@@ -36,12 +39,14 @@ function Panel({
   title,
   open,
   onToggle,
+  action,
   children,
 }: {
   id: string;
   title: string;
   open: boolean;
   onToggle: (id: string, open: boolean) => void;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -50,7 +55,10 @@ function Panel({
       open={open}
       onToggle={(event) => onToggle(id, event.currentTarget.open)}
     >
-      <summary>{title}</summary>
+      <summary className={action === undefined ? undefined : "with-action"}>
+        {title}
+        {action === undefined ? null : <span className="panel-action">{action}</span>}
+      </summary>
       {children}
     </details>
   );
@@ -211,11 +219,6 @@ function CoverageContent({ oracle }: { oracle: OracleRecord }) {
   );
 }
 
-// The fixed prompt prefix from `prompt-content.md` section 1.1. A gold record
-// has no `04` render, so the review pane states the same convention the model
-// receives; if the prefix changes, this line and the doc change together.
-const FRAME_CONVENTION = "Directions use the program frame: +x is right, +y is back, +z is up.";
-
 function GoldReviewContent({
   oracle,
   onVerdict,
@@ -278,23 +281,64 @@ function GoldReviewContent({
   );
 }
 
-function fullPrompt(detail: TaskDetailType): string {
-  if (detail.prompt !== null) return detail.prompt;
-  const oracle = detail.oracle;
-  if (oracle === null) return detail.program;
-  const lines = [
-    FRAME_CONVENTION,
-    "",
-    "```python",
-    detail.program.trimEnd(),
-    "```",
-    "",
-    oracle.task.question,
-  ];
-  if (oracle.clues.length > 0) {
-    lines.push("", ...oracle.clues.map((clue) => `${clue.order}. ${clue.statement}`));
-  }
-  return lines.join("\n");
+function CopyDiagnosticsButton({
+  detail,
+  scene,
+  sceneError,
+  review,
+  facets,
+  reviewEnabled,
+  reviewReason,
+}: {
+  detail: TaskDetailType;
+  scene: ScenePayload | null;
+  sceneError: string | null;
+  review: TaskReview | null;
+  facets: Facets | null;
+  reviewEnabled: boolean;
+  reviewReason: string | null;
+}) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  useEffect(() => {
+    if (status === "idle") return;
+    const timer = window.setTimeout(() => setStatus("idle"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  const copy = async () => {
+    const message = buildDiagnostics({
+      detail,
+      scene,
+      sceneError,
+      review,
+      facets,
+      reviewEnabled,
+      reviewReason,
+    });
+    try {
+      await navigator.clipboard.writeText(message);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="copy-diagnostics"
+      title="Copy a paste-ready diagnostics message for an agent"
+      onClick={(event) => {
+        // The button lives in a <summary>; never let the click toggle the panel.
+        event.preventDefault();
+        event.stopPropagation();
+        void copy();
+      }}
+    >
+      {status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy diagnostics"}
+    </button>
+  );
 }
 
 function ReviewContent({
@@ -362,6 +406,7 @@ export function TaskDetail({
   scene,
   sceneError,
   review,
+  facets,
   reviewEnabled,
   reviewReason,
   onReview,
@@ -497,6 +542,17 @@ export function TaskDetail({
           title="Diagnostics"
           open={openPanels.diagnostics ?? false}
           onToggle={togglePanel}
+          action={
+            <CopyDiagnosticsButton
+              detail={detail}
+              scene={scene}
+              sceneError={sceneError}
+              review={review}
+              facets={facets}
+              reviewEnabled={reviewEnabled}
+              reviewReason={reviewReason}
+            />
+          }
         >
           <dl>
             {detail.diagnostics.map((entry) => (

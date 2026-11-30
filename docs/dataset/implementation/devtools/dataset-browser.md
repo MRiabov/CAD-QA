@@ -6,7 +6,7 @@ checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 clue-coloured scene with clue labels, the `pending` verdict, the floor axes
 grid, and the read-only absence and geometry residual ledger views are
-`available`.
+`available`, as is the clipboard diagnostics hand-off.
 
 `tools/manual-verification/dataset_browser.py` serves a local JSON API over one
 release `release.parquet`, one directory of
@@ -245,9 +245,9 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 
 | Route | Returns |
 |---|---|
-| `GET /api/facets` | Task count, the input (`release` or `gold`), the filter values the data contains, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
+| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the filter values the data contains, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
 | `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries. `order=random` with a `seed` is stable. |
-| `GET /api/tasks/<task_id>` | Prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
+| `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
 | `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
@@ -288,7 +288,18 @@ row's detail pane carries the approval control: `pass`, `pending`, and `defect`,
 a note required on `defect`, and the task's latest verdict. A gold row's detail
 pane carries the `Oracle verdict` control instead: `accept` and `reject`, a note
 required on `reject`, the current verifier or rejection, and the same record
-status. The program, the gold query, and the fenced program inside the
+status. A `Copy diagnostics` button sits at the right of the `Diagnostics` panel
+header and is available for every row, including one whose review is
+read-only. It copies one Markdown message to the clipboard and writes
+nothing: the task identity and hashes, the input path, the `Diagnostics` rows,
+the answer, the current verdict or gold-record state, the served scene's
+triangle and segment counts or the scene error, and the `Full prompt` block as
+monospace text. The message is the reviewer's hand-off to an agent when a task
+needs investigation instead of a `pass`, `pending`, `defect`, `accept`, or
+`reject`; it names the task and the release or gold input an agent needs to
+reproduce the view. The copied text is data only — it carries no question or
+instruction — so the reviewer writes the ask themselves before pasting.
+The program, the gold query, and the fenced program inside the
 `Full prompt` are highlighted as `python` with `prism-react-renderer` on the VS
 Code Light theme; the prompt's Markdown markers use that theme extended with the
 Markdown tokens Prism emits. The 3D view uses

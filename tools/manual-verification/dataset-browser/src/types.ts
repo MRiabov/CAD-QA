@@ -4,6 +4,7 @@ export type Point3 = [number, number, number];
 export interface Facets {
   task_count: number;
   input_kind: "release" | "gold";
+  source_path: string;
   splits: string[];
   subsets: string[];
   target_categories: string[];
@@ -168,7 +169,11 @@ export interface TaskDetail {
   answer_meaning: string;
   answer: string;
   prompt: string | null;
+  prompt_sha256: string | null;
+  program_id: string;
+  program_sha256: string;
   program: string;
+  definition_sha256: string | null;
   choices: Choice[];
   diagnostics: Diagnostic[];
   oracle: OracleRecord | null;

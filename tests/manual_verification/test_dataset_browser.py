@@ -245,8 +245,24 @@ def test_page_filters_and_paginates(index: TaskIndex) -> None:
 def test_detail_has_program_and_diagnostics(index: TaskIndex) -> None:
     task = index.detail("cadqatask:aaa")
     assert task.answer == "1000"
+    assert task.program_id == "cadqaprog:shared"
+    assert task.program_sha256 == "b" * 64
+    assert task.prompt_sha256 == f"{1:064x}"
     assert "result = cq.Workplane" in task.program
     assert {entry.label for entry in task.diagnostics} >= {"task_id", "tolerance"}
+
+
+def test_facets_carry_the_input_path(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        source_path=str(table),
+    )
+    assert index.facets.source_path == str(table)
+    assert index.facets.input_kind == "release"
 
 
 def test_scene_is_cached_by_program(index: TaskIndex, tmp_path: Path) -> None:
@@ -263,6 +279,7 @@ def test_scene_is_cached_by_program(index: TaskIndex, tmp_path: Path) -> None:
 def test_api_serves_tasks_and_detail(origin: str) -> None:
     facets = get_json(f"{origin}/api/facets")
     assert facets["task_count"] == 3
+    assert facets["source_path"] == ""
 
     page = get_json(f"{origin}/api/tasks?limit=2")
     assert page["total"] == 3
@@ -270,6 +287,7 @@ def test_api_serves_tasks_and_detail(origin: str) -> None:
 
     task = get_json(f"{origin}/api/tasks/cadqatask%3Aaaa")
     assert task["answer"] == "1000"
+    assert task["program_id"] == "cadqaprog:shared"
     assert "How long is the target edge?" in task["prompt"]
 
 

@@ -212,6 +212,9 @@ class TaskDetail(BaseModel):
     answer_meaning: str = Field(min_length=1)
     answer: str = Field(min_length=1)
     prompt: str | None = Field(default=None)
+    prompt_sha256: str | None = Field(default=None, min_length=64, max_length=64)
+    program_id: str = Field(min_length=1)
+    program_sha256: str = Field(min_length=64, max_length=64)
     program: str = Field(min_length=1)
     definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     choices: list[Choice] = Field(default_factory=list)
@@ -237,6 +240,7 @@ class Facets(BaseModel):
 
     task_count: int = Field(ge=0)
     input_kind: str = Field(default="release", min_length=1)
+    source_path: str = Field(default="", max_length=4096)
     splits: list[str] = Field(default_factory=list)
     subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)
@@ -492,6 +496,9 @@ def detail(row: TaskRow) -> TaskDetail:
         answer_meaning=row.answer_meaning,
         answer=row.answer,
         prompt=row.prompt,
+        prompt_sha256=row.prompt_sha256,
+        program_id=row.program_id,
+        program_sha256=row.program_sha256,
         program=row.program,
         definition_sha256=row.definition_sha256,
         choices=row.choices,

@@ -338,6 +338,7 @@ export default function App() {
             scene={scene}
             sceneError={sceneError}
             review={review}
+            facets={facets}
             reviewEnabled={facets?.review_enabled ?? false}
             reviewReason={facets?.review_reason ?? null}
             onReview={handleReview}
