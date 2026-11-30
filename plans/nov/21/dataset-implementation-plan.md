@@ -165,7 +165,7 @@ depends on it.
 | `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
 | `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | In progress — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and one exercised slow-loop round are implemented; the full-pool plan cost is measured and fixed (`03a` census bounded and filtered, `O9` of the nov-28 rerun plan); the end-to-end plan run over the real pool is deferred to the revision after `O3b`, whose identity change re-executes `02b` anyway |
 | `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts and choices | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | In progress — clue, reference, provenance, and choice-description rendering and their tests landed; the constructed identity golden record is pinned and compared; the item closes on the owner's pool review against `prompt-content.md` §5 |
-| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the W5 run with 48 real misses; the pass condition needs a release-ready run or accepted misses, and the `full` export waits on `P0-W6c` |
+| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the current run0002 with 51 real misses (run0007: 48); the pass condition needs a release-ready run or accepted misses, and the `full` export waits on `P0-W6c` |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | In progress — browser queue, clue colours, `pending`, and ledger views landed; the `05` review gate waits on `P0-W3c`/`P0-W6b` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
 | `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
@@ -982,13 +982,15 @@ capability has no accepted graph.
 **State.** The evaluator, the per-split `test` rows (`DA-6`), the
 `--known-misses` document, the family-to-split registry writer (`DA-8`), the
 full dataset card, and the answer-column test are implemented. The production
-policy over
-`runs/manual_verification/w5-plan-full-pool/runs/run0007` (8,132 tasks, 1,214
-accepted graphs) reports 168 rows and 48 enforced misses: the run is not
-release-ready (below the 10,000-task floor, no five-step task, missing supported
-values, the six unwritten derived capability cells, and test-split gaps). The
+policy over today's current-rule-set
+`runs/manual_verification/p0-dev-pass-2026-11-30/runs/run0002` (6,803 tasks,
+1,216 accepted graphs) reports 172 rows and 51 enforced misses; the larger
+earlier `runs/manual_verification/w5-plan-full-pool/runs/run0007` (8,132 tasks,
+1,214 accepted graphs) reports 168 rows and 48. Both are partial plan passes,
+not release-ready: below the 10,000-task floor, far from the answer-format and
+step mixes, with unwritten derived capability cells and test-split gaps. The
 env-gated `TestReleaseChecksOverPoolRun` names every miss, and
-`TestReplay05FullOverPoolRun` runs the whole stage over the same run and
+`TestReplay05FullOverPoolRun` runs the whole stage over the named run and
 confirms it refuses the release at the check gate with no manifest. The full
 table and the row evidence are in
 [`w6b-release-check-pass.md`](../30/w6b-release-check-pass.md). The pass

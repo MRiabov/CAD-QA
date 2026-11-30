@@ -215,7 +215,7 @@ The production policy also runs over a real release without the `full` export
 gate, so the W6b checks are exercised before the review gate lands:
 
 ```bash
-CADQA_W6B_RUN_DIR=runs/manual_verification/w5-plan-full-pool/runs/run0007 \
+CADQA_W6B_RUN_DIR=runs/manual_verification/p0-dev-pass-2026-11-30/runs/run0002 \
   (cd generator && go test -count=1 \
     ./internal/stages/05-validate-and-export-release/ \
     -run TestReleaseChecksOverPoolRun -v)
@@ -225,13 +225,14 @@ CADQA_W6B_RUN_DIR=runs/manual_verification/w5-plan-full-pool/runs/run0007 \
 and the `02c` completeness set, evaluates `release-checks.yaml` with every
 disposition reported, and logs every enforced miss for the owner's known-miss
 decision. It asserts that every listed check emits a row and the report is
-sorted; a miss is data, not a test failure. Over `run0007` (8,132 tasks, 1,214
-accepted graphs) the production policy emits 168 rows and 48 enforced misses.
-The run is not release-ready: it is below the 10,000-task floor, has no
-five-step task, omits supported values in several steps, is missing the six
-derived capability cells because `02c` does not write `derived_rows` yet, and
-the new test-split rows report the test split's own gaps. That is the contract
-working; each row is the owner's known-miss or replan input.
+sorted; a miss is data, not a test failure. Over today's current-rule-set
+`run0002` (6,803 tasks, 1,216 accepted graphs) the production policy emits 172
+rows and 51 enforced misses; the larger earlier `run0007` (8,132 tasks, 1,214
+accepted graphs) emits 168 rows and 48. Both runs are partial plan passes, not
+release-ready: below the 10,000-task floor, far from the answer-format and step
+mixes, missing the six derived capability cells because `02c` does not write
+`derived_rows` yet, and with test-split gaps. That is the contract working;
+each row is the owner's known-miss or replan input.
 
 `TestReplay05FullOverPoolRun` runs the whole pipeline stage `05` over the same
 run into a temporary release root. It asserts that `05` refuses the release at
