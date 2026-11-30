@@ -2,8 +2,9 @@
 
 **Parent:** [`../README.md`](../README.md).
 
-**Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28, and
-2026-11-29. Defines the hand-authored gold task format, the gold records that
+**Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28,
+2026-11-29, and 2026-11-30. Defines the hand-authored gold task format, the
+gold records that
 carry the P0 task vocabulary matrix, and the coverage table. The gold queries
 pass. Every record validates against `schema_version` 3. The owner reviewed and
 accepted the first thirteen records on 2026-11-25 and 2026-11-27; the
@@ -33,7 +34,11 @@ comparison against the set clue 2 left is the ordering predicate "not the
 maximum", which is P1 aggregation. Its `selected_in_earlier_clue` cell moves to
 `box-with-hole-face-area-earlier-clue`, a face-area task whose relation clue
 reads the set the first clue left; the rejected record stays checked in as
-review history.
+review history. The owner rejected `box-with-hole-profile-area` on 2026-11-30:
+its answer is `12.57 = pi * 2^2` from `plane.circle(2)`, computable from the
+program text without the built shape, so the task fails shortcut resistance.
+The 2026-11-29 wording fix makes the target explicit but does not make the task
+valid; the rejected record stays checked in as review history.
 
 The identity record is not reviewable as multiple choice in gold mode. The
 task-construction oracle is pre-construction and carries no choice pool: the
@@ -472,7 +477,7 @@ review history.
 | [`box-with-hole-top-face-area`](box-with-hole-top-face-area.json) | What is the area of the target face? | `187.4` |
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |
 | [`box-with-hole-hole-floor-area`](box-with-hole-hole-floor-area.json) | What is the area of the target face? | `12.57` |
-| [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the circular CadQuery profile? | `12.57` <!-- dont-say: allow --> |
+| [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the circular CadQuery profile? | `12.57` (rejected) <!-- dont-say: allow --> |
 | [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target region? | `25.13` |
 | [`box-top-bottom-distance`](box-top-bottom-distance.json) | What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box? | `5` |
 | [`box-chamfer-slant-angle`](box-chamfer-slant-angle.json) | What is the angle between the target face and the face touching the back of the axis-aligned bounding box? | `45` |
@@ -498,7 +503,7 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 |---|---|---|---|
 | Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
 | Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is rejected; its target binding is the volume clue and its candidate set is `MC-113` |
-| Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered; the `box-with-hole-profile-area` record is re-asked and awaits review |
+| Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered by the three face-area records; the `box-with-hole-profile-area` record is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
 | Angle | Number | `box-chamfer-slant-angle` | Covered |
@@ -522,7 +527,7 @@ Target categories:
 | Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is rejected because its region clues are undefined (`MC-113`) |
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
-| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is re-asked as `the circular CadQuery profile` and awaits review |
+| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
 | Region | volume | Uncovered: `box-with-hole-region-volume` is rejected; re-askable with the volume clue, and the candidate set and reference side are `MC-113` |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 

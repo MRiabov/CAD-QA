@@ -141,7 +141,8 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 - Vertex, CadQuery profile, and region are P0 and have no verified evidence yet;
   the target questions are written, the construction is `03b` work, and the
   [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record.
-  The CadQuery profile record is re-asked and awaits review. A feature target
+  The CadQuery profile record is rejected because its answer is a 2D sketch area
+  computable from the program text (shortcut resistance). A feature target
   is P1
   ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
   and a CadQuery workplane is P1 (`DS-REQ-42`).

@@ -6,16 +6,16 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored CadQuery profile area task. The program draws one closed circle sketch; the question names it by its kind. The gold query builds the profile face from the program workplane and reads its area. The owner rejected the previous wording on 2026-11-29; the record is re-asked with an explicit profile reference and awaits review.",
+    "rationale": "Hand-authored CadQuery profile area task. The program draws one closed circle sketch; the question names it by its kind. The gold query builds the profile face from the program workplane and reads its area. The record was re-asked on 2026-11-29 with an explicit profile reference, then rejected on 2026-11-30 because the answer is a 2D sketch area computable from the program text and the profile chain has no shape dependency, so the task fails shortcut resistance.",
     "gold_query": {
       "status": "passed",
       "stdout": "12.57",
       "checked_at": "2026-11-28"
     },
     "rejection": {
-      "reason": "which target profile wasn't named.",
+      "reason": "the answer is the area of the circle drawn by plane.circle(2), computable from the program text; the profile chain has no shape dependency, so the task fails shortcut resistance.",
       "rejected_by": "MRiabov",
-      "rejected_at": "2026-11-29"
+      "rejected_at": "2026-11-30"
     }
   },
   "environment": {
@@ -97,6 +97,7 @@
   "excluded": [],
   "notes": [
     "The profile area is the enclosed area of the sketch's pending wires, before the cut consumes it.",
-    "Re-asked on 2026-11-29 with an explicit target condition: a category with one member is not a reference (`task-structure.md` section 2.1)."
+    "Re-asked on 2026-11-29 with an explicit target condition: a category with one member is not a reference (`task-structure.md` section 2.1).",
+    "Rejected on 2026-11-30: 12.57 is pi * 2^2 from plane.circle(2), so the answer is computable from the program text without the built shape. The wording fix does not make the task shortcut-resistant."
   ]
 }
