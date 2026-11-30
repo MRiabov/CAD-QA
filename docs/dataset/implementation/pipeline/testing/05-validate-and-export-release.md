@@ -103,6 +103,13 @@ rule does not depend on the shell always rendering a program.
 `release_table_sha256` while leaving `answer_sha256` unchanged. A second answer
 serializer in `05` would break the first assertion.
 
+`test_05_plain_decimal_text` — a row whose prompt states `1e-09`, whose
+`choices[].candidate` is `2.238e+04`, whose `gold_answer.number_text` is
+`1.235e-05`, or whose evidence margin is exponent form blocks and names the row
+and the column; the same row with `0.000000001`, `22380`, `0.00001235`, and a
+plain margin exports. The check runs in `skeleton` mode too, because it is a
+release table rule, not a policy check.
+
 `test_05_release_id_is_stable` — a re-export over the same inputs keeps
 `release_id` and changes only `created_at`; a changed `release-checks.yaml`
 version changes the recorded checks policy version and hash but not

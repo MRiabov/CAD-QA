@@ -67,6 +67,13 @@ clue-render tests pin the closed connector vocabulary of `DS-ADR-26`: a change
 to `facing`, the touching form, `whose`, or the earlier-clue plural is a
 renderer change and shows up there, not in a `prompts.yaml` template.
 
+`test_04_plain_decimal_text` — a threshold of `1e-09` renders `0.000000001` and
+a threshold of `22384` renders `22380`, both outside the program fence; a
+coordinate rendered from a tiny value has no exponent in any component; and a
+numeric choice candidate is plain decimal text. The test scans the rendered
+prompt and every `choices[].candidate` for an exponent form and fails on a
+single hit.
+
 `test_04_provenance_label` — a provenance clue's typed operation or a CadQuery
 profile expression renders `dataset.provenance.operation_label` or
 `.profile_label` with the method or CadQuery profile kind and its program line.

@@ -488,7 +488,7 @@ func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow
 		if err != nil {
 			t.Fatalf("task %s gold answer is not a number: %v", row.TaskID, err)
 		}
-		expectedText := strconv.FormatFloat(value, 'g', 4, 64)
+		expectedText := shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 		if canonicalAnswer(row.GoldAnswer) != expectedText {
 			t.Fatalf("task %s answer %q is not the 4-significant-figure %q", row.TaskID, canonicalAnswer(row.GoldAnswer), expectedText)
 		}

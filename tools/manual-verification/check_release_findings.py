@@ -338,24 +338,40 @@ def tolerance_findings(tasks: list[ReleaseTask]) -> Finding:
 
 
 def notation_findings(tasks: list[ReleaseTask]) -> Finding:
-    hits = []
+    hits: list[tuple[ReleaseTask, str]] = []
     for task in tasks:
         tail = task.prompt.rsplit("```\n\n", 1)[-1]
-        if scientific_notation(tail):
-            hits.append(task)
-    samples: list[str] = []
-    for task in hits[:2]:
-        tail = task.prompt.rsplit("```\n\n", 1)[-1]
-        for line in tail.splitlines():
-            if line.strip() and scientific_notation(line):
-                samples.append(line.strip()[:120])
-                break
+        offender = next(
+            (line.strip() for line in tail.splitlines() if scientific_notation(line)),
+            None,
+        )
+        if (
+            offender is None
+            and task.gold_answer.number_text
+            and scientific_notation(task.gold_answer.number_text)
+        ):
+            offender = f"number_text {task.gold_answer.number_text}"
+        if offender is None:
+            offender = next(
+                (
+                    f"choice {choice.label} {choice.candidate}"
+                    for choice in task.choices
+                    if scientific_notation(choice.candidate)
+                ),
+                None,
+            )
+        if offender is not None:
+            hits.append((task, offender[:120]))
     return Finding(
         identifier="B4",
-        title="scientific notation in prompt prose",
+        title="scientific notation in prompt prose and answer text",
         status=Status.OPEN if hits else Status.CLEAR,
-        detail=f"{len(hits)} prompts carry an exponent-form number outside the fence",
-        examples=[task.task_id for task in hits[:2]] + samples,
+        detail=(
+            f"{len(hits)} rows carry an exponent-form number in the prompt prose "
+            f"or answer text"
+        ),
+        examples=[task.task_id for task, _ in hits[:2]]
+        + [sample for _, sample in hits[:2]],
     )
 
 

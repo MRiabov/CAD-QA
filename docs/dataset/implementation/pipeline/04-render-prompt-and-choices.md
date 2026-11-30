@@ -103,6 +103,12 @@ decision.
 - For an identity pool, the rendered centroid description is also the release
   `choices[].candidate`. For every other format the candidate is the answer
   value's canonical text.
+- Every number the prompt writes outside the program fence is plain decimal
+  text with no exponent (`DS-REQ-14`): a threshold, a range bound, a coordinate,
+  and a choice candidate keep the canonical text their definition recorded, and
+  `04` never renders a small or large magnitude as `1e-09` or `2.238e+04`. A
+  probe point keeps its recorded digits and is not re-rounded, but it is still
+  written in full.
 - The prompt shell is filled last, in the order frame line, program text,
   question, clue list, choice list. The program text's single trailing newline
   is removed so the closing fence follows it; everything else is inserted

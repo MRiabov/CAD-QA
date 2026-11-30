@@ -68,7 +68,11 @@ input, so every rule below is part of the contract:
 The definition has no binary float fields. The answer precision rule already
 produces canonical decimal text, and the release stores the same `number_text`
 and `value_text` fields. Clue
-thresholds, ranges, points, and choice answers reuse it. The hash therefore
+thresholds, ranges, points, and choice answers reuse it. Canonical decimal text
+is plain decimal notation with no exponent (`DS-REQ-14`): a threshold of `1e-09`
+is `0.000000001`, and `1336300` is not `1.336e+06`. Because the text is hash
+input, changing that rule changes `definition_sha256` and `answer_sha256` for an
+affected task. The hash therefore
 never formats a float, which is what makes it reproducible across languages:
 Go and Python disagree on `1e17` (`100000000000000000` against `1e+17`), on the
 exponent's leading zero (`1e-9` against `1e-09`), and on negative zero.

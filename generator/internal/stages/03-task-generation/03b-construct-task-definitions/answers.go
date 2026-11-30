@@ -13,9 +13,6 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// AnswerSignificantFigures is the default numeric-answer precision (DS-REQ-14).
-const AnswerSignificantFigures = 4
-
 // answerKind is how one meaning's answer is read from a candidate row.
 type answerKind string
 
@@ -704,16 +701,14 @@ func answerSHA256(answer iocontracts.AnswerValue, tolerance iocontracts.AnswerTo
 	}{answer, tolerance, scoring, AnswerSchemaVersion})
 }
 
-// canonicalAnswerText formats a measurement value at the default precision.
+// canonicalAnswerText formats a measurement value at the default precision as
+// plain decimal text with no exponent (DS-REQ-14).
 func canonicalAnswerText(value float64) string {
-	if math.Abs(value) < 1e-9 {
-		return "0"
-	}
-	return strconv.FormatFloat(value, 'g', AnswerSignificantFigures, 64)
+	return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 }
 
 // toleranceText is the absolute tolerance of one value: half a unit in the last
-// place AnswerSignificantFigures significant figures state for it.
+// place the default precision states for it.
 func toleranceText(value float64) string {
 	return halfUnitText(lastStatedPlace(value))
 }
@@ -731,18 +726,17 @@ func coarsestToleranceText(values ...float64) string {
 	return halfUnitText(place)
 }
 
-// lastStatedPlace is the decimal exponent of the last place that
-// AnswerSignificantFigures significant figures state for a number. It rounds
-// first, so 9.9999 states the hundredths place of 10.00, not the ten-thousandths
-// place of 9.999.
+// lastStatedPlace is the decimal exponent of the last place the default
+// precision states for a number. It rounds first, so 9.9999 states the
+// hundredths place of 10.00, not the ten-thousandths place of 9.999.
 func lastStatedPlace(value float64) int {
-	rounded := strconv.FormatFloat(value, 'e', AnswerSignificantFigures-1, 64)
+	rounded := strconv.FormatFloat(value, 'e', shared.AnswerSignificantFigures-1, 64)
 	index := strings.IndexAny(rounded, "eE")
 	exponent, err := strconv.Atoi(rounded[index+1:])
 	if err != nil {
-		return -(AnswerSignificantFigures - 1)
+		return -(shared.AnswerSignificantFigures - 1)
 	}
-	return exponent - (AnswerSignificantFigures - 1)
+	return exponent - (shared.AnswerSignificantFigures - 1)
 }
 
 // halfUnitText is half a unit in the given decimal place, as canonical text.

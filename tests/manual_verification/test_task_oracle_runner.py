@@ -313,3 +313,29 @@ def test_write_reopens_a_verified_record_whose_environment_moved(
     assert recorded.verification.verified_at is None
     assert recorded.environment == current_environment()
     assert "reopened box-volume" in capsys.readouterr().out
+
+
+def test_prelude_canon_writes_numbers_without_an_exponent() -> None:
+    """DS-REQ-14: the oracle prelude and the release use the same plain text."""
+
+    namespace: dict[str, object] = {}
+    prelude = task_oracle_runner.PRELUDE.replace("import cadquery as cq", "")
+    exec(prelude, namespace)  # noqa: S102 - a repository literal, not user input
+    canon = namespace["canon"]
+    assert callable(canon)
+    assert canon(0) == "0"
+    assert canon(1e-9) == "0.000000001"
+    assert canon(-2.959e-05) == "-0.00002959"
+    assert canon(2.2384e4) == "22380"
+    assert canon(1.235e-05) == "0.00001235"
+
+
+def test_release_canonical_number_writes_numbers_without_an_exponent() -> None:
+    """The release reader's canonical text is the same plain decimal form."""
+
+    from task_release import canonical_number
+
+    assert canonical_number(0) == "0"
+    assert canonical_number(1e-9) == "0.000000001"
+    assert canonical_number(1.235e-05) == "0.00001235"
+    assert canonical_number(907291.958356732) == "907300"

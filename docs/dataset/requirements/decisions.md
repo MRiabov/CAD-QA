@@ -468,7 +468,12 @@ numbers are the citation keys and never change meaning.
   stated precision, not of the printed text: `2` at four significant figures is
   `2.000`, so its tolerance is `0.0005` even though canonical text strips the
   trailing zeros. A coordinate or bounding box takes the coarsest of its
-  components' tolerances.
+  components' tolerances. Canonical decimal text is plain decimal notation: an
+  optional sign, an integer part, an optional fraction, and never an exponent.
+  A value is rounded to the stated precision and then written in full even when
+  that is longer, so `1e-09` is `0.000000001` and `22384` is `22380`. The answer
+  columns and the prompt prose use the same form, so a number reads the same
+  wherever a release writes it.
 
 ---
 

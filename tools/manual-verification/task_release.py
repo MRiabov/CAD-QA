@@ -343,13 +343,35 @@ def execute_program(text: str) -> Any:
 def canonical_number(value: float) -> str:
     """One number as canonical decimal text (`DS-REQ-14`).
 
-    The answer precision is four significant figures, and a value inside the
-    clear-case margin of zero prints as `0` rather than as a signed zero.
+    The answer precision is four significant figures, a value inside the
+    clear-case margin of zero prints as `0` rather than as a signed zero, and
+    the text is written in full with no exponent.
     """
 
     if abs(value) < 1e-9:
         return "0"
-    return format(value, ".4g")
+    return plain_decimal(format(value, ".4g"))
+
+
+def plain_decimal(text: str) -> str:
+    """Rewrite an exponent-form number in fixed notation (`DS-REQ-14`).
+
+    `format(value, ".4g")` switches to `1e-09` outside a magnitude window; the
+    release writes `0.000000001` instead. The digits are unchanged, so this is
+    a presentation rewrite, not a re-rounding.
+    """
+
+    if "e" not in text:
+        return text
+    mantissa, exponent = text.split("e")
+    sign = "-" if mantissa.startswith("-") else ""
+    digits = mantissa.lstrip("-").replace(".", "")
+    point = 1 + int(exponent)
+    if point <= 0:
+        return f"{sign}0.{'0' * -point}{digits}"
+    if point >= len(digits):
+        return f"{sign}{digits}{'0' * (point - len(digits))}"
+    return f"{sign}{digits[:point]}.{digits[point:]}"
 
 
 def point_text(point: Point3D) -> str:

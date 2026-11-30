@@ -176,11 +176,11 @@ def test_point_and_box_answers_read_the_release_numbers(tmp_path: Path) -> None:
     )
     rows = load_release_rows(table)
     assert [row.answer for row in rows] == [
-        "(-100, 0, 9.012e+04)",
+        "(-100, 0, 90120)",
         "min (0, 0, 0) max (1, 2, 3)",
     ]
     index = TaskIndex(rows, tmp_path / "cache", "release")
-    assert index.detail(TASKS[0][0]).answer == "(-100, 0, 9.012e+04)"
+    assert index.detail(TASKS[0][0]).answer == "(-100, 0, 90120)"
 
 
 def test_page_filters_and_paginates(index: TaskIndex) -> None:

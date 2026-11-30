@@ -77,6 +77,10 @@ TRANSFORM:
   or the directed axis of a face-axis angle
 - a missing label table or key is a task defect that names what is missing;
   never fall back to an identifier
+- every number outside the program fence is plain decimal text with no
+  exponent (`DS-REQ-14`); a threshold, bound, coordinate, and choice candidate
+  keep the recorded canonical text, and a probe point keeps its recorded digits
+  without re-rounding
 - render the question, the numbered clue list, and the choice list first; fill
   `dataset.prompt_shell` in this order: frame line, program text, question, clue
   list, choice list

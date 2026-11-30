@@ -142,10 +142,10 @@ The placeholder forms are:
 |---|---|---|
 | `text` | already-rendered text | Inserted as-is. The inserted text is answer-free and uses no variable name. |
 | `label.<table>` | a key into the named label table | The renderer looks up the key in that table and inserts the label. A missing key is a task defect. |
-| `number` | a finite number | Formatted at the task's stated precision. |
+| `number` | a finite number | Formatted at the task's stated precision in plain decimal notation, with no exponent (`DS-REQ-14`). |
 | `integer` | an integer | Formatted as a decimal integer. |
 | `boolean` | a boolean | Rendered as `true` or `false`. |
-| `coordinate` | three finite numbers, each with its recorded canonical decimal text | Rendered as `(x, y, z)` in the program frame. A probe point is inserted from its recorded text and is never re-rounded, so the prompt shows the point the kernel classified. |
+| `coordinate` | three finite numbers, each with its recorded canonical decimal text | Rendered as `(x, y, z)` in the program frame. A probe point is inserted from its recorded text and is never re-rounded, so the prompt shows the point the kernel classified. Each component is plain decimal text with no exponent (`DS-REQ-14`). |
 | `reference` | a binding reference plus its clue reduction form | Rendered as a bare noun phrase such as `target face`, `cylindrical face`, or `faces from clue 2`. |
 | `list` | an ordered list of rendered strings | One item per line, with no added marker. |
 | `numbered_list` | an ordered list of rendered strings | One item per line, prefixed `1.`, `2.`, and so on. |

@@ -3,11 +3,11 @@ package render_prompt_and_choices
 import (
 	"crypto/sha256"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 // placeholderValue is one rendered placeholder value passed to a template. The
@@ -152,20 +152,19 @@ func labelPlaceholder(dataset iocontracts.PromptNamespace, table, key string) (p
 }
 
 // coordinateText renders a point in the program frame without re-rounding its
-// recorded decimal text (prompt-templates.md section 4).
+// recorded text (prompt-templates.md section 4). Each component is plain
+// decimal text with no exponent (DS-REQ-14).
 func coordinateText(point iocontracts.Point3D) string {
-	format := func(value float64) string { return strconv.FormatFloat(value, 'g', -1, 64) }
-	return "(" + format(point.X) + ", " + format(point.Y) + ", " + format(point.Z) + ")"
+	return "(" + shared.FixedDecimalText(point.X) + ", " +
+		shared.FixedDecimalText(point.Y) + ", " +
+		shared.FixedDecimalText(point.Z) + ")"
 }
 
-// canonicalCoordinateText formats one coordinate at the four-significant-figure
-// answer precision. It matches 03b's pointKey, so a centroid the constructor
-// accepted as unique renders uniquely.
+// canonicalCoordinateText formats one coordinate at the answer precision. It
+// matches 03b's pointKey, so a centroid the constructor accepted as unique
+// renders uniquely. The text has no exponent (DS-REQ-14).
 func canonicalCoordinateText(value float64) string {
-	if math.Abs(value) < 1e-9 {
-		return "0"
-	}
-	return strconv.FormatFloat(value, 'g', 4, 64)
+	return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 }
 
 // canonicalAnswerText is the choices[].candidate text of a non-identity pool
@@ -191,7 +190,11 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 		if answer.Point == nil {
 			return ""
 		}
-		return fmt.Sprintf("%g %g %g", answer.Point.X, answer.Point.Y, answer.Point.Z)
+		return strings.Join([]string{
+			shared.CanonicalDecimalText(answer.Point.X, shared.AnswerSignificantFigures),
+			shared.CanonicalDecimalText(answer.Point.Y, shared.AnswerSignificantFigures),
+			shared.CanonicalDecimalText(answer.Point.Z, shared.AnswerSignificantFigures),
+		}, " ")
 	default:
 		return deref(answer.Structured)
 	}

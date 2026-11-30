@@ -266,10 +266,21 @@ and defines:
 
 ```python
 def canon(value: float) -> str:
-    """Canonical decimal text: 4 significant figures, near-zero is 0."""
+    """Canonical decimal text: 4 significant figures, near-zero is 0, no exponent."""
     if abs(value) < 1e-9:
         return "0"
-    return format(value, ".4g")
+    text = format(value, ".4g")
+    if "e" not in text:
+        return text
+    mantissa, exponent = text.split("e")
+    sign = "-" if mantissa.startswith("-") else ""
+    digits = mantissa.lstrip("-").replace(".", "")
+    point = 1 + int(exponent)
+    if point <= 0:
+        return sign + "0." + "0" * -point + digits
+    if point >= len(digits):
+        return sign + digits + "0" * (point - len(digits))
+    return sign + digits[:point] + "." + digits[point:]
 ```
 
 The query prints exactly one non-empty line. A scalar prints its canonical text;
@@ -278,9 +289,11 @@ a point prints `{"x": "...", "y": "...", "z": "..."}`; a bounding box prints
 record's `expected_stdout` is derived from `answer.value` and must equal the
 query's output.
 
-`canon` uses Python's `.4g` formatting. The constructor must produce the same
-canonical text. If the two languages disagree about a rounding tie, that is a
-contract defect, not a reason to loosen the oracle.
+`canon` formats at `.4g`, then rewrites an exponent form in fixed notation, so
+every answer is plain decimal text with no exponent (`DS-REQ-14`). The
+constructor must produce the same canonical text. If the two languages disagree
+about a rounding tie, that is a contract defect, not a reason to loosen the
+oracle.
 
 ### 3.8 Entity references
 

@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 // censusGraph is the loaded and indexed form of one program's CAD graph. The
@@ -522,12 +522,11 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 	}
 }
 
-// canonicalAnswerText formats a measurement value at the default precision.
+// canonicalAnswerText formats a measurement value at the default precision as
+// plain decimal text with no exponent (DS-REQ-14). It matches `03b`'s answer
+// text, so the census counts the answers the release will write.
 func canonicalAnswerText(value float64) string {
-	if value == 0 {
-		return "0"
-	}
-	return strings.TrimSpace(strconv.FormatFloat(value, 'g', answerSignificantFigures, 64))
+	return shared.CanonicalDecimalText(value, answerSignificantFigures)
 }
 
 // Task-clue measurement names. They are the task-level reading, not the graph

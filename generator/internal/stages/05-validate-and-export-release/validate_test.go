@@ -140,3 +140,85 @@ func TestPromptWithoutAProgramBlockIsCheckedWhole(t *testing.T) {
 		t.Fatal("the checked region kept a code fence")
 	}
 }
+
+// TestDecimalNotationBlocksAnExponent pins DS-REQ-14 on the release row: a
+// number the row writes is plain decimal text, so no column carries `1e-09`.
+func TestDecimalNotationBlocksAnExponent(t *testing.T) {
+	exponentTolerance := iocontracts.AnswerTolerance{
+		ValueKind: iocontracts.ToleranceAbsolute,
+		ValueText: textPointer("5e-09"),
+	}
+	cases := []struct {
+		name string
+		row  iocontracts.ReleaseRow
+		want string
+	}{
+		{
+			name: "prompt",
+			row:  iocontracts.ReleaseRow{Prompt: promptWithProgram("Its centroid Y lies between 1e-09 and 0.25.")},
+			want: "prompt states",
+		},
+		{
+			name: "choice candidate",
+			row: iocontracts.ReleaseRow{Choices: []iocontracts.ReleaseChoice{
+				{Label: "A", Candidate: "2.238e+04"},
+			}},
+			want: "choice A states",
+		},
+		{
+			name: "gold answer",
+			row:  iocontracts.ReleaseRow{GoldAnswer: numberAnswer("1.235e-05")},
+			want: "gold_answer.number_text",
+		},
+		{
+			name: "tolerance",
+			row:  iocontracts.ReleaseRow{Tolerance: &exponentTolerance},
+			want: "tolerance.value_text",
+		},
+		{
+			name: "probe margin",
+			row: iocontracts.ReleaseRow{AnswerEvidence: iocontracts.ReleaseAnswerEvidence{
+				PointProbe: &iocontracts.AnswerPointProbe{Margin: "1e-09"},
+			}},
+			want: "answer_evidence.point_probe.margin",
+		},
+	}
+	for _, testCase := range cases {
+		err := validateDecimalNotation(testCase.row)
+		if err == nil || !strings.Contains(err.Error(), testCase.want) {
+			t.Fatalf("%s: got %v, want an error naming %q", testCase.name, err, testCase.want)
+		}
+	}
+}
+
+// TestDecimalNotationAcceptsPlainText pins the other half: the same numbers
+// written in full pass, and the program's own arithmetic is not inspected.
+func TestDecimalNotationAcceptsPlainText(t *testing.T) {
+	tolerance := iocontracts.AnswerTolerance{
+		ValueKind: iocontracts.ToleranceAbsolute,
+		ValueText: textPointer("0.000000005"),
+	}
+	row := iocontracts.ReleaseRow{
+		Prompt: "Directions use the program frame: +x is right, +y is back, +z is up.\n\n" +
+			"```python\nscale = 1e-6\n```\n\n" +
+			"Its centroid Y lies between 0.000000001 and 0.25.\n",
+		Choices: []iocontracts.ReleaseChoice{
+			{Label: "A", Candidate: "22380"},
+		},
+		GoldAnswer: numberAnswer("0.00001235"),
+		Tolerance:  &tolerance,
+		AnswerEvidence: iocontracts.ReleaseAnswerEvidence{
+			PointProbe: &iocontracts.AnswerPointProbe{
+				DistanceToFaceSurface: "0.000000001",
+				Margin:                "0.000000001",
+			},
+		},
+	}
+	if err := validateDecimalNotation(row); err != nil {
+		t.Fatalf("plain decimal text was rejected: %v", err)
+	}
+}
+
+func textPointer(text string) *string {
+	return &text
+}

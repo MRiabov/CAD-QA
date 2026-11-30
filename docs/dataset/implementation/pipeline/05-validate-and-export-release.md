@@ -95,6 +95,11 @@ cannot silently omit a check the skeleton skips.
   that label stands for, because a label is an index into the choice list and
   can never be unique in the text.
 - Check `task_id` uniqueness and exactly one answer set per row.
+- Check that every number a release row writes is plain decimal text with
+  no exponent (`DS-REQ-14`): the prompt outside the program fence, every
+  `choices[].candidate`, `gold_answer.number_text`, and the numeric evidence
+  text a row carries. An exponent form blocks and names the row and the
+  column, so a renderer that reintroduces `1e-09` cannot ship it.
 - Check the release projection: recompute `prompt_sha256` from the `prompt`
   bytes, check `clue_types` against `clue_reduction_form_profile`, check
   `gold_answer` against `answer_format`, and require `tolerance` for every

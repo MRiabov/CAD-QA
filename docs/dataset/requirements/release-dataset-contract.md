@@ -327,7 +327,9 @@ AnswerEvidence = STRUCT<
 
 - `label` is a multiple-choice position, `A` to `G`.
 - `number` carries `number_text`, canonical decimal text. It is text, not a
-  binary float, so Go and Python cannot disagree on formatting.
+  binary float, so Go and Python cannot disagree on formatting. It is plain
+  decimal notation with no exponent (`DS-REQ-14`): a threshold of `1e-09` is
+  written `0.000000001`.
 - `integer` carries `integer`; `boolean` carries `boolean`.
 - `point` carries `point`; `bounding_box` carries `bounding_box`.
 - `entity` carries the audit identity of an identity answer: the CAD graph

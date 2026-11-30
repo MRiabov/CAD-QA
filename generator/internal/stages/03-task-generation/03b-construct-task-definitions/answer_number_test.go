@@ -3,17 +3,18 @@ package construct_task_definitions
 import (
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// TestCanonicalAnswerNumber pins DS-REQ-14: four significant figures and half a
-// unit in the last place the stated precision reaches. The expected text is
-// Python's format(value, ".4g"), which the task-construction oracle prelude
-// uses. The tolerance comes from the rounded value, never from the printed
-// text, so a value whose zeros canonical text strips still states a fourth
-// significant figure.
+// TestCanonicalAnswerNumber pins DS-REQ-14: four significant figures, plain
+// decimal text with no exponent, and half a unit in the last place the stated
+// precision reaches. The expected text is the Python oracle prelude's `canon`,
+// which formats at `.4g` and then writes the digits in full. The tolerance
+// comes from the rounded value, never from the printed text, so a value whose
+// zeros canonical text strips still states a fourth significant figure.
 func TestCanonicalAnswerNumber(t *testing.T) {
 	cases := []struct {
 		value     float64
@@ -22,9 +23,10 @@ func TestCanonicalAnswerNumber(t *testing.T) {
 	}{
 		{1000, "1000", "0.5"},
 		{25.1327412287, "25.13", "0.005"},
-		{907291.958356732, "9.073e+05", "50"},
-		{1336300.57099905, "1.336e+06", "500"},
-		{0.000012345678, "1.235e-05", "0.000000005"},
+		{907291.958356732, "907300", "50"},
+		{1336300.57099905, "1336000", "500"},
+		{0.000012345678, "0.00001235", "0.000000005"},
+		{1e-9, "0.000000001", "0.0000000000005"},
 		{2, "2", "0.0005"},
 		{5, "5", "0.0005"},
 		{-1, "-1", "0.0005"},
@@ -39,6 +41,9 @@ func TestCanonicalAnswerNumber(t *testing.T) {
 		tolerance := toleranceText(testCase.value)
 		if text != testCase.text {
 			t.Fatalf("%v formats as %q, want %q", testCase.value, text, testCase.text)
+		}
+		if strings.ContainsAny(text, "eE") {
+			t.Fatalf("%v kept an exponent in %q", testCase.value, text)
 		}
 		if tolerance != testCase.tolerance {
 			t.Fatalf("%v tolerance is %q, want %q", testCase.value, tolerance, testCase.tolerance)

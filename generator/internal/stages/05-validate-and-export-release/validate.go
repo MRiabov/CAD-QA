@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 var labelSequence = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
@@ -46,6 +47,9 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	}
 	if answerAppearsInPrompt(row) {
 		return fmt.Errorf("prompt contains the gold answer")
+	}
+	if err := validateDecimalNotation(row); err != nil {
+		return err
 	}
 	if sha256Text(row.Prompt) != row.PromptSHA256 {
 		return fmt.Errorf("prompt_sha256 does not recompute")
@@ -335,9 +339,77 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 			return ""
 		}
 		return fmt.Sprintf("%t", *answer.Boolean)
+	case "point":
+		if answer.Point == nil {
+			return ""
+		}
+		return strings.Join([]string{
+			shared.CanonicalDecimalText(answer.Point.X, shared.AnswerSignificantFigures),
+			shared.CanonicalDecimalText(answer.Point.Y, shared.AnswerSignificantFigures),
+			shared.CanonicalDecimalText(answer.Point.Z, shared.AnswerSignificantFigures),
+		}, " ")
 	default:
 		return derefString(answer.Structured)
 	}
+}
+
+// exponentNumberPattern matches a number written in exponent form, such as
+// `1e-09` or `2.238e+04`.
+var exponentNumberPattern = regexp.MustCompile(`[-+]?[0-9]+(?:\.[0-9]+)?[eE][-+]?[0-9]+`)
+
+// validateDecimalNotation enforces DS-REQ-14 on the numbers a row writes. A
+// prompt number outside the program fence, a choice candidate, the gold number
+// text, the tolerance, and the point-probe text are plain decimal notation with
+// no exponent; the program text keeps the program's own arithmetic untouched.
+func validateDecimalNotation(row iocontracts.ReleaseRow) error {
+	if token := exponentNumberPattern.FindString(dropFencedBlock(row.Prompt)); token != "" {
+		return fmt.Errorf("prompt states %q in exponent form", token)
+	}
+	for _, choice := range row.Choices {
+		if token := exponentNumberPattern.FindString(choice.Candidate); token != "" {
+			return fmt.Errorf("choice %s states %q in exponent form", choice.Label, token)
+		}
+	}
+	numberText := []struct {
+		column string
+		text   *string
+	}{
+		{"gold_answer.number_text", row.GoldAnswer.NumberText},
+		{"answer_evidence.answer_equivalent_answer.number_text", row.AnswerEvidence.AnswerEquivalentAnswer.NumberText},
+		{"tolerance.value_text", toleranceValueText(row.Tolerance)},
+	}
+	for _, field := range numberText {
+		if field.text == nil {
+			continue
+		}
+		if token := exponentNumberPattern.FindString(*field.text); token != "" {
+			return fmt.Errorf("%s states %q in exponent form", field.column, token)
+		}
+	}
+	if probe := row.AnswerEvidence.PointProbe; probe != nil {
+		probeText := []struct {
+			column string
+			text   string
+		}{
+			{"answer_evidence.point_probe.distance_to_face_surface", probe.DistanceToFaceSurface},
+			{"answer_evidence.point_probe.margin", probe.Margin},
+		}
+		for _, field := range probeText {
+			if token := exponentNumberPattern.FindString(field.text); token != "" {
+				return fmt.Errorf("%s states %q in exponent form", field.column, token)
+			}
+		}
+	}
+	return nil
+}
+
+// toleranceValueText returns the tolerance's text, or nil when the row has no
+// tolerance.
+func toleranceValueText(tolerance *iocontracts.AnswerTolerance) *string {
+	if tolerance == nil {
+		return nil
+	}
+	return tolerance.ValueText
 }
 
 func sha256Text(value string) string {

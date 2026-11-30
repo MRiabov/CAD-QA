@@ -301,7 +301,18 @@ import math
 def canon(value: float) -> str:
     if abs(value) < 1e-9:
         return "0"
-    return format(value, ".4g")
+    text = format(value, ".4g")
+    if "e" not in text:
+        return text
+    mantissa, exponent = text.split("e")
+    sign = "-" if mantissa.startswith("-") else ""
+    digits = mantissa.lstrip("-").replace(".", "")
+    point = 1 + int(exponent)
+    if point <= 0:
+        return sign + "0." + "0" * -point + digits
+    if point >= len(digits):
+        return sign + digits + "0" * (point - len(digits))
+    return sign + digits[:point] + "." + digits[point:]
 
 
 box = cq.Workplane("XY").box(10, 20, 5)

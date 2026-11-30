@@ -45,7 +45,7 @@ unusable for training.
 | B1 | A choice option is a conjunction of every distinguishing fact | 962 | design defect | yes | fixed, `ed821e5` |
 | B2 | The correct choice is the last option 48% of the time | 962 | code defect | yes | fixed, `ef16d47` |
 | B3 | Grading tolerance is up to 50% of the answer | 640 | code defect | yes | fixed, `dba14be` |
-| B4 | Scientific notation in prompt prose and `number_text` | 1,388 | code defect | no, but shipped | open |
+| B4 | Scientific notation in prompt prose and `number_text` | 1,388 | code defect | no, but shipped | fixed, `bb900d2` |
 | B5 | `a edge` instead of `an edge` | 1,708 | code + doc gap | no | fixed, `1cd8a07` |
 | B6 | Degenerate geometry accepted as a task target | 4 | missing gate | yes | fixed, `ed34d2d` |
 | B7 | Region centroid is the origin in all but three rows | 19 | task-selection defect | no | open: 18 trivial, 1 degenerate, 1 tool body |
@@ -247,6 +247,18 @@ decimal.
 prompt and `number_text` (fixed notation, or scientific only above a stated
 magnitude bound), and add a render check that the prompt's rendered number
 round-trips to the stored threshold.
+
+**Fixed 2026-11-30 in `bb900d2`.** `shared.CanonicalDecimalText` formats at four
+significant figures and rewrites an exponent form in fixed notation, so `1e-09`
+is `0.000000001` and `2.238e+04` is `22380`; `03a`, `03b`, `04`, and `05` use
+it, and the Python oracle prelude and the release reader match. `05` now blocks
+an exponent in the prompt prose, a choice candidate, `number_text`, the
+tolerance, or the probe text, so the gate is a release rule rather than a
+census. The answer text is hash input, so an affected definition gets a new
+`definition_sha256` and `answer_sha256`; the support table is regenerated. The
+census's `notation` finding now counts `number_text` and choice candidates too,
+so a re-export should read `clear`; run0007 predates the fix and still reads
+open there.
 
 ### B5 — `a edge` instead of `an edge`
 
