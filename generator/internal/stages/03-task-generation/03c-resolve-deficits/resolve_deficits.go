@@ -46,8 +46,10 @@ type Output struct {
 	// Ledger is the input ledger with decisions for its plan version and an
 	// incremented update sequence. It is the only artifact 03c writes.
 	Ledger iocontracts.DeficitLedger
-	// Next is the first actionable request in decision order. It is nil when
-	// every decision is a no-request ruling or an accepted miss.
+	// Next is the first actionable request in decision order. It is the only
+	// decision whose retry this pass records, so a decision the controller does
+	// not act on keeps its retry for a later pass. It is nil when every decision
+	// is a no-request ruling or an accepted miss.
 	Next *iocontracts.DeficitDecision
 }
 
@@ -78,23 +80,70 @@ func Resolve(ctx context.Context, input Input) (Output, error) {
 	// The escalation order is cheapest first: a reassignment on current graphs,
 	// then a supplemental selection. The round only advances when the action is
 	// a program request, so a fast pass does not consume an expansion round.
+	selected := -1
 	for index := range decisions {
 		if decisions[index].DecisionKind == iocontracts.DecisionReassignment {
-			output.Next = &decisions[index]
+			selected = index
 			break
 		}
 	}
-	if output.Next == nil {
+	if selected < 0 {
 		for index := range decisions {
 			if decisions[index].DecisionKind == iocontracts.DecisionProgramRequest {
-				output.Next = &decisions[index]
+				selected = index
 				ledger.ExpansionRound = input.Round + 1
 				break
 			}
 		}
 	}
+	if selected >= 0 {
+		output.Next = &decisions[selected]
+		// Only the change the controller applies records a retry. A decision it does
+		// not act on keeps its retry for a later pass, so one ledger write never
+		// spends another entry's budget (TG-18).
+		if decisions[selected].DecisionKind == iocontracts.DecisionReassignment {
+			ledger.Reassignments[TargetKey(entries[selected])]++
+		}
+	}
 	output.Ledger = ledger
 	return output, nil
+}
+
+// RemainingTotal is the work left in a ledger: the sum of the entries'
+// remaining counts. The controller compares it before and after a reassignment
+// re-enters 03b, so a retry that adds no task is visible even when the number
+// of entries is unchanged.
+func RemainingTotal(ledger iocontracts.DeficitLedger) int {
+	total := 0
+	for _, entry := range ledger.Entries {
+		if entry.RemainingCount > 0 {
+			total += entry.RemainingCount
+		}
+	}
+	return total
+}
+
+// SpendClassRetries marks every remaining entry of one class as retried. The
+// controller calls it after a reassignment re-enters 03b and the remaining
+// total did not fall: the class's retry added nothing, so the next resolution
+// escalates instead of repeating the same class entry by entry (TG-18).
+func SpendClassRetries(ledger *iocontracts.DeficitLedger, profiles map[string]iocontracts.FamilyProfile, class iocontracts.DeficitClass, budget int) {
+	if budget < 1 {
+		return
+	}
+	if ledger.Reassignments == nil {
+		ledger.Reassignments = map[string]int{}
+	}
+	for _, entry := range ledger.Entries {
+		if entry.RemainingCount <= 0 {
+			continue
+		}
+		entryClass, err := Classify(entry, profiles)
+		if err != nil || entryClass != class {
+			continue
+		}
+		ledger.Reassignments[TargetKey(entry)] = budget
+	}
 }
 
 // remainingEntries orders the entries with work left. The order is task
@@ -229,7 +278,6 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 	}
 	decision.DecisionKind = iocontracts.DecisionReassignment
 	family := familyOf(entry)
-	input.Ledger.Reassignments[TargetKey(entry)]++
 	decision.Reassignment = &iocontracts.ProgramReassignmentRequest{
 		QuotaTarget:             entry.QuotaTarget,
 		CurrentFamilyAssignment: input.Plan.FamilyAssignment[family],
@@ -251,13 +299,16 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 }
 
 func decideConstruction(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input) iocontracts.DeficitDecision {
+	if entry.AllocationDetail == nil || *entry.AllocationDetail != iocontracts.DetailConstructionBudget {
+		decision.Note = "the attempt search exhausted its candidate set; a larger attempt budget cannot add a candidate"
+		return decision
+	}
 	retries := input.Ledger.Reassignments[TargetKey(entry)]
 	if input.RetryBudget < 1 || retries >= input.RetryBudget {
 		decision.Note = "the construction retry budget is spent; a persistent rejection rate is a 03b fix"
 		return decision
 	}
 	family := familyOf(entry)
-	input.Ledger.Reassignments[TargetKey(entry)]++
 	count := entry.AttemptCount
 	if count < 1 {
 		count = 1

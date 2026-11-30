@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -51,7 +52,10 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 		// The previous controller pass already stopped on accepted misses.
 		return nil
 	}
-	const maxPasses = 8
+	const (
+		maxPasses   = 8
+		retryBudget = 1
+	)
 	passed := 0
 	for passed = 0; passed < maxPasses; passed++ {
 		plan, _, err := e.latestPlan()
@@ -73,7 +77,7 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 			Policy:           selection.Policy,
 			ProgramCount:     len(graphs),
 			Round:            ledger.ExpansionRound,
-			RetryBudget:      1,
+			RetryBudget:      retryBudget,
 			ReserveAvailable: len(selection.ReserveIDs),
 		})
 		if err != nil {
@@ -86,6 +90,11 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 			e.logger.Info("03c stopped", "expansion_round", output.Ledger.ExpansionRound)
 			return nil
 		}
+		// A reassignment is a retry, not a guaranteed fill. The remaining total
+		// is compared across the 03b re-entry so a retry that adds nothing spends
+		// the class's budget instead of repeating the same class (TG-18).
+		remainingBefore := resolve_deficits.RemainingTotal(output.Ledger)
+		appliedClass := output.Next.DeficitClass
 		switch output.Next.DecisionKind {
 		case iocontracts.DecisionReassignment:
 			if err := e.applyReassignment(ctx, plan, *output.Next.Reassignment); err != nil {
@@ -115,6 +124,21 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 		if len(ledger.Entries) == 0 {
 			e.logger.Info("03c filled every deficit", "expansion_round", ledger.ExpansionRound)
 			return nil
+		}
+		if output.Next.DecisionKind == iocontracts.DecisionReassignment {
+			remainingAfter := resolve_deficits.RemainingTotal(ledger)
+			if remainingAfter >= remainingBefore {
+				e.logger.Info(
+					"03c retry added no task",
+					"deficit_class", appliedClass,
+					"remaining_before", remainingBefore,
+					"remaining_after", remainingAfter,
+				)
+				resolve_deficits.SpendClassRetries(&ledger, plan.FamilyProfiles, appliedClass, retryBudget)
+				if err := e.writeDeficitLedger(ledger); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return fmt.Errorf("03c did not converge within %d passes", maxPasses)
@@ -333,12 +357,27 @@ func (e *environment) runControllerStage(ctx context.Context, pipelineStage ioco
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	// A controller re-entry is not the outer pass, so it has no start/finish
+	// line of its own. Without this line a 03c block's cost is attributed to no
+	// pipeline stage at all.
+	start := time.Now()
+	e.logger.Info("pipeline stage re-entry start", "pipeline_stage", pipelineStage, "event", "start")
 	result, err := e.runPipelineStageWithForce(ctx, pipelineStage, false)
 	if err != nil {
+		e.logger.Warn("pipeline stage re-entry failed", "pipeline_stage", pipelineStage, "duration_ms", time.Since(start).Milliseconds(), "error", err)
 		return pipelineStageResult{}, err
 	}
 	if err := e.writeMarker(pipelineStage, identity, result); err != nil {
 		return pipelineStageResult{}, err
 	}
+	e.logger.Info(
+		"pipeline stage re-entry finish",
+		"pipeline_stage", pipelineStage,
+		"event", "finish",
+		"duration_ms", time.Since(start).Milliseconds(),
+		"row_count", result.RowCount,
+		"units_reused", result.UnitsReused,
+		"units_recomputed", result.UnitsRecomputed,
+	)
 	return result, nil
 }

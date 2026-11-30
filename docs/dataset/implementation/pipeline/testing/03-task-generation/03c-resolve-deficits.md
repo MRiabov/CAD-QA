@@ -59,10 +59,26 @@ the capability and the plan version, and the lookup reads `family_profiles`
 rather than the graphs.
 
 `test_03c_census_is_a_filter_not_an_oracle` — a family profile reports `area`
-and construction still yields zero accepted definitions. The class is
-`construction_deficit`, the response raises the attempt budget, and no
-`ProgramRequest` is emitted: a capability that is present but produces nothing
-is a constructor or validity problem, not a data-supply problem.
+and construction still yields zero accepted definitions with detail
+`construction_budget`. The class is `construction_deficit`, the response raises
+the attempt budget, and no `ProgramRequest` is emitted: a capability that is
+present but produces nothing is a constructor or validity problem, not a
+data-supply problem.
+
+`test_03c_witness_exhausted_construction_is_not_retried` — the same construction
+deficit without `construction_budget` exhausted its candidate set. It records a
+`no_request` ruling and no attempt-budget raise, because a larger budget cannot
+add a candidate that does not exist.
+
+`test_03c_retry_counts_only_the_applied_entry` — two deficits each request a
+reassignment in one resolve. Only the entry the controller applies has its retry
+counter incremented; the second keeps its retry for a later pass. The test rules
+out the pass that records a retry for both entries while applying one plan
+revision.
+
+`test_03c_spend_class_retries` — the controller spends a class's retries after a
+reassignment adds nothing. Every remaining entry of that class is at the retry
+budget in one ledger write; an entry of another class keeps its retry.
 
 `test_03c_escalation_order` — a deficit that a reassignment fixes produces no
 fetch. A deficit whose split has no capable family at all produces a
@@ -97,10 +113,11 @@ probe rule, the escalation order, and the round budget before `03c` exists.
   the release artifacts are absent after every loop.
 
 `TestSlowLoopExpandsThePool` — a deficit whose retry adds no task does not
-repeat the retry per entry; the controller spends the class's retry budget and
-escalates to a program request, which is the pool expansion the test asserts.
-The alternative it rules out is the loop that re-enters `03b` once per entry and
-never reaches the request.
+repeat the retry per entry; the controller measures the total remaining count
+before and after the re-entry, spends the class's retry budget when it did not
+fall, and escalates to a program request, which is the pool expansion the test
+asserts. The alternative it rules out is the loop that re-enters `03b` once per
+entry and never reaches the request.
 
 ## What this does not prove
 

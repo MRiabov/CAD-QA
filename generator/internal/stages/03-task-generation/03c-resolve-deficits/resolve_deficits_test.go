@@ -229,6 +229,7 @@ func Test03cCapabilityLookup(t *testing.T) {
 func Test03cCensusIsAFilterNotAnOracle(t *testing.T) {
 	deficit := entry(3, iocontracts.DimensionAnswerMeaning, "area", "fam-a", 3)
 	deficit.DeficitClass = classPointer(iocontracts.DeficitConstruction)
+	deficit.AllocationDetail = detailPointer(iocontracts.DetailConstructionBudget)
 	deficit.AttemptCount = 4
 	output, err := Resolve(context.Background(), Input{
 		Ledger:       iocontracts.DeficitLedger{PlanVersion: 3, Entries: []iocontracts.DeficitEntry{deficit}},
@@ -250,6 +251,89 @@ func Test03cCensusIsAFilterNotAnOracle(t *testing.T) {
 		if candidate.DecisionKind == iocontracts.DecisionProgramRequest {
 			t.Fatalf("a present capability produced a program request")
 		}
+	}
+}
+
+// Test03cWitnessExhaustedConstructionIsNotRetried keeps a construction deficit
+// that ran out of candidates out of the attempt-budget loop: a larger budget
+// cannot add a candidate that does not exist.
+func Test03cWitnessExhaustedConstructionIsNotRetried(t *testing.T) {
+	deficit := entry(3, iocontracts.DimensionAnswerMeaning, "area", "fam-a", 3)
+	deficit.DeficitClass = classPointer(iocontracts.DeficitConstruction)
+	deficit.AttemptCount = 4
+	output, err := Resolve(context.Background(), Input{
+		Ledger:       iocontracts.DeficitLedger{PlanVersion: 3, Entries: []iocontracts.DeficitEntry{deficit}},
+		Plan:         testPlan(),
+		ProgramCount: 120,
+		RetryBudget:  1,
+	})
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	decision := output.Ledger.Decisions[0]
+	if decision.DecisionKind != iocontracts.DecisionNoRequest {
+		t.Fatalf("decision = %+v, want a no-request ruling", decision)
+	}
+	if decision.Note == "" {
+		t.Fatalf("witness-exhausted construction deficit recorded no reason")
+	}
+	if output.Next != nil {
+		t.Fatalf("witness-exhausted construction deficit produced an action: %+v", output.Next)
+	}
+	if len(output.Ledger.Reassignments) != 0 {
+		t.Fatalf("witness-exhausted construction deficit recorded a retry: %+v", output.Ledger.Reassignments)
+	}
+}
+
+// Test03cRetryCountsOnlyTheAppliedEntry records the retry of the one entry the
+// controller acts on. The other decision keeps its retry for a later pass,
+// because its change did not run.
+func Test03cRetryCountsOnlyTheAppliedEntry(t *testing.T) {
+	first := entry(2, iocontracts.DimensionTargetCategory, "face", "fam-a", 2)
+	first.DeficitClass = classPointer(iocontracts.DeficitConstruction)
+	first.AllocationDetail = detailPointer(iocontracts.DetailConstructionBudget)
+	first.AttemptCount = 2
+	second := entry(3, iocontracts.DimensionTargetCategory, "edge", "fam-a", 2)
+	second.DeficitClass = classPointer(iocontracts.DeficitConstruction)
+	second.AllocationDetail = detailPointer(iocontracts.DetailConstructionBudget)
+	second.AttemptCount = 2
+	output, err := Resolve(context.Background(), Input{
+		Ledger:       iocontracts.DeficitLedger{PlanVersion: 3, Entries: []iocontracts.DeficitEntry{second, first}},
+		Plan:         testPlan(),
+		ProgramCount: 120,
+		RetryBudget:  1,
+	})
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if output.Next == nil || output.Next.QuotaTarget != first.QuotaTarget {
+		t.Fatalf("next = %+v, want the lower-step entry first", output.Next)
+	}
+	if got := output.Ledger.Reassignments[TargetKey(first)]; got != 1 {
+		t.Fatalf("applied entry retries = %d, want 1", got)
+	}
+	if got, ok := output.Ledger.Reassignments[TargetKey(second)]; ok {
+		t.Fatalf("unapplied entry recorded %d retries", got)
+	}
+}
+
+// Test03cSpendClassRetries spends one class's retries after its retry added
+// nothing and leaves another class's retries alone.
+func Test03cSpendClassRetries(t *testing.T) {
+	construction := entry(2, iocontracts.DimensionTargetCategory, "face", "fam-a", 2)
+	construction.DeficitClass = classPointer(iocontracts.DeficitConstruction)
+	capacity := entry(3, iocontracts.DimensionTargetCategory, "edge", "fam-a", 4)
+	capacity.AllocationDetail = detailPointer(iocontracts.DetailFamilyQuotaShort)
+	ledger := iocontracts.DeficitLedger{Entries: []iocontracts.DeficitEntry{construction, capacity}}
+	SpendClassRetries(&ledger, testPlan().FamilyProfiles, iocontracts.DeficitConstruction, 1)
+	if got := ledger.Reassignments[TargetKey(construction)]; got != 1 {
+		t.Fatalf("construction retries = %d, want 1", got)
+	}
+	if got, ok := ledger.Reassignments[TargetKey(capacity)]; ok {
+		t.Fatalf("capacity retries were spent on a construction retry: %d", got)
+	}
+	if got := RemainingTotal(ledger); got != 6 {
+		t.Fatalf("remaining total = %d, want 6", got)
 	}
 }
 

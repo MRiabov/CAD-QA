@@ -25,8 +25,8 @@ approval first.
 
 **Implementation state, 2026-11-29** (branches `p0-rerun-optimization`,
 `p0-rerun-o4-o8`, and `o3b-runtime-unit-identity`): `O1`, `O2`, `O3a`, `O3b`,
-`O7a`–`O7c`, `O8`, `O9`, and `O10` are implemented; `O5`, `O5a`, `O6`, and
-`O7d` are open;
+`O7a`–`O7c`, `O8`, `O9`, and `O10` are implemented; `O5`, `O5a`, `O6`, `O7d`,
+and `O11` are open;
 `O4` is a measured no-go
 ([`DS-ADR-25`](../../../docs/dataset/implementation/decisions.md#ds-adr-25--a-persisted-shape-does-not-re-project-the-runtime-capture)).
 `O5a` was filed by the `P0-W3c` pool run: that run selected a cold cache
@@ -156,10 +156,23 @@ the terms above:
   term this plan calls out is still on disk.
 - **`03b` is the second-largest stage and has no term in this plan.** 384.8 s
   built 8,250 of 10,000 quota rows and left 1,492 deficits.
-- **`03c` is the largest unexplained block.** 420.1 s, `expansion_round 0`, and
+- **`03c`'s block is a second `03b` pass.** 420.1 s, `expansion_round 0`, and
   the deficit count unchanged: seven minutes that produced nothing, larger than
-  the `03b` pass that created the deficits. It has no per-round line in the log,
-  so a run cannot say what it did.
+  the `03b` pass that created the deficits. The log has no line for it because
+  the controller re-enters `03b` through `runControllerStage`, which bypasses
+  the stage start/finish lines; the 14:50:54 finish is followed by a second
+  `03b left quota targets underfilled` at 14:57:52, a 418.4 s gap. The pass is
+  a full `03b`, not a partial one: it decodes every graph part because the dev
+  key names the graph identity that lives in the decoded graph. `TG-18` makes
+  the controller record a retry only for the applied entry, measure progress,
+  and skip a raise whose candidate set is exhausted; `O11` makes the re-entry
+  itself incremental. This measurement predates the `03b` dev key
+  (2026-11-29 18:46), so its 418 s is a cold recompute, not the cost of a
+  dev-hit re-entry. The next full-pool run is the measurement: each re-entry
+  now logs `pipeline stage re-entry finish` with `duration_ms`, `units_reused`,
+  and `units_recomputed`, and that pass also satisfies the pending `DR3b`
+  measurement of `03b` dev reuse. Record the measured duration in §6 before
+  deciding whether `O11` is worth building.
 - **Setup is cheap.** `01a`–`02a` together are 61 s and every one of them is
   under 30 s, so none qualifies for its own dev namespace under the `DR3`
   threshold.
@@ -279,6 +292,7 @@ now the larger one.
 | `O7d` | Replace the whole-graph canonical JSON hash with a streaming typed hash. Measured at 312 s serial over the pool (30% of the `02c` pipeline stage). Deferred: the change alters every recorded `graph_artifact_sha256`, so it needs its own scheme-version decision and must not ride an identity fix. | [`02c-build-cad-graph.md#memory`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory); a decision in [`decisions.md`](../../../docs/dataset/implementation/decisions.md) | The decision records the scheme and its versioning; re-hashing the 100-slice reproduces the stored value under the new scheme; the plan's measurement is the baseline | `O7b` |
 | `O8` | **Implemented 2026-11-28.** Narrow the identity of each `01a`–`02a` pipeline stage to the inputs that pipeline stage reads, as `run-contract.md#6` already does for policy files: a release seed, a plan seed, or an unrelated component version must not re-run a pipeline stage whose rows cannot change. | [`run-contract.md#6-pipeline-stage-identity`](../../../docs/dataset/implementation/run-contract.md#6-pipeline-stage-identity); the `01a`–`02a` step docs for the input each pipeline stage reads | A changed `release_seed` reuses every `01a`–`02a` part; a changed `plan_seed` still invalidates the selection it names; a changed component version invalidates only those pipeline stages that read it; a test pins each pipeline stage's input set. The test and the identity change land; the next release-seed pass measures the reuse. | `O3a` |
 | `O9` | **Implemented 2026-11-29.** Read the `03a` census tables in bounded chunks through one reused row buffer, keep only the relation types and measurement types a census answer reads, and compare entity keys by bytes instead of `uuid.String()`. | [`a-support-derivation.md#decode-cost`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#decode-cost); [`run-contract.md#45-concurrency`](../../../docs/dataset/implementation/run-contract.md#45-concurrency) for the resident bound | The plan and its support table are byte-identical; one 94-program part peaks at 246 MiB (1.2 GiB before); the full-pool census is 34 s and 7.1 GiB allocated at `--jobs 1` (55 s and 45 GiB before); `census_part_resident_bytes` carries the measured bound | `O7c` |
+| `O11` | Make a controller re-entry incremental. Persist `graph_identity_sha256` in the `02c` completeness report so a `03b` dev hit needs no graph decode; run `03b` over only the programs whose dev key moved; replace their rows in the affected journal shard parts and keep the rest. | [`03b-construct-task-definitions.md#input--output`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/README.md#input--output); [`03c-resolve-deficits.md#retry-accounting`](../../../docs/dataset/implementation/pipeline/03-task-generation/03c-resolve-deficits.md#retry-accounting); [`02c-build-cad-graph.md#memory`](../../../docs/dataset/implementation/pipeline/02c-build-cad-graph.md#memory) for the added completeness column | A controller re-entry after one family's reassignment decodes only the parts that hold that family and writes only the shards whose rows changed; the affected definitions are byte-identical to the whole-stage pass; an unaffected program's rows and deficits are untouched; the stage marker covers every shard part | `O7b`, `TG-18` |
 
 `O7a` and `O7b` own the largest measured `02c` term, so they are fixed first.
 The hash (`O7d`) is measured and deferred: it is 30% of the serial stage, but it
@@ -325,6 +339,7 @@ Rows marked *measured* ran on the `P0-W3b` pool; the rest are targets.
 |---|---:|---:|---|
 | Iteration on the 100-slice, `--to 02c` | about 4 min | 2–4 min | target |
 | New run directory, both caches warm | 7.1 min | 85 s (02b 17 s, 02c 24 s, 01a–02a 50 s) | measured |
+| One `03c` no-op re-entry after a construction reassignment | 418.4 s cold, before the `03b` dev key | measure `pipeline stage re-entry finish` `duration_ms`; `O11` if it stays a material share | target |
 | New run directory, `02b` warm and `02c` cold (graph revision) | 17.5 min | 4.5 min | measured |
 | New release seed at the same revision | 17.5 min graph rebuild | 02b 13.8 s + 02c 19.0 s reused; about 2.5 min with `01a`–`02a` | measured |
 | Cold capture pass (`02b` + `02c`) | about 54 min | about 40 min | target |

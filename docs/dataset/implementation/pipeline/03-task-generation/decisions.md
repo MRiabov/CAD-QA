@@ -419,6 +419,29 @@ that owns them.
   every unit. A reused unit contributes its definitions, rejection rows, and
   deficits, but no construction cost sample, because it did not search.
 
+## TG-18 — A class's retries are spent on no progress, not on the first request
+
+- **Status:** accepted (2026-11-30).
+- **Context:** `03c` incremented the retry counter of every entry it decided in
+  a pass, while the controller applied one request. A construction class
+  with 1,492 deficits therefore spent one full `03b` pass, recorded a retry
+  against 1,488 entries whose change never ran, and could only retry the same
+  first entry on the next run. The same pass also asked for a larger attempt
+  budget for deficits whose candidate set was already exhausted, which no
+  budget can enlarge.
+- **Decision:** Only the entry the controller acts on records a retry. The
+  controller measures the total remaining count before and after the `03b`
+  re-entry; when it does not fall, the controller spends the retry budget of
+  every remaining entry in that class in one ledger write. A construction
+  reassignment is requested only for detail `construction_budget`; witness
+  exhaustion records the `03b` fix. The escalation order and the one-program-
+  request-per-round rule are unchanged.
+- **Consequences:** A retry that adds nothing costs one `03b` pass per class,
+  not one per entry, and the ledger names the entry that ran. A deficit that
+  cannot gain a candidate no longer pays for a pass. The re-entry is still the
+  whole `03b` pipeline stage; making it incremental is `O11` in the
+  [`extraction-rerun-optimization` plan](../../../../../plans/nov/28/extraction-rerun-optimization.md#4-work-items).
+
 ## Pending
 
 Requirements-level decisions live in

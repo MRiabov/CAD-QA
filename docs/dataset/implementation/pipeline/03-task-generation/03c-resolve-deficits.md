@@ -80,7 +80,7 @@ here: `03b` records a class directly, and `03c` classifies what `03a` reports.
 | `capability_deficit` | No family profile has the capability the quota target needs. | Read `family_profiles` in the plan, then `ProgramRequest` to `01b`. |
 | `probe_deficit` | The bound state has no surviving point probe, so it supports no membership task. | Drop membership for that state and record the deficit. No request. |
 | `capacity_deficit` | A capable program exists, but family quota, split capacity, or assignment leaves no room. | `ProgramReassignmentRequest` to `03a`; `ProgramRequest` only when the split itself is short. |
-| `construction_deficit` | The construction batch was underfilled, the rejection rate is high, or a search exhausted its cost budget (`construction_budget`). | `ProgramReassignmentRequest` to raise the attempt or cost budget; a persistent high rate is a `03b` fix. |
+| `construction_deficit` | The construction batch was underfilled or a search exhausted its cost budget. The allocation detail `construction_budget` marks the second case: the attempt gate closed before the candidate set did. | `ProgramReassignmentRequest` to raise the attempt budget only when the detail is `construction_budget`; witness exhaustion and a persistent high rate are a `03b` fix. |
 | `constructor_deficit` | The constructor cannot express the target at all. | Fix `03b`; neither loop helps. |
 | `plan_conflict` | A plan cap or bound blocks the target. | Reconcile the plan; expanding data will not remove the cap. |
 | `structural_deficit` | No valid task can express the target at that task reasoning step count. | Fix the plan or the task-definition rules. |
@@ -162,13 +162,37 @@ It contains:
 `03a` applies the residual change, increments the plan version, and returns
 control to `03b`. It does not fetch, normalize, or execute.
 
-A retry that adds no task ends that class's retries. The controller compares the
-deficit count before and after the reassignment re-runs `03b`; an unchanged
-count spends the retry budget of the remaining entries in one ledger write, so
-the next resolution escalates to a `ProgramRequest` instead of retrying the same
-deficit entry by entry. A construction deficit that no attempt budget can fill
-otherwise pays one full `03b` pass per entry and never escalates, because each
-pass decodes every graph part before it finds every definition unchanged.
+### Retry accounting
+
+Only the entry whose reassignment the controller applies has its retry counted.
+A decision the controller does not act on keeps its retry for a later pass, so
+no entry records a retry for a change that did not run.
+
+Progress is the total remaining count over the ledger's entries, measured before
+the reassignment re-runs `03b` and again after it. If the total does not fall,
+the retry added nothing: the controller spends the retry budget of every
+remaining entry in that class in one ledger write. A capacity class then
+escalates to a `ProgramRequest` on the next resolution; a construction class
+records the `03b` fix. This is the only place the controller spends retries for
+entries whose own change did not run.
+
+A construction deficit is asked for a larger attempt budget only when its
+allocation detail is `construction_budget`: the search stopped because the
+attempt gate closed, not because its candidate set ran out. The two kinds of
+exhaustion are
+[`TG-10`](decisions.md#tg-10--one-construction-pass-per-program-budgeted-per-family-and-step).
+A deficit without that detail exhausted its candidates, so a larger budget
+cannot add one; it records the `03b` fix instead of paying another `03b` pass.
+
+The re-entry is the normal `03b` pass over the whole pool, not a partial pass.
+The dev cache avoids constructing a unit whose key did not move, but `03b`
+still decodes every graph part because the dev key names the graph identity that
+lives in the decoded graph. One no-op re-entry therefore costs a pipeline-stage
+pass. The controller reports each re-entry on a `pipeline stage re-entry
+finish` log line with `duration_ms`, `units_reused`, and `units_recomputed`.
+That line is the measurement of this cost. Making the re-entry incremental is
+`O11` in the
+[extraction rerun plan](../../../../../plans/nov/28/extraction-rerun-optimization.md#4-work-items).
 
 ## ProgramRequest
 
