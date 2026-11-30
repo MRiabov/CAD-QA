@@ -34,6 +34,12 @@ TRANSFORM:
   range, or a named relation to a filtered reference set; a reference set is one
   category plus at most one condition, enumerated in both directions and only
   when non-empty
+- a fact names only a labelled value: a categorical feature, a filtered
+  reference set, and a provenance expression name only a value with a label in
+  `prompts.yaml`, so a graph catch-all (`face_surface_kind = other`,
+  `profile_kind = other`) builds no clue and no reference set; both fact paths
+  consult one predicate per catch-all (`LabeledFaceSurfaceKind`,
+  `LabeledCadQueryProfileKind`)
 - `adjacent_to` is symmetric, so one direction is emitted and evaluation reads
   both the forward and reverse indexes; the stored row's orientation is a
   topology artifact, not a property of the clue

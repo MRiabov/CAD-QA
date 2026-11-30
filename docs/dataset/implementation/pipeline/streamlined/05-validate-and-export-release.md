@@ -108,6 +108,10 @@ TRANSFORM:
   counted by `disposition`; programs = selected, fetched, normalized, AST
   accepted, runtime accepted, graphed; tasks = attempted, constructed, rendered,
   exported
+- the program chain enters at the `01b` selected active set, not at the `01c`
+  fetched pool: `01c` also fetches the reserve rows, and `01d` neither
+  normalizes nor graphs a reserve row until `03c` promotes one, so the fetched
+  count is legitimately larger and is not part of the chain
 - a mismatch blocks the export and names the step and counts
 - aggregate rejection counts from `failures.parquet` by pipeline stage, reason,
   and disposition, separately for programs and tasks

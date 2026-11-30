@@ -4,7 +4,7 @@ export type Point3 = [number, number, number];
 export interface Facets {
   task_count: number;
   input_kind: "release" | "gold";
-  source_path: string;
+  input_path: string;
   splits: string[];
   subsets: string[];
   target_categories: string[];

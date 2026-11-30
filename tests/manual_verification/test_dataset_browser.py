@@ -259,9 +259,9 @@ def test_facets_carry_the_input_path(tmp_path: Path) -> None:
         load_release_rows(table),
         tmp_path / "cache",
         "release",
-        source_path=str(table),
+        input_path=str(table),
     )
-    assert index.facets.source_path == str(table)
+    assert index.facets.input_path == str(table)
     assert index.facets.input_kind == "release"
 
 
@@ -279,7 +279,7 @@ def test_scene_is_cached_by_program(index: TaskIndex, tmp_path: Path) -> None:
 def test_api_serves_tasks_and_detail(origin: str) -> None:
     facets = get_json(f"{origin}/api/facets")
     assert facets["task_count"] == 3
-    assert facets["source_path"] == ""
+    assert facets["input_path"] == ""
 
     page = get_json(f"{origin}/api/tasks?limit=2")
     assert page["total"] == 3

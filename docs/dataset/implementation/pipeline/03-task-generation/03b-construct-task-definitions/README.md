@@ -142,21 +142,21 @@ The atoms are `constructor_version` and `construction_seed`. The criteria are:
 | `answer_meanings_any` | `answer_meaning` of an accepted definition. |
 | `answer_formats_any` | `answer_format` of an accepted definition. |
 | `clue_types_any` | `clue_type` of a task clue. |
-| `measurements_any` | The measurement a property clue reads, such as `face_count`. |
+| `measurements_any` | The measurement a property clue reads, such as `face_area`. |
 | `has_deficit` | Whether the unit left an underfilled request. |
 | `programs_any` | The program hashes the rule names outright. |
 
 ```yaml
 schema_version: 1
-id: property-threshold-face-count
+id: property-threshold-face-area
 pipeline_stage: 03b-construct-task-definitions
 change:
   atom: constructor_version
   from: 03b-m3-v3
   to: 03b-m3-v4
 when:
-  measurements_any: [face_count]
-reason: the property threshold can land on the answer of a face-count clue
+  measurements_any: [face_area]
+reason: the property threshold can land on the answer of a face-area clue
 ```
 
 A unit is recomputed when its provenance holds `from`, the run holds `to`, and
@@ -186,11 +186,11 @@ unit recomputes.
     satisfy most task clues and fail at least one. Record its `error_mode`. P0
     and P1 do not require this audit.
 
-- **Q7.** Does the dev reuse pass still pay the `02c` part decode when every
-  unit of the part is reused? The dev key names the graph identity, which the
-  pass reads from the decoded part, so a fully reused part decodes its rows for
-  no construction. The plan's `program_census` names the same identities, so a
-  probe of the dev entries before the decode would answer a whole part; it is
+- **Q7** (P2). Does the dev reuse pass still pay the `02c` part decode when
+  every unit of the part is reused? The dev key names the graph identity, which
+  the pass reads from the decoded part, so a fully reused part decodes its rows
+  for no construction. The plan's `program_census` names the same identities, so
+  a probe of the dev entries before the decode would answer a whole part; it is
   unmeasured, and it trusts a plan entry the decode would otherwise re-check.
   - **Recommendation:** measure a fully reused pass first. Add the probe only if
     the decode is the dominant remaining term, and re-check the plan entry

@@ -195,7 +195,7 @@ class TaskIndex:
         review_queue: ReviewQueue | GoldReviewQueue | None = None,
         queue_reason: str | None = None,
         gold_store: GoldStore | None = None,
-        source_path: str = "",
+        input_path: str = "",
     ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
@@ -212,7 +212,7 @@ class TaskIndex:
         self.facets = Facets(
             task_count=len(self.rows),
             input_kind=input_kind,
-            source_path=source_path,
+            input_path=input_path,
             splits=sorted({row.split for row in self.rows}),
             subsets=sorted({row.subset for row in self.rows}),
             target_categories=sorted({row.target_category for row in self.rows}),
@@ -812,7 +812,7 @@ def main(argv: list[str] | None = None) -> int:
             input_kind="gold",
             gold_store=gold_store,
             review_queue=GoldReviewQueue(rows),
-            source_path=str(args.oracles),
+            input_path=str(args.oracles),
         )
         input_line = f"Gold oracles: {args.oracles}"
         title = "CAD-QA gold oracle review"
@@ -834,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
             graph=graph,
             review_queue=queue,
             queue_reason=queue_reason,
-            source_path=str(table_path),
+            input_path=str(table_path),
         )
         absence_path = args.absence_ledger or default_ledger_path(
             args.release, "absence-ledger.parquet"

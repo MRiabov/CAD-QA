@@ -237,11 +237,12 @@ it needs CadQuery; the test owns the assertion, not the tool.
   seed.
 - That a clean sample finds a defect class the differential cannot see.
 - That a program the pool rejected is defect-free. `02c` rejects an invalid
-  final state as `invalid_final_state` (`corpus_defect`), so the accepted-graph
-  pool the sample draws from carries only valid final states and the
-  differential does not compare `is_valid`; validity is a pool-membership rule.
-  A rejected program is accounted for by the dataset release absence ledger, not
-  by this ledger
+  final state as `invalid_final_state` (`corpus_defect`) and a degenerate one as
+  `degenerate_final_state` (`corpus_defect`), so the accepted-graph pool the
+  sample draws from carries only valid, non-degenerate final states and the
+  differential does not compare `is_valid`; validity and degeneracy are
+  pool-membership rules. A rejected program is accounted for by the dataset
+  release absence ledger, not by this ledger
   ([`validation.md`](../pipeline/extraction/validation.md#invalid-final-state)).
 - That the release can export. `05` owns the release gate and the arithmetic
   check.

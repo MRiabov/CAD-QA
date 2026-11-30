@@ -25,6 +25,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
+| [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
 
 ## P1
@@ -253,7 +254,9 @@ validated?
   entities the last clue discriminated between, numeric options are their
   distinct answers (`TG-8`).
 - An entry is typed: label, candidate (an entity answer for identity), subject
-  entity, `distinguishing_facts`, and `error_mode`, which is null in P0/P1.
+  entity, the identity `description_point` (the candidate's centroid) or the
+  non-identity typed `distinguishing_facts`, and `error_mode`, which is null in
+  P0/P1.
 - P2 (`DS-REQ-25`): every distractor is a plausible near miss, fails at least
   one clue or the answer step, and records why. `a-construction.md` already
   names the `near_miss_valid` check; the mechanism behind it is what Q6 asks.
@@ -296,6 +299,44 @@ run the audit.
 into `b-answer-semantics.md`, tighten `near_miss_valid` in `a-construction.md`,
 add a P2 golden record or oracle, move Q6 to `03b`'s resolved questions, and
 delete this entry.
+
+### 03b Q7 — Dev reuse and the `02c` part decode
+
+**Owner:**
+[`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions)
+· **Priority:** P2 · **Blocks:** the dev-run cost of a fully reused `03b` pass;
+no release gate.
+
+**Question.** Does a fully reused `03b` part still pay the `02c` part decode,
+and should the pass probe its dev entries before decoding?
+
+**What is settled.**
+
+- The dev key names the program, graph identity, split, family, the request
+  cells with quotas, the attempt budget and subset per task reasoning step
+  count, the definition and answer schema versions, and
+  `ConstructorVocabularyVersion`; it excludes `ConstructorVersion`, so a
+  code-only change reuses every unit
+  ([`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#declared-invalidation)).
+- The graph identity in that key is read from the decoded `02c` part, so a part
+  whose units are all reused decodes its rows without constructing anything.
+- The plan's `program_census` lists the same program identities.
+
+**Why it is still open.** A probe of the dev entries by the plan census would
+answer a whole part before the decode, but it is unmeasured, and it trusts a
+plan entry that the decode would otherwise re-check.
+
+**What a resolution must settle.** Whether the decode is the dominant remaining
+term in a fully reused pass, and, if it is, the reconciliation rule that keeps a
+plan-census probe from trusting a stale census.
+
+**Recommendation.** Measure a fully reused pass first; add the probe only if the
+decode is the dominant remaining term, and re-check the plan entry against the
+decoded identity whenever the part is decoded anyway.
+
+**To close it.** Measure, then either record the decode as accepted dev-run cost
+and delete this entry, or write the probe and its reconciliation rule into the
+`03b` step doc.
 
 ### task-structure Q8 — Vertex target and face count
 

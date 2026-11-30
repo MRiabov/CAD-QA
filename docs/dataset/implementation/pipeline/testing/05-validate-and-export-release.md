@@ -50,7 +50,11 @@ gate. No external benchmark set is supplied: it is a P1 input.
   program, task, and reason;
 - the counts reconcile at every chain step: the count entering equals the count
   leaving plus the failures recorded there, and the step reports those failures
-  by disposition;
+  by disposition; the program chain enters at the `01b` selected active set, so
+  a policy with a reserve range and a fetched count above the selected count
+  reconciles (`TestReserveRowsDoNotBreakFailureReconciliation`), while a program
+  that leaves a step with neither a row nor a failure blocks
+  (`TestLostProgramWithoutFailureRowFails`);
 - `manifest.json` carries `release_id` as `cadqarel:<sha256>` over the release
   inputs, `release_table_sha256` over the finished file bytes, the declared
   `generator_version`, `upstream_dataset_version` and

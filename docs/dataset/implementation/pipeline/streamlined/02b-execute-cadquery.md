@@ -30,7 +30,9 @@ TRANSFORM:
   structural schema; `--exact` uses the full key above and never reads a dev
   entry
 - a declared invalidation rule in `generator/config/invalidations/` forces a
-  matching dev unit to recompute; `--invalidations` names another directory
+  matching dev unit to recompute; `--invalidations` names another directory;
+  the atom and criterion vocabularies are per pipeline stage and closed, so a
+  rule that names another pipeline stage's atom or criterion is an input error
 - `--dry-run` writes the `02b` reuse/recompute plan and stops after `02b`
   without executing a unit
 - run each program in a child Python process (`EX-14`); 30 seconds wall clock
@@ -60,9 +62,10 @@ TRANSFORM:
   `add_material`, and before minus after for `remove_material`
 - capture one `ProfileArea` per closed CadQuery profile:
   `profile_id, operation_id, area, kernel_call`; the area is the face built
-  from the sketch's whole pending wire set at its closing call, a wire set the
+  from the wires that lie on the closing call's CadQuery workplane, so a wire a
+  receiver keeps from another plane is not part of the run, and a wire set the
   kernel cannot turn into a valid positive-area face is a `geometry_capture`
-  failure, and an open profile has no row
+  failure; an open profile has no row
 - capture one or two `PointProbe` per bindable solid state:
   `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`;
   the centroid probe plus a seeded point next to the state surface on either

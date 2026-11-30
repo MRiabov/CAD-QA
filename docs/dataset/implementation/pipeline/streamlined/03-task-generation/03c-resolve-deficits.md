@@ -46,6 +46,10 @@ TRANSFORM:
   escalate only when no family profile reports a state with a surviving probe
 - escalation order: `ProgramReassignmentRequest` to `03a`, then `ProgramRequest`
   to `01b`, then accept the miss
+- a retry that adds no task ends that class's retries: compare the deficit count
+  before and after the reassignment re-runs `03b`; an unchanged count spends the
+  remaining retry budget of the class in one ledger write, so the next
+  resolution escalates to a `ProgramRequest` instead of retrying entry by entry
 - fast loop: `03a` residual replan → `03b` resume; no fetch, normalize, or
   execute
 - slow loop: `01b` supplemental selection → `01c` fetch delta → `01d` normalize

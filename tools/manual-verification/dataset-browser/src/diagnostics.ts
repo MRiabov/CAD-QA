@@ -96,7 +96,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
   ];
 
   if (facets !== null) {
-    const path = facets.source_path === "" ? "" : ` · ${facets.source_path}`;
+    const path = facets.input_path === "" ? "" : ` · ${facets.input_path}`;
     lines.push(`- input: ${facets.input_kind}${path}`);
   }
   lines.push(`- split / subset: ${detail.split} / ${detail.subset}`);

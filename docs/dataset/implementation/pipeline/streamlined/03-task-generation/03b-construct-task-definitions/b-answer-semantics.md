@@ -37,18 +37,29 @@ TRANSFORM:
   label hash `sha256(task_id, "choice-label", candidate)` orders them and
   labels `A` to `G`, so the gold position does not track whether it was
   inserted
-- each entry is `label, candidate, distinguishing_facts, error_mode`
+- each entry is
+  `label, candidate, subject_entity_key, description_point, distinguishing_facts, error_mode`
 - every candidate comes from the penultimate answer candidate set and no two are
   equal under `same_answer`; identity uses entities, a numeric answer uses
   distinct answers
+- an identity entry's `description_point` is the candidate entity's `centroid`
+  measurement in the program frame, at the position-answer coordinate precision
+  (four significant figures by default), and its `distinguishing_facts` is
+  empty; the option text `04` renders is that one point
+- a non-identity multiple-choice entry keeps typed `distinguishing_facts`: a
+  categorical feature, a measurement comparison, a named relation, or a
+  provenance expression, each true of the entry's subject, false of at least one
+  other entry's subject, and taken from the definition's clue chain; a fact that
+  names the answer measurement is not admissible
 - `gold_answer` is the label, and the answer value is the entry's `candidate`
 - `choice_pool_valid` holds when the pool has 5-7 entries; `gold_answer` is one
   of the labels; every `candidate` is valid under `answer_format`; no two
   candidates are equal under `same_answer`; every candidate comes from the
-  penultimate answer candidate set; every `distinguishing_facts` is a geometric
-  or construction fact, unique across entries, and contains no variable name,
-  internal identifier, or answer value; labels are contiguous from `A` with no
-  repeat
+  penultimate answer candidate set; identity entries have distinct centroids at
+  the stated precision and every identity subject has one, while no two
+  non-identity entries share the same `distinguishing_facts`, which are
+  geometric or construction facts with no variable name, internal identifier, or
+  answer value; labels are contiguous from `A` with no repeat
 - a pool with fewer than five real options rejects the task; do not trim or pad
   it
 - P2 adds `near_miss_valid`: every near-miss fails a clue or the answer step,

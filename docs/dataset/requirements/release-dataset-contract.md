@@ -418,10 +418,14 @@ description for an identity choice and the answer value for another format.
 
 A label is a position, not an answer. For a multiple-choice row,
 `gold_answer.label` is the label the LLM model must return, and `choices` maps
-every label to the answer value it denotes, so the answer value stays
-recoverable from the release. The description basis — the centroid
-`description_point` for an identity choice, the typed distinguishing facts
-otherwise — stays in the task definition, because the release does not need it.
+every label to the option text the prompt shows — the rendered centroid
+description for an identity choice, the answer value for another format. The
+entity an identity choice denotes stays in the answer columns' audit `entity`
+group, not in `choices`, so the answer value is recoverable from the release
+while the option text remains reader-facing. The description basis — the
+centroid `description_point` for an identity choice, the typed distinguishing
+facts otherwise — stays in the task definition, because the release does not
+need it.
 
 The `prompt` column is answer-free. It must not contain the answer value the
 label denotes, content derived from that answer value, hidden entity

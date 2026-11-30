@@ -146,16 +146,18 @@ closed in the 2026-11-25 benchmark-program-set pass.
 ## Closed in the 2026-11-29 identity-choice candidate-text pass
 
 - `MC-114` — an identity choice's `candidate` is the description `04` renders
-  from the entry's typed distinguishing facts, not a separate canonical text.
-  The release `AnswerValue.entity` group loses its third part and becomes audit
-  identity only: the graph entity ID and its entity type. The answer a consumer
-  reads is the `A`–`G` label, and the option text is the description already in
-  the prompt. `04` renders one description per entry and copies it into
-  `choices[].candidate`, so the prompt and the release row cannot disagree and
-  no entity ID reaches either. A golden record pins each option's label, entity
-  reference, and typed facts; the description belongs to the `04` render test
-  and is not hashed into `definition_sha256`. `05` keeps the pool size, label,
-  distinctness, and gold-label checks and applies the
+  from the entry's typed description basis, not a separate canonical text. The
+  basis was the entry's distinguishing facts when this pass closed; `DS-REQ-46`
+  replaced it with the centroid `description_point` for an identity entry later
+  the same day. The release `AnswerValue.entity` group loses its third part and
+  becomes audit identity only: the graph entity ID and its entity type. The
+  answer a consumer reads is the `A`–`G` label, and the option text is the
+  description already in the prompt. `04` renders one description per entry and
+  copies it into `choices[].candidate`, so the prompt and the release row cannot
+  disagree and no entity ID reaches either. A golden record pins each option's
+  label, entity reference, and description basis; the description belongs to the
+  `04` render test and is not hashed into `definition_sha256`. `05` keeps the
+  pool size, label, distinctness, and gold-label checks and applies the
   gold-candidate-versus-evidence equality only when the evidence answer is text.
   The decision is `DS-REQ-44`; the rule is in `b-answer-semantics.md`, the
   release contract, the `04` step doc, and `golden/README.md`. The

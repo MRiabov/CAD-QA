@@ -5,7 +5,7 @@ import type { Facets, OracleRecord, ScenePayload, TaskDetail, TaskReview } from 
 const FACETS: Facets = {
   task_count: 3,
   input_kind: "release",
-  source_path: "runs/run0001/release.parquet",
+  input_path: "runs/run0001/release.parquet",
   splits: ["train"],
   subsets: ["main"],
   target_categories: ["edge"],
@@ -184,7 +184,7 @@ describe("buildDiagnostics", () => {
       scene: scene(),
       sceneError: null,
       review: null,
-      facets: { ...FACETS, input_kind: "gold", source_path: "oracles" },
+      facets: { ...FACETS, input_kind: "gold", input_path: "oracles" },
       reviewEnabled: true,
       reviewReason: null,
     });

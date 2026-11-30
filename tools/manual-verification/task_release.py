@@ -240,7 +240,7 @@ class Facets(BaseModel):
 
     task_count: int = Field(ge=0)
     input_kind: str = Field(default="release", min_length=1)
-    source_path: str = Field(default="", max_length=4096)
+    input_path: str = Field(default="", max_length=4096)
     splits: list[str] = Field(default_factory=list)
     subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)

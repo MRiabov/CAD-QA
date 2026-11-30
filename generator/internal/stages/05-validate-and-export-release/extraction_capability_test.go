@@ -132,6 +132,18 @@ func TestKnownMiss(t *testing.T) {
 
 	// An acceptance that names a miss the release does not have is a stale
 	// decision, not a silent no-op.
+	stale := input
+	stale.KnownMisses = []iocontracts.KnownMiss{{
+		CheckID: "no_such_check",
+		Scope:   "release",
+		Reason:  "a decision that no longer applies",
+		Owner:   "owner",
+	}}
+	if _, err := EvaluateChecks(stale); err == nil || !strings.Contains(err.Error(), "does not have") {
+		t.Fatalf("a stale accepted miss did not stop the export: %v", err)
+	}
+
+	// A policy with no checks evaluates no miss, so no entry is stale.
 	passing := CheckInput{
 		Table:       table,
 		Scope:       iocontracts.ScopeP0,

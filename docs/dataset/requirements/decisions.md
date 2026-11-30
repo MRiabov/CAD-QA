@@ -989,19 +989,23 @@ numbers are the citation keys and never change meaning.
   to be described by a distinguishing geometric or construction property.
 - **Decision:** An identity answer is the label the LLM model returns. The
   option text is the choice description the prompt shows for that label,
-  rendered by `04` from the entry's typed `distinguishing_facts`, exactly as a
-  clue statement is rendered from its typed check. The release `entity` group is
-  audit identity only: the CAD graph entity ID and its entity type, with no
-  text. `choices[].candidate` is the rendered description. No document defines,
-  and no pipeline stage produces, a separate canonical descriptor text.
+  rendered by `04` from the entry's `description_point` for an identity answer
+  (`DS-REQ-46`) or from the entry's typed `distinguishing_facts` otherwise,
+  exactly as a clue statement is rendered from its typed check. The release
+  `entity` group is audit identity only: the CAD graph entity ID and its entity
+  type, with no text. `choices[].candidate` is the rendered description. No
+  document defines, and no pipeline stage produces, a separate canonical
+  descriptor text.
 - **Consequences:** `b-answer-semantics.md`, the release contract, the `04` step
   doc, and the golden-record README carry the rule. A golden record pins each
-  option's label, entity reference, and typed facts; the description is pinned
-  by the `04` render test, so it is not hashed into `definition_sha256` and a
-  template change does not re-construct a definition. `05` keeps the pool size,
-  label, distinctness, and gold-label checks, and applies the
-  gold-candidate-versus-evidence equality only when the evidence answer is text.
-  The `box-identity-top-face` oracle stays review history. `MC-114` closes.
+  option's label, entity reference, and description basis — the centroid
+  `description_point` for an identity option, the typed facts otherwise; the
+  description is pinned by the `04` render test, so it is not hashed into
+  `definition_sha256` and a template change does not re-construct a definition.
+  `05` keeps the pool size, label, distinctness, and gold-label checks, and
+  applies the gold-candidate-versus-evidence equality only when the evidence
+  answer is text. The `box-identity-top-face` oracle stays review history.
+  `MC-114` closes.
 
 ---
 

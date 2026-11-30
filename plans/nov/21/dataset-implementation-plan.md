@@ -1,6 +1,6 @@
 # Dataset implementation plan — 2026-11-21
 
-**Status:** working plan, updated 2026-11-28 against commit `d22d8df`.
+**Status:** working plan, updated 2026-11-30 against commit `012c33f`.
 Walking skeleton (`P0-W2`) is closed. Extraction and execution depth (`P0-W3`)
 is in progress: extraction and execution depth on a 100-program slice
 (`P0-W3a`) and graph completeness and oracle calibration on the full program
@@ -543,8 +543,9 @@ pre-release run has no task layer, so it contributes program and
 extraction-capability rows only, and its residual pool is the accepted-graph
 set, a superset of any release's program set. The residual bound is not blocked
 by invalid final states: they are `corpus_defect` rejections, and the remaining
-work is the `02c` recompute at `cadqa-graph-rules-w9` and the `v2` draw over the
-resulting accepted pool.
+work is the `02c` recompute at the current graph rule set
+(`cadqa-graph-rules-w10`, which also rejects a degenerate final state) and the
+`v2` draw over the resulting accepted pool.
 
 **Warm cache for the next run.** The W3b cache at
 `runs/manual_verification/p0-w3b-full-pool/runs/cache` holds 1,628 `02b` entries
@@ -585,8 +586,8 @@ reason and is recorded with this checkpoint verdict. The rejection is not a
 residual block: it removes the invalid shapes from the pool and is accounted for
 by the absence ledger. The ledger and its 300 `v1` reports are at
 `runs/manual_verification/p0-w3c-absence/residual-sample/`; the `v2` sample must
-be redrawn from the accepted pool after the next `02c` pass at
-`cadqa-graph-rules-w9`.
+be redrawn from the accepted pool after the next `02c` pass at the current graph
+rule set (`cadqa-graph-rules-w10`).
 
 **Defects the differential exposed.** Two independent problems sit behind the
 curved-edge mismatches, and the first is fixed here:

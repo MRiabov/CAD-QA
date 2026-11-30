@@ -30,7 +30,9 @@ is a contract change rather than a silent pass.
 
 `test_05_known_miss` — an enforced miss listed in `known_misses` proceeds and
 the manifest carries the accepted reason. The same release without the entry
-blocks and names the check.
+blocks and names the check. An entry that matches no enforced miss stops the
+export, because an acceptance that names nothing is a stale decision, and a
+policy with no checks evaluates no miss at all.
 
 `test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, an
 unknown `validation_mode`, a duplicate `id`, or a bound reference that does not
@@ -54,8 +56,9 @@ and unexpected values, and there is no whole-release coverage row for a
 dimension.
 
 `test_05_report_is_sorted` — the report rows are sorted by check name, scope,
-and value, so two runs with different parallel schedules produce identical
-manifest bytes.
+and value, and the supported, observed, missing, and unexpected lists inside a
+row are sorted too, so two runs with different parallel schedules produce
+identical manifest bytes and the report does not depend on map iteration order.
 
 `test_05_no_share_of_its_own` — changing a share in `balance.yaml` changes the
 check outcome and the manifest policy hash; `05` has no hardcoded share.

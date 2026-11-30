@@ -42,19 +42,19 @@ unusable for training.
 
 | ID | Finding | Scope | Class | Blocks the release | State |
 |---|---|---|---|---|---|
-| B1 | A choice option is a conjunction of every distinguishing fact | 962 | design defect | yes | open |
+| B1 | A choice option is a conjunction of every distinguishing fact | 962 | design defect | yes | fixed, `ed821e5` |
 | B2 | The correct choice is the last option 48% of the time | 962 | code defect | yes | fixed, `ef16d47` |
 | B3 | Grading tolerance is up to 50% of the answer | 640 | code defect | yes | fixed, `dba14be` |
 | B4 | Scientific notation in prompt prose and `number_text` | 1,388 | code defect | no, but shipped | open |
 | B5 | `a edge` instead of `an edge` | 1,708 | code + doc gap | no | fixed, `1cd8a07` |
-| B6 | Degenerate geometry accepted as a task target | 4 | missing gate | yes | open |
+| B6 | Degenerate geometry accepted as a task target | 4 | missing gate | yes | fixed, `ed34d2d` |
 | B7 | Region centroid is the origin in all but three rows | 19 | task-selection defect | no | open: 18 trivial, 1 degenerate, 1 tool body |
 | B8 | P1 provenance vocabulary in a P0 release | 155 | scope leak | yes | open |
 | B9 | `facing ±x` is decided by a `1 - 1e-9` dot product | 1,496 clues | open question | unknown | open |
 | B10 | Prompt copy is hardcoded in Go | all | contract breach | no | open |
 | B11 | The answer-equivalent set reaches 184 entities | 78 | by design, revisit | no | open |
 | B12 | The release mix misses the balance policy | all | expected in skeleton | no | open |
-| B13 | Counts are stated as clues after `DS-REQ-45` removed them | 1,583 | stale vocabulary | yes | fixed, `ad382b2` |
+| B13 | Counts are stated as clues after `DS-REQ-45` removed them | 1,583 | stale vocabulary | yes | fixed, `6ea9cbe` |
 
 B1–B3, B6, and B13 are the ones I would fix before the owner's manual pass,
 because the manual pass cannot judge a row whose options are 6 kB of run-on
@@ -335,6 +335,15 @@ one solid") and is not redefined. The gates land in
 `02b-execute-cadquery.md`, `02c-build-cad-graph.md`, and
 `extraction/validation.md` before the code.
 
+**Fixed 2026-11-29 in `ed34d2d`.** `02b` rejects a profile whose wire set does
+not bound a valid positive-area face (`geometry_capture`, `corpus_defect`), and
+`02c` rejects a degenerate final state (`degenerate_final_state`,
+`corpus_defect`) after `invalid_final_state`. The rule owners are
+`02b-execute-cadquery.md`, `02c-build-cad-graph.md`, `extraction/validation.md`,
+and `EX-34`; the runtime extractor moved to `7`, the graph rule set to
+`cadqa-graph-rules-w10`, and `graph_builder` to `7`, and a checked-in
+invalidation rule recomputes existing `02b` units.
+
 ### B7 — region centroid is the origin: reproduced, one row is a tool body
 
 **Question.** 19 of the 22 region-position tasks answer exactly `(0, 0, 0)`,
@@ -571,7 +580,7 @@ fraction the quantity cannot take. `DS-REQ-45` rejected count clues for the
 yield reason too: on the prismatic pool a count is usually constant or already
 selected by surface kind, position, area, or `adjacent_to`.
 
-**Fixed 2026-11-30 in `ad382b2`.** The three counts leave
+**Fixed 2026-11-30 in `6ea9cbe`.** The three counts leave
 `acceptedMeasurementNames`; they stay stored graph measurements and the
 solid-state Count answer still reads `face_count`, so the answer path is
 untouched.
@@ -593,9 +602,10 @@ uv run python tools/manual-verification/check_release_findings.py census \
   --release runs/manual_verification/w5-plan-full-pool/runs/run0007/release/current
 ```
 
-`B13 [open]` reports the 1,583 prompts and names
+The census reports `B13 [open]` on run0007, where it finds the 1,583 prompts
+and names
 `cadqatask:001234c674f30466bf29d1103add22c970cfec25053e66b9bd4bf6bc8af71157`.
-Run0007 predates `ad382b2`, so the census on a re-export should read `clear`.
+Run0007 predates `6ea9cbe`, so the census on a re-export should read `clear`.
 
 ## 3. What is good
 
@@ -615,9 +625,10 @@ Run0007 predates `ad382b2`, so the census on a re-export should read `clear`.
 
 ## 4. Proposed order
 
-1. **B6**: a gate, so it is a document change first, then `02b`/`02c`.
+1. **B6**: a gate, so it is a document change first, then `02b`/`02c`. Done in
+   `ed34d2d`.
 2. **B1** needs the owner's rule before code; it is the largest change and the
-   only one that rewrites a contract sentence.
+   only one that rewrites a contract sentence. Done in `ed821e5`.
 3. **B4** and **B10** together: one renderer pass over number text and
    reference phrases, with the template group move in the same change.
 4. **B8** is a scope decision: drop provenance from a P0 construction, or say
@@ -648,10 +659,10 @@ $CHECK facing --release $RELEASE --task cadqatask:06f8bbe4... --axis=-y
 $CHECK program --release $RELEASE --task cadqatask:89253be4...
 ```
 
-`run0007` was exported before `dba14be`, `ef16d47`, and `1cd8a07` landed, so
-`census` on it still reports `B2`, `B3`, and `B5` open: the table predates the
-fixes. Re-export a run at the current generator and the same command should
-report all three `clear`.
+`run0007` was exported before `ed821e5`, `ef16d47`, `dba14be`, `ed34d2d`,
+`6ea9cbe`, and `1cd8a07` landed, so `census` on it still reports `B1`, `B2`,
+`B3`, `B5`, `B6`, and `B13` open: the table predates the fixes. Re-export a run
+at the current generator and the same command should report all six `clear`.
 A `clear` means the number changed, not that the row-level review passed. The
 100-row sample and the independent answer check are written for this run under
 `runs/manual_verification/w5-plan-full-pool/review/`, which is not committed:

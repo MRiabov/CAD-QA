@@ -94,7 +94,7 @@ so the two cases remain unambiguous without a discriminator column.
 | Disposition | Meaning |
 |---|---|
 | `by_design` | The contract intends the rejection at the declared scope. The input is valid at a wider scope, or the declared scope of a pipeline stage excludes it: a chained CadQuery call, a `wires` or `solids` CadQuery selector, a module shape the contract excludes, a definition that fails a declared validity rule, or a solid state above `max_state_entities`. |
-| `corpus_defect` | The input is an invalid CadQuery program, or a runtime result the contract excludes: a syntax error, a method that is not CadQuery, a CadQuery exception, a timeout, a non-solid result, or an invalid final solid state. |
+| `corpus_defect` | The input is an invalid CadQuery program, or a runtime result the contract excludes: a syntax error, a method that is not CadQuery, a CadQuery exception, a timeout, a non-solid result, an invalid final solid state, or a degenerate final solid state. |
 | `extractor_gap` | The input is a supported construct a pipeline stage failed to capture or process: an internal error, a recorder failure, an unmapped entity, or a graph assembly invariant that a correct extractor would satisfy. |
 
 A disposition is a function of `(pipeline_stage, reason_code)`: the rejecting
