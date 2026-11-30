@@ -361,6 +361,22 @@ type PartSet struct {
 	FailureParts []string
 }
 
+// committedPartEntry reports whether one directory entry is a committed part.
+// A hidden entry is the temporary path a writer renames into place. A child
+// killed by the wall-clock limit can leave one behind, so it is ignored here
+// and swept by the next run's startup rather than failing a pipeline stage that
+// reads the directory (run-contract.md §4.1). A visible `.tmp-` name is still
+// an integrity error.
+func committedPartEntry(directory, name string) (bool, error) {
+	if strings.HasPrefix(name, ".") {
+		return false, nil
+	}
+	if strings.Contains(name, ".tmp-") {
+		return false, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(directory, name))
+	}
+	return true, nil
+}
+
 // ListPartPaths returns the committed entries of a parts directory, sorted by
 // name. A directory that does not exist is empty.
 func ListPartPaths(directory string) ([]string, error) {
@@ -373,18 +389,14 @@ func ListPartPaths(directory string) ([]string, error) {
 	}
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := entry.Name()
-		// A hidden entry is never a committed part: it is the temporary path a
-		// writer renames into place. A child killed by the wall-clock limit can
-		// leave one behind, so a leftover is swept by the next run rather than
-		// failing a pipeline stage that reads the directory.
-		if strings.HasPrefix(name, ".") {
+		committed, err := committedPartEntry(directory, entry.Name())
+		if err != nil {
+			return nil, err
+		}
+		if !committed {
 			continue
 		}
-		if strings.Contains(name, ".tmp-") {
-			return nil, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(directory, name))
-		}
-		paths = append(paths, filepath.Join(directory, name))
+		paths = append(paths, filepath.Join(directory, entry.Name()))
 	}
 	slices.Sort(paths)
 	return paths, nil
@@ -393,8 +405,8 @@ func ListPartPaths(directory string) ([]string, error) {
 // ScanPipelineStageParts lists committed parts. Directories and files directly
 // under parts/ are success parts; a sharded success part directory that carries
 // FailureTableName contributes that table to the failure partition. Direct
-// entries under failures/ are failure parts. A .tmp- path is an integrity
-// error.
+// entries under failures/ are failure parts. A hidden temporary path is ignored
+// because startup removes it; a visible `.tmp-` path is an integrity error.
 func ScanPipelineStageParts(runDir string, pipelineStage iocontracts.PipelineStageStem) (PartSet, error) {
 	var set PartSet
 	partsDirectory := PipelineStagePartsDirectory(runDir, pipelineStage)
@@ -404,8 +416,12 @@ func ScanPipelineStageParts(runDir string, pipelineStage iocontracts.PipelineSta
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
-			return PartSet{}, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(partsDirectory, name))
+		committed, err := committedPartEntry(partsDirectory, name)
+		if err != nil {
+			return PartSet{}, err
+		}
+		if !committed {
+			continue
 		}
 		part := filepath.Join(partsDirectory, name)
 		set.SuccessParts = append(set.SuccessParts, part)
@@ -426,8 +442,12 @@ func ScanPipelineStageParts(runDir string, pipelineStage iocontracts.PipelineSta
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if strings.HasPrefix(name, ".") || strings.Contains(name, ".tmp-") {
-			return PartSet{}, fmt.Errorf("temporary path %s in a committed parts directory", filepath.Join(failuresDirectory, name))
+		committed, err := committedPartEntry(failuresDirectory, name)
+		if err != nil {
+			return PartSet{}, err
+		}
+		if !committed {
+			continue
 		}
 		set.FailureParts = append(set.FailureParts, filepath.Join(failuresDirectory, name))
 	}

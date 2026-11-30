@@ -202,6 +202,49 @@ func TestListPartPathsIgnoresAHiddenTemporaryPath(t *testing.T) {
 	}
 }
 
+func TestScanPipelineStagePartsIgnoresAHiddenTemporaryPath(t *testing.T) {
+	runDir := t.TempDir()
+	partsDirectory := PipelineStagePartsDirectory(runDir, iocontracts.Stem02bExecuteCadQuery)
+	if err := os.MkdirAll(partsDirectory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partsDirectory, "part-000.parquet"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A child killed by the wall-clock limit leaves the temporary directory it
+	// was writing into the parent's parts directory.
+	if err := os.MkdirAll(filepath.Join(partsDirectory, ".part-001.tmp-2f1c"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	failuresDirectory := PipelineStageFailuresDirectory(runDir, iocontracts.Stem02bExecuteCadQuery)
+	if err := os.MkdirAll(failuresDirectory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(failuresDirectory, "failure-000.parquet"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(failuresDirectory, ".failure-001.tmp-3c4d"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set, err := ScanPipelineStageParts(runDir, iocontracts.Stem02bExecuteCadQuery)
+	if err != nil {
+		t.Fatalf("a leftover temporary path failed the parts scan: %v", err)
+	}
+	if len(set.SuccessParts) != 1 || filepath.Base(set.SuccessParts[0]) != "part-000.parquet" {
+		t.Fatalf("success parts = %v, want the one committed part", set.SuccessParts)
+	}
+	if len(set.FailureParts) != 1 || filepath.Base(set.FailureParts[0]) != "failure-000.parquet" {
+		t.Fatalf("failure parts = %v, want the one committed failure", set.FailureParts)
+	}
+	// A visible temporary name is still a contract breach.
+	if err := os.WriteFile(filepath.Join(partsDirectory, "part-002.tmp-3d4e"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ScanPipelineStageParts(runDir, iocontracts.Stem02bExecuteCadQuery); err == nil {
+		t.Fatal("a visible temporary path did not fail the parts scan")
+	}
+}
+
 func TestRemoveStaleTemporaryPathsSweepsAFileAndADirectory(t *testing.T) {
 	runDir := t.TempDir()
 	partsDirectory := filepath.Join(runDir, "02b-execute-cadquery", "parts")
