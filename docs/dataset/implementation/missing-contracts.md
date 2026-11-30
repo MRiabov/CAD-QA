@@ -25,7 +25,8 @@ Every open entry ends with one `**Recommendation:**` paragraph naming the
 contract change and the work item or owner action that carries it. That is the
 default style for every entry; a closed entry records what was done instead.
 
-One entry is open: `MC-113`, the region target binding and candidate set. The
+Two entries are open: `MC-113`, the region target binding and candidate set,
+and `MC-115`, the task review ledger's missing definition hash. The
 2026-11-29 CadQuery-profile pass closed `MC-112`, the CadQuery profile
 granularity and area question. `MC-114` closed in the 2026-11-29 candidate-text
 pass: an identity choice's `candidate` is the description `04` renders, not a
@@ -129,8 +130,24 @@ because its region clues are undefined. Update `reference-forms.md`,
 
 ### Technical (P0)
 
-None. Every P0 technical contract closed in the 2026-11-28
-P0-technical-contracts pass.
+#### MC-115 — the task review gate cannot match a definition hash the release table does not carry
+
+[`05` validate and export release](pipeline/05-validate-and-export-release.md#review-gate)
+requires every required sampling cell to have a current `pass` whose
+`(definition_sha256, prompt_sha256)` matches the release row. The
+[release contract](../requirements/release-dataset-contract.md#4-release-table-columns)
+release table carries `task_id` and `prompt_sha256` but no `definition_sha256`,
+and `05`'s inputs do not include the `03b` definitions. A review gate keyed on
+the ledger alone cannot prove that the reviewed definition is the released one:
+a task whose definition changed while its prompt survived would pass on a stale
+review.
+
+**Recommendation:** add `definition_sha256` to the release table as a required
+column copied from the definition by `04`, and validate it in `05`; the review
+ledger already uses that key, so this is cheaper than a second row-content hash.
+Land the column and the schema check in `P0-W6c` with the review gate. Until
+then, no `full` export can satisfy the review gate honestly, which is why the
+orchestrator still refuses that mode.
 
 ## P1
 

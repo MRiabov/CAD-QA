@@ -11,11 +11,12 @@
 
 ```go
 type ReleaseArtifacts struct { // the release directory, identity release_id
-	ReleaseID     string          `json:"release_id"`
-	ReleaseTable  ReleaseTable    `json:"-"`
-	Failures      []FailureRecord `json:"-"`
-	Manifest      ReleaseManifest `json:"-"`
-	DatasetCard   string          `json:"-"`
+	ReleaseID          string                   `json:"release_id"`
+	ReleaseTable       ReleaseTable             `json:"-"`
+	Failures           []FailureRecord          `json:"-"`
+	Manifest           ReleaseManifest          `json:"-"`
+	DatasetCard        string                   `json:"-"`
+	FamilySplitRegistry []FamilySplitRegistryRow `json:"-"`
 }
 ```
 
@@ -44,8 +45,10 @@ type ReleaseManifest struct { // JSON: manifest.json
 	ProgramFamilyCount                int                 `json:"program_family_count"`
 	ProgramFamilySplitCounts          map[Split]int       `json:"program_family_split_counts"`
 	TaskReasoningStepCounts           map[int]int         `json:"task_reasoning_step_counts"`
+	SplitTaskReasoningStepCounts      map[Split]map[int]int `json:"split_task_reasoning_step_counts"`
 	WarmupTaskCount                   int                 `json:"warmup_task_count"`
 	DistinctCADModelCount             int                 `json:"distinct_cad_model_count"`
+	DistinctAnswerCount               int                 `json:"distinct_answer_count"`
 	AnswerSetSHA256                   string              `json:"answer_set_sha256"`
 	PromptTemplateVersion             string              `json:"prompt_template_version"`
 	PromptsYAMLSHA256                 string              `json:"prompts_yaml_sha256"`
@@ -61,6 +64,7 @@ type ReleaseManifest struct { // JSON: manifest.json
 	ReviewLedgerSHA256                *string             `json:"review_ledger_sha256"`
 	AbsenceLedgerSHA256               *string             `json:"absence_ledger_sha256"`
 	ResidualLedgerSHA256              *string             `json:"residual_ledger_sha256"`
+	FamilySplitRegistrySHA256         *string             `json:"family_split_registry_sha256"`
 	AcceptedAbsencesSHA256            *string             `json:"accepted_absences_sha256"`
 	AcceptedAbsenceCount              int                 `json:"accepted_absence_count"`
 	FailureCount                      int                 `json:"failure_count"`
@@ -84,7 +88,50 @@ The support-table fields and the three ledger hashes are null in a `skeleton`
 export: it reads no support table and no ledger. The `full` validation mode
 requires all of them. The accepted-absence fields are null and 0 when no
 document is supplied. The external benchmark fields are null at P0 and set at
-P1.
+P1. `family_split_registry_sha256` is always set, because the registry is a
+release output in both validation modes; it is release provenance and is
+excluded from `release_id`.
+
+## FamilySplitRegistryRow (Parquet)
+
+`05` writes `family-split-registry.parquet` into every release, one row per
+`cadevolve_program_family_id` in the release table, sorted by family id. It is
+the durable split assignment a later cumulative release reads (`DA-8`).
+
+```go
+type FamilySplitRegistryRow struct {
+	CadevolveProgramFamilyID string `parquet:"cadevolve_program_family_id"`
+	Split                    Split  `parquet:"split"`
+}
+```
+
+The release that first sees a family records its split. A later release honours
+the previous registry instead of re-running the greedy balance over every
+family, so a released family never moves from `train` to `test`.
+
+## KnownMissInput (JSON)
+
+`--known-misses` names a small JSON control document. It carries only the
+decision; the measured counts are copied from the report row it accepts.
+
+```go
+type KnownMissInput struct {
+	KnownMisses []KnownMissDecision `json:"known_misses"`
+}
+
+type KnownMissDecision struct {
+	CheckID string `json:"check_id"`
+	Scope   string `json:"scope"`
+	Value   string `json:"value"`
+	Reason  string `json:"reason"`
+	Owner   string `json:"owner"`
+}
+```
+
+A missing `check_id`, `scope`, `reason`, or `owner` is a usage error. An entry
+that matches no enforced miss is an input error; an entry that matches a
+`reported` or `deferred` row is also an input error, because those rows do not
+block.
 
 ## ExternalBenchmarkProgramSet (Parquet)
 
@@ -266,7 +313,7 @@ const (
 type CheckReportRow struct {
 	CheckID       string       `json:"check_id"`
 	Arithmetic    string       `json:"arithmetic"` // coverage | count_floor | share_range | relative_range | share_target | set_equal
-	Scope         string       `json:"scope"`      // "release" or "step_<n>"
+	Scope         string       `json:"scope"`      // "release", "step_<n>", or "split_<name>"
 	Dimension     string       `json:"dimension"`
 	Value         string       `json:"value"`
 	SupportedCell *bool        `json:"supported_cell"` // copied from the support table; null when the check has no support cell

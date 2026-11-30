@@ -21,7 +21,7 @@ func (e *checkEvaluator) shareRangeRows(check resolvedCheck) ([]iocontracts.Chec
 	}
 	rows := []iocontracts.CheckReportRow{}
 	for _, current := range scopes {
-		counts, denominator := e.counts(spec, current.step)
+		counts, denominator := e.counts(spec, current)
 		supported := e.supportedValues(spec.support, current.step)
 		if spec.highCardinality && check.policy.Value == nil && check.policy.MinimumValue == nil {
 			row, rowErr := e.highCardinalityRow(check, current, counts, denominator)
@@ -179,28 +179,34 @@ func (e *checkEvaluator) shareTargetRows(check resolvedCheck) ([]iocontracts.Che
 	if err != nil {
 		return nil, err
 	}
-	counts, denominator := e.counts(spec, 0)
-	rows := make([]iocontracts.CheckReportRow, 0, len(values))
+	scopes, err := e.scopes(check.policy)
+	if err != nil {
+		return nil, err
+	}
+	rows := []iocontracts.CheckReportRow{}
 	tolerance := *check.tolerance.scalar
-	for _, value := range values {
-		target, ok := check.target.mapping[value]
-		if !ok {
-			return nil, fmt.Errorf("the target mapping has no entry for %q", value)
+	for _, current := range scopes {
+		counts, denominator := e.counts(spec, current)
+		for _, value := range values {
+			target, ok := check.target.mapping[value]
+			if !ok {
+				return nil, fmt.Errorf("the target mapping has no entry for %q", value)
+			}
+			minimum := shared.CeilShare(target-tolerance, denominator)
+			if minimum < 0 {
+				minimum = 0
+			}
+			maximum := shared.FloorShare(target+tolerance, denominator)
+			row := e.row(check, current, value, iocontracts.CheckOutcomePass)
+			row.Count = intPointer(counts[value])
+			row.Denominator = intPointer(denominator)
+			row.MinimumCount = intPointer(minimum)
+			row.MaximumCount = intPointer(maximum)
+			if !withinBounds(counts[value], row.MinimumCount, row.MaximumCount) {
+				row.Outcome = iocontracts.CheckOutcomeMiss
+			}
+			rows = append(rows, row)
 		}
-		minimum := shared.CeilShare(target-tolerance, denominator)
-		if minimum < 0 {
-			minimum = 0
-		}
-		maximum := shared.FloorShare(target+tolerance, denominator)
-		row := e.row(check, scope{label: "release"}, value, iocontracts.CheckOutcomePass)
-		row.Count = intPointer(counts[value])
-		row.Denominator = intPointer(denominator)
-		row.MinimumCount = intPointer(minimum)
-		row.MaximumCount = intPointer(maximum)
-		if !withinBounds(counts[value], row.MinimumCount, row.MaximumCount) {
-			row.Outcome = iocontracts.CheckOutcomeMiss
-		}
-		rows = append(rows, row)
 	}
 	return rows, nil
 }
@@ -254,7 +260,7 @@ func (e *checkEvaluator) relativeRangeRows(check resolvedCheck) ([]iocontracts.C
 			rows = append(rows, row)
 			continue
 		}
-		counts, denominator := e.counts(spec, current.step)
+		counts, denominator := e.counts(spec, current)
 		shares := shared.ConditionalShares(e.input.Balance, spec.name, supported)
 		minimumCounts := map[string]int{}
 		for _, value := range supported {

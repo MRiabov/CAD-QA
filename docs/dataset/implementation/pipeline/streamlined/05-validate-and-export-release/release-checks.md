@@ -29,6 +29,11 @@ TRANSFORM:
   report row whose check is not in the file is a defect
 - coverage rows carry supported, observed, missing, and unexpected values; there
   is no whole-release coverage row for a dimension
+- `scope: per_split` emits one row per split with scope `split_<name>`;
+  `splits` narrows the set. Per-split coverage unions the step counts in that
+  split, and a per-split `share_target` on `task_reasoning_step_count` checks
+  the split's step mix; `split` and `extraction_capability` are not per-split
+  dimensions
 - a row that names one `(dimension, value, scope)` cell, including every balance
   row, carries `supported_cell` and `reason_code` from the support table
 - `extraction_capability_coverage` is the exception to "observed comes from the

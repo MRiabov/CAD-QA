@@ -8,12 +8,16 @@ import (
 )
 
 // counts returns the observed counts of one dimension at one scope and its
-// share denominator.
-func (e *checkEvaluator) counts(spec dimensionSpec, step int) (map[string]int, int) {
+// share denominator. The scope restricts the rows by task reasoning step count
+// and, for a per_split check, by split.
+func (e *checkEvaluator) counts(spec dimensionSpec, current scope) (map[string]int, int) {
 	counts := map[string]int{}
 	denominator := 0
 	for _, row := range e.input.Table {
-		if step != 0 && row.TaskReasoningStepCount != step {
+		if current.step != 0 && row.TaskReasoningStepCount != current.step {
+			continue
+		}
+		if current.split != "" && row.Split != current.split {
 			continue
 		}
 		switch spec.name {

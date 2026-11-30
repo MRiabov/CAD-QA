@@ -32,6 +32,11 @@ Coverage and balance checks:
 - The run manifest, for the generator version, the release seed, the policy
   versions and hashes, the tolerance policy hash, and the
   [`scope-constants`](../scope-constants.md) version and hash.
+- The owner's accepted misses, from `--known-misses` (default: none). The file
+  is the small JSON control document in
+  [`streamlined/models/05-validate-and-export-release.md`](streamlined/models/05-validate-and-export-release.md#knownmissinput-json);
+  its entries name a report row and its reason, and `05` copies the measured
+  counts from the report.
 - Under the `full` validation mode, the dataset release task review ledger from
   the [dataset browser](../devtools/dataset-browser.md), read from
   `--review-ledger` (default
@@ -103,6 +108,17 @@ cannot silently omit a check the skeleton skips.
   semantics in
   [`05-validate-and-export-release/release-checks.md`](05-validate-and-export-release/release-checks.md)
   define them, and block the export on a miss the owner has not accepted.
+  The P0 policy includes the releases' per-split coverage and balance rows for
+  the `test` split (`DA-6`): every supported value appears in the test split,
+  and the test split's answer-format and step mixes are measured against the
+  same policy as the release. The report scope is `split_test`.
+- Write the family-to-split registry (`DA-8`) as
+  `family-split-registry.parquet`, one row per
+  `cadevolve_program_family_id` in the release with its split, sorted by family
+  id. It is the durable split assignment a later cumulative release reads, so a
+  released family is never moved by a new greedy balancing pass. The release
+  records its SHA-256 as `family_split_registry_sha256`; the field is release
+  provenance and is excluded from `release_id`.
 - Aggregate the `GraphCompletenessReport` set into the `graph_completeness`
   check. A non-zero missing, orphan, or unclassified count is an enforced miss,
   and so is a report whose disposition is not `complete` (including
@@ -143,8 +159,8 @@ cannot silently omit a check the skeleton skips.
 - Under the `full` validation mode, copy the three dataset release review
   ledgers, and the accepted-absence document when one is supplied, into the
   release as internal control documents.
-- Write `release.parquet`, `failures.parquet`, `manifest.json`, and
-  `dataset-card.md`.
+- Write `release.parquet`, `failures.parquet`, `manifest.json`,
+  `dataset-card.md`, and `family-split-registry.parquet`.
 - Under the `full` validation mode, require the support table's schema version
   and SHA-256 to equal the ones recorded in the `TaskQuotaPlan`, and record both
   in the manifest. A mismatch is an input error and blocks the export. Do not
@@ -366,10 +382,18 @@ and the card outline is section 8. `05` owns both.
   At P0 all four fields are null.
 - Copy `upstream_dataset_version` and `external_dataset_manifest_sha256` from
   the external dataset manifest. `05` does not reinterpret either value.
+- Record `distinct_answer_count` next to `answer_set_sha256`: both describe the
+  same sorted `(answer_format, answer_meaning, gold_answer)` set.
+- Record `split_task_reasoning_step_counts`, the per-split task reasoning step
+  distribution, so the test split's mix is auditable from the manifest without
+  reading the release table (`DA-6`).
 - Write the dataset card from the manifest. Every number in the card is copied,
   so a card that disagrees with the manifest is a defect, not a second opinion.
-  The answer conventions are stated from the resolver rules in `03b` construct
-  task definitions.
+  The card states the per-split step distribution, names the test split, states
+  the answer conventions for the answer meanings in the release from the
+  resolver rules in `03b` construct task definitions, lists every accepted miss
+  with its reason, and names the inputs and entry point that regenerate the
+  release.
 
 The manifest is the marker that the release is complete. `05` writes it last,
 after the checks and the review gate pass, so a release directory without a

@@ -127,7 +127,8 @@ checks:
 | `id` | Unique check name. It is the report row's `check` value. |
 | `requirement` | The requirement sources the check enforces, from the closed set in this document. |
 | `arithmetic` | The arithmetic. One of `coverage`, `count_floor`, `share_range`, `relative_range`, `share_target`, `set_equal`. |
-| `scope` | `release`, or `per_step` for one row per task reasoning step count. |
+| `scope` | `release`, `per_step` for one row per task reasoning step count, or `per_split` for one row per release split. |
+| `splits` | With `per_split`, the splits to measure; every split when absent. |
 | `dimension` | The counted quantity, from the table above. |
 | `value` | For `share_range`, the one dimension value the check measures. |
 | `minimum_value` | For `share_range`, the smallest dimension value in a cumulative share. |
@@ -185,6 +186,31 @@ value is selected. `value` selects one value: `value: true` on
 task reasoning steps. With neither, the check measures every supported value and
 emits one row per value. A check sets at most one of the two.
 
+## Per-split scope
+
+`scope: per_split` measures each release split separately and emits one row per
+split, with report scope `split_<name>`. `splits` narrows the measured set, so
+`scope: per_split` with `splits: [test]` checks the benchmark split alone; both
+fields are optional and the default is every split.
+
+Per-split coverage is the union of every in-scope task reasoning step count: a
+value is covered in a split when at least one task in that split carries it.
+The per-step rows still answer the finer question at release scope. The step
+distribution inside a split is a separate `share_target` check on
+`task_reasoning_step_count` with `scope: per_split`, so a split that omits a
+step count is a miss even though the coverage union hides it.
+
+A per-split balance row counts only the tasks or clue occurrences in that split.
+The supported set is still the implementation-scope support table; it does not
+shrink with the split, because the question is whether the split realizes every
+value the implementation supports, not whether it supports a value by itself.
+A per-split `count_floor` counts distinct values in the split, a `set_equal`
+compares the split's observed set, and a `coverage` row compares the split's
+observed set with the same supported set. `scope: per_split` cannot measure the
+`split` dimension or `extraction_capability`, because a split is the population
+it partitions and an extraction capability is a property of accepted graphs, not
+of a release split.
+
 ## Coverage
 
 A `coverage` row carries the supported values, the observed values, the missing
@@ -207,9 +233,12 @@ has nothing to cover, and its row is `not_applicable`.
 
 There is no whole-release coverage row for a dimension. Global coverage is the
 union of the per-step rows, and a union row would let a value pass globally
-while missing at the step count where it was required. The release-scope
-`set_equal` checks are the exception, because they are about the release as a
-whole rather than about a dimension's values.
+while missing at the step count where it was required. A `per_split` coverage
+row is the same union for one split, and its purpose is the opposite: the split
+must carry each supported value at least once. The release-scope `set_equal`
+checks are the exception, because they are about the release as a whole rather
+than about a dimension's values. A `per_split` `set_equal` row is about one
+split as a whole.
 
 ## Extraction capability coverage
 
@@ -365,6 +394,14 @@ An entry in `known_misses` that matches no enforced miss is an input error:
 it names a decision that no longer applies to this release, and `05` refuses
 the export rather than record a stale acceptance.
 
+The owner supplies the accepted misses as a JSON document named by
+`--known-misses` ([`run-contract.md`](../../run-contract.md#91-run)). Each entry
+carries `check_id`, `scope`, `value`, `reason`, and `owner`; the measured
+`count`, `denominator`, `minimum_count`, and `maximum_count` are copied from the
+report row the entry accepts, so the file cannot record a stale measurement. An
+entry without a reason or an owner is a usage error. A missing `--known-misses`
+means the owner accepted nothing, which is the default.
+
 ## Bound arithmetic
 
 Every bound becomes an integer count before anything is compared:
@@ -430,7 +467,7 @@ Coverage and `set_equal` row:
 | Field | Meaning |
 |---|---|
 | `check` | The check name. |
-| `scope` | `release` or `step_<n>`. |
+| `scope` | `release`, `step_<n>`, or `split_<name>`. |
 | `supported` | The supported values at that scope. |
 | `supported_cell`, `reason_code` | For a row that names one cell, whether it is feasible and why not. |
 | `observed` | The values present in the release at that scope. |

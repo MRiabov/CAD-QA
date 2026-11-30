@@ -129,7 +129,7 @@ generator/
       extraction.go                        CadQuery AST and runtime result models, FailureTombstone
       graph.go                             CadGraph, GraphCompletenessReport, graph entity, relation, and measurement models
       task.go                              TaskQuotaPlan, QuotaTarget, ProgramCapabilityCensus, TaskDefinition, DeficitLedger, control records
-      release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport
+      release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport, FamilySplitRegistryRow
       support.go                           TaskReasoningStepSupportRow, SupportDimension, SupportReason, the in-scope vocabulary
       cross_cutting.go                     FailureRecord, RunManifest, StageCompletionMarker, TolerancePolicy, shared enums
       iocontracts_test.go
@@ -497,9 +497,9 @@ These are named in the plan or a pipeline stage doc but have no artifact row or
 code home yet. A file path is not assigned until the owner document decides the
 artifact.
 
-| Artifact | Status | Owner decision |
-|---|---|---|
-| `family_split_registry` | `missing`; `DA-8` records that [`artifacts.md`](artifacts.md) has no row. | Add the artifact row first. `05` writes it after a release; `03a` reads the previous release's registry. Choose whether it is a release control document or a run-level artifact, and record its hash in the release manifest. |
+None. `family_split_registry` was the last entry; `DA-8` assigns it to `05` as
+`family-split-registry.parquet` in the release directory
+([`artifacts.md`](artifacts.md)).
 
 `family_split_registry` is the durable
 `cadevolve_program_family_id -> split` record. `03a` assigns splits by

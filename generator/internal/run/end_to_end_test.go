@@ -258,6 +258,51 @@ func TestPipelineEndToEnd(t *testing.T) {
 		releaseManifest.ExternalBenchmarkSplit != nil || releaseManifest.ExternalBenchmarkProgramSetSHA256 != nil {
 		t.Fatalf("P0 manifest carries benchmark fields")
 	}
+	registryPath := filepath.Join(releaseDir, "family-split-registry.parquet")
+	registry, err := shared.ReadParquet[iocontracts.FamilySplitRegistryRow](registryPath)
+	if err != nil {
+		t.Fatalf("read family split registry: %v", err)
+	}
+	if len(registry) == 0 {
+		t.Fatal("family split registry is empty")
+	}
+	checked := false
+	for index, entry := range registry {
+		if index > 0 && registry[index-1].CadevolveProgramFamilyID >= entry.CadevolveProgramFamilyID {
+			t.Fatalf("family split registry is not sorted by family id")
+		}
+		for _, row := range release {
+			if row.CadevolveProgramFamilyID == entry.CadevolveProgramFamilyID {
+				if row.Split != entry.Split {
+					t.Fatalf("registry split for %s = %s, release row carries %s", entry.CadevolveProgramFamilyID, entry.Split, row.Split)
+				}
+				checked = true
+				break
+			}
+		}
+	}
+	if !checked {
+		t.Fatal("registry does not describe a release family")
+	}
+	registryHash, err := shared.SHA256File(registryPath)
+	if err != nil {
+		t.Fatalf("hash family split registry: %v", err)
+	}
+	if releaseManifest.FamilySplitRegistrySHA256 == nil || *releaseManifest.FamilySplitRegistrySHA256 != string(registryHash) {
+		t.Fatalf("manifest family_split_registry_sha256 does not match the file")
+	}
+	if releaseManifest.DistinctAnswerCount == 0 {
+		t.Fatal("manifest distinct_answer_count is zero")
+	}
+	splitStepTotal := 0
+	for _, steps := range releaseManifest.SplitTaskReasoningStepCounts {
+		for _, count := range steps {
+			splitStepTotal += count
+		}
+	}
+	if splitStepTotal != len(release) {
+		t.Fatalf("split task reasoning step counts sum to %d, want %d", splitStepTotal, len(release))
+	}
 	graphRow := false
 	for _, check := range releaseManifest.Checks {
 		if check.CheckID == "graph_completeness" {

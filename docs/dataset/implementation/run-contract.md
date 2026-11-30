@@ -706,6 +706,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--external-benchmark-split` | conditional | — | Declared benchmark split. Required with `--external-benchmark`. |
 | `--review-ledger` | no | `<run_dir>/05-validate-and-export-release/review-ledger.parquet` | Dataset release task review ledger read by `05` under the `full` validation mode. |
 | `--residual-ledger` | no | `<run_dir>/05-validate-and-export-release/residual-ledger.parquet` | Dataset release geometry residual ledger read by `05` under the `full` validation mode. |
+| `--known-misses` | no | none | JSON document of the enforced release-check misses the owner accepts, with the reason and owner of each. `05` copies the measured counts from the report row; an entry that matches no enforced miss is an input error. |
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
@@ -759,6 +760,11 @@ inputs `05` reads under the `full` validation mode. They are review provenance,
 not run identity: a changed ledger changes whether the export passes, not
 `run_id`, and the release manifest records their hashes outside `release_id`.
 The absence ledger is derived by `05` and has no input flag.
+
+`--known-misses` names the owner's accepted enforced misses. It is release
+validation provenance, not a run input: it changes no release row and is not
+part of `run_id`. `05` refuses an entry that names no enforced miss, so a stale
+acceptance cannot survive a fix.
 
 ### 9.2 `status`
 

@@ -99,41 +99,46 @@ type ReleaseTable []ReleaseRow
 
 // ReleaseManifest is manifest.json.
 type ReleaseManifest struct {
-	ReleaseID                         string              `json:"release_id"`
-	SchemaVersion                     int                 `json:"schema_version"`
-	CreatedAt                         string              `json:"created_at"`
-	ImplementationScope               ImplementationScope `json:"implementation_scope"`
-	GeneratorVersion                  string              `json:"generator_version"`
-	UpstreamDatasetVersion            string              `json:"upstream_dataset_version"`
-	ExternalDatasetManifestSHA256     string              `json:"external_dataset_manifest_sha256"`
-	ReleaseTableSHA256                string              `json:"release_table_sha256"`
-	ExternalBenchmarkID               *string             `json:"external_benchmark_id"`
-	ExternalBenchmarkRevision         *string             `json:"external_benchmark_revision"`
-	ExternalBenchmarkSplit            *string             `json:"external_benchmark_split"`
-	ExternalBenchmarkProgramSetSHA256 *string             `json:"external_benchmark_program_set_sha256"`
-	TaskCount                         int                 `json:"task_count"`
-	SplitCounts                       map[Split]int       `json:"split_counts"`
-	ProgramFamilyCount                int                 `json:"program_family_count"`
-	ProgramFamilySplitCounts          map[Split]int       `json:"program_family_split_counts"`
-	TaskReasoningStepCounts           map[int]int         `json:"task_reasoning_step_counts"`
-	WarmupTaskCount                   int                 `json:"warmup_task_count"`
-	DistinctCADModelCount             int                 `json:"distinct_cad_model_count"`
-	AnswerSetSHA256                   string              `json:"answer_set_sha256"`
-	PromptTemplateVersion             string              `json:"prompt_template_version"`
-	PromptsYAMLSHA256                 string              `json:"prompts_yaml_sha256"`
-	ReleaseSeed                       RenderSeed          `json:"release_seed"`
-	BalancePolicyVersion              int                 `json:"balance_policy_version"`
-	BalancePolicySHA256               string              `json:"balance_policy_sha256"`
-	ChecksPolicyVersion               int                 `json:"checks_policy_version"`
-	ChecksPolicySHA256                string              `json:"checks_policy_sha256"`
-	SupportSchemaVersion              *string             `json:"support_schema_version"`
-	SupportTableSHA256                *string             `json:"support_table_sha256"`
-	Checks                            []CheckReportRow    `json:"checks"`
-	KnownMisses                       []KnownMiss         `json:"known_misses"`
-	ReviewLedgerSHA256                *string             `json:"review_ledger_sha256"`
-	AbsenceLedgerSHA256               *string             `json:"absence_ledger_sha256"`
-	ResidualLedgerSHA256              *string             `json:"residual_ledger_sha256"`
-	FailureCount                      int                 `json:"failure_count"`
+	ReleaseID                         string                `json:"release_id"`
+	SchemaVersion                     int                   `json:"schema_version"`
+	CreatedAt                         string                `json:"created_at"`
+	ImplementationScope               ImplementationScope   `json:"implementation_scope"`
+	GeneratorVersion                  string                `json:"generator_version"`
+	UpstreamDatasetVersion            string                `json:"upstream_dataset_version"`
+	ExternalDatasetManifestSHA256     string                `json:"external_dataset_manifest_sha256"`
+	ReleaseTableSHA256                string                `json:"release_table_sha256"`
+	ExternalBenchmarkID               *string               `json:"external_benchmark_id"`
+	ExternalBenchmarkRevision         *string               `json:"external_benchmark_revision"`
+	ExternalBenchmarkSplit            *string               `json:"external_benchmark_split"`
+	ExternalBenchmarkProgramSetSHA256 *string               `json:"external_benchmark_program_set_sha256"`
+	TaskCount                         int                   `json:"task_count"`
+	SplitCounts                       map[Split]int         `json:"split_counts"`
+	ProgramFamilyCount                int                   `json:"program_family_count"`
+	ProgramFamilySplitCounts          map[Split]int         `json:"program_family_split_counts"`
+	TaskReasoningStepCounts           map[int]int           `json:"task_reasoning_step_counts"`
+	SplitTaskReasoningStepCounts      map[Split]map[int]int `json:"split_task_reasoning_step_counts"`
+	WarmupTaskCount                   int                   `json:"warmup_task_count"`
+	DistinctCADModelCount             int                   `json:"distinct_cad_model_count"`
+	DistinctAnswerCount               int                   `json:"distinct_answer_count"`
+	AnswerSetSHA256                   string                `json:"answer_set_sha256"`
+	PromptTemplateVersion             string                `json:"prompt_template_version"`
+	PromptsYAMLSHA256                 string                `json:"prompts_yaml_sha256"`
+	ReleaseSeed                       RenderSeed            `json:"release_seed"`
+	BalancePolicyVersion              int                   `json:"balance_policy_version"`
+	BalancePolicySHA256               string                `json:"balance_policy_sha256"`
+	ChecksPolicyVersion               int                   `json:"checks_policy_version"`
+	ChecksPolicySHA256                string                `json:"checks_policy_sha256"`
+	SupportSchemaVersion              *string               `json:"support_schema_version"`
+	SupportTableSHA256                *string               `json:"support_table_sha256"`
+	Checks                            []CheckReportRow      `json:"checks"`
+	KnownMisses                       []KnownMiss           `json:"known_misses"`
+	ReviewLedgerSHA256                *string               `json:"review_ledger_sha256"`
+	AbsenceLedgerSHA256               *string               `json:"absence_ledger_sha256"`
+	ResidualLedgerSHA256              *string               `json:"residual_ledger_sha256"`
+	FamilySplitRegistrySHA256         *string               `json:"family_split_registry_sha256"`
+	AcceptedAbsencesSHA256            *string               `json:"accepted_absences_sha256"`
+	AcceptedAbsenceCount              int                   `json:"accepted_absence_count"`
+	FailureCount                      int                   `json:"failure_count"`
 }
 
 // CheckOutcome is a release check's outcome.
@@ -189,11 +194,19 @@ type KnownMiss struct {
 
 // ReleaseArtifacts is the release directory.
 type ReleaseArtifacts struct {
-	ReleaseID    string
-	ReleaseTable ReleaseTable
-	Failures     []FailureRow
-	Manifest     ReleaseManifest
-	DatasetCard  string
+	ReleaseID           string
+	ReleaseTable        ReleaseTable
+	Failures            []FailureRow
+	Manifest            ReleaseManifest
+	DatasetCard         string
+	FamilySplitRegistry []FamilySplitRegistryRow
+}
+
+// FamilySplitRegistryRow is one family-to-split registry row. The registry is
+// the durable assignment a later cumulative release honours (DA-8).
+type FamilySplitRegistryRow struct {
+	CadevolveProgramFamilyID string `parquet:"cadevolve_program_family_id"`
+	Split                    Split  `parquet:"split"`
 }
 
 // FailureRow is the release projection of a pipeline failure row. The full

@@ -445,6 +445,13 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	knownMisses := []iocontracts.KnownMiss{}
+	if e.options.KnownMisses != "" {
+		knownMisses, err = validate_and_export_release.LoadKnownMisses(e.options.KnownMisses)
+		if err != nil {
+			return pipelineStageResult{}, err
+		}
+	}
 	if checks.EffectiveValidationMode() != shared.ValidationModeSkeleton {
 		return pipelineStageResult{}, fmt.Errorf("05: the %s validation mode is not implemented in the walking skeleton; pass --checks with a skeleton policy", checks.EffectiveValidationMode())
 	}
@@ -486,6 +493,7 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 		DeficitLedgerPath:      filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
 		SupportTablePath:       filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet"),
 		PlanPartPaths:          planParts,
+		KnownMisses:            knownMisses,
 		ReleaseRoot:            filepath.Join(e.runDir, "release"),
 		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem05ValidateAndExportRelease),
 		GeneratorVersion:       e.manifest.GeneratorVersion,

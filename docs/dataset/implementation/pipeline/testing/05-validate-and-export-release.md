@@ -107,6 +107,37 @@ serializer in `05` would break the first assertion.
 version changes the recorded checks policy version and hash but not
 `release_id`. The test recomputes the id from the documented inputs.
 
+`test_05_per_split_checks` — a test split missing one supported clue type
+blocks at scope `split_test`; a test split whose step mix omits a step count
+blocks through the per-split `share_target`, even though the per-split coverage
+union passes; the same rows at release scope pass. The report carries one row
+per requested split and no `split_train` row when `splits: [test]` narrows it.
+
+`test_05_known_misses` — an entry in the `--known-misses` document accepts the
+matching enforced miss, and the manifest copies the report's measured counts and
+bounds; an entry with no reason or no owner is a usage error; an entry naming no
+enforced miss, or matching a `reported`/`deferred` row, blocks as an input
+error.
+
+`test_05_family_split_registry` — the release has
+`family-split-registry.parquet` with one row per family, sorted by family id,
+each carrying the split the release row carries; the manifest records its hash;
+a re-export over the same inputs writes the same bytes. A family split across
+two splits is already a release-table defect, so the registry cannot hide it.
+
+`test_05_dataset_card` — every number in `dataset-card.md` equals the manifest
+value; the card carries the per-split task reasoning step distribution, names
+the test split, states an answer convention for every answer meaning in the
+release, lists every known miss with its reason, and names the regeneration
+inputs and entry point.
+
+`test_05_answer_columns` — the typed answer columns (`answer_format`,
+`answer_meaning`, `gold_answer`, `tolerance`, `scoring_rule`, `choices`,
+`answer_evidence`, `answer_sha256`) survive a Parquet write and read unchanged,
+and the grader scores the same row's gold answer as `correct` and a near miss as
+`incorrect`. This pins the answer-column review: the consumer columns are the
+ones the grader reads.
+
 **TDD pin:** pins the projection rechecks, the choice-pool recheck, split
 isolation, the failure merge, the count reconciliation, the manifest fields, the
 sorted check rows, the validation-mode check set, the three review gates, and
@@ -177,6 +208,37 @@ The derivation's unit tests are `TestAbsenceLedgerRecordsEveryRejectedProgram`,
 The dataset release geometry residual ledger is written by
 [`residual_sample.py`](../../devtools/residual-sample.md), not by `05`, and has
 its own test contract. A pre-release run does not produce it.
+
+### Release-check pass over a real release
+
+The production policy also runs over a real release without the `full` export
+gate, so the W6b checks are exercised before the review gate lands:
+
+```bash
+CADQA_W6B_RUN_DIR=runs/manual_verification/w5-plan-full-pool/runs/run0007 \
+  (cd generator && go test -count=1 \
+    ./internal/stages/05-validate-and-export-release/ \
+    -run TestReleaseChecksOverPoolRun -v)
+```
+
+`TestReleaseChecksOverPoolRun` reads the release table, the `03a` support table,
+and the `02c` completeness set, evaluates `release-checks.yaml` with every
+disposition reported, and logs every enforced miss for the owner's known-miss
+decision. It asserts that every listed check emits a row and the report is
+sorted; a miss is data, not a test failure. Over `run0007` (8,132 tasks, 1,214
+accepted graphs) the production policy emits 168 rows and 48 enforced misses.
+The run is not release-ready: it is below the 10,000-task floor, has no
+five-step task, omits supported values in several steps, is missing the six
+derived capability cells because `02c` does not write `derived_rows` yet, and
+the new test-split rows report the test split's own gaps. That is the contract
+working; each row is the owner's known-miss or replan input.
+
+`TestReplay05FullOverPoolRun` runs the whole pipeline stage `05` over the same
+run into a temporary release root. It asserts that `05` refuses the release at
+the check gate and writes no manifest, so the replay pins the blocking path on
+real data without a release-ready run. The recorded table and row evidence are
+in
+[`w6b-release-check-pass.md`](../../../../../plans/nov/30/w6b-release-check-pass.md).
 
 ## P1 transfer overlap (not P0)
 

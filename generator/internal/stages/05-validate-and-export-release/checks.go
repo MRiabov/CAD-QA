@@ -85,11 +85,12 @@ type checkEvaluator struct {
 	input CheckInput
 }
 
-// scope is one report scope: the release as a whole, or one task reasoning
-// step count.
+// scope is one report scope: the release as a whole, one task reasoning step
+// count, or one release split.
 type scope struct {
 	label string
 	step  int
+	split iocontracts.Split
 }
 
 // denominatorKind is the counted population a balance row is a share of.
@@ -160,6 +161,12 @@ func specFor(name string) (dimensionSpec, error) {
 
 // rows dispatches one resolved check to its arithmetic.
 func (e *checkEvaluator) rows(check resolvedCheck) ([]iocontracts.CheckReportRow, error) {
+	if check.policy.Scope == shared.CheckScopePerSplit {
+		switch check.policy.Dimension {
+		case dimensionSplit, dimensionExtractionCapability:
+			return nil, fmt.Errorf("dimension %q cannot be measured per split", check.policy.Dimension)
+		}
+	}
 	if check.policy.Disposition == shared.CheckDispositionDeferred {
 		return e.deferredRows(check)
 	}
@@ -181,8 +188,8 @@ func (e *checkEvaluator) rows(check resolvedCheck) ([]iocontracts.CheckReportRow
 	}
 }
 
-// scopes returns the report scopes one check emits: the release, or every
-// in-scope task reasoning step count.
+// scopes returns the report scopes one check emits: the release, every in-scope
+// task reasoning step count, or every requested release split.
 func (e *checkEvaluator) scopes(check shared.ReleaseCheck) ([]scope, error) {
 	switch check.Scope {
 	case shared.CheckScopeRelease:
@@ -195,6 +202,16 @@ func (e *checkEvaluator) scopes(check shared.ReleaseCheck) ([]scope, error) {
 		scopes := make([]scope, 0, len(steps))
 		for _, step := range steps {
 			scopes = append(scopes, scope{label: "step_" + strconv.Itoa(step), step: step})
+		}
+		return scopes, nil
+	case shared.CheckScopePerSplit:
+		splits := check.Splits
+		if len(splits) == 0 {
+			splits = []shared.Split{shared.SplitTrain, shared.SplitValidation, shared.SplitTest}
+		}
+		scopes := make([]scope, 0, len(splits))
+		for _, split := range splits {
+			scopes = append(scopes, scope{label: "split_" + string(split), split: iocontracts.Split(split)})
 		}
 		return scopes, nil
 	default:
@@ -231,8 +248,8 @@ func (e *checkEvaluator) row(check resolvedCheck, current scope, value string, o
 // coverageRows compares the supported values with the observed values at every
 
 func (e *checkEvaluator) coverageRows(check resolvedCheck) ([]iocontracts.CheckReportRow, error) {
-	if check.policy.Scope != shared.CheckScopePerStep {
-		return nil, fmt.Errorf("a coverage check is per_step; there is no whole-release coverage row")
+	if check.policy.Scope != shared.CheckScopePerStep && check.policy.Scope != shared.CheckScopePerSplit {
+		return nil, fmt.Errorf("a coverage check is per_step or per_split; there is no whole-release coverage row")
 	}
 	spec, err := specFor(check.policy.Dimension)
 	if err != nil {
@@ -247,8 +264,11 @@ func (e *checkEvaluator) coverageRows(check resolvedCheck) ([]iocontracts.CheckR
 	}
 	rows := make([]iocontracts.CheckReportRow, 0, len(scopes))
 	for _, current := range scopes {
+		// At per_split scope the supported set is the union over step counts and
+		// the observed set is the split's rows; per_step uses one step count for
+		// both (release-checks.md#per-split-scope).
 		supported := e.supportedValues(spec.support, current.step)
-		observedCounts, _ := e.counts(spec, current.step)
+		observedCounts, _ := e.counts(spec, current)
 		observed := sortedKeys(observedCounts)
 		row := e.row(check, current, "", iocontracts.CheckOutcomePass)
 		row.Supported = supported
@@ -267,14 +287,14 @@ func (e *checkEvaluator) coverageRows(check resolvedCheck) ([]iocontracts.CheckR
 	return rows, nil
 }
 
-// countFloorRows compares one release count with its floor.
+// countFloorRows compares one count with its floor: the release, or one split.
 func (e *checkEvaluator) countFloorRows(check resolvedCheck) ([]iocontracts.CheckReportRow, error) {
 	spec, err := specFor(check.policy.Dimension)
 	if err != nil {
 		return nil, err
 	}
-	if check.policy.Scope != shared.CheckScopeRelease {
-		return nil, fmt.Errorf("a count_floor check is release-scoped")
+	if check.policy.Scope != shared.CheckScopeRelease && check.policy.Scope != shared.CheckScopePerSplit {
+		return nil, fmt.Errorf("a count_floor check is release-scoped or per_split")
 	}
 	if check.minimum == nil || check.minimum.scalar == nil {
 		return nil, fmt.Errorf("a count_floor check needs a numeric minimum")
@@ -283,39 +303,67 @@ func (e *checkEvaluator) countFloorRows(check resolvedCheck) ([]iocontracts.Chec
 	if integerErr != nil {
 		return nil, integerErr
 	}
-	count, err := e.releaseCount(spec)
+	scopes, err := e.scopes(check.policy)
 	if err != nil {
 		return nil, err
 	}
-	row := e.row(check, scope{label: "release"}, "", iocontracts.CheckOutcomePass)
-	row.Count = intPointer(count)
-	row.MinimumCount = intPointer(minimum)
-	if count < minimum {
-		row.Outcome = iocontracts.CheckOutcomeMiss
+	rows := make([]iocontracts.CheckReportRow, 0, len(scopes))
+	for _, current := range scopes {
+		count, countErr := e.releaseCount(spec, current.split)
+		if countErr != nil {
+			return nil, countErr
+		}
+		row := e.row(check, current, "", iocontracts.CheckOutcomePass)
+		row.Count = intPointer(count)
+		row.MinimumCount = intPointer(minimum)
+		if count < minimum {
+			row.Outcome = iocontracts.CheckOutcomeMiss
+		}
+		rows = append(rows, row)
 	}
-	return []iocontracts.CheckReportRow{row}, nil
+	return rows, nil
 }
 
-// releaseCount is the counted population of a release-scope count floor.
-func (e *checkEvaluator) releaseCount(spec dimensionSpec) (int, error) {
+// releaseCount is the counted population of a release-scope count floor,
+// restricted to one split when split is not empty.
+func (e *checkEvaluator) releaseCount(spec dimensionSpec, split iocontracts.Split) (int, error) {
 	switch spec.name {
 	case dimensionTaskCount:
-		return len(e.input.Table), nil
+		return splitRowCount(e.input.Table, split), nil
 	case dimensionProgram:
 		distinct := map[string]struct{}{}
 		for _, row := range e.input.Table {
+			if split != "" && row.Split != split {
+				continue
+			}
 			distinct[row.ProgramID] = struct{}{}
 		}
 		return len(distinct), nil
 	case dimensionCorrectAnswer:
 		distinct := map[string]struct{}{}
 		for _, row := range e.input.Table {
+			if split != "" && row.Split != split {
+				continue
+			}
 			distinct[correctAnswerKey(row)] = struct{}{}
 		}
 		return len(distinct), nil
 	default:
 		return 0, fmt.Errorf("a count_floor check cannot count dimension %q", spec.name)
 	}
+}
+
+func splitRowCount(table iocontracts.ReleaseTable, split iocontracts.Split) int {
+	if split == "" {
+		return len(table)
+	}
+	count := 0
+	for _, row := range table {
+		if row.Split == split {
+			count++
+		}
+	}
+	return count
 }
 
 // setEqualRows compares the release value set with a declared set: the policy's
@@ -357,6 +405,9 @@ func (e *checkEvaluator) declaredAndObserved(check resolvedCheck, spec dimension
 			supported := []string{}
 			observed := []string{}
 			for _, row := range e.input.Table {
+				if current.split != "" && row.Split != current.split {
+					continue
+				}
 				if row.TaskReasoningStepCount == 1 {
 					supported = append(supported, row.TaskID)
 				}
@@ -378,7 +429,7 @@ func (e *checkEvaluator) declaredAndObserved(check resolvedCheck, spec dimension
 		supported = append(supported, value.Raw)
 	}
 	sort.Strings(supported)
-	observedCounts, _ := e.counts(spec, current.step)
+	observedCounts, _ := e.counts(spec, current)
 	return supported, sortedKeys(observedCounts), nil
 }
 

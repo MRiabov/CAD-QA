@@ -26,8 +26,9 @@ const (
 type CheckScope string
 
 const (
-	CheckScopeRelease CheckScope = "release"
-	CheckScopePerStep CheckScope = "per_step"
+	CheckScopeRelease  CheckScope = "release"
+	CheckScopePerStep  CheckScope = "per_step"
+	CheckScopePerSplit CheckScope = "per_split"
 )
 
 // CheckDisposition is what a release check does with its outcome.
@@ -73,6 +74,7 @@ type ReleaseCheck struct {
 	Requirement  []string         `yaml:"requirement"`
 	Arithmetic   CheckArithmetic  `yaml:"arithmetic"`
 	Scope        CheckScope       `yaml:"scope"`
+	Splits       []Split          `yaml:"splits"`
 	Dimension    string           `yaml:"dimension"`
 	Value        *Bound           `yaml:"value"`
 	MinimumValue *Bound           `yaml:"minimum_value"`
@@ -186,7 +188,7 @@ func (c ReleaseCheck) validate() error {
 		return fmt.Errorf("check %q: unknown arithmetic %q", c.ID, c.Arithmetic)
 	}
 	switch c.Scope {
-	case CheckScopeRelease, CheckScopePerStep:
+	case CheckScopeRelease, CheckScopePerStep, CheckScopePerSplit:
 	default:
 		return fmt.Errorf("check %q: unknown scope %q", c.ID, c.Scope)
 	}
@@ -198,10 +200,37 @@ func (c ReleaseCheck) validate() error {
 	default:
 		return fmt.Errorf("check %q: unknown disposition %q", c.ID, c.Disposition)
 	}
+	if err := c.validateSplits(); err != nil {
+		return err
+	}
 	if err := c.validateMeasuredValue(); err != nil {
 		return err
 	}
 	return c.validateBounds()
+}
+
+// validateSplits checks the optional split filter. It exists only to narrow a
+// per_split check; on any other scope it would be a silently ignored setting.
+func (c ReleaseCheck) validateSplits() error {
+	if len(c.Splits) == 0 {
+		return nil
+	}
+	if c.Scope != CheckScopePerSplit {
+		return fmt.Errorf("check %q: splits is only valid with scope per_split", c.ID)
+	}
+	seen := make(map[Split]struct{}, len(c.Splits))
+	for index, split := range c.Splits {
+		switch split {
+		case SplitTrain, SplitValidation, SplitTest:
+		default:
+			return fmt.Errorf("check %q: splits[%d] is unknown split %q", c.ID, index, split)
+		}
+		if _, duplicate := seen[split]; duplicate {
+			return fmt.Errorf("check %q: splits[%d] repeats %q", c.ID, index, split)
+		}
+		seen[split] = struct{}{}
+	}
+	return nil
 }
 
 // validateMeasuredValue checks the two fields that narrow a share_range check

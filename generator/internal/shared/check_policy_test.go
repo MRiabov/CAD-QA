@@ -208,6 +208,45 @@ func TestCheckPolicyRejectsSelectorOnOtherArithmetic(t *testing.T) {
 	}
 }
 
+// TestCheckPolicySplits pins the optional per_split filter: it narrows a
+// per_split check, rejects an unknown or repeated split, and is not silently
+// accepted on another scope.
+func TestCheckPolicySplits(t *testing.T) {
+	base := ReleaseCheck{
+		ID:          "test_split",
+		Requirement: []string{"R-8"},
+		Arithmetic:  CheckArithmeticCoverage,
+		Dimension:   "answer_format",
+		Disposition: CheckDispositionEnforced,
+	}
+
+	valid := base
+	valid.Scope = CheckScopePerSplit
+	valid.Splits = []Split{SplitTest}
+	if err := valid.validate(); err != nil {
+		t.Fatalf("valid per_split check: %v", err)
+	}
+
+	unknown := valid
+	unknown.Splits = []Split{"holdout"}
+	if err := unknown.validate(); err == nil {
+		t.Fatal("unknown split was accepted")
+	}
+
+	repeated := valid
+	repeated.Splits = []Split{SplitTest, SplitTest}
+	if err := repeated.validate(); err == nil {
+		t.Fatal("repeated split was accepted")
+	}
+
+	wrongScope := base
+	wrongScope.Scope = CheckScopeRelease
+	wrongScope.Splits = []Split{SplitTest}
+	if err := wrongScope.validate(); err == nil {
+		t.Fatal("splits was accepted on a release-scope check")
+	}
+}
+
 func TestBoundNumber(t *testing.T) {
 	bound := Bound{Raw: "0.25"}
 	value, err := bound.Number()

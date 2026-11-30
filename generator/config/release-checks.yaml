@@ -138,6 +138,80 @@ checks:
     tolerance: release.share_tolerance
     disposition: enforced
 
+  # Per-split checks: the test split is the benchmark, so it must carry every
+  # supported value and the policy's step mix on its own, not only as part of the
+  # release. `DA-6`. Per-split coverage unions the step counts; `test_step_share`
+  # is what requires each step count to appear.
+  - id: test_target_category_coverage
+    requirement: [R-8]
+    arithmetic: coverage
+    scope: per_split
+    splits: [test]
+    dimension: target_category
+    disposition: enforced
+
+  - id: test_clue_type_coverage
+    requirement: [R-8]
+    arithmetic: coverage
+    scope: per_split
+    splits: [test]
+    dimension: clue_type
+    disposition: enforced
+
+  - id: test_clue_reduction_form_coverage
+    requirement: [R-8]
+    arithmetic: coverage
+    scope: per_split
+    splits: [test]
+    dimension: clue_reduction_form
+    disposition: enforced
+
+  - id: test_answer_meaning_coverage
+    requirement: [R-8]
+    arithmetic: coverage
+    scope: per_split
+    splits: [test]
+    dimension: answer_meaning
+    disposition: enforced
+
+  - id: test_answer_format_coverage
+    requirement: [R-7]
+    arithmetic: coverage
+    scope: per_split
+    splits: [test]
+    dimension: answer_format
+    disposition: enforced
+
+  - id: test_answer_format_share_range
+    requirement: [R-7]
+    arithmetic: share_range
+    scope: per_split
+    splits: [test]
+    dimension: answer_format
+    minimum: dimensions.answer_format.min
+    maximum: dimensions.answer_format.max
+    disposition: enforced
+
+  - id: test_built_shape_share_floor
+    requirement: [PRD-8, R-4]
+    arithmetic: share_range
+    scope: per_split
+    splits: [test]
+    dimension: geometry_required
+    value: true
+    minimum: release.built_shape_min_share
+    disposition: enforced
+
+  - id: test_step_share
+    requirement: [R-9, PRD-8]
+    arithmetic: share_target
+    scope: per_split
+    splits: [test]
+    dimension: task_reasoning_step_count
+    target: task_reasoning_step_share
+    tolerance: release.share_tolerance
+    disposition: enforced
+
   # A P0-only fallback release sets `task_reasoning_step_share` to the
   # `task_reasoning_step_share_p0_fallback` values; the manifest records the
   # policy version that produced it.

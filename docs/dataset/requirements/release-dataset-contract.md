@@ -514,8 +514,10 @@ for one row.
 | `task_count`, `split_counts` | Tasks in the release, and tasks per `split`. |
 | `program_family_count`, `program_family_split_counts` | CADEvolve program families in the release, and per `split`. |
 | `task_reasoning_step_counts` | Tasks per `task_reasoning_step_count`. |
+| `split_task_reasoning_step_counts` | Tasks per `task_reasoning_step_count` inside each `split`, so a split's step mix is auditable without the release table. |
 | `warmup_task_count` | Tasks with `subset = warmup`. |
 | `distinct_cad_model_count` | Distinct `program_id` values. A CAD model is one program. |
+| `distinct_answer_count` | Distinct correct answers, the same set `answer_set_sha256` hashes. |
 | `answer_set_sha256` | SHA-256 over the sorted distinct correct answers. |
 | `prompt_template_version`, `prompts_yaml_sha256`, `release_seed` | The template set version and file hash, and the seed `04` rendered from. |
 | `balance_policy_version`, `balance_policy_sha256` | The balance policy version and file hash. |
@@ -528,6 +530,7 @@ for one row.
 | `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. Null in a `skeleton` export. |
 | `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. Null in a `skeleton` export. |
 | `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. Null in a `skeleton` export. |
+| `family_split_registry_sha256` | SHA-256 of the release's family-to-split registry (`DA-8`). It pins the durable `cadevolve_program_family_id -> split` assignment the next cumulative release reads. Excluded from `release_id`. |
 | `accepted_absences_sha256`, `accepted_absence_count` | SHA-256 of the owner's accepted-absence document and the number of entries it accepts. Null and 0 when no document is supplied, including every `skeleton` export. |
 
 The manifest is not a table. It describes the release and is never passed to
@@ -554,9 +557,10 @@ its id.
 The external benchmark fields are not identity inputs. They are P1 validation
 provenance: the benchmark set changes no release row, only whether the transfer
 overlap check passes. `05` records them in the P1 manifest and excludes them
-from `release_id`, as it does the three dataset release review ledger hashes.
-The run manifest pins them because they are declared run inputs, so they are
-part of `run_id`
+from `release_id`, as it does the three dataset release review ledger hashes and
+the family-to-split registry hash, which summarizes rows the identity already
+pins. The run manifest pins the benchmark fields because they are declared run
+inputs, so they are part of `run_id`
 ([`run-contract.md`](../implementation/run-contract.md#2-run-identity-and-the-run-manifest)).
 
 The id names the generation, not the bytes. A table that differs while every
@@ -611,9 +615,9 @@ table.
 | What this is | The dataset name, `release_id`, implementation scope, task count, and what a task asks for in one paragraph. |
 | What a task is | The prompt parts, the frame convention, and that `prompt` is the user message with no system prompt or answer instruction supplied by the dataset. |
 | Columns | The release table columns, that `prompt` is the only LLM-facing column, and that the answer columns are for training, scoring, and audit. |
-| Counts and splits | Task count, tasks per task reasoning step count, split counts, warmup count, distinct CAD models, and distinct correct answers. Names the test set (R-14). |
+| Counts and splits | Task count, tasks per task reasoning step count, split counts, the per-split task reasoning step distribution, warmup count, distinct CAD models, and distinct correct answers. Names the test set (R-14). |
 | Answer conventions | The table below. |
-| Provenance | `generator_version`, `upstream_dataset_version`, the selection identity, `balance_policy_version`, `prompt_template_version`, `release_seed`, and the support-table schema version and hash. |
+| Provenance | `generator_version`, `upstream_dataset_version`, the selection identity, `balance_policy_version`, `prompt_template_version`, `release_seed`, the support-table schema version and hash, and the family-to-split registry hash. |
 | Known misses | Every entry in `known_misses`, with its reason, or a statement that the release has none. |
 | Regenerating this release | The inputs listed under Provenance, the entry point at [`../implementation/pipeline/00-end-to-end.md`](../implementation/pipeline/00-end-to-end.md), and the step that rebuilds each artifact from them (R-18). |
 

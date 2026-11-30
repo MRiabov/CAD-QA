@@ -952,6 +952,37 @@ of test fixtures.
 
 ---
 
+### Family-to-split registry
+
+The durable `cadevolve_program_family_id -> split` record a dataset release
+writes as `family-split-registry.parquet`. A later cumulative release honours
+the recorded assignment instead of re-running the greedy split balance over
+every family, so a released family never moves from `train` to `test`. `In
+code:` `FamilySplitRegistryRow`. `Distinct from:` the **Task quota plan**, which
+assigns splits for one release.
+
+---
+
+### Known miss
+
+An enforced release-check miss the owner accepts, with a reason and an owner.
+`05` copies the measured count and bounds from the report row the owner
+accepted; an accepted miss that names no enforced miss is an input error. `In
+code:` `known_misses` in `manifest.json`, supplied by `--known-misses`.
+`Distinct from:` a `reported` check, which never blocks and has nothing to
+accept.
+
+---
+
+### Per-split check
+
+A release check with `scope: per_split` that measures one release split as its
+own population, with report scope `split_<name>`. Per-split coverage unions the
+task reasoning step counts in that split; a per-split step-mix check is what
+requires the split to carry each step count.
+
+---
+
 ### CAD graph kernel-oracle differential
 
 The comparison of the persisted CAD graph with a plain CadQuery and OCP

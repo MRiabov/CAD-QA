@@ -28,11 +28,21 @@ does not cover. The test asserts the evaluator's declared set is the typed
 `MustExtractCapability` slice, not a parse of the doc, and that a removed cell
 is a contract change rather than a silent pass.
 
-`test_05_known_miss` — an enforced miss listed in `known_misses` proceeds and
-the manifest carries the accepted reason. The same release without the entry
-blocks and names the check. An entry that matches no enforced miss stops the
-export, because an acceptance that names nothing is a stale decision, and a
-policy with no checks evaluates no miss at all.
+`test_05_known_miss` — an enforced miss listed in the `--known-misses`
+document proceeds, and the manifest carries the accepted reason and the report's
+measured counts and bounds. The same release without the entry blocks and names
+the check. An entry that matches no enforced miss, or matches a
+`reported`/`deferred` row, stops the export, because an acceptance that names
+nothing is a stale decision; an entry without a reason or owner is a usage
+error.
+
+`test_05_per_split_scope` — `scope: per_split` emits one row per requested
+split with scope `split_<name>`. Per-split coverage unions the step counts in
+the split, so a split that omits a value blocks. A per-split `share_target` on
+`task_reasoning_step_count` blocks a split that omits a step count. A per-split
+`count_floor` counts distinct values in the split. `splits` narrows the rows,
+and `split` or `extraction_capability` under `per_split` fails policy
+validation.
 
 `test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, an
 unknown `validation_mode`, a duplicate `id`, or a bound reference that does not

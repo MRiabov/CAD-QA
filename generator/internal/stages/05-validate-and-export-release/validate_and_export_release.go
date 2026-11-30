@@ -106,6 +106,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	registry := familySplitRegistry(table)
 	absenceLedgerPath := ""
 	if input.Checks.EffectiveValidationMode() == shared.ValidationModeFull {
 		absenceLedgerPath, err = deriveAndWriteAbsenceLedger(input, releaseID, failures, completeness)
@@ -148,6 +149,22 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		cleanup()
 		return Output{}, err
 	}
+	registryFile := filepath.Join(staging, "family-split-registry.parquet")
+	if err := shared.WriteParquetPart(registryFile, registry, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem05ValidateAndExportRelease,
+		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		SchemaVersion:          FamilySplitRegistrySchemaVersion,
+		GeneratorVersion:       input.GeneratorVersion,
+		Complete:               true,
+	}); err != nil {
+		cleanup()
+		return Output{}, err
+	}
+	registryHash, err := shared.SHA256File(registryFile)
+	if err != nil {
+		cleanup()
+		return Output{}, err
+	}
 	if absenceLedgerPath != "" {
 		if err := copyFile(absenceLedgerPath, filepath.Join(staging, "absence-ledger.parquet")); err != nil {
 			cleanup()
@@ -168,11 +185,13 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		absenceLedgerHashText := string(absenceLedgerHash)
 		manifest.AbsenceLedgerSHA256 = &absenceLedgerHashText
 	}
+	registryHashText := string(registryHash)
+	manifest.FamilySplitRegistrySHA256 = &registryHashText
 	if err := shared.WriteJSONAtomic(filepath.Join(staging, "manifest.json"), manifest); err != nil {
 		cleanup()
 		return Output{}, err
 	}
-	if err := os.WriteFile(filepath.Join(staging, "dataset-card.md"), []byte(datasetCard(manifest)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(staging, "dataset-card.md"), []byte(datasetCard(manifest, table)), 0o644); err != nil {
 		cleanup()
 		return Output{}, err
 	}

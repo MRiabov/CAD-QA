@@ -34,6 +34,8 @@ READ:
 - the run manifest; under the `full` validation mode, the dataset release task
   review ledger and the dataset release geometry residual ledger, at
   `--review-ledger` and `--residual-ledger`
+- the owner's accepted misses, from `--known-misses`; each entry names a report
+  row and its reason, and the measured counts are copied from the report
 
 WRITE:
 
@@ -89,6 +91,10 @@ TRANSFORM:
   in [`release-checks.md`](05-validate-and-export-release/release-checks.md); a
   check not in the file is not run, and a report row whose check is not in the
   file is a defect
+- `scope: per_split` emits one row per split, `split_<name>`; `splits` narrows
+  it. Per-split coverage unions the step counts in that split, and a per-split
+  `share_target` on `task_reasoning_step_count` checks the split's step mix.
+  The P0 policy checks the `test` split this way (`DA-6`)
 - `05` holds no share of its own
 - never drop a task to make a share fit
 
@@ -176,6 +182,11 @@ TRANSFORM:
   `checks_policy_version`, and `checks_policy_sha256`
 - record prompt template version, `prompts.yaml` SHA-256, and
   `RenderConfig.release_seed`
+- write `family-split-registry.parquet`, one row per family in the release with
+  its split, sorted by family id; record `family_split_registry_sha256`, which
+  is release provenance and is excluded from `release_id`
+- record `distinct_answer_count` and `split_task_reasoning_step_counts`; every
+  card number is copied from the manifest
 - under the `full` validation mode, require the support table schema version and
   hash to equal the plan's, and record both in the manifest; never copy the
   table into the release. `skeleton` records both as null
@@ -206,18 +217,21 @@ TRANSFORM:
   `external_benchmark_revision`, `external_benchmark_split`,
   `external_benchmark_program_set_sha256`, `task_count`, `split_counts`,
   `program_family_count`, `program_family_split_counts`,
-  `task_reasoning_step_counts`, `warmup_task_count`, `distinct_cad_model_count`,
+  `task_reasoning_step_counts`, `split_task_reasoning_step_counts`,
+  `warmup_task_count`, `distinct_cad_model_count`, `distinct_answer_count`,
   `answer_set_sha256`, `prompt_template_version`, `prompts_yaml_sha256`,
   `release_seed`, `balance_policy_version`, `balance_policy_sha256`,
   `checks_policy_version`, `checks_policy_sha256`, `review_ledger_sha256`,
-  `absence_ledger_sha256`, `residual_ledger_sha256`, `support_schema_version`,
+  `absence_ledger_sha256`, `residual_ledger_sha256`,
+  `family_split_registry_sha256`, `support_schema_version`,
   `support_table_sha256`, `checks`, `known_misses`, `failure_count`
 
 WRITE:
 
 - `ReleaseArtifacts` `(release_id)` → `release.parquet`, `failures.parquet`,
-  `manifest.json`, `dataset-card.md`; under the `full` validation mode also
-  `review-ledger.parquet`, `absence-ledger.parquet`, `residual-ledger.parquet`
+  `manifest.json`, `dataset-card.md`, `family-split-registry.parquet`; under the
+  `full` validation mode also `review-ledger.parquet`,
+  `absence-ledger.parquet`, `residual-ledger.parquet`
 - `ReleaseManifest` → the fields above
 - the release directory is staged and renamed; `release/current` is replaced
   atomically

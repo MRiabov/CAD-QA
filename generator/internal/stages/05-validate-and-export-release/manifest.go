@@ -27,11 +27,18 @@ func buildManifest(
 	splitCounts := map[iocontracts.Split]int{}
 	familySplits := map[string]iocontracts.Split{}
 	stepCounts := map[int]int{}
+	splitStepCounts := map[iocontracts.Split]map[int]int{}
+	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
+		splitStepCounts[split] = map[int]int{}
+	}
 	warmup := 0
 	distinctModels := map[string]struct{}{}
 	answerSet := map[answerIdentity]struct{}{}
 	for _, row := range table {
 		splitCounts[row.Split]++
+		if steps, ok := splitStepCounts[row.Split]; ok {
+			steps[row.TaskReasoningStepCount]++
+		}
 		if row.Subset == iocontracts.SubsetWarmup {
 			warmup++
 		}
@@ -97,8 +104,10 @@ func buildManifest(
 		ProgramFamilyCount:                len(familySplits),
 		ProgramFamilySplitCounts:          familySplitCounts,
 		TaskReasoningStepCounts:           stepCounts,
+		SplitTaskReasoningStepCounts:      splitStepCounts,
 		WarmupTaskCount:                   warmup,
 		DistinctCADModelCount:             len(distinctModels),
+		DistinctAnswerCount:               len(answers),
 		AnswerSetSHA256:                   string(answerSetHash),
 		PromptTemplateVersion:             input.PromptTemplateVersion,
 		PromptsYAMLSHA256:                 string(input.Manifest.PolicyFiles.Prompts.SHA256),
@@ -164,26 +173,190 @@ type answerIdentity struct {
 
 func intPointer(value int) *int { return &value }
 
-func datasetCard(manifest iocontracts.ReleaseManifest) string {
+func datasetCard(manifest iocontracts.ReleaseManifest, table iocontracts.ReleaseTable) string {
 	var builder strings.Builder
 	builder.WriteString("# CAD-QA dataset release\n\n")
 	builder.WriteString("## What this is\n\n")
-	fmt.Fprintf(&builder, "This is release `%s`, a `%s` dataset of %d tasks built from %d distinct CAD programs.\n",
-		manifest.ReleaseID, manifest.ImplementationScope, manifest.TaskCount, manifest.DistinctCADModelCount)
+	fmt.Fprintf(&builder, "This is release `%s`, a `%s` dataset of %d tasks built from %d distinct CAD programs in %d CADEvolve program families.\n",
+		manifest.ReleaseID, manifest.ImplementationScope, manifest.TaskCount, manifest.DistinctCADModelCount, manifest.ProgramFamilyCount)
 	builder.WriteString("Each task asks for one measured property of a CadQuery-built solid state.\n\n")
 	builder.WriteString("## What a task is\n\n")
-	builder.WriteString("The `prompt` column is the user message. It carries the program frame convention, the CadQuery program, the question, and no system prompt or answer instruction.\n\n")
+	builder.WriteString("The `prompt` column is the user message. It carries the frame convention (`+x` is right, `+y` is back, `+z` is up), the CadQuery program, the question, and the clue list. The dataset supplies no system prompt and no answer instruction; a harness owns those.\n\n")
 	builder.WriteString("## Columns\n\n")
-	builder.WriteString("`prompt` is the only LLM-facing column. The answer columns are for training, scoring, and audit. `release.parquet` has no `release_id` column; the release identity is in this manifest.\n\n")
-	builder.WriteString("## Splits and counts\n\n")
+	builder.WriteString("`release.parquet` has one row per task. `prompt` is the only LLM-facing column. The answer columns are for training, scoring, and audit: `answer_format`, `answer_meaning`, `gold_answer`, `tolerance`, `scoring_rule`, `choices`, `answer_evidence`, and `answer_sha256`. The file has no `release_id` column; the release identity is in this manifest. The answer-free serving view is produced by `generator eval prompt-only`.\n\n")
+	builder.WriteString("## Counts and splits\n\n")
 	builder.WriteString("| Split | Tasks |\n|---|---|\n")
 	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
 		fmt.Fprintf(&builder, "| %s | %d |\n", split, manifest.SplitCounts[split])
 	}
 	fmt.Fprintf(&builder, "| warmup tasks | %d |\n", manifest.WarmupTaskCount)
-	fmt.Fprintf(&builder, "| failures | %d |\n", manifest.FailureCount)
-	builder.WriteString("\n## Validation\n\n")
-	builder.WriteString("The release was validated under the skeleton validation mode: release-table validation, failure reconciliation, and graph completeness.\n\n")
-	fmt.Fprintf(&builder, "Release table SHA-256: `%s`.\n", manifest.ReleaseTableSHA256)
+	fmt.Fprintf(&builder, "| distinct CAD models | %d |\n", manifest.DistinctCADModelCount)
+	fmt.Fprintf(&builder, "| distinct correct answers | %d |\n\n", manifest.DistinctAnswerCount)
+	builder.WriteString("Task reasoning steps per split:\n\n")
+	builder.WriteString("| Steps | Train | Validation | Test | Release |\n|---|---|---|---|---|\n")
+	steps := sortedStepCounts(manifest)
+	for _, step := range steps {
+		fmt.Fprintf(&builder, "| %d | %d | %d | %d | %d |\n",
+			step,
+			manifest.SplitTaskReasoningStepCounts[iocontracts.SplitTrain][step],
+			manifest.SplitTaskReasoningStepCounts[iocontracts.SplitValidation][step],
+			manifest.SplitTaskReasoningStepCounts[iocontracts.SplitTest][step],
+			manifest.TaskReasoningStepCounts[step],
+		)
+	}
+	builder.WriteString("\nThe `test` split is held out: it is never trained on (R-14).\n\n")
+	builder.WriteString("## Answer conventions\n\n")
+	builder.WriteString("| Convention | The card states |\n|---|---|\n")
+	meanings := answerMeanings(table)
+	for _, meaning := range meanings {
+		fmt.Fprintf(&builder, "| %s | %s |\n", answerMeaningLabel(meaning), answerConvention(meaning))
+	}
+	builder.WriteString("| Answer precision | Four significant figures by default (`DS-REQ-14`). The stated precision is the precision a scorer compares at. |\n")
+	builder.WriteString("| Units | No per-row unit column. CadQuery is unitless; the graph declares a measurement unit for tolerance selection, and this card states the convention once: 1 CAD unit = 1 mm, areas mm², volumes mm³, angles degrees. |\n\n")
+	builder.WriteString("## Provenance\n\n")
+	fmt.Fprintf(&builder, "- `generator_version`: `%s`\n", manifest.GeneratorVersion)
+	fmt.Fprintf(&builder, "- `upstream_dataset_version`: `%s`\n", manifest.UpstreamDatasetVersion)
+	fmt.Fprintf(&builder, "- `external_dataset_manifest_sha256`: `%s`\n", manifest.ExternalDatasetManifestSHA256)
+	fmt.Fprintf(&builder, "- `balance_policy_version`, `balance_policy_sha256`: `%d`, `%s`\n", manifest.BalancePolicyVersion, manifest.BalancePolicySHA256)
+	fmt.Fprintf(&builder, "- `checks_policy_version`, `checks_policy_sha256`: `%d`, `%s`\n", manifest.ChecksPolicyVersion, manifest.ChecksPolicySHA256)
+	fmt.Fprintf(&builder, "- `prompt_template_version`, `prompts_yaml_sha256`: `%s`, `%s`\n", manifest.PromptTemplateVersion, manifest.PromptsYAMLSHA256)
+	fmt.Fprintf(&builder, "- `release_seed`: `%d`\n", manifest.ReleaseSeed)
+	if manifest.SupportSchemaVersion != nil && manifest.SupportTableSHA256 != nil {
+		fmt.Fprintf(&builder, "- `support_schema_version`, `support_table_sha256`: `%s`, `%s`\n", *manifest.SupportSchemaVersion, *manifest.SupportTableSHA256)
+	}
+	if manifest.FamilySplitRegistrySHA256 != nil {
+		fmt.Fprintf(&builder, "- `family_split_registry_sha256`: `%s`\n", *manifest.FamilySplitRegistrySHA256)
+	}
+	fmt.Fprintf(&builder, "- `release_table_sha256`: `%s`\n", manifest.ReleaseTableSHA256)
+	builder.WriteString("\n## Known misses\n\n")
+	if len(manifest.KnownMisses) == 0 {
+		builder.WriteString("This release has no accepted release-check misses.\n\n")
+	} else {
+		builder.WriteString("| Check | Scope | Value | Reason | Owner |\n|---|---|---|---|---|\n")
+		for _, miss := range manifest.KnownMisses {
+			fmt.Fprintf(&builder, "| %s | %s | %s | %s | %s |\n",
+				miss.CheckID, miss.Scope, miss.Value, escapeCard(miss.Reason), miss.Owner)
+		}
+		builder.WriteString("\n")
+	}
+	builder.WriteString("## Regenerating this release\n\n")
+	builder.WriteString("The entry point is `docs/dataset/implementation/pipeline/00-end-to-end.md`. Supply the inputs under Provenance (the external dataset, selection policy, plan and release seeds, balance policy, check policy, prompt templates, tolerance policy, scope constants, and the support-table-verified run), and rerun the pipeline through `05`. The run manifest records the component versions that make each stage reproducible.\n\n")
+	builder.WriteString("## Validation\n\n")
+	mode := "full"
+	if manifest.SupportSchemaVersion == nil {
+		mode = "skeleton"
+	}
+	fmt.Fprintf(&builder, "The release was validated under the `%s` validation mode. Every check row is in `manifest.json`; an enforced miss blocks the export unless `known_misses` records the owner's acceptance.\n", mode)
 	return builder.String()
+}
+
+func sortedStepCounts(manifest iocontracts.ReleaseManifest) []int {
+	seen := map[int]struct{}{}
+	for step := range manifest.TaskReasoningStepCounts {
+		seen[step] = struct{}{}
+	}
+	for _, steps := range manifest.SplitTaskReasoningStepCounts {
+		for step := range steps {
+			seen[step] = struct{}{}
+		}
+	}
+	steps := make([]int, 0, len(seen))
+	for step := range seen {
+		steps = append(steps, step)
+	}
+	sort.Ints(steps)
+	return steps
+}
+
+func answerMeanings(table iocontracts.ReleaseTable) []iocontracts.AnswerMeaning {
+	seen := map[iocontracts.AnswerMeaning]struct{}{}
+	for _, row := range table {
+		seen[row.AnswerMeaning] = struct{}{}
+	}
+	meanings := make([]iocontracts.AnswerMeaning, 0, len(seen))
+	for meaning := range seen {
+		meanings = append(meanings, meaning)
+	}
+	sort.Slice(meanings, func(left, right int) bool {
+		return string(meanings[left]) < string(meanings[right])
+	})
+	return meanings
+}
+
+func answerMeaningLabel(meaning iocontracts.AnswerMeaning) string {
+	switch meaning {
+	case iocontracts.AnswerIdentity:
+		return "Identity"
+	case iocontracts.AnswerVolume:
+		return "Volume"
+	case iocontracts.AnswerArea:
+		return "Area"
+	case iocontracts.AnswerLength:
+		return "Length"
+	case iocontracts.AnswerDistance:
+		return "Distance"
+	case iocontracts.AnswerAngle:
+		return "Angle"
+	case iocontracts.AnswerCount:
+		return "Count"
+	case iocontracts.AnswerRank:
+		return "Rank"
+	case iocontracts.AnswerMembership:
+		return "Membership"
+	case iocontracts.AnswerValidity:
+		return "Validity"
+	case iocontracts.AnswerPosition:
+		return "Position"
+	case iocontracts.AnswerExtent:
+		return "Extent"
+	case iocontracts.AnswerWorkplaneState:
+		return "CadQuery workplane state"
+	case iocontracts.AnswerMaterialChange:
+		return "Material change"
+	case iocontracts.AnswerTopologyChange:
+		return "Topology change"
+	default:
+		return string(meaning)
+	}
+}
+
+func answerConvention(meaning iocontracts.AnswerMeaning) string {
+	switch meaning {
+	case iocontracts.AnswerAngle:
+		return "Two faces: the angle between the outward normals, 0-180 degrees. Two edges: the acute angle between the lines, 0-90 degrees. Degrees. Parallel and perpendicular are renderings of 0 or 180 and 90, not separate values (`DS-REQ-36`)."
+	case iocontracts.AnswerDistance:
+		return "The shortest distance between the two entities' geometry, at their closest points, or from the point to the nearest point of the entity. Millimetres; 0 when they touch or intersect. Never the distance between centroids."
+	case iocontracts.AnswerMaterialChange:
+		return "Signed: added material is positive, a cut is negative."
+	case iocontracts.AnswerPosition:
+		return "The point the question declares: a face area centroid, an edge midpoint, a vertex point, a region center of mass, or a solid state center of mass. A centroid is the measure-weighted center; the center of the bounding box is a different point and is never this answer."
+	case iocontracts.AnswerTopologyChange:
+		return "The signed change in the entity category the question declares."
+	case iocontracts.AnswerMembership:
+		return "Inside or outside. A point within the clear-case margin of a face surface is not used, so \"on the boundary\" is never an answer."
+	case iocontracts.AnswerIdentity:
+		return "Which entity is the answer, returned as a multiple-choice label; the candidate is the entity ID and type for audit."
+	case iocontracts.AnswerVolume:
+		return "The volume of a solid state or region, in mm3."
+	case iocontracts.AnswerArea:
+		return "The area of a face, CadQuery profile, or region, in mm2."
+	case iocontracts.AnswerLength:
+		return "A length, in mm."
+	case iocontracts.AnswerCount:
+		return "A number of entities; an exact integer."
+	case iocontracts.AnswerRank:
+		return "A position in an ordered set; an exact integer."
+	case iocontracts.AnswerExtent:
+		return "A minimum and maximum corner of an axis-aligned bounding box, in mm."
+	case iocontracts.AnswerWorkplaneState:
+		return "The frame of a CadQuery workplane: its origin and direction."
+	case iocontracts.AnswerValidity:
+		return "Whether a shape is valid: true or false."
+	default:
+		return ""
+	}
+}
+
+func escapeCard(text string) string {
+	return strings.ReplaceAll(text, "|", "\\|")
 }
