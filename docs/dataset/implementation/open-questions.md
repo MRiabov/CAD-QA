@@ -297,7 +297,7 @@ into `b-answer-semantics.md`, tighten `near_miss_valid` in `a-construction.md`,
 add a P2 golden record or oracle, move Q6 to `03b`'s resolved questions, and
 delete this entry.
 
-### task-structure Q8 — Vertex target
+### task-structure Q8 — Vertex target and face count
 
 **Owner:**
 [`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
@@ -322,6 +322,12 @@ how should the prompt define it?
   presence depends on the kernel and its tolerances. The plan records a `1e-4`
   hole-radius change that flips a shape from 33 edges and 24 vertices, with
   three one-face edges, to 27 edges and 18 vertices at the same volume.
+- A face's `vertex_count` reads the same topology: a plain cylindrical face
+  reports two vertices, the seam edge's endpoints, and each Boolean split or
+  chamfer intersection adds boundary endpoints. The count is therefore a
+  topological count, not the geometric corners a reader sees. `DS-REQ-45`
+  keeps counts out of P0 clues, so no prompt reads it while this question is
+  open; the corner definition decides both a vertex target and a face count.
 - The stacked oracle already shows the split: its final solid has 22 vertices,
   16 real corners and six seam endpoints. Its clue chain narrows
   22 → 10 → 4 → 2 → 1, while replaying over the 16 real corners gives

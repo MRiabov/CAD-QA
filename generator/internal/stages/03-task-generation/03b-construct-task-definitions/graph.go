@@ -296,11 +296,14 @@ func integerMeasurement(g *graphView, entity uuid.UUID, measurementKind iocontra
 
 // acceptedMeasurementNames are the measurement readings a property clue may
 // name for a target category, from the closed task-clue measurement list in
-// task-structure.md. The order is the canonical fact order.
+// task-structure.md. The order is the canonical fact order. Counts are not in
+// the list: a count is an answer meaning, not a task clue (DS-REQ-45), so a
+// count stays out of a property, comparison, aggregation, or reference
+// condition even though the graph stores it.
 func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 	switch category {
 	case iocontracts.TargetFace:
-		return []string{measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ, measurementEdgeCount, measurementVertexCount}
+		return []string{measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	case iocontracts.TargetEdge:
 		return []string{measurementLength, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	case iocontracts.TargetVertex:
@@ -314,7 +317,7 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 	case iocontracts.TargetFeature:
 		return nil
 	case iocontracts.TargetSolidState:
-		return []string{measurementVolume, measurementFaceCount, measurementEdgeCount, measurementVertexCount, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+		return []string{measurementVolume, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	default:
 		return nil
 	}

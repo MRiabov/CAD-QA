@@ -78,16 +78,16 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "target_category",
     "dimension_value": "edge",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "target_category",
@@ -321,7 +321,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -354,10 +354,10 @@
     "dimension": "clue_type",
     "dimension_value": "comparison",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -399,10 +399,10 @@
     "dimension": "clue_type",
     "dimension_value": "property",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -438,7 +438,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -489,10 +489,10 @@
     "dimension": "clue_reduction_form",
     "dimension_value": "filtered",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_reduction_form",
@@ -795,10 +795,10 @@
     "dimension": "answer_meaning",
     "dimension_value": "identity",
     "task_reasoning_step_count": 4,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_meaning",
@@ -843,16 +843,16 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_meaning",
     "dimension_value": "length",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_meaning",
@@ -984,10 +984,10 @@
     "dimension": "answer_meaning",
     "dimension_value": "position",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_meaning",
@@ -1209,10 +1209,10 @@
     "dimension": "answer_format",
     "dimension_value": "coordinate",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_format",
@@ -1290,10 +1290,10 @@
     "dimension": "answer_format",
     "dimension_value": "multiple_choice",
     "task_reasoning_step_count": 4,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_format",
@@ -1344,9 +1344,9 @@
     "dimension": "answer_format",
     "dimension_value": "number",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   }
 ]

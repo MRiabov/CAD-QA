@@ -55,7 +55,8 @@ that show it. It covers the table-level findings of
 option length and repeated noun phrases, the correct-choice position
 distribution, grading tolerance against the stated precision, scientific
 notation in prose, the indefinite article, zero and zero-extent answers,
-provenance clues, answer-equivalent set size, and the release mix.
+provenance clues, answer-equivalent set size, the release mix, and count clues
+(`B13`).
 
 A `clear` on `census` is not a review verdict. It says the number a finding
 named has changed; whether the underlying behaviour is fixed is a question for
@@ -71,5 +72,5 @@ do not sweep the release.
 
 The tool's own arithmetic is pinned by
 [`tests/manual_verification/test_check_release_findings.py`](../../../../tests/manual_verification/test_check_release_findings.py)
-for the tolerance rule, the notation rule, the label distribution, and the
-repeat rule.
+for the tolerance rule, the notation rule, the label distribution, the repeat
+rule, and the count-clue rule.

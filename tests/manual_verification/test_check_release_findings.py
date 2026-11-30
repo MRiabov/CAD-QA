@@ -17,6 +17,7 @@ sys.path.insert(0, str(TOOLS))
 from check_release_findings import (
     ReleaseTask,
     Status,
+    count_clue_findings,
     expected_tolerance,
     label_findings,
     option_findings,
@@ -148,6 +149,29 @@ def test_option_findings_clear_a_short_option() -> None:
         label="A",
     )
     assert option_findings([task]).status is Status.CLEAR
+
+
+def test_count_clue_findings_flag_a_count_condition() -> None:
+    prompt = (
+        "```python\nresult = 1\n```\n\n"
+        "What is the midpoint of the target edge?\n\n"
+        "1. The target edge is an edge of a face whose vertex count is greater than 4.5.\n"
+    )
+    task = make_task(prompt=prompt)
+    finding = count_clue_findings([task])
+    assert finding.status is Status.OPEN
+    assert "1 prompts" in finding.detail
+    assert finding.examples == ["cadqatask:0"]
+
+
+def test_count_clue_findings_clear_a_count_answer() -> None:
+    prompt = (
+        "```python\nresult = 1\n```\n\n"
+        "What is the number of faces of the target solid state?\n"
+    )
+    finding = count_clue_findings([make_task(prompt=prompt)])
+    assert finding.status is Status.CLEAR
+    assert "0 prompts" in finding.detail
 
 
 def test_a_release_with_no_multiple_choice_is_clear() -> None:

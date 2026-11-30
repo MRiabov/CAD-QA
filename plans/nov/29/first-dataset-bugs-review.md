@@ -2,8 +2,8 @@
 
 # First dataset release — bug review, 2026-11-29
 
-**Status:** review record, 2026-11-29, updated the same day after `B2`, `B3`,
-and `B5` landed and `B7` was reproduced. It logs what a review of the
+**Status:** review record, 2026-11-29, updated 2026-11-30 after `B13` landed.
+It logs what a review of the
 `w5-plan-full-pool` `run0007` release found, the evidence for each finding,
 and the code or document that owns it. It owns order and state; it owns no
 contract. A behaviour change named here is written into its owner document
@@ -54,11 +54,13 @@ unusable for training.
 | B10 | Prompt copy is hardcoded in Go | all | contract breach | no | open |
 | B11 | The answer-equivalent set reaches 184 entities | 78 | by design, revisit | no | open |
 | B12 | The release mix misses the balance policy | all | expected in skeleton | no | open |
+| B13 | Counts are stated as clues after `DS-REQ-45` removed them | 1,583 | stale vocabulary | yes | fixed, `ad382b2` |
 
-B1–B3 and B6 are the ones I would fix before the owner's manual pass, because
-the manual pass cannot judge a row whose options are 6 kB of run-on text, whose
-grading tolerance accepts half an answer, or whose gold answer is zero because
-the program built nothing.
+B1–B3, B6, and B13 are the ones I would fix before the owner's manual pass,
+because the manual pass cannot judge a row whose options are 6 kB of run-on
+text, whose grading tolerance accepts half an answer, whose gold answer is zero
+because the program built nothing, or whose clue asks about a kernel-topology
+count that is both fractional and invisible.
 
 ## 2. Findings
 
@@ -523,6 +525,78 @@ validation mode. The four missing answer meanings and the missing target
 category are the `P0-W4b` vocabulary gap, not a balance miss, and they are
 already tracked by the plan.
 
+### B13 — counts are still stated as clues, and a face's vertex count is topological
+
+**Observed.** The owner rejected
+`cadqatask:001234c674f30466bf29d1103add22c970cfec25053e66b9bd4bf6bc8af71157`
+because its first clue reads:
+
+```text
+1. The target edge is an edge of a face whose vertex count is greater than 4.5.
+```
+
+Two things are wrong with the sentence: a vertex count is an integer, so a
+fractional threshold is not the quantity the noun names; and a face's vertex
+count is a B-rep topological count, not the corners a reader sees.
+
+**Evidence.** 1,583 of 8,132 prompts state a face, edge, or vertex count as a
+condition (`census` B13). 1,317 of those state a fractional threshold such as
+`greater than 4.5`, `less than 1.5`, or `greater than 10.5`; 1,028 are the
+vertex-count form. The observed task's final state has 51 faces: the cylinders
+report 2 or 4 vertices and the large conical face reports 32. Those numbers are
+not a bug in the graph's count. A plain OCCT cylinder face has two vertices, the
+seam edge's endpoints at the top and bottom; each boolean split or chamfer
+intersection adds boundary edges and their endpoints, and the 32-vertex cone is
+the outer revolved face pierced by sixteen holes. The graph definition is
+"distinct vertices reached by the face's edges", which is exactly that
+topological count.
+
+**Where.** `DS-REQ-45` (accepted 2026-11-29, `a6ec510`) removed counts from the
+task-clue measurement list: "Count is an answer meaning, not a task clue ... no
+P0 or P1 task states a count as a condition on the target." The constructor was
+not changed with it.
+`03b`'s `graph.go::acceptedMeasurementNames`
+still returned `face_count`, `edge_count`, and `vertex_count` for
+`solid_state` and `face`. `facts.go::measurementSpecs` then emitted a property
+threshold for each adjacent pair, and `graph.go::measuredObjectSets` emitted the
+same cut as a reference condition. Thresholds come from
+`facts.go::cutThreshold`, the canonical midpoint of two adjacent readings, so
+the adjacent counts 4 and 5 become `4.5` rather than a boundary a count could
+have.
+
+**Why it matters.** This is a contract breach, not a formatting preference. It
+also produces the worst kind of clue: the model is asked to count B-rep vertices
+it cannot see, including seam and split vertices, and the prompt states a
+fraction the quantity cannot take. `DS-REQ-45` rejected count clues for the
+yield reason too: on the prismatic pool a count is usually constant or already
+selected by surface kind, position, area, or `adjacent_to`.
+
+**Fixed 2026-11-30 in `ad382b2`.** The three counts leave
+`acceptedMeasurementNames`; they stay stored graph measurements and the
+solid-state Count answer still reads `face_count`, so the answer path is
+untouched.
+`TestCountsAreNotTaskClues` pins the list and checks that a synthetic graph with
+count readings emits no count property, relation reference, or measured
+reference set. The regenerated support table shifts its witness for several
+cells and turns the step-5 cells supported, because the stale count facts were
+rejecting constructions the remaining vocabulary covers.
+
+The corner question is separate and stays open: should a face's `vertex_count`
+mean geometric corners rather than every B-rep vertex? That is the face-side of
+`task-structure` Q8 / `P2-W6`, now recorded there. No P0 prompt reads the
+measurement meanwhile.
+
+**Reproduce.**
+
+```bash
+uv run python tools/manual-verification/check_release_findings.py census \
+  --release runs/manual_verification/w5-plan-full-pool/runs/run0007/release/current
+```
+
+`B13 [open]` reports the 1,583 prompts and names
+`cadqatask:001234c674f30466bf29d1103add22c970cfec25053e66b9bd4bf6bc8af71157`.
+Run0007 predates `ad382b2`, so the census on a re-export should read `clear`.
+
 ## 3. What is good
 
 - **Answers are right.** 67 of 67 sampled rows that can be recomputed from the
@@ -561,7 +635,7 @@ RELEASE=runs/manual_verification/w5-plan-full-pool/runs/run0007/release/current
 GRAPH=runs/manual_verification/w5-plan-full-pool/runs/run0007/02c-build-cad-graph/parts
 CHECK="uv run python tools/manual-verification/check_release_findings.py"
 
-# B1, B2, B3, B4, B5, B6, B8, B11, B12 in one pass, with task IDs
+# B1, B2, B3, B4, B5, B6, B8, B11, B12, B13 in one pass, with task IDs
 $CHECK census --release $RELEASE
 
 # B7: the region answer against the created body and the material delta

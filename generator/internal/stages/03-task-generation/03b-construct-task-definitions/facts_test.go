@@ -12,6 +12,8 @@ import (
 // syntheticFace is one face the synthetic graph carries.
 type syntheticFace struct {
 	area            float64
+	edgeCount       *int64
+	vertexCount     *int64
 	faceSurfaceKind iocontracts.FaceSurfaceKind
 	positions       []iocontracts.FramePosition
 }
@@ -78,6 +80,12 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 			Unit:             iocontracts.UnitSquareMillimetre,
 		}
 		keys = append(keys, key)
+		if face.edgeCount != nil {
+			addIntegerMeasurement(graph, key, iocontracts.MeasureEdgeCount, *face.edgeCount)
+		}
+		if face.vertexCount != nil {
+			addIntegerMeasurement(graph, key, iocontracts.MeasureVertexCount, *face.vertexCount)
+		}
 	}
 	volume := 1000.0
 	graph.measurements[measurementKey{subject: state.EntityKey, measurementKind: iocontracts.MeasureVolume}] = iocontracts.GraphMeasurement{
@@ -89,6 +97,76 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		Unit:             iocontracts.UnitCubicMillimetre,
 	}
 	return graph, keys
+}
+
+// addIntegerMeasurement stores one count reading on a synthetic entity.
+func addIntegerMeasurement(graph *graphView, subject uuid.UUID, measurementType iocontracts.MeasurementType, value int64) {
+	graph.measurements[measurementKey{subject: subject, measurementKind: measurementType}] = iocontracts.GraphMeasurement{
+		ProgramID:        graph.programID,
+		MeasurementID:    uuid.New(),
+		SubjectEntityKey: subject,
+		MeasurementType:  measurementType,
+		Value:            iocontracts.MeasurementValue{ValueKind: iocontracts.MeasurementValueInteger, Integer: &value},
+		Unit:             iocontracts.UnitUnitless,
+	}
+}
+
+// countMeasurements are the stored count readings. A count is an answer
+// meaning, not a task clue (DS-REQ-45).
+func countMeasurements() []string {
+	return []string{measurementFaceCount, measurementEdgeCount, measurementVertexCount}
+}
+
+func TestCountsAreNotTaskClues(t *testing.T) {
+	four, five := int64(4), int64(5)
+	graph, keys := syntheticGraph(t, []syntheticFace{
+		{area: 50, edgeCount: &four, vertexCount: &four, faceSurfaceKind: iocontracts.FaceSurfaceCylinder},
+		{area: 100, edgeCount: &five, vertexCount: &five, faceSurfaceKind: iocontracts.FaceSurfaceCone},
+	})
+	projected, err := projectAnswers(graph, iocontracts.TargetFace, iocontracts.AnswerArea, iocontracts.FormatNumber)
+	if err != nil {
+		t.Fatalf("project: %v", err)
+	}
+	counts := countMeasurements()
+	for _, category := range []iocontracts.TargetCategory{
+		iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge,
+		iocontracts.TargetVertex, iocontracts.TargetRegion, iocontracts.TargetOperation,
+	} {
+		for _, name := range acceptedMeasurementNames(category) {
+			for _, count := range counts {
+				if name == count {
+					t.Fatalf("acceptedMeasurementNames(%q) still offers the count %q as a clue", category, name)
+				}
+			}
+		}
+	}
+	specs, err := factSpecs(graph, projected)
+	if err != nil {
+		t.Fatalf("fact specs: %v", err)
+	}
+	for _, spec := range specs {
+		if spec.check.Property != nil && isCountName(spec.check.Property.Measurement, counts) {
+			t.Fatalf("a count property fact was emitted: %#v", spec.check.Property)
+		}
+		if spec.check.Relation != nil && spec.check.Relation.Object.Predicate != nil &&
+			isCountName(spec.check.Relation.Object.Predicate.Measurement, counts) {
+			t.Fatalf("a count reference fact was emitted: %#v", spec.check.Relation.Object.Predicate)
+		}
+	}
+	for _, set := range graph.measuredObjectSets(iocontracts.TargetFace, keys) {
+		if set.predicate != nil && isCountName(set.predicate.Measurement, counts) {
+			t.Fatalf("a count reference set was emitted: %#v", set.predicate)
+		}
+	}
+}
+
+func isCountName(name string, counts []string) bool {
+	for _, count := range counts {
+		if name == count {
+			return true
+		}
+	}
+	return false
 }
 
 func TestMeasurementFactsUseMarginSafeMidpoints(t *testing.T) {

@@ -53,6 +53,11 @@ OPTION_LIMIT = 500
 SIGNIFICANT_FIGURES = 4
 EXACT_DOT = 1.0 - 1e-9
 DIRECTION_MARGIN_DEGREES = 1.0
+COUNT_CLUE_RE = re.compile(
+    r"\b(?:face|edge|vertex) count\b[^.\n]{0,80}"
+    r"\b(?:greater than|less than|at least|at most|between|equal to)\b",
+    re.IGNORECASE,
+)
 
 
 class Point3D(BaseModel):
@@ -208,6 +213,7 @@ def census(tasks: list[ReleaseTask]) -> list[Finding]:
     findings.append(provenance_findings(tasks))
     findings.append(equivalence_findings(tasks))
     findings.append(mix_findings(tasks))
+    findings.append(count_clue_findings(tasks))
     return findings
 
 
@@ -412,6 +418,21 @@ def equivalence_findings(tasks: list[ReleaseTask]) -> Finding:
             task.task_id
             for task in sorted(over, key=lambda t: -t.answer_equivalent_count)[:2]
         ],
+    )
+
+
+def count_clue_findings(tasks: list[ReleaseTask]) -> Finding:
+    hits = []
+    for task in tasks:
+        tail = task.prompt.rsplit("```\n\n", 1)[-1]
+        if COUNT_CLUE_RE.search(tail):
+            hits.append(task)
+    return Finding(
+        identifier="B13",
+        title="a count is stated as a task clue",
+        status=Status.OPEN if hits else Status.CLEAR,
+        detail=f"{len(hits)} prompts state a face, edge, or vertex count as a condition",
+        examples=[task.task_id for task in hits[:2]],
     )
 
 
