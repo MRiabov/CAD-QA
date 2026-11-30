@@ -107,6 +107,65 @@ func (t *DimensionTarget) UnmarshalYAML(yamlNode *yaml.Node) error {
 	return nil
 }
 
+// PolicyShare returns the global share target for one dimension value. A
+// dimension or value with no target uses an equal share, represented as 1
+// before normalization.
+//
+// The definition lives here because both 03a allocate task quotas and 05
+// validate and export release need it: the plan and the release check must
+// agree on the target they measure (03a/b-balance.md#conditional-share).
+func PolicyShare(policy BalancePolicy, dimension, value string) float64 {
+	dimensionPolicy := policy.Dimensions[dimension]
+	target := dimensionPolicy.Target
+	if override, ok := dimensionPolicy.Values[value]; ok && override.Target != nil {
+		target = override.Target
+	}
+	if target == nil || target.Equal {
+		return 1
+	}
+	return target.Share
+}
+
+// ConditionalShares normalizes PolicyShare over the values supported at one
+// scope, so a value's reference share is its global share divided by the sum of
+// the supported values' global shares.
+func ConditionalShares(policy BalancePolicy, dimension string, values []string) map[string]float64 {
+	shares := map[string]float64{}
+	sum := 0.0
+	for _, value := range values {
+		share := PolicyShare(policy, dimension, value)
+		shares[value] = share
+		sum += share
+	}
+	if sum <= 0 {
+		for _, value := range values {
+			shares[value] = 1
+		}
+		sum = float64(len(values))
+	}
+	for _, value := range values {
+		shares[value] /= sum
+	}
+	return shares
+}
+
+// shareEpsilon absorbs binary floating-point noise in a share product, so a
+// bound that is exact in decimal stays exact in counts. Without it
+// 0.05 * 10000 is 500.00000000000006 and rounds up to 501.
+const shareEpsilon = 1e-9
+
+// CeilShare converts a lower-bound share to a count. A lower bound rounds up,
+// so an accepted count is inside the range in shares too.
+func CeilShare(share float64, denominator int) int {
+	return int(math.Ceil(share*float64(denominator) - shareEpsilon))
+}
+
+// FloorShare converts an upper-bound share to a count. An upper bound rounds
+// down, for the same reason.
+func FloorShare(share float64, denominator int) int {
+	return int(math.Floor(share*float64(denominator) + shareEpsilon))
+}
+
 // LoadBalancePolicy reads and validates one balance.yaml file. Unknown fields
 // are a load error, not a silently ignored setting.
 func LoadBalancePolicy(path string) (BalancePolicy, error) {

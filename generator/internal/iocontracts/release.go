@@ -136,30 +136,55 @@ type ReleaseManifest struct {
 	FailureCount                      int                 `json:"failure_count"`
 }
 
-// CheckReportRow is one coverage or balance report row.
+// CheckOutcome is a release check's outcome.
+type CheckOutcome string
+
+const (
+	CheckOutcomePass          CheckOutcome = "pass"
+	CheckOutcomeMiss          CheckOutcome = "miss"
+	CheckOutcomeSuperseded    CheckOutcome = "superseded"
+	CheckOutcomeNotApplicable CheckOutcome = "not_applicable"
+	CheckOutcomeDeferred      CheckOutcome = "deferred"
+)
+
+// CheckReportRow is one coverage or balance report row. The coverage and
+// set_equal row carries value lists; the balance row carries counts. Both
+// carry the support-table cell provenance when they name one cell.
+//
+// The four set fields are sorted, so the report does not depend on map
+// iteration order (05-validate-and-export-release/release-checks.md#the-report).
 type CheckReportRow struct {
-	CheckID       string  `json:"check_id"`
-	Arithmetic    string  `json:"arithmetic"`
-	Scope         string  `json:"scope"`
-	Dimension     string  `json:"dimension"`
-	Value         string  `json:"value"`
-	SupportedCell *bool   `json:"supported_cell"`
-	ReasonCode    *string `json:"reason_code"`
-	Observed      string  `json:"observed"`
-	MinimumCount  *int    `json:"minimum_count"`
-	MaximumCount  *int    `json:"maximum_count"`
-	Outcome       string  `json:"outcome"`
-	Disposition   string  `json:"disposition"`
-	Detail        string  `json:"detail"`
+	CheckID       string       `json:"check_id"`
+	Arithmetic    string       `json:"arithmetic"`
+	Scope         string       `json:"scope"`
+	Dimension     string       `json:"dimension"`
+	Value         string       `json:"value"`
+	SupportedCell *bool        `json:"supported_cell"`
+	ReasonCode    *string      `json:"reason_code"`
+	Supported     []string     `json:"supported"`
+	Observed      []string     `json:"observed"`
+	Missing       []string     `json:"missing"`
+	Unexpected    []string     `json:"unexpected"`
+	Count         *int         `json:"count"`
+	Denominator   *int         `json:"denominator"`
+	MinimumCount  *int         `json:"minimum_count"`
+	MaximumCount  *int         `json:"maximum_count"`
+	Outcome       CheckOutcome `json:"outcome"`
+	Disposition   string       `json:"disposition"`
+	Detail        string       `json:"detail"`
 }
 
 // KnownMiss is one accepted miss.
 type KnownMiss struct {
-	CheckID string `json:"check_id"`
-	Scope   string `json:"scope"`
-	Value   string `json:"value"`
-	Reason  string `json:"reason"`
-	Owner   string `json:"owner"`
+	CheckID      string `json:"check_id"`
+	Scope        string `json:"scope"`
+	Value        string `json:"value"`
+	Count        *int   `json:"count"`
+	Denominator  *int   `json:"denominator"`
+	MinimumCount *int   `json:"minimum_count"`
+	MaximumCount *int   `json:"maximum_count"`
+	Reason       string `json:"reason"`
+	Owner        string `json:"owner"`
 }
 
 // ReleaseArtifacts is the release directory.

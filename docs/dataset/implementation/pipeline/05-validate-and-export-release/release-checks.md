@@ -361,6 +361,10 @@ accepted row:
 visible rather than absent, and a report that omits a check is itself a
 rejection.
 
+An entry in `known_misses` that matches no enforced miss is an input error:
+it names a decision that no longer applies to this release, and `05` refuses
+the export rather than record a stale acceptance.
+
 ## Bound arithmetic
 
 Every bound becomes an integer count before anything is compared:
@@ -464,7 +468,9 @@ values, so a row per value would bury the answer in the manifest, and the cap
 only needs the offenders.
 
 Rows are sorted by check name, then scope, then value, so two runs over the same
-release produce the same report.
+release produce the same report. The supported, observed, missing, and
+unexpected lists inside a row are sorted too, so the report does not depend on
+map iteration order.
 
 ## Not here
 

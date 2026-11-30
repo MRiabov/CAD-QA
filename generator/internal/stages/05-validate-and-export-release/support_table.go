@@ -67,6 +67,22 @@ func verifySupportTable(input Input) (*SupportTableRef, error) {
 	return &SupportTableRef{SchemaVersion: schemaVersion, SHA256: string(hash)}, nil
 }
 
+// readSupportRows reads the run's support table rows. A policy that lists no
+// checks reads no table, so a skeleton export keeps working without one.
+func readSupportRows(input Input) ([]iocontracts.TaskReasoningStepSupportRow, error) {
+	if len(input.Checks.Checks) == 0 {
+		return nil, nil
+	}
+	if input.SupportTablePath == "" {
+		return nil, fmt.Errorf("05: the check policy lists checks but the run has no support table")
+	}
+	rows, err := shared.ReadParquet[iocontracts.TaskReasoningStepSupportRow](input.SupportTablePath)
+	if err != nil {
+		return nil, fmt.Errorf("read support table rows: %w", err)
+	}
+	return rows, nil
+}
+
 // readPlanForSupport reads the current 03a plan revision.
 func readPlanForSupport(paths []string) (iocontracts.TaskQuotaPlan, error) {
 	ordered := append([]string{}, paths...)

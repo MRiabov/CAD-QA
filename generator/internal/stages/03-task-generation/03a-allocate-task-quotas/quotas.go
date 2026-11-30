@@ -227,43 +227,6 @@ func coverageCounts(total int, weights map[string]float64, seed int64, key strin
 	return counts
 }
 
-// conditionalShares normalizes the global quota shares over the values
-// supported at one task reasoning step count (03a b-balance.md).
-func conditionalShares(policy shared.BalancePolicy, dimension string, values []string) map[string]float64 {
-	shares := map[string]float64{}
-	sum := 0.0
-	for _, value := range values {
-		share := dimensionShare(policy, dimension, value)
-		shares[value] = share
-		sum += share
-	}
-	if sum <= 0 {
-		for _, value := range values {
-			shares[value] = 1
-		}
-		sum = float64(len(values))
-	}
-	for _, value := range values {
-		shares[value] /= sum
-	}
-	return shares
-}
-
-// dimensionShare returns the global share target for one dimension value. A
-// dimension or value with no target uses an equal share, which is represented
-// as 1 before normalization.
-func dimensionShare(policy shared.BalancePolicy, dimension, value string) float64 {
-	dimensionPolicy := policy.Dimensions[dimension]
-	target := dimensionPolicy.Target
-	if override, ok := dimensionPolicy.Values[value]; ok && override.Target != nil {
-		target = override.Target
-	}
-	if target == nil || target.Equal {
-		return 1
-	}
-	return target.Share
-}
-
 // dimensionBounds returns the acceptance range for one dimension value. A
 // lower bound rounds up and an upper bound rounds down (c-quota-allocation.md).
 // The plan caps and the plan minimum are release-level shares; clue type is
@@ -313,11 +276,11 @@ func floorShare(share *float64, total int, fallback int) int {
 	if share == nil {
 		return fallback
 	}
-	return int(math.Floor(*share * float64(total)))
+	return shared.FloorShare(*share, total)
 }
 
 func ceilShare(share float64, total int) int {
-	return int(math.Ceil(share * float64(total)))
+	return shared.CeilShare(share, total)
 }
 
 func ceilHalf(value int) int {
@@ -359,7 +322,7 @@ func dimensionTargets(policy shared.BalancePolicy, step int, dimension iocontrac
 	}
 	sorted := slices.Clone(values)
 	sort.Slice(sorted, func(left, right int) bool { return sorted[left] < sorted[right] })
-	shares := conditionalShares(policy, string(dimension), sorted)
+	shares := shared.ConditionalShares(policy, string(dimension), sorted)
 	counts := coverageCounts(total, shares, seed, fmt.Sprintf("dimension|%s|%d", dimension, step))
 	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
 	for _, value := range sorted {
@@ -529,7 +492,7 @@ func familyDimensionTargets(policy shared.BalancePolicy, step int, dimension ioc
 	}
 	sorted := slices.Clone(values)
 	sort.Slice(sorted, func(left, right int) bool { return sorted[left] < sorted[right] })
-	shares := conditionalShares(policy, string(dimension), sorted)
+	shares := shared.ConditionalShares(policy, string(dimension), sorted)
 	counts := coverageCounts(total, shares, seed, fmt.Sprintf("family-dimension|%s|%s|%d", family, dimension, step))
 	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
 	for _, value := range sorted {

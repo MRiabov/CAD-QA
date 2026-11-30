@@ -590,16 +590,31 @@ type MeasurementCompleteness struct {
 	ActualOrigin      ExpectedOrigin     `parquet:"actual_source"`
 }
 
+// DerivedPredicateCompleteness is one derived-predicate completeness row. A
+// derived predicate is not a stored graph row, so it has no expected or actual
+// count: it is complete when every primitive reference exists and the rule
+// version is the constructor version
+// (extraction/graph-completeness.md#8-1-derived-predicates).
+type DerivedPredicateCompleteness struct {
+	Predicate     string                  `parquet:"predicate"`
+	Form          string                  `parquet:"form"`
+	RuleVersion   string                  `parquet:"rule_version"`
+	PrimitiveRefs []EvidenceRef           `parquet:"primitive_refs"`
+	Present       bool                    `parquet:"present"`
+	Disposition   CompletenessDisposition `parquet:"disposition"`
+}
+
 // GraphCompletenessReport is written by 02c next to the graph.
 type GraphCompletenessReport struct {
-	ProgramID               string                       `parquet:"program_id"`
-	GraphArtifactSHA256     string                       `parquet:"graph_artifact_sha256"`
-	ExtractorVersion        string                       `parquet:"extractor_version"`
-	CanonicalizationVersion string                       `parquet:"canonicalization_version"`
-	TolerancePolicyVersion  int                          `parquet:"tolerance_policy_version"`
-	TolerancePolicySHA256   string                       `parquet:"tolerance_policy_sha256"`
-	Rows                    []RelationCompleteness       `parquet:"rows"`
-	EntityRows              []CADGraphEntityCompleteness `parquet:"node_rows"`
-	MeasurementRows         []MeasurementCompleteness    `parquet:"measurement_rows"`
-	Disposition             CompletenessDisposition      `parquet:"disposition"`
+	ProgramID               string                         `parquet:"program_id"`
+	GraphArtifactSHA256     string                         `parquet:"graph_artifact_sha256"`
+	ExtractorVersion        string                         `parquet:"extractor_version"`
+	CanonicalizationVersion string                         `parquet:"canonicalization_version"`
+	TolerancePolicyVersion  int                            `parquet:"tolerance_policy_version"`
+	TolerancePolicySHA256   string                         `parquet:"tolerance_policy_sha256"`
+	Rows                    []RelationCompleteness         `parquet:"rows"`
+	EntityRows              []CADGraphEntityCompleteness   `parquet:"node_rows"`
+	MeasurementRows         []MeasurementCompleteness      `parquet:"measurement_rows"`
+	DerivedRows             []DerivedPredicateCompleteness `parquet:"derived_rows"`
+	Disposition             CompletenessDisposition        `parquet:"disposition"`
 }

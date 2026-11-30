@@ -249,33 +249,54 @@ type CheckReport struct {
 	Rows []CheckReportRow `json:"rows"`
 }
 
+type CheckOutcome string
+
+const (
+	CheckOutcomePass          CheckOutcome = "pass"
+	CheckOutcomeMiss          CheckOutcome = "miss"
+	CheckOutcomeSuperseded    CheckOutcome = "superseded"
+	CheckOutcomeNotApplicable CheckOutcome = "not_applicable"
+	CheckOutcomeDeferred      CheckOutcome = "deferred"
+)
+
 type CheckReportRow struct {
-	CheckID      string        `json:"check_id"`
-	Arithmetic   string        `json:"arithmetic"` // coverage | count_floor | share_range | relative_range | share_target | set_equal
-	Scope        string        `json:"scope"`      // a step count or "release"
-	Dimension    string        `json:"dimension"`
-	Value        string        `json:"value"`
+	CheckID       string       `json:"check_id"`
+	Arithmetic    string       `json:"arithmetic"` // coverage | count_floor | share_range | relative_range | share_target | set_equal
+	Scope         string       `json:"scope"`      // "release" or "step_<n>"
+	Dimension     string       `json:"dimension"`
+	Value         string       `json:"value"`
 	SupportedCell *bool        `json:"supported_cell"` // copied from the support table; null when the check has no support cell
-	ReasonCode   *string       `json:"reason_code"` // copied from the support table; null when supported or not applicable
-	Observed     string        `json:"observed"`
-	MinimumCount *int          `json:"minimum_count"`
-	MaximumCount *int          `json:"maximum_count"`
-	Outcome      string        `json:"outcome"`     // pass | miss | superseded | not_applicable | deferred
-	Disposition  string        `json:"disposition"` // enforced | reported | deferred
-	Detail       string        `json:"detail"`
+	ReasonCode    *string      `json:"reason_code"`    // copied from the support table; null when supported or not applicable
+	Supported     []string     `json:"supported"`      // the coverage or set_equal supported values, sorted
+	Observed      []string     `json:"observed"`       // the coverage or set_equal observed values, sorted
+	Missing       []string     `json:"missing"`        // supported minus observed
+	Unexpected    []string     `json:"unexpected"`     // observed minus supported
+	Count         *int         `json:"count"`          // the balance row's integer count
+	Denominator   *int         `json:"denominator"`    // the counted population; null when the dimension has none
+	MinimumCount  *int         `json:"minimum_count"`
+	MaximumCount  *int         `json:"maximum_count"`
+	Outcome       CheckOutcome `json:"outcome"`
+	Disposition   string       `json:"disposition"` // enforced | reported | deferred
+	Detail        string       `json:"detail"`
 }
 
 type KnownMiss struct {
-	CheckID string `json:"check_id"`
-	Scope   string `json:"scope"`
-	Value   string `json:"value"`
-	Reason  string `json:"reason"`
-	Owner   string `json:"owner"`
+	CheckID      string `json:"check_id"`
+	Scope        string `json:"scope"`
+	Value        string `json:"value"`
+	Count        *int   `json:"count"`         // copied from the miss the owner accepted
+	Denominator  *int   `json:"denominator"`
+	MinimumCount *int   `json:"minimum_count"`
+	MaximumCount *int   `json:"maximum_count"`
+	Reason       string `json:"reason"`
+	Owner        string `json:"owner"`
 }
 ```
 
 A report row whose check is not listed in `release-checks.yaml` is a defect. The
-rows are sorted by check name, scope, and value before the manifest is written.
+rows are sorted by check name, scope, and value before the manifest is written,
+and the supported, observed, missing, and unexpected lists are sorted as well,
+so the report does not depend on map iteration order.
 
 ## TaskReasoningStepSupportRow (Parquet)
 

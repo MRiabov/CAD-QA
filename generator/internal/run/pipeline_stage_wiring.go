@@ -433,6 +433,10 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	balance, err := shared.LoadBalancePolicy(e.options.Balance)
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
 	if checks.EffectiveValidationMode() != shared.ValidationModeSkeleton {
 		return pipelineStageResult{}, fmt.Errorf("05: the %s validation mode is not implemented in the walking skeleton; pass --checks with a skeleton policy", checks.EffectiveValidationMode())
 	}
@@ -465,6 +469,7 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 		RunNumber:              e.manifest.RunNumber,
 		Manifest:               e.manifest,
 		Checks:                 checks,
+		Balance:                balance,
 		PromptTemplateVersion:  templates.Version,
 		ExternalManifestPath:   filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem01eWriteExternalDatasetManifest), "external-dataset-manifest.json"),
 		ReleaseTableParts:      tableParts,

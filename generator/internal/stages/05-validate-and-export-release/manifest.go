@@ -18,6 +18,7 @@ func buildManifest(
 	releaseID string,
 	tableHash iocontracts.Sha256,
 	supportTable *SupportTableRef,
+	evaluation CheckEvaluation,
 ) (iocontracts.ReleaseManifest, error) {
 	external, err := readExternalManifest(input.ExternalManifestPath)
 	if err != nil {
@@ -68,7 +69,8 @@ func buildManifest(
 	if err != nil {
 		return iocontracts.ReleaseManifest{}, err
 	}
-	graphCompleteness := graphCompletenessRow(completeness)
+	checks := append([]iocontracts.CheckReportRow{graphCompletenessRow(completeness)}, evaluation.Checks...)
+	sortCheckRows(checks)
 	var supportSchemaVersion *string
 	var supportTableSHA256 *string
 	if supportTable != nil {
@@ -107,8 +109,8 @@ func buildManifest(
 		ChecksPolicySHA256:                string(input.Manifest.PolicyFiles.Checks.SHA256),
 		SupportSchemaVersion:              supportSchemaVersion,
 		SupportTableSHA256:                supportTableSHA256,
-		Checks:                            []iocontracts.CheckReportRow{graphCompleteness},
-		KnownMisses:                       nil,
+		Checks:                            checks,
+		KnownMisses:                       evaluation.KnownMisses,
 		ReviewLedgerSHA256:                nil,
 		AbsenceLedgerSHA256:               nil,
 		ResidualLedgerSHA256:              nil,
@@ -135,9 +137,9 @@ func graphCompletenessRow(reports []iocontracts.GraphCompletenessReport) iocontr
 			complete++
 		}
 	}
-	outcome := "pass"
+	outcome := iocontracts.CheckOutcomePass
 	if complete != len(reports) || len(reports) == 0 {
-		outcome = "miss"
+		outcome = iocontracts.CheckOutcomeMiss
 	}
 	return iocontracts.CheckReportRow{
 		CheckID:      "graph_completeness",
@@ -145,7 +147,8 @@ func graphCompletenessRow(reports []iocontracts.GraphCompletenessReport) iocontr
 		Scope:        "release",
 		Dimension:    "program",
 		Value:        "complete_graph",
-		Observed:     fmt.Sprintf("%d/%d", complete, len(reports)),
+		Count:        intPointer(complete),
+		Denominator:  intPointer(len(reports)),
 		MinimumCount: intPointer(len(reports)),
 		Outcome:      outcome,
 		Disposition:  "enforced",

@@ -81,8 +81,14 @@ WRITE:
 TRANSFORM:
 
 - one report row per check and scope value:
-  `check_id, arithmetic, scope, dimension, value, supported_cell, reason_code, observed, minimum_count, maximum_count, outcome, disposition, detail`
-- `known_misses` names the accepted enforced misses, with their reason
+  `check_id, arithmetic, scope, dimension, value, supported_cell, reason_code,
+  supported, observed, missing, unexpected, count, denominator,
+  minimum_count, maximum_count, outcome, disposition, detail`; the four value
+  lists are sorted and empty when the row is a balance row, and `count` and
+  `denominator` are null when the row is a set row
+- `known_misses` names the accepted enforced misses, with their reason and the
+  counts the report measured; an entry that matches no enforced miss is an
+  input error, because an acceptance that names nothing hides a stale decision
 - a report that disagrees with `release.parquet` is a defect, not a second
   opinion
 

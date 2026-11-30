@@ -2,10 +2,10 @@
 //
 // The walking skeleton exports under the skeleton validation mode: it enforces
 // release-table validation, failure reconciliation, and graph_completeness,
-// runs only the checks release-checks.yaml lists, and reads no support table and
-// no review ledger.
-// The absence ledger derivation and its review gate are implemented; the rest of the
-// full review gate lands with P0-W5 and P0-W6c.
+// and reads no support table and no review ledger.
+// The coverage and balance check evaluator, the absence ledger derivation, and
+// the release report rows are implemented. The full-mode review gate over the
+// three ledgers, and the owner's accepted-miss input, still land with P0-W6c.
 package validate_and_export_release
 
 import (
@@ -29,6 +29,7 @@ type Input struct {
 	RunNumber             int
 	Manifest              iocontracts.RunManifest
 	Checks                shared.CheckPolicy
+	Balance               shared.BalancePolicy
 	PromptTemplateVersion string
 	ExternalManifestPath  string
 	ReleaseTableParts     []string
@@ -38,8 +39,12 @@ type Input struct {
 	// SupportTablePath is the run's support/support.parquet. PlanPartPaths names
 	// the 03a plan parts it must match. The full validation mode reads both; the
 	// skeleton mode reads neither.
-	SupportTablePath       string
-	PlanPartPaths          []string
+	SupportTablePath string
+	PlanPartPaths    []string
+	// KnownMisses are the owner's accepted enforced misses. The report rows the
+	// evaluator writes carry the measured counts; an enforced miss without an
+	// entry here refuses the export.
+	KnownMisses            []iocontracts.KnownMiss
 	ReleaseRoot            string
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
@@ -78,6 +83,22 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		return Output{}, err
 	}
 	supportTable, err := verifySupportTable(input)
+	if err != nil {
+		return Output{}, err
+	}
+	supportRows, err := readSupportRows(input)
+	if err != nil {
+		return Output{}, err
+	}
+	evaluation, err := EvaluateChecks(CheckInput{
+		Table:        table,
+		Support:      supportRows,
+		Scope:        input.Manifest.ImplementationScope,
+		Balance:      input.Balance,
+		Policy:       input.Checks,
+		Completeness: completeness,
+		KnownMisses:  input.KnownMisses,
+	})
 	if err != nil {
 		return Output{}, err
 	}
@@ -133,7 +154,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			return Output{}, err
 		}
 	}
-	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash, supportTable)
+	manifest, err := buildManifest(input, table, failures, completeness, releaseID, tableHash, supportTable, evaluation)
 	if err != nil {
 		cleanup()
 		return Output{}, err
