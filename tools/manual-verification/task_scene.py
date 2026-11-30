@@ -46,12 +46,16 @@ CLUE_COLORS: tuple[Color, ...] = (
     (0.60, 0.40, 0.20),
 )
 
-#: Bump when the tessellation or payload shape changes, so a stale cache is not
-#: reused.
-SCENE_VERSION = 12
+#: Bump when the tessellation, payload shape, or highlight rules change, so a
+#: stale cache is not reused.
+SCENE_VERSION = 13
 #: The label of a pair answer's reference end: the entity the question names,
 #: which the answer is measured against.
 QUESTION_REF = "Q-ref"
+#: The label of an entity that is not the target but satisfies every clue, so it
+#: could also be the target. It shares the target colour and stays distinct from
+#: the one target the answer was read from.
+POSSIBLE_TARGET = "T?"
 #: The label suffix that marks a clue reference, so it never reads as the set
 #: the clue leaves (which the release scene labels with the bare order).
 REF_SUFFIX = "-ref"
@@ -135,10 +139,12 @@ class Highlight:
 
 
 def _label_order(token: str) -> tuple[int, int]:
-    """Sort the target, then the question reference, then the clue roles."""
+    """Sort the target, then a possible target, then the question reference."""
 
     if token == "T":
         return (0, 0)
+    if token == POSSIBLE_TARGET:
+        return (0, 1)
     if token == QUESTION_REF:
         return (1, 0)
     if token.endswith(REF_SUFFIX):
@@ -160,12 +166,15 @@ def _binding_detail(tokens: list[str]) -> str:
     parts: list[str] = []
     if "T" in tokens:
         parts.append("the answer entity")
+    if POSSIBLE_TARGET in tokens:
+        parts.append("a possible target")
     if QUESTION_REF in tokens:
         parts.append("the reference the question names")
     sets = [
         token
         for token in tokens
-        if token not in {"T", QUESTION_REF} and not token.endswith(REF_SUFFIX)
+        if token not in {"T", POSSIBLE_TARGET, QUESTION_REF}
+        and not token.endswith(REF_SUFFIX)
     ]
     references = [
         token.removesuffix(REF_SUFFIX)
@@ -188,6 +197,8 @@ def _token_colour_priority(token: str) -> tuple[int, int]:
 
     if token == "T":
         return (0, 0)
+    if token == POSSIBLE_TARGET:
+        return (0, 1)
     if token == QUESTION_REF:
         return (1, 0)
     order = int(token.removesuffix(REF_SUFFIX))
@@ -206,7 +217,8 @@ def merge_highlight(existing: Highlight, incoming: Highlight) -> Highlight:
     A face can be the target and a clue reference, or the reference of two
     clues. It is still one face, so it keeps one fill and one label: the answer
     roles beat the clue roles and the latest clue step sets the clue colour,
-    while the label names every binding, such as ``1-ref,2-ref`` or ``T,1``.
+    while the label names every binding, such as ``1-ref,2-ref``, ``T?,1``, or
+    ``T,1``.
     """
 
     key_binding = existing if existing.rank <= incoming.rank else incoming

@@ -3,7 +3,9 @@
 **Status:** available, 2026-11-23; broadened from a task-list viewer into the
 one human review frontend on 2026-11-27; a release clue reference marks its
 closest compared member and falls back to a graph-centroid point when it is not
-on the final solid, 2026-11-30. Browsing a release table or the
+on the final solid, and the answer-equivalent set is drawn in the target colour
+with `T` on the unique target and `T?` on the other possible targets,
+2026-11-30. Browsing a release table or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 clue-coloured scene with clue labels, the `pending` verdict, the per-card
@@ -317,18 +319,22 @@ Code Light theme; the prompt's Markdown markers use that theme extended with the
 Markdown tokens Prism emits. The 3D view uses
 three.js `OrbitControls` with `Z` up, so the view matches the program frame, and
 a corner `ViewHelper` shows the axes; the `axes` toggle adds the floor grid
-with its graduated edges as described under [Inputs](#inputs). The target
-and each clue-bound entity are
-drawn in a distinct colour and labelled by a sprite at the entity's centre: `T`
-for the target, `Q-ref` for the reference a pair answer's question names, the
-bare clue number for the set a clue leaves, and `<order>-ref` for a clue
+with its graduated edges as described under [Inputs](#inputs). The unique target
+is drawn in the target colour and labelled `T`. Every other entity that
+satisfies every clue is also a possible target, so it shares the target colour
+and is labelled `T?`; the answer-equivalent set can hold more than one entity
+even though only one of them is the target the answer is read from. Each clue
+reference and clue set is drawn in its clue colour and labelled by a sprite at
+the entity's centre: `Q-ref` for the reference a pair answer's question names,
+the bare clue number for the set a clue leaves, and `<order>-ref` for a clue
 reference. One entity can carry more than one binding — the chamfer record's two
 clues name the same back face — so a shared entity is drawn once in its earliest
 binding's colour (the target is earliest) and labelled with every binding it
-carries, such as `Q-ref,1-ref,2-ref` or `T,1`. The set a clue leaves, and a
-pair answer's question reference, resolve to every member and give each one its
-own sprite, so a coloured entity is never left unlabelled. The legend has one
-row per distinct label, however many entities carry it. A task whose definition
+carries, such as `Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue leaves, the
+possible-target set, and a pair answer's question reference resolve to every
+member and give each one its own sprite, so a coloured entity is never left
+unlabelled. The legend has one row per distinct label, however many entities
+carry it. A task whose definition
 or graph is unavailable keeps the neutral single-colour scene.
 
 A release scene resolves a clue reference from the reference rows the
@@ -413,7 +419,10 @@ record's entity references against the executed final solid with the filters in
 `surface_kind`, `curve_kind`, `position`, `centroid_x`, `centroid_y`,
 `centroid_z`, `length`, and `area`, plus the record extensions `axis` (the
 face's outward normal) and `clue_id` (the set an earlier clue left).
-The first evidence reference is orange and labelled `T`. A pair answer's second
+The first evidence reference is orange and labelled `T`. Every other member of
+the record's `answer_equivalent_set` also satisfies every clue, so it is drawn
+in the same orange and labelled `T?`: it could also be the target, while the
+first evidence reference stays the unique target. A pair answer's second
 evidence reference is the reference the question names, so it is labelled
 `Q-ref` and drawn in the same orange: the reviewer sees both ends of the pair.
 Each clue reference takes its clue colour and is labelled `<order>-ref`, so a

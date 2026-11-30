@@ -12,6 +12,11 @@ entity to draw and is left to the clue text. A comparison clue therefore
 contributes the set it leaves only when its reference is one of the three
 geometric categories; otherwise the step stays in the clue text.
 
+The first evidence reference is the unique target. Every other member of the
+answer-equivalent set satisfies every clue too, so it is drawn in the target
+colour under the ``T?`` label: it could also be the target, but only one entity
+is the one the answer is read from.
+
 This is a manual-verification devtool. The generator never imports it.
 """
 
@@ -29,7 +34,6 @@ from task_geometry import (
     face_fingerprint,
     vertex_fingerprint,
 )
-from task_release import canonical_number
 from task_oracle_schema import (
     AngleRelationCheck,
     AnswerMeaning,
@@ -43,8 +47,10 @@ from task_oracle_schema import (
     PropertyMeasurementCheck,
     TaskOracle,
 )
+from task_release import canonical_number
 from task_scene import (
     CLUE_COLORS,
+    POSSIBLE_TARGET,
     QUESTION_REF,
     REF_SUFFIX,
     TARGET_COLOR,
@@ -475,23 +481,38 @@ def oracle_highlights(
                         rank=clue.order + 1,
                     ),
                 )
-    # The first evidence reference is the entity the answer is read from.
+    # The first evidence reference is the unique entity the answer is read from.
+    target_highlight = Highlight(
+        key="target",
+        label="T",
+        detail="the entity the answer is read from",
+        color=TARGET_COLOR,
+        rank=0,
+    )
+    target_keys: set[tuple[str, str]] = set()
     descriptor = oracle.answer.evidence_refs[0].subject
     if descriptor is not None:
         category, entities = _resolve(index, descriptor, earlier)
         for entity in entities:
-            _add(
-                highlights,
-                category,
-                entity,
-                Highlight(
-                    key="target",
-                    label="T",
-                    detail="the entity the answer is read from",
-                    color=TARGET_COLOR,
-                    rank=0,
-                ),
-            )
+            _add(highlights, category, entity, target_highlight)
+            target_keys.add((category.value, _fingerprint(category, entity)))
+    # Every other member of the answer-equivalent set satisfies every clue, so
+    # it could also be the target. It shares the target colour but keeps the
+    # distinct T? label, so the one target stays unique.
+    possible_target = Highlight(
+        key="possible-target",
+        label=POSSIBLE_TARGET,
+        detail="a possible target",
+        color=TARGET_COLOR,
+        rank=1,
+    )
+    for entry in oracle.answer.answer_equivalent_set:
+        category, entities = _resolve(index, entry.subject, earlier)
+        for entity in entities:
+            key = (category.value, _fingerprint(category, entity))
+            if key in target_keys:
+                continue
+            _add(highlights, category, entity, possible_target)
     # A pair answer reads the target and the reference the question names. The
     # second evidence reference is that reference end, so it carries its own
     # answer role in addition to the clues that reference it.

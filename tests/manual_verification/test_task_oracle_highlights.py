@@ -74,6 +74,19 @@ def test_target_face_is_orange_and_unique(oracles: dict[str, TaskOracle]) -> Non
     assert next(iter(targets.values())).color == TARGET_COLOR
 
 
+def test_other_answer_equivalent_entities_are_possible_targets(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "box-with-hole-edge-length-earlier-clue")
+
+    targets = _token(scene, "T")
+    possible = _token(scene, "T?")
+    assert len(targets) == 1
+    assert len(possible) == 3
+    assert {key[0] for key in targets | possible} == {"edge"}
+    assert {value.color for value in (targets | possible).values()} == {TARGET_COLOR}
+
+
 def test_pair_answer_colours_the_target_and_the_question_reference(
     oracles: dict[str, TaskOracle],
 ) -> None:

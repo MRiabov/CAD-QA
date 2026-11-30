@@ -227,21 +227,27 @@ def test_scene_colours_the_target_and_clue_entities(tmp_path: Path) -> None:
     write_release(
         table,
         tasks=(TASKS[0],),
-        clue_types=[["property"]],
-        steps=[1],
+        clue_types=[["property", "property"]],
+        steps=[2],
     )
     shape = execute_program(PROGRAM)
     faces = list(shape.Faces())
     top = max(faces, key=lambda face: face.Center().z)
     bottom = min(faces, key=lambda face: face.Center().z)
+    left = min(faces, key=lambda face: face.Center().x)
     top_hash = face_fingerprint(top)
     bottom_hash = face_fingerprint(bottom)
+    left_hash = face_fingerprint(left)
 
     graph = tmp_path / "graph"
     graph.mkdir()
     write_cad_graph_entities(
         graph / "nodes.parquet",
-        entities=[("face", top_hash), ("face", bottom_hash)],
+        entities=[
+            ("face", top_hash),
+            ("face", bottom_hash),
+            ("face", left_hash),
+        ],
     )
     definitions = tmp_path / "definitions.parquet"
     write_definitions(
@@ -254,8 +260,16 @@ def test_scene_colours_the_target_and_clue_entities(tmp_path: Path) -> None:
                     (
                         1,
                         "property",
-                        [cad_graph_key("cadqaprog:shared", "face", bottom_hash)],
-                    )
+                        [
+                            cad_graph_key("cadqaprog:shared", "face", bottom_hash),
+                            cad_graph_key("cadqaprog:shared", "face", left_hash),
+                        ],
+                    ),
+                    (
+                        2,
+                        "property",
+                        [cad_graph_key("cadqaprog:shared", "face", top_hash)],
+                    ),
                 ],
             )
         },
@@ -270,13 +284,65 @@ def test_scene_colours_the_target_and_clue_entities(tmp_path: Path) -> None:
 
     scene = index.scene(TASKS[0][0])
     assert {item.key for item in scene.legend} == {"body", "edge", "target", "clue-1"}
-    assert {label.text for label in scene.labels} == {"T", "1"}
+    assert {label.text for label in scene.labels} == {"T,2", "1"}
     assert {part.color for part in scene.parts} >= {TARGET_COLOR, CLUE_COLORS[0]}
     assert {part.key for part in scene.parts} == {None, "target", "clue-1"}
     assert scene_digest(scene) == scene_digest(scene)
     cached = list((tmp_path / "cache").glob("*.json"))
     assert len(cached) == 1
     assert "gold" not in cached[0].name
+
+
+def test_release_scene_labels_every_possible_target(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    longest = sorted(shape.Edges(), key=lambda edge: edge.Length(), reverse=True)[:2]
+    first_hash = edge_fingerprint(longest[0])
+    second_hash = edge_fingerprint(longest[1])
+    first_key = cad_graph_key("cadqaprog:shared", "edge", first_hash)
+    second_key = cad_graph_key("cadqaprog:shared", "edge", second_hash)
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[("edge", first_hash), ("edge", second_hash)],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={
+            task[0]: (
+                first_key,
+                [(1, "property", [first_key, second_key])],
+            )
+        },
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    # Both edges satisfy the only clue, so both could be the target. Only the
+    # bound witness is T; the other is T?.
+    assert {label.text for label in scene.labels} == {"T,1", "T?,1"}
+    assert {label.color for label in scene.labels} == {TARGET_COLOR}
+    possible = next(label for label in scene.labels if label.text == "T?,1")
+    assert possible.position == pytest.approx(edge_center(longest[1]))
+    assert {entry.key for entry in scene.legend} == {
+        "body",
+        "edge",
+        "target",
+        "possible-target",
+    }
 
 
 def test_scene_colours_an_edge_target(tmp_path: Path) -> None:
@@ -538,7 +604,10 @@ def test_release_scene_labels_a_pair_answer_question_reference(
         bindings={
             task[0]: (
                 top_key,
-                [(1, "property", [bottom_key])],
+                [
+                    (1, "property", [bottom_key]),
+                    (2, "property", [top_key]),
+                ],
             )
         },
         reference_clue_ids={task[0]: f"{task[0]}:clue-1"},

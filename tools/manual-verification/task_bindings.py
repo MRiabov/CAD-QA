@@ -12,6 +12,11 @@ member. A member that is not a face, edge, or vertex on the final solid (a
 region, for example) is marked at its graph centroid instead, so a reference is
 findable without pretending the final solid carries it.
 
+The target binding names the witness the answer was read from. Every other
+member of the last clue's bound set satisfies every clue and gives the same
+answer, so it is a possible target: the scene colours it like the target and
+labels it ``T?`` while the witness keeps the unique ``T``.
+
 This is a manual-verification devtool. The generator never imports it.
 """
 
@@ -27,6 +32,7 @@ import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
 from task_scene import (
     CLUE_COLORS,
+    POSSIBLE_TARGET,
     QUESTION_REF,
     REF_SUFFIX,
     TARGET_COLOR,
@@ -546,16 +552,29 @@ def build_highlights(
             for cad_graph_key in reference_clue.result.bound_entities:
                 bind(cad_graph_key, question_reference)
 
-    target = definition.target_binding
-    if target.binding_kind == "entity":
-        bind(
-            target.entity_key,
-            Highlight(
-                key="target",
-                label="T",
-                detail="target entity",
-                color=TARGET_COLOR,
-                rank=0,
-            ),
+    # The definition binds one witness the answer is read from. Every other
+    # member of the last clue's bound set also satisfies every clue, so it is a
+    # possible target and shares the target colour under the distinct T? label.
+    target_highlight = Highlight(
+        key="target",
+        label="T",
+        detail="an entity the answer is read from",
+        color=TARGET_COLOR,
+        rank=0,
+    )
+    if target_key is not None:
+        bind(target_key, target_highlight)
+    if definition.task_clues:
+        possible_target = Highlight(
+            key="possible-target",
+            label=POSSIBLE_TARGET,
+            detail="a possible target",
+            color=TARGET_COLOR,
+            rank=1,
         )
+        final_clue = max(definition.task_clues, key=lambda item: item.order)
+        for cad_graph_key in final_clue.result.bound_entities:
+            if cad_graph_key == target_key:
+                continue
+            bind(cad_graph_key, possible_target)
     return highlights
