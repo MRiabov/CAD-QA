@@ -1,4 +1,4 @@
-# 03a/a support derivation — census, profiles, supported values
+# 03a/a support derivation — census, capability profiles, supported values
 
 > Authoritative:
 > `../../../03-task-generation/03a-allocate-task-quotas/a-support-derivation.md`
@@ -35,13 +35,17 @@ TRANSFORM:
 - store the per-program census in `TaskQuotaPlan.program_census`, keyed by
   `program_sha256` and `graph_identity_sha256`
 - store per family the union of member capabilities, summed entity counts,
-  `states_with_point_probe`, `max_task_reasoning_step_count`, split status,
-  `family_task_capacity`, and `family_probe_success_rate`
+  `states_with_point_probe`, census `max_task_reasoning_step_count`, split
+  status, program count, and `family_capacity`; the family is a roll-up, not a
+  quota
 - a fast-loop replan reuses `family_profiles` and `program_census`; a slow-loop
   round derives the census only for the added programs
 - `03b` reads the program's `program_census` entry; it re-derives only when the
-  entry is absent or its `graph_identity_sha256` differs
-- `03c` reads `family_profiles`, never `program_census`
+  entry is absent or its `graph_identity_sha256` differs. It writes the measured
+  per-program capability profile, keyed by program hash, graph identity,
+  constructor version, and the cell's measurement inputs.
+- `03c` reads the family roll-up for a first capability check and the measured
+  capability profile for the program-level answer
 - `supported_values(s, d)` is the support-table derivation's output, filtered by
   `implementation_scope`; `03a` derives it in-process and writes the table, and
   does not read the table as a planning input
@@ -60,4 +64,4 @@ WRITE:
 
 - `support/support.parquet` — one row per dimension value and task reasoning
   step count, filtered to `implementation_scope`
-- the census and profiles are fields of `TaskQuotaPlan`
+- the census and capability profiles are fields of `TaskQuotaPlan`

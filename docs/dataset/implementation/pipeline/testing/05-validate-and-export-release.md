@@ -25,7 +25,7 @@ train, 1 in validation, and 1 in test, and at least one row per answer format. A
 one enforced and passing, one reported and missing, and one not applicable. An
 external dataset manifest, the task reasoning step support table with its schema
 version and hash, a `TaskQuotaPlan` that records the same support hash, a fixed
-generator version, the three failure partitions, a deficit ledger, and dataset
+generator version, the three failure partitions, a target ledger, and dataset
 release task review, absence, and geometry residual ledgers that meet the review
 gate. No external benchmark set is supplied: it is a P1 input.
 
@@ -51,8 +51,11 @@ gate. No external benchmark set is supplied: it is a P1 input.
   program, task, and reason;
 - the counts reconcile at every chain step: the count entering equals the count
   leaving plus the failures recorded there, and the step reports those failures
-  by disposition; the program chain enters at the `01b` selected active set, so
-  a policy with a reserve range and a fetched count above the selected count
+  by disposition; the task chain passes through `03d`, so `04` reconciles
+  against the selected count rather than the constructed count, and an
+  unselected candidate is neither a failure nor a release row; the program
+  chain enters at the `01b` selected active set, so a policy with a reserve
+  range and a fetched count above the selected count
   reconciles (`TestReserveRowsDoNotBreakFailureReconciliation`), while a program
   that leaves a step with neither a row nor a failure blocks
   (`TestLostProgramWithoutFailureRowFails`);
@@ -70,7 +73,8 @@ gate. No external benchmark set is supplied: it is a P1 input.
   ledger, and the three ledgers are copied into the release as control
   documents;
 - the dataset release absence ledger accounts for every program failure, every
-  zero-count `MustExtractCapability` cell, and every remaining deficit entry;
+  zero-count `MustExtractCapability` cell, and every target-ledger row with a
+  remaining count;
 - the dataset release geometry residual ledger has one row per drawn program and
   meets the `min(pool_size, 300)` size;
 - the manifest's `checks` rows are sorted by check name, scope, and value, so a
@@ -159,6 +163,9 @@ the manifest-last rule before `05` exists.
 - `test_05_count_mismatch` — a step with 10 entering, 8 leaving, and 1 failure
   blocks and names the step and the three counts, because a failure row cannot
   report its own absence.
+- `test_05_selection_reconciliation` — a candidate pool of 12 with 10 selected
+  renders and exports 10 rows, and the two unselected candidates produce no
+  failure; a selection count above the constructed count blocks.
 - `test_05_validation_mode_checks` — a `skeleton` policy with no checks, no
   support table, and no ledgers exports, and a non-zero `graph_completeness`
   count still blocks. The same inputs with `validation_mode: full` block as
@@ -169,13 +176,13 @@ the manifest-last rule before `05` exists.
   prompt_sha256)` key no longer matches the release row does not cover it, and a
   later pass supersedes an earlier defect for the same key.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
-  zero-count capability cell with no row, and a remaining deficit entry with no
-  row each block; a capability row blocks by its existence, an `extractor_gap`
-  program or capacity row blocks, and the ledger carries no human verdict
-  column. The owner's accepted-absence document removes the blocker of a
-  matching `extractor_gap` row and keeps the row; an entry that matches no row,
-  or a capability, duplicate-program, or missing-identity row, is an input
-  error.
+  zero-count capability cell with no row, and a target-ledger row with a
+  remaining count and no row each block; a capability row blocks by its
+  existence, an `extractor_gap` program or capacity row blocks, and the ledger
+  carries no human verdict column. The owner's accepted-absence document
+  removes the blocker of a matching `extractor_gap` row and keeps the row; an
+  entry that matches no row, or a capability, duplicate-program, or
+  missing-identity row, is an input error.
 - `test_05_residual_sample_short` — a 299-program draw from a pool of 300 or
   more blocks; a full census passes; any `mismatch` blocks, and the ledger has
   no disposition column to waive it. A ledger naming another run, another

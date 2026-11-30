@@ -57,9 +57,9 @@ describe the user-visible outcome.
 | **Entity uniqueness** | Internal | The answer-equivalent set holds exactly one entity. |
 | **Validity record** | Internal | The check results that establish a task definition's uniqueness, target binding, clue narrowing, and geometry requirement. It is not answer evidence. |
 | **Program capability census** | Internal | The per-program summary of available target categories, clue constructors, clue reduction forms, measurements, answer meanings, and maximum task reasoning step count. It is a by-product of graph construction. |
-| **Supply-driven construction** | Internal | Building tasks from the facts one graph has. This is the default construction strategy. |
-| **Demand-driven construction** | Internal | Specifying a task cell first and querying for programs that can support it. It is used only for deficits. |
-| **Forced task** | Internal | A task produced by a cell-level demand query rather than by a natural clue chain, flagged for review. |
+| **Supply-driven construction** | Internal | Building tasks from whatever facts one graph happens to expose. Superseded as the default by demand-led construction (`TG-20`); the fact vocabulary is still enumerated from the graph. |
+| **Demand-led construction** | Internal | Specifying a task cell first and scheduling it against the measured capability profile. This is the normal path (`TG-20`); the older name was demand-driven construction. |
+| **Forced task** | Internal | A task produced by an exploration request above a program's measured maximum task reasoning step count, flagged for review. An ordinary demand-led request is not forced (`TG-20`). |
 | **Failure tombstone** | Internal | A recorded failed program or operation, with the error and cache key, used for debugging and cache hits. It is not a graph entity and never supports an answer. |
 | **Failure record** | Internal | One row per distinct rejection of a program or task, with its pipeline stage, subject, reason, disposition, and occurrence count. `05` merges the per-pipeline-stage partitions into `failures.parquet`. `In code:` `FailureRecord`. |
 | **CadQuery program AST extraction result** | Internal | The result of extracting a CadQuery program without running it: operations, aliases, CadQuery workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and their relationships in the CadQuery program. |
@@ -87,7 +87,8 @@ describe the user-visible outcome.
 | **Quota dimension** | Internal | One independent way tasks are counted for coverage and balance: task target category, clue type, clue reduction form, answer meaning, or answer format. |
 | **Quota target** | Internal | A count target for one quota dimension value at one task reasoning step count: minimum, target count, and maximum. It is not a task. |
 | **Task quota plan** | Internal | The plan for task quotas, family assignment, split assignment, and construction attempt budgets for one dataset release. |
-| **Deficit ledger** | Internal | The record of accepted and rejected task-definition counts, accepted clue occurrences, and remaining deficits by quota target, family, and task reasoning step count. |
+| **Target ledger** | Internal | The live record of accepted, rejected, and remaining counts per `(split, task reasoning step count, quota dimension, value)`, with the deficit class, allocation detail, and controller decision. A deficit is `target - accepted`. It replaces the **Deficit ledger** (`TG-22`). |
+| **Deficit ledger** | Internal | Retired 2026-11-30. The **Target ledger** replaces it (`TG-22`). |
 | **Family task capacity** | Internal | The estimated maximum number of tasks a CADEvolve program family can supply. |
 | **Split task target** | Internal | The planned number of tasks for one split. |
 | **Construction attempt budget** | Internal | The number of task-definition construction attempts allocated to a quota target before accepted tasks are counted. |

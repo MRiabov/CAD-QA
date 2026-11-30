@@ -64,6 +64,9 @@ TRANSFORM:
   eligible and record the shortfall; a collection that cannot reach
   `policy.collection_minimum` after the family cap, tag reservations, and the
   hard cap → record the shortfall
+- the active and reserve sizes come from the policy, not from a task-yield
+  estimate; a changed task target does not change the initial selection, and a
+  supplemental selection starts only from a `03c` capacity deficit
 
 WRITE:
 
@@ -75,11 +78,20 @@ TRANSFORM:
 
 - on `ProgramRequest` from `03c`: extend the existing per-collection hash order,
   or target the missing feature tag, collection, or family
+- `program_floor_short` → the delta rows are fetched reserve rows marked
+  active; do not select new programs
+- a target request promotes a reserve row instead of extending when the
+  requested constraint is metadata-visible and a reserve row satisfies it; a
+  graph capability metadata cannot see extends the selection
 - emit a `ProgramSelectionDelta`; never replace or rewrite the original
   selection
 - record request ID, policy version, added IDs, and reason
 - a program in an already assigned family inherits its split; a new family is
   assigned in `03a`
+- an unselected candidate is not reserve; reserve is the fetched safety pool
+- a delta that adds no program writes an empty `added_ids` delta part and no
+  selection row, and does not move the active count; `03c` records the accepted
+  miss
 
 WRITE:
 

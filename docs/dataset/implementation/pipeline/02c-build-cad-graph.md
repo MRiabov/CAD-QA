@@ -74,6 +74,9 @@ graph builder failed to assemble an element the extraction contract supports.
   is not a step in the pass: it buys at most one shard rebuild on an interrupted
   pass and costs a write, a cache copy, and a read on every program. A cache
   entry is optional, never a release artifact.
+- A consumer that fills a target ledger reads one `02c` part at a time. The part
+  is the decode unit: a fill batch is scored globally but constructed per part
+  (`TG-16`).
 
 ## Failure boundary
 

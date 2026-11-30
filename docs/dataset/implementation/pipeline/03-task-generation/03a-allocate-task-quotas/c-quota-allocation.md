@@ -4,10 +4,14 @@
 
 ## Task quota plan
 
-`dataset_release_task_count` is the exact number of tasks the plan allocates. It
-is `release.tasks_min` from `balance.yaml`: the plan total and the release floor
-are one number, so the plan cannot promise fewer tasks than the release
-requires.
+`release.tasks_min` is the release task floor and the exact release target the
+plan allocates. The candidate pool is larger:
+
+`candidate_task_target = release.tasks_min * candidate_oversampling`.
+
+`candidate_oversampling` is a policy value in `balance.yaml`; the default is 2.
+Both levels are targets, not guarantees. Accepted and remaining counts live in
+the target ledger, not in the plan.
 
 `TaskQuotaPlan` contains:
 
@@ -15,23 +19,28 @@ requires.
 |---|---|
 | `plan_version`, `parent_plan_version`, `seed` | Version, previous version, and deterministic ordering seed. |
 | `balance_policy_version`, `balance_policy_sha256` | The balance policy the plan was computed from. A changed policy produces a new plan version. |
-| `scope_constants_sha256` | The [`scope-constants`](../../../scope-constants.md) record the plan was computed under. A changed record is a new run and a new plan. |
+| `scope_constants_sha256` | The [`scope-constants`](../../../scope-constants.md) record the plan was computed under. |
 | `support_schema_version`, `support_table_sha256` | The support table the plan was computed from. `05` requires the table it reads to match both. |
-| `task_reasoning_step_quotas` | Target task count for each task reasoning step count. |
-| `quota_targets` | Quota targets: task reasoning step count, quota dimension, dimension value, minimum, target count, maximum, and priority. |
-| `clue_quotas` | Clue quotas counted over clue occurrences. |
-| `clue_occurrences` | Planned clue occurrences for each task reasoning step count. |
+| `release_task_count`, `candidate_task_target`, `candidate_oversampling` | The two target totals and the factor between them. |
+| `release_step_quotas`, `candidate_step_quotas` | Target task count per split and task reasoning step count at the release and candidate levels. |
+| `quota_targets` | Target rows: task reasoning step count, quota dimension, dimension value, minimum, release target count, release maximum, candidate target count, candidate maximum, and priority. |
+| `clue_quotas`, `clue_occurrences` | Planned clue occurrences per split and task reasoning step count, for the release and candidate levels. |
 | `program_census` | The census of each active program, keyed by `program_sha256` and `graph_identity_sha256`, so `03b` reads it instead of deriving it again. |
-| `family_profiles` | The union of the member programs' census capabilities and summed entity counts, `states_with_point_probe`, the per-category-and-answer-meaning `max_task_reasoning_step_count` bounds, split status, family task capacity, and probe success rate per CADEvolve program family. |
-| `family_assignment` | Family to split, task quota, per-task-reasoning-step task quotas, and assigned quota targets. |
-| `construction_attempt_budgets` | One construction batch per family and task reasoning step count for the remaining work in this plan revision. |
-| `construction_attempt_multiplier` | Construction attempt multiplier over the family's task reasoning step quota; default 1.5, or 2.0 for a high-rejection family and step count. |
+| `family_profiles` | The union of the member programs' census capabilities and summed entity counts, `states_with_point_probe`, split status, program count, and task capacity. It is a roll-up, not a quota. |
+| `family_assignment` | Family to split, program count, and task capacity. It carries no task quota, no task reasoning step quota, and no quota target. |
 | `expansion_tier`, `expansion_rounds`, `expansion_growth_share_per_round` | Current data tier before a deficit triggers `03c`, and the stop rule stamped from `expansion` in `balance.yaml`. |
 | `subset` | The warmup and main rule: `warmup` at task reasoning step count 1, `main` otherwise. `03b` stamps it on each definition. |
+| `max_task_reasoning_step_count` | The run's implementation-scope step cap: 5 for P0, up to 10 for a declared P1 preview. `03b` uses it as the upper bound beside the program's census bound. |
 
-The plan stores absolute targets; accepted and remaining counts live in the
-`DeficitLedger`. The plan is a target; it does not prove that the corpus can
-supply every quota target.
+The plan stores immutable targets. The `TargetLedger` is the live JSON control
+document keyed by `(split, task reasoning step count, quota dimension,
+dimension value)`: `03a` initializes each row with `accepted = 0` and
+`remaining = candidate_target_count`, and `03b` updates the counts. The ledger
+also carries the deficit class, allocation detail, attempt and rejection counts,
+and the controller decision. `remaining` is against the candidate target; the
+release remaining is `release_target_count - accepted` and is derived at
+selection. The plan and the ledger are two views of one target; do not copy the
+live counts into the plan.
 
 ## Quota targets
 
@@ -51,8 +60,10 @@ forms `filtered` and none contributes to these quota targets:
 The task is one task, counted in several quota targets. A quota target records:
 
 - `minimum`: coverage requirement;
-- `quota_target_count`: desired count;
-- `maximum`: balance or cap limit;
+- `release_target_count`: desired release count;
+- `release_maximum`: release balance or cap limit;
+- `candidate_target_count`: desired candidate count;
+- `candidate_maximum`: candidate fill cap;
 - `priority`: coverage first, then balance, then volume.
 
 Plan five separate quota dimensions:
@@ -91,31 +102,55 @@ returns one integer count per weight, and the counts sum exactly to `total`.
 
 ### Task reasoning step quotas
 
-`task_reasoning_step_quota[task_reasoning_step_count] = largest_remainder(dataset_release_task_count, task_reasoning_step_share[task_reasoning_step_count])`.
+There is one step-share mapping. Filter it to the release scope, then normalize
+the in-scope weights to one. Allocate the split totals first, then each split's
+task reasoning step quotas:
 
-Use `task_reasoning_step_share` from `balance.yaml`; 5%, 10%, 30%, 25%, 15%, 7%,
-4%, 2%, 1%, and 1% is the default. The 6–10 tail is P1 and is used only when the
-6–10 release gate in `requirements/PRD.md` section 6.1 passes. When the release
-gate is closed, the release policy sets `task_reasoning_step_share` to the
-`task_reasoning_step_share_p0_fallback` values and bumps `version`.
-`task_reasoning_step_quota[1]` is the warmup quota. Allocate the exact dataset
-release task count; do not round each task reasoning step count independently
-and leave a residual.
+```text
+split_release_task_target[split] =
+    largest_remainder(release.tasks_min, release.splits)
+split_candidate_task_target[split] =
+    largest_remainder(candidate_task_target, release.splits)
+
+release_step_quota[split][s] =
+    largest_remainder(split_release_task_target[split],
+                      normalize_in_scope(task_reasoning_step_share))
+candidate_step_quota[split][s] =
+    largest_remainder(split_candidate_task_target[split],
+                      normalize_in_scope(task_reasoning_step_share))
+```
+
+The default mapping is 5 / 10 / 30 / 25 / 15 for steps 1–5 plus the P1 6–10
+tail. A P0 release stops at 5, so the 1–5 weights are normalized to 100%; the
+`task_reasoning_step_share_p0_fallback` mapping is retired. A release that
+includes the 6–10 tail normalizes the full mapping instead. Do not select a
+different mapping for P0; the scope, not a second policy, chooses the values.
+`release_step_quota[split][1]` is the warmup quota. Allocate the exact task
+counts; do not round each step independently and leave a residual. The global
+task reasoning step quota is the sum over splits, and the split task reasoning
+step quotas sum to the split task target.
 
 ### Quota target counts
 
-For each task reasoning step count and each share-bearing quota dimension:
+For each split, task reasoning step count, and share-bearing quota dimension:
 
-- `supported_values(task_reasoning_step_count, quota_dimension)` is the output
-  of the support-table derivation; see
-  [`a-support-derivation.md`](a-support-derivation.md).
-- `conditional_share(task_reasoning_step_count, quota_dimension, dimension_value)`
-  is defined in [`b-balance.md`](b-balance.md#conditional-share).
-- `quota_target_count(task_reasoning_step_count, quota_dimension, dimension_value) = 1 + largest_remainder(task_reasoning_step_quota[task_reasoning_step_count] - supported_value_count, conditional_share(task_reasoning_step_count, quota_dimension, dimension_value))`.
+- `supported_values(s, d)` is the output of the support-table derivation; see
+  [`a-support-derivation.md`](a-support-derivation.md). A value supported
+  globally but by no program in the split is `quota_target_unassigned` for that
+  split, not a missing row.
+- `conditional_share(s, d, v)` is defined in
+  [`b-balance.md`](b-balance.md#conditional-share).
+- `release_target_count(split, s, d, v) = 1 + largest_remainder(release_step_quota[split][s] - supported_value_count, conditional_share(s, d, v))`.
+- `candidate_target_count(split, s, d, v)` uses the same equation with
+  `candidate_step_quota[split][s]` and the same share. Do not multiply the
+  release count by the factor: the rounding would not sum to the candidate
+  task reasoning step quota.
 
-For clue type, replace `task_reasoning_step_quota[task_reasoning_step_count]`
-with `planned_clue_occurrences[task_reasoning_step_count]` and
-`supported_value_count` with the number of supported clue types.
+For clue type, replace the task reasoning step quota with
+`release_planned_clue_occurrences[split][s]` or
+`candidate_planned_clue_occurrences[split][s]` and `supported_value_count` with
+the number of supported clue types. The target rows are per split; the release
+check reads the same split rows.
 
 The `+1` is the coverage minimum and is taken before the remainder allocation.
 This guarantees at least one task per supported task target category, answer
@@ -124,9 +159,9 @@ clue type. Clue reduction form gets the same coverage floor without a share: its
 target count is one clue occurrence per supported form at each step count where
 the task-definition rules mark it feasible.
 
-Allocate the four share-bearing quota dimensions separately. Do not divide
-`task_reasoning_step_quota` by four and do not create a full task target
-category × clue type × clue reduction form × answer meaning × answer format
+Allocate the four share-bearing quota dimensions separately. Do not divide the
+task reasoning step quota by four and do not create a full task target category
+× clue type × clue reduction form × answer meaning × answer format
 cross-product.
 
 If `supported_value_count` exceeds the available task or clue count, record
@@ -135,31 +170,30 @@ cannot be repaired by `03c`.
 
 ### Clue occurrence budget
 
-An answer-step task at task reasoning step count `task_reasoning_step_count` has
-`task_reasoning_step_count - 1` task clue steps. An identity answer task has
-`task_reasoning_step_count` task clue steps. Start from the answer-step
-baseline:
+An answer-step task at task reasoning step count `s` has `s - 1` task clue
+steps. An identity answer task has `s` task clue steps. Start from the
+answer-step baseline for each split:
 
-`baseline_clue_occurrences[task_reasoning_step_count] = task_reasoning_step_quota[task_reasoning_step_count] * (task_reasoning_step_count - 1)`.
+`release_baseline_clue_occurrences[split][s] = release_step_quota[split][s] * (s - 1)`.
 
-`identity_tasks[task_reasoning_step_count] = max(quota_target_count(task_reasoning_step_count, answer_meaning, identity), identity_floor, clue_floor)`
+`release_identity_tasks[split][s] = max(release_target_count(split, s, answer_meaning, identity), identity_floor, clue_floor)`
 
 where `identity_floor` is 1 when identity is supported and 0 otherwise, and
-`clue_floor = max(0, supported_clue_count - baseline_clue_occurrences[task_reasoning_step_count])`.
+`clue_floor = max(0, supported_clue_count - release_baseline_clue_occurrences[split][s])`.
 If identity is not supported and `clue_floor` is positive, record
 `clue_coverage_infeasible`. If
-`identity_tasks[task_reasoning_step_count] > task_reasoning_step_quota[task_reasoning_step_count]`,
-record `identity_quota_infeasible`.
+`release_identity_tasks[split][s] > release_step_quota[split][s]`, record
+`identity_quota_infeasible`.
 
-`planned_clue_occurrences[task_reasoning_step_count] = baseline_clue_occurrences[task_reasoning_step_count] + identity_tasks[task_reasoning_step_count]`.
+`release_planned_clue_occurrences[split][s] = release_baseline_clue_occurrences[split][s] + release_identity_tasks[split][s]`.
 
-Adjust the identity answer-meaning target count to
-`identity_tasks[task_reasoning_step_count]`. Let
-`remaining_task_quota = task_reasoning_step_quota[task_reasoning_step_count] - identity_tasks[task_reasoning_step_count]`
+Adjust the identity answer-meaning release target count to
+`release_identity_tasks[split][s]`. Let
+`remaining_task_quota = release_step_quota[split][s] - release_identity_tasks[split][s]`
 and `remaining_supported_count` be the number of other supported answer
 meanings. For each remaining answer meaning, use:
 
-`quota_target_count = 1 + largest_remainder(remaining_task_quota - remaining_supported_count, remaining_conditional_share)`,
+`release_target_count = 1 + largest_remainder(remaining_task_quota - remaining_supported_count, remaining_conditional_share)`,
 
 where `remaining_conditional_share` is the answer meaning's global share
 normalized over the remaining supported answer meanings. If
@@ -170,38 +204,72 @@ This adjustment is the only exception to the equal/global-share target. It
 exists because an identity answer is the only answer meaning that can add a clue
 occurrence at task reasoning step count 1.
 
+Compute the candidate clue budget with the same equations, replacing
+`release_step_quota[split][s]` with `candidate_step_quota[split][s]` and the
+release counts with the candidate counts. The candidate pool may include
+identity tasks beyond the release adjustment; selection may leave them
+unselected.
+
 ### Coverage bounds and plan caps
 
-Each quota target records `minimum` and `maximum`. The release-level numbers
-come from `dimensions` in `balance.yaml`; the half and twice bounds are the
-per-step balance rule and stay in the equations. A lower bound rounds up and an
-upper bound rounds down, so an accepted count is inside the range in shares too.
+Each quota target records `minimum`, `release_maximum`, and
+`candidate_maximum`. The release-level numbers come from `dimensions` in
+`balance.yaml`; the half and twice bounds are the per-step balance rule and stay
+in the equations. A lower bound rounds up and an upper bound rounds down, so an
+accepted count is inside the range in shares too.
+
+The bounds below are per split; the global release bound is the sum over splits,
+and `05` checks both the split rows and the global row. `release_target_count`
+and `release_planned_clue_occurrences` below are the split values.
 
 - task target category: `minimum = 1`; no task-reasoning-step balance bound;
-  plan maximum
-  `floor(dimensions.target_category.max * dataset_release_task_count)`.
-- answer format: `minimum = max(1, ceil(0.5 * quota_target_count))`;
-  `maximum = min(floor(2 * quota_target_count), floor(dimensions.answer_format.max * dataset_release_task_count))`;
+  release maximum
+  `floor(dimensions.target_category.max * split_release_task_target[split])`;
+  candidate maximum `ceil(candidate_oversampling * release_maximum)`.
+- answer format: `minimum = max(1, ceil(0.5 * release_target_count))`;
+  `release_maximum = min(floor(2 * release_target_count), floor(dimensions.answer_format.max * split_release_task_target[split]))`;
   plan minimum
-  `ceil(dimensions.answer_format.min * dataset_release_task_count)`.
-- answer meaning: `minimum = max(1, ceil(0.5 * quota_target_count))`;
-  `maximum = min(floor(2 * quota_target_count), floor(dimensions.answer_meaning.max * dataset_release_task_count))`;
+  `ceil(dimensions.answer_format.min * split_release_task_target[split])`;
+  candidate maximum `ceil(candidate_oversampling * release_maximum)`.
+- answer meaning: `minimum = max(1, ceil(0.5 * release_target_count))`;
+  `release_maximum = min(floor(2 * release_target_count), floor(dimensions.answer_meaning.max * split_release_task_target[split]))`;
   plan minimum
-  `ceil(dimensions.answer_meaning.min * dataset_release_task_count)`.
+  `ceil(dimensions.answer_meaning.min * split_release_task_target[split])`;
+  candidate maximum `ceil(candidate_oversampling * release_maximum)`.
 - clue type: `minimum = 1`;
-  `maximum = floor(dimensions.clue_type.max * planned_clue_occurrences[task_reasoning_step_count])`.
+  `release_maximum = floor(dimensions.clue_type.max * release_planned_clue_occurrences[split][s])`;
+  candidate maximum `ceil(candidate_oversampling * release_maximum)`.
 
 The target count is the desired count; the minimum and maximum are acceptance
-bounds. When a target count violates a plan cap, move units to values with
+bounds. When a target count violates a release cap, move units to values with
 slack. If no value has slack, record `cap_conflict`; do not silently exceed the
-cap.
+cap. A candidate target may exceed a release cap up to `candidate_maximum`; the
+selection enforces `release_maximum`.
 
-Fill targets in the priority order above, and within a tier process the
-scarcest targets first. A task is accepted when it fills an unfilled target and
-does not push any cell past its maximum; an acceptance that would overfill is
-rejected and recorded.
+## Program capacity and split assignment
 
-### Family task capacity
+`program_task_cap = floor(release.cad_model_max_share * release.tasks_min)`.
+This is the 1% cap: a ceiling on one program's release tasks, not a quota.
+
+`family_capacity = program_count * program_task_cap`.
+
+Split is a hard partition. Compute
+
+`split_task_target = largest_remainder(release.tasks_min, release.splits)`.
+
+Assign each CADEvolve program family to exactly one split with deterministic
+greedy balancing. A family is atomic and cannot cross splits. Order families by
+`family_capacity` descending, then by `sha256(seed || family_id)`. Assign each
+family to the split with the largest positive
+`split_task_target - split_capacity_assigned`; break ties in train, validation,
+test order. If every split is at or above its target, assign to the split with
+the largest remaining capacity need. This is a bin-packing heuristic, not an
+optimum.
+
+`split_capacity[split] = sum(family_capacity)` over families assigned to that
+split. If `split_capacity[split]` is zero, or below `split_task_target[split]`,
+record `split_capacity_short`; `03c` may promote reserve programs or expand the
+pool. Do not move a family across splits to repair the target.
 
 `active_programs_with_graph` counts one program per `program_id`. Two selection
 rows can share a `program_id` when the same normalized text appears in two
@@ -212,174 +280,85 @@ the conflict is recorded, because `task_id` is keyed on `program_sha256` and two
 families for one program would put one task in two splits.
 
 When `usable_program_count` is below `policy.usable_floor` from `01b`, `03c`
-records a `capacity_deficit` entry with detail `program_floor_short` in the
-deficit ledger, against the synthetic target
-`(0, target_category, pool)`. The row is not a task cell: it names the pool,
-and step 0 keeps it out of the 1–5 task vocabulary. `03c` resolves it by
-promoting reserve programs through the slow loop; when the reserve is exhausted
-and the floor is still missed, it records an `AcceptedMiss` and the
-`programs_min` check blocks the export.
+records a `capacity_deficit` entry with detail `program_floor_short` against the
+synthetic target `(split, 0, target_category, pool)`. The row is not a task
+cell: it names the pool, and step 0 keeps it out of the 1–5 task vocabulary.
+`03c` resolves it by promoting reserve programs through the slow loop; when the
+reserve is exhausted and the floor is still missed, it records an `AcceptedMiss`
+and the `programs_min` check blocks the export.
 
-Use `usable_program_count = max(1, active_programs_with_graph)` for active
-programs with a CAD graph:
+There is no family task quota, family task reasoning step quota, or per-family
+quota-target allocation. The family is the split and isolation unit; the
+scheduler selects programs, and the target ledger is global to the split. The
+previous `per_program_task_quota` and `family_step_quotas` equations are retired
+(`TG-20`, `TG-22`).
 
-`per_program_task_quota = min(max(1, floor(0.01 * dataset_release_task_count)), max(1, ceil(dataset_release_task_count / usable_program_count)))`.
-
-The first term enforces the no-CAD-model-above-1% cap. The second term gives
-each program enough average quota to reach the dataset release size.
-
-`family_probe_success_rate = (accepted_probe_tasks + 1) / (attempted_probe_tasks + 2)`
-when a probe ran, otherwise 1.0.
-
-`family_task_capacity = floor(program_count * per_program_task_quota * family_probe_success_rate)`.
-
-Use the same smoothed ratio for `family_quota_target_probe_success_rate`, with
-1.0 when no probe ran for that family and quota target.
-
-### Split and family quotas
-
-`split_task_target = largest_remainder(dataset_release_task_count, split_share)`;
-use `release.splits` from `balance.yaml`; 0.70, 0.15, and 0.15 is the default.
-`split_task_target` is a map with one count per split, not one scalar. For
-10,000 tasks the map is 7,000 / 1,500 / 1,500. For 10,001 tasks the exact shares
-are 7,000.7 / 1,500.15 / 1,500.15; the three floors sum to 10,000, so the one
-remaining task goes to train because it has the largest fractional remainder.
-
-Assign each CADEvolve program family to exactly one split with deterministic
-greedy balancing. Order families by capacity descending, then by
-`sha256(seed || family_id)`. A family is atomic and cannot cross splits.
-
-`split_capacity[split] = sum(family_task_capacity[family])` over families
-assigned to that split. If `split_capacity[split]` is zero, record
-`split_capacity_short` and leave the split unfilled. If
-`split_capacity[split] < split_task_target[split]`, record
-`split_capacity_short`.
-
-`family_task_quota` is the largest-remainder allocation of
-`split_task_target[split]` across the capacities of the families in that split,
-capped by each family task capacity. If the total is short, record
-`family_quota_short`.
-
-`family_task_reasoning_step_quota[family] = largest_remainder(family_task_quota[family], task_reasoning_step_quota)`,
-capped by `family_task_quota[family]`. The per-task-reasoning-step quotas sum to
-`family_task_quota[family]`.
-
-### Quota target allocation to families
-
-For each task reasoning step count, quota dimension, and quota target:
-
-1. Find families in the split that have the quota target capability, a member
-   program whose census `max_task_reasoning_step_count` for the target category
-   and answer meaning is at least `task_reasoning_step_count`, and
-   `family_task_reasoning_step_quota[family][task_reasoning_step_count] > 0`.
-2. Set
-   `family_quota_target_weight = family_task_reasoning_step_quota[family][task_reasoning_step_count] * family_quota_target_probe_success_rate`.
-3. Set
-   `family_quota_target_count = largest_remainder(quota_target_count, family_quota_target_weight)`.
-4. If no family is eligible, record `quota_target_family_unassigned`.
-
-Family target counts are independent across quota dimensions. Do not sum them to
-derive `family_task_quota`. A family's constructed tasks at a task reasoning
-step count never exceed
-`family_task_reasoning_step_quota[family][task_reasoning_step_count]`; `03b`
-samples definitions that jointly satisfy the independent targets. If a family's
-target counts sum to more than
-`family_task_reasoning_step_quota[family][task_reasoning_step_count]`, move the
-smallest over-allocation to a family with slack in the same quota target. If no
-family has slack, record `family_quota_target_conflict`.
-
-Set each construction attempt budget with the family-and-step formula in
-[Construction attempt budgets](#construction-attempt-budgets); do not size it
-from a single quota target.
-
-### Plan acceptance
+## Plan acceptance
 
 The allocator is complete only when all of these hold:
 
-- `task_reasoning_step_quota` sums to `dataset_release_task_count`;
-- every supported value has a target count of at least 1;
+- each split's `release_step_quotas` sums to its
+  `split_release_task_target`;
+- the split release targets sum to `release.tasks_min`;
+- each split's `candidate_step_quotas` sums to its
+  `split_candidate_task_target`;
+- the split candidate targets sum to `candidate_task_target`;
+- every supported value has a target count of at least 1 at both levels;
 - every answer format, answer meaning, clue type, clue reduction form, and task
   target category is within its bounds, or a conflict is recorded;
-- every family has a split and a task quota no greater than its family task
-  capacity;
-- every quota target has at least one eligible family, or a deficit is recorded;
-- every family target count is independent, and a family's target counts sum to
-  no more than
-  `family_task_reasoning_step_quota[family][task_reasoning_step_count]`.
+- every family has exactly one split and a family task capacity;
+- every split's capacity reaches its task target, or `split_capacity_short` is
+  recorded;
+- every quota target has at least one capable program in its split, or
+  `quota_target_unassigned` is recorded.
 
-The conditional release share is allocated from the global quota shares and then
-filled from available data. It is not recomputed after seeing the whole
-valid-task set.
+The plan is a target; it does not prove that the corpus can supply it. The
+target ledger records what construction actually accepted.
 
-## Construction attempt budgets
+## Construction budgets
 
-Rejected definitions are expected. A batch should not receive exactly the number
-of definitions it needs, because every rejection would become a deficit.
+Per-request construction attempt and cover-search budgets are owned by `03b`
+and the fill scheduler, not by `03a`. The plan carries no family-and-step
+attempt budget. The request fields and the run totals are defined in
+[`../03b-construct-task-definitions/d-fill-scheduler.md`](../03b-construct-task-definitions/d-fill-scheduler.md).
+The family-level `construction.attempt_multiplier` and
+`construction.high_rejection_attempt_multiplier` keys are retired from the plan
+policy; the scheduler's per-request budget policy replaces them.
 
-The budget is per CADEvolve program family and task reasoning step count, not
-per quota target. One accepted definition fills several quota targets at once,
-so a per-target budget would provision the same definition several times.
+## Family capability profiles
 
-- Use `construction.attempt_multiplier` from `balance.yaml`; `1.5` is the
-  default.
-- Use `construction.high_rejection_attempt_multiplier` (`2.0`) for a
-  `(family, task reasoning step count)` pair with a known high rejection rate.
-- `attempt_budget[family][step] = ceil(remaining_family_task_reasoning_step_quota[family][step] * construction_attempt_multiplier)`.
-- Construct one whole batch per family and step count per plan revision.
-  Accepted definitions are capped at the family's task reasoning step quota.
-- Do not top up a quota target incrementally inside the same plan revision.
-- Track accepted and rejected counts per quota target, family, step count, and
-  rejection reason; a single acceptance decrements every target it fills.
-- Treat a high rejection rate as a constructor or validity issue before treating
-  it as a data-supply issue.
-
-A batch is one program pass at one task reasoning step count: the program's
-graph and census are loaded once and every target assigned to it at that step
-count is filled from that pass (see `03b`). Passes are parallel across programs,
-not across quota targets. The multiplier is a starting policy, not a guarantee.
-Sampling remains iterative at the plan level: a batch is one iteration, and
-`03c` may trigger another revision. A quota target still becomes a deficit if
-its batch is underfilled.
-
-## Family profiles
-
-Build a family profile from the graphs in the selected pool:
+Build a family capability profile from the graphs in the selected pool:
 
 - CADEvolve program family and program count;
-- split status, if already assigned;
+- split status;
 - available task target categories;
 - available clue predicates and relations;
 - available measurements and answer meanings;
 - available answer formats;
-- `max_task_reasoning_step_count`, the maximum task reasoning step count per
-  target category and answer meaning;
-- `states_with_point_probe`, the states with at least one surviving point probe,
-  so a membership target has a family to go to;
-- task quota per program and family;
-- probe success rate per family and quota target.
+- census `max_task_reasoning_step_count`, the upper bound per target category
+  and answer meaning;
+- `states_with_point_probe`, the states with at least one surviving point
+  probe, so a membership target has a program to go to;
+- task capacity, the sum of the member programs' 1% caps.
 
-Profiles describe capability, not a list of all tasks. A bounded probe may
-construct a small deterministic sample of task definitions per family to improve
-success-rate estimates. That is sampling, not full enumeration.
+The family capability profile is a roll-up for `03c`. It is lossy for
+scheduling: it says "some member can do this", not "which member and how many
+tasks". The measured per-program capability profile is a separate Parquet table,
+not a ledger field, and is keyed by program hash, graph identity, constructor
+version, and the cell's measurement inputs (`TG-20`). Profiles describe
+capability, not a list of all tasks.
 
 ## Family assignment order
 
-The equations above define family task capacity, split task targets, and quota
-target allocation. This order is normative:
+The equations above define family task capacity, split task targets, and split
+assignment. This order is normative:
 
 1. Treat each CADEvolve program family as atomic.
 2. Assign families to train, validation, and test before task construction.
 3. Order families by capacity descending, then by `sha256(seed || family_id)`.
 4. Fill each split task target with families while preserving family isolation.
-5. Assign quota targets scarcity-first: rare values first, then common values.
-6. Prefer families with the required capability and remaining quota.
-7. Keep a reserve of families for `03c`.
+5. Keep a reserve of families for `03c`.
 
-A family receives a task quota, per-task-reasoning-step task quotas, and a set
-of quota targets, not one task type. If it cannot fill an assigned quota target,
-the remainder returns to the plan. `03b` stamps the family ID, split, and subset
-on each definition; `05` rechecks family isolation on the final release table.
-
-Exact split and quota target assignment is a bin-packing problem and can be
-hard. The contract does not require an exact optimum. Deterministic greedy
-allocation, reserves, and recorded misses are sufficient.
+A family receives a split and a capacity, not a task quota or a set of quota
+targets. `03b` stamps the family ID, split, and subset on each definition; `05`
+rechecks family isolation on the final release table.

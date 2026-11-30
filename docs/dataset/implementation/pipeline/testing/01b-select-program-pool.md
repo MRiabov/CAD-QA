@@ -81,6 +81,20 @@ The original selection is unchanged after both. A program whose family is
 already assigned inherits its split, and the delta adds no split for a new
 family.
 
+`test_01b_pool_is_not_sized_by_task_yield` — the initial active and reserve
+sizes are the policy values, not `tasks_min / tasks_per_program` or any other
+task-yield estimate. A changed task target changes the plan, not the initial
+selection.
+
+`test_01b_target_request_promotes_or_extends` — a target request whose
+constraint is metadata-visible promotes a reserve row that satisfies it; a graph
+capability that metadata cannot see extends the selection. A
+`program_floor_short` request promotes reserve rows and selects no new program.
+
+`test_01b_empty_delta_is_not_a_selection` — a request with no eligible program
+writes a delta with no added IDs, moves no active-count marker, and leaves the
+original selection byte-identical.
+
 **TDD pin:** pins the four exclusion reasons and the reconciliation, the
 within-collection deduplication scope, the family cap, the tag and collection
 shortfall records, both derivations, and the reserve position under hash order

@@ -154,6 +154,11 @@ A bound field is a number, or a dotted path into `balance.yaml`. A path that
 names a mapping is indexed by the dimension value: `task_reasoning_step_share`
 resolves per task reasoning step count and `release.splits` per split.
 
+`task_reasoning_step_share` is normalized over the release scope before it is
+compared. A P0 release carries the in-scope 1–5 weights, so a 5 / 10 / 30 / 25 /
+15 mapping is compared as the normalized 5.9 / 11.8 / 35.3 / 29.4 / 17.6. There
+is no second P0 fallback mapping (`TG-20`).
+
 `release-checks.yaml` holds no number that `balance.yaml` already owns. The
 multiples `0.5` and `2` are the per-step balance rule, and they stay in the
 check file because they are the rule, not a policy setting.
@@ -350,9 +355,15 @@ The evaluator never drops a cell to make the set equal.
 |---|---|
 | `pass` | The check holds. |
 | `miss` | The check fails. |
-| `superseded` | The coverage floor makes the bound impossible. |
+| `infeasible` | The coverage floor makes the bound impossible, so the bound does not apply. |
 | `not_applicable` | Zero or one supported value at this scope, so there is no mix. |
 | `deferred` | The requirement is outside the release implementation scope. |
+
+`03a` allocate task quotas, `03d` select release tasks, and `05` validate and
+export release use this one outcome set and the three `infeasible` tests below.
+A caller that reimplements the bounds is a defect: the plan and the report would
+disagree about what `infeasible` means. Only the evaluator emits `infeasible`;
+`03a` and `03d` call it, and neither writes a second arithmetic.
 
 The outcome says what happened. A second field, `disposition`, says what a miss
 costs:
@@ -435,9 +446,9 @@ on 10,000 tasks is exactly 500.
 A step count with zero or one supported value for a dimension has no mix to
 balance. Its per-step rows are `not_applicable`.
 
-## When a bound is superseded
+## When a bound is infeasible
 
-A bound is `superseded` when the coverage floor makes it impossible to hold, and
+A bound is `infeasible` when the coverage floor makes it impossible to hold, and
 the release is not at fault. Three tests, all in counts:
 
 - an interval bound: `n * maximum_count < denominator` or
@@ -451,11 +462,13 @@ the release is not at fault. Three tests, all in counts:
 
 This is the conflict [`task-structure.md`
 section 6](../../../requirements/task-structure.md) says is reported rather than
-resolved by dropping coverage. A superseded row is recorded and does not block,
-and it is not a known miss, because there is nothing to accept.
+resolved by dropping coverage. An `infeasible` row is recorded and does not
+block, and it is not a known miss, because there is nothing to accept. The
+row's `detail` names the missing cells, so the outcome says which coverage gap
+made the bound impossible.
 
-A superseded row usually means the coverage check at the same scope is a miss.
-The coverage miss is the real defect, and it is the row that blocks.
+An `infeasible` row usually means the coverage check at the same scope is a
+miss. The coverage miss is the real defect, and it is the row that blocks.
 
 ## The report
 

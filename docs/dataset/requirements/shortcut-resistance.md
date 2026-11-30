@@ -119,7 +119,7 @@ The check is accepted when:
 - Does the P1 release report use the rejection count as a release gate, or only
   report it?
 - Does a rejected definition feed back into `03b`'s cover search, or only into
-  the deficit ledger? The first changes the accepted set; the second does not.
+  the target ledger? The first changes the accepted set; the second does not.
 
 ## Decisions
 

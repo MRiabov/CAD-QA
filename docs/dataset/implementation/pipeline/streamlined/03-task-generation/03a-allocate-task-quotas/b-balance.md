@@ -8,9 +8,8 @@
 
 READ:
 
-- `balance.yaml` → `release`, `task_reasoning_step_share`,
-  `task_reasoning_step_share_p0_fallback`, `expansion`, `construction`,
-  `dimensions`, `version`
+- `balance.yaml` → `release`, `candidate_oversampling`,
+  `task_reasoning_step_share`, `fill`, `expansion`, `dimensions`, `version`
 - the support-table derivation → `supported_values`
 
 TRANSFORM:
@@ -24,8 +23,10 @@ TRANSFORM:
   `target` means an equal share among supported values
 - a `target` or `values` entry naming a value unsupported at the scoped task
   reasoning step count is an error, not a zero
-- `task_reasoning_step_share_p0_fallback` covers 1–5 and is used when the 6–10
-  release gate has not passed
+- `task_reasoning_step_share` is filtered to the release scope and normalized
+  before allocation; there is no second P0 fallback mapping
+- `candidate_oversampling` is at least 1; `fill` carries the round, batch, and
+  per-request budget counts
 - `03a` holds no balance number of its own
 - `conditional_share(s, d, v) = global_share(v) / sum(global_share(x) for x in supported_values(s, d))`
 - the supported set is the in-scope rows of the task reasoning step support

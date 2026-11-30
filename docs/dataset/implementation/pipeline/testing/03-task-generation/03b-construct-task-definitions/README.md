@@ -15,6 +15,7 @@ pipeline stage is here; the phase tests are the lettered sub-documents.
 | [`a-construction.md`](a-construction.md) | Golden record, validity record, redundant clues, probe deficits, target ambiguity, answer groups, prompt identity, the necessary-clue bound, and one-pass answer projection. |
 | [`b-answer-semantics.md`](b-answer-semantics.md) | Answer resolution, choice pool, answer uniqueness. |
 | [`c-definition-identity.md`](c-definition-identity.md) | Duplicate identity and definition immutability. |
+| [`d-fill-scheduler.md`](d-fill-scheduler.md) | Fill-round ranking, fairness, budgets, stop details, ledger updates, and determinism. |
 
 ## Dev cache
 
@@ -23,9 +24,9 @@ The dev cache contract is
 The Go tests beside the package and the run package own it:
 
 - `dev_cache_test.go` in the `03b` package pins the dev key: the graph identity,
-  a plan input, a schema version, the vocabulary version, and a family position
-  each move it, while a unit is returned from an entry the fake cache holds
-  without indexing or constructing its graph, and a miss constructs and stores.
+  the request set, a schema version, and the vocabulary version each move it,
+  while a unit is returned from an entry the fake cache holds without indexing
+  or constructing its graph, and a miss constructs and stores.
 - `dev_cache_definition_test.go` in the run package pins the entry layout
   (`definitions.parquet`, `failures.parquet`, `deficits.json`, and the
   `provenance.json` traits), a rule that selects the units whose trait it names
@@ -67,7 +68,7 @@ oracle gates the milestone.
 
 - That the prompt renders. That is
   [`../../04-render-prompt-and-choices.md`](../../04-render-prompt-and-choices.md).
-- That the release is balanced. That is
+- That the release is balanced. That is `03d` selection and
   [`../../05-validate-and-export-release.md`](../../05-validate-and-export-release.md).
 - That a value is supported. That is
   [`../../00-support-tables.md`](../../00-support-tables.md).

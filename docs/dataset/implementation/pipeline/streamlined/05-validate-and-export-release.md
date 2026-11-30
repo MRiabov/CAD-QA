@@ -30,7 +30,7 @@ READ:
   and one row per benchmark program with `normalized_program_text`,
   `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
 - failure partitions for each pipeline stage
-- the deficit ledger from `03b`
+- the target ledger from `03b`
 - the run manifest; under the `full` validation mode, the dataset release task
   review ledger and the dataset release geometry residual ledger, at
   `--review-ledger` and `--residual-ledger`
@@ -115,8 +115,9 @@ TRANSFORM:
 - a disagreement on a non-key column blocks the export
 - reconcile each chain: entering count = leaving count + failures at that step,
   counted by `disposition`; programs = selected, fetched, normalized, AST
-  accepted, runtime accepted, graphed; tasks = attempted, constructed, rendered,
-  exported
+  accepted, runtime accepted, graphed; tasks = attempted, constructed, selected,
+  rendered, exported; an unselected candidate is not a failure and not a release
+  row, so `03d` counts the selected set before `04` renders it
 - the program chain enters at the `01b` selected active set, not at the `01c`
   fetched pool: `01c` also fetches the reserve rows, and `01d` neither
   normalizes nor graphs a reserve row until `03c` promotes one, so the fetched
@@ -151,7 +152,7 @@ TRANSFORM:
   and every clue-bound entity in a distinct colour and labelled with its clue
   number in the dataset browser's 3D view, and the gold answer
 - dataset release absence ledger: derive it from the failure partitions, the
-  `GraphCompletenessReport` set, and the deficit ledger, one row per expected
+  `GraphCompletenessReport` set, and the target ledger, one row per expected
   key; a missing key, a capability row, or an upstream `disposition` of
   `extractor_gap` blocks unless the owner's accepted-absence document names the
   row's ledger identity; the ledger carries no human verdict

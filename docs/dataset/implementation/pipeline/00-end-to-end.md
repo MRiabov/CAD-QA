@@ -38,8 +38,8 @@ The run contract is [`../run-contract.md`](../run-contract.md).
 |---|---|---|
 | [`01-external-dataset-etl.md`](01-external-dataset-etl.md) | CADEvolve Parquet cache → normalized programs and manifest. | Normalized programs. |
 | [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md) | AST extraction and CadQuery execution → CAD graph. | CAD graph. |
-| [`03-task-generation.md`](03-task-generation.md) | Plan quotas, construct task definitions, and resolve deficits by replanning or expanding data. | Task definitions. |
-| [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | Task definitions → prompt and choices. | Release table. |
+| [`03-task-generation.md`](03-task-generation.md) | Allocate release and candidate targets, fill the candidate pool, resolve deficits, and select the release sample. | Candidate task definitions and a release selection. |
+| [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | Selected task definitions → prompt and choices. | Release table. |
 | [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | Release table → validated release artifacts. | Release dataset. |
 
 ## Flow
@@ -48,9 +48,10 @@ The run contract is [`../run-contract.md`](../run-contract.md).
 CADEvolve Parquet cache
   → normalized programs
   → CAD graphs
-  → task quota plan
-  → task definitions with gold answers
+  → task quota plan and target ledger
+  → candidate task definitions with gold answers
   → [deficit loops: 03c → 03a → 03b, or 03c → 01b/01c/01d/02 → 03a → 03b]
+  → release selection
   → release table with prompts and choices
   → release.parquet + failures.parquet + manifest + dataset card
 ```

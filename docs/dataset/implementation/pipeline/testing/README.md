@@ -32,28 +32,34 @@ paths.
 
 | Test doc | Pipeline stage | Status |
 |---|---|---|
-| [`00-testing-strategy.md`](00-testing-strategy.md) | The shared rules and the inventory. | draft |
-| [`00-end-to-end.md`](00-end-to-end.md) | The whole chain, `01a` to `05`. | draft |
-| [`00-run-contract.md`](00-run-contract.md) | The run manifest, Parquet parts, resume, cache, and exit codes, a cross-cutting contract. | draft |
-| [`00-support-tables.md`](00-support-tables.md) | The support table, a cross-cutting observation. | draft |
-| [Typed model declarations](00-declaration-audit.md) | The typed model index, field resolution, and pipeline stage boundary audit. | draft |
-| [`01a-read-cadevolve-metadata.md`](01a-read-cadevolve-metadata.md) | `01a` read CADEvolve metadata. | draft |
-| [`01b-select-program-pool.md`](01b-select-program-pool.md) | `01b` select program pool. | draft |
-| [`01c-fetch-program-pool.md`](01c-fetch-program-pool.md) | `01c` fetch program pool. | draft |
-| [`01d-normalize-programs.md`](01d-normalize-programs.md) | `01d` normalize programs. | draft |
-| [`01e-write-external-dataset-manifest.md`](01e-write-external-dataset-manifest.md) | `01e` write external dataset manifest. | draft |
-| [`02a-extract-cadquery-ast.md`](02a-extract-cadquery-ast.md) | `02a` extract CadQuery AST. | draft |
-| [`02b-execute-cadquery.md`](02b-execute-cadquery.md) | `02b` execute CadQuery. | draft |
-| [`02c-build-cad-graph.md`](02c-build-cad-graph.md) | `02c` build CAD graph. | draft |
-| [`03-task-generation/03a-allocate-task-quotas/README.md`](03-task-generation/03a-allocate-task-quotas/README.md) | `03a` allocate task quotas. | draft |
-| [`03-task-generation/03b-construct-task-definitions/README.md`](03-task-generation/03b-construct-task-definitions/README.md) | `03b` construct task definitions. | draft |
-| [`03-task-generation/03c-resolve-deficits.md`](03-task-generation/03c-resolve-deficits.md) | `03c` resolve deficits. | draft |
-| [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | `04` render prompt and choices. | draft |
-| [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | `05` validate and export release. | draft |
+| [`00-testing-strategy.md`](00-testing-strategy.md) | The shared rules and the inventory. | rules |
+| [`00-end-to-end.md`](00-end-to-end.md) | The whole chain, `01a` to `05`. | partial |
+| [`00-run-contract.md`](00-run-contract.md) | The run manifest, Parquet parts, resume, cache, and exit codes, a cross-cutting contract. | partial |
+| [`00-support-tables.md`](00-support-tables.md) | The support table, a cross-cutting observation. | enforced |
+| [Typed model declarations](00-declaration-audit.md) | The typed model index, field resolution, and pipeline stage boundary audit. | contract-only |
+| [`01a-read-cadevolve-metadata.md`](01a-read-cadevolve-metadata.md) | `01a` read CADEvolve metadata. | enforced |
+| [`01b-select-program-pool.md`](01b-select-program-pool.md) | `01b` select program pool. | partial |
+| [`01c-fetch-program-pool.md`](01c-fetch-program-pool.md) | `01c` fetch program pool. | partial |
+| [`01d-normalize-programs.md`](01d-normalize-programs.md) | `01d` normalize programs. | partial |
+| [`01e-write-external-dataset-manifest.md`](01e-write-external-dataset-manifest.md) | `01e` write external dataset manifest. | partial |
+| [`02a-extract-cadquery-ast.md`](02a-extract-cadquery-ast.md) | `02a` extract CadQuery AST. | partial |
+| [`02b-execute-cadquery.md`](02b-execute-cadquery.md) | `02b` execute CadQuery. | partial |
+| [`02c-build-cad-graph.md`](02c-build-cad-graph.md) | `02c` build CAD graph. | enforced |
+| [`03-task-generation/03a-allocate-task-quotas/README.md`](03-task-generation/03a-allocate-task-quotas/README.md) | `03a` allocate task quotas. | enforced |
+| [`03-task-generation/03b-construct-task-definitions/README.md`](03-task-generation/03b-construct-task-definitions/README.md) | `03b` construct task definitions. | partial |
+| [`03-task-generation/03c-resolve-deficits.md`](03-task-generation/03c-resolve-deficits.md) | `03c` resolve deficits. | partial |
+| [`03-task-generation/03d-select-release-tasks.md`](03-task-generation/03d-select-release-tasks.md) | `03d` select release tasks. | partial |
+| [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | `04` render prompt and choices. | enforced |
+| [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | `05` validate and export release. | enforced |
 
-`draft` means the contract is written and no test enforces it yet. It becomes
-`enforced` when a test in the repository pins it. The group docs (`01`, `02`,
-`03`) are overviews; the tests pin the sub-steps.
+`enforced` means at least one named test exists and pins the contract; the
+remaining named tests extend it. `partial` means the contract is implemented and
+tested in part, and the named tests that do not exist yet are the work list.
+`contract-only` means no test pins the doc yet. `rules` is a policy document,
+not a test contract.
+
+The group docs (`01`, `02`, `03`) are overviews; the tests pin the sub-steps.
+A status moves up only when the named test is in the suite and passes.
 
 ## Typed model declarations
 

@@ -51,6 +51,19 @@ original rows plus the delta rows, and the delta rows are marked as such.
 with their original text and role `reserve`, and nothing about them is
 canonicalized. Promoting one is `03a`'s decision and is recorded in the plan.
 
+`test_01c_promotes_only_for_a_short_target` — a reserve row is normalized and
+graphed only when `03c` names a short independent target or the usable floor.
+A plan change alone does not promote it.
+
+`test_01c_lazy_graph_build` — the initial active set is graphed for the first
+plan; a supplemental delta graphs only the added programs, and an unpromoted
+reserve row has no `02c` part. The test counts graph units per program, not only
+pool rows.
+
+`test_01c_empty_delta_leaves_the_pool_unchanged` — a supplemental delta with no
+added IDs leaves the pool, the completion marker, and the graph parts unchanged.
+It does not re-fetch, re-normalize, or re-graph the original active set.
+
 **TDD pin:** pins the backfill order, the byte-for-byte text, the column set,
 the delta as a separate read, and the missing-ID record before `01c` exists.
 

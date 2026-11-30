@@ -2,10 +2,10 @@
 
 > **This folder is the executable spec.** The authoritative pipeline stage docs
 > and [`../io-contracts.md`](../io-contracts.md) own the WHY and the contract.
-> These files are the WHAT: a dry, flow-ordered DAG of every sub-step, with no
-> rationale, no status, and no open decisions. An implementing agent reads this
-> folder top-to-bottom and can build the dataset generator; a test reads a
-> sub-step and can assert its exact edge.
+> These files are the WHAT: a dry, flow-ordered pipeline spec of every sub-step,
+> with no rationale, no status, and no open decisions. An implementing agent
+> reads this folder top-to-bottom and can build the dataset generator; a test
+> reads a sub-step and can assert its exact edge.
 >
 > If this folder and an authoritative doc disagree, the authoritative doc wins,
 > and the disagreement is a bug.
@@ -36,16 +36,18 @@ declarations that pipeline stage docs reference.
 
 02a extract AST → 02b execute CadQuery → 02c build graph     (per program, from 01d)
 
-03a allocate quotas → 03b construct definitions → 03c resolve deficits
-  03c fast loop: 03a → 03b
-  03c slow loop: 01b → 01c → 01d → 02a/02b/02c → 03a → 03b
+03a allocate targets → 03b fill rounds
+  if a target remains: 03c resolve deficits
+    03c fast loop: 03a → 03b
+    03c slow loop: 01b → 01c → 01d → 02a/02b/02c → 03a → 03b
+03d select release from the candidate pool
 
-04 render prompt and choices                                   (from 03b + 01d)
+04 render prompt and choices                        (from 03d + 01d)
 
-05 validate and export release                                 (from 04)
+05 validate and export release                      (from 04)
 ```
 
-The DAG of pipeline stages is owned by
+The order of pipeline stages is owned by
 [`../io-contracts.md`](../io-contracts.md);
 [`00-end-to-end.md`](00-end-to-end.md) is its executable form. A run is
 incremental; the run manifest, Parquet parts, flush rule, cache, and resume rule
@@ -54,7 +56,7 @@ are in
 
 ## Models
 
-Every typed model in the DAG is declared once under
+Every typed model in the dataset generator is declared once under
 [`models/`](models/README.md), in the language that owns it: Go structs for Go
 pipeline stages and Pydantic classes for the Python worker pipeline stages. The
 declaration carries the field set, the owner, the producer, and the consumers. A
@@ -118,7 +120,7 @@ WRITE:
 
 | Doc | Sub-step | Authoritative |
 |---|---|---|
-| [`00-end-to-end.md`](00-end-to-end.md) | The whole DAG. | [`../00-end-to-end.md`](../00-end-to-end.md) |
+| [`00-end-to-end.md`](00-end-to-end.md) | The whole pipeline flow. | [`../00-end-to-end.md`](../00-end-to-end.md) |
 | [`01a-read-cadevolve-metadata.md`](01a-read-cadevolve-metadata.md) | `01a` read metadata | [`../01a-read-cadevolve-metadata.md`](../01a-read-cadevolve-metadata.md) |
 | [`01b-select-program-pool.md`](01b-select-program-pool.md) | `01b` select pool | [`../01b-select-program-pool.md`](../01b-select-program-pool.md) |
 | [`01c-fetch-program-pool.md`](01c-fetch-program-pool.md) | `01c` fetch pool | [`../01c-fetch-program-pool.md`](../01c-fetch-program-pool.md) |
@@ -130,6 +132,7 @@ WRITE:
 | [`03-task-generation/03a-allocate-task-quotas/README.md`](03-task-generation/03a-allocate-task-quotas/README.md) | `03a` allocate quotas | [`../03-task-generation/03a-allocate-task-quotas/README.md`](../03-task-generation/03a-allocate-task-quotas/README.md) |
 | [`03-task-generation/03b-construct-task-definitions/README.md`](03-task-generation/03b-construct-task-definitions/README.md) | `03b` construct definitions | [`../03-task-generation/03b-construct-task-definitions/README.md`](../03-task-generation/03b-construct-task-definitions/README.md) |
 | [`03-task-generation/03c-resolve-deficits.md`](03-task-generation/03c-resolve-deficits.md) | `03c` resolve deficits | [`../03-task-generation/03c-resolve-deficits.md`](../03-task-generation/03c-resolve-deficits.md) |
+| [`03-task-generation/03d-select-release-tasks.md`](03-task-generation/03d-select-release-tasks.md) | `03d` select release | [`../03-task-generation/03d-select-release-tasks.md`](../03-task-generation/03d-select-release-tasks.md) |
 | [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | `04` render | [`../04-render-prompt-and-choices.md`](../04-render-prompt-and-choices.md) |
 | [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | `05` validate and export | [`../05-validate-and-export-release.md`](../05-validate-and-export-release.md) |
 

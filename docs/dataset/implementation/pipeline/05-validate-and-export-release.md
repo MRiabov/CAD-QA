@@ -28,7 +28,7 @@ Coverage and balance checks:
   [`streamlined/models/05-validate-and-export-release.md`](streamlined/models/05-validate-and-export-release.md),
   and the artifact row is in [`../artifacts.md`](../artifacts.md).
 - The per-pipeline-stage failure partitions.
-- The deficit ledger from `03b` construct task definitions.
+- The target ledger from `03b` construct task definitions.
 - The run manifest, for the generator version, the release seed, the policy
   versions and hashes, the tolerance policy hash, and the
   [`scope-constants`](../scope-constants.md) version and hash.
@@ -156,7 +156,7 @@ cannot silently omit a check the skeleton skips.
   the three ledgers (R-17). The dataset release task review ledger requires a
   current `pass` per required sampling cell. The dataset release absence ledger
   is derived from the failure partitions, the `GraphCompletenessReport` set, and
-  the deficit ledger, and blocks on a missing key, on a capability row, or on an
+  the target ledger, and blocks on a missing key, on a capability row, or on an
   `extractor_gap` disposition the owner has not accepted. A capability row
   blocks by its existence because it is this ledger's copy of the miss
   `extraction_capability_coverage` reports, and it carries no disposition for
@@ -226,8 +226,11 @@ fetched, 1,500 normalized, 0 recorded).
 `02c` each enter programs and leave programs or one failure row. `03b` enters
 programs and leaves accepted definitions; its failure rows count rejected
 construction attempts, not programs, so they are not subtracted from the
-program count. The task chain starts at `03b`: `04` reconciles its rows against
-`03b`'s accepted count, and `05` checks the exported table against `04`'s rows.
+program count. The task chain starts at `03b`: `03d` selects the release set
+from `03b`'s accepted count, `04` reconciles its rows against the selected
+count, and `05` checks the exported table against `04`'s rows. An unselected
+candidate is neither a failure nor a release row, so it is not subtracted from
+the selected count.
 
 ## Balance policy
 
@@ -309,7 +312,7 @@ evaluates the review gate, and copies those bytes into the release when the
 review gate passes, so a blocked run still exposes the ledger to the dataset
 browser. A program subject comes only from a program-unit pipeline stage (`01d`,
 `02a`, `02b`, `02c`); a `03b` failure is a rejected task and is accounted for by
-the deficit ledger. A deficit entry whose class is `capacity_deficit` is a
+the target ledger. A target row whose class is `capacity_deficit` is a
 `capacity` subject; every other class is a task-shape `capability` subject and
 carries the class in its identity.
 

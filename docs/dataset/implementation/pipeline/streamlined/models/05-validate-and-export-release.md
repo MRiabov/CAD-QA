@@ -334,7 +334,7 @@ type CheckOutcome string
 const (
 	CheckOutcomePass          CheckOutcome = "pass"
 	CheckOutcomeMiss          CheckOutcome = "miss"
-	CheckOutcomeSuperseded    CheckOutcome = "superseded"
+	CheckOutcomeInfeasible    CheckOutcome = "infeasible"
 	CheckOutcomeNotApplicable CheckOutcome = "not_applicable"
 	CheckOutcomeDeferred      CheckOutcome = "deferred"
 )

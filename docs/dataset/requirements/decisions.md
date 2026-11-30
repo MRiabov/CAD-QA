@@ -744,7 +744,8 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-28 — Task definitions and task quota planning are specified together
 
-- **Status:** accepted (2026-10-21); delivered in `03a`–`03c`.
+- **Status:** accepted (2026-10-21); delivered in `03a`–`03d`, with `03d`
+  release selection added by `TG-21` (2026-11-30).
 - **Context:** The dimensions and balance rules do not define the set of tasks.
   "Enumerate all tasks" is ambiguous until the task identity, the valid-task
   set, and the task quota plan are defined.
@@ -755,7 +756,8 @@ numbers are the citation keys and never change meaning.
   deterministic ordering, deduplication, serialization, and split assignment.
 - **Consequences:** Implementation starts from the `03` contract.
   `requirements/task-structure.md` and this file define the target; `03a`
-  defines planning and `03b` defines construction.
+  defines planning, `03b` defines construction, and `03d` selects the release
+  sample from the constructed candidate pool.
 
 ## DS-REQ-38 — R-5 is a P1 quality gate
 

@@ -1,10 +1,11 @@
 # 03 task generation — typed models
 
-> Owning pipeline stages: `03a`, `03b`, `03c` (Go).
+> Owning pipeline stages: `03a`, `03b`, `03c`, `03d` (Go).
 > Contracts: [`../../../03-task-generation.md`](../../03-task-generation.md),
 > [`../../../03-task-generation/03a-allocate-task-quotas/README.md`](../../03-task-generation/03a-allocate-task-quotas/README.md),
 > [`../../../03-task-generation/03b-construct-task-definitions/README.md`](../../03-task-generation/03b-construct-task-definitions/README.md),
-> [`../../../03-task-generation/03c-resolve-deficits.md`](../../03-task-generation/03c-resolve-deficits.md).
+> [`../../../03-task-generation/03c-resolve-deficits.md`](../../03-task-generation/03c-resolve-deficits.md),
+> [`../../../03-task-generation/03d-select-release-tasks.md`](../../03-task-generation/03d-select-release-tasks.md).
 
 ## Shared enums
 
@@ -70,11 +71,12 @@ const (
 	DetailIdentityQuotaInfeasible  AllocationDetail = "identity_quota_infeasible"
 	DetailCapConflict              AllocationDetail = "cap_conflict"
 	DetailSplitCapacityShort       AllocationDetail = "split_capacity_short"
-	DetailFamilyQuotaShort         AllocationDetail = "family_quota_short"
-	DetailQuotaTargetUnassigned    AllocationDetail = "quota_target_family_unassigned"
-	DetailFamilyTargetConflict     AllocationDetail = "family_quota_target_conflict"
+	DetailQuotaTargetUnassigned    AllocationDetail = "quota_target_unassigned"
 	DetailProgramFloorShort        AllocationDetail = "program_floor_short"
-	DetailConstructionBudget       AllocationDetail = "construction_budget"
+	DetailAttemptGate              AllocationDetail = "attempt_gate"
+	DetailSearchBudget             AllocationDetail = "search_budget"
+	DetailAnswerCandidatesExhausted AllocationDetail = "answer_candidates_exhausted"
+	DetailNoCover                  AllocationDetail = "no_cover"
 )
 
 type TargetCategory string
@@ -171,7 +173,7 @@ const (
 )
 ```
 
-## 03a — census and plan
+## 03a — census, plan, and profile
 
 ```go
 type ProgramCapabilityCensus struct {
@@ -197,6 +199,19 @@ type ClueConstructor struct {
 	Measurement   *string     `parquet:"measurement"`
 }
 
+type ProgramCapabilityProfile struct { // Parquet
+	ProgramSHA256                       string         `parquet:"program_sha256"`
+	GraphIdentitySHA256                 string         `parquet:"graph_identity_sha256"`
+	ConstructorVersion                  string         `parquet:"constructor_version"`
+	TargetCategory                      TargetCategory `parquet:"target_category"`
+	AnswerMeaning                       AnswerMeaning  `parquet:"answer_meaning"`
+	MeasuredMaxTaskReasoningStepCount   int            `parquet:"measured_max_task_reasoning_step_count"`
+	AttemptCount                        int            `parquet:"attempt_count"`
+	AcceptedCount                       int            `parquet:"accepted_count"`
+	ProbeSuccessRate                    float64        `parquet:"probe_success_rate"`
+	ExpectedAttempts                    int            `parquet:"expected_attempts"`
+}
+
 type FamilyProfile struct {
 	CadevolveProgramFamilyID   string                          `parquet:"cadevolve_program_family_id"`
 	ProgramCount               int                             `parquet:"program_count"`
@@ -210,42 +225,38 @@ type FamilyProfile struct {
 	MaxTaskReasoningStepCount  []TaskStepBound                 `parquet:"max_task_reasoning_step_count"`
 	StatesWithPointProbe       int                             `parquet:"states_with_point_probe"`
 	EntityCounts               map[TargetCategory]int          `parquet:"entity_counts"`
-	TaskQuotaPerProgram        int                             `parquet:"task_quota_per_program"`
-	FamilyTaskCapacity         int                             `parquet:"family_task_capacity"`
-	ProbeSuccessRate           float64                         `parquet:"probe_success_rate"`
-	QuotaTargetProbeSuccessRates map[string]float64            `parquet:"quota_target_probe_success_rates"`
+	FamilyCapacity             int                             `parquet:"family_capacity"`
 }
 
 type QuotaTarget struct {
+	Split                  Split          `parquet:"split"`
 	TaskReasoningStepCount int            `parquet:"task_reasoning_step_count"`
 	QuotaDimension         QuotaDimension `parquet:"quota_dimension"`
 	DimensionValue         string         `parquet:"dimension_value"`
 	Minimum                int            `parquet:"minimum"`
-	QuotaTargetCount       int            `parquet:"quota_target_count"`
-	Maximum                int            `parquet:"maximum"`
+	ReleaseTargetCount     int            `parquet:"release_target_count"`
+	ReleaseMaximum         int            `parquet:"release_maximum"`
+	CandidateTargetCount   int            `parquet:"candidate_target_count"`
+	CandidateMaximum       int            `parquet:"candidate_maximum"`
 	Priority               QuotaPriority  `parquet:"priority"`
 }
 
 type ClueQuota struct {
+	Split                  Split     `parquet:"split"`
 	TaskReasoningStepCount int       `parquet:"task_reasoning_step_count"`
 	ClueType               ClueType  `parquet:"clue_type"`
 	Minimum                int       `parquet:"minimum"`
-	TargetCount            int       `parquet:"target_count"`
-	Maximum                int       `parquet:"maximum"`
+	ReleaseTargetCount     int       `parquet:"release_target_count"`
+	ReleaseMaximum         int       `parquet:"release_maximum"`
+	CandidateTargetCount   int       `parquet:"candidate_target_count"`
+	CandidateMaximum       int       `parquet:"candidate_maximum"`
 }
 
 type FamilyAssignment struct {
-	CadevolveProgramFamilyID    string         `parquet:"cadevolve_program_family_id"`
-	Split                       Split          `parquet:"split"`
-	TaskQuota                   int            `parquet:"task_quota"`
-	TaskReasoningStepQuotas     map[int]int    `parquet:"task_reasoning_step_quotas"`
-	QuotaTargets                []QuotaTarget  `parquet:"quota_targets"`
-}
-
-type ConstructionAttemptBudget struct {
-	CadevolveProgramFamilyID    string `parquet:"cadevolve_program_family_id"`
-	TaskReasoningStepCount      int    `parquet:"task_reasoning_step_count"`
-	AttemptBudget               int    `parquet:"attempt_budget"`
+	CadevolveProgramFamilyID string `parquet:"cadevolve_program_family_id"`
+	Split                    Split  `parquet:"split"`
+	ProgramCount             int    `parquet:"program_count"`
+	FamilyCapacity           int    `parquet:"family_capacity"`
 }
 
 type ProgramCensusEntry struct {
@@ -263,72 +274,78 @@ type TaskQuotaPlan struct { // Parquet
 	ScopeConstantsSHA256           string                           `parquet:"scope_constants_sha256"`
 	SupportSchemaVersion           string                           `parquet:"support_schema_version"`
 	SupportTableSHA256             string                           `parquet:"support_table_sha256"`
-	TaskReasoningStepQuotas        map[int]int                      `parquet:"task_reasoning_step_quotas"`
+	ReleaseTaskCount               int                              `parquet:"release_task_count"`
+	CandidateTaskTarget            int                              `parquet:"candidate_task_target"`
+	CandidateOversampling          float64                          `parquet:"candidate_oversampling"`
+	ReleaseStepQuotas              map[Split]map[int]int            `parquet:"release_step_quotas"`
+	CandidateStepQuotas            map[Split]map[int]int            `parquet:"candidate_step_quotas"`
 	QuotaTargets                   []QuotaTarget                    `parquet:"quota_targets"`
 	ClueQuotas                     []ClueQuota                      `parquet:"clue_quotas"`
-	ClueOccurrences                map[int]int                      `parquet:"clue_occurrences"`
+	ReleaseClueOccurrences         map[Split]map[int]int            `parquet:"release_clue_occurrences"`
+	CandidateClueOccurrences       map[Split]map[int]int            `parquet:"candidate_clue_occurrences"`
 	ProgramCensus                  []ProgramCensusEntry             `parquet:"program_census"`
 	FamilyProfiles                 map[string]FamilyProfile         `parquet:"family_profiles"`
 	FamilyAssignment               map[string]FamilyAssignment      `parquet:"family_assignment"`
-	ConstructionAttemptBudgets     []ConstructionAttemptBudget      `parquet:"construction_attempt_budgets"`
-	ConstructionAttemptMultiplier  float64                          `parquet:"construction_attempt_multiplier"`
 	ExpansionTier                  ExpansionTier                    `parquet:"expansion_tier"`
 	ExpansionRounds                int                              `parquet:"expansion_rounds"`
 	ExpansionGrowthSharePerRound   float64                          `parquet:"expansion_growth_share_per_round"`
+	MaxTaskReasoningStepCount      int                              `parquet:"max_task_reasoning_step_count"` // run scope cap: 5 for P0, 10 for a declared P1 preview
 	Subset                         map[int]Subset                   `parquet:"subset"`
 }
 ```
 
-## 03a/03b/03c — DeficitLedger
+## 03a/03b/03c — TargetLedger
 
 ```go
-type DeficitLedger struct { // JSON
+type TargetLedger struct { // JSON
 	PlanVersion    int               `json:"plan_version"`
 	UpdateSequence int64             `json:"update_sequence"`
 	ExpansionRound int               `json:"expansion_round"`
 	Reassignments  map[string]int    `json:"reassignments"`
-	Entries        []DeficitEntry    `json:"entries"`
+	Entries        []TargetRow       `json:"rows"`
 	Decisions      []DeficitDecision `json:"decisions"`
 }
 
-type DeficitEntry struct {
-	PipelineStage      PipelineStageStem  `json:"pipeline_stage"`
-	QuotaTarget        QuotaTargetRef     `json:"quota_target"`
-	CadevolveProgramFamilyID *string       `json:"cadevolve_program_family_id"`
-	AcceptedCount      int                 `json:"accepted_count"`
-	RejectedCount      int                 `json:"rejected_count"`
-	RemainingCount     int                 `json:"remaining_count"`
-	DeficitClass       *DeficitClass       `json:"deficit_class"`
-	AllocationDetail   *AllocationDetail   `json:"allocation_detail"`
-	RejectionCounts    map[string]int      `json:"rejection_counts"`
-	AttemptCount       int                 `json:"attempt_count"`
+type TargetRow struct {
+	PipelineStage            PipelineStageStem  `json:"pipeline_stage"`
+	QuotaTarget              QuotaTargetRef     `json:"quota_target"`
+	CadevolveProgramFamilyID *string            `json:"cadevolve_program_family_id"`
+	AcceptedCount            int                `json:"accepted_count"`
+	RejectedCount            int                `json:"rejected_count"`
+	RemainingCount           int                `json:"remaining_count"`
+	DeficitClass             *DeficitClass      `json:"deficit_class"`
+	AllocationDetail         *AllocationDetail  `json:"allocation_detail"`
+	RejectionCounts          map[string]int     `json:"rejection_counts"`
+	AttemptCount             int                `json:"attempt_count"`
 }
 
 type QuotaTargetRef struct {
+	Split                  Split          `json:"split"`
 	TaskReasoningStepCount int            `json:"task_reasoning_step_count"`
 	QuotaDimension         QuotaDimension `json:"quota_dimension"`
 	DimensionValue         string         `json:"dimension_value"`
 }
 
 // ProgramFloorTarget is the synthetic target for a pool below usable_floor.
-var ProgramFloorTarget = QuotaTargetRef{0, DimensionTargetCategory, "pool"}
+var ProgramFloorTarget = QuotaTargetRef{SplitTrain, 0, DimensionTargetCategory, "pool"}
 ```
 
-`pipeline_stage` names the producer: `03b` replaces its own construction and
-probe entries and keeps the `03a` allocation entries, so a pool-floor row
-survives the next construction pass. `DeficitClass` is owned by `03c`; `03b`
-records it directly when it knows it.
-`AllocationDetail` is owned by `03a`. A task contributes to several quota
-targets, so accepted counts are independent and are never summed across
-dimensions. `03b` replaces `entries` and keeps `decisions` and
-`expansion_round`; `03c` writes one decision for every entry at its plan
-version, replacing an earlier decision set for that same version and
-incrementing `update_sequence`. `expansion_round` is the controller loop's
-resume point: a program request increments it, and a round at or beyond the
-plan's `expansion_rounds` records accepted misses. `reassignments` counts the
-fast-loop changes already tried per quota target, so a capacity deficit that a
-reassignment did not fill escalates to the slow loop instead of repeating. The
-ledger is the only artifact the controller writes.
+`TargetRow` carries the live counts and the decision; the immutable target
+fields live in `TaskQuotaPlan.QuotaTargets`, keyed by `QuotaTargetRef`. `03b`
+replaces its own construction and probe rows and keeps the `03a` allocation
+rows, so a pool-floor row survives the next construction pass. `DeficitClass` is
+owned by `03c`; `03b` records it directly when it knows it. `AllocationDetail`
+is owned by `03a`. A task contributes to several quota targets, so accepted
+counts are independent and are never summed across dimensions. `03b` replaces
+`rows` and keeps `decisions` and `expansion_round`; `03c` writes one decision
+for every row at its plan version, replacing an earlier decision set for that
+same version and incrementing `update_sequence`. `expansion_round` is the
+controller loop's resume point: a program request increments it, and a round at
+or beyond the plan's `expansion_rounds` records accepted misses. `reassignments`
+counts the fast-loop changes already tried per quota target, so a capacity
+deficit that a reassignment did not fill escalates to the slow loop instead of
+repeating. The ledger is the only artifact the controller writes. The measured
+`ProgramCapabilityProfile` is a separate Parquet table, not a ledger field.
 
 ## 03b — TaskDefinition
 
@@ -618,21 +635,22 @@ type QuotaCapability struct {
 type ReassignmentKind string
 
 const (
-	ReassignmentRaiseAttemptBudget ReassignmentKind = "raise_attempt_budget"
-	ReassignmentAddFamilyQuota     ReassignmentKind = "add_family_quota"
+	ReassignmentAddFamilyCapacity  ReassignmentKind = "add_family_capacity"
+	ReassignmentRelaxTarget        ReassignmentKind = "relax_target"
+	ReassignmentRaiseRequestAttempts ReassignmentKind = "raise_request_attempts"
+	ReassignmentNoChange           ReassignmentKind = "no_change"
 )
 
 type ReassignmentChange struct {
-	ChangeKind               ReassignmentKind `json:"change_kind"`
+	ChangeKind               ReassignmentKind `json:"kind"` // the closed set above
 	CadevolveProgramFamilyID string           `json:"cadevolve_program_family_id"`
 	TaskReasoningStepCount   int              `json:"task_reasoning_step_count"`
-	Count                    int              `json:"count"`
+	Count                    int              `json:"count"` // capacity, target count, or attempt budget
 }
 
 type ProgramReassignmentRequest struct { // JSON control record
 	QuotaTarget             QuotaTargetRef     `json:"quota_target"`
-	CurrentFamilyAssignment FamilyAssignment   `json:"current_family_assignment"`
-	CurrentFamilyQuota      int                `json:"current_family_quota"`
+	CurrentFamilyAssignment FamilyAssignment  `json:"current_family_assignment"`
 	AcceptedCounts          map[string]int     `json:"accepted_counts"`
 	RemainingCounts         map[string]int     `json:"remaining_counts"`
 	UnassignedFamilies      []string           `json:"unassigned_families"`
@@ -687,5 +705,51 @@ type DeficitDecision struct {
 
 `ProgramRequest` is answered by `01b` with a `ProgramSelectionDelta`; the
 request itself is not a selection artifact. Every decision is appended to the
-`DeficitLedger` the controller read, so the request, the accepted miss, and the
+`TargetLedger` the controller read, so the request, the accepted miss, and the
 no-request ruling are all recorded with their plan version.
+
+`AcceptedCounts`, `RemainingCounts`, `UnusedCapacity`, and the ledger's
+`Reassignments` use the canonical target key
+`split|task_reasoning_step_count|quota_dimension|dimension_value`.
+`RejectionCounts` is keyed by the rejection reason.
+
+## 03d — ReleaseSelection
+
+```go
+type ReleaseSelection struct { // JSON
+	PlanVersion       int               `json:"plan_version"`
+	ReleaseSeed       int64             `json:"release_seed"`
+	PolicySHA256      string            `json:"policy_sha256"`
+	TargetLedgerSHA256 string           `json:"target_ledger_sha256"`
+	Scope             string            `json:"scope"`
+	SelectedTaskIDs   []string          `json:"selected_task_ids"`
+	UnselectedTaskIDs []string          `json:"unselected_task_ids"`
+	RepairSwaps       int               `json:"repair_swaps"`
+	Outcomes          []SelectionOutcome `json:"outcomes"`
+}
+
+type SelectionDisposition string
+
+const (
+	SelectionMet         SelectionDisposition = "met"
+	SelectionUnderfilled SelectionDisposition = "underfilled"
+	SelectionInfeasible  SelectionDisposition = "infeasible"
+	SelectionKnownMiss   SelectionDisposition = "known_miss"
+)
+
+type SelectionOutcome struct {
+	QuotaTarget        QuotaTargetRef       `json:"quota_target"`
+	ReleaseTargetCount int                  `json:"release_target_count"`
+	ReleaseMaximum     int                  `json:"release_maximum"`
+	SelectedCount      int                  `json:"selected_count"`
+	Disposition        SelectionDisposition `json:"disposition"`
+	Detail             string               `json:"detail,omitempty"`
+}
+```
+
+The selection record names the selected task IDs, the unselected candidates,
+and the number of one-for-one repair swaps. `RepairSwaps` is zero when the
+passes left no clue-row soft violation. `infeasible` is emitted only by the
+shared release-check evaluator; a satisfiable shortfall is a proposed
+`known_miss` that the owner accepts. The record is written before `04` renders
+the selected definitions.

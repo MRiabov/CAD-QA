@@ -16,9 +16,10 @@ deficits and asserts the control records read back through the readers `03a`,
 **Given** a plan over 120 programs with 3 expansion rounds and a 20% growth cap,
 and a ledger with:
 
-- `(2, target_category, face)` short by 40, where a second family has the
-  capability and spare quota;
-- `(3, answer_meaning, area)` short by 30, where no family profile has `area`;
+- `(2, target_category, face)` short by 40, where a capable program has spare
+  split capacity;
+- `(3, answer_meaning, area)` short by 30, where no measured capability profile
+  has `area`;
 - `(1, answer_meaning, membership)` short by 5, where one state lost its point
   probe and every other family has a probe;
 - `(3, answer_format, multiple_choice)` blocked by a plan cap.
@@ -45,30 +46,32 @@ and a ledger with:
   neither loop removes a cap;
 - every record carries the plan version it was produced against.
 
-`test_03c_classification_table` — one table drives all seven allocation details
-to their classes: `coverage_infeasible` and `answer_meaning_infeasible` to
-`structural_deficit`, `cap_conflict` to `plan_conflict`, `split_capacity_short`,
-`family_quota_short`, and `family_quota_target_conflict` to `capacity_deficit`,
-and `quota_target_family_unassigned` to `capability_deficit` or
-`capacity_deficit` depending on the family profiles.
+`test_03c_classification_table` — one table drives every allocation detail to
+its class: `coverage_infeasible`, `answer_meaning_infeasible`,
+`clue_coverage_infeasible`, and `identity_quota_infeasible` to
+`structural_deficit`; `cap_conflict` to `plan_conflict`; `split_capacity_short`
+and `program_floor_short` to `capacity_deficit`; `quota_target_unassigned` to
+`capability_deficit` or `capacity_deficit` depending on the measured capability
+profiles; and `attempt_gate`, `search_budget`, `answer_candidates_exhausted`,
+and `no_cover` to `construction_deficit`.
 
 `test_03c_capability_lookup` — the same detail maps to two different classes:
-with one family profile carrying the capability the class is `capacity_deficit`,
-and with none carrying it the class is `capability_deficit`. The request names
-the capability and the plan version, and the lookup reads `family_profiles`
-rather than the graphs.
+with one measured capability profile carrying the capability the class is
+`capacity_deficit`, and with none carrying it the class is `capability_deficit`.
+The request names the capability and the plan version, and the lookup reads the
+family roll-up and the measured capability profile, not the graphs.
 
-`test_03c_census_is_a_filter_not_an_oracle` — a family profile reports `area`
-and construction still yields zero accepted definitions with detail
-`construction_budget`. The class is `construction_deficit`, the response raises
+`test_03c_census_is_a_filter_not_an_oracle` — a family capability profile
+reports `area` and construction still yields zero accepted definitions with stop
+detail `attempt_gate`. The class is `construction_deficit`, the response raises
 the attempt budget, and no `ProgramRequest` is emitted: a capability that is
 present but produces nothing is a constructor or validity problem, not a
 data-supply problem.
 
 `test_03c_witness_exhausted_construction_is_not_retried` — the same construction
-deficit without `construction_budget` exhausted its candidate set. It records a
-`no_request` ruling and no attempt-budget raise, because a larger budget cannot
-add a candidate that does not exist.
+deficit with `answer_candidates_exhausted` or `no_cover` exhausted its candidate
+set. It records a `no_request` ruling and no attempt-budget raise, because a
+larger budget cannot add a candidate that does not exist.
 
 `test_03c_retry_counts_only_the_applied_entry` — two deficits each request a
 reassignment in one resolve. Only the entry the controller applies has its retry
@@ -90,11 +93,17 @@ growth cap stops after one round and requests up to half the pool. The same
 ledger against the default plan takes three rounds. A constant in `03c` fails
 both.
 
+`test_03c_settled_ledger_is_not_re_resolved` — a ledger whose rows already
+carry decisions and none is a pending program request or reassignment does not
+re-enter `03b` on a non-forced pass. A ledger with a pending request re-enters,
+and a forced pass re-enters even when the ledger is settled.
+
 `test_03c_program_floor_promotes_reserve` — an active pool below
 `policy.usable_floor` becomes a `program_floor_short` capacity row against the
-synthetic target `(0, target_category, pool)`, and its response is a promotion
-request for the reserve rows, not a supplemental selection. An exhausted
-reserve records an `AcceptedMiss`.
+synthetic target `(split, 0, target_category, pool)`, and its response is a
+`ProgramRequest` with reason `program_floor_short`, answered by a delta that
+promotes fetched reserve rows to active rather than selecting new programs. An
+exhausted reserve records an `AcceptedMiss`.
 
 **TDD pin:** pins the seven-class mapping, the capability lookup, the local
 probe rule, the escalation order, and the round budget before `03c` exists.
@@ -111,6 +120,10 @@ probe rule, the escalation order, and the round budget before `03c` exists.
   budget is spent and records the owner.
 - `test_03c_no_render_no_export` — `03c` writes no release row and no prompt;
   the release artifacts are absent after every loop.
+- `test_03c_empty_delta_is_an_accepted_miss` — a `ProgramSelectionDelta` that
+  adds no program records an `AcceptedMiss` with reason `no_eligible_program`.
+  The controller does not re-enter `01c`, `01d`, `02a`, `02b`, or `02c` for the
+  empty delta; the `02b` timing report still has one executed row per program.
 
 `TestSlowLoopExpandsThePool` — a deficit whose retry adds no task does not
 repeat the retry per entry; the controller measures the total remaining count
@@ -118,6 +131,28 @@ before and after the re-entry, spends the class's retry budget when it did not
 fall, and escalates to a program request, which is the pool expansion the test
 asserts. The alternative it rules out is the loop that re-enters `03b` once per
 entry and never reaches the request.
+
+## Implementation map
+
+| Contract test | Implementation |
+|---|---|
+| `test_03c_deficits_happy_path_adversarial` | `Test03cHappyPathAdversarial`. |
+| `test_03c_classification_table` | `Test03cClassificationTable`. |
+| `test_03c_capability_lookup` | `Test03cCapabilityLookup`. |
+| `test_03c_census_is_a_filter_not_an_oracle` | `Test03cCensusIsAFilterNotAnOracle`. |
+| `test_03c_witness_exhausted_construction_is_not_retried` | `Test03cWitnessExhaustedConstructionIsNotRetried`. |
+| `test_03c_retry_counts_only_the_applied_entry` | `Test03cRetryCountsOnlyTheAppliedEntry`. |
+| `test_03c_spend_class_retries` | `Test03cSpendClassRetries`. |
+| `test_03c_escalation_order` | `Test03cEscalationOrder`. |
+| `test_03c_round_budget_comes_from_the_plan` | `Test03cRoundBudgetComesFromThePlan`. |
+| `test_03c_settled_ledger_is_not_re_resolved` | missing; the controller still tests `expansion_round > 0`. |
+| `test_03c_program_floor_promotes_reserve` | `Test03cProgramFloorPromotesReserve`. |
+| `test_03c_structural_deficit_is_not_a_data_request` | `Test03cStructuralDeficitIsNotADataRequest`. |
+| `test_03c_delta_keeps_the_selection_immutable` | missing. |
+| `test_03c_owner_accepts_the_miss` | `Test03cOwnerAcceptsTheMiss`. |
+| `test_03c_no_render_no_export` | `Test03cNoRenderNoExport`. |
+| `TestSlowLoopExpandsThePool` | `TestSlowLoopExpandsThePool`. |
+| `test_03c_empty_delta_is_an_accepted_miss` | missing; it is the first fix for the red end-to-end baseline. |
 
 ## What this does not prove
 

@@ -13,7 +13,7 @@ with the census in
 graphs after the first plan, then replans in the fast loop. `family_profiles`
 and `program_census` keep their first values, because the graph batch did not
 change. A slow round that adds one program to one new family adds only that
-family's profile and leaves the others byte-identical.
+family's capability profile and leaves the others byte-identical.
 
 `test_03a_census_entry_is_keyed_by_graph_hash` — a program whose
 `graph_identity_sha256` changes gets a new census entry; a program whose hash is

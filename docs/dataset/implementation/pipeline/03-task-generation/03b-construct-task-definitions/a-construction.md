@@ -104,7 +104,7 @@ The typed check variants are:
 | Relation | `relation_type`, `direction` (`object_to_subject` or `subject_to_object`), `object`; or the derived `angle` predicate, `comparator`, `threshold`, `object`. |
 | Comparison | `measurement`, `comparator`, `reference`. |
 | Aggregation | `scope`, `aggregation_kind`, `measurement`, `rank` or extreme. |
-| Provenance | a typed operation expression (`method`, `operation_kind`, `order`, `program_line`) or CadQuery profile expression (`profile_kind`, `order`, `program_line`). It never stores an operation or profile graph ID. |
+| Provenance | a typed operation expression (`method`, `operation_kind`, `order`, `program_line`) or CadQuery profile expression (`profile_kind`, `order`, `program_line`). It never stores an operation or CadQuery profile graph ID. |
 
 Every task clue records `before_count` and `after_count`, and the definition is
 rejected when `after` is not smaller than `before` (`clue_narrows`).
@@ -261,7 +261,7 @@ contract intends it. An `internal` failure is a constructor defect, not a
 property of the program or the definition.
 
 A state without a surviving probe is not a failure row. No definition was
-attempted, so the state is a `probe_deficit` in the deficit ledger instead.
+attempted, so the state is a `probe_deficit` in the target ledger instead.
 
 ## Task reasoning step accounting
 
@@ -308,7 +308,8 @@ from the solution sequence; it is not authored.
   the answer-equivalent set shares, and a CadQuery workplane state is the frame
   the program states; neither reads the built shape.
 - A clue step depends on the built shape for every clue type except
-  `provenance`. A provenance clue names an operation or profile in the program.
+  `provenance`. A provenance clue names an operation or CadQuery profile in
+  the program.
 
 A 1-step task with no task clue has only its answer step, so it is true when
 that step reads the built shape. The box-volume and box-membership records are
@@ -350,34 +351,40 @@ A P0 run does not evaluate the rule and records no entry. A P1 run evaluates it:
 The definition is not passed to `04`. The P1 release report counts the
 rejections; the accepted set is all-pass by construction.
 
-## Construction attempt budget
+## Per-request construction budget
 
-Use the plan's `construction_attempt_budgets` (`TG-10`). Each entry is one batch
-for a family and task reasoning step count; `03a` computes it from the remaining
-task reasoning step quota. On resume, reconcile the `DeficitLedger` accepted
-counts from the committed `TaskDefinition` parts, then construct only the
-remaining target count. A `task_id` already present in the parts or the
-failure partition is skipped when its `definition_sha256` agrees; a changed
-hash means an upstream content input moved, and the later revision supersedes
-the row. A later revision appends a new shard part instead of rewriting an
-accepted one, and the plan
-version is not part of the row identity
+The fill scheduler owns the attempt budget (`TG-20`). Each request carries
+`attempt_budget` and `search_budget`; the run carries `fill.max_total_attempts`
+and `fill.max_total_expansions`. The plan carries no family-and-step budget.
+Within a program, the cell's count is spread over the meanings the program can
+construct: every supported meaning gets one unit first, and the remainder
+follows the unreserved meaning deficit
+([`d-fill-scheduler.md#meaning-allocation`](d-fill-scheduler.md#meaning-allocation)).
+
+On resume, reconcile the target ledger's accepted counts from the committed
+`TaskDefinition` parts, then construct only the remaining target count. A
+`task_id` already present in the parts or the failure partition is skipped when
+its `definition_sha256` agrees; a changed hash means an upstream content input
+moved, and the later revision supersedes the row. A later revision appends a new
+shard part instead of rewriting an accepted one, and the plan version is not
+part of the row identity
 ([`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list)).
 Accepted definitions are not regenerated or revalidated while the input versions
-are unchanged. It does not top up a quota target incrementally within the same
-plan revision.
+are unchanged.
 
-A batch is one program pass at one task reasoning step count: the graph and
-census are loaded once and every target assigned to the program at that step
-count is filled from the same pass. Passes are parallel across programs. Extra
-accepted definitions become reserve; they are not dataset release rows. Track
-accepted and rejected counts per quota target, family, step count, and rejection
-reason. A high rejection rate is a constructor or validity signal; it is not
-automatically a reason to expand the program pool.
+A program pass runs every construction request assigned to that program; the
+request, not the pass, carries the attempt and search budget. Passes are
+parallel across programs, one `02c` part at a time (`TG-16`). Extra accepted
+definitions are candidate-pool rows; `03d` selects the release, so they are not
+release rows yet. Track accepted and rejected counts per quota target and step
+count, and record the per-program accepted count in the capability profile
+table; the target ledger does not repeat the per-program counts. A high
+rejection rate is a constructor or validity signal;
+it is not automatically a reason to expand the program pool.
 
-An underfilled quota target is a deficit for `03c` after the batch, not a reason
-to loop inside `03b`. A batch that exhausts its cost budget records
-`construction_deficit` with detail `construction_budget`.
+An underfilled quota target is a deficit for `03c` after the fill rounds, not a
+reason to loop inside a single request. The stop detail names the reason
+(`d-fill-scheduler.md#budgets-and-stop-details`).
 
 ## Relationship to task reasoning step support
 
@@ -388,15 +395,15 @@ It is used to check release coverage and to define the balance denominator in
 
 ## Deficits
 
-A quota target that cannot be filled is recorded in the deficit ledger. `03c`
+A quota target that cannot be filled is recorded in the target ledger. `03c`
 decides whether to sample more from existing graphs, use unused or reserve
 programs, request supplemental `01b` selection, or accept the miss.
 
 `03b` records the class when it knows it: `probe_deficit` when the bound state
-has no surviving point probe, and `construction_deficit` when the batch is
-underfilled. A search that exhausts its cost budget records
-`construction_deficit` with detail `construction_budget`. Deficits that `03a`
-reports carry an allocation detail instead, and `03c` classifies them.
+has no surviving point probe, and `construction_deficit` when the request is
+underfilled with a stop detail (`attempt_gate`, `search_budget`,
+`answer_candidates_exhausted`, `no_cover`, or `rejected_<check>`). Deficits that
+`03a` reports carry an allocation detail instead, and `03c` classifies them.
 
 ## Construction algorithm
 
@@ -468,9 +475,10 @@ is never generated first and checked afterwards.
 
 #### Fact vocabulary
 
-The vocabulary is closed per `constructor_version`, so "supply-driven" has one
-meaning. It is enumerated from the graph, not from a task: a fact exists only
-when the graph asserts it and its measurement is present. `P0-W4a` implements
+The vocabulary is closed per `constructor_version`, so a construction request
+has one closed set of facts to draw from. It is enumerated from the graph, not
+from a task: a fact exists only when the graph asserts it and its measurement is
+present. `P0-W4a` implements
 the four base kinds; `P0-W4b` adds comparison, measured-angle relation,
 provenance, direction property, face-direction reference, measured-value
 reference, and earlier-clue reference. The extended vocabulary is
@@ -486,7 +494,7 @@ Aggregation stays P1 and is not a fact kind.
 | Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | one filtered-reference condition; P0 uses face surface kind and face position, `P0-W4b` adds direction, measured value, and earlier clue | exact relation truth | `dataset.clue.relation` |
 | Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
 | Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
-| Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.profile` |
+| Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.capability profile` |
 
 **A fact names only a labelled value.** A categorical feature, a filtered
 reference set, and a provenance expression name only a value that has a label
@@ -510,14 +518,14 @@ A **reference set** is one entity category plus at most one condition
 | Measured value | a face or edge whose stated measurement compares to a stated value or range | `P0-W4b` |
 | Earlier clue | the set an earlier clue left (`selected_in_earlier_clue`) | `P0-W4b` |
 
-A relation fact is emitted only for a relation whose phrase is in
-`prompts.yaml` and only in the direction that phrase reads: `adjacent_to`
-between faces, and `has_edge` with the target edge on the contained side.
-`adjacent_to` is symmetric: the stored row's orientation is an artifact of the
-topology emission, so one direction is emitted and evaluation reads both the
-forward and reverse indexes. A provenance fact names an operation or CadQuery
-profile by its typed expression, never by a graph entity ID (`MC-99`); a later
-reference form that names an operation carries the same expression, not an ID.
+A relation fact is emitted only for a relation whose phrase is in `prompts.yaml`
+and only in the direction that phrase reads: `adjacent_to` between faces, and
+`has_edge` with the target edge on the contained side. `adjacent_to` is
+symmetric: the stored row's orientation is an artifact of the topology emission,
+so one direction is emitted and evaluation reads both the forward and reverse
+indexes. A provenance fact names an operation or CadQuery capability profile by
+its typed expression, never by a graph entity ID (`MC-99`); a later reference
+form that names an operation carries the same expression, not an ID.
 
 A **threshold** sits between two adjacent distinct candidate values of the
 measurement (`DS-REQ-31`), at their canonical midpoint. Each of the `n - 1` cuts
@@ -633,11 +641,13 @@ defaults.
 | `max_cover_expansions` | Set intersections the cover search may evaluate per attempt. | 20,000 |
 | `max_validity_rechecks` | Clue-removal rechecks the validity gates may run per chain. | 64 |
 
-When a budget is exhausted the attempt stops and the batch records a
-`construction_deficit` with detail `construction_budget` for the targets it
-could not fill. It is not a failure row, and it is not retried inside the same
-plan revision; `03c` may move the target to a family with a smaller candidate
-set, raise the budget in a new revision, or accept the miss.
+When a budget is exhausted the attempt stops and the target ledger records the
+matching stop detail for the targets it could not fill. It is not a failure row,
+and it is not retried inside the same request; `03c` may move the target to a
+program with a smaller candidate set, raise the attempt budget in a new
+revision, or accept the miss. Raising `max_cover_expansions` is a
+`scope-constants` change and a `constructor_version` change, not an in-pass
+retry.
 
 Every limit is a count, so the search stays deterministic. A wall-clock deadline
 would make the accepted task set depend on machine load, which contradicts the
@@ -645,7 +655,7 @@ byte-identical rerun rule in `run-contract.md`. The constants are part of
 `constructor_version`: changing one changes the definitions it can produce and
 invalidates them.
 
-The deficit ledger records attempt counts, not wall-clock milliseconds, for the
+The target ledger records attempt counts, not wall-clock milliseconds, for the
 same reason: the ledger is an input to the plan identity, and timing would make
 a rerun non-deterministic. The cost constants are measured offline, once per
 implementation scope.
@@ -665,7 +675,7 @@ first golden record. The final solid has 15 edges, not 14: the cylindrical face
 carries a periodic seam edge. The face touching the top of the axis-aligned
 bounding box leaves five edges, and the cylindrical face leaves the one edge
 shared with that face, so the chain is two relation clues plus the length
-answer. The clue reduction form profile is
+answer. The clue reduction form capability profile is
 `[(relation, filtered), (relation, filtered)]`. The checked-in record still
 spells that form `named` until the rebuild. The record format and comparison
 rules are in

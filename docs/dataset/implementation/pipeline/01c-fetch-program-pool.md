@@ -28,9 +28,30 @@
 ## Reserve
 
 Reserve rows are fetched but not normalized and not graphed. A reserve program
-is used only when `03a` allocate task quotas promotes it, which emits a
-`ProgramRequest` through the slow loop in `03c` resolve deficits. Promotion is
-recorded in the plan.
+is used only when `03c` resolve deficits records a capacity deficit for a
+specific independent quota target or the usable-floor deficit, and emits a
+`ProgramRequest` through the slow loop. A target shortfall may promote a reserve
+row whose metadata-visible constraint (feature tag, collection, or family)
+matches the request; a graph capability that metadata cannot see selects a new
+program instead. `03a` then adds the new program's capacity to the residual plan
+and assigns its split. Promotion is recorded in the plan and the target ledger.
+
+## Sizing and lazy graph build
+
+The fetch size is the policy's active and reserve sets, not a task-yield
+estimate. Reserve rows are fetched because the slow loop may need them; they are
+not normalized or graphed until promoted.
+
+- The initial active set is normalized and graphed for the first plan.
+- A promoted reserve row enters at `01b` as a delta row marked active; `01c`
+  moves it into the pool without selecting a new program, then `01d` normalizes
+  it and `02a`/`02b`/`02c` graph it. An unpromoted reserve row has no graph.
+- A supplemental delta fetches only IDs not already in the pool, then normalizes
+  and graphs those programs. A delta row that is already a reserve program is
+  promoted in place, not fetched again. The original active set is not
+  re-fetched, re-normalized, or re-graphed.
+- A delta that adds no program leaves the pool, the completion marker, and the
+  graph parts unchanged. The controller records the accepted miss.
 
 ## Missing IDs
 
@@ -42,6 +63,6 @@ integrity error, not a normal rejection.
   ([`failure-record.md`](../failure-record.md#what-is-a-rejection)).
 - Backfill the active slot from the reserve list in deterministic order.
 - If fewer than 1,000 active programs remain usable, fail the run. A run that
-  drops below the floor later, after execution failures, is `03a` allocate task
-  quotas's `program_floor_short` deficit, not a fetch failure.
+  drops below the floor later, after execution failures, is the target ledger's
+  `program_floor_short` deficit, not a fetch failure.
 - Do not silently drop the ID or fetch from an unpinned revision.

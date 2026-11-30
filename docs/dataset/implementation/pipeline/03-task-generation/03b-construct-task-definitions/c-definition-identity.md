@@ -5,12 +5,15 @@
 ## Enumeration and identity
 
 `03b` constructs task definitions from the graph into the task quota plan using
-typed constructors. Construction is supply-driven: it builds from the facts the
-graph has and samples them into the quota targets (`TG-6`). A cell-level demand
-query is a deficit-path last resort, not the default. Construction is
-deterministic for a given graph, plan version, definition-schema version, and
-seed. Constructor order is stable and fixed by `constructor_version`. A quota
-target that cannot be filled becomes a deficit for `03c`.
+typed constructors. Construction is demand-led: the fill scheduler requests a
+target category, answer meaning, answer format, and task reasoning step count,
+and the constructor satisfies that request from the facts the graph asserts
+(`TG-20`). A request cannot invent a fact; the fact vocabulary stays a closed
+enumeration of what the graph holds. Construction is deterministic for a given
+graph, plan version, definition-schema version, and seed. Constructor order is
+stable and fixed by `constructor_version`. A quota target that cannot be filled
+becomes a target-ledger deficit for `03c`; an accepted definition beyond the
+release target is a candidate-pool row that `03d` may leave unselected.
 
 Canonical task identity is:
 

@@ -78,6 +78,7 @@ are the executable units.
 | [`03-task-generation/03a-allocate-task-quotas/README.md`](03-task-generation/03a-allocate-task-quotas/README.md) | [`../03-task-generation/03a-allocate-task-quotas/README.md`](../03-task-generation/03a-allocate-task-quotas/README.md) |
 | [`03-task-generation/03b-construct-task-definitions/README.md`](03-task-generation/03b-construct-task-definitions/README.md) | [`../03-task-generation/03b-construct-task-definitions/README.md`](../03-task-generation/03b-construct-task-definitions/README.md) |
 | [`03-task-generation/03c-resolve-deficits.md`](03-task-generation/03c-resolve-deficits.md) | [`../03-task-generation/03c-resolve-deficits.md`](../03-task-generation/03c-resolve-deficits.md) |
+| [`03-task-generation/03d-select-release-tasks.md`](03-task-generation/03d-select-release-tasks.md) | [`../03-task-generation/03d-select-release-tasks.md`](../03-task-generation/03d-select-release-tasks.md) |
 | [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | [`../04-render-prompt-and-choices.md`](../04-render-prompt-and-choices.md) |
 | [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | [`../05-validate-and-export-release.md`](../05-validate-and-export-release.md) |
 

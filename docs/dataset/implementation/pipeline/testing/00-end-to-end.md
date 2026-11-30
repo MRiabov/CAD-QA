@@ -32,7 +32,11 @@ root; it allocates `run0001`.
 - every program in the pool either contributes at least one constructed task or
   has one failure row naming its pipeline stage and reason; the program chain
   reconciles from `01c` to `02c`, and the task chain reconciles from `03b`
-  through `04` to the exported table;
+  through `03d` and `04` to the exported table;
+- the release selection names every exported `task_id`; an unselected candidate
+  is in the candidate pool and not in the release;
+- a program request that adds no program records an accepted miss and does not
+  re-run `02b`; the timing report still has one executed row per program;
 - every release row has a non-empty answer-free `prompt` whose `prompt_sha256`
   recomputes from its bytes, one `answer_sha256`, and one answer set;
 - each constructed task's release row carries the definition's `gold_answer`
@@ -65,9 +69,10 @@ root; it allocates `run0001`.
   writes byte-identical `release.parquet` and the same `release_id`, executes no
   unit, writes no part, and leaves every pipeline stage completion marker
   unchanged;
-- a replan — a new plan version with the same content — reruns `03b`, appends no
-  definition part, leaves the accepted definition parts byte-identical, and
-  leaves `04` and the release unchanged.
+- a replan — a new plan version with the same content — reruns `03b`, re-runs
+  `03d` over the same candidate pool, appends no definition part, leaves the
+  accepted definition parts byte-identical, and leaves the selected set, `04`,
+  and the release unchanged.
 
 **TDD pin:** pins the program-to-task count reconciliation, the M2 group
 coverage, each M2 answer against its graph measurement, split isolation, the

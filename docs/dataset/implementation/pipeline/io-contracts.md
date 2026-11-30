@@ -20,8 +20,8 @@ set.
 |---|---|---|---|
 | `01-external-dataset-etl` | Read and normalize the CADEvolve Parquet cache. | CADEvolve Parquet cache | `NormalizedProgram`, `ExternalDatasetManifest` |
 | `02-execute-cadquery-and-build-graph` | Extract AST structure, execute CadQuery, build the graph. | `NormalizedProgram` | `CadGraph` |
-| `03-task-generation` | Plan the release, construct task definitions, resolve deficits by replanning or expanding data. | `CadGraph` | `TaskDefinition` |
-| `04-render-prompt-and-choices` | Render the prompt and choices. | `TaskDefinition`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` |
+| `03-task-generation` | Allocate release and candidate targets, fill the candidate pool, resolve deficits, and select the release sample. | `CadGraph` | `TaskDefinition`, `ReleaseSelection` |
+| `04-render-prompt-and-choices` | Render the selected prompt and choices. | `TaskDefinition`, `ReleaseSelection`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` |
 | `05-validate-and-export-release` | Validate and export the release dataset. | `ReleaseTable`, `RenderConfig` | `ReleaseArtifacts` |
 
 `RenderConfig` is the rendering control input: the validated `PromptTemplateSet`
@@ -31,7 +31,7 @@ value is passed to `04` and `05`.
 Pipeline stage rows list the primary typed inputs and outputs. `05` also reads
 the task reasoning step support table, the `TaskQuotaPlan` support hash,
 `balance.yaml`, `release-checks.yaml`, the `scope-constants` record, the
-external dataset manifest, the failure partitions, the deficit ledger, and the
+external dataset manifest, the failure partitions, the target ledger, and the
 owner's accepted-miss document from `--known-misses`; its Inputs section lists
 them. Under the `full` validation mode it also reads the task and residual
 dataset release review ledgers and the owner's accepted-absence document from
@@ -45,7 +45,7 @@ set and the transfer overlap are P1.
 |---|---|
 | `01` | `01a` read metadata, `01b` select pool, `01c` fetch pool, `01d` normalize programs, `01e` write manifest. |
 | `02` | `02a` AST extraction, `02b` execute CadQuery, `02c` build graph. |
-| `03` | `03a` allocate task quotas, `03b` construct task definitions, `03c` resolve deficits by replanning or expanding data. |
+| `03` | `03a` allocate release and candidate targets, `03b` fill the candidate pool, `03c` resolve deficits by replanning or expanding data, `03d` select the release sample. |
 
 Sub-steps have their own typed models and I/O tables in their parent document.
 Their field sets are declared in
@@ -60,7 +60,15 @@ Their field sets are declared in
 - `CadQueryRuntimeExtractionResult` is either runtime captures or a failure
   tombstone. Failure is data, not an exception across a pipeline stage boundary.
 - A `TaskDefinition` is the persisted, answer-bearing construction record. It
-  has exactly one gold answer; ambiguous definitions are rejected.
+  has exactly one gold answer; ambiguous definitions are rejected. A candidate
+  definition is not a release row until `03d` selects it.
+- The `TargetLedger` is the single count document for a target: it carries
+  accepted and remaining counts, the measured profile, and the decision. It
+  replaces the deficit ledger (`TG-22`).
+- `03d` selects the release set before `04`, through the shared release-check
+  evaluator (`TG-19`, `TG-21`). Selection never drops a supported value or a
+  task to make a bound hold; an impossible bound is `infeasible`, and a
+  satisfiable shortfall is a miss the owner may accept.
 - A `PromptTemplateSet` is validated before rendering. Every template ID is
   unique, every placeholder is declared with a form, and every variant uses
   exactly the declared placeholders. A missing, extra, or untyped placeholder is

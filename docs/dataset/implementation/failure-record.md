@@ -36,7 +36,7 @@ These are not rejections and get no row:
   exclusion in the program selection artifact;
 - a valid candidate definition that does not fill a quota target — it is not an
   input to the release;
-- an unmet quota target — it is a deficit in the `DeficitLedger`;
+- an unmet quota target — it is a deficit in the `TargetLedger`;
 - a plan conflict or a structural infeasibility — also a deficit;
 - a missing cache row — it is an integrity error, recorded in the manifest and
   backfilled.

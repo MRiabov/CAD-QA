@@ -52,7 +52,7 @@ it is the resumable state of the run (`DS-ADR-06`).
   in it. The writer commits the units that succeeded and the failure partition
   records the rest.
 - Bulk state is Parquet. JSON is limited to the run manifest, pipeline stage
-  completion markers, the deficit ledger, and other small or rare control
+  completion markers, the target ledger, and other small or rare control
   documents. `DS-ADR-04` measured the CAD graph as 163 MB in Parquet and 6.7 GB
   as JSON text, a 41x size ratio, and a 57x read-time difference on a
   100-program shard. That measurement is why per-unit state is Parquet and why
@@ -90,6 +90,9 @@ run directory and recomputes only the `02b` units whose environment changed.
 | `schema_version` | integer | Run manifest schema. |
 | `generator_version` | string | Declared generator version. Not derived from git. |
 | `implementation_scope` | enum `p0`, `p1`, `p2` | Dataset implementation scope. |
+| `run_mode` | enum `release`, `dev_sample` | The run mode. A dev sample carries its own thresholds and is never exported as a release. |
+| `dev_sample` | struct, nullable | `task_target` (500), `program_count` (100, or the whole pool below 100; at least 50), and `candidate_oversampling` (1). Null for a release. |
+| `max_task_reasoning_step_count` | integer | The effective implementation-scope step cap: 5 for P0, up to 10 for a declared P1 preview. `03b` uses it as the upper bound beside the program census. |
 | `external_dataset` | struct | `uri`, `revision`, `schema_version` of the CADEvolve Parquet cache. |
 | `selection` | struct | `SelectionPolicy` values, including `seed`, and `policy_sha256`. |
 | `plan_seed` | integer | Deterministic seed for `03a` allocate task quotas. |
@@ -235,7 +238,7 @@ success rows. A part file name is for humans; the Parquet metadata is
 authoritative.
 
 `03c` resolve deficits is a controller, not a data writer. It has no directory
-and no data artifact; it appends its decisions to `03b`'s deficit ledger. It
+and no data artifact; it appends its decisions to `03b`'s target ledger. It
 re-enters `01b`, `01c`, `01d`, `02a`, `02b`, `02c`, `03a`, or `03b` under the
 same resume rules. A supplemental selection, a fetch delta, or a new plan
 revision is a new part with its own identity; the previous parts remain valid
@@ -325,10 +328,23 @@ is a contract violation, not a performance tuning choice.
 | `02b` execute CadQuery | program | `parts/<program_sha256>/`, the runtime tables | per program | `program_sha256` |
 | `02c` build CAD graph | program | `parts/shard-<nn>-<sha256>/`, the graph tables and the shard's `failures.parquet` | per shard, at most 30 seconds | `program_id` rows |
 | `03a` allocate task quotas | plan revision | `parts/task-quota-plan-<plan_version>.parquet` | single write per revision | `plan_version` |
-| `03b` construct task definitions | task | `parts/shard-<nn>-<sequence>-<sha256>.parquet` and `failures/shard-<nn>-<sequence>-<sha256>.parquet`, many task rows per file | per shard, at most 30 seconds | `task_id` rows |
-| `03c` resolve deficits | control decision | no data artifact; `03b`'s deficit ledger | per decision | Plan version and accepted counts |
+| `03b` construct task definitions | program pass | `parts/shard-<nn>-<sequence>-<sha256>.parquet` and `failures/shard-<nn>-<sequence>-<sha256>.parquet`, many task rows per file | per shard, at most 30 seconds | `task_id` rows |
+| `03c` resolve deficits | control decision | no data artifact; `03b`'s target ledger | per decision | Plan version and accepted counts |
+| `03d` select release tasks | release selection | `release-selection.json` | single write per selection | Selection hash |
 | `04` render prompt and choices | task | `parts/shard-<nn>-<sequence>-<sha256>.parquet`, many task rows per file | per shard, at most 30 seconds | `task_id` rows |
 | `05` validate and export release | release | `release/<release_id>/` | single writer, staged directory | `release_id` |
+
+`03a` initializes `03b-construct-task-definitions/target-ledger.json`; `03b`
+updates its counts and stop details, and `03c` rewrites its decisions. It is the
+one live count document, keyed by `(split, task reasoning step count, quota
+dimension, value)`, and a deficit is `target - accepted`.
+
+`03b` also writes `capability-profiles.parquet` beside its parts: one row per
+program and cell, merged by `(program_sha256, graph_identity_sha256,
+constructor_version, target_category, answer_meaning)`. A reused program keeps
+its earlier row; a recomputed program replaces only the cells it measured. It is
+a measurement table, not a definition part: the fill scheduler reads it, and
+`03d` reads the resulting target ledger.
 
 `01d`, `02a`, `02c`, `03b`, and `04` write shard parts (`DS-ADR-08`). `01d`,
 `02a`, and `02c` rewrite the shard; `03b` and `04` append a part per revision
@@ -425,6 +441,7 @@ Run wall time is bounded by CadQuery execution in `02b`, not by graph work
 | `03a` allocate task quotas | plan revision | one pass (global allocation); census shard decodes use up to `--jobs` and the memory bound; family profiles may run per family |
 | `03b` construct task definitions | shard | one `02c` part decodes at a time; up to `--jobs` programs of that part construct |
 | `03c` resolve deficits | control decision | one pass (serial controller) |
+| `03d` select release tasks | release selection | one pass (deterministic reduction) |
 | `04` render prompt and choices | shard | up to `min(--jobs, journal_shard_count)` passes |
 | `05` validate and export release | release | validation checks use up to `--jobs`; the release write is one pass |
 
@@ -462,7 +479,7 @@ is the number of active shards.
 artifact. It is written after the writer drains and every unit is committed as a
 success part or a failure part. It is never edited; a recompute writes a new
 marker atomically. `03c` resolve deficits is a controller and has no marker; its
-decisions are in the deficit ledger.
+decisions are in the target ledger.
 
 | Field | Format | Meaning |
 |---|---|---|
@@ -513,17 +530,18 @@ This section states
 [`DS-ADR-07`](decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list).
 A unit identity covers the inputs that determine the rows the unit produces. It
 does not cover the scheduling inputs that decide *which* units a revision works
-on. The plan's targets, the plan version, the deficit ledger, and the family
+on. The plan's targets, the plan version, the target ledger, and the family
 assignment decide the work list; they are not content. Hashing them into a unit
 identity makes a replan invalidate every accepted row, which is the cost `03c`
 exists to avoid.
 
-For `03b` and `04`, the unit is one task and the identity is row-level:
+For `03b` and `04`, identity is row-level, one task per row:
 
 - `03b`: `(program_sha256, graph_identity_sha256, task_definition_schema,
-  constructor, construction_seed, quota_target_key)`. `quota_target_key` names
-  the target the batch was filling; the same task reached through another target
-  is the same row and is deduplicated by `task_id`.
+  constructor, construction_seed)`. The request set decides which work the pass
+  attempts; it is a dev work-list input, not content identity. The same task
+  reached through another request is the same row and is deduplicated by
+  `task_id`.
 - `04`: `(definition_sha256, prompt template version, prompts.yaml hash,
   release_seed, release_schema, renderer)`.
 
@@ -546,9 +564,10 @@ content identity, never the shard file hash.
 | `02a` | `program_sha256`, `ast_extractor` version, `ast_schema` version, `canonicalization` version. |
 | `02b` | The cache key in `runtime.md`: program hash, AST extraction result hash, extractor, `ast_schema` and `runtime_schema` versions, `canonicalization` version, Python, CadQuery, and OCP versions, timeout, memory limit, execution environment identifier, the runtime constants digest (the five scope constants `02b` reads), and the capture-plan digest. A construction or state-size constant `02b` does not read is not part of the unit identity. |
 | `02c` | The program's unit identity: program, `ast_extraction_result_sha256`, `runtime_extraction_result_sha256`, `graph_schema` version, `graph_rule_set` version, `graph_builder` version, tolerance policy hash, the scope-constants digest `02c` reads, and `implementation_scope`. The tuple is stored as the program's `graph_identity_sha256` and is the program's cache key; a sharded part's cache key is its sorted shard identity and the graph artifact hash scheme. A `02c` pipeline stage identity names the graph rule-set version too, so a rule-table change removes the completed pipeline stage's stale shard parts and recomputes `02c`. |
-| `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, current `DeficitLedger` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input. |
-| `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`, `quota_target_key`. The `03a` plan part hash is a work-list input, not identity. |
-| `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. |
+| `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input; the live target ledger is a scheduling input, not identity. |
+| `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`. The `03a` plan part hash and the request set are work-list inputs, not identity. |
+| `03d` | `03b` parts hash, target ledger hash, balance policy hash, `release_seed`, `implementation_scope`, and the selection schema version. |
+| `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. The `03d` selection is a work-list input, not definition identity. |
 | `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, `scope_constants` hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
 
 A changed input for one program invalidates that program's downstream
@@ -695,7 +714,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--release-seed` | yes | — | `RenderConfig.release_seed`. |
 | `--scope` | no | `p0` | `p0`, `p1`, or `p2`. |
 | `--balance` | no | `generator/config/balance.yaml` | Balance policy file. |
-| `--checks` | no | `generator/config/release-checks.yaml` | Check policy file. |
+| `--checks` | no | `generator/config/release-checks.yaml`; `generator/config/release-checks-dev.yaml` with `--dev-sample` | Check policy file. |
 | `--scope-constants` | no | `generator/config/scope-constants.yaml` | Implementation-scope constants record. |
 | `--coverage-fixtures` | no | `docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json` | Committed coverage fixture set. `01b` pins its `source_id` values into the active pool and `03a` derives the support table over its graphs. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
@@ -708,6 +727,8 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--residual-ledger` | no | `<run_dir>/05-validate-and-export-release/residual-ledger.parquet` | Dataset release geometry residual ledger read by `05` under the `full` validation mode. |
 | `--known-misses` | no | none | JSON document of the enforced release-check misses the owner accepts, with the reason and owner of each. `05` copies the measured counts from the report row; an entry that matches no enforced miss is an input error. |
 | `--accepted-absences` | no | none | JSON document of the `extractor_gap` absence rows the owner accepts, with the reason and owner of each. `05` copies it into the release and records its hash and count; an entry that matches no row, or a capability, duplicate-program, or missing-identity row, is an input error. |
+| `--dev-sample` | no | false | Run the dev sample mode: a 500-task target from the first 100 programs of the stable slice (the pool below 100, at least 50), no candidate oversampling. The output is a dev sample, never a release. |
+| `--add-tasks` | no | 0 | Add `N` tasks to the release target in the same run and a new plan revision; the candidate target scales by `candidate_oversampling`. |
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
@@ -772,6 +793,68 @@ capability, duplicate-program, or missing-identity row, is an input error.
 validation provenance, not a run input: it changes no release row and is not
 part of `run_id`. `05` refuses an entry that names no enforced miss, so a stale
 acceptance cannot survive a fix.
+
+### 9.1.1 Dev sample mode and top-up
+
+`--dev-sample` runs the same scheduler, target ledger, constructor, and
+selection as a release, with smaller numbers. The dev policy is a
+`BalancePolicy` YAML file with the same schema and loader as `balance.yaml`;
+there is no separate CLI target-override language. The mode sets:
+
+```text
+dev_sample_task_target      = 500
+dev_sample_program_count    = 100
+dev_candidate_oversampling  = 1
+```
+
+The program slice is the first 100 programs of the stable hash order, or the
+whole pool when it is smaller; fewer than 50 is a dev input error. The run
+manifest records the mode, target, program count, and oversampling, and marks
+the output `dev_sample`. A dev sample is never exported as a release.
+
+The mode sets `release.tasks_min = 500`, `release.programs_min = 50`,
+`active_count = 100`, and `usable_floor = 50` for the run and records them in
+the manifest and the plan. `05` runs its normal path with the `--checks` file;
+in this mode `--checks` defaults to `generator/config/release-checks-dev.yaml`.
+The dev checks file uses the same schema as `release-checks.yaml`, reads those
+dev thresholds through the usual paths, and marks the release-only rows
+`not_applicable` with a reason. There is no dev-only `05` code path.
+
+### 9.1.2 Scheduler inputs
+
+The scheduler inputs that are known before the first pipeline stage are run
+inputs and enter `run_id`: `plan_seed`, `release_seed`,
+`max_task_reasoning_step_count`, `policy_files.balance` (which carries
+`candidate_oversampling` and the fill budgets), `policy_files.scope_constants`,
+and `component_versions.constructor`.
+
+The live target ledger hash is not a run input: `run.json` is written before
+`03a` creates the ledger. It is recorded in the `03d` `ReleaseSelection` as
+`target_ledger_sha256`, and the `03d` pipeline stage identity names it. A
+planner reads the effective `candidate_oversampling` from the plan's
+`candidate_oversampling` field and the target ledger hash from the selection, so
+the scheduler inputs are auditable without editing `run.json`.
+
+`--add-tasks N` raises the release target by `N` in the same run and a new plan
+revision: `new_release = previous release target + N`, and
+`new_candidate = new_release * candidate_oversampling`. The scheduler ranks the
+remaining candidate targets; accepted definitions are reused by `task_id` and
+`definition_sha256`, and new definitions append to a new part sequence. In a dev
+sample `candidate_oversampling` is 1 and the accepted count equals the release
+target, so this is the `accepted + N` case. The top-up is idempotent when
+repeated. It is a new plan revision, not a new constructor; a policy, seed, or
+target change that invalidates an accepted definition follows the normal
+invalidation rules. The top-up is recorded in the new plan revision's
+`release_task_count`, not as a field added to `run.json`: the run manifest is
+immutable for the run. The controller computes the new release target, passes it
+to `03a`, and the plan records it with `parent_plan_version`. `01` and `02` are
+not re-run; after the plan the run continues through `03b`, `03d`, `04`, and
+`05`. Repeating the same `--add-tasks N` is a no-op when the plan already
+carries that release target.
+
+The run-identity model is unchanged: a dev top-up stays in the same run. The
+broader question of what a `run_id` means when parts are separate is a known
+structural issue, not redesigned here (Q11).
 
 ### 9.2 `status`
 

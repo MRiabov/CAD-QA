@@ -74,6 +74,30 @@ Within the in-scope pool:
 7. Select 1,500 active C programs for P0/P1. Select the next 300–450 by the same
    policy as reserve.
 
+## Pool sizing and expansion
+
+The initial selection is sized by `active_count` and `reserve_count`, not by a
+task-yield estimate. A release that needs more tasks does not select or fetch
+more programs until `03c` resolve deficits records a capacity or capability
+deficit against the candidate target; a yield estimate is not a trigger.
+
+A `ProgramRequest` names the short target and its reason. `01b` answers it with
+a supplemental delta:
+
+- `program_floor_short` promotes reserve rows. The delta's rows are the fetched
+  reserve rows marked active; it selects no new program. The reserve is the
+  fetched safety pool for exactly this case.
+- A target request extends the hash order for the missing feature tag,
+  collection, or family. It promotes a reserve row instead when the requested
+  constraint is metadata-visible and a reserve row satisfies it. A graph
+  capability that metadata cannot see extends the selection.
+- An unselected candidate is not reserve: reserve is the fetched safety pool,
+  and a leftover candidate stays in the candidate pool.
+
+A delta that adds no program writes an empty `added_ids` delta part and no
+selection row, and moves no active count. `03c` records the accepted miss; the
+empty delta is not a license to re-fetch or re-graph the pool.
+
 ### Test and fixture pools
 
 A test or a smaller run injects `SelectionPolicy` values instead of the release
@@ -193,7 +217,7 @@ P2 must not put one version in train and the other in test.
 
 ## Supplemental selection
 
-`03c` sends a `ProgramRequest` when the task quota plan has a deficit that the
+`03c` sends a `ProgramRequest` when the target ledger has a deficit that the
 current pool cannot fill. A supplemental selection produces a
 `ProgramSelectionDelta`; it does not replace the original selection.
 

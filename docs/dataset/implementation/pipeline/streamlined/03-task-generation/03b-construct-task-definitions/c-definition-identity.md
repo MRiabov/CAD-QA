@@ -87,7 +87,8 @@ WRITE:
 
 - `TaskDefinition` Parquet `(task_id)` →
   `definition_sha256, answer_sha256, program_id, program_sha256, cadevolve_program_family_id, split, subset, graph_schema_version, definition_schema_version, state_scope, possible_answer_count, target_category, target_binding, task_clues, clue_reduction_form_profile, answer_meaning, task_answer_step, answer_parameter, native_answer_format, answer_format, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_evidence, choice_pool, task_clue_step_count, task_reasoning_step_count, geometry_required, validity_record, provenance`
-- `DeficitLedger` `(plan_version, update sequence)` → accepted and rejected
-  counts by quota target, family, step count, and rejection reason; a
-  `DeficitClass` value (`probe_deficit`, `construction_deficit`) where known
+- `TargetLedger` `(plan_version, update sequence)` → accepted and rejected
+  counts by quota target and step count, and rejection reason; a `DeficitClass`
+  value (`probe_deficit`, `construction_deficit`) and the stop detail where
+  known. The per-program accepted count is in the capability profile table.
 - failure partition `03b_construct_task_definitions`

@@ -23,9 +23,12 @@ and, for multiple choice, the rendered choice set.
 
 ## Release projection
 
-`04` owns the `TaskDefinition` to release-table projection. The column mapping
-is in the [release contract](../../requirements/release-dataset-contract.md),
-one row per column, so it is written once.
+`04` owns the `TaskDefinition` to release-table projection. It renders only
+the definitions the `03d` `ReleaseSelection` names; an unselected candidate
+stays in the candidate pool and is neither rendered nor exported. The column
+mapping is in the
+[release contract](../../requirements/release-dataset-contract.md), one row per
+column, so it is written once.
 
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.

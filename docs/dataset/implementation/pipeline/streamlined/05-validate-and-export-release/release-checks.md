@@ -40,12 +40,12 @@ TRANSFORM:
   release table": its observed side is the declared capability cells with
   `actual_count > 0` in at least one `GraphCompletenessReport`, and both sides
   are drawn from the declared set so `unexpected` is empty
-- outcome is `pass | miss | superseded | not_applicable | deferred`; disposition
+- outcome is `pass | miss | infeasible | not_applicable | deferred`; disposition
   is `enforced | reported | deferred`
 - an `enforced` miss blocks the export until the owner accepts it and it is
   recorded in `known_misses`; a `reported` miss never blocks; a `deferred` row
   measures nothing
-- a `superseded` row is recorded and does not block; it is not a known miss
+- an `infeasible` row is recorded and does not block; it is not a known miss
 - emit at least one row per listed check; a report that omits a check is a
   rejection
 - sort every report row by check name, scope, and value before writing the

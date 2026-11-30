@@ -89,6 +89,9 @@ type RunManifest struct { // JSON: run.json
 	SchemaVersion       int               `json:"schema_version"`
 	GeneratorVersion    string            `json:"generator_version"`
 	ImplementationScope ImplementationScope `json:"implementation_scope"`
+	RunMode             RunMode            `json:"run_mode"` // release | dev_sample
+	DevSample           *DevSample         `json:"dev_sample"`
+	MaxTaskReasoningStepCount int          `json:"max_task_reasoning_step_count"`
 	ExternalDataset     ExternalDatasetRef `json:"external_dataset"`
 	Selection           SelectionRef       `json:"selection"`
 	PlanSeed            int64             `json:"plan_seed"`
@@ -102,6 +105,19 @@ type RunManifest struct { // JSON: run.json
 	TolerancePolicyVersion int            `json:"tolerance_policy_version"`
 	TolerancePolicySHA256  Sha256         `json:"tolerance_policy_sha256"`
 	PolicyFiles         PolicyFiles       `json:"policy_files"`
+}
+
+type RunMode string
+
+const (
+	RunModeRelease   RunMode = "release"
+	RunModeDevSample RunMode = "dev_sample"
+)
+
+type DevSample struct {
+	TaskTarget           int     `json:"task_target"`            // 500
+	ProgramCount         int     `json:"program_count"`          // the slice size: 100, or the pool below 100 (min 50)
+	CandidateOversampling float64 `json:"candidate_oversampling"` // 1
 }
 
 type ExternalDatasetRef struct {

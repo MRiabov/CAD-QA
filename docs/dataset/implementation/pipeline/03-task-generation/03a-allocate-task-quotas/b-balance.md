@@ -5,9 +5,10 @@
 ## Balance policy
 
 Every tunable quota and balance number is data in
-`generator/config/balance.yaml`. `03a` reads that file; `05` validate and export
-release reads the same file when checking the release. Neither holds balance
-numbers of its own.
+`generator/config/balance.yaml`. `03a` reads that file; `03b` reads the fill
+budgets; `03d` reads the release selection bounds and `release.repair_swaps`;
+`05` validate and export release reads the same file when checking the release.
+None of them holds balance numbers of its own.
 
 | Key | Sets |
 |---|---|
@@ -19,10 +20,13 @@ numbers of its own.
 | `release.three_or_more_step_min_share` | The floor on the share of tasks that need three or more task reasoning steps; read by `05`. |
 | `release.cad_model_max_share` | The per-CAD-model task cap. |
 | `release.correct_answer_max_share` | The per-answer task cap; read by `05` in P1. |
-| `task_reasoning_step_share` | The task reasoning step mix. |
-| `task_reasoning_step_share_p0_fallback` | The 1–5 mix used when the 6–10 release gate has not passed. |
+| `candidate_oversampling` | The candidate pool factor over `release.tasks_min`. |
+| `release.repair_swaps` | The `03d` selection's maximum one-for-one repair swaps. |
+| `task_reasoning_step_share` | The task reasoning step mix. It covers the thesis steps and is filtered to the release scope before allocation. |
+| `fill.max_rounds`, `fill.batch_size` | The fill scheduler's round and batch counts. |
+| `fill.max_total_attempts`, `fill.max_total_expansions` | The run-level construction and cover-search totals. |
+| `fill.attempt_budget`, `fill.search_budget`, `fill.exploration_budget` | The per-request defaults. |
 | `expansion.rounds`, `expansion.growth_share_per_round` | The `03c` resolve deficits stop rule. |
-| `construction.attempt_multiplier`, `construction.high_rejection_attempt_multiplier` | The construction attempt budgets. |
 | `dimensions.<dimension>.min`, `.max` | The release-level plan minimum and maximum for one value. |
 | `dimensions.<dimension>.values.<value>` | A per-value override of `min`, `max`, or `target`. |
 | `dimensions.<dimension>.target` | A global share; `equal` is an equal share among the supported values. |
@@ -39,10 +43,14 @@ Load rules:
 - An unknown key is an error at every level. A typo must not fall back to a
   default.
 - `task_reasoning_step_share` covers every task reasoning step count in the
-  thesis release and sums to 1 within `1e-9`.
-  `task_reasoning_step_share_p0_fallback` covers 1–5 and sums to 1; it is the
-  policy used when the 6–10 release gate has not passed. `release.splits` does
-  the same.
+  thesis release and sums to 1 within `1e-9`. The release scope filters it
+  before allocation; a P0 release uses the in-scope 1–5 weights, normalized to
+  100%. There is no second P0 mapping (`TG-20`).
+- `candidate_oversampling` is at least 1. `release.repair_swaps`,
+  `fill.max_rounds`, `fill.batch_size`, `fill.max_total_attempts`, and
+  `fill.max_total_expansions` are positive integers. `fill.attempt_budget`,
+  `fill.search_budget`, and `fill.exploration_budget` are non-negative integers.
+- `release.splits` sums to 1.
 - Every share is in `(0, 1]`, and `min <= max` when both are present.
 - `version` is a positive integer, bumped when any number changes.
 

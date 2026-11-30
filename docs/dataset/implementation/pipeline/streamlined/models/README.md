@@ -1,7 +1,8 @@
 # Pipeline typed model declarations
 
-> **This folder is the single home for every typed model in the DAG.** The
-> authoritative pipeline stage docs define behavior and field meaning;
+> **This folder is the single home for every typed model in the dataset
+> generator.** The authoritative pipeline stage docs define behavior and field
+> meaning;
 > [`../../io-contracts.md`](../../io-contracts.md) owns each pipeline stage
 > boundary. This folder owns the declaration: the field set, the owning
 > language, the producer, and the consumers.
@@ -20,7 +21,8 @@ memory. The two risks this folder exists to catch are:
 - a field a pipeline stage reads but no producer declares, or a field a pipeline
   stage writes but its output typed model does not declare;
 - a typed model that a pipeline stage uses outside its declared boundary, for
-  example `04` reading `CadGraph`, or `03b` writing a release row.
+  example `04` reading `CadGraph`, or `03b` writing a release row instead of a
+  candidate definition.
 
 The declarations are hand-checked against pipeline stage docs today. The shape
 is deliberate: every typed model is a fenced `go` or `python` block, so a later
@@ -56,11 +58,12 @@ optimization.
 | `02a` | `NormalizedProgram` | `CadQueryAstExtractionResult` | `CadGraph`, task artifacts |
 | `02b` | `NormalizedProgram`, `CadQueryAstExtractionResult`, cache | `CadQueryRuntimeExtractionResult` (`CadQueryRuntimeExtractionSuccess` or `FailureTombstone`) | `CadGraph`, task artifacts |
 | `02c` | `CadQueryAstExtractionResult`, `CadQueryRuntimeExtractionResult` (or its `FailureTombstone`), `NormalizedProgram` | `CadGraph` | `TaskDefinition`, release artifacts |
-| `03a` | `CadGraph`, `ProgramMetadata`, `ProgramSelection` (with `ProgramSelectionRow`, `SelectionPolicy`), the current `TaskQuotaPlan`, policy, `DeficitLedger`, `ProgramReassignmentRequest` | `TaskQuotaPlan`, `DeficitLedger` | `TaskDefinition`, release artifacts |
-| `03b` | `CadGraph`, `TaskQuotaPlan` (with `QuotaTarget`, `ProgramCapabilityCensus`), `DeficitLedger` | `TaskDefinition`, `DeficitLedger` | `ReleaseTable`, `RenderConfig` |
-| `03c` | `DeficitLedger`, `TaskQuotaPlan`, `ProgramMetadata`, `SelectionPolicy` | `ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss` | `TaskDefinition`, `ReleaseTable` |
-| `04` | `TaskDefinition`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` | `CadGraph`, `TaskQuotaPlan`, failure partitions |
-| `05` | `ReleaseTable`, `RenderConfig`, policy files, the task reasoning step support table, `GraphCompletenessReport`, failure partitions, `ExternalDatasetManifest`, `ExternalBenchmarkProgramSet` (P1), run manifest, `DeficitLedger`, `TaskReviewLedgerRow`, `AbsenceLedgerRow`, `ResidualLedgerRow` | `ReleaseArtifacts` | `CadGraph`, `TaskDefinition`, `TaskQuotaPlan` |
+| `03a` | `CadGraph`, `ProgramMetadata`, `ProgramSelection` (with `ProgramSelectionRow`, `SelectionPolicy`), the current `TaskQuotaPlan`, policy, `TargetLedger`, `ProgramReassignmentRequest`, the top-up release target | `TaskQuotaPlan`, `TargetLedger` | `TaskDefinition`, release artifacts |
+| `03b` | `CadGraph`, `TaskQuotaPlan` (with `QuotaTarget`, `ProgramCapabilityCensus`), `TargetLedger`, `ProgramCapabilityProfile` | `TaskDefinition`, `TargetLedger`, `ProgramCapabilityProfile` | `ReleaseTable`, `RenderConfig`, `ReleaseSelection` |
+| `03c` | `TargetLedger`, `TaskQuotaPlan`, `ProgramMetadata`, `SelectionPolicy` | `ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss` | `TaskDefinition`, `ReleaseTable` |
+| `03d` | `TaskDefinition` candidate rows, `TaskQuotaPlan` target rows, `TargetLedger`, release policy, release seed | `ReleaseSelection` | `ReleaseTable`, `RenderConfig` |
+| `04` | `TaskDefinition`, `ReleaseSelection`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` | `CadGraph`, `TaskQuotaPlan`, failure partitions |
+| `05` | `ReleaseTable`, `RenderConfig`, policy files, the task reasoning step support table, `GraphCompletenessReport`, failure partitions, `ExternalDatasetManifest`, `ExternalBenchmarkProgramSet` (P1), run manifest, `TargetLedger`, `TaskReviewLedgerRow`, `AbsenceLedgerRow`, `ResidualLedgerRow` | `ReleaseArtifacts` | `CadGraph`, `TaskDefinition`, `TaskQuotaPlan` |
 
 `05` reads `answer_evidence` only through the release row. It does not read the
 task definition: the release carries the answer-equivalent count and shared
@@ -73,7 +76,7 @@ answer that the check needs.
 | [`01-external-dataset-etl.md`](01-external-dataset-etl.md) | `ProgramMetadata`, `SelectionPolicy`, `ProgramSelection`, `ProgramSelectionDelta`, `ExclusionRow`, `ProgramPool`, `NormalizedProgram`, `ExternalDatasetManifest`. |
 | [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md) | `02a` AST and `02b` runtime typed models, enums, and shared primitives. |
 | [`02c-build-cad-graph.md`](02c-build-cad-graph.md) | `02c` `CadGraph`, `GraphCompletenessReport`, graph entity/relation/measurement tables, and attribute enums. |
-| [`03-task-generation.md`](03-task-generation.md) | `ProgramCapabilityCensus`, `TaskQuotaPlan`, `DeficitLedger`, `TaskDefinition`, control records, answer typed models (`AnswerValue`, `AnswerTolerance`, `AnswerEvidence`). |
+| [`03-task-generation.md`](03-task-generation.md) | `ProgramCapabilityCensus`, `ProgramCapabilityProfile`, `TaskQuotaPlan`, `TargetLedger`, `TaskDefinition`, `ReleaseSelection`, control records, and answer typed models (`AnswerValue`, `AnswerTolerance`, `AnswerEvidence`). |
 | [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | `RenderConfig`, `PromptTemplateSet`, `ReleaseTable`, `ReleaseRow`. |
 | [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | `ReleaseArtifacts`, `ReleaseManifest`, `CheckReport`, `TaskReasoningStepSupportRow`. |
 | [`cross-cutting.md`](cross-cutting.md) | `FailureRecord`, `RunManifest`, `StageCompletionMarker`, `TolerancePolicy`, shared enums. |
@@ -95,7 +98,7 @@ answer that the check needs.
 
 ## Hand-check
 
-The audit is one pass per pipeline stage, in DAG order:
+The audit is one pass per pipeline stage, in pipeline order:
 
 1. Read that pipeline stage's READ blocks in `../streamlined/`.
 2. For each typed model, find its declaration here and confirm every named
@@ -110,8 +113,8 @@ doc and this folder together.
 
 ## Audit result
 
-The first pass covered every pipeline stage in DAG order. It found and fixed
-these boundary defects:
+The first pass covered every pipeline stage in pipeline order. It found and
+fixed these boundary defects:
 
 | Finding | Fix |
 |---|---|
@@ -120,7 +123,7 @@ these boundary defects:
 | The `03c` input table omitted `SelectionPolicy`, although `03c` reads `usable_floor`. | Added `SelectionPolicy` to the `03c` input typed model list. |
 | The release row reused the definition's `AnswerEvidence`, which carries the full answer-equivalent set. The release carries the count and the shared answer. | Added `ReleaseAnswerEvidence` in the `04` typed models and used it on `ReleaseRow`. |
 | The answer-scoring tolerance reused the graph measurement `Tolerance`, whose value is a binary float. The answer tolerance is canonical decimal text. | Added `AnswerTolerance` in the `03` typed models and used it on `TaskDefinition` and `ReleaseRow`. |
-| `FamilyProfile` carried one probe success rate, but the plan allocates per family and quota target. | Added `QuotaTargetProbeSuccessRates`. |
+| `FamilyProfile` carried one probe success rate, but the plan allocates per family and quota target. | Superseded: the measured profile is per program and cell, so the rate lives on `ProgramCapabilityProfile` and `FamilyProfile` carries none. |
 | `SelectionPolicy` had no version, although `01e` and the manifest record `policy_version`. | Added `Version` to `SelectionPolicy`. |
 | `ReleaseManifest` omitted `review_ledger_sha256`, which the `05` contract records and excludes from `release_id`. | Added `ReviewLedgerSHA256`; made the benchmark id and revision nullable for P0. |
 | `ReleaseManifest` carried only the dataset release task review ledger hash, while the review gate records the dataset release absence ledger and the dataset release geometry residual ledger too. | Added `AbsenceLedgerSHA256` and `ResidualLedgerSHA256`; all three are excluded from `release_id`. |
@@ -130,7 +133,7 @@ these boundary defects:
 | `03a` read `tier` and `cadevolve_program_family_id` from `ProgramMetadata`, but `01a` writes neither. | Attributed them to `ProgramSelection.rows[]`; `ProgramMetadata` supplies the provenance columns. |
 | `01d` read `program_id` from `ProgramPool`, but the pool has no program ID. | `01d` derives `program_id` from `program_sha256`; the pool supplies the text and family ID. |
 | `03a/d` listed `planned_clue_occurrences` as a `TaskQuotaPlan` field. | The plan field is `clue_occurrences`; `planned_clue_occurrences` is the derivation's local value. |
-| The `DeficitLedger` bullets attributed `coverage_infeasible` and `probe_deficit` to the ledger. | Named them as `AllocationDetail` and `DeficitClass` values on a `DeficitEntry`. |
+| The `TargetLedger` bullets attributed `coverage_infeasible` and `probe_deficit` to the ledger. | Named them as `AllocationDetail` and `DeficitClass` values on a `TargetRow`. |
 | The graph attribute enums (`FaceSurfaceKind`, `EdgeCurveKind`, `EdgeEnd`, `ProfileKind`, `WorkplaneKind`, `NamedPlane`, `PathKind`, `PathSegmentKind`, `RegionSign`, `SelectorKind`) and `MeasurementValueKind` / `EvidenceRefKind` were `string` fields, so the closed value set lived only in prose. | Declared them as named Go string enums and typed the fields. Declared `TopologyRelationKind` and typed the runtime topology records. |
 | `ReleaseTable` was a struct with `release_id` and `rows`, but `release.parquet` is one row per task and has no `release_id` column. | Declared `ReleaseTable` as `[]ReleaseRow`; `release_id` stays in `ReleaseManifest`. |
 | `PolicyFiles.Tolerance` carried a `version` that the run contract assigns only at the top level. | Gave it the single-field `TolerancePolicyFileRef`; `tolerance_policy_version` stays top-level. |

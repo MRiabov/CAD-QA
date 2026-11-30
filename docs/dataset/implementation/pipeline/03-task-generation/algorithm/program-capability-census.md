@@ -8,14 +8,14 @@
 ## Purpose
 
 The census is one summary per program of the task shapes its graph can support.
-It lets `03a` send quota targets to programs that can fill them, and lets `03b`
-skip clue reduction forms this graph cannot build, before any construction
-attempt.
+It lets `03a` check split capacity and target feasibility, and lets `03b` skip
+clue reduction forms this graph cannot build before any construction attempt. It
+is an upper-bound filter, not a promise that a valid task exists.
 
-It is not a release artifact and not a pipeline artifact. The release
-feasibility tables ([`task-step-support.md`](../../../task-step-support.md))
-answer what the task grammar permits at a step count. The census answers what
-one graph offers.
+It is not a release artifact. The release feasibility tables
+([`task-step-support.md`](../../../task-step-support.md)) answer what the task
+grammar permits at a step count. The census answers what one graph offers. The
+measured capability profile answers what construction actually produced.
 
 ## Contents
 
@@ -27,7 +27,7 @@ one graph offers.
 | `measurements` | Measurement kinds present, per scope. |
 | `answer_meanings` | Answer meanings the graph can resolve. |
 | `max_task_reasoning_step_count` | Per target category and answer meaning, the longest chain the graph can support. An identity answer uses the candidate count; a value answer uses the number of distinct answers under `same_answer`; both cap at 10. |
-| `entity_counts` | Candidates per target category, used for the scarcity ranking. |
+| `entity_counts` | Candidates per target category, used to derive the per-step coverage cells in `03a`. |
 | `states_with_point_probe` | Solid states with at least one surviving point probe, so a membership task can bind them. |
 
 ## Derivation
@@ -52,14 +52,35 @@ one graph offers.
 
 | Consumer | Use |
 |---|---|
-| `03a` | Derives it for every active program to assign quota targets and rank by scarcity, then stores the per-program census in `program_census` and the union per family in `family_profiles`. It never assigns a quota target above the program's `max_task_reasoning_step_count` for that target category and answer meaning. |
-| `03b` | Reads its program's census from the plan and skips clue reduction forms the graph cannot build; it re-derives only when the entry is absent or its `graph_identity_sha256` differs. |
-| `03c` | Reads `family_profiles` in the plan; it does not derive the census. |
+| `03a` | Derives it for every active program to check split capacity and target feasibility, then stores the per-program census in `program_census` and the union per family in `family_profiles`. It does not assign a per-family quota. |
+| `03b` | Reads its program's census from the plan and skips clue reduction forms the graph cannot build; it re-derives only when the entry is absent or its `graph_identity_sha256` differs. It writes the measured capability profile after construction. |
+| `03c` | Reads the family roll-up for a first capability check and the measured per-program capability profile for the program-level answer; it does not derive the census. |
+
+## Measured capability profile
+
+The census is the upper bound. The measured capability profile is the lower
+bound and yield, written by `03b` for each program and cell:
+
+| Field | Meaning |
+|---|---|
+| `measured_max_task_reasoning_step_count` | The longest chain construction actually produced for the program, target category, and answer meaning. A failed search at length `L` does not prove the maximum; the capability profile records the best partial cover or a laddered result. |
+| `attempt_count` | Construction attempts for the cell. |
+| `accepted_count` | Accepted definitions for the cell. |
+| `probe_success_rate` | Smoothed `(accepted_count + 1) / (attempt_count + 2)`. |
+| `expected_attempts` | Attempts or cover-search expansions per accepted task. |
+
+The capability profile is a Parquet table, not a plan field. It is keyed by
+program hash, graph identity, constructor version, and the cell's measurement
+inputs. Policy, seed, target, split, and family are scheduling inputs and are
+not identity (`DS-ADR-07`). Do not duplicate the census fields in the capability
+profile; the census says what the graph offers, the capability profile says what
+construction produced.
 
 ## Ownership
 
 The census is a function of the graph, not an artifact. It is derived on demand
-and never written as a Parquet table.
+and never written as a Parquet table. The measured capability profile is bulk
+state and is written as a Parquet table by `03b`.
 
 - One implementation serves both callers. A second derivation would be a second
   definition of what a graph can support.

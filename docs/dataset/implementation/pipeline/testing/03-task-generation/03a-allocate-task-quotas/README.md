@@ -16,8 +16,8 @@ pipeline stage is here; the phase tests are the lettered sub-documents.
 |---|---|
 | [`a-support-derivation.md`](a-support-derivation.md) | Census derivation and reuse; support values. |
 | [`b-balance.md`](b-balance.md) | Balance policy load rules and the conditional share. |
-| [`c-quota-allocation.md`](c-quota-allocation.md) | Step quotas, quota targets, family task capacity, splits, attempt budgets, determinism. |
-| [`d-replan.md`](d-replan.md) | Residual replan against an accepted ledger. |
+| [`c-quota-allocation.md`](c-quota-allocation.md) | Release and candidate task reasoning step quotas, quota targets, split capacity, target ledger, determinism. |
+| [`d-replan.md`](d-replan.md) | Residual replan against an accepted target ledger. |
 
 The happy-path test is in [`c-quota-allocation.md`](c-quota-allocation.md); it
 pins the whole plan through the persisted `TaskQuotaPlan` reader that `03b`

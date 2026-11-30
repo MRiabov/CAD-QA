@@ -537,7 +537,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
   `bound_p = 0.01` and 95% confidence, each run through the CAD graph
   kernel-oracle differential; any mismatch blocks. `05` derives the expected
   absence key set from the failure partitions, the `GraphCompletenessReport`
-  set, and the deficit ledger, and blocks on a missing row or an
+  set, and the target ledger, and blocks on a missing row or an
   `extractor_gap`; it blocks a short geometry residual-defect sample or any
   mismatch. The manifest records `review_ledger_sha256`,
   `absence_ledger_sha256`, and `residual_ledger_sha256`, and the three ledgers
@@ -734,7 +734,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
   per requirement statement, with its scope, bound, and first-release
   disposition.
   A miss blocks export until the owner accepts it into `known_misses`; a bound
-  that coverage makes impossible is `superseded` rather than a miss. The
+  that coverage makes impossible is `infeasible` rather than a miss. The
   conditional release share is one implementation, called by `03a` and `05`.
 - `MC-38` — the release table carries `clue_reduction_form_profile`, and
   `support/` carries five tables including `clue-reduction-form-by-step.json`.

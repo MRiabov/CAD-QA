@@ -16,14 +16,27 @@ probes the graph has. A `02c` part is a shard that holds many programs, so
 holds; a program never re-decodes its siblings' rows. Shard parts decode
 concurrently up to `min(--jobs, part count)`, and the per-program entries merge
 in `program_sha256` order. `03a` stores the per-program census in
-`program_census` and the union per family in `family_profiles`, and assigns
-quota targets from that projection. `03b` reads the program's entry rather than
-deriving the census again.
+`program_census` and the union per family in `family_profiles`. It uses the
+projection for split capacity and target feasibility, not for a per-family
+quota: the scheduler selects programs against the split's target ledger
+(`TG-20`, `TG-22`). `03b` reads the program's entry rather than deriving the
+census again.
+
+The census is an upper-bound filter: a capability present in the graph is not a
+task the constructor will produce. The measured capability profile is the
+lower-bound and yield record. `03b` writes it per program, keyed by program
+hash, graph identity, constructor version, and the cell's measurement inputs;
+policy, seed, target, split, and family are scheduling inputs and are not part
+of its identity (`DS-ADR-07`). The capability profile stores
+`measured_max_task_reasoning_step_count`, `attempt_count`, `accepted_count`,
+`probe_success_rate`, and `expected_attempts`. Do not duplicate the census
+fields in the capability profile.
 
 A fast-loop replan does not derive the census again: the graph batch has not
 changed and both `program_census` and `family_profiles` are already in the plan.
 A slow-loop round derives it only for the programs the round adds. `03c` resolve
-deficits reads `family_profiles` rather than the census.
+deficits reads the family roll-up for a first capability check and the measured
+per-program capability profile for the program-level answer.
 
 ### Decode cost
 
@@ -55,8 +68,10 @@ the resident bound the run contract schedules against is 256 MiB. At
 ## Support-table derivation
 
 `03a` derives and writes the single task reasoning step support table; it does
-not read the table as a planning input (`TG-4`). The derivation is defined in
-[`../../../task-step-support.md`](../../../task-step-support.md).
+not read the table as a planning input (`TG-4`). The table is a global
+feasibility and QA baseline; allocation uses the measured capability profiles
+and the target ledger, not the table as a supply promise. The derivation is
+defined in [`../../../task-step-support.md`](../../../task-step-support.md).
 
 - `supported_values(task_reasoning_step_count, quota_dimension)` is the
   support-table derivation's output. `03a` derives it in-process before it

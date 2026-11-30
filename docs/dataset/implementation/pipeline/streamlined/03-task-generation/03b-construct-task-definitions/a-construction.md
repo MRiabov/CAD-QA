@@ -66,8 +66,9 @@ TRANSFORM:
   attempt
 - the search is bounded by `max_construction_candidates`,
   `max_construction_facts`, `max_cover_expansions`, and `max_validity_rechecks`;
-  exhausting a budget records `construction_deficit` with detail
-  `construction_budget`, not a failure row
+  exhausting a budget records the matching stop detail (`attempt_gate`,
+  `search_budget`, `answer_candidates_exhausted`, or `no_cover`), not a failure
+  row
 - every limit is a count; no wall-clock deadline
 
 WRITE:
@@ -179,7 +180,7 @@ TRANSFORM:
   `prompt_unique` duplicate and is not accepted; a prompt identity whose gold
   answers disagree is `prompt_ambiguous` and none of its definitions is accepted
   (`DS-REQ-35`)
-- a state without a surviving probe is a `probe_deficit` in the deficit ledger,
+- a state without a surviving probe is a `probe_deficit` in the target ledger,
   not a failure row
 - the failure reason set is closed: a check name from this section, `no_cover`,
   `unsupported_clue_combination`, `prompt_ambiguous`, or `internal`; a check
@@ -194,17 +195,19 @@ WRITE:
 
 TRANSFORM:
 
-- fill targets in the plan's priority order (coverage, then balance, then
-  volume); within a tier, scarcest first, where scarcity is the number of active
-  programs whose graph supports the target
-- accept a definition only when it fills an unfilled target and pushes no cell
-  past its maximum; record an acceptance that would overfill
-- construct one batch per plan revision from `construction_attempt_budgets`
-  (`TG-10`); accepted definitions are capped at the target; do not top up a
-  target inside the revision
-- a batch is one program pass at one task reasoning step count: the graph and
-  census are loaded once and every target assigned to the program at that step
-  count is filled from the same pass
+- fill targets through the fill scheduler's priority order (coverage, then
+  balance, then volume); within a tier the scheduler ranks by the normalized
+  deficit and the program's share penalty, not by a fixed program order or a
+  scarcity count (`d-fill-scheduler.md`, `TG-25`)
+- accept a definition only when it fills an unfilled target and pushes no
+  requested row (split, step, target category, answer meaning, answer format)
+  past its candidate maximum; a clue row over its candidate maximum is recorded
+  on the definition, not rejected
+- the scheduler issues one request per program, cell, and step count with an
+  `attempt_budget` and a `search_budget`; the run totals bound the fill
+- a pass is one program's construction pass for one request; the graph and
+  census are loaded once, and the program's targets at that step count are
+  filled from the same pass
 - on resume, reconcile accepted counts from the committed `TaskDefinition`
   parts, then construct only the remaining target count
 - a `task_id` already present in the parts or the failure partition is skipped

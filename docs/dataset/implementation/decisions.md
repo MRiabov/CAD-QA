@@ -105,7 +105,7 @@ meaning.
   Postgres is rejected for it. Referential integrity stays a builder invariant
   and a validation gate, not a database constraint. If a relational database is
   added, it owns control-plane state only: the run registry, manifests,
-  tolerance policy, deficit ledger, failures, and job queue. This decision does
+  tolerance policy, target ledger, failures, and job queue. This decision does
   not choose an analytics store. DuckDB over the Parquet files is the default
   for ad-hoc SQL because it adds no service. ClickHouse is not adopted, and
   would need its own decision backed by a measured scan workload.
@@ -198,7 +198,7 @@ meaning.
   batch part hash named a per-program identity, and in one-row Parquet parts for
   cheap per-program units.
 - **Decision:** A unit identity covers the inputs that determine its rows.
-  Scheduling inputs — plan targets, plan version, deficit ledger, family
+  Scheduling inputs — plan targets, plan version, target ledger, family
   assignment — are not identity. For `03b` and `04` the unit is a task and
   identity is row-level; a later revision appends a shard part with a sequence
   suffix (`shard-<nn>-<sequence>-<sha256>.parquet`) and resume deduplicates by

@@ -40,6 +40,11 @@ labels, and placeholders are all declared.
 - every column the release contract marks required is present, and no column is
   invented.
 
+`test_04_renders_only_selected_tasks` — a candidate pool of two definitions with
+a `ReleaseSelection` that names one writes one release row; the unselected
+candidate produces no row and no failure, because selection, not rendering,
+decides the release sample.
+
 `test_04_multiple_choice_pool` — a five-entry pool renders five choice lines in
 the pool's recorded order with its labels `A` to `E`, the `choices` column holds
 one `{label, candidate}` per entry in the same order, and `gold_answer.label` is
@@ -126,6 +131,8 @@ seed-selected variant, and the newline rule before `04` exists.
 
 - That the definition is valid. That is
   [`03b-construct-task-definitions.md`](03-task-generation/03b-construct-task-definitions/README.md).
+- That the selection is balanced. That is
+  [`03d-select-release-tasks.md`](03-task-generation/03d-select-release-tasks.md).
 - That the release passes its checks. That is
   `05-validate-and-export-release.md`.
 - That the wording is good. That is the review gate.

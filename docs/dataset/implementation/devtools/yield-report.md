@@ -42,13 +42,13 @@ path before it exits.
 - `<run_dir>/run.json` for `run_id`, `implementation_scope`, the component
   versions, and the `scope_constants` file hash;
 - `<run_dir>/03a-allocate-task-quotas/parts/` for the `TaskQuotaPlan` rows,
-  including `plan_version`, `family_assignment`, `program_census`, and
-  `construction_attempt_budgets`;
+  including `plan_version`, `family_assignment`, `program_census`, and the
+  release and candidate targets;
 - `<run_dir>/03b-construct-task-definitions/parts/` for accepted
   `TaskDefinition` rows and their `provenance.plan_version` and
   `constructor_version`;
 - `<run_dir>/03b-construct-task-definitions/failures/` for rejection counts and
-  the deficit ledger for attempt counts;
+  the target ledger for attempt counts;
 - `<run_dir>/02c-build-cad-graph/parts/` only to confirm that a sampled program
   has an accepted graph.
 
@@ -78,11 +78,12 @@ scheduler's overfill rule. A definition whose `provenance.plan_version` differs
 is not counted: it was produced under a different plan and is not this pass's
 output.
 
-`attempt_count` is the construction attempt count the deficit ledger records for
+`attempt_count` is the construction attempt count the target ledger records for
 the same `(family, task_reasoning_step_count)` groups and plan version. A
 `budget_exhausted` program is one whose pass recorded a `construction_deficit`
-with detail `construction_budget`; its accepted count is a lower bound, and the
-report says so.
+with a stop detail (`attempt_gate`, `search_budget`,
+`answer_candidates_exhausted`, or `no_cover`); its accepted count is a lower
+bound, and the report says so.
 
 The report computes:
 
@@ -115,9 +116,9 @@ The tool's tests live in `tests/manual_verification/`:
   `attempts_per_accepted_task` from the ledger's attempt count.
 - `test_yield_report_plan_version_filter` — a definition from an older plan
   version is not counted, and the report records the plan version it counted.
-- `test_yield_report_budget_exhaustion` — a program with a `construction_budget`
-  deficit is marked `budget_exhausted`, and the report does not call its
-  accepted count final.
+- `test_yield_report_budget_exhaustion` — a program with a construction stop
+  detail is marked `budget_exhausted`, and the report does not call its accepted
+  count final.
 - `test_yield_report_sample_size` — a sample below 50 without
   `--allow-small-sample` exits non-zero and writes no report.
 

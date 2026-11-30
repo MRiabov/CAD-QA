@@ -63,10 +63,10 @@ distance comes from the graph, so the resolver never calls the kernel.
 
 `test_03b_provenance_expression` — a provenance clue's check carries a typed
 operation or CadQuery profile expression (method, order, program line, or
-profile predicate kind), never an operation or CadQuery profile graph ID. The
-clue matches the candidate created by exactly that expression, `04` renders the
-label from `dataset.provenance.operation_label` or `.profile_label`, and a
-definition that stores an ID is a schema error.
+CadQuery profile predicate kind), never an operation or CadQuery profile graph
+ID. The clue matches the candidate created by exactly that expression, `04`
+renders the label from `dataset.provenance.operation_label` or `.profile_label`,
+and a definition that stores an ID is a schema error.
 
 **TDD pin:** pins the choice pool, answer uniqueness, membership and position
 parameters, `same_answer`, the pair-answer reference clue, and the provenance
@@ -86,7 +86,7 @@ expression before `03b` exists.
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
 | `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
 | `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set. |
-| `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or profile expression. |
+| `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or CadQuery profile expression. |
 
 ## What this does not prove
 

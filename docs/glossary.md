@@ -863,25 +863,101 @@ category, clue type, answer meaning, or answer format. `In code:`
 ### Quota target
 
 A count target for one quota dimension value at one task reasoning step count:
-minimum, target count, and maximum. It is not a task. `In code:` `QuotaTarget`;
-the plan field is `quota_targets`.
+minimum, release target count, release maximum, candidate target count, and
+candidate maximum. It is not a task. `In code:` `QuotaTarget`; the plan field is
+`quota_targets`. `Distinct from:` a **Task quota**, which counts tasks rather
+than one independent dimension value.
 
 ---
 
 ### Task quota plan
 
-The plan for task quotas, family assignment, split assignment, and construction
-attempt budgets for one dataset release. `In code:` `TaskQuotaPlan`.
-`Distinct from:` the **Dataset release**, which is the validated output.
+The immutable target plan for one plan version: the release and candidate task
+targets, the quota target rows, the program census, the family roll-up, and the
+family split assignment. It carries no construction attempt budget and no live
+accepted count. `In code:` `TaskQuotaPlan`. `Distinct from:` the **Target
+ledger**, which carries the live counts and decisions, and the **Dataset
+release**, which is the validated output.
 
 ---
 
 ### Deficit ledger
 
-The record of accepted and rejected task-definition counts, accepted clue
-occurrences, and remaining deficits by quota target, family, and task reasoning
-step count. `In code:` `DeficitLedger`. `Distinct from:` the
-**Task quota plan**, which sets the targets.
+Retired 2026-11-30. The **Target ledger** replaces it; a deficit is
+`target - accepted`, so a second count document would duplicate the target
+(`TG-22`). The old term names the former `DeficitLedger`; new contracts do not
+use it.
+
+---
+
+### Target ledger
+
+The live JSON control document keyed by `(split, task reasoning step count,
+quota dimension, value)`. It carries the target row's accepted and remaining
+counts, the deficit class and allocation detail, the attempt and rejection
+counts, and the controller decision. `In code:` `TargetLedger`. `Distinct
+from:` the **Task quota plan**, which holds the immutable target fields, and
+the **Program capability profile**, which is a separate Parquet table.
+
+---
+
+### Candidate target
+
+The count of tasks the fill scheduler tries to construct before selection:
+`release task count * candidate oversampling`. A candidate target is not a
+release target; the release is a sample of the candidate pool.
+
+---
+
+### Release target
+
+The count of tasks the PRD release requires. The release target is what `03d`
+select enforces after it selects from the candidate pool.
+
+---
+
+### Program capability profile
+
+The per-program, per-cell record of what construction actually produced: the
+measured maximum task reasoning step count, attempt and accepted counts, the
+smoothed probe success rate, and expected attempts. `In code:`
+`ProgramCapabilityProfile`. `Distinct from:` the **Program capability census**,
+which is the graph-derived upper bound.
+
+---
+
+### Fill round
+
+One iteration of the fill scheduler: score the target ledger against the
+profiles, take a bounded batch, construct it, and update the ledger and
+profiles. A fill round is not a pipeline stage re-entry.
+
+---
+
+### Fill scheduler
+
+The deterministic, count-budgeted loop inside `03b` that chooses the next
+construction work from the target ledger. `In code:` the fill-scheduler package
+that `03b` calls. `Distinct from:` the **`03c` controller**, which handles a
+true capability or capacity miss.
+
+---
+
+### Unselected candidate
+
+A candidate task definition that `03d` did not select for the release. It is not
+a failure and is not a release row. `Distinct from:` the **Program reserve**,
+which is a fetched-but-unpromoted program, and a **Rejected definition**, which
+failed a validity rule.
+
+---
+
+### Release selection
+
+The `03d` control record that names the selected `task_id`s, the unselected
+candidates, and the per-target selection outcome. `In code:`
+`ReleaseSelection`. `Distinct from:` the **Dataset release**, which `05`
+validates and exports.
 
 ---
 
@@ -963,6 +1039,18 @@ assigns splits for one release.
 
 ---
 
+### Release check outcome
+
+The result a release check reports for one cell: `pass`, `miss`, `infeasible`,
+`not_applicable`, or `deferred`. `infeasible` means the coverage floor makes the
+bound mathematically impossible, so the bound does not apply and the row is
+recorded rather than failed. `In code:` `CheckOutcome` (`outcome` in
+`manifest.json`). `Distinct from:` a **Known miss**, which is an enforced `miss`
+the owner accepts; and from a superseded decision or document, which names a
+newer replacement. An `infeasible` row has nothing to accept.
+
+---
+
 ### Known miss
 
 An enforced release-check miss the owner accepts, with a reason and an owner.
@@ -970,7 +1058,7 @@ An enforced release-check miss the owner accepts, with a reason and an owner.
 accepted; an accepted miss that names no enforced miss is an input error. `In
 code:` `known_misses` in `manifest.json`, supplied by `--known-misses`.
 `Distinct from:` a `reported` check, which never blocks and has nothing to
-accept.
+accept, and from an **infeasible** row, which is not a miss at all.
 
 ---
 
@@ -1015,11 +1103,21 @@ The estimated maximum number of tasks a CADEvolve program family can supply.
 
 ---
 
-### Construction attempt budget
+### Attempt budget
 
-The number of task-definition construction attempts allocated to a quota target
-before accepted tasks are counted. `In code:` `construction_attempt_budgets`.
-`Distinct from:` **Task quota**.
+The number of task-definition construction attempts one fill request may spend
+before accepted tasks are counted. The request's attempt budget is separate
+from the run total `fill.max_total_attempts`. `In code:` `attempt_budget`.
+`Distinct from:` the **Search budget**, which bounds cover expansion.
+
+---
+
+### Search budget
+
+The maximum cover-search expansion a fill request may spend. A search budget
+change is a `scope-constants` and `constructor_version` change, because it can
+change an accepted definition. `In code:` `search_budget`.
+`Distinct from:` the **Attempt budget**, which counts construction attempts.
 
 ---
 

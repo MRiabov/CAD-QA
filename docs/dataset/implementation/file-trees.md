@@ -101,7 +101,7 @@ immediate subdirectories that contain at least one tracked file.
 The check is `tools/ci_cd/check_fanout.py`, wired into the `fanout`
 pre-commit hook and the `quality-and-plan` CI job. The planned tree below
 fits: `internal/` has five children, `internal/stages/` has five, and
-`internal/stages/03-task-generation/` has five. The repository root currently
+`internal/stages/03-task-generation/` has six. The repository root currently
 has 11 tracked children, within its 15 limit.
 
 ## Go module
@@ -120,6 +120,7 @@ generator/
   config/                                  generator inputs, read by path
     balance.yaml
     release-checks.yaml
+    release-checks-dev.yaml
     scope-constants.yaml
     tolerance.yaml
     prompts.yaml
@@ -128,7 +129,7 @@ generator/
       program.go                           ProgramMetadata, SelectionPolicy, ProgramSelection, ProgramPool, NormalizedProgram, ExternalDatasetManifest
       extraction.go                        CadQuery AST and runtime result models, FailureTombstone
       graph.go                             CadGraph, GraphCompletenessReport, graph entity, relation, and measurement models
-      task.go                              TaskQuotaPlan, QuotaTarget, ProgramCapabilityCensus, TaskDefinition, DeficitLedger, control records
+      task.go                              TaskQuotaPlan, QuotaTarget, ProgramCapabilityCensus, TaskDefinition, TargetLedger, control records
       release.go                           RenderConfig, PromptTemplateSet, ReleaseTable, ReleaseRow, ReleaseArtifacts, ReleaseManifest, CheckReport, FamilySplitRegistryRow
       support.go                           TaskReasoningStepSupportRow, SupportDimension, SupportReason, the in-scope vocabulary
       cross_cutting.go                     FailureRecord, RunManifest, StageCompletionMarker, TolerancePolicy, shared enums
@@ -204,6 +205,9 @@ generator/
           reference_share.go               the conditional release share 03a and 05 both call
           task_reasoning_step_support_table_test.go
           witness_test.go
+        deficit-fill/                      package deficitfill
+          deficit_fill.go                  shared rank and driver for 03b and 03d
+          deficit_fill_test.go
         03a-allocate-task-quotas/          package allocate_task_quotas
           allocate_task_quotas.go          entry point
           support_derivation.go            a-support-derivation.md
@@ -216,13 +220,23 @@ generator/
           construction.go                  a-construction.md
           answer_semantics.go              b-answer-semantics.md
           definition_identity.go           c-definition-identity.md
+          fill_scheduler.go                d-fill-scheduler.md
+          target_ledger.go                 target-ledger read and update
+          capability_profile.go            measured per-program profile table
+          construction_costs.go            costs.json per-plan sample
           shortcut_resistance.go           P1 quality gate; no stored chain
           construct_task_definitions_test.go
+          fill_scheduler_test.go
+          capability_profile_test.go
           shortcut_resistance_test.go      P1 gate unit test
         03c-resolve-deficits/              package resolve_deficits
           resolve_deficits.go              controller entry and decisions
           classify.go                      allocation detail to deficit class
           resolve_deficits_test.go
+        03d-select-release-tasks/          package select_release_tasks
+          select_release_tasks.go          candidate-to-release selection
+          selection_report.go              per-target outcome and unselected rows
+          select_release_tasks_test.go
       04-render-prompt-and-choices/        package render_prompt_and_choices
         render_prompt_and_choices.go       entry point, parts, release row
         render_template.go                 typed placeholder values and filling
@@ -265,10 +279,11 @@ one package per file. `iocontracts/` is one package because every pipeline stage
 imports it; it is a sibling of `shared/` because a subpackage would make
 `shared/` a group folder.
 
-`program-capability-census/` and `task-reasoning-step-support-table/` are
-separate packages under `internal/stages/03-task-generation/` because two
-pipeline stages import each: `03a` and `03b` share the program capability
-census, and `03a` and the witness test share the support table.
+`program-capability-census/`, `task-reasoning-step-support-table/`, and
+`deficit-fill/` are separate packages under
+`internal/stages/03-task-generation/` because two pipeline stages import each:
+`03a` and `03b` share the program capability census, `03a` and the witness test
+share the support table, and `03b` and `03d` share the deficit-fill rank.
 `reference_share.go` is in the support-table package because the conditional
 release share is a function of the supported value set; `05` calls it against
 the persisted table, and `03a` calls it in-process.
@@ -423,8 +438,9 @@ Parquet artifact models; `iocontracts/` holds the Parquet and in-memory models.
 | `docs/dataset/implementation/pipeline/testing/support-table.json` | Checked-in expected support table, one row per dimension value and task reasoning step count. | [`task-step-support.md`](task-step-support.md) and [`testing/00-support-tables.md`](pipeline/testing/00-support-tables.md). |
 | `data/`, `runs/` | Run output: `runs/run<NNNN>/`, `runs/cache/`, and `runs/manual_verification/<tool>/`. Gitignored. | The run. |
 
-Generator inputs (`balance.yaml`, `release-checks.yaml`, `scope-constants.yaml`,
-`tolerance.yaml`, and `prompts.yaml`) live in `generator/config/`; see the Go
+Generator inputs (`balance.yaml`, `release-checks.yaml`,
+`release-checks-dev.yaml`, `scope-constants.yaml`, `tolerance.yaml`, and
+`prompts.yaml`) live in `generator/config/`; see the Go
 module tree above. They are read by path and recorded by hash, not embedded in
 the binary. `scope-constants.yaml` is the per-scope
 [`ImplementationScope`](scope-constants.md) record; its version and hash enter
@@ -524,6 +540,7 @@ release, or the first release becomes the migration.
 | `03a-allocate-task-quotas` | `stages/03-task-generation/03a-allocate-task-quotas`, `allocate_task_quotas` | — | `03a_allocate_task_quotas_test.go` |
 | `03b-construct-task-definitions` | `stages/03-task-generation/03b-construct-task-definitions`, `construct_task_definitions` | — | `03b_construct_task_definitions_test.go` |
 | `03c-resolve-deficits` | `stages/03-task-generation/03c-resolve-deficits`, `resolve_deficits` | — | `03c_resolve_deficits_test.go` |
+| `03d-select-release-tasks` | `stages/03-task-generation/03d-select-release-tasks`, `select_release_tasks` | — | `03d_select_release_tasks_test.go` |
 | `04-render-prompt-and-choices` | `stages/04-render-prompt-and-choices`, `render_prompt_and_choices` | — | `04_render_prompt_and_choices_test.go` |
 | `05-validate-and-export-release` | `stages/05-validate-and-export-release`, `validate_and_export_release` | — | `05_validate_and_export_release_test.go` |
 
@@ -552,8 +569,8 @@ This section is the file and package bootstrap order within those work items.
    `stages/03-task-generation/task-reasoning-step-support-table/` with
    `reference_share.go`, because `03a` derives and writes the support table and
    `05` reads it.
-5. `03a`, `03c`, `04`, `05`, `end-to-end`, all under `internal/stages/` except
-   `end-to-end`.
+5. `03a`, `03c`, `03d`, `04`, `05`, `end-to-end`, all under `internal/stages/`
+   except `end-to-end`.
 6. `dataset_browser.py`, `yield_report.py`, `residual_sample.py`, and the
    geometry residual ledger it writes, as the owner verification points need
    them. `05` writes the derived absence ledger.

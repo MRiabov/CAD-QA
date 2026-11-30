@@ -298,7 +298,7 @@ group_yield                    = accepted_definitions / programs_attempted
 committed `03b` parts that the sample produced, after the plan's overfill rule.
 It is per program pass, not per quota target and not per task cell: one accepted
 definition may fill several targets. `attempt_count` is the construction attempt
-count the deficit ledger records for the same programs and plan version. A
+count the target ledger records for the same programs and plan version. A
 program whose pass exhausted a cost constant is `budget_exhausted: true` and its
 accepted count is a lower bound.
 
@@ -318,19 +318,28 @@ observed number; it does not choose.
 
 It is the raw sample behind a measured construction limit
 ([`a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#cost-budget)).
-It is a run measurement, not a release file, and `05` does not read it.
+It is a run measurement, not a release file, and `05` does not read it. The
+document keeps one entry per plan revision, so a re-entry does not erase the
+samples a reused program produced.
 
 | Field | Meaning |
 |---|---|
-| `plan_version`, `constructor_version` | The pass that produced the sample. |
-| `samples` | One entry per construction attempt. |
-| `samples[].program_sha256` | The program the attempt ran on. |
-| `samples[].target_category`, `samples[].answer_meaning` | The cell the attempt constructed. |
-| `samples[].task_reasoning_step_count` | The steps the attempt asked for. |
-| `samples[].candidates` | Candidate witnesses in the attempt's projection. |
-| `samples[].facts` | Facts true of the witness and considered by the search. |
-| `samples[].expansions` | Set intersections the cover search evaluated. |
-| `samples[].rechecks` | Clue-removal validity rechecks for the accepted chain. |
+| `plans` | One entry per plan revision, ordered by `plan_version`. |
+| `plans[].plan_version`, `plans[].constructor_version` | The pass that produced the entry's sample. |
+| `plans[].samples` | One entry per construction attempt. |
+| `plans[].samples[].program_sha256` | The program the attempt ran on. |
+| `plans[].samples[].target_category`, `plans[].samples[].answer_meaning` | The cell the attempt constructed. |
+| `plans[].samples[].task_reasoning_step_count` | The steps the attempt asked for. |
+| `plans[].samples[].candidates` | Candidate witnesses in the attempt's projection. |
+| `plans[].samples[].facts` | Facts true of the witness and considered by the search. |
+| `plans[].samples[].expansions` | Set intersections the cover search evaluated. |
+| `plans[].samples[].rechecks` | Clue-removal validity rechecks for the accepted chain. |
+
+A re-entry into the same plan merges by
+`(program_sha256, target_category, answer_meaning, task_reasoning_step_count)`:
+a recomputed cell replaces its row, and a reused cell keeps the earlier row. A
+new plan version appends a new entry. A legacy top-level
+`plan_version`/`constructor_version`/`samples` document is migrated on read.
 
 The measurement pass records the sample from a real run, computes the
 `max`/`p50`/`p90`/`p99` distribution of each column, and updates the four

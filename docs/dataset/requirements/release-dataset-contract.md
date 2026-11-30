@@ -62,7 +62,7 @@ mode makes them required. R-16 and the external benchmark program set are P1
 The three internal control documents have the schemas below. The
 [dataset browser](../implementation/devtools/dataset-browser.md) writes the task
 review ledger; `05` derives the absence ledger from the failure partitions, the
-`GraphCompletenessReport` set, and the deficit ledger; `residual_sample.py`
+`GraphCompletenessReport` set, and the target ledger; `residual_sample.py`
 writes the geometry residual ledger. Only the task review ledger carries a human
 verdict. The review gate invariants for all three are in
 [`05` validate and export release](../implementation/pipeline/05-validate-and-export-release.md#review-gate).
@@ -146,12 +146,12 @@ The identity is canonical per subject kind:
   `actual_count` is zero across the report set. Its `pipeline_stage` is
   `02c_build_cad_graph`, taken from the report that carries the cell.
 - `capability:<quota_target>@<family>@<task_reasoning_step_count>@<deficit_class>`
-  — one task-shape deficit from the deficit ledger. `<quota_target>` is the
+  — one task-shape deficit from the target ledger. `<quota_target>` is the
   canonical `QuotaTargetRef` text (`<quota_dimension>=<dimension_value>`);
   `<family>` is `cadevolve_program_family_id`, or `unassigned` when null;
   `<deficit_class>` is `unclassified` when the entry's class is null.
 - `capacity:<quota_target>@<family>@<task_reasoning_step_count>` — one capacity
-  deficit from the deficit ledger.
+  deficit from the target ledger.
 
 A selected ID missing from the pinned cache is not a subject: it is an integrity
 error, recorded in the run manifest with the cache revision and backfilled from

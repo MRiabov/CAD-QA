@@ -10,12 +10,21 @@ canonical identity.
 
 ## Input / output
 
-- Input: `CadGraph`, `TaskQuotaPlan`, and the current `DeficitLedger` on resume
-  (empty on the first run).
-- Output: `TaskDefinition` records and the updated `DeficitLedger`.
+- Input: `CadGraph`, `TaskQuotaPlan`, the current `TargetLedger`, the measured
+  per-program capability profiles, and the `fill` policy.
+- Output: `TaskDefinition` records for the candidate pool, the updated
+  `TargetLedger` with accepted, remaining, and decision counts, the measured
+  `ProgramCapabilityProfile` table, and the failure rows. The program capability
+  profile is a separate Parquet table, not a ledger field: the ledger carries
+  counts and decisions, and the program capability profile carries what
+  construction measured per program and cell
+  ([`glossary.md`](../../../../../glossary.md)).
 
-The records are Parquet shard parts. A `03b` unit is one task and its identity
-is content, not the plan or the `03a` part hash: resume reads the committed
+`03b` fills the candidate targets. It does not choose the release set; that is
+`03d` select release tasks.
+
+The records are Parquet shard parts. A `03b` row is one task and its identity is
+content, not the plan or the `03a` part hash: resume reads the committed
 parts and skips a `task_id` already present with the same `definition_sha256`; a
 rejected `task_id` is in the failure partition and is also skipped. A `task_id`
 whose `definition_sha256` changed is superseded by the later revision, not
@@ -72,9 +81,10 @@ choice pool, bind a new target, compute the answer, or decide validity.
 
 | Doc | Contract |
 |---|---|
-| [`a-construction.md`](a-construction.md) | Graph boundary, target binding, clue schema, validity, step accounting, attempt budget, and the search algorithm. |
+| [`a-construction.md`](a-construction.md) | Graph boundary, target binding, clue schema, validity, step accounting, and the search algorithm. |
 | [`b-answer-semantics.md`](b-answer-semantics.md) | Answer step, format, multiple-choice pool, resolver, evidence, and equality. |
 | [`c-definition-identity.md`](c-definition-identity.md) | Canonical order, serialization, the three hashes, and provenance. |
+| [`d-fill-scheduler.md`](d-fill-scheduler.md) | The fill rounds, request shape, per-request budgets, fairness, stop details, and the target-ledger update. |
 
 ## Dev cache
 
@@ -101,12 +111,16 @@ The dev key is the canonical hash of:
   graph identity already names the graph builder, the graph schema, the
   tolerance policy, the scope constants, and the implementation scope
   (`GraphIdentity` in `02c`), so a graph change is a new key;
-- the plan inputs that decide the program's task count: the program's split, its
-  family, its share of the family quota, the request cells with their quotas,
-  the attempt budget of each task reasoning step count, and the subset of each
-  step count;
+- the request set for the program: the target cells, desired counts, per-request
+  attempt and search budgets, preferred clue types, the split, and the subset of
+  each step count;
 - the definition and answer schema versions, and the constructor vocabulary
   version.
+
+The unit is one program. A changed request set rewrites the key and re-runs the
+program's pass; accepted definitions are still reused by `task_id` and
+`definition_sha256`. Per-request units would avoid that re-run and are a
+`TG-10`/`TG-16` change, not part of this contract.
 
 It does not name `constructor_version`, the construction seed, or the search
 limits. Those are atoms a declared invalidation rule narrows, so a constructor

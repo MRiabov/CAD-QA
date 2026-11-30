@@ -8,68 +8,78 @@
 ## Happy-path integration test (test-first, adversarial)
 
 `test_03a_plan_happy_path_adversarial` — plans a release over the graph fixture
-and asserts the persisted `TaskQuotaPlan` read back through the reader `03b`
-construct task definitions uses.
+and asserts the persisted `TaskQuotaPlan` and the initialized `TargetLedger`
+that `03b` reads.
 
 **Given** four CADEvolve program families with 40, 30, 30, and 20 programs, and
-a balance policy fixture that is deliberately small and readable: 1,000 tasks,
-step shares 0.25, 0.25, and 0.50, split shares 0.70, 0.15, and 0.15, answer
-meaning shares 0.20 for identity, 0.50 for length, and 0.30 for area, and caps
-wide enough to be feasible. The support-table derivation over the fixture marks
-two task target categories, two answer formats, three answer meanings, and three
-clue types at step count 3, and one clue reduction form at step count 1 and
-three at step count 3. The graphs support every value the fixture marks.
+a balance policy fixture that is deliberately small and readable: 1,000 release
+tasks, candidate oversampling 2, step shares 0.25, 0.25, and 0.50, split shares
+0.70, 0.15, and 0.15, answer meaning shares 0.20 for identity, 0.50 for length,
+and 0.30 for area, and caps wide enough to be feasible. The support-table
+derivation over the fixture marks two task target categories, two answer
+formats, three answer meanings, and three clue types at step count 3, and one
+clue reduction form at step count 1 and three at step count 3. The graphs
+support every value the fixture marks.
 
 **When** `03a` plans with a fixed seed.
 
-**Then** assert the persisted plan:
+**Then** assert the persisted plan and ledger:
 
-- `task_reasoning_step_quotas` is 250, 250, and 500, and sums to 1,000;
-- the step count 3 target counts are 250 for each of the two task target
-  categories, 100 for identity, 250 for length, and 150 for area;
-- the identity count is the adjusted one: `planned_clue_occurrences` at step
-  count 3 is 1,100, which is 500 tasks times two clue steps plus 100 identity
-  tasks;
-- the two answer formats share 500 tasks equally;
-- the three clue types share 1,100 clue occurrences, and the split is the one
-  the test recomputes with its own `largest_remainder`, not one read back from
-  the plan;
+- the global step sums are 250, 250, and 500, and sum to 1,000; each split's
+  step map sums to its split task target (700, 150, and 150), and the test
+  recomputes each split map with its own `largest_remainder`;
+- the candidate global step sums are 500, 500, and 1,000, and sum to 2,000; each
+  split candidate map sums to its split candidate target;
+- the step count 3 release target counts summed over splits are 250 for each of
+  the two task target categories, 100 for identity, 250 for length, and 150 for
+  area; each split's rows sum to its step-3 quota;
+- the identity count is the adjusted one: the global planned clue occurrences at
+  step count 3 are 1,100, which is 500 tasks times two clue steps plus 100
+  identity tasks; each split's occurrences are recomputed from its task
+  reasoning step quota;
+- the two answer formats share the step-3 tasks equally within each split;
+- the three clue types share the split's clue occurrences, and the split is the
+  one the test recomputes with its own `largest_remainder`, not one read back
+  from the plan;
 - each clue reduction form has a target count of 1 at every step count where it
   is marked, and no share is computed for it: reduction form is coverage-only in
   P0;
 - a value the support fixture does not mark at a step count has no quota target
   at that step count;
-- every quota target's `minimum` and `maximum` follow the documented rounding: a
-  lower bound rounds up and an upper bound rounds down, so answer format at step
-  count 3 has a minimum of 125 and a maximum of 500, where the 2× term binds
-  before the policy cap does;
+- every quota target's release minimum and maximum follow the documented
+  rounding, and its candidate maximum is `ceil(2 * release_maximum)`;
 - the split task targets are 700, 150, and 150;
-- every family sits in exactly one split, no family task quota exceeds its
-  family task capacity, and the family task quotas in a split sum to the split
-  task target;
-- `per_program_task_quota` is 9, from the second term, because the 1% cap is 10;
-- one named quota target's construction attempt budget is `ceil(target * 1.5)`,
-  recomputed by the test;
+- every family sits in exactly one split; no family carries a task quota, task
+  reasoning step quota, or per-family target count;
+- `program_task_cap` is 10 (1% of 1,000), so the four families have capacities
+  400, 300, 300, and 200, and each split's capacity reaches its target;
+- the target ledger has one row per `(split, step, dimension, value)`, with
+  `accepted = 0` and `remaining = release_target_count`;
 - `family_profiles` carries the union of the member programs' capabilities, the
-  summed entity counts, the states with a surviving point probe, and the maximum
-  task reasoning step count, and no census table is written anywhere.
+  summed entity counts, the states with a surviving point probe, and the census
+  `max_task_reasoning_step_count`, and no census table is written anywhere.
 
 The test carries its own `largest_remainder`. A plan that agrees with itself
 through a shared helper proves nothing about the equation.
 
-`test_03a_one_percent_cap_binds` — 80 programs and 10,000 tasks give
-`per_program_task_quota` 100 from the first term, so the families can carry
-8,000 tasks, and `split_capacity_short` and `family_quota_short` are recorded.
-This is the reason `programs_min` is 1,000: below 100 programs the 1% cap alone
-makes the release size unreachable.
+`test_03a_candidate_level` — a candidate target of 2,000 with the same shares
+produces candidate targets that sum to 2,000, and each candidate maximum is at
+least its candidate target.
+
+`test_03a_split_capacity_short` — 80 programs and 10,000 tasks give a
+`program_task_cap` of 100, so the families can carry at most 8,000 tasks; the
+plan records `split_capacity_short` and does not invent a per-family quota. This
+is the reason `programs_min` is 1,000: below 100 programs the 1% cap alone makes
+the release size unreachable.
 
 `test_03a_deterministic` — the same seed and policy produce a byte-identical
-plan; a changed seed changes the tie-breaks and therefore the plan.
+plan and ledger; a changed seed changes the tie-breaks and therefore the plan.
 
-**TDD pin:** pins the step quotas, the identity adjustment and its clue
-occurrences, the coverage floor of one, the reduction-form coverage rule, the
-bound rounding, the split targets, the 1% cap, and the attempt budget before
-`03a` exists.
+**TDD pin:** pins the release and candidate task reasoning step quotas, the
+identity adjustment and its clue occurrences, the coverage floor of one, the
+reduction-form coverage rule, the bound rounding, the candidate maximum, the
+split task targets, the 1% cap, and the absence of family quotas before `03a`
+exists.
 
 ## Failure-mode tests
 
@@ -80,8 +90,8 @@ bound rounding, the split targets, the 1% cap, and the attempt budget before
 - `test_03a_split_capacity_short` — a split with no capable family records
   `split_capacity_short` and leaves the split unfilled, rather than moving a
   family across splits.
-- `test_03a_quota_target_family_unassigned` — a quota target that no family in
-  the split supports records `quota_target_family_unassigned`.
+- `test_03a_quota_target_unassigned` — a quota target that no program in the
+  split supports records `quota_target_unassigned`.
 - `test_03a_step_bound_routing` — a program whose census
   `max_task_reasoning_step_count` for a target category and answer meaning is
   below a target's step count is not eligible for that target. When no program
@@ -94,3 +104,5 @@ bound rounding, the split targets, the 1% cap, and the attempt budget before
   [`d-replan.md`](d-replan.md).
 - That a task can be constructed. That is
   [`../03b-construct-task-definitions/README.md`](../03b-construct-task-definitions/README.md).
+- That the release selection leaves a valid release. That is
+  [`../03d-select-release-tasks.md`](../03d-select-release-tasks.md).

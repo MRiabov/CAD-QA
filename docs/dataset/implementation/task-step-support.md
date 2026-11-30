@@ -154,7 +154,7 @@ non-null exactly when `supported` is true. When several fixtures produce one,
 the witness is the lexicographically smallest `program_sha256`, so a rerun
 writes the same row. It is a reference, not a count: a supported cell means "at
 least one", not "enough for a quota". Capacity is the program capability census
-and the deficit ledger, not this table.
+and the target ledger, not this table.
 
 The table carries no target share, quota, or task count. Balance numbers stay in
 `balance.yaml`, and actual counts are the release checks; a copy here would be a

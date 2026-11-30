@@ -9,11 +9,13 @@ this document explains how the constraints combine.
 - The task-definition rules from
   `pipeline/03-task-generation/03b-construct-task-definitions/README.md`.
 - The program capability census for each selected program, derived from its
-  CAD graph.
+  CAD graph, and the measured per-program capability profile from construction.
 - The release implementation scope, from the product priorities.
-- The task-count targets in the PRD and the release contract.
+- The release and candidate task targets in the PRD and the release contract.
 - The balance policy in `generator/config/balance.yaml`.
 - The split rule: a CADEvolve program family belongs to one split.
+- The target ledger: the live accepted, remaining, and decision counts per
+  target (`TG-22`).
 
 ## Implementation scope
 
@@ -59,7 +61,7 @@ records what the constructor did, not what the grammar permits; the trade is in
 | Three or more steps | At least 80% |
 | Built shape required | At least 95% |
 | Answer format | 5–25% each |
-| Answer meaning | 1–10% each |
+| Answer meaning | 1–10% each; `infeasible` when the supported set makes the floor impossible (`05`) |
 | Task target category | No category above 25% |
 | Clue type | No clue type above 25% of clues |
 | CAD model | No CAD model above 1% of tasks |
@@ -76,13 +78,17 @@ validate and export release reads when checking. A release may depart from a
 default; the manifest records the policy version and hash, so the departure is
 visible.
 
-Construction attempt budgets multiply the family's per-step task quota in one
-batch per plan revision:
-`ceil(family_task_reasoning_step_quota[family][step] * construction_attempt_multiplier)`
-by default, or `2.0` for a family and step count with a high rejection rate.
-Rejections consume construction attempts, not dataset release rows. An
-underfilled batch is a deficit; there is no per-quota-target top-up loop inside
-one plan revision.
+The default step mix is 5 / 10 / 30 / 25 / 15 for steps 1–5, plus the P1 6–10
+tail. A P0 release filters the mapping to 1–5 and normalizes the in-scope
+weights to 100%; there is no second P0 fallback mapping (`TG-20`). The candidate
+and release levels use the same proportions at their own task totals.
+
+Construction attempts are per request, not per family and step. `03a` carries no
+attempt budget; `03b`'s fill scheduler uses `fill.attempt_budget`,
+`fill.search_budget`, and the run totals `fill.max_total_attempts` and
+`fill.max_total_expansions`. Rejections consume construction attempts, not
+release rows. An underfilled request is a target-ledger deficit; there is no
+per-target top-up loop inside one request (`TG-23`).
 
 ## Per-step balance
 
@@ -92,7 +98,7 @@ global targets before task construction, then filled from available data; the
 plan is in
 [`pipeline/03-task-generation/03a-allocate-task-quotas/README.md`](pipeline/03-task-generation/03a-allocate-task-quotas/README.md).
 The release-side check, including the clue reduction form exception and the
-superseded outcome, is in
+infeasible outcome, is in
 [`pipeline/05-validate-and-export-release/release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md).
 
 This document fixes the coverage rule, the implementation-scope rule, the
@@ -104,12 +110,18 @@ The split unit is the CADEvolve program family, not the program or the task. A
 CADEvolve program family is a CADEvolve generator family or a
 CADEvolve-predicted ABC/ShapeNet mesh family; P and C versions of the same
 family share a family ID. All tasks from one group share one split, and no group
-appears in both training and evaluation.
+appears in both training and evaluation. The family is a split and isolation
+unit, not the quota unit; the scheduler selects programs against the split's
+target ledger (`TG-20`).
 
 ## Implementation choices
 
-- **Planning strategy:** quota planning, not enumerate-and-cut; see pipeline
-  stage `03a`.
+- **Planning strategy:** target-ledger planning, not enumerate-and-cut; see
+  pipeline stage `03a`.
 - **Conditional share allocation:** allocated from the global targets before
   construction; see pipeline stage `03a`.
-- **Tie-break rule:** deterministic; see pipeline stage `03a`.
+- **Selection:** the release is a deficit-led subset of an oversampled
+  candidate pool; `03d` fills the release targets with the shared rank and
+  repairs the residual soft violation before `04` (`TG-21`, `TG-26`).
+- **Tie-break rule:** deterministic; see pipeline stage `03a` and the shared
+  deficit-fill core.

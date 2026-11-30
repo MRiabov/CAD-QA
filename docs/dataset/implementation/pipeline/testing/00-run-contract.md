@@ -43,7 +43,7 @@ The first run allocates `<tmp>/runs/run0001`.
   total, five from the first process and seven from the second;
 - the `02b` pipeline stage marker appears with `part_count=12` and
   `row_count=12`;
-- `03b`, `04`, and `05` run, and the release is written;
+- `03b`, `03d`, `04`, and `05` run, and the release is written;
 - a third run executes no unit, leaves the counter at twelve lines, writes no
   part, and produces byte-identical `release.parquet` and the same `release_id`.
 
@@ -73,6 +73,29 @@ identities do not change. A doctored `02b` part makes the force abort with exit
 1 and leaves the committed part in place. A corrupt `02b` part is replaced and
 the force succeeds.
 
+`test_run_contract_force_rows` — a forced `03b` or `04` compares rows by
+`task_id` and content hash. A reordered part whose rows are unchanged passes and
+keeps the committed bytes; a row with the same `task_id` and a different content
+hash aborts the force with exit 1 and leaves the committed part in place.
+
+`test_run_contract_dev_sample` — `--dev-sample` runs the release scheduler with
+a 500-task target from a 50–100-program deterministic hash-order slice and no
+candidate oversampling. `run.json` records `run_mode = dev_sample`, the target,
+the program count, and the oversampling factor; the output is marked as a dev
+sample and is never exported as a release.
+
+`test_run_contract_top_up` — `--add-tasks N` writes a new plan revision whose
+release task count is `accepted + N`, reuses every accepted `task_id` and
+`definition_sha256`, appends only the delta to a new part sequence, and is
+idempotent when the same top-up is repeated. The run manifest is not edited.
+
+`test_run_contract_scheduler_inputs` — `run.json` records the effective
+`max_task_reasoning_step_count`, the plan and release seeds, the balance and
+scope-constants policy hashes, and the constructor version. The live target
+ledger hash is read from the `03d` `ReleaseSelection` (`target_ledger_sha256`),
+not from `run.json`; a reader can reconstruct the scheduler inputs from the
+manifest and the selection.
+
 `test_run_contract_manifest_mismatch` — resuming `run0001` with `--run-dir` and
 a changed `release-checks.yaml` changes `checks_policy_sha256`; the run exits 1
 before any pipeline stage, names the field, and writes no part. A changed
@@ -97,8 +120,9 @@ reads the run directory while a run is active and takes no lock.
 
 **TDD pin:** pins the run manifest, the shard Parquet part as the completion
 marker, the 30-second flush rule, unit independence, asynchronous persistence,
-the resume rule, the force rule, the run lock, and the exit codes before the
-`internal/run` package exists.
+the resume rule, the row-level force rule, the dev-sample and top-up inputs, the
+scheduler inputs, the run lock, and the exit codes before the `internal/run`
+package exists.
 
 ## Failure-mode tests
 

@@ -35,7 +35,8 @@ that owns them.
 
 ## TG-2 — Fill targets by priority, then scarcity, and reject overfill
 
-- **Status:** accepted (2026-11-20).
+- **Status:** accepted (2026-11-20); the scarcity tie-break is superseded by
+  `TG-25`.
 - **Context:** One task counts toward several quota targets at once: target
   category, clue type, answer meaning, answer format, and task reasoning step
   count. `03a` defines a minimum, a target count, and a maximum for each target,
@@ -49,8 +50,8 @@ that owns them.
   that would overfill is rejected and recorded.
 - **Consequences:** The scheduler is deterministic given the plan, the ledger,
   and the program order. Scarcity-first takes rare targets early, so a later
-  supply-driven sweep cannot starve them. Overfill is visible in the ledger
-  rather than silently absorbed.
+  volume sweep cannot starve them. Overfill is visible in the ledger rather than
+  silently absorbed.
 
 ## TG-3 — Definition identity excludes assignment
 
@@ -101,6 +102,8 @@ that owns them.
 ## TG-5 — Plan quotas before constructing task definitions
 
 - **Status:** accepted (2026-10-21).
+- **Superseded by:** `TG-21`; the quota-first rule stands, the "no separate
+  post-construction selection stage" consequence does not.
 - **Context:** The valid-task set is combinatorial. Enumerating every task and
   selecting afterward wastes work and can exceed any practical budget.
 - **Decision:** Plan task quotas first with independent quota targets, family
@@ -117,6 +120,8 @@ that owns them.
 - **Status:** accepted (2026-11-20).
 - **Revised by:** `TG-9`; the census is derived from the graph, not emitted by
   `02c`.
+- **Superseded by:** `TG-20`; task generation is demand-led over measured
+  supply.
 - **Context:** A full demand-driven planner would specify a task cell up front
   and query a capability index for programs that can support it. The capability
   census needs the graph, but `01b` selects the program pool before `02` builds
@@ -441,6 +446,197 @@ that owns them.
   cannot gain a candidate no longer pays for a pass. The re-entry is still the
   whole `03b` pipeline stage; making it incremental is `O11` in the
   [`extraction-rerun-optimization` plan](../../../../../plans/nov/28/extraction-rerun-optimization.md#4-work-items).
+
+## TG-19 — Release selection shares the release-check bound evaluator
+
+- **Status:** accepted (2026-11-30).
+- **Context:** `03d` selects the release set from the candidate pool and must
+  enforce the release bounds. Today `03a::dimensionBounds` and `05::boundsFor`
+  are separate arithmetic, and the rule that recognizes an impossible bound
+  exists only in `05`. A strict "never exceed a release cap" rule would make a
+  capped release unexportable whenever the supported value set is too thin for
+  the cap — the case `05` already records as `infeasible` and does not block —
+  and it would duplicate the bound arithmetic a third time.
+- **Decision:** `03d` enforces the release bounds through the same evaluator,
+  outcome set, and `infeasible` test as `03a` and `05`; it does not reimplement
+  the bounds. The outcome set is owned by
+  `05-validate-and-export-release/release-checks.md`. A bound the coverage floor
+  makes impossible is `infeasible`: recorded, not blocking, and not a
+  `known_miss`, because there is nothing to accept. A
+  satisfiable bound the pool could not fill is a miss: the fill loop may
+  re-enter with a bounded top-up, or the owner accepts it as a `known_miss`.
+  Only the evaluator emits `infeasible`; the row's `detail` names the missing
+  cells; selection never drops a supported value or a task to make a bound
+  hold; and selection proposes a `known_miss` but never accepts one. The
+  candidate level may exceed a release cap under `candidate_maximum`; selection
+  enforces the release level under `release_maximum`.
+- **Consequences:** A strict "never exceed" rule is rejected, because coverage
+  is already an enforced check: the cap row must not add a second, unactionable
+  blocker for the same defect, and a release with too thin a supported set stays
+  exportable only through the recorded `infeasible` plus the owner's
+  `known_misses`. `03d` and `05` cannot disagree about what `infeasible` means,
+  and the release-check parity test is the acceptance test. The outcome is
+  named `infeasible`, not `superseded`: `superseded` stays reserved for a
+  decision or document replaced by a newer one, so an impossible bound is not
+  mistaken for a versioned replacement.
+
+## TG-20 — Task generation is demand-led over measured supply
+
+- **Status:** accepted (2026-11-30).
+- **Supersedes:** `TG-6`.
+- **Context:** `TG-6` made generation supply-driven by default because `01b`
+  selects the pool before `02` builds graphs, so a cell-level demand query would
+  reverse stage order or force a larger execution pass. In practice the
+  constructor took the facts a graph happened to have, and the release collapsed
+  into the lexical and family-allocation defects recorded in
+  `plans/nov/30/task-balancing-diagnosis.md`.
+- **Decision:** `03b` fills a measured target ledger. The scheduler chooses a
+  target cell, uses the measured capability profile to choose a program, and
+  constructs the requested shape. The census remains the upper-bound filter;
+  the measured capability profile is the lower bound and yield. `01b` stays
+  metadata-based: the scheduler selects only from the current pool and expands
+  it through the existing slow loop when the measured capacity is short. A
+  cell-level request is the normal path, not a last resort. The `forced` flag
+  and naturalness check apply only to an exploration request above the measured
+  maximum; an ordinary demand-led request is not forced.
+- **Consequences:** `capability_deficit` remains a deficit class, read from the
+  measured capability profile rather than the census alone. `03c` handles a true
+  capability or capacity miss. The fill loop, target ledger, and measured
+  capability profile are the demand-side contract. The reversal is Q16 in
+  `plans/nov/30/task-balancing-work-list.md`.
+
+## TG-21 — Release selection is the final 03 sub-step
+
+- **Status:** accepted (2026-11-30).
+- **Supersedes:** `TG-5`'s "no separate post-construction selection stage"
+  consequence.
+- **Context:** `TG-5` planned quotas first and constructed into that plan. The
+  10,000-task release is a sample of a larger candidate pool, and `05` must
+  validate a release the selection has already chosen. The quota-first rule
+  still holds; the "no selection stage" consequence does not.
+- **Decision:** `03d-select-release-tasks` is the final `03` sub-step, before
+  `04`. It selects the release set from the accepted candidate definitions
+  through the shared release-check evaluator (`TG-19`). It is not part of the
+  fill scheduler. `05` validates and exports; it does not select.
+- **Consequences:** The `03d` doc and its mirrors are required. Selection runs
+  before `04`; the `04` renderability contract means no backfill path is needed
+  (Q13). `TG-5`'s "no separate stage" sentence is retired.
+
+## TG-22 — The target ledger replaces the deficit ledger
+
+- **Status:** accepted (2026-11-30).
+- **Context:** The deficit ledger carries accepted and remaining counts per
+  family and quota target. The target ledger carries the same counts per
+  `(split, task reasoning step count, dimension, value)`, and a deficit is
+  `target - accepted`. Two documents would duplicate the counts and disagree
+  after a replan.
+- **Decision:** `03b` writes the target ledger; `03c` reads and writes it. A
+  deficit is derived, not stored as a second document. A `DeficitDecision`
+  attaches to the target row or to a decision log keyed by that row. The
+  family-level allocation disappears with the per-program schedule.
+- **Consequences:** `03c`'s input and output and `03b`'s ledger contract change.
+  The terms "deficit ledger" and "deficit entry" become the target row's
+  remaining count. The ledger stays a JSON control document.
+
+## TG-23 — The construction budget is per request
+
+- **Status:** accepted (2026-11-30).
+- **Supersedes:** the per-family budget half of `TG-10` and the
+  `construction_budget` detail name in `TG-18`; the one-pass-per-program rule
+  and the count-based search bounds stand.
+- **Context:** `TG-10` budgeted attempts per
+  `(family, task reasoning step count)` because one accepted definition fills
+  several quota targets. The demand-led scheduler now issues per-request work
+  with a desired count, an attempt budget, and a search budget. A family-level
+  budget would be spent by requests that do not share a candidate set, and it
+  would hide which request exhausted its budget.
+- **Decision:** Each request carries `attempt_budget` and `search_budget`. The
+  run carries `fill.max_total_attempts` and `fill.max_total_expansions`. The
+  plan carries no family-and-step attempt budget. The dev unit stays per
+  program, because the construction search cannot be split into tasks without
+  re-running it (`TG-10`). Per-request units are a `TG-10`/`TG-16` change.
+  `max_cover_expansions` remains a `scope-constants` and `constructor_version`
+  input.
+- **Consequences:** `construction_attempt_multiplier`,
+  `high_rejection_attempt_multiplier`, and `construction_attempt_budgets` leave
+  the plan. The stop detail names the exhausted budget, so `03c` can distinguish
+  an attempt gate from a search cap and a candidate-exhaustion case. A budget
+  change is still a new `constructor_version`, so it cannot silently change an
+  accepted definition.
+
+## TG-24 — A reassignment names a capacity change and a request-attempt hint
+
+- **Status:** accepted (2026-11-30).
+- **Context:** `TG-23` removed the family-and-step attempt budget from the
+  plan, but `03c` still had to distinguish an `attempt_gate` stop from a
+  capacity stop. The `03c` contract said "raise the attempt budget", the `03a`
+  replan contract said budgets belong to `03b`, and the typed control record
+  named neither change exactly.
+- **Decision:** `ProgramReassignmentRequest` carries one closed
+  `ReassignmentChange`:
+  - `add_family_capacity` — add an unassigned family or program to the split;
+    `03a` applies it;
+  - `relax_target` — relax one target within its plan bounds; `03a` applies it;
+  - `raise_request_attempts` — raise one request's construction attempt budget;
+    `03b` reads it from the ledger decision and applies it;
+  - `no_change` — record that the request cannot be applied.
+
+  The plan stores no family task quota, family task reasoning step quota, or
+  family attempt budget. A `raise_request_attempts` change takes a new plan
+  version only because the controller re-enters `03b` through the plan revision;
+  the plan content is otherwise unchanged. `search_budget` is still a
+  `scope-constants` and `constructor_version` change, not a reassignment.
+- **Consequences:** `03a` applies capacity and target changes only; `03b` reads
+  the attempt hint when it builds the target's requests. The control record, the
+  typed models, and the `03a`/`03b`/`03c` mirrors name the same four changes.
+
+## TG-25 — The fill scheduler ranks by normalized deficit, not scarcity
+
+- **Status:** accepted (2026-11-30).
+- **Supersedes:** `TG-2`'s scarcity-first tie-break and the `entity_counts`
+  scarcity sentence in `algorithm/program-capability-census.md`.
+- **Context:** `TG-2` ordered a tier by the number of active programs that
+  support a target. That count ignores how much of the target remains and how
+  much the current batch has already assigned to a program. It also duplicates
+  the eligibility test and leaves the per-program share penalty unused, so a
+  common cell can be taken by the first programs scored.
+- **Decision:** within a priority tier, rank by
+  `normalized_deficit = remaining / max(1, candidate_target_count)`, divided by
+  `1 + share_penalty`, where `share_penalty` uses accepted plus in-batch
+  reserved counts per program. Then order by `probe_success_rate` descending,
+  `expected_attempts` ascending, and the plan-seed stable hash. Reserving a
+  request updates the program's share penalty before the next pick.
+  `entity_counts` is not a ranking input; it remains a candidate-count input for
+  per-step coverage.
+- **Consequences:** A rare cell appears early because its normalized deficit
+  stays large while common cells are filled, not because a separate scarcity
+  count sorts it first. `TG-2`'s priority order and overfill rejection stand.
+  The ranking is one rule in `03b/d-fill-scheduler.md` and its mirrors.
+
+## TG-26 — Construction and release selection share one deficit-fill core
+
+- **Status:** accepted (2026-11-30).
+- **Context:** `03b` ranks construction requests against the candidate target
+  ledger, but `03d`'s contract used a hash-order admission pass over the
+  release targets. The redesign is demand-led: the release must be chosen
+  against the release demand, not sampled by hash. A clue row could then only
+  be a hard veto, which drops a coverage or volume task, or an ignored output,
+  which leaves the imbalance to the final check.
+- **Decision:** `03b` and `03d` share one deficit-fill rank and driver
+  (`algorithm/deficit-fill.md`): tier, then
+  `normalized_deficit / (1 + share_penalty) - soft_penalty`, then the
+  consumer's tie-breaks, then the stable hash. `03b` supplies candidate
+  targets, named-row credit, no soft rows before construction, and the probe
+  and expected-attempt tie-breaks. `03d` supplies release targets, exact credit
+  for every row, named rows as hard admission rules, clue rows as soft scores,
+  and a bounded one-for-one swap repair. Selection is a release-level fill;
+  the hash is only the tie-break.
+- **Consequences:** The `03d` "within a tier, stable hash" selection rule is
+  retired. The repair is bounded by `release.repair_swaps`; a residual soft
+  violation is a selection outcome, not a silent drop. The two consumers share
+  the rank but not the actions, credit, or constraints; they do not converge to
+  the same set. The candidate fill decides what exists; the release selection
+  decides what ships.
 
 ## Pending
 
