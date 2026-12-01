@@ -123,6 +123,13 @@ Every task clue has one of these clue types:
 | Aggregation | The task target is the extreme or the rank of a set. | P1 |
 | Provenance | The task target was created by an operation or uses a CadQuery profile. | P1 |
 
+A provenance clue is single-valued: it names one operation or one CadQuery
+profile, has no clue reduction form, and binds no reference set. A set-derived
+provenance, such as "the operation that created the faces from clue 2", is not a
+reference form: it would derive a set of creating operations from the referenced
+set, which is an ordered-chain step, not a reference. It ships only if the
+ordered-chain contract admits that step.
+
 A property clue has one of two shapes:
 
 - a **measurement** — a number with a unit, compared with a comparator: area,
@@ -562,9 +569,6 @@ together.
 
 ## 8. Open questions
 
-- **Q7.** *May a provenance clue point at a second set?* A provenance clue
-  names one operation or one CadQuery profile. Whether it may name a reference
-  set is open.
 - **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?* A B-rep
   can carry seam, split, and smooth tangency vertices whose presence depends on
   the kernel and its tolerances, so a task that targets one is not stable across
@@ -669,3 +673,17 @@ together.
   `clue-list.md`, `prompt-content.md`, and `reference-forms.md`; the terms are
   in `glossary.md`. No aggregation template ships until P1 aggregation is
   implemented.
+
+- **Q7.** *May a provenance clue point at a second set?* *Resolved 2026-12-01:
+  single-valued.* A provenance clue names one operation or one CadQuery
+  profile; it has no clue reduction form and binds no reference set. A
+  set-derived provenance, such as "the operation that created the faces from
+  clue 2", is an ordered-chain step: it derives the creating operations of the
+  referenced set, and the reference grammar reads a set without traversing from
+  it. The ordered-chain contract (`P1-W7`) decides whether that step ships, and
+  provenance is one consumer if it does. The face creator is already a derived
+  reference-class label (`graph-content.md` §4.1), but `creates` still reaches
+  only features and solid states. Read existentially, the set form is the
+  single-valued clue when the set has one creating operation and a weak union
+  when it has several, so it adds no discriminating power before the chain
+  needs it.

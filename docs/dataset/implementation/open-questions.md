@@ -24,7 +24,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
 | [`03c-resolve-deficits.md`](pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row) | Q1 | P1 | The per-category supply claim in the P1 skew analysis | Does an empty program delta miss every remaining row, or only the row that requested programs? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q2 | P2 | The `file-trees` package rule and the two census copies | Is the `03a`→`03b` support-derivation import an accepted exception, or does the derivation move to a shared package? |
@@ -96,59 +95,6 @@ readings:
 release, then delete this entry.
 
 ## P1
-
-### task-structure Q7 — Provenance reference
-
-**Owner:**
-[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P1 · **Blocks:** the P1 provenance clue copy and feature-identity
-tasks.
-
-**Question.** May a provenance clue point at a second set, or is it always one
-operation or CadQuery profile?
-
-**What is settled.**
-
-- Provenance is a P1 clue type (`DS-REQ-43`): "The target was created by the
-  `<operation>`" or "The target uses the `<CadQuery profile>`".
-- The graph relations are `creates` Operation → Feature and `uses` Feature →
-  CadQuery profile; there is no creating operation on a face, edge, or vertex
-  (`graph-content.md` §3.1, `DS-REQ-43`).
-- Feature is a P1 target category.
-- A clue that names a reference also binds it: the bound set may be read by a
-  pair answer, never becomes a target, and is never narrowed by a later clue
-  (`task-structure.md` Q3, resolved 2026-11-27).
-- The current clue strings name one operation or one CadQuery profile, not a
-  set, and provenance has no reduction form.
-
-**Why it is still open.** The two readings differ in what they require, not
-just in wording.
-
-- **Always one operation or CadQuery profile.** Provenance narrows feature
-  targets by a categorical fact, has no reduction form and no bound set, and
-  needs no graph change. Its weakness is that the creating operation is read
-  from the program, not the shape, so the clue is close to reading
-  comprehension; `DS-REQ-43` keeps it P1 and pairs it with a geometric clue.
-- **May name a second set**, such as "the operation that created the faces from
-  clue 2". This needs a reference set, a reduction form for provenance, a
-  phrase for the set, and a creating-operation relation on the entities of
-  that set. Today `creates` reaches features and solid states, not faces,
-  edges, or vertices, so the relation has to be added by extraction or
-  derived. Q3 does not forbid this reading: Q3 forbids narrowing a second set,
-  and a read-only named set is not a target.
-
-**What a resolution must settle.** Whether provenance has a set reference at
-all; if it does, which categories a set may hold, its phrase, its reduction
-form, and whether the existing existential reading covers a set with several
-creating operations; if it does not, that provenance stays single-valued with
-no reduction form and no bound set.
-
-**To close it.** Decide in `task-structure.md` §2.2. If a set is allowed,
-extend `graph-content.md` §3.1 and the extraction contract with the creating
-operation on that category, add the phrase to `views/clue-list.md` and
-`views/reference-forms.md`, and record the decision beside `DS-REQ-43`. If not,
-record that provenance is single-valued and close Q7 with that answer. Then
-delete this entry.
 
 ### 03a Q1 — P1 8–10 support baseline
 
@@ -445,8 +391,10 @@ the set the earlier clue left?
 it is bound by clue id, whether a later clue or an answer may read it, and how
 narrowing and necessity (`DS-REQ-34`) are checked across the chain. It must also
 say whether the intermediate set is a second target or a bound reference
-extended to be narrowable; that answer decides whether a chain is one task or a
-new task shape.
+extended to be narrowable, and whether a later clue may traverse from that set
+(a set-derived provenance, such as the operation that created it) rather than
+read it directly; those answers decide whether a chain is one task or a new
+task shape.
 
 **To close it.** Write the contract in `task-structure.md` §2.2 and §9, add the
 phrase and binding to `prompt-content.md`, construct one 7-step task on the dev
