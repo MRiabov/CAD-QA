@@ -2,8 +2,8 @@
 
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
-submission-scope questions and the ordered-chain contract question opened
-2026-12-01.
+submission-scope questions, the ordered-chain contract, and the 03a
+package-boundary questions opened 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -26,6 +26,11 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
+| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
+| [`03c-resolve-deficits.md`](pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row) | Q1 | P1 | The per-category supply claim in the P1 skew analysis | Does an empty program delta miss every remaining row, or only the row that requested programs? |
+| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q2 | P2 | The `file-trees` package rule and the two census copies | Is the `03a`→`03b` support-derivation import an accepted exception, or does the derivation move to a shared package? |
+| [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
+| [`devtools/dev-sample.md`](devtools/dev-sample.md#open-questions) | Q1 | P1 | A fresh `--dev-sample` run through `05` and the browsable dev release | Which `05` checks file completes a fresh dev sample when full mode needs review and residual ledgers? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
@@ -33,7 +38,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q3 | P1 | `P1-W7` and the 7–10 tiers | What is the contract for an ordered chain that narrows a set which is not the target? |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q3 | P1 | `P1-W7` and the 8–10 tiers | What is the contract for an ordered chain that narrows a set which is not the target? |
 
 ## P0
 
@@ -146,6 +151,179 @@ operation on that category, add the phrase to `views/clue-list.md` and
 record that provenance is single-valued and close Q7 with that answer. Then
 delete this entry.
 
+### 03a Q1 — P1 8–10 support baseline
+
+**Owner:** [`03a`][03a-support] · **Priority:** P1 · **Blocks:** the P1 8–10
+tail and any release that claims it.
+
+**Question.** Steps 1–7 are supported over the six coverage fixtures (22 / 21 /
+20 / 15 / 12 / 8 / 6 rows); every step-8 to step-10 row is `unknown_budget`, so
+the search reached no decision there either way. The owner reports that
+10-step tasks are readily findable. Is the six-fixture set the P1 support
+baseline, or should the derivation observe a broader set or a P1 clue
+vocabulary?
+
+**What is settled.** Support is an observation, not a grammar promise; the
+planned step set is policy and a declared step needs a supported row
+([`DS-ADR-28`](decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants));
+an undecided cell is `unknown_budget`, never `no_valid_construction`
+([`task-step-support.md`](task-step-support.md#the-produced-table)).
+
+**Why it is open.** Steps 8–10 are undecided rather than absent: every row
+there stopped on the 20,000-expansion cap. Two owner calls decide them, and
+they are different prices: raising `max_cover_expansions` is a
+`scope-constants` and `constructor_version` change that invalidates
+definitions; `P1-W7` (multi-step references) is the requirements contract that
+adds the axis instead of the budget. The reading that the vocabulary stops at 6
+was partly a search defect — the request ended at the first candidate that
+reached the cap, in row order — and step 7 is supported once that is fixed.
+
+**To close it.** Either reproduce a step-8 task and record it, or record that
+8–10 stay `unknown_budget` and the release claims steps 1–7. The canonical
+argument is in
+[`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-p1-810-tail-has-no-supported-row);
+the verification point is `test_03a_p1_step_rows`. Then delete this entry.
+
+### 03a Q2 — Is the 03a→03b support-derivation import an accepted exception?
+
+**Owner:** [`03a`][03a-support] · **Priority:** P2 · **Blocks:** the
+`file-trees` package rule and the two census copies.
+
+**Question.** `03a` imports `03b` to call `DeriveSupportTable` and to name its
+`SupportFixture` (`support_table.go`). `file-trees.md` rule 7 says a pipeline
+stage package imports `iocontracts` and `shared` and never another pipeline
+stage package to obtain a typed model, and rule 3 says a shared derivation is a
+package when two stages import it. The planned
+`task-reasoning-step-support-table` package was never extracted, and the census
+is two copies (`03a/census.go` and `03b/census.go`). Is the one-way `03a`→`03b`
+import the declared exception, or does the derivation, with the census, move to
+a shared package?
+
+**What is settled.** The derivation is one implementation, not a grammar model
+(`TG-4`); `03a` writes the table and `03b` consumes the same derivation. The
+constructor owns the search, so the derivation's rules live with `03b`.
+
+**Why it is open.** The import obtains a function, not a typed model, so the
+rule's purpose wording may not cover it; but `03a` now depends on `03b`'s
+package, and the census has two copies. Extracting a shared package is a
+refactor that touches both stages and the test-ownership table; leaving it is a
+rule exception that `file-trees.md` does not name.
+
+**What a resolution must settle.** Whether the shared package is
+`task-reasoning-step-support-table` (with the census), or the import is recorded
+as the one exception; and whether the two census copies converge or stay
+stage-local.
+
+**To close it.** Record the exception in `file-trees.md` rule 7, or extract the
+package and update the file tree and test homes. Then delete this entry.
+
+[03a-support]: pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions
+[03a-balance]: pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions
+[03c]: pipeline/03-task-generation/03c-resolve-deficits.md#open-questions
+
+### 03a/b-balance Q1 — Clue-measurement balance dimension
+
+**Owner:** [`b-balance.md`][03a-balance] ·
+**Priority:** P1 · **Blocks:** any P1 release that claims balanced clue
+content.
+
+**Question.** The policy caps target category, answer meaning, answer format,
+clue type, and clue reduction form, but has no dimension over the clue's
+measurement. `centroid X`, `centroid Y`, and `centroid Z` are one clue type, so
+their joint share is invisible. In the 2026-12-01 P1 dev release, 149 of 189
+tasks (79%) carry a centroid-coordinate clue, and 315 of 518 clue lines
+(60.8%) state one.
+
+**What is settled.**
+
+- `R-12` caps clue type at 25% and answer meaning at 1–10% over the release.
+- Positional facts are the cheapest clue under the same-axis supersession
+  (`03a Q1`), so a coordinate-heavy mix is the natural outcome of the current
+  fact vocabulary.
+
+**Why it is open.** A measurement dimension makes the skew visible and
+cappable, but a cap alone cannot create the independent axes the constructor
+lacks: it would either drop tasks or state the same axis twice, and the second
+clue would fail necessity. The vocabulary fix is the deferred multi-step
+reference work (`D1` in the task-balancing work list), not a balance row.
+Whether P1 ships the skew as an accepted shortfall, caps it anyway, or waits for
+`D1` is the owner's call.
+
+**What a resolution must settle.** Whether `balance.yaml` gains a `measurement`
+dimension and a matching `05` row, what its bound is, and whether the P1 dev
+release records the centroid share as an accepted shortfall until `D1` lands.
+
+**To close it.** Decide in `b-balance.md` and the release-check table, add the
+row and its test, then delete this entry.
+
+### 03c Q1 — Does an empty program delta miss every remaining row?
+
+**Owner:** [`03c`][03c] · **Priority:** P1 · **Blocks:** the per-category
+supply claim in the P1 skew analysis and the reason-code reading in `05`'s
+deficit report.
+
+**Question.** When `01b`'s supplemental selection adds no program, does
+`no_eligible_program` apply to the row that requested the programs, to every row
+of that capability, or to every row still in deficit?
+
+**What is settled.** An empty delta is an accepted miss, not an empty re-entry.
+The controller currently stamps every row with `remaining_count > 0` with that
+reason, whatever capability the request named.
+
+**Why it is open.** The 2026-12-02 dev sample ended with 206 accepted miss rows,
+all `no_eligible_program`, including the 46 `operation` targets — while every
+program's census lists `operation` in `target_categories`. At least some of
+those rows may have had an eligible program and no cover, so the ledger cannot
+separate pool exhaustion from a per-row capability gap, which is exactly the
+distinction the skew analysis reads.
+
+**To close it.** Decide whether the miss is per-row or batch-wide, and if
+batch-wide, add the field that records the pool, not the row, as the limit. A
+per-row ruling must keep the loop stopping: the reason to stop is that no
+re-entry changes a row, not that every row has one cause. Then delete this
+entry.
+
+### dev-sample Q1 — A fresh dev sample cannot finish `05`
+
+**Owner:**
+[`dev-sample.md`](devtools/dev-sample.md#open-questions) ·
+**Priority:** P1 · **Blocks:** a fresh `--dev-sample` run through `05` and the
+browsable dev release.
+
+**Question.** `--dev-sample` defaults `--checks` to
+`generator/config/release-checks-dev.yaml`, which declares
+`validation_mode: full`. Full mode also runs the task review gate and the
+geometry residual gate. A fresh dev sample has no review ledger and no residual
+ledger, so `05` blocks before it writes a release. The 2026-11-30 P0 dev pass
+and the 2026-12-01 P1 dev pass both passed
+`release-checks-skeleton.yaml` explicitly; the default cannot finish.
+
+**What is settled.**
+
+- A dev sample is a review aid and is never exported as a release.
+- `05` runs its normal path; the dev checks file marks release-only rows
+  `not_applicable` and the rest `reported`.
+- The review and residual ledgers are full-mode inputs.
+
+**Why it is open.** The dev checks file wants the checks to run in reported
+mode, but full mode also enables two gates that need artifacts a fresh sample
+does not have. The review gate is also circular for a fresh run: the dataset
+browser reads a release table, `05` writes `release.parquet` only after the
+review gate passes, and that review gate needs the browser's ledger. The carry
+step bridges runs that already have verdicts; the first full-mode release of a
+lineage has neither. Defaulting to skeleton checks skips the checks the dev file
+exists to run; skipping only the gates is the dev-only validation code the doc
+says does not exist; empty ledgers fail the coverage and completeness rules.
+
+**What a resolution must settle.** Whether the dev sample defaults to a
+skeleton policy, whether `05` skips the review and residual gates for
+`dev_sample` while still evaluating the check rows, whether a review pass
+becomes a required step, or whether the checks file gains a declared gate
+policy. It must also name which release path a browsable dev sample writes.
+
+**To close it.** Decide in `dev-sample.md` and the `05` review gate, add the
+test, and update the run contract's dev-sample section. Then delete this entry.
+
 ### 03b/b-answer-semantics Q1 — Identity description expansion
 
 **Owner:**
@@ -201,6 +379,13 @@ no transfer evaluation?
   evaluation is run, so the check has no consumer and R-16 protects nothing.
 - The item keeps its code in the plan; the 2026-11-27 `DS-ADR-19` already moved
   the check out of P0, so nothing shipped depends on it.
+- The release gate had a consumer, though not an evaluation one:
+  `DS-ADR-19` made the
+  four `--external-benchmark*` flags required when a P1 run's range included
+  `05`, and no `ExternalBenchmarkProgramSet` exists in the repository, so no P1
+  run reached `05`. That requirement was removed on 2026-12-02 (`DS-ADR-19`
+  amended): a P1 run needs no benchmark set, and `05` runs no check that would
+  read one. `P1-W2` has no consumer again, so only its disposition remains.
 
 **What a resolution must settle.** Whether R-16 is withdrawn as a requirement
 or stays as a P1 requirement for a future transfer study; if it stays, whether
@@ -274,7 +459,7 @@ recorded limitation.
 
 **Owner:**
 [`task-structure.md` §9](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P1 · **Blocks:** `P1-W7` and the 7–10 tiers.
+**Priority:** P1 · **Blocks:** `P1-W7` and the 8–10 tiers.
 
 **Question.** What is the contract for an ordered chain: which phrase names a
 set that is not the target, what binds it, and how does a later clue refer to

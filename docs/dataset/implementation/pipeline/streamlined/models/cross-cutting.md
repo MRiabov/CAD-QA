@@ -118,6 +118,7 @@ type DevSample struct {
 	TaskTarget           int     `json:"task_target"`            // 500
 	ProgramCount         int     `json:"program_count"`          // the slice size: 100, or the pool below 100 (min 50)
 	CandidateOversampling float64 `json:"candidate_oversampling"` // 1
+	CadModelMaxShare     float64 `json:"cad_model_max_share"`     // 0.05
 }
 
 type ExternalDatasetRef struct {

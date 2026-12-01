@@ -170,9 +170,9 @@ func TestSlowLoopExpandsThePool(t *testing.T) {
 		t.Fatalf("read 01b parts: %v", err)
 	}
 	if len(selectionParts) < 2 {
-		var diagnostic iocontracts.DeficitLedger
-		_ = shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"), &diagnostic)
-		t.Fatalf("01b parts = %d, want the initial part and at least one delta; ledger round %d entries %d decisions %+v", len(selectionParts), diagnostic.ExpansionRound, len(diagnostic.Entries), diagnostic.Decisions)
+		var diagnostic iocontracts.TargetLedger
+		_ = shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03aAllocateTaskQuotas), "target-ledger.json"), &diagnostic)
+		t.Fatalf("01b parts = %d, want the initial part and at least one delta; ledger round %d entries %d decisions %+v", len(selectionParts), diagnostic.ExpansionRound, len(diagnostic.Rows), diagnostic.Decisions)
 	}
 	addedProgramCADEvolveID := added.CADEvolveID
 	foundDelta := false
@@ -239,9 +239,9 @@ func TestSlowLoopExpandsThePool(t *testing.T) {
 	if latest.PlanVersion <= 3 {
 		t.Fatalf("plan version = %d, want a revision above the initial 3", latest.PlanVersion)
 	}
-	var ledger iocontracts.DeficitLedger
-	if err := shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"), &ledger); err != nil {
-		t.Fatalf("read deficit ledger: %v", err)
+	var ledger iocontracts.TargetLedger
+	if err := shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03aAllocateTaskQuotas), "target-ledger.json"), &ledger); err != nil {
+		t.Fatalf("read target ledger: %v", err)
 	}
 	if ledger.ExpansionRound < 1 {
 		t.Fatalf("expansion round = %d, want at least one exercised round", ledger.ExpansionRound)
@@ -260,8 +260,8 @@ func TestSlowLoopExpandsThePool(t *testing.T) {
 	if err := Run(context.Background(), forced, &logs); err != nil {
 		t.Fatalf("forced 03c run: %v\nlogs:\n%s", err, logs.String())
 	}
-	var forcedLedger iocontracts.DeficitLedger
-	if err := shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"), &forcedLedger); err != nil {
+	var forcedLedger iocontracts.TargetLedger
+	if err := shared.ReadJSONFile(filepath.Join(runDir, string(iocontracts.Stem03aAllocateTaskQuotas), "target-ledger.json"), &forcedLedger); err != nil {
 		t.Fatalf("read forced ledger: %v", err)
 	}
 	if forcedLedger.UpdateSequence <= beforeSequence {

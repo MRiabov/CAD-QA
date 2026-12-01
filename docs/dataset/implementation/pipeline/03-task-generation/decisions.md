@@ -638,6 +638,127 @@ that owns them.
   the same set. The candidate fill decides what exists; the release selection
   decides what ships.
 
+## TG-27 — A target search harvests a shorter first cover only for unfilled rows
+
+- **Status:** accepted (2026-12-01).
+- **Context:** The previous supply-first loop enumerated what the graphs could
+  make, accepted the easy cells, and left the deeper targets as deficits. The
+  replacement is demand-first: a program is visited because it can fill a
+  specific target row. A target-length cover search also passes through
+  branches that cover the answer group earlier than the target. Those branches
+  are dead ends for the target, because extending them would add redundant
+  clues, but they already did the work that proves the shorter chain.
+- **Decision:** The cover search is a target-first depth-first search from
+  `possible_answers` and the witness's answer group. It checks coverage at
+  every depth. A branch that first covers before the target is pruned for the
+  target and may be emitted at its own step count only when the category,
+  answer meaning, and answer format rows at that step still have remaining
+  capacity, capped by the program's remaining task capacity; otherwise it is
+  discarded without a validity pass. A harvested shorter task fills only its
+  own row, never the target row, and spends no budget beyond the work the
+  target branch already did. The target request keeps its reserved effort. A
+  failed target search is `no_cover` or `unknown(budget)`, not a reason to
+  ladder down or to treat a shorter harvest as filling the target.
+- **Consequences:** One graph traversal can fill a deep target and salvage
+  shorter rows from its dead ends, but it stays demand-first: the search order,
+  the effort ceiling, and the acceptance rule are set by the target. A
+  full shorter row produces no extra searches. The search remains DFS; it is
+  not A*, BFS, or a longest-path solver, because the witness is fixed and the
+  chain is an explanation, not a path to an arbitrary result. A target that is
+  possible but cap-limited records `unknown(budget)` for a later pass; a target
+  above the census bound is a supply miss, not a search failure.
+
+## TG-28 — The 03a supply check is a per-row task-count bound
+
+- **Context:** The plan acceptance rule said every quota target's count is at
+  most the cell's supply, but a target row is one dimension and a task
+  contributes one value per dimension. The formula did not say which programs
+  are eligible, what a program's candidate supply is per dimension, how a
+  revision's accepted tasks enter the check, or what "not sent to `03b`" means.
+  A clue target is an occurrence count, not a task count, so the task-count
+  formula cannot apply to it unchanged.
+- **Decision:** The check applies to the target-category, answer-meaning, and
+  answer-format rows. A program is eligible when its family is in the cell's
+  split and its census supports the cell's value at the cell's step count: a
+  `max_task_reasoning_step_count` entry for a category or meaning, a supported
+  meaning with the native format for an answer format, or `multiple_choice` when
+  a category has at least the five-entry choice-pool minimum. Its candidate
+  supply is `entity_counts` for a category, the sum over the categories with a
+  bound for a meaning, and the sum over the categories with a native or choice
+  format for a format. Its remaining task capacity is
+  `max(0, program_task_cap - accepted_by_program)`. The cell supply is the sum
+  over eligible programs of `min(candidate supply, remaining capacity)`. New
+  demand is the candidate target on the initial plan, or
+  `max(0, candidate_target_count - accepted_in_cell)` on a revision. No eligible
+  program records `quota_target_unassigned` with `remaining = 0`; a supply below
+  new demand records `quota_target_infeasible` with `remaining = supply`; both
+  keep the plan target. Clue-type and clue-reduction-form rows are not checked
+  by this formula: their occurrence target is the clue list of the tasks that
+  fill the parent cell. `quota_target_infeasible` classifies as
+  `capacity_deficit`.
+- **Consequences:** The check is per row and necessary, not a joint proof: a
+  task fills one value per dimension and the per-program cap is shared, so rows
+  that pass individually can still be jointly short. The census is an upper
+  bound. A revision keeps the accepted tasks and bounds only new demand. The
+  allocator reads the accepted definitions per program, the ledger is the work
+  list, and the plan target stays for `05` reporting.
+
+## TG-29 — The per-program attempt ceiling is allocated by rank water-fill
+
+- **Context:** `fill.program_attempt_ceiling` was a per-program ceiling, but
+  the per-request floor was the only enforced bound. The ceiling was not split
+  across the program's requests, so the "one cell cannot spend the whole
+  program's effort" rule had no formula and a low-step request could consume
+  the ceiling before a high-step request was tried. The spend also has to
+  survive a `03b` re-entry.
+- **Decision:** One attempt ceiling `C = fill.program_attempt_ceiling` per
+  program per plan revision; zero is unlimited. `03b` persists actual attempts
+  in `TargetLedger.program_attempts`, keyed by `program_sha256`. The scheduler
+  builds a batch in two phases. Phase one selects requests with their floors:
+  `F_i = fill.attempt_budget`, or the higher `count` of a
+  `raise_request_attempts` decision. Phase two orders each program's batch
+  requests by the rank key and, with `R = C - spent(program)` and
+  `S = sum(F_i)`: for `C = 0`, `budget_i = F_i`; for `C > 0`, a request's cell
+  ceiling is `K_i = max(F_i, ceil(C * fill.cell_attempt_share))`; for
+  `S <= R`, every request gets `F_i` and the extra `E = R - S` is offered in
+  rank order, one request at a time, up to `K_i - F_i` per request; for
+  `S > R`, requests take `min(F_i, remaining_R)` in rank order and the rest get
+  zero and record `attempt_gate` without an attempt. The pass stops at the
+  lower of the request budget and the program's remaining ceiling. A memo hit
+  spends no attempt. Actual attempts update the capability profile and the
+  ledger.
+- **Consequences:** Every request has a floor before any request receives
+  extra, so a low-step request cannot consume a high-step request's floor. The
+  rank decides the extra and, when the floors exceed the ceiling, the last
+  floors. The ceiling is per plan revision, not per pass. The ledger is the
+  home of the per-program spend; there is no second count document.
+
+## TG-30 — Capability measurement is one bounded probe above the maximum
+
+- **Context:** The failure ladder was removed, so a failed request records its
+  stop and does not search every shorter length. The capability profile still
+  needs a measured maximum for a cell that was asked only for a shorter step;
+  the census bound alone is an upper bound, not a measurement. Searching every
+  shorter length in the normal failure path is the ladder the work removed.
+- **Decision:** The scheduler may ask for at most `fill.exploration_budget`
+  probe steps that advance the measured maximum per program per plan revision,
+  counted in the ledger's `program_probes`. Each probe is one cover search at
+  `measured_max + 1` with the cell's stable first witness and the request's
+  `search_budget`; a `measured` probe advances the measured maximum by one, so
+  a later probe tests the next step. It writes no definition, spends one
+  attempt, and records
+  `probe_status`: `measured` when a first cover exists, `none` when the search
+  exhausts the candidate space, and `unknown_budget` when the expansion cap
+  stops it. Only `measured` moves
+  `measured_max_task_reasoning_step_count`; `none` blocks that step for the
+  plan revision, and `unknown_budget` may retry with a larger cap. The probe is
+  not a ladder: it never tries every shorter length and never accepts a task.
+- **Consequences:** The capability profile carries a measured maximum and a
+  probe status, and the scheduler can route a high-step target or record a
+  capability miss instead of falling back to the census bound. A cap-stopped
+  probe is not a measured maximum, so it cannot promote a target the
+  constructor has not demonstrated.
+
 ## Pending
 
 Requirements-level decisions live in

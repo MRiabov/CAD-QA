@@ -72,6 +72,7 @@ const (
 	DetailCapConflict              AllocationDetail = "cap_conflict"
 	DetailSplitCapacityShort       AllocationDetail = "split_capacity_short"
 	DetailQuotaTargetUnassigned    AllocationDetail = "quota_target_unassigned"
+	DetailQuotaTargetInfeasible    AllocationDetail = "quota_target_infeasible"
 	DetailProgramFloorShort        AllocationDetail = "program_floor_short"
 	DetailAttemptGate              AllocationDetail = "attempt_gate"
 	DetailSearchBudget             AllocationDetail = "search_budget"
@@ -206,6 +207,7 @@ type ProgramCapabilityProfile struct { // Parquet
 	TargetCategory                      TargetCategory `parquet:"target_category"`
 	AnswerMeaning                       AnswerMeaning  `parquet:"answer_meaning"`
 	MeasuredMaxTaskReasoningStepCount   int            `parquet:"measured_max_task_reasoning_step_count"`
+	ProbeStatus                         ProbeStatus    `parquet:"probe_status"`
 	AttemptCount                        int            `parquet:"attempt_count"`
 	AcceptedCount                       int            `parquet:"accepted_count"`
 	ProbeSuccessRate                    float64        `parquet:"probe_success_rate"`
@@ -289,7 +291,7 @@ type TaskQuotaPlan struct { // Parquet
 	ExpansionTier                  ExpansionTier                    `parquet:"expansion_tier"`
 	ExpansionRounds                int                              `parquet:"expansion_rounds"`
 	ExpansionGrowthSharePerRound   float64                          `parquet:"expansion_growth_share_per_round"`
-	MaxTaskReasoningStepCount      int                              `parquet:"max_task_reasoning_step_count"` // run scope cap: 5 for P0, 10 for a declared P1 preview
+	MaxTaskReasoningStepCount      int                              `parquet:"max_task_reasoning_step_count"` // highest planned step: 5 for a 1-5 plan, up to 10 with the 6-10 tail
 	Subset                         map[int]Subset                   `parquet:"subset"`
 }
 ```
@@ -298,12 +300,18 @@ type TaskQuotaPlan struct { // Parquet
 
 ```go
 type TargetLedger struct { // JSON
-	PlanVersion    int               `json:"plan_version"`
-	UpdateSequence int64             `json:"update_sequence"`
-	ExpansionRound int               `json:"expansion_round"`
-	Reassignments  map[string]int    `json:"reassignments"`
-	Entries        []TargetRow       `json:"rows"`
-	Decisions      []DeficitDecision `json:"decisions"`
+	PlanVersion       int               `json:"plan_version"`
+	UpdateSequence    int64             `json:"update_sequence"`
+	ExpansionRound    int               `json:"expansion_round"`
+	PlanContentSHA256 string            `json:"plan_content_sha256"`
+	FillComplete      bool              `json:"fill_complete"`
+	AttemptsSpent     int               `json:"attempts_spent"`
+	ExpansionsSpent   int               `json:"expansions_spent"`
+	Reassignments     map[string]int    `json:"reassignments"`
+	ProgramAttempts   map[string]int    `json:"program_attempts"`
+	ProgramProbes     map[string]int    `json:"program_probes"`
+	Entries           []TargetRow       `json:"rows"`
+	Decisions         []DeficitDecision `json:"decisions"`
 }
 
 type TargetRow struct {
@@ -695,13 +703,14 @@ const (
 )
 
 type DeficitDecision struct {
-	DecisionKind   DeficitDecisionKind        `json:"decision_kind"`
-	QuotaTarget    QuotaTargetRef             `json:"quota_target"`
-	DeficitClass   DeficitClass               `json:"deficit_class"`
-	Reassignment   *ProgramReassignmentRequest `json:"reassignment,omitempty"`
-	ProgramRequest *ProgramRequest            `json:"program_request,omitempty"`
-	Miss           *AcceptedMiss              `json:"accepted_miss,omitempty"`
-	Note           string                     `json:"note,omitempty"`
+	DecisionKind    DeficitDecisionKind         `json:"kind"`
+	QuotaTarget     QuotaTargetRef              `json:"quota_target"`
+	DeficitClass    DeficitClass                `json:"deficit_class"`
+	RemainingCount  int                         `json:"remaining_count"`
+	Reassignment    *ProgramReassignmentRequest `json:"reassignment,omitempty"`
+	ProgramRequest  *ProgramRequest             `json:"program_request,omitempty"`
+	Miss            *AcceptedMiss               `json:"miss,omitempty"`
+	Note            string                      `json:"note,omitempty"`
 }
 ```
 
@@ -709,6 +718,15 @@ type DeficitDecision struct {
 request itself is not a selection artifact. Every decision is appended to the
 `TargetLedger` the controller read, so the request, the accepted miss, and the
 no-request ruling are all recorded with their plan version.
+
+`RemainingCount` is the row's remaining count when the decision was made, and a
+settled ruling (`accepted_miss` or `no_request`) applies only while the row has
+not gained demand. The scheduler does not schedule a row whose remaining count
+is at or below a settled ruling's, so a resume, a rerun, or a plan revision that
+keeps the same target does not retry a deficit the controller already settled. A
+ruling is dropped when the row's remaining count grows (a top-up, a revised
+target, or a deleted definition part) or when replaying the committed
+definitions finds fewer accepted rows behind it than the ledger recorded.
 
 `AcceptedCounts`, `RemainingCounts`, `UnusedCapacity`, and the ledger's
 `Reassignments` use the canonical target key

@@ -30,14 +30,20 @@ the target ledger, not in the plan.
 | `family_assignment` | Family to split, program count, and task capacity. It carries no task quota, no task reasoning step quota, and no quota target. |
 | `expansion_tier`, `expansion_rounds`, `expansion_growth_share_per_round` | Current data tier before a deficit triggers `03c`, and the stop rule stamped from `expansion` in `balance.yaml`. |
 | `subset` | The warmup and main rule: `warmup` at task reasoning step count 1, `main` otherwise. `03b` stamps it on each definition. |
-| `max_task_reasoning_step_count` | The run's implementation-scope step cap: 5 for P0, up to 10 for a declared P1 preview. `03b` uses it as the upper bound beside the program's census bound. |
+| `max_task_reasoning_step_count` | The highest step the plan targets: 5 for a 1–5 plan, up to 10 when the plan carries the 6–10 tail. It follows the positive `release_step_quota` rows, not a fixed scope constant; `03b` uses it as the upper bound beside the program's census bound. |
 
 The plan stores immutable targets. The `TargetLedger` is the live JSON control
 document keyed by `(split, task reasoning step count, quota dimension,
 dimension value)`: `03a` initializes each row with `accepted = 0` and
-`remaining = candidate_target_count`, and `03b` updates the counts. The ledger
-also carries the deficit class, allocation detail, attempt and rejection counts,
-and the controller decision. `remaining` is against the candidate target; the
+`remaining = candidate_target_count`, except a row the supply check marks
+`quota_target_unassigned` or `quota_target_infeasible`, which starts at
+`remaining = 0`. `03b` updates the counts. The ledger also carries the deficit
+class, allocation detail, attempt and rejection counts, the controller decision,
+and the per-program attempt spend `program_attempts`, keyed by `program_sha256`,
+so the per-program effort ceiling survives a `03b` re-entry. It also carries
+`program_probes`, the per-program probe count in the plan revision. A new plan
+revision initializes `program_attempts` empty, so each plan revision starts a
+fresh per-program ceiling. `remaining` is against the candidate target; the
 release remaining is `release_target_count - accepted` and is derived at
 selection. The plan and the ledger are two views of one target; do not copy the
 live counts into the plan.
@@ -102,9 +108,9 @@ returns one integer count per weight, and the counts sum exactly to `total`.
 
 ### Task reasoning step quotas
 
-There is one step-share mapping. Filter it to the release scope, then normalize
-the in-scope weights to one. Allocate the split totals first, then each split's
-task reasoning step quotas:
+There is one step-share mapping. Filter it to the plan's declared step set, then
+normalize those weights to one. Allocate the split totals first, then each
+split's task reasoning step quotas:
 
 ```text
 split_release_task_target[split] =
@@ -114,21 +120,31 @@ split_candidate_task_target[split] =
 
 release_step_quota[split][s] =
     largest_remainder(split_release_task_target[split],
-                      normalize_in_scope(task_reasoning_step_share))
+                      normalize_over_plan_steps(task_reasoning_step_share))
 candidate_step_quota[split][s] =
     largest_remainder(split_candidate_task_target[split],
-                      normalize_in_scope(task_reasoning_step_share))
+                      normalize_over_plan_steps(task_reasoning_step_share))
 ```
 
-The default mapping is 5 / 10 / 30 / 25 / 15 for steps 1–5 plus the P1 6–10
-tail. A P0 release stops at 5, so the 1–5 weights are normalized to 100%; the
-`task_reasoning_step_share_p0_fallback` mapping is retired. A release that
-includes the 6–10 tail normalizes the full mapping instead. Do not select a
-different mapping for P0; the scope, not a second policy, chooses the values.
-`release_step_quota[split][1]` is the warmup quota. Allocate the exact task
-counts; do not round each step independently and leave a residual. The global
-task reasoning step quota is the sum over splits, and the split task reasoning
-step quotas sum to the split task target.
+The default mapping is 5 / 10 / 30 / 25 / 15 for steps 1–5 plus the 6–10
+tail. The plan's step set is the set of steps the release declares: a 1–5 plan
+normalizes the 1–5 weights to 100%, and a plan that carries the 6–10 tail
+normalizes the full mapping and allocates a quota at every one of those steps.
+The `task_reasoning_step_share_p0_fallback` mapping is retired. Do not select a
+different mapping for a 1–5 plan; the declared step set, not a second policy,
+chooses the values. A plan that needs the 7–9 evaluation tiers therefore
+declares them and allocates them like any other step; the 6–10 release gate
+decides whether the release ships them. `release_step_quota[split][1]` is the
+warmup quota. Allocate the exact task counts; do not round each step
+independently and leave a residual. The global task reasoning step quota is
+the sum over splits, and the split task reasoning step quotas sum to the split
+task target.
+
+A step in the declared set must have a supported row in the scoped support
+table ([`a-support-derivation.md`](a-support-derivation.md)). A plan that
+declares 7–9 uses the 6–10 support vocabulary and rows through its highest
+step; a declared step above the scoped table is an input error, not a
+shortfall.
 
 ### Quota target counts
 
@@ -222,6 +238,16 @@ The bounds below are per split; the global release bound is the sum over splits,
 and `05` checks both the split rows and the global row. `release_target_count`
 and `release_planned_clue_occurrences` below are the split values.
 
+The cap denominator is the Split task target, not the Task reasoning step
+quota. That is what lets a step with few supported meanings fill its Task
+reasoning step quota: at step 3, seven meanings at the 10% cap cover up to 70%
+of the Split task target, above the step's 30% quota. A step-quota denominator
+would cap the whole step at 70% of its own quota, and the plan would advertise a
+task target its meaning rows cannot reach. The plan acceptance list checks that
+the Task reasoning step quotas sum to the
+task target; the meaning rows are expected to fill each step, not to reproduce a
+shortfall.
+
 - task target category: `minimum = 1`; no task-reasoning-step balance bound;
   release maximum
   `floor(dimensions.target_category.max * split_release_task_target[split])`;
@@ -249,7 +275,9 @@ selection enforces `release_maximum`.
 ## Program capacity and split assignment
 
 `program_task_cap = floor(release.cad_model_max_share * release.tasks_min)`.
-This is the 1% cap: a ceiling on one program's release tasks, not a quota.
+This is the 1% cap: a ceiling on one program's release tasks, not a quota. A
+dev sample overrides the share to 5%, so a 500-task sample caps one program at
+25 tasks (`dev-sample.md#mode`).
 
 `family_capacity = program_count * program_task_cap`.
 
@@ -269,7 +297,11 @@ optimum.
 `split_capacity[split] = sum(family_capacity)` over families assigned to that
 split. If `split_capacity[split]` is zero, or below `split_task_target[split]`,
 record `split_capacity_short`; `03c` may promote reserve programs or expand the
-pool. Do not move a family across splits to repair the target.
+pool. Do not move a family across splits to repair the target. On a plan
+revision, pin every family that has accepted tasks to the split the previous
+plan gave it before the greedy runs; only families without accepted tasks enter
+the ordering, and their capacity is assigned on top of the pinned total
+([`d-replan.md`](d-replan.md#replanning-after-a-deficit)).
 
 `active_programs_with_graph` counts one program per `program_id`. Two selection
 rows can share a `program_id` when the same normalized text appears in two
@@ -310,10 +342,97 @@ The allocator is complete only when all of these hold:
 - every split's capacity reaches its task target, or `split_capacity_short` is
   recorded;
 - every quota target has at least one capable program in its split, or
-  `quota_target_unassigned` is recorded.
+  `quota_target_unassigned` is recorded;
+- every task-count quota target's new demand is at most the cell's supply, or
+  `quota_target_infeasible` is recorded and the row is sent with `remaining =
+  supply`.
 
 The plan is a target; it does not prove that the corpus can supply it. The
-target ledger records what construction actually accepted.
+census is an upper bound, so a cell that passes the supply check is still not
+proven; a cell that fails is infeasible and must not become a construction
+request. The target ledger records what construction actually accepted.
+
+### Supply check
+
+A **cell** is one `QuotaTargetRef`: split, task reasoning step count, quota
+dimension, and dimension value. The supply check applies to the three
+task-count dimensions: target category, answer meaning, and answer format. A
+clue type and a clue reduction form are **occurrence** dimensions: their target
+counts clue occurrences, not tasks, and their supply is the clue list of the
+tasks that fill the parent cell. They are not construction requests and are not
+checked by this formula.
+
+A program is **eligible** for a cell when:
+
+- its family is assigned to the cell's split; and
+- its census supports the cell's dimension value at the cell's step count: for
+  a target category or answer meaning, a `max_task_reasoning_step_count` entry
+  for that category or meaning with `max_steps >= step`; for an answer format,
+  a supported meaning whose native format is that format, or `multiple_choice`
+  when a category has at least the five-entry choice-pool minimum.
+
+The program's **candidate supply** for the cell is:
+
+- target category `c`: `entity_counts[c]`;
+- answer meaning `m`: the sum of `entity_counts[c]` over the categories with a
+  `max_task_reasoning_step_count` entry for `m` at the cell's step count;
+- answer format `f`: the sum of `entity_counts[c]` over the categories with a
+  supported meaning whose native format is `f`, or, for `multiple_choice`, over
+  the categories with at least the choice-pool minimum and a supported meaning.
+
+The program's **remaining task capacity** is
+`max(0, program_task_cap - accepted_by_program)`, where `program_task_cap` is
+the 1% cap and `accepted_by_program` is the number of committed `03b`
+definitions with that program hash. The initial plan has no accepted
+definitions, so the capacity is the cap.
+
+The cell's **supply** is the sum over eligible programs of
+`min(candidate supply, remaining task capacity)`.
+
+The cell's **new demand** is its candidate target count on the initial plan, or
+`max(0, candidate_target_count - accepted_in_cell)` on a revision, where
+`accepted_in_cell` is the existing ledger row's accepted count.
+
+| Condition | Allocation detail | Ledger remaining |
+|---|---|---|
+| no eligible program | `quota_target_unassigned` | 0 |
+| eligible program, new demand > supply | `quota_target_infeasible` | `supply` |
+| otherwise | none | new demand |
+
+A row with `remaining = 0` is not sent to `03b`; an infeasible row is sent with
+its supply as the remainder, so the feasible part is constructed and the rest
+is reported. The plan target is unchanged, so `05` reports the target and the
+recorded obstacle. The ledger is the work list; the plan is the target. A
+revision keeps the accepted tasks in the cell; the check bounds only the new
+demand against the remaining program capacity.
+
+`quota_target_unassigned` and `quota_target_infeasible` are cell-level and take
+precedence over `split_capacity_short`, which is a split-level approximation. A
+row already marked `coverage_infeasible`, `answer_meaning_infeasible`,
+`clue_coverage_infeasible`, `identity_quota_infeasible`, or `cap_conflict`
+keeps that detail; when its supply is short the row still gets
+`remaining = 0`, so it is not constructed, but the more specific allocation
+detail is not replaced.
+
+Worked example: a split holds two programs, each with three face candidates and
+a 1% cap of 10. The step-3 face target is 8. The supply is
+`min(3, 10) + min(3, 10) = 6`, below the new demand 8, so the row records
+`quota_target_infeasible` and its remaining is 0; the plan target stays 8. A
+step-3 face target of 5 passes. A target of 8 records `quota_target_infeasible`
+with `remaining = 6`: the supply is the constructible part. A multiple-choice
+target is unassigned when every category in the split has fewer than five
+candidates.
+
+The check is per row and necessary, not sufficient. A task contributes one
+value in each dimension, and the per-program cap is shared across the rows, so
+a set of rows that pass individually can still be jointly short. The census is
+an upper bound and the measured capability profile is the lower bound; the
+target ledger records what construction accepted.
+
+`quota_target_infeasible` classifies as `capacity_deficit` in `03c`: the
+cell's programs can do the work, but the pool does not have enough remaining
+task capacity. The response is pool expansion or a target relaxation, not a
+construction retry.
 
 ## Construction budgets
 

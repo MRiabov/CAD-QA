@@ -220,24 +220,27 @@ func goldenPlan(program iocontracts.NormalizedProgram, record goldenRecord) ioco
 	step := record.Task.TaskReasoningStepCount
 	targets := []iocontracts.QuotaTarget{
 		{
+			Split:                  iocontracts.SplitTrain,
 			TaskReasoningStepCount: step,
 			QuotaDimension:         iocontracts.DimensionTargetCategory,
 			DimensionValue:         record.Task.TargetCategory,
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
+			Minimum:                1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1,
 			Priority: iocontracts.PriorityCoverage,
 		},
 		{
+			Split:                  iocontracts.SplitTrain,
 			TaskReasoningStepCount: step,
 			QuotaDimension:         iocontracts.DimensionAnswerMeaning,
 			DimensionValue:         record.Task.AnswerMeaning,
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
+			Minimum:                1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1,
 			Priority: iocontracts.PriorityCoverage,
 		},
 		{
+			Split:                  iocontracts.SplitTrain,
 			TaskReasoningStepCount: step,
 			QuotaDimension:         iocontracts.DimensionAnswerFormat,
 			DimensionValue:         record.Task.AnswerFormat,
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
+			Minimum:                1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1,
 			Priority: iocontracts.PriorityCoverage,
 		},
 	}
@@ -250,9 +253,6 @@ func goldenPlan(program iocontracts.NormalizedProgram, record goldenRecord) ioco
 			program.CadevolveProgramFamilyID: {
 				CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
 				Split:                    iocontracts.SplitTrain,
-				TaskQuota:                1,
-				TaskReasoningStepQuotas:  map[int]int{step: 1},
-				QuotaTargets:             targets,
 			},
 		},
 	}

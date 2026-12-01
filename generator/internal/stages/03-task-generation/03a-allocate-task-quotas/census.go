@@ -362,11 +362,9 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 	return bound, true, nil
 }
 
-// capSteps is the release maximum task reasoning step count.
+// capSteps keeps a census bound positive. The plan max, not the census,
+// decides which step counts are attempted.
 func capSteps(steps int) int {
-	if steps > maxCensusSteps {
-		return maxCensusSteps
-	}
 	if steps < 1 {
 		return 1
 	}
@@ -542,10 +540,6 @@ const (
 	measurementCentroidY   = "centroid_y"
 	measurementCentroidZ   = "centroid_z"
 )
-
-// maxCensusSteps is the release maximum task reasoning step count
-// (a-construction.md).
-const maxCensusSteps = 10
 
 // answerSignificantFigures is the default numeric-answer precision
 // (DS-REQ-14).

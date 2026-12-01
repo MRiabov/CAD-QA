@@ -733,6 +733,13 @@ numbers are the citation keys and never change meaning.
   when the cell is large enough; otherwise the paper reports the pooled 6–10
   slice. The general review gate (R-17) covers every tier 1–10; the 6–10
   sample is at least 30 tasks per tier, or every task if fewer.
+- **Evaluation consumer (2026-12-01):** the evaluation study
+  ([`docs/eval/requirements/prd.md`](../../eval/requirements/prd.md)) samples
+  20 tasks per tier at steps 7–9 from the test split and needs the 30-task
+  review per tier. Step 10 is optional and is not part of the study. The 6–10
+  release gate applies to any tier the study uses. The release mix must carry
+  enough tasks at each tier for the test split to hold the study's per-tier
+  count; the 03 plan is where that allocation is made.
 
 ## DS-REQ-27 — Warmup and splits
 

@@ -151,9 +151,9 @@ func fullExportInput(t *testing.T, runDir string) Input {
 	if err := os.WriteFile(externalPath, []byte(`{}`), 0o644); err != nil {
 		t.Fatalf("write external manifest: %v", err)
 	}
-	deficitPath := filepath.Join(runDir, "03b-construct-task-definitions", "deficit-ledger.json")
-	if err := shared.WriteJSONAtomic(deficitPath, iocontracts.DeficitLedger{}); err != nil {
-		t.Fatalf("write deficit ledger: %v", err)
+	deficitPath := filepath.Join(runDir, "03a-allocate-task-quotas", "target-ledger.json")
+	if err := shared.WriteJSONAtomic(deficitPath, iocontracts.TargetLedger{}); err != nil {
+		t.Fatalf("write target ledger: %v", err)
 	}
 	reviewPath := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		func() iocontracts.TaskReviewLedgerRow {
@@ -174,7 +174,7 @@ func fullExportInput(t *testing.T, runDir string) Input {
 		ExternalManifestPath:   externalPath,
 		ReleaseTableParts:      []string{tablePath},
 		CompletenessParts:      []string{completenessPath},
-		DeficitLedgerPath:      deficitPath,
+		TargetLedgerPath:       deficitPath,
 		SupportTablePath:       supportPath,
 		PlanPartPaths:          []string{planPath},
 		ReviewLedgerPath:       reviewPath,

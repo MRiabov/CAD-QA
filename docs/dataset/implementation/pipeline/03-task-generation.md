@@ -18,8 +18,8 @@ definitions, resolve true deficits, and select the release sample.
 
 | Sub-step | Input model | Output model | Persisted artifact |
 |---|---|---|---|
-| `03a` | `CadGraph`, `ProgramMetadata`, `ProgramSelection`, release targets, the current `TargetLedger`, measured profiles, `ProgramReassignmentRequest` | `TaskQuotaPlan`, `TargetLedger` | Task quota plan Parquet, target ledger JSON, and the support table Parquet. |
-| `03b` | `CadGraph`, `TaskQuotaPlan`, `TargetLedger` | `TaskDefinition`, `TargetLedger` | Candidate task definitions Parquet, failure records, and the updated target ledger. |
+| `03a` | `CadGraph`, `ProgramMetadata`, `ProgramSelection`, release targets, the current `TargetLedger`, committed accepted `TaskDefinition` rows, measured profiles, `ProgramReassignmentRequest` | `TaskQuotaPlan`, `TargetLedger` | Task quota plan Parquet, target ledger JSON, and the support table Parquet. |
+| `03b` | `CadGraph`, `TaskQuotaPlan`, `TargetLedger` | `TaskDefinition`, `TargetLedger` | Candidate task definitions Parquet, the measured capability profile Parquet, failure records, and the updated target ledger. |
 | `03c` | `TargetLedger`, `TaskQuotaPlan`, family roll-up, measured profiles, `ProgramMetadata`, `SelectionPolicy` | `ProgramReassignmentRequest`, `ProgramRequest`, or `AcceptedMiss` | Control records and ledger decisions. |
 | `03d` | Candidate `TaskDefinition` rows, `TargetLedger`, release policy, release seed | `ReleaseSelection` | Selection JSON and the selected/unselected task lists. |
 

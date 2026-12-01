@@ -22,7 +22,7 @@ set.
 | `02-execute-cadquery-and-build-graph` | Extract AST structure, execute CadQuery, build the graph. | `NormalizedProgram` | `CadGraph` |
 | `03-task-generation` | Allocate release and candidate targets, fill the candidate pool, resolve deficits, and select the release sample. | `CadGraph` | `TaskDefinition`, `ReleaseSelection` |
 | `04-render-prompt-and-choices` | Render the selected prompt and choices. | `TaskDefinition`, `ReleaseSelection`, `NormalizedProgram`, `RenderConfig` | `ReleaseTable` |
-| `05-validate-and-export-release` | Validate and export the release dataset. | `ReleaseTable`, `RenderConfig` | `ReleaseArtifacts` |
+| `05-validate-and-export-release` | Validate and export the release dataset. | `ReleaseTable`, `ReleaseSelection`, `RenderConfig` | `ReleaseArtifacts` |
 
 `RenderConfig` is the rendering control input: the validated `PromptTemplateSet`
 and the release `RenderSeed` (a stable integer). It is not an artifact; the same

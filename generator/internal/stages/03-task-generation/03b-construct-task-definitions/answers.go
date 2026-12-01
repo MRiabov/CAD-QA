@@ -1,6 +1,7 @@
 package construct_task_definitions
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -296,6 +297,10 @@ func searchableAnswerMeaningsFor(category iocontracts.TargetCategory, candidates
 // once. A candidate without the required graph measurement rejects the
 // projection instead of dropping the candidate: a missing graph element is an
 // extractor gap, not a smaller answer candidate set.
+// errNoAnswerableCandidate marks a projection with no candidate in the final
+// state. It is a cell-level capability miss, not a constructor defect.
+var errNoAnswerableCandidate = errors.New("no answerable candidate")
+
 func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, format iocontracts.AnswerFormat) (*projection, error) {
 	native, err := nativeAnswerFormat(meaning)
 	if err != nil {
@@ -319,7 +324,7 @@ func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meani
 	}
 	members := graph.answerCandidates(category, support)
 	if len(members) == 0 {
-		return nil, fmt.Errorf("target category %q has no answerable candidate in the final state", category)
+		return nil, fmt.Errorf("%w: target category %q has no answerable candidate in the final state", errNoAnswerableCandidate, category)
 	}
 	members = stableCandidateOrder(graph.programSHA256, members)
 	projected := &projection{
@@ -354,7 +359,7 @@ func projectMembership(graph *graphView, category iocontracts.TargetCategory, fo
 	}
 	members := graph.candidates(category)
 	if len(members) == 0 {
-		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+		return nil, fmt.Errorf("%w: target category %q has no candidate in the final state", errNoAnswerableCandidate, category)
 	}
 	members = stableCandidateOrder(graph.programSHA256, members)
 	projected := &projection{
@@ -393,7 +398,7 @@ func projectMembership(graph *graphView, category iocontracts.TargetCategory, fo
 func projectIdentity(graph *graphView, category iocontracts.TargetCategory, format iocontracts.AnswerFormat) (*projection, error) {
 	members := graph.candidates(category)
 	if len(members) == 0 {
-		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+		return nil, fmt.Errorf("%w: target category %q has no candidate in the final state", errNoAnswerableCandidate, category)
 	}
 	members = stableCandidateOrder(graph.programSHA256, members)
 	projected := &projection{
@@ -437,7 +442,7 @@ func projectAxisAngle(graph *graphView, category iocontracts.TargetCategory, for
 	}
 	members := graph.candidates(category)
 	if len(members) == 0 {
-		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+		return nil, fmt.Errorf("%w: target category %q has no candidate in the final state", errNoAnswerableCandidate, category)
 	}
 	members = stableCandidateOrder(graph.programSHA256, members)
 	projected := &projection{
@@ -485,7 +490,7 @@ func projectPairAnswers(graph *graphView, category iocontracts.TargetCategory, m
 	}
 	candidates := graph.candidates(category)
 	if len(candidates) == 0 {
-		return nil, fmt.Errorf("target category %q has no candidate in the final state", category)
+		return nil, fmt.Errorf("%w: target category %q has no candidate in the final state", errNoAnswerableCandidate, category)
 	}
 	candidates = stableCandidateOrder(graph.programSHA256, candidates)
 	sort.Slice(members, func(left, right int) bool { return members[left].String() < members[right].String() })

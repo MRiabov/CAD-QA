@@ -88,7 +88,7 @@ func TestReplay05FullOverPoolRun(t *testing.T) {
 		ReleaseTableParts:      tableParts,
 		FailurePartPaths:       failureParts,
 		CompletenessParts:      completeness,
-		DeficitLedgerPath:      filepath.Join(shared.PipelineStageDirectory(runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		TargetLedgerPath:       filepath.Join(shared.PipelineStageDirectory(runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
 		SupportTablePath:       filepath.Join(shared.PipelineStageDirectory(runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet"),
 		PlanPartPaths:          planParts,
 		ReleaseRoot:            releaseRoot,

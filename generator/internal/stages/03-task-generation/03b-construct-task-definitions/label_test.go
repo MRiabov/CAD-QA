@@ -17,7 +17,7 @@ func TestUnlabeledKindsNeverNameAFact(t *testing.T) {
 		t.Fatal("face surface kind other is treated as labeled")
 	}
 	if iocontracts.LabeledCadQueryProfileKind(iocontracts.CadQueryProfileOther) {
-		t.Fatal("CadQuery profile kind other is treated as labeled")
+		t.Fatal("CadQuery capabilityProfile kind other is treated as labeled")
 	}
 	if !iocontracts.LabeledFaceSurfaceKind(iocontracts.FaceSurfaceCylinder) {
 		t.Fatal("cylinder is not labeled")
@@ -82,8 +82,8 @@ func TestUnlabeledKindsNeverNameAFact(t *testing.T) {
 		t.Fatal("the labeled face surface kind produced no fact")
 	}
 
-	// The provenance clue names the CadQuery profile kind, so an unlabeled
-	// CadQuery profile has no expression at all.
+	// The provenance clue names the CadQuery capabilityProfile kind, so an unlabeled
+	// CadQuery capabilityProfile has no expression at all.
 	operationID := "op:000001"
 	operationKey := uuid.New()
 	otherProfileKey := uuid.New()
@@ -114,9 +114,9 @@ func TestUnlabeledKindsNeverNameAFact(t *testing.T) {
 		},
 	}, nil, nil)
 	if err != nil {
-		t.Fatalf("build CadQuery profile graph view: %v", err)
+		t.Fatalf("build CadQuery capabilityProfile graph view: %v", err)
 	}
 	if _, ok := profiles.cadqueryProfileExpression(otherProfileKey); ok {
-		t.Fatal("an unlabeled CadQuery profile kind became a provenance clue")
+		t.Fatal("an unlabeled CadQuery capabilityProfile kind became a provenance clue")
 	}
 }

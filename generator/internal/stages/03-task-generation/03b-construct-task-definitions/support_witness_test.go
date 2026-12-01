@@ -77,6 +77,7 @@ func TestSupportTableOverCoverageFixtures(t *testing.T) {
 	output, err := DeriveSupportTable(ctx, SupportInput{
 		Fixtures:         fixtures,
 		Scope:            iocontracts.ScopeP0,
+		Steps:            []int{1, 2, 3, 4, 5},
 		Seed:             7,
 		PlanVersion:      3,
 		Limits:           limits,

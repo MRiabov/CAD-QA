@@ -29,11 +29,20 @@ The table is derived from the constructor, using the rules in
 [`pipeline/03-task-generation/03b-construct-task-definitions/README.md`](pipeline/03-task-generation/03b-construct-task-definitions/README.md).
 It is not hand-authored, and `03b` does not read it to decide what to attempt.
 
-The derivation takes `implementation_scope` from the requirement priority
-marks. That derivation is the implementation-scope filter: a value above the
-release scope has no row, so it is neither planned nor accepted. `03a`
+The derivation takes its supported dimension values from `implementation_scope`
+in the requirement priority marks and the step set from the balance policy. A
+dimension value above the release scope has no row, and a step outside the
+policy's step set has no row, so it is neither planned nor accepted. `03a`
 allocates task quotas from the same derivation, so the plan and these rows
 cannot disagree.
+
+Steps 6–10 are the P1 tail: the P0 policy stops at 5, and the P1 policy enables
+the tail. The step set is not a scope constant; adding 15 or 20 is a share-map
+edit plus the policy cap. The scheduler and the target ledger do not stop at 5
+or 10: a plan that targets a step sets `max_task_reasoning_step_count` to its
+highest planned step, and the scheduler is asserted at steps 6–10 and at 20
+over plans that carry those targets, so a new tier needs no scheduler rewrite
+([`03b/d-fill-scheduler.md`](pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md#steps-six-to-ten)).
 
 ## Derivation
 
@@ -179,13 +188,15 @@ The list is a precedence order: when more than one reason applies to a cell, the
 row carries the first one, so the table is deterministic.
 
 `no_valid_construction` is an observation about the coverage fixture set, not a
-scope statement. A P0 value the constructor does not produce is a missing
-capability to fix; it does not leave the P0 task vocabulary. Scope comes from
-the priority marks and the [P0 task vocabulary
-matrix](../requirements/views/p0-task-vocabulary.md), and only a recorded
-deferral there removes a value (`DS-REQ-42`). A matrix row with no P0 task
-vocabulary evidence is a construction defect, and it does not appear here as
-a coverage miss.
+scope statement, and it is written only when the search reached a decision on
+every candidate
+([`03a`/`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#reason-assignment)).
+A P0 value the constructor does not produce is a missing capability to fix; it
+does not leave the P0 task vocabulary. Scope comes from the priority marks and
+the [P0 task vocabulary matrix](../requirements/views/p0-task-vocabulary.md),
+and only a recorded deferral there removes a value (`DS-REQ-42`). A matrix row
+with no P0 task vocabulary evidence is a construction defect, and it does not
+appear here as a coverage miss.
 
 ## Producer and readers
 

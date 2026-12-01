@@ -53,12 +53,21 @@ from task_bindings import (
 from task_ledgers import (
     AbsenceLedgerPage,
     AbsenceLedgerRow,
+    ReleaseSelection,
+    ReleaseSelectionPage,
+    ReleaseSelectionRow,
     ResidualLedgerPage,
     ResidualLedgerRow,
+    TargetLedgerPage,
+    TargetLedgerRow,
     absence_page,
     load_absence_ledger,
+    load_release_selection,
     load_residual_ledger,
+    load_target_ledger,
+    release_selection_page,
     residual_page,
+    target_ledger_page,
 )
 from task_oracle_highlights import oracle_highlights
 from task_oracles import (
@@ -118,20 +127,34 @@ class BadRequest(ValueError):
 
 
 class LedgerStore:
-    """The two read-only derived ledgers the browser shows."""
+    """The read-only control records the browser shows."""
 
     def __init__(
         self,
         absence_path: Path | None,
         residual_path: Path | None,
+        target_ledger_path: Path | None = None,
+        selection_path: Path | None = None,
     ) -> None:
         self.absence_path = absence_path
         self.residual_path = residual_path
+        self.target_ledger_path = target_ledger_path
+        self.selection_path = selection_path
         self.absence_rows: list[AbsenceLedgerRow] | None = (
             load_absence_ledger(absence_path) if absence_path is not None else None
         )
         self.residual_rows: list[ResidualLedgerRow] | None = (
             load_residual_ledger(residual_path) if residual_path is not None else None
+        )
+        self.target_ledger_rows: list[TargetLedgerRow] | None = (
+            load_target_ledger(target_ledger_path)
+            if target_ledger_path is not None
+            else None
+        )
+        self.selection: ReleaseSelection | None = (
+            load_release_selection(selection_path)
+            if selection_path is not None
+            else None
         )
 
     def absence(self, *, offset: int, limit: int) -> AbsenceLedgerPage:
@@ -160,6 +183,37 @@ class LedgerStore:
             )
         return residual_page(
             self.residual_path, self.residual_rows, offset=offset, limit=limit
+        )
+
+    def target_ledger(self, *, offset: int, limit: int) -> TargetLedgerPage:
+        if self.target_ledger_path is None:
+            return TargetLedgerPage(
+                available=False,
+                path="",
+                reason="the target ledger is unavailable outside a release run",
+                total=0,
+                offset=offset,
+                limit=limit,
+            )
+        return target_ledger_page(
+            self.target_ledger_path,
+            self.target_ledger_rows,
+            offset=offset,
+            limit=limit,
+        )
+
+    def release_selection(self, *, offset: int, limit: int) -> ReleaseSelectionPage:
+        if self.selection_path is None:
+            return ReleaseSelectionPage(
+                available=False,
+                path="",
+                reason="the release selection is unavailable outside a release run",
+                total=0,
+                offset=offset,
+                limit=limit,
+            )
+        return release_selection_page(
+            self.selection_path, self.selection, offset=offset, limit=limit
         )
 
 
@@ -515,6 +569,20 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                         mode="json"
                     )
                 )
+            elif path == "/api/target-ledger":
+                offset, limit = self._page_params(query)
+                self._send_json(
+                    self.ledger_store.target_ledger(
+                        offset=offset, limit=limit
+                    ).model_dump(mode="json")
+                )
+            elif path == "/api/release-selection":
+                offset, limit = self._page_params(query)
+                self._send_json(
+                    self.ledger_store.release_selection(
+                        offset=offset, limit=limit
+                    ).model_dump(mode="json")
+                )
             elif path.startswith("/api/tasks/") and path.endswith("/scene"):
                 task_id = path[len("/api/tasks/") : -len("/scene")]
                 self._send_json(self.index.scene(task_id).model_dump())
@@ -766,7 +834,26 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="geometry residual ledger path; defaults to the release or run directory",
     )
+    parser.add_argument(
+        "--target-ledger",
+        type=Path,
+        help="live target ledger JSON; defaults to the run's 03a pipeline stage directory",
+    )
+    parser.add_argument(
+        "--release-selection",
+        type=Path,
+        help="release selection JSON; defaults to the run's 03d pipeline stage directory",
+    )
     return parser
+
+
+def default_run_artifact(release: Path, relative: str) -> Path | None:
+    """A run-level control record when the release sits inside a run."""
+
+    run_dir = release_run_dir(release)
+    if run_dir is None:
+        return None
+    return run_dir / relative
 
 
 def default_support_table(release: Path) -> Path | None:
@@ -905,7 +992,18 @@ def main(argv: list[str] | None = None) -> int:
         residual_path = args.residual_ledger or default_ledger_path(
             args.release, "residual-ledger.parquet"
         )
-        ledger_store = LedgerStore(absence_path, residual_path)
+        ledger_store = LedgerStore(
+            absence_path,
+            residual_path,
+            args.target_ledger
+            or default_run_artifact(
+                args.release, "03a-allocate-task-quotas/target-ledger.json"
+            ),
+            args.release_selection
+            or default_run_artifact(
+                args.release, "03d-select-release-tasks/release-selection.json"
+            ),
+        )
         input_line = f"Release table: {table_path}"
         title = "CAD-QA dataset browser"
         queue_line = (

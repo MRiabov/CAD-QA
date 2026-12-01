@@ -60,17 +60,17 @@ It is reviewed like code. A diff claims that a value became supported or
 unsupported, and the reviewer asks which fixture changed.
 
 The produced table is one Parquet file at
-`<run>/03a-allocate-task-quotas/support/support.parquet`, written by `03a` and
-filtered to the run's implementation scope. It carries the same row schema as
-the expected table. `05` reads it and records its schema version and hash; the
-release directory does not contain a copy.
+`<run>/03a-allocate-task-quotas/support/support.parquet`, written by `03a`,
+over the scope's vocabulary and the policy's declared step set. It carries the
+same row schema as the expected table. `05` reads it and records its schema
+version and hash; the release directory does not contain a copy.
 
 ## Tier 1 — structural
 
 No fixtures, no geometry. For every row of the produced table:
 
-- every value of every dimension at every task reasoning step count in the
-  release scope has a row, and no row is above the scope;
+- every in-scope value at every step in the policy's declared step set has a
+  row, and no row is above the scope's vocabulary or outside the step set;
 - an unsupported cell carries a reason code from the closed set in
   `task-step-support.md`, a supported cell carries a witness fixture hash, and
   `reason_code` is null exactly when `supported` is true;
@@ -79,7 +79,8 @@ No fixtures, no geometry. For every row of the produced table:
   contract's precedence order;
 - `implementation_scope` matches the requirement priority marks;
 - the table has one schema version and one row shape, and its metadata names the
-  constructor version, the fixture set hash, and the scope.
+  constructor version, the fixture set hash, and the scope; the plan records
+  the balance policy whose step set produced the rows.
 
 For the run:
 

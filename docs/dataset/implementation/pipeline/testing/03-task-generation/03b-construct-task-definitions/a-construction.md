@@ -93,6 +93,11 @@ The test recomputes the dependency count from the fixture graph and asserts the
 validity detail. It also asserts that no dependency chain or operation-id list
 is stored. A P0 run records no `shortcut_resistance` entry.
 
+`test_03b_operation_measurement_facts` — an operation cell with six candidates
+and three volume-change readings still emits volume-change facts; the other
+three candidates are not selected by the threshold and do not remove the
+measurement.
+
 `test_03b_redundant_clue_rejected` — two assertions on the same program:
 
 1. Append the plan's third clue for the box with a hole, a comparison of the two
@@ -103,8 +108,22 @@ is stored. A P0 run records no `shortcut_resistance` entry.
    one `no_cover` failure row, and a deficit for the unfilled target. It does
    not add a clue to reach the count.
 
+`test_03b_first_cover_harvest` — a target four-step request whose DFS branch
+first covers the answer group after two clues emits a three-step task when the
+three-step row has remaining demand, and leaves the four-step target as a
+deficit. Extending that branch to four clues would fail `clue_necessary`, so the
+search must prune it. With the three-step row full, the same branch emits
+nothing and does not run the shorter chain's validity checks. The capacity is
+the smallest remaining count on the category, answer meaning, and answer format
+rows, capped by the program's remaining task capacity.
+
+`test_03b_harvest_not_target_substitution` — accepting a harvested three- or
+five-step task leaves the nine-step row's remaining count unchanged. The
+harvest fills only the row at its own step count.
+
 **TDD pin:** pins the golden record, the validity record's closed set, the
-redundant-clue rejection, and the no-cover deficit before `03b` exists.
+redundant-clue rejection, the demand-gated first-cover harvest, and the
+no-cover deficit before `03b` exists.
 
 `test_03b_clue_capability` — one parametric test over the clue kinds. For every
 set-narrowing kind, a witness graph where the clue leaves at least two
@@ -195,6 +214,9 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_geometry_required` | `Test03bGeometryRequired`. |
 | `test_03b_shortcut_resistance` | missing — P1. |
 | `test_03b_redundant_clue_rejected` | `TestNonNarrowingClueIsRejected` and `TestCoverSearchRefusesToPad`. |
+| `test_03b_operation_measurement_facts` | `TestOperationMeasurementFactsSurviveMissingCandidates` covers the subset fact and the threshold extension. |
+| `test_03b_first_cover_harvest` | `TestCoverSearchHarvestsFirstCoverWhenWanted` covers the search-level harvest and the no-demand case; `TestHarvestStepsUseTheExactRows` covers the row and program-capacity gate; `Test03bHarvestAtPassLevel` covers the pass-level definition emission. |
+| `test_03b_harvest_not_target_substitution` | `Test03bHarvestAtPassLevel` leaves the four-step row's accepted count at zero while the harvested rows fill. |
 | `test_03b_clue_capability` | `Test03bClueCapability`. |
 | `test_03b_answer_group` | `TestCoverSearchKeepsAnswerEquivalentCandidates`. |
 | `test_03b_prompt_ambiguous` | `TestPromptIdentityGroupsEqualAnswerWitnesses` covers the equal-answer group; `Test03bPromptAmbiguousDisagreeingAnswers` covers the disagreeing-answer group. |

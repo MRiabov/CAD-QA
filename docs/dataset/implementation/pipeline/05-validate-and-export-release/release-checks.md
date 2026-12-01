@@ -154,10 +154,13 @@ A bound field is a number, or a dotted path into `balance.yaml`. A path that
 names a mapping is indexed by the dimension value: `task_reasoning_step_share`
 resolves per task reasoning step count and `release.splits` per split.
 
-`task_reasoning_step_share` is normalized over the release scope before it is
-compared. A P0 release carries the in-scope 1–5 weights, so a 5 / 10 / 30 / 25 /
-15 mapping is compared as the normalized 5.9 / 11.8 / 35.3 / 29.4 / 17.6. There
-is no second P0 fallback mapping (`TG-20`).
+`task_reasoning_step_share` is normalized over the plan's declared step set
+(the positive share keys at or below `max_task_reasoning_step_count`) before it
+is compared. A 1–5 policy carries the 5 / 10 / 30 / 25 / 15 weights, so they are
+compared as the normalized 5.9 / 11.8 / 35.3 / 29.4 / 17.6; a policy that
+enables the 6–10 tail normalizes the full mapping. The step set is policy, not a
+scope constant, and there is no second mapping (`TG-20`,
+[`DS-ADR-28`](../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
 
 `release-checks.yaml` holds no number that `balance.yaml` already owns. The
 multiples `0.5` and `2` are the per-step balance rule, and they stay in the

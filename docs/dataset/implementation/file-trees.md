@@ -29,7 +29,7 @@ external by `DS-ADR-20`.
    several Go sub-steps gets a group folder named after its pipeline stage doc
    stem; the group keeps `internal/stages/` within the fanout limit.
 3. **A shared package is a folder only when two pipeline stages import it.** It
-   spells the whole glossary term: `program-capability-census`, not `census`.
+   spells the whole glossary term: `deficit-fill`, not `fill`.
 4. **A Python module for a pipeline stage keeps its pipeline stage number with
    an `s` prefix**, because a Python module name must be an identifier:
    `s01d_normalize_programs`.
@@ -118,10 +118,13 @@ generator/
   go.sum
   main.go                                  package main
   config/                                  generator inputs, read by path
-    balance.yaml
+    balance.yaml                           P0 policy, also the generic test default
+    p0/balance.yaml                        P0 scope balance policy
+    p1/balance.yaml                        P1 scope balance policy
+    p1/scope-constants.yaml                P1 scope-constants record
     release-checks.yaml
     release-checks-dev.yaml
-    scope-constants.yaml
+    scope-constants.yaml                   P0 scope-constants record
     tolerance.yaml
     prompts.yaml
   internal/
@@ -176,6 +179,10 @@ generator/
       python_worker.go                     Python worker process bridge
       generate.go                          go:generate for the worker contract structs
       s01d_normalize_programs_contract.go  generated 01d request and result structs
+      releasecheck/                      package releasecheck
+        releasecheck.go                   bound conversion and the three infeasible
+                                          tests 03a, 03d, and 05 share (TG-19)
+        releasecheck_test.go
     stages/                                Go pipeline stage packages
       01-external-dataset-etl/
         01a-read-cadevolve-metadata/       package read_cadevolve_metadata
@@ -197,46 +204,73 @@ generator/
         graph_completeness.go              graph-completeness.md
         build_cad_graph_test.go
       03-task-generation/
-        program-capability-census/         package program_capability_census
-          program_capability_census.go
-          program_capability_census_test.go
-        task-reasoning-step-support-table/ package task_reasoning_step_support_table
-          task_reasoning_step_support_table.go
-          reference_share.go               the conditional release share 03a and 05 both call
-          task_reasoning_step_support_table_test.go
-          witness_test.go
         deficit-fill/                      package deficitfill
           deficit_fill.go                  shared rank and driver for 03b and 03d
           deficit_fill_test.go
         03a-allocate-task-quotas/          package allocate_task_quotas
-          allocate_task_quotas.go          entry point
-          support_derivation.go            a-support-derivation.md
-          balance.go                       b-balance.md
+          allocate_task_quotas.go          entry point, plan assembly, split assignment
+          census.go                        program capability census
+          shard_census.go                  one-part census decode
+          support_table.go                 a-support-derivation.md
           quota_allocation.go              c-quota-allocation.md
-          replan.go                        d-replan.md
+          quotas.go                        largest-remainder quotas and bound arithmetic
+          supply_check.go                  c-quota-allocation.md supply check
+          residual.go                      d-replan.md residual plan
+          target_ledger.go                 target-ledger read and update
           allocate_task_quotas_test.go
+          high_step_test.go
+          meaning_quota_test.go
+          residual_test.go
+          revision_test.go
+          shard_census_test.go
+          supply_check_test.go
+          support_table_test.go
         03b-construct-task-definitions/    package construct_task_definitions
           construct_task_definitions.go    entry point
-          construction.go                  a-construction.md
-          answer_semantics.go              b-answer-semantics.md
-          definition_identity.go           c-definition-identity.md
-          fill_scheduler.go                d-fill-scheduler.md
+          construction.go                  a-construction.md target binding and search
+          clues.go                         a-construction.md clue construction
+          facts.go                         a-construction.md fact emission
+          cover.go                         a-construction.md the depth-first cover
+          validity.go                      a-construction.md validity gates and the P1 shortcut rule
+          answers.go                       b-answer-semantics.md answer step and format
+          choices.go                       b-answer-semantics.md the choice pool
+          meaning_allocation.go            b-answer-semantics.md spread over supported meanings
+          identity.go                      c-definition-identity.md canonical order and hashes
+          fill_scheduler.go                d-fill-scheduler.md selection and reservation
+          effort_scheduler.go              d-fill-scheduler.md per-program effort water-fill
+          probe_scheduler.go               d-fill-scheduler.md bounded maximum-step probe
+          run_fill.go                      d-fill-scheduler.md round loop and plan-content idempotence
+          requests.go                      d-fill-scheduler.md request and capability-cell records
+          pass.go                          d-fill-scheduler.md one program's construction pass
+          question_memo.go                 d-fill-scheduler.md question-keyed search memo
           target_ledger.go                 target-ledger read and update
           capability_profile.go            measured per-program profile table
           construction_costs.go            costs.json per-plan sample
-          shortcut_resistance.go           P1 quality gate; no stored chain
+          support.go                       the task reasoning step support-table derivation
+          graph.go                         graph loading for construction
+          shard_graph.go                   shard grouping
+          census.go                        the per-program capability census
+          dev_cache.go                     per-program dev cache entry
           construct_task_definitions_test.go
           fill_scheduler_test.go
-          capability_profile_test.go
-          shortcut_resistance_test.go      P1 gate unit test
+          question_memo_test.go
+          support_test.go
+          support_witness_test.go
+          target_ledger_test.go
+          high_step_test.go
         03c-resolve-deficits/              package resolve_deficits
           resolve_deficits.go              controller entry and decisions
           classify.go                      allocation detail to deficit class
           resolve_deficits_test.go
         03d-select-release-tasks/          package select_release_tasks
-          select_release_tasks.go          candidate-to-release selection
-          selection_report.go              per-target outcome and unselected rows
+          select_release_tasks.go          entry point, Input/Output, Select and Run
+          selection.go                     candidate credit, the rank, the three passes
+          targets.go                       plan rows, split and step limits
+          repair.go                        the bounded one-for-one clue-row repair
+          outcomes.go                      the 05 evaluator call and per-target outcomes
+          identity.go                      one definition per prompt identity
           select_release_tasks_test.go
+          release_check_parity_test.go     RB12 parity and its negative controls
       04-render-prompt-and-choices/        package render_prompt_and_choices
         render_prompt_and_choices.go       entry point, parts, release row
         render_template.go                 typed placeholder values and filling
@@ -244,14 +278,22 @@ generator/
         render_clue.go                     clue templates and values
         render_reference.go                reference noun phrases and determiners
         render_choice.go                   choice facts, descriptions, candidates
+        selection.go                       renders only the 03d selected tasks
       05-validate-and-export-release/      package validate_and_export_release
-        validate_and_export_release.go     entry point
-        release_checks.go                  release-checks.md
+        validate_and_export_release.go     entry point, staged release directory and `current`
+        validate.go                        release table validation
+        checks.go                          the release-check evaluator
+        checks_balance.go                  share and balance rows
+        checks_counts.go                   count floors and program counts
+        bounds.go                          bound paths into balance.yaml
+        capabilities.go                    the must-extract capability set
+        support_table.go                   support-table read and verification
+        absence.go                         absence ledger
+        known_misses.go                    the owner's accepted misses
+        registry.go                        family-to-split registry
+        failures.go                        failure partition merge and reconciliation
+        review_gate.go                     dataset release task review and geometry residual ledgers
         manifest.go                        release manifest and `release_id`
-        dataset_card.go                    dataset card
-        release_writer.go                  staged release directory and `current`
-        failure_merge.go                   failure partition merge and reconciliation
-        review_gate.go                     dataset release task review, absence, and geometry residual ledgers
         validate_and_export_release_test.go
     end-to-end/                            package end_to_end
       end_to_end_test.go
@@ -279,25 +321,37 @@ one package per file. `iocontracts/` is one package because every pipeline stage
 imports it; it is a sibling of `shared/` because a subpackage would make
 `shared/` a group folder.
 
-`program-capability-census/`, `task-reasoning-step-support-table/`, and
-`deficit-fill/` are separate packages under
-`internal/stages/03-task-generation/` because two pipeline stages import each:
-`03a` and `03b` share the program capability census, `03a` and the witness test
-share the support table, and `03b` and `03d` share the deficit-fill rank.
-`reference_share.go` is in the support-table package because the conditional
-release share is a function of the supported value set; `05` calls it against
-the persisted table, and `03a` calls it in-process.
+`deficit-fill/` is a separate package under
+`internal/stages/03-task-generation/` because two pipeline stages import it:
+`03b` and `03d` share the deficit-fill rank. The capability census and the
+support-table derivation are not separate packages yet: `03a` derives the
+census it reads from `02c` shards (`census.go`, `shard_census.go`), `03b`
+derives the constructor's copy (`census.go`), and the support-table derivation
+lives in `03b` (`support.go`) with `03a` writing its output
+(`support_table.go`). The two census derivations are pinned to the same
+projection by the support-table test contract
+([`pipeline/testing/00-support-tables.md`](pipeline/testing/00-support-tables.md)).
+
+`releasecheck/` is a subpackage of `shared/` rather than a file in the `shared`
+package, because `03d` and `05` both import it and `05` owns the outcome set it
+feeds (TG-19). It is the one declared exception to the one-package rule above:
+the alternative was a second arithmetic in `03d`.
 
 The `03a`, `03b`, `02c`, and `05` doc folders mirror the Go package folders
 under `internal/stages/`.
-Each doc sub-document has at least one same-named Go file:
-`a-support-derivation.md` becomes `support_derivation.go`, `b-balance.md`
-becomes `balance.go`, `graph-completeness.md` becomes `graph_completeness.go`,
-and `release-checks.md` becomes `release_checks.go`. The folder `README.md` is
-that pipeline stage's contract; the package entry file
-(`allocate_task_quotas.go`, `construct_task_definitions.go`,
-`build_cad_graph.go`, `validate_and_export_release.go`) is the code entry point.
-`03` is Go-only, so these folders have no Python counterpart.
+Each doc sub-document maps to at least one Go file, not necessarily a
+same-named one: `a-support-derivation.md` is `support_table.go` in `03a` and
+`support.go` in `03b`, `b-balance.md` is the shared `balance_policy.go` loader,
+`c-quota-allocation.md` is `quota_allocation.go`, `d-replan.md` is
+`residual.go`, `d-fill-scheduler.md` is `fill_scheduler.go` with
+`effort_scheduler.go`, `probe_scheduler.go`, `run_fill.go`, and
+`question_memo.go`, `graph-completeness.md` is `graph_completeness.go`, and
+`release-checks.md` is `checks.go` with `checks_balance.go` and
+`checks_counts.go`. The folder `README.md` is that pipeline stage's contract;
+the package entry file (`allocate_task_quotas.go`,
+`construct_task_definitions.go`, `build_cad_graph.go`,
+`validate_and_export_release.go`) is the code entry point. `03` is Go-only, so
+these folders have no Python counterpart.
 
 `internal/run/` is the only orchestrator. A pipeline stage package does not own
 the run lock, pipeline stage completion markers, or the shared cache. The run
@@ -402,7 +456,7 @@ The cross-cutting test contracts have one home each:
 | Test contract | Test home |
 |---|---|
 | [`00-run-contract.md`](pipeline/testing/00-run-contract.md) | `generator/internal/run/*_test.go` |
-| [`00-support-tables.md`](pipeline/testing/00-support-tables.md) | `generator/internal/stages/03-task-generation/task-reasoning-step-support-table/witness_test.go` |
+| [`00-support-tables.md`](pipeline/testing/00-support-tables.md) | `generator/internal/stages/03-task-generation/03b-construct-task-definitions/support_witness_test.go` |
 | [`00-declaration-audit.md`](pipeline/testing/00-declaration-audit.md) | `tests/test_models_declaration.py` |
 | [`00-end-to-end.md`](pipeline/testing/00-end-to-end.md) | `generator/internal/end-to-end/end_to_end_test.go` |
 
@@ -442,8 +496,10 @@ Generator inputs (`balance.yaml`, `release-checks.yaml`,
 `release-checks-dev.yaml`, `scope-constants.yaml`, `tolerance.yaml`, and
 `prompts.yaml`) live in `generator/config/`; see the Go
 module tree above. They are read by path and recorded by hash, not embedded in
-the binary. `scope-constants.yaml` is the per-scope
-[`ImplementationScope`](scope-constants.md) record; its version and hash enter
+the binary. The balance policy and the scope-constants record are per scope:
+P0's files are the root `balance.yaml` and `scope-constants.yaml`, and P1's are
+`p1/balance.yaml` and `p1/scope-constants.yaml`. Each is a per-scope
+[`ImplementationScope`](scope-constants.md) record whose version and hash enter
 `run_id`.
 
 Fixtures stay in the docs tree because they are reviewed like code and the test
@@ -565,9 +621,8 @@ This section is the file and package bootstrap order within those work items.
 3. `s02a_extract_cadquery_ast.py`, `s02b_execute_cadquery.py`,
    `stages/02c-build-cad-graph/` with `graph_construction.go`,
    `graph_persistence.go`, and `graph_completeness.go`.
-4. `stages/03-task-generation/program-capability-census/`, `03b`,
-   `stages/03-task-generation/task-reasoning-step-support-table/` with
-   `reference_share.go`, because `03a` derives and writes the support table and
+4. `03b` with `support.go` (the support-table derivation) and `03a` with
+   `support_table.go`, because `03a` derives and writes the support table and
    `05` reads it.
 5. `03a`, `03c`, `03d`, `04`, `05`, `end-to-end`, all under `internal/stages/`
    except `end-to-end`.

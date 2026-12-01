@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,20 +18,81 @@ import (
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 )
 
+// graphFixtureCache memoizes one graph per distinct program text and input
+// version for the test binary. The 30 buildGraph sites cover 10 programs, and
+// each build starts two Python workers; the memo removes the repeated OCP
+// import and geometry execution without turning a graph-schema or
+// scope-constants change into a stale hit.
+var graphFixtureCache struct {
+	once    sync.Once
+	root    string
+	mu      sync.Mutex
+	entries map[string]graphFixtureEntry
+}
+
+type graphFixtureEntry struct {
+	directory string
+	program   iocontracts.NormalizedProgram
+}
+
+var normalizationVersionCache struct {
+	once  sync.Once
+	value string
+}
+
+// TestMain removes the package-scoped graph fixture directory after the tier.
+// The root is created lazily by buildGraph, so -run TestX never pays a preflight.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if graphFixtureCache.root != "" {
+		_ = os.RemoveAll(graphFixtureCache.root)
+	}
+	os.Exit(code)
+}
+
 // buildGraph runs the committed 02a, 02b, and 02c stages over one program text
 // and returns the persisted graph directory. The golden record's graph is the
 // pipeline's graph, not a checked-in copy, so a graph-schema change surfaces
-// here instead of in a stale fixture.
+// here instead of in a stale fixture. The result is memoized per program text
+// and input version for the life of the test binary.
 func buildGraph(t *testing.T, programText string) (string, iocontracts.NormalizedProgram) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("geometry tier skipped in -short")
+	}
 	root := repositoryRoot(t)
-	work := t.TempDir()
+	graphFixtureCache.once.Do(func() {
+		directory, err := os.MkdirTemp("", "cadqa-03b-graph-fixtures-")
+		if err != nil {
+			t.Fatalf("create graph fixture root: %v", err)
+		}
+		graphFixtureCache.root = directory
+		graphFixtureCache.entries = map[string]graphFixtureEntry{}
+	})
 	programSHA256 := sha256Text(programText)
+	normalizationVersionCache.once.Do(func() {
+		normalizationVersionCache.value = normalizationVersion(t, root)
+	})
+	_, _, scopeSHA, err := shared.LoadScopeConstants(filepath.Join(root, "generator", "config", "scope-constants.yaml"))
+	if err != nil {
+		t.Fatalf("load scope constants: %v", err)
+	}
+	key := graphFixtureKey(programSHA256, normalizationVersionCache.value, string(scopeSHA))
+	graphFixtureCache.mu.Lock()
+	if entry, ok := graphFixtureCache.entries[key]; ok {
+		graphFixtureCache.mu.Unlock()
+		return entry.directory, entry.program
+	}
+	graphFixtureCache.mu.Unlock()
+	work := filepath.Join(graphFixtureCache.root, sha256Text(key))
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatalf("create graph fixture work directory: %v", err)
+	}
 	program := iocontracts.NormalizedProgram{
 		ProgramID:                "cadqaprog:" + programSHA256,
 		ProgramSHA256:            programSHA256,
 		RawProgramSHA256:         programSHA256,
-		NormalizationVersion:     normalizationVersion(t, root),
+		NormalizationVersion:     normalizationVersionCache.value,
 		CanonicalText:            programText,
 		CadevolveProgramFamilyID: "fixture-family",
 	}
@@ -56,7 +118,10 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 		t.Fatalf("02a accepted %d programs, want 1:\n%s", astResult.SuccessCount, detail)
 	}
 	runtimeDirectory := filepath.Join(work, "runtime")
-	scope := loadScopeConstantsForTest(t, root)
+	scope, _, _, err := shared.LoadScopeConstants(filepath.Join(root, "generator", "config", "scope-constants.yaml"))
+	if err != nil {
+		t.Fatalf("load scope constants: %v", err)
+	}
 	maxAnchor, err := scope.MaxAnchorClassSize()
 	if err != nil {
 		t.Fatalf("scope constants max_anchor_class_size: %v", err)
@@ -117,7 +182,42 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 	}); err != nil {
 		t.Fatalf("02c build graph: %v", err)
 	}
+	graphFixtureCache.mu.Lock()
+	graphFixtureCache.entries[key] = graphFixtureEntry{directory: graphDirectory, program: program}
+	graphFixtureCache.mu.Unlock()
 	return graphDirectory, program
+}
+
+// graphFixtureKey names every input that determines a cached graph. A
+// graph-schema, rule-set, AST/runtime, normalization, or scope-constants change
+// misses the cache instead of reusing a stale graph.
+func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string) string {
+	return strings.Join([]string{
+		programSHA256,
+		iocontracts.ASTSchemaVersion,
+		iocontracts.RuntimeSchemaVersion,
+		build_cad_graph.GraphSchemaVersion,
+		build_cad_graph.GraphRuleSetVersion,
+		normalizationVersion,
+		string(iocontracts.ScopeP0),
+		scopeSHA,
+	}, "|")
+}
+
+// TestGraphFixtureKeyNamesEveryInput pins the cache key's invalidation surface.
+// The compile-time schema and rule-set versions are in the key by construction;
+// the test covers the dynamic program, normalization, and scope inputs.
+func TestGraphFixtureKeyNamesEveryInput(t *testing.T) {
+	base := graphFixtureKey("program", "normalization", "scope")
+	if base == graphFixtureKey("other-program", "normalization", "scope") {
+		t.Fatal("a changed program hash did not change the graph fixture key")
+	}
+	if base == graphFixtureKey("program", "other-normalization", "scope") {
+		t.Fatal("a changed normalization version did not change the graph fixture key")
+	}
+	if base == graphFixtureKey("program", "normalization", "other-scope") {
+		t.Fatal("a changed scope-constants hash did not change the graph fixture key")
+	}
 }
 
 func runWorker(t *testing.T, ctx context.Context, root, pipelineStage string, request any, response any) {

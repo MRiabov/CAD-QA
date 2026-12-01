@@ -24,7 +24,16 @@ func (e *environment) pipelineStage03a(ctx context.Context) (pipelineStageResult
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
-	return e.runAllocation(ctx, programs, allocate_task_quotas.PlanVersion)
+	return e.runAllocation(ctx, programs, e.allocationVersion(), e.topUpOverride())
+}
+
+// allocationVersion is the plan revision the 03a pass writes: the initial plan
+// or the top-up's next revision.
+func (e *environment) allocationVersion() int {
+	if e.topUp != nil && e.topUp.Needed {
+		return e.topUp.Version
+	}
+	return allocate_task_quotas.PlanVersion
 }
 
 // allocationPrograms projects the accepted graphs and normalized programs into
@@ -59,12 +68,33 @@ func (e *environment) allocationPrograms() ([]allocate_task_quotas.ProgramGraph,
 }
 
 // runAllocation derives one plan revision. The initial pass writes
-// allocate_task_quotas.PlanVersion; a slow-loop replan writes the next version
-// so the fresh derivation stays the current work list.
-func (e *environment) runAllocation(ctx context.Context, programs []allocate_task_quotas.ProgramGraph, version int) (pipelineStageResult, error) {
-	balance, err := shared.LoadBalancePolicy(e.options.Balance)
+// allocate_task_quotas.PlanVersion; a slow-loop replan or a top-up writes the
+// next version with an explicit target and parent so the fresh derivation stays
+// the current work list.
+func (e *environment) runAllocation(
+	ctx context.Context,
+	programs []allocate_task_quotas.ProgramGraph,
+	version int,
+	override *planOverride,
+) (pipelineStageResult, error) {
+	balance, err := e.effectiveBalance()
 	if err != nil {
 		return pipelineStageResult{}, err
+	}
+	definitions, err := e.taskDefinitions()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	acceptedTasks := make([]allocate_task_quotas.AcceptedTask, 0, len(definitions))
+	for _, definition := range definitions {
+		acceptedTasks = append(acceptedTasks, allocate_task_quotas.AcceptedTask{
+			ProgramSHA256:          definition.ProgramSHA256,
+			Split:                  definition.Split,
+			TaskReasoningStepCount: definition.TaskReasoningStepCount,
+			TargetCategory:         definition.TargetCategory,
+			AnswerMeaning:          definition.AnswerMeaning,
+			AnswerFormat:           definition.AnswerFormat,
+		})
 	}
 	limits, err := e.scopeConstants.ConstructionLimits()
 	if err != nil {
@@ -85,6 +115,16 @@ func (e *environment) runAllocation(ctx context.Context, programs []allocate_tas
 			ProgramSHA256: ref.ProgramSHA256,
 		})
 	}
+	previousFamilyAssignment := map[string]iocontracts.Split{}
+	if override != nil && override.ParentPlanVersion > 0 {
+		prior, _, err := e.latestPlan()
+		if err != nil {
+			return pipelineStageResult{}, err
+		}
+		for family, assignment := range prior.FamilyAssignment {
+			previousFamilyAssignment[family] = assignment.Split
+		}
+	}
 	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), fmt.Sprintf("task-quota-plan-%d.parquet", version))
 	supportPath := filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet")
 	jobs := e.options.PipelineStageConcurrency(iocontracts.Stem03aAllocateTaskQuotas)
@@ -98,23 +138,36 @@ func (e *environment) runAllocation(ctx context.Context, programs []allocate_tas
 			jobs = bound
 		}
 	}
-	result, err := allocate_task_quotas.Run(ctx, allocate_task_quotas.Input{
-		Programs:                programs,
-		Balance:                 balance,
-		BalancePolicySHA256:     e.manifest.PolicyFiles.Balance.SHA256,
-		PlanSeed:                e.manifest.PlanSeed,
-		ImplementationScope:     e.manifest.ImplementationScope,
-		OutputPath:              output,
-		PlanVersion:             version,
-		SupportPath:             supportPath,
-		SupportFixtures:         supportFixtures,
-		SupportFixtureSetSHA256: e.manifest.SupportFixtures.FixtureSetSHA256,
-		Limits:                  limits,
-		ArtifactIdentitySHA256:  e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
-		GeneratorVersion:        e.manifest.GeneratorVersion,
-		Jobs:                    jobs,
-		Logger:                  e.logger,
-	})
+	input := allocate_task_quotas.Input{
+		Programs:                  programs,
+		AcceptedTasks:             acceptedTasks,
+		Balance:                   balance,
+		BalancePolicySHA256:       e.manifest.PolicyFiles.Balance.SHA256,
+		PlanSeed:                  e.manifest.PlanSeed,
+		ImplementationScope:       e.manifest.ImplementationScope,
+		OutputPath:                output,
+		TargetLedgerPath:          filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), allocate_task_quotas.TargetLedgerFileName),
+		PlanVersion:               version,
+		SupportPath:               supportPath,
+		SupportFixtures:           supportFixtures,
+		SupportFixtureSetSHA256:   e.manifest.SupportFixtures.FixtureSetSHA256,
+		PreviousFamilyAssignment:  previousFamilyAssignment,
+		Limits:                    limits,
+		MaxTaskReasoningStepCount: e.manifest.MaxTaskReasoningStepCount,
+		ArtifactIdentitySHA256:    e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
+		GeneratorVersion:          e.manifest.GeneratorVersion,
+		Jobs:                      jobs,
+		Logger:                    e.logger,
+	}
+	if override != nil {
+		input.ReleaseTaskCount = override.ReleaseTaskCount
+		input.ResetExpansionRound = override.TopUp
+		if override.ParentPlanVersion > 0 {
+			parent := override.ParentPlanVersion
+			input.ParentPlanVersion = &parent
+		}
+	}
+	result, err := allocate_task_quotas.Run(ctx, input)
 	if err != nil {
 		return pipelineStageResult{}, err
 	}

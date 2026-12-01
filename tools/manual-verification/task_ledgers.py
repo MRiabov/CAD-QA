@@ -1,15 +1,17 @@
-"""Typed read-only views over the two derived dataset release ledgers.
+"""Typed read-only views over the generator's control ledgers.
 
-The dataset browser shows the dataset release absence ledger and the dataset
-release geometry residual ledger and never asks for a verdict on either. Their
-rows are derived from upstream artifacts; the task review ledger is the only
-ledger the browser writes.
+The dataset browser shows the dataset release absence ledger, the dataset
+release geometry residual ledger, the live target ledger, and the release
+selection. It never asks for a verdict on any of them: their rows are derived
+from upstream artifacts, and the task review ledger is the only ledger the
+browser writes.
 
 This is a manual-verification devtool. The generator never imports it.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from uuid import UUID
 
@@ -124,6 +126,82 @@ class ResidualLedgerPage(BaseModel):
     rows: list[ResidualLedgerRow] = Field(default_factory=list)
 
 
+class TargetLedgerRow(BaseModel):
+    """One live target ledger row, with its quota target flattened."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    pipeline_stage: str = Field(min_length=1)
+    split: str = Field(min_length=1)
+    task_reasoning_step_count: int = Field(ge=0)
+    quota_dimension: str = Field(min_length=1)
+    dimension_value: str = Field(min_length=1)
+    cadevolve_program_family_id: str | None = None
+    accepted_count: int = Field(ge=0)
+    rejected_count: int = Field(ge=0)
+    remaining_count: int = Field(ge=0)
+    deficit_class: str | None = None
+    allocation_detail: str | None = None
+    attempt_count: int = Field(default=0, ge=0)
+
+
+class TargetLedgerPage(BaseModel):
+    """One page of the live target ledger."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    path: str
+    reason: str | None = Field(default=None)
+    summary: str | None = Field(default=None)
+    total: int = Field(ge=0)
+    offset: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    rows: list[TargetLedgerRow] = Field(default_factory=list)
+
+
+class ReleaseSelectionRow(BaseModel):
+    """One release-selection outcome, with its quota target flattened."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    split: str = Field(min_length=1)
+    task_reasoning_step_count: int = Field(ge=0)
+    quota_dimension: str = Field(min_length=1)
+    dimension_value: str = Field(min_length=1)
+    release_target_count: int = Field(ge=0)
+    release_maximum: int = Field(ge=0)
+    selected_count: int = Field(ge=0)
+    disposition: str = Field(min_length=1)
+    detail: str | None = None
+
+
+class ReleaseSelection(BaseModel):
+    """The release selection control record, with its outcomes as rows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    selected_count: int = Field(ge=0)
+    unselected_count: int = Field(ge=0)
+    repair_swaps: int = Field(ge=0)
+    outcomes: list[ReleaseSelectionRow] = Field(default_factory=list)
+
+
+class ReleaseSelectionPage(BaseModel):
+    """One page of the release selection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool
+    path: str
+    reason: str | None = Field(default=None)
+    summary: str | None = Field(default=None)
+    total: int = Field(ge=0)
+    offset: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    rows: list[ReleaseSelectionRow] = Field(default_factory=list)
+
+
 def _require_columns(path: Path, required: set[str]) -> None:
     names = set(pq.read_schema(path).names)
     missing = required - names
@@ -210,4 +288,112 @@ def residual_page(
         offset=offset,
         limit=limit,
         rows=rows[offset : offset + limit],
+    )
+
+
+def load_target_ledger(path: Path) -> list[TargetLedgerRow] | None:
+    """Read the live target ledger, or return none when the file does not exist."""
+
+    if not path.is_file():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("rows"), list):
+        raise ValueError(f"{path} is not a target ledger; it carries no rows")
+    return [
+        TargetLedgerRow.model_validate(_flatten_quota_target(record))
+        for record in payload["rows"]
+    ]
+
+
+def load_release_selection(path: Path) -> ReleaseSelection | None:
+    """Read the release selection, or return none when the file does not exist."""
+
+    if not path.is_file():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or not isinstance(payload.get("outcomes"), list):
+        raise ValueError(f"{path} is not a release selection; it carries no outcomes")
+    selection = ReleaseSelection.model_validate(
+        {
+            "selected_count": len(payload.get("selected_task_ids", [])),
+            "unselected_count": len(payload.get("unselected_task_ids", [])),
+            "repair_swaps": payload.get("repair_swaps", 0),
+            "outcomes": [
+                _flatten_quota_target(outcome) for outcome in payload["outcomes"]
+            ],
+        }
+    )
+    return selection
+
+
+def _flatten_quota_target(record: dict[str, object]) -> dict[str, object]:
+    target = record.get("quota_target")
+    if not isinstance(target, dict):
+        raise ValueError("a ledger record carries no quota target")
+    flattened = dict(record)
+    flattened.pop("quota_target", None)
+    flattened.update(target)
+    return flattened
+
+
+def target_ledger_page(
+    path: Path,
+    rows: list[TargetLedgerRow] | None,
+    *,
+    offset: int,
+    limit: int,
+) -> TargetLedgerPage:
+    """Slice the target ledger into one read-only page."""
+
+    if rows is None:
+        return TargetLedgerPage(
+            available=False,
+            path=str(path),
+            reason=f"no target ledger at {path}",
+            total=0,
+            offset=offset,
+            limit=limit,
+        )
+    remaining = sum(row.remaining_count for row in rows)
+    return TargetLedgerPage(
+        available=True,
+        path=str(path),
+        summary=f"{len(rows)} live rows · {remaining} remaining",
+        total=len(rows),
+        offset=offset,
+        limit=limit,
+        rows=rows[offset : offset + limit],
+    )
+
+
+def release_selection_page(
+    path: Path,
+    selection: ReleaseSelection | None,
+    *,
+    offset: int,
+    limit: int,
+) -> ReleaseSelectionPage:
+    """Slice the release selection outcomes into one read-only page."""
+
+    if selection is None:
+        return ReleaseSelectionPage(
+            available=False,
+            path=str(path),
+            reason=f"no release selection at {path}",
+            total=0,
+            offset=offset,
+            limit=limit,
+        )
+    return ReleaseSelectionPage(
+        available=True,
+        path=str(path),
+        summary=(
+            f"{selection.selected_count} selected · "
+            f"{selection.unselected_count} unselected · "
+            f"{selection.repair_swaps} repair swaps"
+        ),
+        total=len(selection.outcomes),
+        offset=offset,
+        limit=limit,
+        rows=selection.outcomes[offset : offset + limit],
     )

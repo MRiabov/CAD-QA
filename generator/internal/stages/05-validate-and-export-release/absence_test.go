@@ -234,12 +234,12 @@ func TestAbsenceLedgerCapacityFromDeficit(t *testing.T) {
 	family := "fam-1"
 	capacity := iocontracts.DeficitCapacity
 	probe := iocontracts.DeficitProbe
-	detail := iocontracts.DetailFamilyQuotaShort
+	detail := iocontracts.DetailSplitCapacityShort
 	ledger, err := DeriveAbsenceLedger(AbsenceInput{
 		RunID:     "cadqarun:test",
 		ReleaseID: "cadqarel:test",
 		Reports:   []iocontracts.GraphCompletenessReport{completeReport("cadqaprog:ok")},
-		Deficit: &iocontracts.DeficitLedger{Entries: []iocontracts.DeficitEntry{
+		Deficit: &iocontracts.TargetLedger{Rows: []iocontracts.TargetRow{
 			{
 				QuotaTarget:              iocontracts.QuotaTargetRef{TaskReasoningStepCount: 3, QuotaDimension: iocontracts.DimensionAnswerMeaning, DimensionValue: "volume"},
 				CadevolveProgramFamilyID: &family,

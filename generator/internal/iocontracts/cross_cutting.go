@@ -87,6 +87,7 @@ const (
 	Stem03aAllocateTaskQuotas           PipelineStageStem = "03a-allocate-task-quotas"
 	Stem03bConstructTaskDefinitions     PipelineStageStem = "03b-construct-task-definitions"
 	Stem03cResolveDeficits              PipelineStageStem = "03c-resolve-deficits"
+	Stem03dSelectReleaseTasks           PipelineStageStem = "03d-select-release-tasks"
 	Stem04RenderPromptAndChoices        PipelineStageStem = "04-render-prompt-and-choices"
 	Stem05ValidateAndExportRelease      PipelineStageStem = "05-validate-and-export-release"
 )
@@ -104,16 +105,28 @@ var SelectableStages = []PipelineStageStem{
 	Stem02cBuildCADGraph,
 	Stem03aAllocateTaskQuotas,
 	Stem03bConstructTaskDefinitions,
+	Stem03dSelectReleaseTasks,
 	Stem04RenderPromptAndChoices,
 	Stem05ValidateAndExportRelease,
 }
 
 // AllStages adds 03c, which --force may name.
-var AllStages = append(append([]PipelineStageStem{}, SelectableStages[:10]...),
+var AllStages = []PipelineStageStem{
+	Stem01aReadCADEvolveMetadata,
+	Stem01bSelectProgramPool,
+	Stem01cFetchProgramPool,
+	Stem01dNormalizePrograms,
+	Stem01eWriteExternalDatasetManifest,
+	Stem02aExtractCadQueryAST,
+	Stem02bExecuteCadQuery,
+	Stem02cBuildCADGraph,
+	Stem03aAllocateTaskQuotas,
+	Stem03bConstructTaskDefinitions,
 	Stem03cResolveDeficits,
+	Stem03dSelectReleaseTasks,
 	Stem04RenderPromptAndChoices,
 	Stem05ValidateAndExportRelease,
-)
+}
 
 // ShardedStages are the generator pipeline stages whose pass is one journal shard.
 var ShardedStages = map[PipelineStageStem]bool{

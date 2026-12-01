@@ -26,7 +26,7 @@ measured capability profile answers what construction actually produced.
 | `clue_reduction_forms` | Per clue type, the forms the graph can resolve. |
 | `measurements` | Measurement kinds present, per scope. |
 | `answer_meanings` | Answer meanings the graph can resolve. |
-| `max_task_reasoning_step_count` | Per target category and answer meaning, the longest chain the graph can support. An identity answer uses the candidate count; a value answer uses the number of distinct answers under `same_answer`; both cap at 10. |
+| `max_task_reasoning_step_count` | Per target category and answer meaning, the longest chain the graph can support. An identity answer uses the candidate count; a value answer uses the number of distinct answers under `same_answer`. The bound is the graph's, not a scope constant, so a 15- or 20-step plan is not capped at 10. |
 | `entity_counts` | Candidates per target category, used to derive the per-step coverage cells in `03a`. |
 | `states_with_point_probe` | Solid states with at least one surviving point probe, so a membership task can bind them. |
 
@@ -37,8 +37,8 @@ measured capability profile answers what construction actually produced.
 - `max_task_reasoning_step_count[target_category][answer_meaning]` follows the
   necessary-clue bound in `task-structure.md` section 2.2. A value answer with
   `m` distinct answers supports at most `m` task reasoning steps; an identity
-  answer supports at most its candidate count. Both cap at the release maximum
-  of 10.
+  answer supports at most its candidate count. The census is an upper bound,
+  not a policy cap: the plan's step set decides which steps are attempted.
 - Pair elements exist only for the pairs the pair emission rule allows
   (`graph-content.md` section 4.1).
 - Structural rules: the property clue type has no clue reduction form;
@@ -63,8 +63,9 @@ bound and yield, written by `03b` for each program and cell:
 
 | Field | Meaning |
 |---|---|
-| `measured_max_task_reasoning_step_count` | The longest chain construction actually produced for the program, target category, and answer meaning. A failed search at length `L` does not prove the maximum; the capability profile records the best partial cover or a laddered result. |
-| `attempt_count` | Construction attempts for the cell. |
+| `measured_max_task_reasoning_step_count` | The longest chain construction actually produced for the program, target category, and answer meaning. A failed search at length `L` does not prove the maximum; the capability profile records the longest first cover or a bounded probe result. A probe stopped by the expansion cap is `unknown(budget)`, not a measured maximum. |
+| `probe_status` | The bounded probe result: `measured`, `none`, `unknown_budget`, or `not_run`. Only `measured` moves `measured_max_task_reasoning_step_count`; `none` and `unknown_budget` leave it at the prior value. |
+| `attempt_count` | Construction and probe attempts for the cell. |
 | `accepted_count` | Accepted definitions for the cell. |
 | `probe_success_rate` | Smoothed `(accepted_count + 1) / (attempt_count + 2)`. |
 | `expected_attempts` | Attempts or cover-search expansions per accepted task. |

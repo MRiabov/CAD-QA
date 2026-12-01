@@ -34,6 +34,10 @@ const (
 // DefaultShardCount is the journal shard count used when --shard-count is unset.
 const DefaultShardCount = 16
 
+// DevSampleChecksPath is the check policy a dev sample defaults to. It uses the
+// release-checks.yaml schema and the dev thresholds.
+const DevSampleChecksPath = "generator/config/release-checks-dev.yaml"
+
 // Scope is the declared implementation scope. It aliases the iocontracts type.
 type Scope = iocontracts.ImplementationScope
 
@@ -79,13 +83,20 @@ type RunOptions struct {
 	ResidualLedger            string
 	KnownMisses               string
 	AcceptedAbsences          string
-	From                      string
-	To                        string
-	Force                     []string
-	Jobs                      int
-	ShardCount                int
-	FlushInterval             time.Duration
-	FlushRows                 int64
+	// DevSample runs the dev sample mode: 500 tasks from the first 100 programs
+	// of the stable slice, no candidate oversampling. The output is a dev sample,
+	// never a release.
+	DevSample bool
+	// AddTasks raises the release target by N in the same run and a new plan
+	// revision. Zero is no top-up.
+	AddTasks      int
+	From          string
+	To            string
+	Force         []string
+	Jobs          int
+	ShardCount    int
+	FlushInterval time.Duration
+	FlushRows     int64
 	// Interrupt is closed by the first SIGINT. Run stops scheduling new units
 	// and gives an in-flight unit its shutdown budget before its context is
 	// cancelled. A second SIGINT cancels the context immediately.
@@ -177,7 +188,7 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 		RunsRoot:         "runs",
 		Interrupt:        interrupt,
 		Scope:            ScopeP0,
-		Balance:          "generator/config/balance.yaml",
+		Balance:          "",
 		Checks:           "generator/config/release-checks.yaml",
 		Prompts:          "generator/config/prompts.yaml",
 		TolerancePolicy:  "generator/config/tolerance.yaml",
@@ -218,6 +229,8 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.ResidualLedger, "residual-ledger", "", "dataset release geometry residual ledger read by 05 under the full validation mode")
 	flags.StringVar(&options.KnownMisses, "known-misses", "", "JSON document of enforced release-check misses the owner accepts")
 	flags.StringVar(&options.AcceptedAbsences, "accepted-absences", "", "JSON document of extractor_gap absence rows the owner accepts")
+	flags.BoolVar(&options.DevSample, "dev-sample", false, "run the dev sample mode: 500 tasks from the first 100 programs, never a release")
+	flags.IntVar(&options.AddTasks, "add-tasks", 0, "raise the release target by N in the same run and a new plan revision")
 	flags.StringVar(&options.From, "from", "", "first pipeline stage doc stem")
 	flags.StringVar(&options.To, "to", "", "last pipeline stage doc stem")
 	flags.StringVar(&force, "force", "", "comma-separated pipeline stage stems or all")
@@ -250,6 +263,19 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 		options.CacheMode = CacheModeExact
 	}
 	options.Force = splitForce(force)
+	if options.DevSample && !visited["checks"] {
+		options.Checks = DevSampleChecksPath
+	}
+	if options.AddTasks > 0 && visited["from"] {
+		fromIndex, ok := selectableIndex(iocontracts.PipelineStageStem(options.From))
+		topUpIndex, _ := selectableIndex(iocontracts.Stem03aAllocateTaskQuotas)
+		if !ok || fromIndex < topUpIndex {
+			fmt.Fprintf(stderr, "usage: --add-tasks starts at %s; --from %q would re-run an earlier pipeline stage\n",
+				iocontracts.Stem03aAllocateTaskQuotas, options.From)
+			return ExitBlocked
+		}
+	}
+	options = options.normalized()
 
 	if err := options.Validate(); err != nil {
 		return reportError(err, stderr)
@@ -350,6 +376,18 @@ func splitForce(value string) []string {
 	return stages
 }
 
+// normalized applies the mode defaults a programmatic caller does not repeat.
+// The CLI records an explicit --from; this only fills the top-up range.
+func (o RunOptions) normalized() RunOptions {
+	if o.Balance == "" {
+		o.Balance = filepath.Join("generator/config", string(o.Scope), "balance.yaml")
+	}
+	if o.AddTasks > 0 && o.From == "" {
+		o.From = string(iocontracts.Stem03aAllocateTaskQuotas)
+	}
+	return o
+}
+
 // Validate reports whether the run can start.
 func (o RunOptions) Validate() error {
 	required := []struct {
@@ -384,6 +422,25 @@ func (o RunOptions) Validate() error {
 	if o.NewRun && o.RunDir != "" {
 		return &UsageError{Message: "--new-run and --run-dir are incompatible"}
 	}
+	if o.AddTasks < 0 {
+		return &UsageError{Message: fmt.Sprintf("--add-tasks is %d, minimum is 0", o.AddTasks)}
+	}
+	if o.AddTasks > 0 && o.DryRun {
+		return &UsageError{Message: "--add-tasks and --dry-run are incompatible"}
+	}
+	if o.AddTasks > 0 && o.isForced(iocontracts.Stem03aAllocateTaskQuotas) {
+		return &UsageError{Message: "--add-tasks appends a plan revision; --force 03a-allocate-task-quotas is incompatible"}
+	}
+	if o.AddTasks > 0 && o.From != "" {
+		fromIndex, fromOK := selectableIndex(iocontracts.PipelineStageStem(o.From))
+		topUpIndex, _ := selectableIndex(iocontracts.Stem03aAllocateTaskQuotas)
+		if fromOK && fromIndex < topUpIndex {
+			return &UsageError{Message: fmt.Sprintf(
+				"--add-tasks starts at %s; --from %q would re-run an earlier pipeline stage",
+				iocontracts.Stem03aAllocateTaskQuotas, o.From,
+			)}
+		}
+	}
 	if o.RunDir != "" {
 		if err := validateRunDir(o.RunDir); err != nil {
 			return err
@@ -409,13 +466,6 @@ func (o RunOptions) Validate() error {
 	}
 	if o.ExternalBenchmark != "" && o.Scope != ScopeP1 {
 		return &UsageError{Message: "--external-benchmark is a P1 input; a P0 run does not pass it"}
-	}
-	if o.Selects(string(iocontracts.Stem05ValidateAndExportRelease)) && o.Scope == ScopeP1 {
-		if o.ExternalBenchmark == "" || o.ExternalBenchmarkID == "" || o.ExternalBenchmarkRevision == "" || o.ExternalBenchmarkSplit == "" {
-			return &UsageError{
-				Message: "--external-benchmark, --external-benchmark-id, --external-benchmark-revision, and --external-benchmark-split are required at P1 when the range includes 05-validate-and-export-release",
-			}
-		}
 	}
 	return nil
 }

@@ -30,11 +30,12 @@
 Reserve rows are fetched but not normalized and not graphed. A reserve program
 is used only when `03c` resolve deficits records a capacity deficit for a
 specific independent quota target or the usable-floor deficit, and emits a
-`ProgramRequest` through the slow loop. A target shortfall may promote a reserve
-row whose metadata-visible constraint (feature tag, collection, or family)
-matches the request; a graph capability that metadata cannot see selects a new
-program instead. `03a` then adds the new program's capacity to the residual plan
-and assigns its split. Promotion is recorded in the plan and the target ledger.
+`ProgramRequest` through the slow loop. A target request names its
+metadata-visible family, collection, or feature tag; `01b` promotes a reserve
+row that matches before it extends the selection. A graph capability that
+metadata cannot see selects a new program instead. `03a` then adds the new
+program's capacity to the residual plan and assigns its split. Promotion is
+recorded in the plan and the target ledger.
 
 ## Sizing and lazy graph build
 

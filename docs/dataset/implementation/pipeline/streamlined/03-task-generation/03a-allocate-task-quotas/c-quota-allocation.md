@@ -15,8 +15,9 @@ READ:
 TRANSFORM:
 
 - `candidate_task_target = release.tasks_min * candidate_oversampling`
-- normalize the step-share mapping over the release scope; a P0 release uses
-  the in-scope 1–5 weights, normalized to 100%; there is no second P0 mapping
+- normalize the step-share mapping over the plan's declared step set; a 1–5
+  plan uses the 1–5 weights, normalized to 100%, and a plan that carries the
+  6–10 tail normalizes the full mapping; there is no second mapping
 - `split_release_task_target = largest_remainder(release.tasks_min, release.splits)`
 - `split_candidate_task_target = largest_remainder(candidate_task_target, release.splits)`
 - for each split:
@@ -37,6 +38,12 @@ TRANSFORM:
   `coverage_infeasible`; never drop a supported value
 - a release target over its cap → move units to slack; no slack →
   `cap_conflict`
+- a task-count target (category, meaning, or format) above the cell's supply
+  (`sum over eligible programs of min(candidate supply, remaining program
+  capacity)`) → `quota_target_infeasible` with `remaining = supply`; no eligible
+  program → `quota_target_unassigned` with `remaining = 0`; the plan target
+  stays. Clue and reduction-form rows are occurrence targets and are not
+  checked by this formula.
 
 WRITE:
 
@@ -59,14 +66,17 @@ TRANSFORM:
 - assign each family atomically to one split, ordered by capacity descending
   then `sha256(seed || family_id)`, to the split with the largest positive
   target-minus-capacity deficit; ties in train, validation, test order
+- on a plan revision, pin every family with accepted tasks to its previous
+  split before the greedy runs; only families without accepted tasks are
+  ordered, and their capacity is added on top of the pinned total
 - `split_capacity[split] = sum(family_capacity)`; zero or below target →
   `split_capacity_short`
 - `usable_program_count` below `policy.usable_floor` → record
   `program_floor_short` against `(split, 0, target_category, pool)`
 - no family task quota, family task reasoning step quota, or per-family target
   count: the family is the split and isolation unit, not the quota unit
-- no family-and-step construction attempt budget; per-request budgets belong to
-  `03b`
+- no family-and-step construction attempt budget; the program effort ceiling
+  and per-request budgets belong to `03b`
 
 WRITE:
 
@@ -82,8 +92,9 @@ TRANSFORM:
   `split_candidate_task_target`, every supported value has a target of at least
   1, every value is inside its bounds or a conflict is recorded, every family
   has exactly one split, every split capacity reaches its target or
-  `split_capacity_short` is recorded, and every target has a capable program or
-  `quota_target_unassigned` is recorded
+  `split_capacity_short` is recorded, every target has a capable program or
+  `quota_target_unassigned` is recorded, and every task-count target's new
+  demand is within its cell supply or `quota_target_infeasible` is recorded
 - the plan is a target; the target ledger carries what construction accepted
 
 WRITE:

@@ -79,10 +79,11 @@ keeps the committed bytes; a row with the same `task_id` and a different content
 hash aborts the force with exit 1 and leaves the committed part in place.
 
 `test_run_contract_dev_sample` — `--dev-sample` runs the release scheduler with
-a 500-task target from a 50–100-program deterministic hash-order slice and no
-candidate oversampling. `run.json` records `run_mode = dev_sample`, the target,
-the program count, and the oversampling factor; the output is marked as a dev
-sample and is never exported as a release.
+a 500-task target from a 50–100-program deterministic hash-order slice, no
+candidate oversampling, and a 5% per-program cap. `run.json` records
+`run_mode = dev_sample`, the target, the program count, the oversampling factor,
+and the per-program share; the output is marked as a dev sample and is never
+exported as a release.
 
 `test_run_contract_top_up` — `--add-tasks N` writes a new plan revision whose
 release task count is `accepted + N`, reuses every accepted `task_id` and

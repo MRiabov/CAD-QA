@@ -397,35 +397,47 @@ meaning.
 - **Context:** A run computes one CadQuery execution per program in `02b`, under
   a 30-second timeout and one child per active shard
   ([`02b-execute-cadquery.md#execution-boundary`](pipeline/02b-execute-cadquery.md#execution-boundary)).
-  Concurrency is
-  `min(--jobs, journal_shard_count, floor(available_memory / (memory_limit_bytes + worker_resident_bytes)))`
+  Concurrency is the minimum of `--jobs`, `journal_shard_count`, and
+  `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`
   ([`run-contract.md#45-concurrency`](run-contract.md#45-concurrency)). For
   1,000 programs at the 30-second timeout and 16 active children the bound is
   about 31 minutes; 1,500 programs is about 47 minutes; a host that admits 6
   children takes about 83 minutes for 1,000 programs and 2.1 hours for 1,500.
-  `02c` build CAD graph, `03b` construct task definitions, `04` render prompt
-  and choices, and `05` validate and export release are estimated at about a
-  minute together `[unverified — needs a measured run]`. `02b` executes the
+  `02c`, `03a`–`05` are not about a minute. Measured 2026-11-29 on
+  `w5-plan-full-pool/run0002` (1,500 selected, `--jobs 4`): `02c` 227.2 s,
+  `03a` 60.2 s, `03b` 384.8 s for 8,250 definitions, and the `03c`
+  controller re-entry 420.1 s for no new rows. Measured 2026-12-01 on the
+  task-balancing measurement run with `02b` warm (1,475 units reused):
+  `03a` 58.7 s plus about 65 s for the replan, `03b` four passes
+  210.1 + 109.8 + 18.0 + 99.4 s for 107 definitions, and the whole run
+  13.5 minutes. The construction search, not graph work, is the second
+  wall-time owner. `02b` executes the
   selected CadQuery programs, so no generator change can shorten an execution;
   the only levers are concurrency, the per-child limit, and the cache. The typed
   graph, the UUID logical type, dictionary encoding, and the column handles of
   `DS-ADR-14` serve correctness, determinism, artifact size, and scan cost. They
   do not move run wall time materially.
 - **Decision:** Run wall time is bounded by
-  `N_programs × (t_02a + t_02b + t_02c) / concurrency`, where concurrency is the
-  bound above, and `02b` owns it. A change to `02c`, `03b`, `04`, `05`, the
-  graph schema, an ID width, or an in-process graph representation is not
-  justified by run wall time. Once `02b` is cached, `03a`–`05` are the whole
-  cost of a replan; that is the only place where pipeline work is a performance
-  concern, and a change there must cite a measured improvement. A performance
-  proposal names the bound it moves, the unit, and the measured or derived
-  number. A proposal that does not is moot: raise it to the owner as a question;
-  do not implement it. Optimizing `02b` is scheduling only — concurrency,
-  `journal_shard_count`, the per-child limit, and the cache hit rate — and a
-  changed per-child limit is a new execution environment and a new `02b` cache
-  key.
+  `N_programs × (t_02a + t_02b + t_02c) / concurrency` before `02b` is cached,
+  and by the construction search after it. `02b` owns the cold execution; `03b`
+  owns the replan. A change to `02c`, `03b`, `04`, `05`, the graph schema, an ID
+  width, or an in-process graph representation is not justified by `02b`
+  execution. Once `02b` is cached, `03a`–`05` are the whole cost of a
+  replan, and a change there is justified when it cites a measured
+  improvement. The replan budget is under 2 minutes warm; the fill budget is
+  about 20–30 minutes of construction CPU for 10,000 tasks plus `02b`. A
+  performance proposal names the bound it moves, the unit, and the measured or
+  derived number. A proposal that does not is moot: raise it to the owner as a
+  question; do not implement it. Optimizing `02b` is scheduling only —
+  concurrency, `journal_shard_count`, the per-child limit, and the cache hit
+  rate — and a changed per-child limit is a new execution environment and a new
+  `02b` cache key.
 - **Consequences:** Agents cite this decision and raise a graph-representation
-  or ID-width performance concern to the owner instead of implementing it.
+  or ID-width performance concern to the owner instead of implementing it. A
+  replan that re-searches the same question or re-censuses the pool is a defect
+  against the 2-minute budget; the search memo and the census cache are the
+  changes that move it
+  ([`03b-construct-task-definitions/d-fill-scheduler.md#search-memo`](pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md#search-memo)).
   Capacity planning reads the documented constants; the bound above is
   arithmetic from the timeout and the admission rule, not a benchmark. The
   dataset generator's optimization work is the cache and resume rule
@@ -550,7 +562,11 @@ meaning.
 
 ## DS-ADR-19 — The transfer overlap check is P1, not P0
 
-- **Status:** accepted (2026-11-27).
+- **Status:** accepted (2026-11-27); amended 2026-12-02: the
+  `--external-benchmark*` flags are optional at every scope. The P1 release
+  gate requires no benchmark set, because `05` reads none at P1 and the
+  same-CAD-model audit is a separate P1 audit (`DS-ADR-16`). A supplied set is
+  still validated, hashed, and recorded as provenance.
 - **Context:** PRD R-16 is P1, and the plan defers the
   `ExternalBenchmarkProgramSet` to `P1-W2`, but `DS-ADR-16` made the exact-text
   overlap a blocking P0 check and the run contract required
@@ -559,12 +575,15 @@ meaning.
 - **Decision:** P0 runs no transfer overlap check and reads no benchmark set.
   The benchmark set, the exact-text overlap, and the same-CAD-model audit are
   one P1 deliverable. `external_benchmark` is nullable in `run.json`, and the
-  `--external-benchmark*` flags are required only at P1 when `--to` includes
-  `05`. The release manifest's four benchmark fields are null at P0. `DS-ADR-16`
+  `--external-benchmark*` flags are optional: a run that supplies them records
+  the identity, a run that omits them records null fields, and no run is
+  required to supply a set. The release manifest's four benchmark fields are
+  null when no set is supplied. `DS-ADR-16`
   still defines the artifact's shape, pinning, and identity, but its P0 check
   and its P0 blocking rule are superseded.
-- **Consequences:** A P0 export blocks on no benchmark input, so the P0-W2
-  skeleton and the first P0 release can run without a P1 artifact. The P0
+- **Consequences:** No export blocks on a benchmark input, so the P0-W2
+  skeleton, the first P0 release, and a P1 run that reaches `05` all run
+  without a P1 artifact. The P0
   release makes no R-16 claim; R-16 is measured in the P1 release. The benchmark
   fields remain excluded from `release_id` and included in `run_id` at P1.
 
@@ -678,17 +697,19 @@ meaning.
   recorded limit, and a change to a limit was invisible to `run_id`. Copying the
   numbers into the run manifest would duplicate their home; scattering them
   through code defaults would hide a release-affecting policy in code.
-- **Decision:** `generator/config/scope-constants.yaml` is the one versioned
-  policy file per implementation scope. It carries the graph limits, the probe
-  constants, the four construction-cost limits, the import/preload measurement,
-  and the distribution and pool that produced each measured number. The run
-  manifest records its version and SHA-256 in `policy_files.scope_constants` and
-  includes that entry in `run_id`. The file's `implementation_scope` must equal
-  the manifest's. `02c`, `02b`, `03a`, and `03b` read the file; none recomputes
-  a value. The per-program execution timings are a separate `02b` report that is
-  excluded from the deterministic runtime hash, and construction yield is a
-  devtool report on a 50–100-program draw. The full contract is
-  [`scope-constants.md`](scope-constants.md).
+- **Decision:** `generator/config/<scope>/scope-constants.yaml` is the versioned
+  policy file for that implementation scope. P0's record is
+  `generator/config/scope-constants.yaml`; P1's is
+  `generator/config/p1/scope-constants.yaml`. It carries the graph limits, the
+  probe constants, the four construction-cost limits, the import/preload
+  measurement, and the distribution and pool that produced each measured number.
+  The run manifest records its version and SHA-256 in
+  `policy_files.scope_constants` and includes that entry in `run_id`. The file's
+  `implementation_scope` must equal the manifest's. `02c`, `02b`, `03a`, and
+  `03b` read the file; none recomputes a value. The per-program execution
+  timings are a separate `02b` report that is excluded from the deterministic
+  runtime hash, and construction yield is a devtool report on a 50–100-program
+  draw. The full contract is [`scope-constants.md`](scope-constants.md).
 - **Consequences:** A limit change is a policy revision and a new run, not a
   quiet code change. The distribution makes a measured limit auditable and keeps
   a provisional default visibly provisional. Timing and yield are measurements,
@@ -836,3 +857,46 @@ meaning.
   `graph_artifact_sha256` values must read `graph_artifact_hash_scheme`: a
   cross-scheme comparison recomputes or is meaningless. A new scheme is a
   declared revision with its own recompute, not a silent edit to the encoder.
+
+## DS-ADR-28 — Task reasoning step counts are policy values, not scope constants
+
+- **Status:** accepted (2026-12-01).
+- **Context:** The step count was split between scope and code. A P0 run
+  stopped at 5 because `SupportStepCounts` rejected every other scope, the
+  census clamped every bound at 10, and the plan clamped its cell projection at
+  `p0MaxPlanStep`. `maxTaskReasoningStepCountForScope` returned 5 or 10. The
+  balance policy already carried the 1–10 mix, so the numbers were duplicated
+  in three places and a new tier needed a code change. That contradicts the
+  release rule that a tier is a policy value: the step set is data, and the
+  sampler should not know a maximum.
+- **Decision:** The planned step set is every positive
+  `task_reasoning_step_share` key at or below
+  `max_task_reasoning_step_count`; zero takes the largest positive share key.
+  The manifest stores the highest planned step. `03a` passes the set to the
+  support derivation, writes one row per value and step, and allocates the
+  split step quotas from the same set. The census bound is not capped by a
+  constant: the graph reports the chain it can carry, and the plan maximum is
+  the highest supported planned step. `03b` schedules to that plan maximum.
+  Scope selects the vocabulary and the release gate, not the step number.
+  Scope-specific policy lives under `generator/config/<scope>/balance.yaml`
+  (`p0`, `p1`, then `p2`); `--balance` still overrides it. A step named by a
+  share but absent from the scoped support table is an input error, not a
+  silent shortfall.
+- **Consequences:** Adding step 15 or 20 is a YAML edit: add the share key and
+  raise `max_task_reasoning_step_count` (or leave it zero). No Go constant, test
+  literal, or support-scope branch changes. The P0 file stays at 5 and the P1
+  file enables the tail; the 6–10 release gate is unchanged and still decides
+  what a release may claim. Sampling policy is not part of the `02b`/`02c`
+  unit identity, so a share or cap change reuses the graphs and does not
+  re-execute a CadQuery program. The `03b` question-keyed search memo is the
+  reuse path for a changed sample count
+  ([`d-fill-scheduler.md#search-memo`](pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md#search-memo));
+  a changed request set re-scores and re-runs `03b`, but an answered question
+  returns from the memo without a second search and the `02b`/`02c` artifacts
+  are reused. The memo lives in the shared cache, so a new run directory for the
+  same graphs reads it. A memo hit skips the search but not the part decode;
+  the decode is one sweep per part and is not the search cost the memo removes
+  ([`d-fill-scheduler.md#part-residency`](pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md#part-residency)).
+  Tests assert the
+  relationship (manifest maximum equals the highest planned step, a configured
+  20-step policy plans 20), not a literal 5 or 10.

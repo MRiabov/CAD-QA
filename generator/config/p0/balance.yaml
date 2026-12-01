@@ -1,0 +1,121 @@
+# Balance policy for a dataset release.
+#
+# `03a` allocate task quotas reads this file when planning. `05` validate and
+# export release reads the same file when checking the release. The manifest
+# records the version and file hash, so a release names the policy that produced
+# it.
+#
+# This file carries every tunable quota and balance number. It is not a scope:
+# coverage and implementation scope come from the task reasoning step support
+# tables, which are derived from the priority marks in the requirements. A value
+# above the release scope is ignored here, and a value in scope but absent here
+# takes its dimension defaults.
+#
+# Comments are not data. `# p0` and `# p1` mark when a number is used, so a
+# later split cuts there. A marker says nothing about when a check blocks:
+# that follows the requirement priority.
+
+version: 1
+
+# p0
+release:
+  tasks_min: 10000
+  programs_min: 1000
+  built_shape_min_share: 0.95
+  # A floor, not the sum of `task_reasoning_step_share`: the default mix sums
+  # to 0.85, leaving five points of headroom above this floor.
+  three_or_more_step_min_share: 0.80
+  cad_model_max_share: 0.01
+  # Absolute share a release may drift from `splits` and
+  # `task_reasoning_step_share`. `03a` plans the exact counts; construction
+  # rejections move the release off them.
+  share_tolerance: 0.01
+  splits:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+  # p1
+  distinct_answer_min: 1000
+  correct_answer_max_share: 0.01
+  # 03b builds this multiple of the release task floor as the candidate pool.
+  candidate_oversampling: 2
+  # The 03d bounded one-for-one clue-row repair.
+  repair_swaps: 100
+
+# p0
+# The thesis mix. The 6-10 tail is P1. A P0 release normalizes the in-scope 1-5
+# weights to 100%; there is no second P0 mapping.
+task_reasoning_step_share:
+  1: 0.05
+  2: 0.10
+  3: 0.30
+  4: 0.25
+  5: 0.15
+  # p1
+  6: 0.07
+  7: 0.04
+  8: 0.02
+  9: 0.01
+  10: 0.01
+
+# The highest step the plan may target. Zero takes the largest positive
+# task_reasoning_step_share key, so adding a tier is a share-map edit first.
+max_task_reasoning_step_count: 5
+
+# p0
+expansion:
+  rounds: 3
+  growth_share_per_round: 0.20
+
+# The fill scheduler's count budgets. The attempt and search budgets are per
+# request; the totals bound one run. See d-fill-scheduler.md.
+fill:
+  batch_size: 1000
+  max_rounds: 3
+  # Zero derives the total from the plan's candidate task target; the
+  # estimates are the measured dev-sample spend per definition
+  # (d-fill-scheduler.md#budgets-and-stop-details).
+  max_total_attempts: 0
+  max_total_expansions: 0
+  attempts_per_candidate_task: 10
+  expansions_per_candidate_task: 100000
+  attempt_budget: 20
+  search_budget: 20000
+  # One step above a program's measured maximum may be explored.
+  exploration_budget: 1
+  # Bound one program's witnesses in one plan revision. Zero is unlimited.
+  program_attempt_ceiling: 500
+  # One request's share of the per-program attempt ceiling.
+  cell_attempt_share: 0.5
+
+# A dimension may carry `values: {<value>: {min, max, target}}` to override one
+# value. Absent `min`, `max`, and `target` take the dimension meaning above.
+# `target: equal` is an equal share among the supported values.
+# p0
+dimensions:
+  # Over tasks.
+  target_category:
+    max: 0.25
+
+  # Over clue occurrences.
+  clue_type:
+    max: 0.25
+
+  # Over tasks.
+  answer_format:
+    min: 0.05
+    max: 0.25
+
+  # Over tasks. The clue-floor adjustment in `03a` wins over any `target` here.
+  answer_meaning:
+    min: 0.01
+    max: 0.10
+
+  # P0 reports the imbalance and blocks when it is severe. The bounds are
+  # multiples of the conditional share.
+  clue_reduction_form:
+    severe:
+      below: 0.25
+      above: 4.0
+    # p1
+    target: equal

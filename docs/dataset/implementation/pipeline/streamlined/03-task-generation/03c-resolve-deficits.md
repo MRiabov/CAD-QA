@@ -36,8 +36,11 @@ TRANSFORM:
   capability → `capacity_deficit`; none → `capability_deficit`; a capability
   that yields no valid task is a `construction_deficit` or `constructor_deficit`
 - `capacity_deficit` → `ProgramReassignmentRequest` first; `ProgramRequest` when
-  the active pool has no unassigned family or unused capacity for the target, or
-  when a reserve row satisfies a metadata-visible target the active pool cannot
+  the active pool has no unassigned family or unused capacity for the target,
+  or when a reserve row satisfies a metadata-visible target the active pool
+  cannot; the request names the split's families (split-capacity short) or the
+  families whose roll-up reports the capability, and `01b` promotes a matching
+  reserve row before it extends the selection
 - a `ProgramSelectionDelta` that adds no program is an accepted miss with reason
   `no_eligible_program`; do not re-enter `01c`, `01d`, `02a`, `02b`, or `02c`
   for an empty delta
@@ -78,6 +81,8 @@ TRANSFORM:
   stamped into the plan by `03a`
 - stop when the deficit is filled, the expansion budget is reached, the deficit
   is structurally infeasible, or the owner accepts the miss
+- every decision records the row's remaining count, so `03b` does not retry a
+  settled row at the same demand;
 - a settled ledger — at least one decision and no pending program request or
   reassignment — returns without re-entering `03b`; a forced pass bypasses the
   guard

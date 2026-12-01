@@ -288,6 +288,7 @@ export interface LedgerPage<Row> {
   available: boolean;
   path: string;
   reason: string | null;
+  summary?: string | null;
   total: number;
   offset: number;
   limit: number;
@@ -330,4 +331,31 @@ export interface ResidualLedgerRow {
   differential_version: string;
   tolerance_policy_sha256: string;
   [key: string]: unknown;
+}
+
+export interface TargetLedgerRow {
+  pipeline_stage: string;
+  split: string;
+  task_reasoning_step_count: number;
+  quota_dimension: string;
+  dimension_value: string;
+  cadevolve_program_family_id: string | null;
+  accepted_count: number;
+  rejected_count: number;
+  remaining_count: number;
+  deficit_class: string | null;
+  allocation_detail: string | null;
+  attempt_count: number;
+}
+
+export interface ReleaseSelectionRow {
+  split: string;
+  task_reasoning_step_count: number;
+  quota_dimension: string;
+  dimension_value: string;
+  release_target_count: number;
+  release_maximum: number;
+  selected_count: number;
+  disposition: string;
+  detail: string | null;
 }

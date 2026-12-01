@@ -1,0 +1,167 @@
+# Implementation-scope constants for P1.
+#
+# P1 has not been measured separately. These are the P0 values carried
+# forward unchanged, so a P1 run uses the same limits until a P1
+# measurement replaces one entry and bumps this file's version.
+#
+# One file per implementation scope. The contract is
+# docs/dataset/implementation/scope-constants.md. The run manifest records this
+# file's version and hash under policy_files.scope_constants, and the file's
+# implementation_scope must equal the manifest's implementation_scope.
+#
+# These values are provisional contract defaults. A measured value replaces one
+# entry's value and sets source: measured with the distribution that produced it
+# and a non-null measured_from block. Do not change a value without a new
+# version and a new run.
+#
+# Version 4 re-took the two graph-limit distributions after the volume-neutral
+# region fix brought the captured set to 96 programs; the chosen values did not
+# change. Version 2 first measured them over the P0-W3a 100-program slice (pool
+# hash in measured_from). Version 5 measured the four construction limits from
+# the P0-W4b yield run over that same 100-program pool (89 accepted graphs): the
+# values are confirmed
+# as the work budgets, and each distribution records how often its bound binds.
+# The probe constants stay contract defaults; no pass has varied them.
+
+schema_version: 1
+version: 5
+implementation_scope: p1
+
+measured_from:
+  program_pool_sha256: "43e410e831bc261e6160f32c800979ad7bba23a075f59a052de7b1847d904675"
+  program_count: 100
+  measured_at: "2026-11-28"
+
+constants:
+  # Rounding rule: the smallest multiple of 100 at or above the observed
+  # maximum. The bound rejects a program rather than truncating a state, so a
+  # future pool above it is a by_design state_size_limit rejection.
+  max_state_entities:
+    value: 2100
+    source: measured
+    distribution:
+      statistic: max
+      sample_size: 1317
+      minimum: "4"
+      p50: "26"
+      p90: "214"
+      p99: "532"
+      maximum: "2054"
+      sha256: "bea1c835d9b63aa436a9e1d08958424eb2d271dfaf133cb588003315425d0365"
+
+  # Rounding rule: the bound stays at the declared vocabulary width. The
+  # observed p90 is 175 members, but a class that wide is a coplanar facelet
+  # set, and emitting it whole multiplies the dense pair rows; the distribution
+  # is recorded so the choice is auditable.
+  max_anchor_class_size:
+    value: 8
+    source: measured
+    distribution:
+      statistic: p90
+      sample_size: 11225
+      minimum: "1"
+      p50: "4"
+      p90: "175"
+      p99: "425"
+      maximum: "645"
+      sha256: "eb0137cbba383f8db85e4428147c46840d65c977ca458fac0aabc294ef68d9cd"
+
+  probe_grid_mm:
+    value: "0.1"
+    source: contract_default
+    distribution: null
+
+  probe_sampling_tolerance_mm:
+    value: "0.1"
+    source: contract_default
+    distribution: null
+
+  probe_offset_limit_mm:
+    value: "1"
+    source: contract_default
+    distribution: null
+
+  probe_attempt_limit:
+    value: 32
+    source: contract_default
+    distribution: null
+
+  # The 200 bound is the work budget, not a coverage bound. It covers the median
+  # projection fully (p50 46); 5,144 of 40,041 attempts (12.8%) hold more
+  # candidates and are truncated. The 89-program sample yielded 47.1 definitions
+  # per program at this bound, so the p99 tail (684) is not raised.
+  max_construction_candidates:
+    value: 200
+    source: measured
+    distribution:
+      statistic: p50
+      sample_size: 40041
+      minimum: "1"
+      p50: "46"
+      p90: "256"
+      p99: "684"
+      maximum: "1026"
+      sha256: "46bb124464284d16993725c890d9671cdb3084743891d1192f5de761380b4924"
+
+  # The search considers at most 64 facts, so the observed maximum is the bound
+  # itself; 21,870 of 40,041 attempts (54.6%) reach it. The cap is the measured
+  # work bound, and the yield report is the evidence that it is sufficient.
+  max_construction_facts:
+    value: 64
+    source: measured
+    distribution:
+      statistic: p90
+      sample_size: 40041
+      minimum: "0"
+      p50: "64"
+      p90: "64"
+      p99: "64"
+      maximum: "64"
+      sha256: "646b76deebfdd4f655ef08a8dee528357f4e387ac4f6c9f7314e73d9adf727c9"
+
+  # Most searches are cheap (p50 52, p90 3,000). 1,527 attempts (3.8%) reach the
+  # 20,000 cap, so their recorded count is the censoring point, not the work they
+  # would have needed. The cap is confirmed as the budget; the deficits it
+  # produces are 41 of 8,900 planned targets.
+  max_cover_expansions:
+    value: 20000
+    source: measured
+    distribution:
+      statistic: p90
+      sample_size: 40041
+      minimum: "0"
+      p50: "52"
+      p90: "3000"
+      p99: "20004"
+      maximum: "20006"
+      sha256: "856f03b8f9f5682f5e785ce9f0f01d7c2f5f36ed1682c12b1f99408bcc9f174f"
+
+  # The observed maximum is five rechecks, below the declared chain ceiling for
+  # P1's ten-step tasks, so the bound never binds.
+  max_validity_rechecks:
+    value: 64
+    source: measured
+    distribution:
+      statistic: max
+      sample_size: 40041
+      minimum: "0"
+      p50: "0"
+      p90: "2"
+      p99: "3"
+      maximum: "5"
+      sha256: "b9ddce1de194a7593772a556e33b7ccced2e2b7c71dc8c65afa0e5bad289732f"
+
+import_measurement:
+  import_seconds: "1.595"
+  preloaded_rss_bytes: 485502976
+  measured_at: "2026-11-28"
+  host_class: "linux/amd64"
+  distribution:
+    statistic: p50
+    sample_size: 5
+    minimum: "1.578"
+    p50: "1.595"
+    p90: "1.616"
+    p99: "1.616"
+    maximum: "1.616"
+    sha256: "148418dd7b8be619c0652b54aa860d780b926ce48d7456ab2f270ac036425577"

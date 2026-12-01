@@ -289,7 +289,7 @@ func assertAnswerContract(t *testing.T, definition iocontracts.TaskDefinition) {
 			t.Fatalf("clue %d provenance has no value kind", clue.Order)
 		}
 		if provenance.Method == nil && provenance.CadQueryProfileKind == nil {
-			t.Fatalf("clue %d provenance names no operation or profile expression", clue.Order)
+			t.Fatalf("clue %d provenance names no operation or capabilityProfile expression", clue.Order)
 		}
 	}
 }
@@ -428,9 +428,9 @@ func oracleAxis(clues []iocontracts.TaskClue) string {
 func oraclePlan(program iocontracts.NormalizedProgram, record taskOracleRecord) iocontracts.TaskQuotaPlan {
 	step := record.Task.TaskReasoningStepCount
 	targets := []iocontracts.QuotaTarget{
-		{TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionTargetCategory, DimensionValue: record.Task.TargetCategory, Minimum: 1, QuotaTargetCount: 1, Maximum: 1, Priority: iocontracts.PriorityCoverage},
-		{TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionAnswerMeaning, DimensionValue: record.Task.AnswerMeaning, Minimum: 1, QuotaTargetCount: 1, Maximum: 1, Priority: iocontracts.PriorityCoverage},
-		{TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionAnswerFormat, DimensionValue: record.Task.AnswerFormat, Minimum: 1, QuotaTargetCount: 1, Maximum: 1, Priority: iocontracts.PriorityCoverage},
+		{Split: iocontracts.SplitTrain, TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionTargetCategory, DimensionValue: record.Task.TargetCategory, Minimum: 1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1, Priority: iocontracts.PriorityCoverage},
+		{Split: iocontracts.SplitTrain, TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionAnswerMeaning, DimensionValue: record.Task.AnswerMeaning, Minimum: 1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1, Priority: iocontracts.PriorityCoverage},
+		{Split: iocontracts.SplitTrain, TaskReasoningStepCount: step, QuotaDimension: iocontracts.DimensionAnswerFormat, DimensionValue: record.Task.AnswerFormat, Minimum: 1, ReleaseTargetCount: 1, ReleaseMaximum: 1, CandidateTargetCount: 1, CandidateMaximum: 1, Priority: iocontracts.PriorityCoverage},
 	}
 	return iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
@@ -441,9 +441,6 @@ func oraclePlan(program iocontracts.NormalizedProgram, record taskOracleRecord) 
 			program.CadevolveProgramFamilyID: {
 				CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
 				Split:                    iocontracts.SplitTrain,
-				TaskQuota:                1,
-				TaskReasoningStepQuotas:  map[int]int{step: 1},
-				QuotaTargets:             targets,
 			},
 		},
 	}
@@ -632,15 +629,15 @@ func oracleProvenanceCheck(graph *graphView, check taskOracleCheck) (*iocontract
 			return nil, err
 		}
 		if len(members) != 1 {
-			return nil, fmt.Errorf("the profile descriptor resolves to %d profiles, want 1", len(members))
+			return nil, fmt.Errorf("the capabilityProfile descriptor resolves to %d profiles, want 1", len(members))
 		}
 		expression, ok := graph.cadqueryProfileExpression(members[0])
 		if !ok {
-			return nil, fmt.Errorf("the profile descriptor has no profile expression")
+			return nil, fmt.Errorf("the capabilityProfile descriptor has no capabilityProfile expression")
 		}
 		return &expression, nil
 	}
-	return nil, fmt.Errorf("a provenance clue names neither an operation nor a profile")
+	return nil, fmt.Errorf("a provenance clue names neither an operation nor a capabilityProfile")
 }
 
 func resolveOracleDescriptor(graph *graphView, descriptor taskOracleDescriptor) ([]uuid.UUID, error) {

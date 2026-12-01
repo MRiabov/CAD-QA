@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   fetchAbsenceLedger,
   fetchFacets,
+  fetchReleaseSelection,
   fetchResidualLedger,
   fetchReview,
   fetchReviewCoverage,
@@ -11,6 +12,7 @@ import {
   fetchTasks,
   submitGoldVerdict,
   submitReview,
+  fetchTargetLedger,
 } from "./api";
 import type { TaskQuery } from "./api";
 import { CoverageView } from "./CoverageView";
@@ -24,6 +26,7 @@ import type {
   Facets,
   GoldVerdict,
   LedgerPage,
+  ReleaseSelectionRow,
   ResidualLedgerRow,
   ReviewCell,
   ReviewCoverage,
@@ -31,11 +34,12 @@ import type {
   ReviewVerdict,
   ScenePayload,
   TaskDetail as TaskDetailType,
+  TargetLedgerRow,
   TaskPage,
   TaskReview,
 } from "./types";
 
-type View = "tasks" | "coverage" | "absence" | "residual";
+type View = "tasks" | "coverage" | "absence" | "residual" | "targets" | "selection";
 
 const INITIAL_QUERY: TaskQuery = {
   offset: 0,
@@ -62,6 +66,31 @@ const ABSENCE_COLUMNS: LedgerColumn[] = [
   { key: "reason_code", label: "reason" },
   { key: "disposition", label: "disposition" },
   { key: "evidence", label: "evidence" },
+];
+
+const TARGET_LEDGER_COLUMNS: LedgerColumn[] = [
+  { key: "split", label: "split" },
+  { key: "task_reasoning_step_count", label: "steps" },
+  { key: "quota_dimension", label: "dimension" },
+  { key: "dimension_value", label: "value" },
+  { key: "accepted_count", label: "accepted" },
+  { key: "rejected_count", label: "rejected" },
+  { key: "remaining_count", label: "remaining" },
+  { key: "deficit_class", label: "deficit" },
+  { key: "allocation_detail", label: "detail" },
+  { key: "cadevolve_program_family_id", label: "family" },
+];
+
+const RELEASE_SELECTION_COLUMNS: LedgerColumn[] = [
+  { key: "split", label: "split" },
+  { key: "task_reasoning_step_count", label: "steps" },
+  { key: "quota_dimension", label: "dimension" },
+  { key: "dimension_value", label: "value" },
+  { key: "selected_count", label: "selected" },
+  { key: "release_target_count", label: "target" },
+  { key: "release_maximum", label: "maximum" },
+  { key: "disposition", label: "disposition" },
+  { key: "detail", label: "detail" },
 ];
 
 const RESIDUAL_COLUMNS: LedgerColumn[] = [
@@ -105,6 +134,8 @@ export default function App() {
   const [ledgerOffset, setLedgerOffset] = useState(0);
   const [absence, setAbsence] = useState<LedgerPage<AbsenceLedgerRow> | null>(null);
   const [residual, setResidual] = useState<LedgerPage<ResidualLedgerRow> | null>(null);
+  const [targets, setTargets] = useState<LedgerPage<TargetLedgerRow> | null>(null);
+  const [selection, setSelection] = useState<LedgerPage<ReleaseSelectionRow> | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loadedDetail, setLoadedDetail] = useState<LoadedDetail | null>(null);
   const [loadedScene, setLoadedScene] = useState<LoadedScene | null>(null);
@@ -199,16 +230,24 @@ export default function App() {
   }, [view, pageVersion, queueVersion]);
 
   useEffect(() => {
-    if (view === "tasks") return;
+    if (view === "tasks" || view === "coverage") return;
     let cancelled = false;
     const loader =
       view === "absence"
         ? fetchAbsenceLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
             if (!cancelled) setAbsence(value);
           })
-        : fetchResidualLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
-            if (!cancelled) setResidual(value);
-          });
+        : view === "residual"
+          ? fetchResidualLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
+              if (!cancelled) setResidual(value);
+            })
+          : view === "targets"
+            ? fetchTargetLedger(ledgerOffset, LEDGER_LIMIT).then((value) => {
+                if (!cancelled) setTargets(value);
+              })
+            : fetchReleaseSelection(ledgerOffset, LEDGER_LIMIT).then((value) => {
+                if (!cancelled) setSelection(value);
+              });
     loader.catch((reason: unknown) => {
       if (!cancelled) setError(String(reason));
     });
@@ -381,6 +420,8 @@ export default function App() {
             </option>
             <option value="absence">Absence ledger</option>
             <option value="residual">Residual ledger</option>
+            <option value="targets">Target ledger</option>
+            <option value="selection">Release selection</option>
           </select>
         </nav>
       </header>
@@ -440,12 +481,32 @@ export default function App() {
               limit={LEDGER_LIMIT}
               onPage={setLedgerOffset}
             />
-          ) : (
+          ) : view === "residual" ? (
             <LedgerView
               title="Dataset release geometry residual ledger"
               description="The CAD graph kernel-oracle differential result per drawn program. Derived and read-only."
               page={residual as LedgerPage<Record<string, unknown>> | null}
               columns={RESIDUAL_COLUMNS}
+              offset={ledgerOffset}
+              limit={LEDGER_LIMIT}
+              onPage={setLedgerOffset}
+            />
+          ) : view === "targets" ? (
+            <LedgerView
+              title="Live target ledger"
+              description="Accepted, rejected, and remaining counts per quota target, with the controller's deficit class and allocation detail. Read-only."
+              page={targets as LedgerPage<Record<string, unknown>> | null}
+              columns={TARGET_LEDGER_COLUMNS}
+              offset={ledgerOffset}
+              limit={LEDGER_LIMIT}
+              onPage={setLedgerOffset}
+            />
+          ) : (
+            <LedgerView
+              title="Release selection"
+              description="How each release target was filled from the accepted candidate pool, with the disposition and bound. Read-only."
+              page={selection as LedgerPage<Record<string, unknown>> | null}
+              columns={RELEASE_SELECTION_COLUMNS}
               offset={ledgerOffset}
               limit={LEDGER_LIMIT}
               onPage={setLedgerOffset}

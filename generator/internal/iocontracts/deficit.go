@@ -1,5 +1,7 @@
 package iocontracts
 
+// This file declares the 03 target ledger and the 03c control records.
+
 // DeficitClass is the closed deficit classification owned by 03c resolve
 // deficits. 03b records a class directly when it knows it; 03c classifies the
 // allocation detail 03a records.
@@ -16,25 +18,49 @@ const (
 )
 
 // AllocationDetail is the closed detail 03a records on an underfilled quota
-// target. It names the obstacle; 03c chooses the class.
+// target, plus the construction stop details 03b records. It names the obstacle;
+// 03c chooses the class.
 type AllocationDetail string
 
 const (
-	DetailCoverageInfeasible      AllocationDetail = "coverage_infeasible"
-	DetailAnswerMeaningInfeasible AllocationDetail = "answer_meaning_infeasible"
-	DetailClueCoverageInfeasible  AllocationDetail = "clue_coverage_infeasible"
-	DetailIdentityQuotaInfeasible AllocationDetail = "identity_quota_infeasible"
-	DetailCapConflict             AllocationDetail = "cap_conflict"
-	DetailSplitCapacityShort      AllocationDetail = "split_capacity_short"
-	DetailFamilyQuotaShort        AllocationDetail = "family_quota_short"
-	DetailQuotaTargetUnassigned   AllocationDetail = "quota_target_family_unassigned"
-	DetailFamilyTargetConflict    AllocationDetail = "family_quota_target_conflict"
-	DetailProgramFloorShort       AllocationDetail = "program_floor_short"
-	DetailConstructionBudget      AllocationDetail = "construction_budget"
+	DetailCoverageInfeasible        AllocationDetail = "coverage_infeasible"
+	DetailAnswerMeaningInfeasible   AllocationDetail = "answer_meaning_infeasible"
+	DetailClueCoverageInfeasible    AllocationDetail = "clue_coverage_infeasible"
+	DetailIdentityQuotaInfeasible   AllocationDetail = "identity_quota_infeasible"
+	DetailCapConflict               AllocationDetail = "cap_conflict"
+	DetailSplitCapacityShort        AllocationDetail = "split_capacity_short"
+	DetailQuotaTargetUnassigned     AllocationDetail = "quota_target_unassigned"
+	DetailQuotaTargetInfeasible     AllocationDetail = "quota_target_infeasible"
+	DetailProgramFloorShort         AllocationDetail = "program_floor_short"
+	DetailAttemptGate               AllocationDetail = "attempt_gate"
+	DetailSearchBudget              AllocationDetail = "search_budget"
+	DetailAnswerCandidatesExhausted AllocationDetail = "answer_candidates_exhausted"
+	DetailNoCover                   AllocationDetail = "no_cover"
 )
 
-// DeficitEntry is one quota target's remaining work.
-type DeficitEntry struct {
+// QuotaTargetRef identifies one quota target: split, task reasoning step count,
+// quota dimension, and dimension value.
+type QuotaTargetRef struct {
+	Split                  Split          `json:"split"`
+	TaskReasoningStepCount int            `json:"task_reasoning_step_count"`
+	QuotaDimension         QuotaDimension `json:"quota_dimension"`
+	DimensionValue         string         `json:"dimension_value"`
+}
+
+// ProgramFloorTarget is the synthetic quota target for a pool below the
+// selection policy's usable floor. Step 0 and value "pool" keep it out of the
+// task-cell vocabulary: it is a controller-level capacity row, not a task.
+var ProgramFloorTarget = QuotaTargetRef{
+	Split:                  SplitTrain,
+	TaskReasoningStepCount: 0,
+	QuotaDimension:         DimensionTargetCategory,
+	DimensionValue:         "pool",
+}
+
+// TargetRow is one live target count. The immutable target fields live in
+// TaskQuotaPlan.QuotaTargets, keyed by QuotaTargetRef; this row carries the
+// accepted, rejected, and remaining counts and the controller's decision.
+type TargetRow struct {
 	PipelineStage            PipelineStageStem `json:"pipeline_stage"`
 	QuotaTarget              QuotaTargetRef    `json:"quota_target"`
 	CadevolveProgramFamilyID *string           `json:"cadevolve_program_family_id"`
@@ -47,31 +73,32 @@ type DeficitEntry struct {
 	AttemptCount             int               `json:"attempt_count"`
 }
 
-// QuotaTargetRef identifies one quota target.
-type QuotaTargetRef struct {
-	TaskReasoningStepCount int            `json:"task_reasoning_step_count"`
-	QuotaDimension         QuotaDimension `json:"quota_dimension"`
-	DimensionValue         string         `json:"dimension_value"`
-}
-
-// ProgramFloorTarget is the synthetic quota target for a pool below the
-// selection policy's usable floor. Step 0 and value "pool" keep it out of the
-// task-cell vocabulary: it is a controller-level capacity row, not a task.
-var ProgramFloorTarget = QuotaTargetRef{
-	TaskReasoningStepCount: 0,
-	QuotaDimension:         DimensionTargetCategory,
-	DimensionValue:         "pool",
-}
-
-// DeficitLedger is the 03b/03c control document. The ledger is the only
-// artifact 03c writes: entries come from 03b and decisions from 03c.
-type DeficitLedger struct {
-	PlanVersion    int               `json:"plan_version"`
-	UpdateSequence int64             `json:"update_sequence"`
-	ExpansionRound int               `json:"expansion_round"`
-	Reassignments  map[string]int    `json:"reassignments"`
-	Entries        []DeficitEntry    `json:"entries"`
-	Decisions      []DeficitDecision `json:"decisions"`
+// TargetLedger is the 03a/03b/03c control document. It replaces the deficit
+// ledger (Q14): a deficit is target - accepted, so there is no second count
+// document. The measured ProgramCapabilityProfile is a separate Parquet table.
+type TargetLedger struct {
+	PlanVersion    int   `json:"plan_version"`
+	UpdateSequence int64 `json:"update_sequence"`
+	// PlanContentSHA256 names the plan content without its version. A 03b pass
+	// with the same content is a no-op: a plan version bump alone must not
+	// construct new definitions (00-end-to-end.md#walking-skeleton).
+	PlanContentSHA256 string `json:"plan_content_sha256"`
+	// FillComplete is true once the pass has run for PlanContentSHA256, even
+	// when it stopped on a round or budget bound.
+	FillComplete    bool           `json:"fill_complete"`
+	ExpansionRound  int            `json:"expansion_round"`
+	AttemptsSpent   int            `json:"attempts_spent"`
+	ExpansionsSpent int            `json:"expansions_spent"`
+	Reassignments   map[string]int `json:"reassignments"`
+	// ProgramAttempts is the actual construction and probe attempt spend per
+	// program in the current plan revision, keyed by program_sha256. It is the
+	// home of the per-program effort ceiling's remaining count.
+	ProgramAttempts map[string]int `json:"program_attempts"`
+	// ProgramProbes counts the bounded maximum-step probes per program in the
+	// current plan revision, keyed by program_sha256.
+	ProgramProbes map[string]int    `json:"program_probes"`
+	Rows          []TargetRow       `json:"rows"`
+	Decisions     []DeficitDecision `json:"decisions"`
 }
 
 // ProgramRequestMode is how a ProgramRequest asks 01b to expand the pool.
@@ -82,9 +109,8 @@ const (
 	RequestTarget ProgramRequestMode = "target"
 )
 
-// QuotaCapability is the quota dimension and value no family profile can
-// supply. A capability is not a clue constructor: an answer meaning or answer
-// format has no constructor of its own.
+// QuotaCapability is the quota dimension and value no measured capability
+// table can supply.
 type QuotaCapability struct {
 	Dimension QuotaDimension `json:"quota_dimension"`
 	Value     string         `json:"dimension_value"`
@@ -95,8 +121,10 @@ type QuotaCapability struct {
 type ReassignmentKind string
 
 const (
-	ReassignmentRaiseAttemptBudget ReassignmentKind = "raise_attempt_budget"
-	ReassignmentAddFamilyQuota     ReassignmentKind = "add_family_quota"
+	ReassignmentAddFamilyTaskCapacity ReassignmentKind = "add_family_capacity"
+	ReassignmentRelaxTarget           ReassignmentKind = "relax_target"
+	ReassignmentRaiseRequestAttempts  ReassignmentKind = "raise_request_attempts"
+	ReassignmentNoChange              ReassignmentKind = "no_change"
 )
 
 // ReassignmentChange is one residual plan change. The fast loop applies it
@@ -112,7 +140,6 @@ type ReassignmentChange struct {
 type ProgramReassignmentRequest struct {
 	QuotaTarget             QuotaTargetRef     `json:"quota_target"`
 	CurrentFamilyAssignment FamilyAssignment   `json:"current_family_assignment"`
-	CurrentFamilyQuota      int                `json:"current_family_quota"`
 	AcceptedCounts          map[string]int     `json:"accepted_counts"`
 	RemainingCounts         map[string]int     `json:"remaining_counts"`
 	UnassignedFamilies      []string           `json:"unassigned_families"`
@@ -147,7 +174,7 @@ type AcceptedMiss struct {
 	PlanVersion    int            `json:"plan_version"`
 }
 
-// DeficitDecisionKind is the closed response to one deficit entry.
+// DeficitDecisionKind is the closed response to one ledger row.
 type DeficitDecisionKind string
 
 const (
@@ -157,14 +184,18 @@ const (
 	DecisionNoRequest      DeficitDecisionKind = "no_request"
 )
 
-// DeficitDecision is 03c's ruling on one deficit entry. Exactly one payload is
+// DeficitDecision is 03c's ruling on one ledger row. Exactly one payload is
 // non-nil for a request or miss; a no-request ruling carries only its note.
 type DeficitDecision struct {
-	DecisionKind   DeficitDecisionKind         `json:"kind"`
-	QuotaTarget    QuotaTargetRef              `json:"quota_target"`
-	DeficitClass   DeficitClass                `json:"deficit_class"`
+	DecisionKind DeficitDecisionKind `json:"kind"`
+	QuotaTarget  QuotaTargetRef      `json:"quota_target"`
+	DeficitClass DeficitClass        `json:"deficit_class"`
+	// RemainingCount is the row's remaining count when the decision was made.
+	// A settled ruling (accepted miss or no request) applies only while the row
+	// has not gained demand; a larger remaining count reopens it.
+	RemainingCount int                         `json:"remaining_count"`
 	Reassignment   *ProgramReassignmentRequest `json:"reassignment,omitempty"`
 	ProgramRequest *ProgramRequest             `json:"program_request,omitempty"`
-	Miss           *AcceptedMiss               `json:"accepted_miss,omitempty"`
+	Miss           *AcceptedMiss               `json:"miss,omitempty"`
 	Note           string                      `json:"note,omitempty"`
 }

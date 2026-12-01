@@ -179,8 +179,8 @@ func Test03bNecessaryClueBound(t *testing.T) {
 	}
 }
 
-// Test03bZeroClueProfileTargetIsRejected pins that a CadQuery profile target
-// always needs a clue: a 0-clue CadQuery profile task is a 2D sketch area, a
+// Test03bZeroClueProfileTargetIsRejected pins that a CadQuery capabilityProfile target
+// always needs a clue: a 0-clue CadQuery capabilityProfile task is a 2D sketch area, a
 // shortcut, so construction stops with no_cover instead of writing the
 // definition.
 func Test03bZeroClueProfileTargetIsRejected(t *testing.T) {
@@ -199,10 +199,10 @@ func Test03bZeroClueProfileTargetIsRejected(t *testing.T) {
 	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
 	projected, err := pass.projection(iocontracts.TargetCadQueryProfile, iocontracts.AnswerArea, iocontracts.FormatNumber)
 	if err != nil {
-		t.Fatalf("project profile answers: %v", err)
+		t.Fatalf("project capabilityProfile answers: %v", err)
 	}
 	if projected.size() != 1 {
-		t.Fatalf("profile candidates = %d, want 1", projected.size())
+		t.Fatalf("capabilityProfile candidates = %d, want 1", projected.size())
 	}
 	builds := []struct {
 		name string
@@ -221,13 +221,13 @@ func Test03bZeroClueProfileTargetIsRejected(t *testing.T) {
 			t.Fatalf("%s: construct: %v", build.name, err)
 		}
 		if rejected == nil {
-			t.Fatalf("%s: a 0-clue profile task was constructed as %s", build.name, definition.TaskID)
+			t.Fatalf("%s: a 0-clue capabilityProfile task was constructed as %s", build.name, definition.TaskID)
 		}
 		if rejected.reason != "no_cover" {
 			t.Fatalf("%s: rejection = %q, want no_cover", build.name, rejected.reason)
 		}
-		if !strings.Contains(rejected.detail, "profile") || !strings.Contains(rejected.detail, "clue") {
-			t.Fatalf("%s: detail %q does not name the profile target's missing clue", build.name, rejected.detail)
+		if !strings.Contains(rejected.detail, "capabilityProfile") || !strings.Contains(rejected.detail, "clue") {
+			t.Fatalf("%s: detail %q does not name the capabilityProfile target's missing clue", build.name, rejected.detail)
 		}
 	}
 }

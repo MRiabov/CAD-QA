@@ -14,32 +14,16 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// PlanVersion is the full P0 task vocabulary plan revision. It replaces the
-// M2-only revision (version 2) and names every cell the P0 constructor
-// implements.
+// PlanVersion is the demand-led plan revision. It replaces the M2-only revision
+// (version 2) and allocates the release and candidate targets of
+// c-quota-allocation.md.
 const PlanVersion = 3
 
 // ParentPlanVersion is the M2-only plan this revision replaces.
 const ParentPlanVersion = 2
 
-// p0MaxPlanStep is the highest P0 task reasoning step count: steps 1 through 5
-// are P0 and 6 through 10 are P1 (DS-REQ-26).
-const p0MaxPlanStep = 5
-
 // p0WarmupStep is the warmup subset's task reasoning step count.
 const p0WarmupStep = 1
-
-// planCell is one target category and answer meaning the P0 constructor
-// constructs at one step count.
-type planCell struct {
-	category iocontracts.TargetCategory
-	meaning  iocontracts.AnswerMeaning
-	format   iocontracts.AnswerFormat
-}
-
-func (c planCell) key() string {
-	return string(c.category) + "|" + string(c.meaning) + "|" + string(c.format)
-}
 
 // planSupport is the plan's supported projection: the dimension values, clue
 // categories, and reduction forms the support table marks supported at each
@@ -53,73 +37,14 @@ type planSupport struct {
 	reductionFormsByStep map[int][]iocontracts.ClueReductionForm
 }
 
-// cellsByStep projects one census's step bounds into the cells it can
-// construct and the step counts it can construct them at. A value answer needs
-// an answer step; when the target category has more than one candidate the
-// first step count needs one clue to bind it.
-func cellsByStep(entityCounts map[iocontracts.TargetCategory]int, bounds []iocontracts.TaskStepBound) map[int][]planCell {
-	byStep := map[int][]planCell{}
-	for _, bound := range bounds {
-		format, ok := nativeAnswerFormat(bound.AnswerMeaning)
-		if !ok {
-			continue
-		}
-		if bound.AnswerMeaning == iocontracts.AnswerIdentity &&
-			entityCounts[bound.TargetCategory] < choiceMinimum {
-			continue
-		}
-		cell := planCell{category: bound.TargetCategory, meaning: bound.AnswerMeaning, format: format}
-		minimum := minBuildStep(bound.TargetCategory, entityCounts)
-		maximum := bound.MaxSteps
-		if maximum > p0MaxPlanStep {
-			maximum = p0MaxPlanStep
-		}
-		for step := minimum; step <= maximum; step++ {
-			byStep[step] = appendCell(byStep[step], cell)
-		}
-	}
-	return byStep
-}
-
-func minBuildStep(category iocontracts.TargetCategory, entityCounts map[iocontracts.TargetCategory]int) int {
-	if entityCounts[category] <= 1 {
-		return 1
-	}
-	return 2
-}
-
-func appendCell(cells []planCell, cell planCell) []planCell {
-	for _, existing := range cells {
-		if existing.key() == cell.key() {
-			return cells
-		}
-	}
-	return append(cells, cell)
-}
-
-// familyClueTypes is the clue types one family familyProfile can construct.
-func familyClueTypes(familyProfile iocontracts.FamilyProfile) []iocontracts.ClueType {
-	values := []iocontracts.ClueType{}
-	for _, constructor := range familyProfile.ClueConstructors {
-		values = appendUniqueValue(values, constructor.ClueType)
-	}
-	sort.Slice(values, func(left, right int) bool { return values[left] < values[right] })
-	return values
-}
-
-// stepShares selects the task reasoning step mix for the run scope and
-// renormalizes it over the steps the M2 cells support. The 6-10 tail is P1, so
-// a P0 run uses the fallback mix; the M2 revision is narrower again because it
-// plans only the cells the constructor implements.
-func stepShares(policy shared.BalancePolicy, scope iocontracts.ImplementationScope, steps []int) (map[int]float64, error) {
-	taskReasoningStepShare := policy.TaskReasoningStepShare
-	if scope == iocontracts.ScopeP0 {
-		taskReasoningStepShare = policy.TaskReasoningStepShareP0Fallback
-	}
+// stepShares filters the one task reasoning step mapping to the release scope
+// and normalizes the in-scope weights to one (Q12, TG-20). There is no second
+// P0 fallback mapping.
+func stepShares(policy shared.BalancePolicy, steps []int) (map[int]float64, error) {
 	shares := map[int]float64{}
 	total := 0.0
 	for _, step := range steps {
-		share, ok := taskReasoningStepShare[step]
+		share, ok := policy.TaskReasoningStepShare[step]
 		if !ok || share <= 0 {
 			return nil, fmt.Errorf("balance policy has no positive step share for task reasoning step %d", step)
 		}
@@ -135,8 +60,8 @@ func stepShares(policy shared.BalancePolicy, scope iocontracts.ImplementationSco
 	return shares, nil
 }
 
-// stepQuotas allocates the exact release task count over the supported steps
-// with one largest-remainder pass.
+// stepQuotas allocates an exact task count over the supported steps with one
+// largest-remainder pass.
 func stepQuotas(total int, shares map[int]float64, seed int64) map[int]int {
 	weights := map[string]float64{}
 	for step, share := range shares {
@@ -229,10 +154,15 @@ func coverageCounts(total int, weights map[string]float64, seed int64, key strin
 
 // dimensionBounds returns the acceptance range for one dimension value. A
 // lower bound rounds up and an upper bound rounds down (c-quota-allocation.md).
-// The plan caps and the plan minimum are release-level shares; clue type is
-// capped over the step's planned clue occurrences.
-func dimensionBounds(policy shared.BalancePolicy, dimension, value string, targetCount, total, releaseTasks int) (int, int) {
-	dimensionPolicy := policy.Dimensions[dimension]
+// splitReleaseTarget is the split's release task target; for clue type the
+// denominator is the step's planned clue occurrences.
+func dimensionBounds(
+	policy shared.BalancePolicy,
+	dimension iocontracts.QuotaDimension,
+	value string,
+	targetCount, denominator, splitReleaseTarget int, oversampling float64,
+) (int, int, int) {
+	dimensionPolicy := policy.Dimensions[string(dimension)]
 	minShare := dimensionPolicy.Min
 	maxShare := dimensionPolicy.Max
 	if override, ok := dimensionPolicy.Values[value]; ok {
@@ -244,355 +174,118 @@ func dimensionBounds(policy shared.BalancePolicy, dimension, value string, targe
 		}
 	}
 	minimum := 1
-	maximum := total
+	releaseMaximum := denominator
 	switch dimension {
-	case string(iocontracts.DimensionTargetCategory):
+	case iocontracts.DimensionTargetCategory:
 		minimum = 1
-		maximum = floorShare(maxShare, releaseTasks, releaseTasks)
-	case string(iocontracts.DimensionClueType):
+		releaseMaximum = floorShareOr(maxShare, splitReleaseTarget, denominator)
+	case iocontracts.DimensionClueType:
 		minimum = 1
-		maximum = floorShare(maxShare, total, total)
-	case string(iocontracts.DimensionClueReductionForm):
+		releaseMaximum = floorShareOr(maxShare, denominator, denominator)
+	case iocontracts.DimensionClueReductionForm:
 		minimum = 1
-		maximum = maxInt(1, total)
-	case string(iocontracts.DimensionAnswerFormat), string(iocontracts.DimensionAnswerMeaning):
+		releaseMaximum = maxInt(1, denominator)
+	case iocontracts.DimensionAnswerFormat, iocontracts.DimensionAnswerMeaning:
 		minimum = maxInt(1, ceilHalf(targetCount))
 		if minShare != nil {
-			minimum = maxInt(minimum, ceilShare(*minShare, releaseTasks))
+			minimum = maxInt(minimum, shared.CeilShare(*minShare, splitReleaseTarget))
 		}
-		maximum = minInt(2*targetCount, releaseTasks)
+		releaseMaximum = minInt(maxInt(1, 2*targetCount), splitReleaseTarget)
 		if maxShare != nil {
-			maximum = minInt(maximum, floorShare(maxShare, releaseTasks, releaseTasks))
+			releaseMaximum = minInt(releaseMaximum, shared.FloorShare(*maxShare, splitReleaseTarget))
 		}
 	}
-	maximum = minInt(maximum, total)
-	if maximum < minimum {
-		maximum = minimum
+	if releaseMaximum < minimum {
+		// Do not drop a supported value to satisfy a cap: coverage wins and the
+		// conflict is recorded on the row.
+		releaseMaximum = minimum
 	}
-	return minimum, maximum
+	candidateMaximum := int(math.Ceil(float64(oversampling) * float64(releaseMaximum)))
+	if candidateMaximum < releaseMaximum {
+		candidateMaximum = releaseMaximum
+	}
+	return minimum, releaseMaximum, candidateMaximum
 }
 
-func floorShare(share *float64, total int, fallback int) int {
+func floorShareOr(share *float64, total, fallback int) int {
 	if share == nil {
-		return fallback
+		return maxInt(1, fallback)
 	}
-	return shared.FloorShare(*share, total)
-}
-
-func ceilShare(share float64, total int) int {
-	return shared.CeilShare(share, total)
+	return maxInt(1, shared.FloorShare(*share, total))
 }
 
 func ceilHalf(value int) int {
 	return int(math.Ceil(0.5 * float64(value)))
 }
 
-// globalTargets allocates the independent quota dimension targets and clue
-// quotas for every supported step count.
-func globalTargets(policy shared.BalancePolicy, support planSupport, quotas map[int]int, releaseTasks int, seed int64) ([]iocontracts.QuotaTarget, []iocontracts.ClueQuota, map[int]int) {
-	targets := []iocontracts.QuotaTarget{}
-	clueQuotas := []iocontracts.ClueQuota{}
-	clueOccurrences := map[int]int{}
-	for _, step := range support.steps {
-		total := quotas[step]
-		occurrences := total * (step - 1)
-		clueOccurrences[step] = occurrences
-		targets = append(targets, dimensionTargets(policy, step, iocontracts.DimensionTargetCategory,
-			targetCategoryStrings(support.categoriesByStep[step]), total, releaseTasks, seed)...)
-		if occurrences > 0 {
-			clueTargets := dimensionTargets(policy, step, iocontracts.DimensionClueType,
-				clueTypeStrings(support.clueTypesByStep[step]), occurrences, releaseTasks, seed)
-			targets = append(targets, clueTargets...)
-			clueQuotas = append(clueQuotas, clueQuotaRows(clueTargets)...)
-			targets = append(targets, dimensionTargets(policy, step, iocontracts.DimensionClueReductionForm,
-				reductionFormStrings(support.reductionFormsByStep[step]), occurrences, releaseTasks, seed)...)
+// clampToBounds moves units from an over-cap value to a value with slack. It
+// returns the clamped counts and whether no slack remained, which is a
+// `cap_conflict` for the allocated dimension.
+func clampToBounds(counts map[string]int, maxima map[string]int) (map[string]int, bool) {
+	values := make([]string, 0, len(counts))
+	for value := range counts {
+		values = append(values, value)
+	}
+	sort.Strings(values)
+	conflict := false
+	for {
+		over := ""
+		for _, value := range values {
+			if counts[value] > maxima[value] {
+				if over == "" || counts[value]-maxima[value] > counts[over]-maxima[over] {
+					over = value
+				}
+			}
 		}
-		targets = append(targets, dimensionTargets(policy, step, iocontracts.DimensionAnswerMeaning,
-			answerMeaningStrings(support.meaningsByStep[step]), total, releaseTasks, seed)...)
-		targets = append(targets, dimensionTargets(policy, step, iocontracts.DimensionAnswerFormat,
-			answerFormatStrings(support.formatsByStep[step]), total, releaseTasks, seed)...)
-	}
-	return targets, clueQuotas, clueOccurrences
-}
-
-// dimensionTargets allocates one dimension's independent targets at one step.
-func dimensionTargets(policy shared.BalancePolicy, step int, dimension iocontracts.QuotaDimension, values []string, total, releaseTasks int, seed int64) []iocontracts.QuotaTarget {
-	if len(values) == 0 {
-		return nil
-	}
-	sorted := slices.Clone(values)
-	sort.Slice(sorted, func(left, right int) bool { return sorted[left] < sorted[right] })
-	shares := shared.ConditionalShares(policy, string(dimension), sorted)
-	counts := coverageCounts(total, shares, seed, fmt.Sprintf("dimension|%s|%d", dimension, step))
-	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
-	for _, value := range sorted {
-		minimum, maximum := dimensionBounds(policy, string(dimension), value, counts[value], total, releaseTasks)
-		count := counts[value]
-		if count < minimum {
-			count = minimum
+		if over == "" {
+			return counts, conflict
 		}
-		if count > maximum {
-			count = maximum
-		}
-		targets = append(targets, iocontracts.QuotaTarget{
-			TaskReasoningStepCount: step,
-			QuotaDimension:         dimension,
-			DimensionValue:         value,
-			Minimum:                minimum,
-			QuotaTargetCount:       count,
-			Maximum:                maximum,
-			Priority:               iocontracts.PriorityCoverage,
-		})
-	}
-	return targets
-}
-
-// clueQuotaRows is the clue-occurrence view of the clue type targets. It reads
-// the same targets the plan publishes, so the two views cannot disagree.
-func clueQuotaRows(targets []iocontracts.QuotaTarget) []iocontracts.ClueQuota {
-	if len(targets) == 0 {
-		return nil
-	}
-	rows := make([]iocontracts.ClueQuota, 0, len(targets))
-	for _, target := range targets {
-		rows = append(rows, iocontracts.ClueQuota{
-			TaskReasoningStepCount: target.TaskReasoningStepCount,
-			ClueType:               iocontracts.ClueType(target.DimensionValue),
-			Minimum:                target.Minimum,
-			TargetCount:            target.QuotaTargetCount,
-			Maximum:                target.Maximum,
-		})
-	}
-	return rows
-}
-
-func clueTypeStrings(values []iocontracts.ClueType) []string {
-	result := make([]string, 0, len(values))
-	for _, value := range values {
-		result = append(result, string(value))
-	}
-	return result
-}
-
-func reductionFormStrings(values []iocontracts.ClueReductionForm) []string {
-	result := make([]string, 0, len(values))
-	for _, value := range values {
-		result = append(result, string(value))
-	}
-	return result
-}
-
-// familyStepQuotas divides one family's task quota over the step counts its
-// own census supports, so a quota is never assigned to a step the family cannot
-// construct.
-func familyStepQuotas(family string, familyTaskQuota int, shares map[int]float64, supportedSteps []int, seed int64) map[int]int {
-	weights := map[string]float64{}
-	for _, step := range supportedSteps {
-		if share, ok := shares[step]; ok {
-			weights[strconv.Itoa(step)] = share
-		}
-	}
-	quotas := map[int]int{}
-	if len(weights) == 0 {
-		return quotas
-	}
-	counts := largestRemainder(familyTaskQuota, weights, seed, "family-step|"+family)
-	for _, step := range supportedSteps {
-		quotas[step] = counts[strconv.Itoa(step)]
-	}
-	return quotas
-}
-
-// familyTargets projects the independent quota dimensions into one family's
-// assignment at the family's step quotas. The counts are the family-scale
-// coverage allocation; the global plan's counts are the release-scale target.
-func familyTargets(familyProfile iocontracts.FamilyProfile, quotas map[int]int, support planSupport, policy shared.BalancePolicy, seed int64) []iocontracts.QuotaTarget {
-	targets := []iocontracts.QuotaTarget{}
-	supported := cellsByStep(familyProfile.EntityCounts, familyProfile.MaxTaskReasoningStepCount)
-	steps := make([]int, 0, len(quotas))
-	for step := range quotas {
-		steps = append(steps, step)
-	}
-	sort.Ints(steps)
-	for _, step := range steps {
-		total := quotas[step]
-		if total <= 0 {
-			continue
-		}
-		categories := []iocontracts.TargetCategory{}
-		meanings := []iocontracts.AnswerMeaning{}
-		formats := []iocontracts.AnswerFormat{}
-		for _, cell := range supported[step] {
-			// The family may construct a cell the support table marks
-			// unsupported. The table is the plan's authority, so the family
-			// target does not ask for it; 05 would read that task as a
-			// specification defect.
-			if !containsValue(support.categoriesByStep[step], cell.category) ||
-				!containsValue(support.meaningsByStep[step], cell.meaning) ||
-				!containsValue(support.formatsByStep[step], cell.format) {
+		slack := ""
+		for _, value := range values {
+			if value == over || counts[value] >= maxima[value] {
 				continue
 			}
-			categories = appendUniqueValue(categories, cell.category)
-			meanings = appendUniqueValue(meanings, cell.meaning)
-			formats = appendUniqueValue(formats, cell.format)
+			if slack == "" || counts[value] < counts[slack] {
+				slack = value
+			}
 		}
-		if len(categories) == 0 {
+		if slack == "" {
+			counts[over] = maxima[over]
+			conflict = true
 			continue
 		}
-		targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionTargetCategory,
-			targetCategoryStrings(categories), total, familyProfile.CadevolveProgramFamilyID, seed)...)
-		occurrences := total * (step - 1)
-		if occurrences > 0 {
-			clueTypes := intersectClueTypes(familyClueTypes(familyProfile), support.clueTypesByStep[step])
-			targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionClueType,
-				clueTypeStrings(clueTypes), occurrences, familyProfile.CadevolveProgramFamilyID, seed)...)
-			targets = append(targets, familyReductionFormTargets(step, occurrences, support.reductionFormsByStep[step], familyProfile.CadevolveProgramFamilyID)...)
-		}
-		targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionAnswerMeaning,
-			answerMeaningStrings(meanings), total, familyProfile.CadevolveProgramFamilyID, seed)...)
-		targets = append(targets, familyDimensionTargets(policy, step, iocontracts.DimensionAnswerFormat,
-			answerFormatStrings(formats), total, familyProfile.CadevolveProgramFamilyID, seed)...)
+		counts[over]--
+		counts[slack]++
 	}
-	return targets
 }
 
-// familyReductionFormTargets names the supported reduction forms at one step as
-// a coverage floor of one clue occurrence each.
-func familyReductionFormTargets(step, occurrences int, forms []iocontracts.ClueReductionForm, family string) []iocontracts.QuotaTarget {
-	targets := make([]iocontracts.QuotaTarget, 0, len(forms))
-	for _, form := range forms {
-		targets = append(targets, iocontracts.QuotaTarget{
-			TaskReasoningStepCount: step,
-			QuotaDimension:         iocontracts.DimensionClueReductionForm,
-			DimensionValue:         string(form),
-			Minimum:                1,
-			QuotaTargetCount:       1,
-			Maximum:                maxInt(1, occurrences),
-			Priority:               iocontracts.PriorityCoverage,
-		})
+// priorityFor classifies a target row into the shared deficit-fill tier. A row
+// whose target is the coverage floor is coverage; a share-bearing target is
+// balance; a capped target with no headroom is volume.
+func priorityFor(targetCount, minimum, releaseMaximum int) iocontracts.QuotaPriority {
+	switch {
+	case targetCount <= minimum:
+		return iocontracts.PriorityCoverage
+	case releaseMaximum > targetCount:
+		return iocontracts.PriorityBalance
+	default:
+		return iocontracts.PriorityVolume
 	}
-	return targets
 }
 
-// intersectClueTypes keeps the family's constructible clue types the support
-// table also marks supported at the step count.
-func intersectClueTypes(family []iocontracts.ClueType, supported []iocontracts.ClueType) []iocontracts.ClueType {
-	result := []iocontracts.ClueType{}
-	for _, value := range family {
-		if containsValue(supported, value) {
-			result = append(result, value)
-		}
+// subsetForStep is the warmup and main rule: warmup at step 1, main otherwise.
+func subsetForStep(step int) iocontracts.Subset {
+	if step == p0WarmupStep {
+		return iocontracts.SubsetWarmup
 	}
-	return result
+	return iocontracts.SubsetMain
 }
 
-func familyDimensionTargets(policy shared.BalancePolicy, step int, dimension iocontracts.QuotaDimension, values []string, total int, family string, seed int64) []iocontracts.QuotaTarget {
-	if len(values) == 0 {
-		return nil
-	}
-	sorted := slices.Clone(values)
-	sort.Slice(sorted, func(left, right int) bool { return sorted[left] < sorted[right] })
-	shares := shared.ConditionalShares(policy, string(dimension), sorted)
-	counts := coverageCounts(total, shares, seed, fmt.Sprintf("family-dimension|%s|%s|%d", family, dimension, step))
-	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
-	for _, value := range sorted {
-		count := counts[value]
-		targets = append(targets, iocontracts.QuotaTarget{
-			TaskReasoningStepCount: step,
-			QuotaDimension:         dimension,
-			DimensionValue:         value,
-			Minimum:                1,
-			QuotaTargetCount:       count,
-			Maximum:                maxInt(1, total),
-			Priority:               iocontracts.PriorityCoverage,
-		})
-	}
-	return targets
-}
-
-func containsClueType(values []iocontracts.ClueType, want iocontracts.ClueType) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
-}
-
-// assignFamilySplits assigns each family to exactly one split with
-// deterministic greedy balancing: order by capacity descending then by
-// sha256(seed || family_id), and place each family in the split with the
-// largest remaining task shortfall.
-func assignFamilySplits(families []string, capacities map[string]int, targets map[iocontracts.Split]int, seed int64) map[string]iocontracts.Split {
-	order := slices.Clone(families)
-	sort.Slice(order, func(left, right int) bool {
-		if capacities[order[left]] != capacities[order[right]] {
-			return capacities[order[left]] > capacities[order[right]]
-		}
-		return tieBreak(seed, "family|"+order[left]) < tieBreak(seed, "family|"+order[right])
-	})
-	remaining := map[iocontracts.Split]int{}
-	assigned := map[iocontracts.Split]int{}
-	for _, split := range splitOrder() {
-		remaining[split] = targets[split]
-	}
-	assignment := map[string]iocontracts.Split{}
-	for _, family := range order {
-		split := iocontracts.SplitTrain
-		best := math.Inf(-1)
-		for _, candidate := range splitOrder() {
-			if targets[candidate] <= 0 {
-				continue
-			}
-			share := float64(remaining[candidate]) / float64(targets[candidate])
-			if share > best {
-				best = share
-				split = candidate
-			}
-		}
-		assignment[family] = split
-		assigned[split] += capacities[family]
-		remaining[split] -= capacities[family]
-	}
-	return assignment
-}
-
-// allocateFamilyQuotas allocates each Split task target over its families by
-// capacity, capped by each family's task capacity.
-func allocateFamilyQuotas(families []string, capacities map[string]int, assignment map[string]iocontracts.Split, targets map[iocontracts.Split]int, seed int64) map[string]int {
-	quotas := map[string]int{}
-	for _, split := range splitOrder() {
-		members := []string{}
-		for _, family := range families {
-			if assignment[family] == split {
-				members = append(members, family)
-			}
-		}
-		if len(members) == 0 {
-			continue
-		}
-		weights := map[string]float64{}
-		for _, family := range members {
-			weights[family] = float64(capacities[family])
-		}
-		counts := largestRemainder(targets[split], weights, seed, "family-quota|"+string(split))
-		for _, family := range members {
-			quota := counts[family]
-			if quota > capacities[family] {
-				quota = capacities[family]
-			}
-			quotas[family] = quota
-		}
-	}
-	return quotas
-}
-
-// splitOrder is the fixed split iteration order.
 func splitOrder() []iocontracts.Split {
 	return []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest}
 }
 
-// splitTargets allocates the exact release task count over the release splits.
+// splitTargets allocates an exact task count over the release splits.
 func splitTargets(policy shared.BalancePolicy, total int, seed int64) map[iocontracts.Split]int {
 	weights := map[string]float64{}
 	for split, share := range policy.Release.Splits {
@@ -606,46 +299,96 @@ func splitTargets(policy shared.BalancePolicy, total int, seed int64) map[iocont
 	return result
 }
 
-// perProgramTaskQuota caps one program's task quota by the CAD-model share and
-// gives each program enough average quota to reach the release size
-// (c-quota-allocation.md#family-task-capacity).
-func perProgramTaskQuota(tasks, usablePrograms int) int {
-	cap := maxInt(1, int(math.Floor(0.01*float64(tasks))))
-	average := maxInt(1, int(math.Ceil(float64(tasks)/float64(maxInt(1, usablePrograms)))))
-	if cap < average {
-		return cap
-	}
-	return average
+// candidateTaskTarget is release.tasks_min * candidate_oversampling. The factor
+// is a policy value, so the candidate pool can be larger than the release.
+func candidateTaskTarget(tasksMin int, oversampling float64) int {
+	return int(math.Round(float64(tasksMin) * oversampling))
 }
 
-// familyTaskCapacity is the family task capacity: program count times the
-// per-program quota times the probe success rate, which is 1.0 when no probe
-// ran.
-func familyTaskCapacity(programCount, perProgram int, probeSuccessRate float64) int {
+// programTaskCap is the 1% cap: a ceiling on one program's release tasks, not a
+// quota (c-quota-allocation.md#program-capacity-and-split-assignment).
+func programTaskCap(policy shared.BalancePolicy) int {
+	return maxInt(1, shared.FloorShare(policy.Release.CadModelMaxShare, policy.Release.TasksMin))
+}
+
+// programTaskCapForRelease is the 1% cap at a release target. A top-up raises
+// the target, so the cap is computed from the new release count, not the
+// policy file's tasks_min.
+func programTaskCapForRelease(policy shared.BalancePolicy, releaseTaskCount int) int {
+	return maxInt(1, shared.FloorShare(policy.Release.CadModelMaxShare, releaseTaskCount))
+}
+
+// familyTaskCapacity is program count times the per-program cap.
+func familyTaskCapacity(programCount, perProgramCap int) int {
 	if programCount <= 0 {
 		return 0
 	}
-	if probeSuccessRate <= 0 {
-		probeSuccessRate = 1.0
-	}
-	return int(math.Floor(float64(programCount) * float64(perProgram) * probeSuccessRate))
+	return programCount * perProgramCap
 }
 
-// attemptBudget is the construction batch budget for one family and step
-// count: ceil(quota * attempt_multiplier).
-func attemptBudget(quota int, multiplier float64) int {
-	if quota <= 0 {
-		return 0
+// familyClueTypes is the clue types one family capabilityProfile can construct.
+func familyClueTypes(familyProfile iocontracts.FamilyProfile) []iocontracts.ClueType {
+	values := []iocontracts.ClueType{}
+	for _, constructor := range familyProfile.ClueConstructors {
+		values = appendUniqueValue(values, constructor.ClueType)
 	}
-	return int(math.Ceil(float64(quota) * multiplier))
+	sort.Slice(values, func(left, right int) bool { return values[left] < values[right] })
+	return values
 }
 
-// subsetForStep is the warmup and main rule: warmup at step 1, main otherwise.
-func subsetForStep(step int) iocontracts.Subset {
-	if step == p0WarmupStep {
-		return iocontracts.SubsetWarmup
+// assignFamilySplits assigns each family to exactly one split with
+// deterministic greedy balancing: order by capacity descending then by
+// sha256(seed || family_id), and place each family in the split with the
+// largest positive task shortfall, breaking ties in train, validation, test
+// order. When every split is at or above its target, the family goes to the
+// split with the largest remaining need.
+func assignFamilySplits(families []string, capacities map[string]int, targets map[iocontracts.Split]int, seed int64, pinned map[string]iocontracts.Split) map[string]iocontracts.Split {
+	assignment := map[string]iocontracts.Split{}
+	assigned := map[iocontracts.Split]int{}
+	order := make([]string, 0, len(families))
+	for _, family := range families {
+		split, ok := pinned[family]
+		if !ok {
+			order = append(order, family)
+			continue
+		}
+		if _, valid := targets[split]; !valid {
+			order = append(order, family)
+			continue
+		}
+		assignment[family] = split
+		assigned[split] += capacities[family]
 	}
-	return iocontracts.SubsetMain
+	sort.Slice(order, func(left, right int) bool {
+		if capacities[order[left]] != capacities[order[right]] {
+			return capacities[order[left]] > capacities[order[right]]
+		}
+		return tieBreak(seed, "family|"+order[left]) < tieBreak(seed, "family|"+order[right])
+	})
+	for _, family := range order {
+		split := iocontracts.SplitTrain
+		best := math.Inf(-1)
+		for _, candidate := range splitOrder() {
+			need := targets[candidate] - assigned[candidate]
+			if need > 0 && float64(need) > best {
+				best = float64(need)
+				split = candidate
+			}
+		}
+		if best < 0 {
+			best = math.Inf(-1)
+			for _, candidate := range splitOrder() {
+				need := targets[candidate] - assigned[candidate]
+				if float64(need) > best {
+					best = float64(need)
+					split = candidate
+				}
+			}
+		}
+		assignment[family] = split
+		assigned[split] += capacities[family]
+	}
+	return assignment
 }
 
 func maxInt(left, right int) int {
@@ -697,6 +440,22 @@ func answerMeaningStrings(values []iocontracts.AnswerMeaning) []string {
 }
 
 func answerFormatStrings(values []iocontracts.AnswerFormat) []string {
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = append(result, string(value))
+	}
+	return result
+}
+
+func clueTypeStrings(values []iocontracts.ClueType) []string {
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = append(result, string(value))
+	}
+	return result
+}
+
+func reductionFormStrings(values []iocontracts.ClueReductionForm) []string {
 	result := make([]string, 0, len(values))
 	for _, value := range values {
 		result = append(result, string(value))

@@ -244,7 +244,7 @@ func evaluateAngleRelation(graph *graphView, projection *projection, check iocon
 	return selected, nil
 }
 
-// evaluateProvenance matches the candidate's typed operation or CadQuery profile
+// evaluateProvenance matches the candidate's typed operation or CadQuery capabilityProfile
 // expression. An entity created by an operation carries its operation ID; a
 // feature also uses the CadQuery profiles its operation chain read.
 func evaluateProvenance(graph *graphView, projection *projection, check iocontracts.ProvenanceCheck) (mask, error) {
@@ -259,8 +259,8 @@ func evaluateProvenance(graph *graphView, projection *projection, check iocontra
 
 // provenanceMatches reports whether one candidate matches a provenance
 // expression. An operation expression matches the entity's creating operation;
-// a CadQuery profile expression matches the entity itself when it is a CadQuery
-// CadQuery profile, or a CadQuery profile the entity uses.
+// a CadQuery capabilityProfile expression matches the entity itself when it is a CadQuery
+// CadQuery capabilityProfile, or a CadQuery capabilityProfile the entity uses.
 func (g *graphView) provenanceMatches(entity uuid.UUID, check iocontracts.ProvenanceCheck) bool {
 	switch check.ValueKind {
 	case "operation":
@@ -272,7 +272,7 @@ func (g *graphView) provenanceMatches(entity uuid.UUID, check iocontracts.Proven
 			operation.Method == derefText(check.Method) &&
 			operation.Order == check.Order &&
 			operation.ProgramLine == check.ProgramLine
-	case "profile":
+	case "capabilityProfile":
 		for _, cadqueryProfile := range g.usedProfiles(entity) {
 			attributes := g.nodes[cadqueryProfile].Attributes.CadQueryProfile
 			operation, ok := g.creatingOperation(cadqueryProfile)
@@ -307,7 +307,7 @@ func (g *graphView) creatingOperation(entity uuid.UUID) (iocontracts.OperationAt
 	return iocontracts.OperationAttributes{}, false
 }
 
-// usedProfiles returns the CadQuery profile of the entity itself, plus the
+// usedProfiles returns the CadQuery capabilityProfile of the entity itself, plus the
 // CadQuery profiles a feature uses.
 func (g *graphView) usedProfiles(entity uuid.UUID) []uuid.UUID {
 	profiles := make([]uuid.UUID, 0, 2)

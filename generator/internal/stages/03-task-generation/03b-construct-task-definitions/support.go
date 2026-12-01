@@ -24,6 +24,7 @@ type SupportFixture struct {
 type SupportInput struct {
 	Fixtures         []SupportFixture
 	Scope            iocontracts.ImplementationScope
+	Steps            []int
 	Seed             int64
 	PlanVersion      int
 	Limits           shared.ConstructionLimits
@@ -68,7 +69,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 	if err != nil {
 		return SupportOutput{}, err
 	}
-	steps, err := iocontracts.SupportStepCounts(input.Scope)
+	steps, err := iocontracts.SupportStepCounts(input.Steps)
 	if err != nil {
 		return SupportOutput{}, err
 	}
@@ -80,6 +81,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 		return ordered[left].FixtureID < ordered[right].FixtureID
 	})
 	observed := map[supportKey]supportObservation{}
+	unresolved := newSupportUnresolved()
 	censuses := make([]iocontracts.ProgramCapabilityCensus, 0, len(ordered))
 	for _, fixture := range ordered {
 		if err := ctx.Err(); err != nil {
@@ -92,9 +94,14 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 		census := deriveCensus(graph)
 		censuses = append(censuses, census)
 		for _, step := range steps {
-			plan, ok := probePlan(fixture, census, values, step, input)
-			if !ok {
+			requests := probeRequests(census, values, step, input.Limits)
+			if len(requests) == 0 {
 				continue
+			}
+			plan := iocontracts.TaskQuotaPlan{
+				PlanVersion: input.PlanVersion,
+				Seed:        input.Seed,
+				Subset:      map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
 			}
 			outcome, err := constructProgramOnGraph(
 				ProgramGraph{
@@ -105,9 +112,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 				},
 				Input{Plan: plan, ConstructionSeed: input.Seed, Limits: input.Limits},
 				graph,
-				census,
-				1,
-				0,
+				requests,
 			)
 			if err != nil {
 				return SupportOutput{}, fmt.Errorf("support fixture %s step %d: %w", fixture.FixtureID, step, err)
@@ -115,9 +120,10 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 			for _, definition := range outcome.definitions {
 				observeDefinition(observed, fixture.ProgramSHA256, definition)
 			}
+			observeUnresolved(unresolved, outcome.counts, step)
 		}
 	}
-	rows, err := supportRows(values, steps, input.Scope, observed, censuses)
+	rows, err := supportRows(values, steps, input.Scope, observed, censuses, unresolved)
 	if err != nil {
 		return SupportOutput{}, err
 	}
@@ -130,63 +136,41 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 	}, nil
 }
 
-// probePlan is the synthetic plan one fixture's step count is probed with. The
-// family has exactly one member, so the plan share is the whole quota, and the
-// request set is one per attemptable (target category, answer meaning) cell.
-// The bool is false when the fixture's census cannot attempt that step.
-func probePlan(fixture SupportFixture, census iocontracts.ProgramCapabilityCensus, values []iocontracts.SupportValue, step int, input SupportInput) (iocontracts.TaskQuotaPlan, bool) {
-	targets := probeTargets(values, step)
-	shapes := shapesAt(targets, census, step)
-	if len(shapes) == 0 {
-		return iocontracts.TaskQuotaPlan{}, false
-	}
-	quota := len(shapes)
-	attemptLimit := quota * maxIntValue(input.Limits.Candidates, 1)
-	plan := iocontracts.TaskQuotaPlan{
-		PlanVersion:  input.PlanVersion,
-		Seed:         input.Seed,
-		QuotaTargets: targets,
-		FamilyAssignment: map[string]iocontracts.FamilyAssignment{
-			fixture.CadevolveProgramFamilyID: {
-				CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
-				Split:                    iocontracts.SplitTrain,
-				TaskQuota:                quota,
-				TaskReasoningStepQuotas:  map[int]int{step: quota},
-				QuotaTargets:             targets,
-			},
-		},
-		ConstructionAttemptBudgets: []iocontracts.ConstructionAttemptBudget{
-			{
-				CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
-				TaskReasoningStepCount:   step,
-				AttemptBudget:            attemptLimit,
-			},
-		},
-		Subset: map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
-	}
-	return plan, true
-}
-
-// probeTargets names every in-scope target category and answer meaning at one
-// step count. The constructor intersects them with the census and derives the
-// answer format from the meaning, so no answer-format target is needed.
-func probeTargets(values []iocontracts.SupportValue, step int) []iocontracts.QuotaTarget {
-	targets := []iocontracts.QuotaTarget{}
-	for _, value := range values {
-		switch value.Dimension {
-		case iocontracts.SupportTargetCategory, iocontracts.SupportAnswerMeaning:
-			targets = append(targets, iocontracts.QuotaTarget{
-				TaskReasoningStepCount: step,
-				QuotaDimension:         iocontracts.QuotaDimension(value.Dimension),
-				DimensionValue:         value.Value,
-				Minimum:                1,
-				QuotaTargetCount:       1,
-				Maximum:                1,
-				Priority:               iocontracts.PriorityCoverage,
+// probeRequests names one constructor request per in-scope target category and
+// answer meaning the fixture's census can attempt at one step count. The support
+// table observes the production constructor, so it passes the same request shape
+// the fill scheduler does.
+func probeRequests(census iocontracts.ProgramCapabilityCensus, values []iocontracts.SupportValue, step int, limits shared.ConstructionLimits) []constructionRequest {
+	requests := []constructionRequest{}
+	for _, categoryValue := range values {
+		if categoryValue.Dimension != iocontracts.SupportTargetCategory {
+			continue
+		}
+		category := iocontracts.TargetCategory(categoryValue.Value)
+		for _, meaningValue := range values {
+			if meaningValue.Dimension != iocontracts.SupportAnswerMeaning {
+				continue
+			}
+			meaning := iocontracts.AnswerMeaning(meaningValue.Value)
+			if !censusSupports(census, category, meaning, step) {
+				continue
+			}
+			format, err := nativeAnswerFormat(meaning)
+			if err != nil {
+				continue
+			}
+			requests = append(requests, constructionRequest{
+				category:      category,
+				meaning:       meaning,
+				format:        format,
+				steps:         step,
+				quota:         1,
+				attemptBudget: maxIntValue(limits.Candidates, 1),
+				searchBudget:  limits.Expansions,
 			})
 		}
 	}
-	return targets
+	return requests
 }
 
 // observeDefinition records every cell the definition carries. The witness is
@@ -223,6 +207,7 @@ func supportRows(
 	scope iocontracts.ImplementationScope,
 	observed map[supportKey]supportObservation,
 	censuses []iocontracts.ProgramCapabilityCensus,
+	unresolved supportUnresolved,
 ) ([]iocontracts.TaskReasoningStepSupportRow, error) {
 	rows := make([]iocontracts.TaskReasoningStepSupportRow, 0, len(values)*len(steps))
 	for _, value := range values {
@@ -244,11 +229,76 @@ func supportRows(
 			if err != nil {
 				return nil, err
 			}
+			if reason == iocontracts.SupportReasonNoValidConstruction &&
+				unresolved.covers(value.Dimension, value.Value, step) {
+				// The cell produced nothing, but a candidate stopped on the
+				// search cap without a decision. Absence is not proof
+				// (task-step-support.md#reason-code).
+				reason = iocontracts.SupportReasonUnknownBudget
+			}
 			row.ReasonCode = &reason
 			rows = append(rows, row)
 		}
 	}
 	return rows, nil
+}
+
+// supportUnresolved names the cells a derivation could not decide: a request
+// ended with no definition and at least one candidate stopped on the expansion
+// cap. It is separate from the observed cells, which the constructor produced.
+type supportUnresolved struct {
+	cells   map[supportKey]bool
+	formats map[supportFormatKey]bool
+	steps   map[int]bool
+}
+
+// supportFormatKey is one native answer format at one step count.
+type supportFormatKey struct {
+	format string
+	step   int
+}
+
+func newSupportUnresolved() supportUnresolved {
+	return supportUnresolved{
+		cells:   map[supportKey]bool{},
+		formats: map[supportFormatKey]bool{},
+		steps:   map[int]bool{},
+	}
+}
+
+// observeUnresolved records the cells at one step that produced no definition
+// and left a candidate unresolved. A cell that produced a definition resolved
+// its own existence question and is not recorded.
+func observeUnresolved(
+	unresolved supportUnresolved,
+	counts map[capabilityCell]*capabilityCount,
+	step int,
+) {
+	for cell, count := range counts {
+		if count == nil || count.accepted > 0 || count.unresolved == 0 {
+			continue
+		}
+		unresolved.cells[supportKey{dimension: iocontracts.SupportTargetCategory, value: string(cell.category), step: step}] = true
+		unresolved.cells[supportKey{dimension: iocontracts.SupportAnswerMeaning, value: string(cell.meaning), step: step}] = true
+		unresolved.steps[step] = true
+		if format, err := nativeAnswerFormat(cell.meaning); err == nil {
+			unresolved.formats[supportFormatKey{format: string(format), step: step}] = true
+		}
+	}
+}
+
+// covers reports whether the unresolved set can explain a missing row. A clue
+// row is carried by whichever cell produced it, so any unresolved cell at the
+// step can explain it; a target, meaning, or format row is narrower.
+func (u supportUnresolved) covers(dimension iocontracts.SupportDimension, value string, step int) bool {
+	switch dimension {
+	case iocontracts.SupportTargetCategory, iocontracts.SupportAnswerMeaning:
+		return u.cells[supportKey{dimension: dimension, value: value, step: step}]
+	case iocontracts.SupportAnswerFormat:
+		return u.formats[supportFormatKey{format: value, step: step}]
+	default:
+		return u.steps[step]
+	}
 }
 
 // supportReasonFor assigns a reason in the document's precedence order. The

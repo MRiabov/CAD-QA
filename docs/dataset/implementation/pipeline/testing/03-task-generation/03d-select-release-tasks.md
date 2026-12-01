@@ -5,11 +5,17 @@
 **Contract under test:**
 [`../../03-task-generation/03d-select-release-tasks.md`](../../03-task-generation/03d-select-release-tasks.md).
 
+The tests live in
+`generator/internal/stages/03-task-generation/03d-select-release-tasks/`.
+The 2,000-definition fixture scale below is indicative: the parity fixture
+scales the task floor for runtime and pins the shipped floor separately, because
+the arithmetic is the same at either size.
+
 ## Tests
 
-`test_03d_selects_release_from_candidate_pool` — a candidate pool of 2,000
-definitions over the fixture selects 1,000 release rows, leaves the other 1,000
-as unselected candidates, and records no failure for them.
+`test_03d_selects_release_from_candidate_pool` — a candidate pool over the
+fixture selects the release target, leaves the other candidates as unselected
+candidates, and records no failure for them.
 
 `test_03d_coverage_before_balance_before_volume` — the selection fills an unmet
 coverage floor before it fixes an overrepresented answer format, and fixes the
@@ -42,9 +48,9 @@ P0 step set, the clue-type and clue-reduction-form shares, the 10,000 floor, and
 the 1,000-program floor.
 
 `test_03d_clue_repair` — after the passes, a selected candidate and an
-unselected candidate in the same split differ in their clue rows; the swap
-does not make any row fall below its minimum, keeps every hard-row maximum,
-and keeps the split task count, lowers the clue-row soft violation, and records
+unselected candidate in the same split differ in their clue rows; the swap does
+not make any row fall below its minimum, keeps every hard-row maximum, and keeps
+the split task count, lowers the clue-row soft violation, and records
 `repair_swaps > 0`. The final check passes.
 
 `test_03d_repair_preserves_coverage` — the only improving swap would push a
@@ -62,22 +68,28 @@ same selected set; a changed seed changes only the tie-breaks.
 `04` call; a missing template stops `04` and is not treated as a task to
 backfill.
 
+`test_03d_release_check_parity` — a synthetic release the selection filled
+passes the checks `05` evaluates, and the test fails when the selection is
+bypassed, a release cap is removed, or a jointly infeasible coverage-floor-plus-
+cap pair is not recorded.
+
 ## Implementation map
 
 | Contract test | Implementation |
 |---|---|
-| `test_03d_selects_release_from_candidate_pool` | `TestSelectsTheReleaseSampleFromTheCandidatePool`. |
-| `test_03d_coverage_before_balance_before_volume` | missing. |
-| `test_03d_coverage_minimum_pass` | missing. |
-| `test_03d_balance_ranks_by_deficit` | missing. |
-| `test_03d_release_caps` | `fitsRelease` gates on the release maximum; a dedicated test is missing. |
-| `test_03d_infeasible_and_known_miss` | missing. |
-| `test_03d_release_check_set` | missing. |
-| `test_03d_clue_repair` | missing. |
-| `test_03d_repair_preserves_coverage` | missing. |
-| `test_03d_prompt_identity_unique` | missing. |
-| `test_03d_deterministic` | missing. |
-| `test_03d_before_04` | `TestPipelineEndToEnd` asserts the selection record exists before the release rows; a focused test is missing. |
+| `test_03d_selects_release_from_candidate_pool` | `TestReleaseCheckParity` (1,200 tasks; the check-clean release is the selected subset) and `TestUnselectedCandidatesAreRecorded`. |
+| `test_03d_coverage_before_balance_before_volume` | `TestScarceHardCellIsSelectedBeforeASurplusEasyCell` (the coverage pass takes the below-minimum cell first); the balance-before-volume order is the `passCoverage`, `passBalance`, `passVolume` sequence in `Select`. |
+| `test_03d_coverage_minimum_pass` | `TestScarceHardCellIsSelectedBeforeASurplusEasyCell`. |
+| `test_03d_balance_ranks_by_deficit` | `TestScarceHardCellIsSelectedBeforeASurplusEasyCell` (selection order, not only totals); a dedicated two-candidate balance test is missing. |
+| `test_03d_release_caps` | `TestRemovedReleaseCapChangesTheRelease` (a cap keeps a surplus candidate out; removing it ships an over-cap release). |
+| `test_03d_infeasible_and_known_miss` | `TestInfeasibleCapIsRecordedAsInfeasible`; the `known_miss` proposal is the enforced-miss branch of `outcomeFor`. |
+| `test_03d_release_check_set` | `TestReleaseCheckParity` (per-step and per-split rows, the 80% floor, the P0 step set, both floors) and `TestReleaseCheckPolicyOwnsTheTenThousandFloor`. |
+| `test_03d_clue_repair` | `TestRepairsAClueRowImbalanceWithoutDroppingCoverage`. |
+| `test_03d_repair_preserves_coverage` | `TestRepairRejectsASwapThatBreaksAMinimum`. |
+| `test_03d_prompt_identity_unique` | `TestOneDefinitionPerPromptIdentity`. |
+| `test_03d_deterministic` | `TestDeterministicForAFixedPoolAndSeed`. |
+| `test_03d_before_04` | `TestRenderRendersOnlyTheSelectedTasks` and `TestRenderRefusesASelectionOutsideThePool` in `04`, plus the run wiring; a focused pipeline test is missing until `03d` is a selectable stage. |
+| `test_03d_release_check_parity` | `TestReleaseCheckParity`, `TestBypassedSelectionFailsTheReleaseChecks`, `TestRemovedReleaseCapChangesTheRelease`, `TestJointlyInfeasibleCoverageAndCap`. |
 
 ## What this does not prove
 

@@ -8,9 +8,6 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// maxCensusSteps is the release maximum task reasoning step count (a-construction).
-const maxCensusSteps = 10
-
 // deriveCensus summarizes what one graph can support. It is a function of the
 // graph, not an artifact (TG-9), and 03a stores the same projection in the plan
 // so 03b reads it instead of deriving it twice.
@@ -81,13 +78,10 @@ func nativeFormatFor(meaning iocontracts.AnswerMeaning) iocontracts.AnswerFormat
 }
 
 // maxStepsFor is the necessary-clue bound: a value answer with `m` distinct
-// answers supports at most `m` task reasoning steps, capped at the release
-// maximum.
+// answers supports at most `m` task reasoning steps. The plan max, not the
+// census, decides which step counts are attempted.
 func maxStepsFor(projection *projection) int {
 	distinct := projection.distinctAnswers(projection.all())
-	if distinct > maxCensusSteps {
-		return maxCensusSteps
-	}
 	if distinct < 1 {
 		return 1
 	}
@@ -160,7 +154,7 @@ func (g *graphView) hasFaceTargets() bool {
 }
 
 // hasProvenanceTargets reports whether any entity names a creating operation or
-// a CadQuery profile expression.
+// a CadQuery capabilityProfile expression.
 func (g *graphView) hasProvenanceTargets() bool {
 	for _, entityType := range []iocontracts.CADGraphEntityType{
 		iocontracts.CADGraphEntityOperation,

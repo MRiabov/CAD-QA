@@ -87,10 +87,10 @@ a supplemental delta:
 - `program_floor_short` promotes reserve rows. The delta's rows are the fetched
   reserve rows marked active; it selects no new program. The reserve is the
   fetched safety pool for exactly this case.
-- A target request extends the hash order for the missing feature tag,
-  collection, or family. It promotes a reserve row instead when the requested
-  constraint is metadata-visible and a reserve row satisfies it. A graph
-  capability that metadata cannot see extends the selection.
+- A target request first promotes the reserve rows whose metadata-visible
+  constraint (family, collection, or feature tag) matches the request, then
+  extends the hash order for the remaining count. A graph capability that
+  metadata cannot see extends the selection without a metadata filter.
 - An unselected candidate is not reserve: reserve is the fetched safety pool,
   and a leftover candidate stays in the candidate pool.
 

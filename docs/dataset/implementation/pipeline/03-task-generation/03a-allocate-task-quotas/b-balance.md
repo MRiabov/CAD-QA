@@ -5,10 +5,12 @@
 ## Balance policy
 
 Every tunable quota and balance number is data in
-`generator/config/balance.yaml`. `03a` reads that file; `03b` reads the fill
-budgets; `03d` reads the release selection bounds and `release.repair_swaps`;
-`05` validate and export release reads the same file when checking the release.
-None of them holds balance numbers of its own.
+`generator/config/<scope>/balance.yaml` (P0 at
+`generator/config/p0/balance.yaml`, P1 at `generator/config/p1/balance.yaml`).
+`03a` reads that file; `03b` reads the fill budgets; `03d` reads the release
+selection bounds and `release.repair_swaps`; `05` validate and export release
+reads the same file when checking the release. None of them holds balance
+numbers of its own.
 
 | Key | Sets |
 |---|---|
@@ -22,10 +24,14 @@ None of them holds balance numbers of its own.
 | `release.correct_answer_max_share` | The per-answer task cap; read by `05` in P1. |
 | `candidate_oversampling` | The candidate pool factor over `release.tasks_min`. |
 | `release.repair_swaps` | The `03d` selection's maximum one-for-one repair swaps. |
-| `task_reasoning_step_share` | The task reasoning step mix. It covers the thesis steps and is filtered to the release scope before allocation. |
+| `task_reasoning_step_share` | The task reasoning step mix. The positive keys at or below `max_task_reasoning_step_count` are the plan's step set; adding a key is the tier edit. |
+| `max_task_reasoning_step_count` | The highest planned step. Zero takes the largest positive share key; a positive value caps the set. |
 | `fill.max_rounds`, `fill.batch_size` | The fill scheduler's round and batch counts. |
 | `fill.max_total_attempts`, `fill.max_total_expansions` | The run-level construction and cover-search totals. |
 | `fill.attempt_budget`, `fill.search_budget`, `fill.exploration_budget` | The per-request defaults. |
+| `fill.cell_attempt_share` | The per-program cell ceiling as a share of `fill.program_attempt_ceiling`; default 0.5. |
+| `fill.exploration_budget` | The probe steps a program may add above its measured maximum. A release that targets a step range above a program's measured maximum sets it at least to the gap the program must close. |
+| `fill.program_attempt_ceiling` | The per-program witness ceiling for one plan revision. Zero is unlimited. |
 | `expansion.rounds`, `expansion.growth_share_per_round` | The `03c` resolve deficits stop rule. |
 | `dimensions.<dimension>.min`, `.max` | The release-level plan minimum and maximum for one value. |
 | `dimensions.<dimension>.values.<value>` | A per-value override of `min`, `max`, or `target`. |
@@ -43,9 +49,10 @@ Load rules:
 - An unknown key is an error at every level. A typo must not fall back to a
   default.
 - `task_reasoning_step_share` covers every task reasoning step count in the
-  thesis release and sums to 1 within `1e-9`. The release scope filters it
-  before allocation; a P0 release uses the in-scope 1–5 weights, normalized to
-  100%. There is no second P0 mapping (`TG-20`).
+  thesis release and sums to 1 within `1e-9`. The plan's declared step set
+  filters it before allocation; a 1–5 plan uses the declared 1–5 weights,
+  normalized to 100%, and a plan that carries the 6–10 tail normalizes the
+  full mapping. There is no second mapping (`TG-20`).
 - `candidate_oversampling` is at least 1. `release.repair_swaps`,
   `fill.max_rounds`, `fill.batch_size`, `fill.max_total_attempts`, and
   `fill.max_total_expansions` are positive integers. `fill.attempt_budget`,
@@ -74,3 +81,39 @@ share, use an equal share among implemented values in that quota dimension.
 The supported set is the task reasoning step support table's in-scope rows.
 `03a` plans only into supported cells, and `05` computes the same denominator
 from the same table; neither holds a second feasible set.
+
+## Open questions
+
+### Q1 — Should the balance policy carry a clue-measurement dimension?
+
+**Question.** The policy caps target category, answer meaning, answer format,
+clue type, and clue reduction form. It has no dimension over the measurement a
+clue states, so `centroid X`, `centroid Y`, and `centroid Z` are one clue type
+(`comparison` or `property`) and their joint share is invisible. In the
+2026-12-01 P1 dev release, 149 of 189 tasks (79%) carry a centroid-coordinate
+clue, 315 of 518 clue lines (60.8%) state one, while every policy row holds or
+is deferred.
+
+**What is settled.**
+
+- `R-12` caps clue type at 25% and answer meaning at 1–10% over the release.
+- The same-axis supersession in
+  [`a-support-derivation.md`](a-support-derivation.md#open-questions) makes
+  positional facts the cheapest clue, so a coordinate-heavy mix is the natural
+  outcome of the current fact vocabulary.
+
+**Why it is open.** A measurement dimension would make the skew visible and
+cappable, but a cap alone cannot create the missing independent axes: the
+constructor would either drop tasks or state the same axis twice, and the second
+clue would fail necessity. The vocabulary fix is the deferred multi-step
+reference work (`D1` in
+[`task-balancing-work-list.md`](../../../../../../plans/nov/30/task-balancing-work-list.md)),
+not a balance row. Whether P1 ships the skew as an accepted shortfall, caps it
+anyway, or waits for `D1` is the owner's call.
+
+**What a resolution must settle.** Whether `balance.yaml` gains a `measurement`
+dimension and a matching `05` row, what its bound is, and whether the P1 dev
+release records the centroid share as an accepted shortfall until `D1` lands.
+
+**To close it.** Decide in this doc and the release-check table, add the row and
+its test, then delete this entry.

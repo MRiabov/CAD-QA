@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import urllib.error
 from pathlib import Path
@@ -36,8 +37,12 @@ from task_geometry import edge_center, edge_fingerprint, face_center, face_finge
 from task_ledgers import (
     absence_page,
     load_absence_ledger,
+    load_release_selection,
     load_residual_ledger,
+    load_target_ledger,
+    release_selection_page,
     residual_page,
+    target_ledger_page,
 )
 from task_release import (
     ReviewStore,
@@ -646,6 +651,108 @@ def test_ledger_with_the_wrong_schema_is_rejected(tmp_path: Path) -> None:
         load_absence_ledger(path)
 
 
+def write_control_records(tmp_path: Path) -> tuple[Path, Path]:
+    """Write one live target ledger and one release selection."""
+
+    target = tmp_path / "target-ledger.json"
+    target.write_text(
+        json.dumps(
+            {
+                "plan_version": 3,
+                "update_sequence": 1,
+                "expansion_round": 0,
+                "reassignments": {},
+                "rows": [
+                    {
+                        "pipeline_stage": "03b-construct-task-definitions",
+                        "quota_target": {
+                            "split": "train",
+                            "task_reasoning_step_count": 1,
+                            "quota_dimension": "target_category",
+                            "dimension_value": "volume",
+                        },
+                        "cadevolve_program_family_id": "family-a",
+                        "accepted_count": 2,
+                        "rejected_count": 1,
+                        "remaining_count": 5,
+                        "deficit_class": "construction_deficit",
+                        "allocation_detail": "no_cover",
+                        "rejection_counts": {"predicate_margin": 1},
+                        "attempt_count": 3,
+                    }
+                ],
+                "decisions": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    selection = tmp_path / "release-selection.json"
+    selection.write_text(
+        json.dumps(
+            {
+                "plan_version": 3,
+                "release_seed": 7,
+                "policy_sha256": "a" * 64,
+                "target_ledger_sha256": "b" * 64,
+                "scope": "p0",
+                "selected_task_ids": ["task-1"],
+                "unselected_task_ids": ["task-2"],
+                "repair_swaps": 0,
+                "outcomes": [
+                    {
+                        "quota_target": {
+                            "split": "train",
+                            "task_reasoning_step_count": 1,
+                            "quota_dimension": "target_category",
+                            "dimension_value": "volume",
+                        },
+                        "release_target_count": 3,
+                        "release_maximum": 4,
+                        "selected_count": 1,
+                        "disposition": "underfilled",
+                        "detail": "the candidate pool holds one volume task",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return target, selection
+
+
+def test_control_records_read_and_page(tmp_path: Path) -> None:
+    target, selection = write_control_records(tmp_path)
+
+    rows = load_target_ledger(target)
+    assert rows is not None and len(rows) == 1
+    assert rows[0].dimension_value == "volume"
+    assert rows[0].remaining_count == 5
+    page = target_ledger_page(target, rows, offset=0, limit=50)
+    assert page.available is True
+    assert page.rows[0].allocation_detail == "no_cover"
+    assert "5 remaining" in (page.summary or "")
+
+    record = load_release_selection(selection)
+    assert record is not None
+    assert record.selected_count == 1 and record.unselected_count == 1
+    selection_page_value = release_selection_page(
+        selection, record, offset=0, limit=50
+    )
+    assert selection_page_value.available is True
+    assert selection_page_value.rows[0].disposition == "underfilled"
+    assert "1 selected" in (selection_page_value.summary or "")
+
+
+def test_control_record_with_the_wrong_shape_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "not-a-ledger.json"
+    path.write_text(json.dumps({"rows": "nope"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="no rows"):
+        load_target_ledger(path)
+    path.write_text(json.dumps({"outcomes": "nope"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="no outcomes"):
+        load_release_selection(path)
+
+
 def test_api_serves_the_queue_and_ledgers(tmp_path: Path) -> None:
     pytest.importorskip("cadquery")
     queue, store, _rows = build_queue(tmp_path)
@@ -660,7 +767,8 @@ def test_api_serves_the_queue_and_ledgers(tmp_path: Path) -> None:
         definitions=load_task_definitions(definitions),
         review_queue=queue,
     )
-    ledger_store = LedgerStore(absence, residual)
+    target, selection = write_control_records(tmp_path)
+    ledger_store = LedgerStore(absence, residual, target, selection)
     with serve(index, review_store=store, ledger_store=ledger_store) as origin:
         facets = get_json(f"{origin}/api/facets")
         assert facets["review_queue_enabled"] is True
@@ -685,6 +793,14 @@ def test_api_serves_the_queue_and_ledgers(tmp_path: Path) -> None:
         residual_page_value = get_json(f"{origin}/api/residual-ledger?limit=50")
         assert residual_page_value["available"] is True
         assert residual_page_value["rows"][0]["status"] == "match"
+
+        target_page_value = get_json(f"{origin}/api/target-ledger?limit=50")
+        assert target_page_value["available"] is True
+        assert target_page_value["rows"][0]["dimension_value"] == "volume"
+
+        selection_page_value = get_json(f"{origin}/api/release-selection?limit=50")
+        assert selection_page_value["available"] is True
+        assert selection_page_value["rows"][0]["disposition"] == "underfilled"
 
 
 def test_api_rejects_the_queue_when_no_support_table_is_configured(

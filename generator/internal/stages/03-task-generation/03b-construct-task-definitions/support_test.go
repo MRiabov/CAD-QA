@@ -92,6 +92,7 @@ func TestSupportTableObservesTheConstructor(t *testing.T) {
 	output, err := DeriveSupportTable(context.Background(), SupportInput{
 		Fixtures:         []SupportFixture{fixture},
 		Scope:            iocontracts.ScopeP0,
+		Steps:            []int{1, 2, 3, 4, 5},
 		Seed:             7,
 		PlanVersion:      3,
 		Limits:           testSupportLimits(),
@@ -104,7 +105,7 @@ func TestSupportTableObservesTheConstructor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("support vocabulary: %v", err)
 	}
-	steps, err := iocontracts.SupportStepCounts(iocontracts.ScopeP0)
+	steps, err := iocontracts.SupportStepCounts([]int{1, 2, 3, 4, 5})
 	if err != nil {
 		t.Fatalf("support step counts: %v", err)
 	}
@@ -146,6 +147,7 @@ func TestSupportTableIsDeterministic(t *testing.T) {
 	input := SupportInput{
 		Fixtures:         []SupportFixture{fixture},
 		Scope:            iocontracts.ScopeP0,
+		Steps:            []int{1, 2, 3, 4, 5},
 		Seed:             7,
 		PlanVersion:      3,
 		Limits:           testSupportLimits(),
@@ -174,6 +176,7 @@ func TestSupportTableNamesAMissingFixtureGraph(t *testing.T) {
 			GraphDirectory:           filepath.Join(t.TempDir(), "absent"),
 		}},
 		Scope:       iocontracts.ScopeP0,
+		Steps:       []int{1, 2, 3, 4, 5},
 		Seed:        7,
 		PlanVersion: 3,
 		Limits:      testSupportLimits(),

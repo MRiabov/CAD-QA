@@ -99,8 +99,10 @@ The selection enforces the release check set, not only the global caps:
 - one definition per prompt identity.
 
 A dev custom policy may request P1 values, but a release selection keeps only
-P0 values. The dev output is marked `dev_sample` and is never exported as a
-release.
+P0 values until `P1-W6` lands the P1 vocabulary; the selection then follows the
+requested scope. The P0-only filter is
+[`UF-6`](../../unimplemented-fixes.md#uf-6--the-release-gates-treat-the-p0p1-split-as-a-release-boundary).
+The dev output is marked `dev_sample` and is never exported as a release.
 
 ## Bounds, infeasible, and known misses
 
@@ -142,10 +144,14 @@ tie-break. Selection is cheap, so a top-up or a changed candidate pool may
 re-run it over the combined pool. Re-selection may move an old task between the
 release and the unselected candidates; it does not recompute the definition.
 
-The selection inputs belong in the run manifest: release seed, policy version
-and hash, implementation scope, candidate oversampling, and the target-ledger
-hash. They are not all definition identity: the definition is content, the
-selection is a work list (`DS-ADR-07`).
+The selection inputs that are known before the run belong in the run manifest:
+release seed, policy version and hash, implementation scope, and candidate
+oversampling. The target-ledger hash is a run-level result, not a run input:
+`run.json` is written before `03a` creates the ledger, so the selection records
+it as `target_ledger_sha256`
+([`run-contract.md#912-scheduler-inputs`](../../run-contract.md#912-scheduler-inputs)).
+They are not all definition identity: the definition is content, the selection
+is a work list (`DS-ADR-07`).
 
 ## Not here
 

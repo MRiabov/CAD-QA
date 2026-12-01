@@ -168,60 +168,88 @@ type ProgramCapabilityCensus struct {
 	StatesWithPointProbe      int                              `parquet:"states_with_point_probe"`
 }
 
-// FamilyProfile is the union of a family's member-program capabilities.
+// FamilyProfile is the union of a family's member-program capabilities. It is a
+// roll-up for 03c, not a quota.
 type FamilyProfile struct {
-	CadevolveProgramFamilyID     string                           `parquet:"cadevolve_program_family_id"`
-	ProgramCount                 int                              `parquet:"program_count"`
-	Split                        *Split                           `parquet:"split,optional"`
-	TargetCategories             []TargetCategory                 `parquet:"target_categories"`
-	ClueConstructors             []ClueConstructor                `parquet:"clue_constructors"`
-	ClueReductionForms           map[ClueType][]ClueReductionForm `parquet:"clue_reduction_forms"`
-	Measurements                 map[string][]string              `parquet:"measurements"`
-	AnswerMeanings               []AnswerMeaning                  `parquet:"answer_meanings"`
-	AnswerFormats                []AnswerFormat                   `parquet:"answer_formats"`
-	MaxTaskReasoningStepCount    []TaskStepBound                  `parquet:"max_task_reasoning_step_count"`
-	StatesWithPointProbe         int                              `parquet:"states_with_point_probe"`
-	EntityCounts                 map[TargetCategory]int           `parquet:"entity_counts"`
-	TaskQuotaPerProgram          int                              `parquet:"task_quota_per_program"`
-	FamilyTaskCapacity           int                              `parquet:"family_task_capacity"`
-	ProbeSuccessRate             float64                          `parquet:"probe_success_rate"`
-	QuotaTargetProbeSuccessRates map[string]float64               `parquet:"quota_target_probe_success_rates"`
+	CadevolveProgramFamilyID  string                           `parquet:"cadevolve_program_family_id"`
+	ProgramCount              int                              `parquet:"program_count"`
+	Split                     *Split                           `parquet:"split,optional"`
+	TargetCategories          []TargetCategory                 `parquet:"target_categories"`
+	ClueConstructors          []ClueConstructor                `parquet:"clue_constructors"`
+	ClueReductionForms        map[ClueType][]ClueReductionForm `parquet:"clue_reduction_forms"`
+	Measurements              map[string][]string              `parquet:"measurements"`
+	AnswerMeanings            []AnswerMeaning                  `parquet:"answer_meanings"`
+	AnswerFormats             []AnswerFormat                   `parquet:"answer_formats"`
+	MaxTaskReasoningStepCount []TaskStepBound                  `parquet:"max_task_reasoning_step_count"`
+	StatesWithPointProbe      int                              `parquet:"states_with_point_probe"`
+	EntityCounts              map[TargetCategory]int           `parquet:"entity_counts"`
+	FamilyTaskCapacity        int                              `parquet:"family_capacity"`
+}
+
+// ProbeStatus is the bounded maximum-step probe result. Only measured moves the
+// measured maximum; none blocks the step for the plan revision, and
+// unknown_budget may retry with a larger search cap.
+type ProbeStatus string
+
+const (
+	ProbeNotRun        ProbeStatus = "not_run"
+	ProbeMeasured      ProbeStatus = "measured"
+	ProbeNone          ProbeStatus = "none"
+	ProbeUnknownBudget ProbeStatus = "unknown_budget"
+)
+
+// ProgramCapabilityProfile is the measured lower bound and yield of one program
+// and cell. It is a Parquet table written by 03b and read by the next plan or
+// fill round; policy, seed, target, split, and family are scheduling inputs, not
+// identity (DS-ADR-07).
+type ProgramCapabilityProfile struct {
+	ProgramSHA256                     string         `parquet:"program_sha256"`
+	GraphIdentitySHA256               string         `parquet:"graph_identity_sha256"`
+	ConstructorVersion                string         `parquet:"constructor_version"`
+	TargetCategory                    TargetCategory `parquet:"target_category"`
+	AnswerMeaning                     AnswerMeaning  `parquet:"answer_meaning"`
+	MeasuredMaxTaskReasoningStepCount int            `parquet:"measured_max_task_reasoning_step_count"`
+	ProbeStatus                       ProbeStatus    `parquet:"probe_status"`
+	AttemptCount                      int            `parquet:"attempt_count"`
+	AcceptedCount                     int            `parquet:"accepted_count"`
+	ProbeSuccessRate                  float64        `parquet:"probe_success_rate"`
+	ExpectedAttempts                  int            `parquet:"expected_attempts"`
 }
 
 // ClueQuota is one planned clue-occurrence target.
 type ClueQuota struct {
+	Split                  Split    `parquet:"split"`
 	TaskReasoningStepCount int      `parquet:"task_reasoning_step_count"`
 	ClueType               ClueType `parquet:"clue_type"`
 	Minimum                int      `parquet:"minimum"`
-	TargetCount            int      `parquet:"target_count"`
-	Maximum                int      `parquet:"maximum"`
+	ReleaseTargetCount     int      `parquet:"release_target_count"`
+	ReleaseMaximum         int      `parquet:"release_maximum"`
+	CandidateTargetCount   int      `parquet:"candidate_target_count"`
+	CandidateMaximum       int      `parquet:"candidate_maximum"`
 }
 
-// QuotaTarget is one count target for a dimension value at a step count.
+// QuotaTarget is one count target for a split, step count, and dimension value.
+// The release fields are the PRD bounds 03d enforces; the candidate fields are
+// the fill bounds 03b uses while building the candidate pool.
 type QuotaTarget struct {
+	Split                  Split          `parquet:"split"`
 	TaskReasoningStepCount int            `parquet:"task_reasoning_step_count"`
 	QuotaDimension         QuotaDimension `parquet:"quota_dimension"`
 	DimensionValue         string         `parquet:"dimension_value"`
 	Minimum                int            `parquet:"minimum"`
-	QuotaTargetCount       int            `parquet:"quota_target_count"`
-	Maximum                int            `parquet:"maximum"`
+	ReleaseTargetCount     int            `parquet:"release_target_count"`
+	ReleaseMaximum         int            `parquet:"release_maximum"`
+	CandidateTargetCount   int            `parquet:"candidate_target_count"`
+	CandidateMaximum       int            `parquet:"candidate_maximum"`
 	Priority               QuotaPriority  `parquet:"priority"`
 }
 
-// FamilyAssignment is one family's split and quotas.
+// FamilyAssignment is one family's split. It carries no task quota.
 type FamilyAssignment struct {
-	CadevolveProgramFamilyID string        `parquet:"cadevolve_program_family_id"`
-	Split                    Split         `parquet:"split"`
-	TaskQuota                int           `parquet:"task_quota"`
-	TaskReasoningStepQuotas  map[int]int   `parquet:"task_reasoning_step_quotas"`
-	QuotaTargets             []QuotaTarget `parquet:"quota_targets"`
-}
-
-// ConstructionAttemptBudget is one batch budget.
-type ConstructionAttemptBudget struct {
 	CadevolveProgramFamilyID string `parquet:"cadevolve_program_family_id"`
-	TaskReasoningStepCount   int    `parquet:"task_reasoning_step_count"`
-	AttemptBudget            int    `parquet:"attempt_budget"`
+	Split                    Split  `parquet:"split"`
+	ProgramCount             int    `parquet:"program_count"`
+	FamilyTaskCapacity       int    `parquet:"family_capacity"`
 }
 
 // ProgramCensusEntry is one program's census in the plan.
@@ -233,26 +261,66 @@ type ProgramCensusEntry struct {
 
 // TaskQuotaPlan is the 03a Parquet plan.
 type TaskQuotaPlan struct {
-	PlanVersion                   int                         `parquet:"plan_version"`
-	ParentPlanVersion             *int                        `parquet:"parent_plan_version,optional"`
-	Seed                          int64                       `parquet:"seed"`
-	BalancePolicyVersion          int                         `parquet:"balance_policy_version"`
-	BalancePolicySHA256           string                      `parquet:"balance_policy_sha256"`
-	SupportSchemaVersion          string                      `parquet:"support_schema_version"`
-	SupportTableSHA256            string                      `parquet:"support_table_sha256"`
-	TaskReasoningStepQuotas       map[int]int                 `parquet:"task_reasoning_step_quotas"`
-	QuotaTargets                  []QuotaTarget               `parquet:"quota_targets"`
-	ClueQuotas                    []ClueQuota                 `parquet:"clue_quotas"`
-	ClueOccurrences               map[int]int                 `parquet:"clue_occurrences"`
-	ProgramCensus                 []ProgramCensusEntry        `parquet:"program_census"`
-	FamilyProfiles                map[string]FamilyProfile    `parquet:"family_profiles"`
-	FamilyAssignment              map[string]FamilyAssignment `parquet:"family_assignment"`
-	ConstructionAttemptBudgets    []ConstructionAttemptBudget `parquet:"construction_attempt_budgets"`
-	ConstructionAttemptMultiplier float64                     `parquet:"construction_attempt_multiplier"`
-	ExpansionTier                 ExpansionTier               `parquet:"expansion_tier"`
-	ExpansionRounds               int                         `parquet:"expansion_rounds"`
-	ExpansionGrowthSharePerRound  float64                     `parquet:"expansion_growth_share_per_round"`
-	Subset                        map[int]Subset              `parquet:"subset"`
+	PlanVersion                  int                         `parquet:"plan_version"`
+	ParentPlanVersion            *int                        `parquet:"parent_plan_version,optional"`
+	Seed                         int64                       `parquet:"seed"`
+	BalancePolicyVersion         int                         `parquet:"balance_policy_version"`
+	BalancePolicySHA256          string                      `parquet:"balance_policy_sha256"`
+	ScopeConstantsSHA256         string                      `parquet:"scope_constants_sha256"`
+	SupportSchemaVersion         string                      `parquet:"support_schema_version"`
+	SupportTableSHA256           string                      `parquet:"support_table_sha256"`
+	ReleaseTaskCount             int                         `parquet:"release_task_count"`
+	CandidateTaskTarget          int                         `parquet:"candidate_task_target"`
+	CandidateOversampling        float64                     `parquet:"candidate_oversampling"`
+	ReleaseStepQuotas            map[Split]map[int]int       `parquet:"release_step_quotas"`
+	CandidateStepQuotas          map[Split]map[int]int       `parquet:"candidate_step_quotas"`
+	QuotaTargets                 []QuotaTarget               `parquet:"quota_targets"`
+	ClueQuotas                   []ClueQuota                 `parquet:"clue_quotas"`
+	ReleaseClueOccurrences       map[Split]map[int]int       `parquet:"release_clue_occurrences"`
+	CandidateClueOccurrences     map[Split]map[int]int       `parquet:"candidate_clue_occurrences"`
+	ProgramCensus                []ProgramCensusEntry        `parquet:"program_census"`
+	FamilyProfiles               map[string]FamilyProfile    `parquet:"family_profiles"`
+	FamilyAssignment             map[string]FamilyAssignment `parquet:"family_assignment"`
+	ExpansionTier                ExpansionTier               `parquet:"expansion_tier"`
+	ExpansionRounds              int                         `parquet:"expansion_rounds"`
+	ExpansionGrowthSharePerRound float64                     `parquet:"expansion_growth_share_per_round"`
+	MaxTaskReasoningStepCount    int                         `parquet:"max_task_reasoning_step_count"`
+	Subset                       map[int]Subset              `parquet:"subset"`
+}
+
+// ReleaseSelection is the 03d control record. It names the selected task ids,
+// the unselected candidates, and the per-target outcome; 04 renders only the
+// selected tasks.
+type ReleaseSelection struct {
+	PlanVersion        int                `json:"plan_version"`
+	ReleaseSeed        int64              `json:"release_seed"`
+	PolicySHA256       string             `json:"policy_sha256"`
+	TargetLedgerSHA256 string             `json:"target_ledger_sha256"`
+	Scope              string             `json:"scope"`
+	SelectedTaskIDs    []string           `json:"selected_task_ids"`
+	UnselectedTaskIDs  []string           `json:"unselected_task_ids"`
+	RepairSwaps        int                `json:"repair_swaps"`
+	Outcomes           []SelectionOutcome `json:"outcomes"`
+}
+
+// SelectionDisposition is the closed release-selection outcome.
+type SelectionDisposition string
+
+const (
+	SelectionMet         SelectionDisposition = "met"
+	SelectionUnderfilled SelectionDisposition = "underfilled"
+	SelectionInfeasible  SelectionDisposition = "infeasible"
+	SelectionKnownMiss   SelectionDisposition = "known_miss"
+)
+
+// SelectionOutcome is one target's selection result.
+type SelectionOutcome struct {
+	QuotaTarget        QuotaTargetRef       `json:"quota_target"`
+	ReleaseTargetCount int                  `json:"release_target_count"`
+	ReleaseMaximum     int                  `json:"release_maximum"`
+	SelectedCount      int                  `json:"selected_count"`
+	Disposition        SelectionDisposition `json:"disposition"`
+	Detail             string               `json:"detail,omitempty"`
 }
 
 // TargetBinding is a tagged union: entity or measurement.

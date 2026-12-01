@@ -125,6 +125,210 @@ func TestSupplementalDeltaIDIsStable(t *testing.T) {
 	}
 }
 
+// TestTargetRequestPromotesMatchingReserve pins RB7: a target request whose
+// metadata-visible constraint a reserve row satisfies promotes that row instead
+// of selecting an unrelated program.
+func TestTargetRequestPromotesMatchingReserve(t *testing.T) {
+	policy := testPolicy(7, 2)
+	policy.ReserveCount = iocontracts.CountRange{Min: 0, Max: 3}
+	initial := runSelection(t, requiredFixtureRows(), policy)
+	if len(initial.ReserveIDs) == 0 {
+		t.Fatalf("the fixture selected no reserve rows")
+	}
+	reserveID := initial.ReserveIDs[0]
+	family := ""
+	for _, row := range initial.Rows {
+		if row.CADEvolveID == reserveID {
+			family = row.CadevolveProgramFamilyID
+		}
+	}
+	if family == "" {
+		t.Fatalf("reserve row %s has no family", reserveID)
+	}
+	request := supplementalRequest(1, string(iocontracts.DetailSplitCapacityShort))
+	request.Mode = iocontracts.RequestTarget
+	request.FamilyConstraints = []string{family}
+	output, err := RunSupplemental(context.Background(), SupplementalInput{
+		MetadataRows:           requiredFixtureRows(),
+		Selection:              initial,
+		Request:                request,
+		OutputDirectory:        t.TempDir(),
+		ArtifactIdentitySHA256: iocontracts.Sha256("test"),
+		GeneratorVersion:       "test",
+	})
+	if err != nil {
+		t.Fatalf("target request: %v", err)
+	}
+	if output.Added != 1 {
+		t.Fatalf("added = %d, want the one matching reserve row", output.Added)
+	}
+	delta := readSelectionPart(t, output.PartPath)
+	if delta.Rows[0].CADEvolveID != reserveID {
+		t.Fatalf("promoted %s, want reserve %s", delta.Rows[0].CADEvolveID, reserveID)
+	}
+	if delta.Rows[0].Status != iocontracts.PoolActive {
+		t.Fatalf("promoted status = %q, want active", delta.Rows[0].Status)
+	}
+}
+
+// TestTargetRequestPromotesThenExtends pins the two-step answer: a target
+// request promotes every matching reserve row first, then extends the hash
+// order for the rest of the count.
+func TestTargetRequestPromotesThenExtends(t *testing.T) {
+	policy := testPolicy(7, 1)
+	policy.ReserveCount = iocontracts.CountRange{Min: 0, Max: 1}
+	initial := runSelection(t, requiredFixtureRows(), policy)
+	if len(initial.ActiveIDs) != 1 || len(initial.ReserveIDs) != 1 {
+		t.Fatalf("active/reserve = %d/%d, want 1/1", len(initial.ActiveIDs), len(initial.ReserveIDs))
+	}
+	request := supplementalRequest(2, string(iocontracts.DetailSplitCapacityShort))
+	request.Mode = iocontracts.RequestTarget
+	request.Collections = []string{string(iocontracts.CollectionABCC)}
+	output, err := RunSupplemental(context.Background(), SupplementalInput{
+		MetadataRows:           requiredFixtureRows(),
+		Selection:              initial,
+		Request:                request,
+		OutputDirectory:        t.TempDir(),
+		ArtifactIdentitySHA256: iocontracts.Sha256("test"),
+		GeneratorVersion:       "test",
+	})
+	if err != nil {
+		t.Fatalf("target request: %v", err)
+	}
+	if output.Added != 2 {
+		t.Fatalf("added = %d, want the reserve row plus one extended program", output.Added)
+	}
+	delta := readSelectionPart(t, output.PartPath)
+	seen := map[string]bool{}
+	for _, row := range delta.Rows {
+		seen[row.CADEvolveID] = true
+		if row.Status != iocontracts.PoolActive {
+			t.Fatalf("delta row status = %q, want active", row.Status)
+		}
+	}
+	if !seen[initial.ReserveIDs[0]] {
+		t.Fatalf("delta did not promote reserve %s", initial.ReserveIDs[0])
+	}
+	if len(seen) != 2 {
+		t.Fatalf("delta has %d distinct rows, want 2", len(seen))
+	}
+}
+
+// TestTargetRequestWithoutAMatchAddsNoUnrelatedProgram pins the miss rule: a
+// constrained target request does not spend the fetch on a program that cannot
+// satisfy the named constraint.
+func TestTargetRequestWithoutAMatchAddsNoUnrelatedProgram(t *testing.T) {
+	policy := testPolicy(7, 1)
+	policy.ReserveCount = iocontracts.CountRange{Min: 0, Max: 1}
+	initial := runSelection(t, requiredFixtureRows(), policy)
+	request := supplementalRequest(1, string(iocontracts.DetailSplitCapacityShort))
+	request.Mode = iocontracts.RequestTarget
+	request.FamilyConstraints = []string{"abc:no-such-program"}
+	output, err := RunSupplemental(context.Background(), SupplementalInput{
+		MetadataRows:           requiredFixtureRows(),
+		Selection:              initial,
+		Request:                request,
+		OutputDirectory:        t.TempDir(),
+		ArtifactIdentitySHA256: iocontracts.Sha256("test"),
+		GeneratorVersion:       "test",
+	})
+	if err != nil {
+		t.Fatalf("target request: %v", err)
+	}
+	if output.Added != 0 {
+		t.Fatalf("added = %d, want 0", output.Added)
+	}
+}
+
+// TestSupplementalDeltaIDIncludesTheConstraint pins the identity rule: a
+// different metadata constraint on the same quota target is a different delta.
+func TestSupplementalDeltaIDIncludesTheConstraint(t *testing.T) {
+	policy := testPolicy(7, 2)
+	policy.ReserveCount = iocontracts.CountRange{Min: 0, Max: 3}
+	initial := runSelection(t, requiredFixtureRows(), policy)
+	run := func(family string) string {
+		request := supplementalRequest(1, string(iocontracts.DetailSplitCapacityShort))
+		request.Mode = iocontracts.RequestTarget
+		request.FamilyConstraints = []string{family}
+		output, err := RunSupplemental(context.Background(), SupplementalInput{
+			MetadataRows:           requiredFixtureRows(),
+			Selection:              initial,
+			Request:                request,
+			OutputDirectory:        t.TempDir(),
+			ArtifactIdentitySHA256: iocontracts.Sha256("test"),
+			GeneratorVersion:       "test",
+		})
+		if err != nil {
+			t.Fatalf("target request: %v", err)
+		}
+		return output.Delta.DeltaID
+	}
+	first := run(familyOfReserve(t, initial, initial.ReserveIDs[0]))
+	second := run(familyOfReserve(t, initial, initial.ReserveIDs[1]))
+	if first == second {
+		t.Fatalf("different constraints produced the same delta id %q", first)
+	}
+}
+
+// familyOfReserve returns the family of one reserve row.
+func familyOfReserve(t *testing.T, selection iocontracts.ProgramSelection, cadevolveID string) string {
+	t.Helper()
+	for _, row := range selection.Rows {
+		if row.CADEvolveID == cadevolveID {
+			return row.CadevolveProgramFamilyID
+		}
+	}
+	t.Fatalf("selection has no row for %s", cadevolveID)
+	return ""
+}
+
+// TestTargetRequestPromotesByFeatureTag pins the third metadata-visible
+// constraint: a reserve row whose cache feature tag matches the request is
+// promoted even when its family and collection do not name the target.
+func TestTargetRequestPromotesByFeatureTag(t *testing.T) {
+	rows := requiredFixtureRows()
+	rows = append(rows, testMetadata("prog-tagged", "hash-tagged"))
+	for index := range rows {
+		if rows[index].CADEvolveID == "prog-tagged" {
+			rows[index].FeatureTags = []iocontracts.FeatureTag{iocontracts.TagVoidCut}
+		}
+	}
+	policy := testPolicy(7, 1)
+	policy.RequiredIDs = []string{"prog-a"}
+	policy.ReserveCount = iocontracts.CountRange{Min: 0, Max: 5}
+	initial := runSelection(t, rows, policy)
+	found := false
+	for _, id := range initial.ReserveIDs {
+		if id == "prog-tagged" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("prog-tagged is not a reserve row: %v", initial.ReserveIDs)
+	}
+	request := supplementalRequest(1, string(iocontracts.DetailSplitCapacityShort))
+	request.Mode = iocontracts.RequestTarget
+	request.FeatureTags = []iocontracts.FeatureTag{iocontracts.TagVoidCut}
+	output, err := RunSupplemental(context.Background(), SupplementalInput{
+		MetadataRows:           rows,
+		Selection:              initial,
+		Request:                request,
+		OutputDirectory:        t.TempDir(),
+		ArtifactIdentitySHA256: iocontracts.Sha256("test"),
+		GeneratorVersion:       "test",
+	})
+	if err != nil {
+		t.Fatalf("target request: %v", err)
+	}
+	if output.Added != 1 {
+		t.Fatalf("added = %d, want the tagged reserve row", output.Added)
+	}
+	delta := readSelectionPart(t, output.PartPath)
+	if delta.Rows[0].CADEvolveID != "prog-tagged" {
+		t.Fatalf("promoted %s, want prog-tagged", delta.Rows[0].CADEvolveID)
+	}
+}
+
 // TestSupplementalPromotesReserveRows makes a program-floor request activate
 // reserve rows instead of selecting new programs.
 func TestSupplementalPromotesReserveRows(t *testing.T) {

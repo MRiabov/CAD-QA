@@ -104,6 +104,8 @@ type ReleaseManifest struct {
 	SchemaVersion                     int                   `json:"schema_version"`
 	CreatedAt                         string                `json:"created_at"`
 	ImplementationScope               ImplementationScope   `json:"implementation_scope"`
+	RunMode                           RunMode               `json:"run_mode"`
+	DevSample                         *DevSample            `json:"dev_sample"`
 	GeneratorVersion                  string                `json:"generator_version"`
 	UpstreamDatasetVersion            string                `json:"upstream_dataset_version"`
 	ExternalDatasetManifestSHA256     string                `json:"external_dataset_manifest_sha256"`
@@ -148,7 +150,7 @@ type CheckOutcome string
 const (
 	CheckOutcomePass          CheckOutcome = "pass"
 	CheckOutcomeMiss          CheckOutcome = "miss"
-	CheckOutcomeSuperseded    CheckOutcome = "superseded"
+	CheckOutcomeInfeasible    CheckOutcome = "infeasible"
 	CheckOutcomeNotApplicable CheckOutcome = "not_applicable"
 	CheckOutcomeDeferred      CheckOutcome = "deferred"
 )

@@ -52,6 +52,7 @@ func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph)
 	derived, err := construct_task_definitions.DeriveSupportTable(ctx, construct_task_definitions.SupportInput{
 		Fixtures:         fixtures,
 		Scope:            input.ImplementationScope,
+		Steps:            input.Balance.PlanStepCounts(),
 		Seed:             input.PlanSeed,
 		PlanVersion:      PlanVersion,
 		Limits:           input.Limits,

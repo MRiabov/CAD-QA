@@ -42,6 +42,7 @@ export function LedgerView({
       <header className="ledger-header">
         <h2>{title}</h2>
         <p className="meta">{description}</p>
+        {page === null || !page.summary ? null : <p className="meta">{page.summary}</p>}
         {page === null ? null : (
           <p className="meta">
             {page.available

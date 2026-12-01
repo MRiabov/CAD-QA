@@ -1,9 +1,9 @@
 // Package resolve_deficits implements 03c resolve deficits.
 //
-// The controller classifies every underfilled quota target 03b recorded, decides
-// the cheapest response, and writes its decisions back to the same deficit
-// ledger. It renders nothing, writes no release row, and has no pipeline stage
-// directory or completion marker.
+// The controller classifies every underfilled target row, decides the cheapest
+// response, and writes its decisions back to the same target ledger. It renders
+// nothing, writes no release row, and has no pipeline stage directory or
+// completion marker.
 package resolve_deficits
 
 import (
@@ -21,15 +21,18 @@ const DefaultMissOwner = "dataset owner"
 
 // Input is one controller pass.
 type Input struct {
-	Ledger iocontracts.DeficitLedger
+	Ledger iocontracts.TargetLedger
 	Plan   iocontracts.TaskQuotaPlan
 	Policy iocontracts.SelectionPolicy
+	// MeasuredProfiles is the per-program capability capabilityProfile table. It decides
+	// whether a missing capability is `capability_deficit` or
+	// `capacity_deficit`.
+	MeasuredProfiles []iocontracts.ProgramCapabilityProfile
 	// ProgramCount is the usable active pool size this round starts from:
-	// active programs with a CAD graph. The round growth cap is a share of it,
-	// and the pool floor compares against it.
+	// active programs with a CAD graph. The round growth cap is a share of it.
 	ProgramCount int
-	// Round is the zero-based expansion round. Round 0 is the first slow-loop
-	// pass; a round at or beyond plan.ExpansionRounds records accepted misses.
+	// Round is the zero-based expansion round. A round at or beyond
+	// plan.ExpansionRounds records accepted misses.
 	Round int
 	// RetryBudget bounds a construction reassignment. Zero means the batch has
 	// already retried and a persistent rate is a 03b fix.
@@ -45,15 +48,17 @@ type Input struct {
 type Output struct {
 	// Ledger is the input ledger with decisions for its plan version and an
 	// incremented update sequence. It is the only artifact 03c writes.
-	Ledger iocontracts.DeficitLedger
-	// Next is the first actionable request in decision order. It is the only
-	// decision whose retry this pass records, so a decision the controller does
-	// not act on keeps its retry for a later pass. It is nil when every decision
-	// is a no-request ruling or an accepted miss.
+	Ledger iocontracts.TargetLedger
+	// Next is the first actionable request in decision order. A program request
+	// is always acted on alone; a reassignment is collected in Reassignments.
 	Next *iocontracts.DeficitDecision
+	// Reassignments are every fast-loop change this pass can apply. The
+	// controller applies them in one plan revision and one 03b re-entry, so a
+	// pool with many `attempt_gate` rows does not walk one row per pass.
+	Reassignments []iocontracts.DeficitDecision
 }
 
-// Resolve classifies and answers every remaining deficit entry.
+// Resolve classifies and answers every remaining target row.
 func Resolve(ctx context.Context, input Input) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -61,15 +66,15 @@ func Resolve(ctx context.Context, input Input) (Output, error) {
 	if input.Ledger.Reassignments == nil {
 		input.Ledger.Reassignments = map[string]int{}
 	}
-	entries := remainingEntries(input.Ledger.Entries)
-	decisions := make([]iocontracts.DeficitDecision, 0, len(entries))
+	rows := remainingRows(input.Ledger.Rows)
+	decisions := make([]iocontracts.DeficitDecision, 0, len(rows))
 	programRequestBudget := 1
-	for _, entry := range entries {
-		class, err := Classify(entry, input.Plan.FamilyProfiles)
+	for _, row := range rows {
+		class, err := Classify(row, input.Plan.FamilyProfiles, input.MeasuredProfiles)
 		if err != nil {
 			return Output{}, err
 		}
-		decision := decide(entry, class, input, &programRequestBudget)
+		decision := decide(row, class, input, &programRequestBudget)
 		decisions = append(decisions, decision)
 	}
 	ledger := input.Ledger
@@ -80,80 +85,73 @@ func Resolve(ctx context.Context, input Input) (Output, error) {
 	// The escalation order is cheapest first: a reassignment on current graphs,
 	// then a supplemental selection. The round only advances when the action is
 	// a program request, so a fast pass does not consume an expansion round.
-	selected := -1
+	// A fast-loop pass applies every reassignment it can, so the slow loop is
+	// not starved by a long tail of `attempt_gate` rows. Each applied row records
+	// its retry; a row whose change did not run keeps its retry for a later pass.
 	for index := range decisions {
-		if decisions[index].DecisionKind == iocontracts.DecisionReassignment {
-			selected = index
-			break
+		if decisions[index].DecisionKind != iocontracts.DecisionReassignment {
+			continue
 		}
+		ledger.Reassignments[TargetKey(rows[index])]++
+		output.Reassignments = append(output.Reassignments, decisions[index])
 	}
-	if selected < 0 {
+	if len(output.Reassignments) == 0 {
 		for index := range decisions {
 			if decisions[index].DecisionKind == iocontracts.DecisionProgramRequest {
-				selected = index
+				output.Next = &decisions[index]
 				ledger.ExpansionRound = input.Round + 1
 				break
 			}
-		}
-	}
-	if selected >= 0 {
-		output.Next = &decisions[selected]
-		// Only the change the controller applies records a retry. A decision it does
-		// not act on keeps its retry for a later pass, so one ledger write never
-		// spends another entry's budget (TG-18).
-		if decisions[selected].DecisionKind == iocontracts.DecisionReassignment {
-			ledger.Reassignments[TargetKey(entries[selected])]++
 		}
 	}
 	output.Ledger = ledger
 	return output, nil
 }
 
-// RemainingTotal is the work left in a ledger: the sum of the entries'
-// remaining counts. The controller compares it before and after a reassignment
-// re-enters 03b, so a retry that adds no task is visible even when the number
-// of entries is unchanged.
-func RemainingTotal(ledger iocontracts.DeficitLedger) int {
+// RemainingTotal is the work left in a ledger: the sum of the rows' remaining
+// counts. The controller compares it before and after a reassignment re-enters
+// 03b, so a retry that adds no task is visible.
+func RemainingTotal(ledger iocontracts.TargetLedger) int {
 	total := 0
-	for _, entry := range ledger.Entries {
-		if entry.RemainingCount > 0 {
-			total += entry.RemainingCount
+	for _, row := range ledger.Rows {
+		if row.RemainingCount > 0 {
+			total += row.RemainingCount
 		}
 	}
 	return total
 }
 
-// SpendClassRetries marks every remaining entry of one class as retried. The
-// controller calls it after a reassignment re-enters 03b and the remaining
-// total did not fall: the class's retry added nothing, so the next resolution
-// escalates instead of repeating the same class entry by entry (TG-18).
-func SpendClassRetries(ledger *iocontracts.DeficitLedger, profiles map[string]iocontracts.FamilyProfile, class iocontracts.DeficitClass, budget int) {
+// SpendClassRetries marks every remaining row of one class as retried. The
+// controller calls it after a reassignment re-enters 03b and the remaining total
+// did not fall: the class's retry added nothing, so the next resolution
+// escalates instead of repeating the same class row by row.
+func SpendClassRetries(ledger *iocontracts.TargetLedger, plan iocontracts.TaskQuotaPlan, measured []iocontracts.ProgramCapabilityProfile, class iocontracts.DeficitClass, budget int) {
 	if budget < 1 {
 		return
 	}
 	if ledger.Reassignments == nil {
 		ledger.Reassignments = map[string]int{}
 	}
-	for _, entry := range ledger.Entries {
-		if entry.RemainingCount <= 0 {
+	for _, row := range ledger.Rows {
+		if row.RemainingCount <= 0 {
 			continue
 		}
-		entryClass, err := Classify(entry, profiles)
-		if err != nil || entryClass != class {
+		rowClass, err := Classify(row, plan.FamilyProfiles, measured)
+		if err != nil || rowClass != class {
 			continue
 		}
-		ledger.Reassignments[TargetKey(entry)] = budget
+		ledger.Reassignments[TargetKey(row)] = budget
 	}
 }
 
-// remainingEntries orders the entries with work left. The order is task
-// reasoning step count, quota dimension, dimension value, then family, so the
-// decisions do not depend on map or pass order.
-func remainingEntries(entries []iocontracts.DeficitEntry) []iocontracts.DeficitEntry {
-	remaining := make([]iocontracts.DeficitEntry, 0, len(entries))
-	for _, entry := range entries {
-		if entry.RemainingCount > 0 {
-			remaining = append(remaining, entry)
+// remainingRows orders the rows with work left. The order is task reasoning
+// step count, quota dimension, dimension value, then split, so the decisions do
+// not depend on map or pass order.
+func remainingRows(rows []iocontracts.TargetRow) []iocontracts.TargetRow {
+	remaining := make([]iocontracts.TargetRow, 0, len(rows))
+	for _, row := range rows {
+		if row.RemainingCount > 0 {
+			remaining = append(remaining, row)
 		}
 	}
 	sort.Slice(remaining, func(left, right int) bool {
@@ -167,47 +165,53 @@ func remainingEntries(entries []iocontracts.DeficitEntry) []iocontracts.DeficitE
 		if a.QuotaTarget.DimensionValue != b.QuotaTarget.DimensionValue {
 			return a.QuotaTarget.DimensionValue < b.QuotaTarget.DimensionValue
 		}
-		return familyOf(a) < familyOf(b)
+		return a.QuotaTarget.Split < b.QuotaTarget.Split
 	})
 	return remaining
 }
 
-// TargetKey is the ledger key of one quota target. The controller and the
-// resolver share it, so a retry spent by one is visible to the other.
-func TargetKey(entry iocontracts.DeficitEntry) string {
-	return fmt.Sprintf("%d|%s|%s|%s", entry.QuotaTarget.TaskReasoningStepCount, entry.QuotaTarget.QuotaDimension, entry.QuotaTarget.DimensionValue, familyOf(entry))
+// TargetKey is the ledger key of one target row. The controller and the resolver
+// share it, so a retry spent by one is visible to the other.
+func TargetKey(row iocontracts.TargetRow) string {
+	return fmt.Sprintf("%s|%d|%s|%s|%s",
+		row.QuotaTarget.Split,
+		row.QuotaTarget.TaskReasoningStepCount,
+		row.QuotaTarget.QuotaDimension,
+		row.QuotaTarget.DimensionValue,
+		familyOf(row),
+	)
 }
 
-func familyOf(entry iocontracts.DeficitEntry) string {
-	if entry.CadevolveProgramFamilyID == nil {
+func familyOf(row iocontracts.TargetRow) string {
+	if row.CadevolveProgramFamilyID == nil {
 		return ""
 	}
-	return *entry.CadevolveProgramFamilyID
+	return *row.CadevolveProgramFamilyID
 }
 
-// decide answers one entry. It may take the round's single program request.
-func decide(entry iocontracts.DeficitEntry, class iocontracts.DeficitClass, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
+// decide answers one row. It may take the round's single program request.
+func decide(row iocontracts.TargetRow, class iocontracts.DeficitClass, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
 	decision := iocontracts.DeficitDecision{
-		DecisionKind: iocontracts.DecisionNoRequest,
-		QuotaTarget:  entry.QuotaTarget,
-		DeficitClass: class,
+		DecisionKind:   iocontracts.DecisionNoRequest,
+		QuotaTarget:    row.QuotaTarget,
+		DeficitClass:   class,
+		RemainingCount: row.RemainingCount,
 	}
 	if class == iocontracts.DeficitProbe {
 		if anyFamilyHasProbe(input.Plan.FamilyProfiles) {
 			decision.Note = "the bound state has no point probe; membership stays local to that state"
 			return decision
 		}
-		// No family reports a surviving probe: this is a data capability gap.
 		class = iocontracts.DeficitCapability
 		decision.DeficitClass = class
 	}
 	switch class {
 	case iocontracts.DeficitCapability:
-		return decideCapability(entry, decision, input, programRequestBudget)
+		return decideCapability(row, decision, input, programRequestBudget)
 	case iocontracts.DeficitCapacity:
-		return decideCapacity(entry, decision, input, programRequestBudget)
+		return decideCapacity(row, decision, input, programRequestBudget)
 	case iocontracts.DeficitConstruction:
-		return decideConstruction(entry, decision, input)
+		return decideConstruction(row, decision, input)
 	case iocontracts.DeficitConstructor:
 		decision.Note = "the constructor cannot express the target; fix 03b, neither loop helps"
 	case iocontracts.DeficitPlanConflict:
@@ -220,23 +224,23 @@ func decide(entry iocontracts.DeficitEntry, class iocontracts.DeficitClass, inpu
 	return decision
 }
 
-func decideCapability(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
+func decideCapability(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
 	count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
 	if input.Round >= input.Plan.ExpansionRounds || count < 1 {
-		return miss(entry, decision, input, "expansion_rounds_exhausted")
+		return miss(row, decision, input, "expansion_rounds_exhausted")
 	}
 	if *programRequestBudget < 1 {
-		decision.Note = "this entry shares the round's program request"
+		decision.Note = "this row shares the round's program request"
 		return decision
 	}
 	*programRequestBudget--
-	return programRequest(entry, decision, input, count, string(decision.DeficitClass))
+	return programRequest(row, decision, input, count, string(decision.DeficitClass))
 }
 
-func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
+func decideCapacity(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
 	detail := iocontracts.AllocationDetail("")
-	if entry.AllocationDetail != nil {
-		detail = *entry.AllocationDetail
+	if row.AllocationDetail != nil {
+		detail = *row.AllocationDetail
 	}
 	if detail == iocontracts.DetailProgramFloorShort {
 		needed := input.Policy.UsableFloor - input.ProgramCount
@@ -245,10 +249,10 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 			return decision
 		}
 		if input.ReserveAvailable <= 0 {
-			return miss(entry, decision, input, "reserve_exhausted")
+			return miss(row, decision, input, "reserve_exhausted")
 		}
 		if *programRequestBudget < 1 {
-			decision.Note = "this entry shares the round's program request"
+			decision.Note = "this row shares the round's program request"
 			return decision
 		}
 		*programRequestBudget--
@@ -256,95 +260,130 @@ func decideCapacity(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 		if count > input.ReserveAvailable {
 			count = input.ReserveAvailable
 		}
-		return programRequest(entry, decision, input, count, string(iocontracts.DetailProgramFloorShort))
+		return programRequest(row, decision, input, count, string(iocontracts.DetailProgramFloorShort))
 	}
-	retries := input.Ledger.Reassignments[TargetKey(entry)]
+	family, spare := capacityFamily(input.Plan, row.QuotaTarget.Split)
+	retries := input.Ledger.Reassignments[TargetKey(row)]
 	exhausted := input.RetryBudget > 0 && retries >= input.RetryBudget
-	if detail == iocontracts.DetailSplitCapacityShort || unusedCapacity(input.Plan) < entry.RemainingCount || exhausted {
-		count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
-		if input.Round >= input.Plan.ExpansionRounds || count < 1 {
-			return miss(entry, decision, input, "expansion_rounds_exhausted")
+	if family != "" && spare > 0 && !exhausted {
+		count := row.RemainingCount
+		if count > spare {
+			count = spare
 		}
-		if *programRequestBudget < 1 {
-			decision.Note = "this entry shares the round's program request"
+		decision.DecisionKind = iocontracts.DecisionReassignment
+		decision.Reassignment = reassignment(row, input, iocontracts.ReassignmentAddFamilyTaskCapacity, family, count)
+		return decision
+	}
+	count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
+	if input.Round >= input.Plan.ExpansionRounds || count < 1 {
+		return miss(row, decision, input, "expansion_rounds_exhausted")
+	}
+	if *programRequestBudget < 1 {
+		decision.Note = "this row shares the round's program request"
+		return decision
+	}
+	*programRequestBudget--
+	reason := "split_capacity_short"
+	if exhausted {
+		reason = "capacity_reassignment_exhausted"
+	}
+	return programRequest(row, decision, input, count, reason)
+}
+
+// decideConstruction distinguishes the stop details. Only an `attempt_gate`
+// stop is a cheap attempt-budget retry; `search_budget` is a scope-constants and
+// constructor-version change, and the two candidate-exhaustion stops move the
+// target or fix 03b (TG-23, TG-24).
+func decideConstruction(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input) iocontracts.DeficitDecision {
+	detail := iocontracts.AllocationDetail("")
+	if row.AllocationDetail != nil {
+		detail = *row.AllocationDetail
+	}
+	switch detail {
+	case iocontracts.DetailAttemptGate:
+		retries := input.Ledger.Reassignments[TargetKey(row)]
+		if input.RetryBudget < 1 || retries >= input.RetryBudget {
+			decision.Note = "the construction retry budget is spent; a persistent rejection rate is a 03b fix"
 			return decision
 		}
-		*programRequestBudget--
-		reason := "split_capacity_short"
-		if exhausted && detail != iocontracts.DetailSplitCapacityShort {
-			reason = "capacity_reassignment_exhausted"
+		family, _ := capacityFamily(input.Plan, row.QuotaTarget.Split)
+		count := row.AttemptCount
+		if count < 1 {
+			count = 1
 		}
-		return programRequest(entry, decision, input, count, reason)
-	}
-	decision.DecisionKind = iocontracts.DecisionReassignment
-	family := familyOf(entry)
-	decision.Reassignment = &iocontracts.ProgramReassignmentRequest{
-		QuotaTarget:             entry.QuotaTarget,
-		CurrentFamilyAssignment: input.Plan.FamilyAssignment[family],
-		CurrentFamilyQuota:      input.Plan.FamilyAssignment[family].TaskQuota,
-		AcceptedCounts:          countsFor(entriesForFamily(input.Ledger.Entries, family), true),
-		RemainingCounts:         countsFor(entriesForFamily(input.Ledger.Entries, family), false),
-		UnassignedFamilies:      unassignedFamilies(input.Plan),
-		UnusedCapacity:          unusedCapacityByFamily(input.Plan),
-		RequestedChange: iocontracts.ReassignmentChange{
-			ChangeKind:               iocontracts.ReassignmentAddFamilyQuota,
-			CadevolveProgramFamilyID: family,
-			TaskReasoningStepCount:   entry.QuotaTarget.TaskReasoningStepCount,
-			Count:                    entry.RemainingCount,
-		},
-		RetryBudget: input.RetryBudget,
-		PlanVersion: input.Plan.PlanVersion,
+		decision.DecisionKind = iocontracts.DecisionReassignment
+		decision.Reassignment = reassignment(row, input, iocontracts.ReassignmentRaiseRequestAttempts, family, count)
+		return decision
+	case iocontracts.DetailSearchBudget:
+		decision.Note = "the cover-search cap is a scope-constants and constructor-version change, not a cheap retry"
+	case iocontracts.DetailAnswerCandidatesExhausted, iocontracts.DetailNoCover:
+		decision.Note = "the request exhausted its answer candidates; move the target or fix 03b"
+	default:
+		if isRejectionDetail(detail) {
+			decision.Note = "a validity rule rejected the definition; fix 03b"
+		} else {
+			decision.Note = "the request was underfilled without a retryable stop detail"
+		}
 	}
 	return decision
 }
 
-func decideConstruction(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input) iocontracts.DeficitDecision {
-	if entry.AllocationDetail == nil || *entry.AllocationDetail != iocontracts.DetailConstructionBudget {
-		decision.Note = "the attempt search exhausted its candidate set; a larger attempt budget cannot add a candidate"
-		return decision
+// capacityFamily picks one family in the split with spare capacity. The plan's
+// family task capacity is supply; the row's remaining count is demand.
+func capacityFamily(plan iocontracts.TaskQuotaPlan, split iocontracts.Split) (string, int) {
+	families := make([]string, 0, len(plan.FamilyAssignment))
+	for family, assignment := range plan.FamilyAssignment {
+		if assignment.Split == split && assignment.FamilyTaskCapacity > 0 {
+			families = append(families, family)
+		}
 	}
-	retries := input.Ledger.Reassignments[TargetKey(entry)]
-	if input.RetryBudget < 1 || retries >= input.RetryBudget {
-		decision.Note = "the construction retry budget is spent; a persistent rejection rate is a 03b fix"
-		return decision
+	sort.Strings(families)
+	if len(families) == 0 {
+		return "", 0
 	}
-	family := familyOf(entry)
-	count := entry.AttemptCount
-	if count < 1 {
-		count = 1
-	}
-	decision.DecisionKind = iocontracts.DecisionReassignment
-	decision.Reassignment = &iocontracts.ProgramReassignmentRequest{
-		QuotaTarget:             entry.QuotaTarget,
-		CurrentFamilyAssignment: input.Plan.FamilyAssignment[family],
-		CurrentFamilyQuota:      input.Plan.FamilyAssignment[family].TaskQuota,
-		AcceptedCounts:          countsFor(entriesForFamily(input.Ledger.Entries, family), true),
-		RemainingCounts:         countsFor(entriesForFamily(input.Ledger.Entries, family), false),
+	return families[0], plan.FamilyAssignment[families[0]].FamilyTaskCapacity
+}
+
+func reassignment(row iocontracts.TargetRow, input Input, predicateKind iocontracts.ReassignmentKind, family string, count int) *iocontracts.ProgramReassignmentRequest {
+	assignment := input.Plan.FamilyAssignment[family]
+	return &iocontracts.ProgramReassignmentRequest{
+		QuotaTarget:             row.QuotaTarget,
+		CurrentFamilyAssignment: assignment,
+		AcceptedCounts:          countsFor(input.Ledger.Rows, true),
+		RemainingCounts:         countsFor(input.Ledger.Rows, false),
 		UnassignedFamilies:      unassignedFamilies(input.Plan),
-		UnusedCapacity:          unusedCapacityByFamily(input.Plan),
+		UnusedCapacity:          unusedCapacityByFamily(input.Plan, input.MeasuredProfiles, input.Plan.FamilyAssignment),
 		RequestedChange: iocontracts.ReassignmentChange{
-			ChangeKind:               iocontracts.ReassignmentRaiseAttemptBudget,
+			ChangeKind:               predicateKind,
 			CadevolveProgramFamilyID: family,
-			TaskReasoningStepCount:   entry.QuotaTarget.TaskReasoningStepCount,
+			TaskReasoningStepCount:   row.QuotaTarget.TaskReasoningStepCount,
 			Count:                    count,
 		},
 		RetryBudget: input.RetryBudget,
 		PlanVersion: input.Plan.PlanVersion,
 	}
-	return decision
 }
 
-func programRequest(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input, count int, reason string) iocontracts.DeficitDecision {
+func programRequest(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, count int, reason string) iocontracts.DeficitDecision {
+	// A target request names the metadata-visible families that can supply the
+	// row. 01b promotes a reserve row in one of those families before it
+	// extends the selection; the unselected candidates are never a reserve.
+	constraints := requestFamilies(input.Plan, row)
+	mode := iocontracts.RequestExtend
+	if len(constraints) > 0 {
+		mode = iocontracts.RequestTarget
+	}
 	decision.DecisionKind = iocontracts.DecisionProgramRequest
 	decision.ProgramRequest = &iocontracts.ProgramRequest{
-		QuotaTarget: entry.QuotaTarget,
+		QuotaTarget: row.QuotaTarget,
 		MissingCapability: iocontracts.QuotaCapability{
-			Dimension: entry.QuotaTarget.QuotaDimension,
-			Value:     entry.QuotaTarget.DimensionValue,
+			Dimension: row.QuotaTarget.QuotaDimension,
+			Value:     row.QuotaTarget.DimensionValue,
 		},
-		AcceptedCounts:        countsFor(entriesForTarget(input.Ledger.Entries, entry.QuotaTarget), true),
-		RemainingCounts:       countsFor(entriesForTarget(input.Ledger.Entries, entry.QuotaTarget), false),
-		Mode:                  iocontracts.RequestExtend,
+		AcceptedCounts:        countsForTarget(input.Ledger.Rows, row.QuotaTarget, true),
+		RemainingCounts:       countsForTarget(input.Ledger.Rows, row.QuotaTarget, false),
+		FamilyConstraints:     constraints,
+		Mode:                  mode,
 		RequestedProgramCount: count,
 		MaxGraphBuildBudget:   count,
 		Reason:                reason,
@@ -353,15 +392,54 @@ func programRequest(entry iocontracts.DeficitEntry, decision iocontracts.Deficit
 	return decision
 }
 
-func miss(entry iocontracts.DeficitEntry, decision iocontracts.DeficitDecision, input Input, reason string) iocontracts.DeficitDecision {
+// requestFamilies names the metadata-visible family constraints a program
+// request carries. A split-capacity deficit names every family in the split;
+// every other target names the families whose roll-up reports the capability.
+// A reserve program in one of these families can be promoted before 01b
+// extends the selection. An empty result means metadata names no constraint,
+// so the request extends the hash order instead.
+func requestFamilies(plan iocontracts.TaskQuotaPlan, row iocontracts.TargetRow) []string {
+	detail := iocontracts.AllocationDetail("")
+	if row.AllocationDetail != nil {
+		detail = *row.AllocationDetail
+	}
+	if detail == iocontracts.DetailSplitCapacityShort {
+		return familiesInSplit(plan, row.QuotaTarget.Split)
+	}
+	families := []string{}
+	for family, familyProfile := range plan.FamilyProfiles {
+		if assignment, ok := plan.FamilyAssignment[family]; ok && assignment.Split != row.QuotaTarget.Split {
+			continue
+		}
+		if familyHasCapability(familyProfile, row.QuotaTarget) {
+			families = append(families, family)
+		}
+	}
+	sort.Strings(families)
+	return families
+}
+
+// familiesInSplit is the split's family set in stable order.
+func familiesInSplit(plan iocontracts.TaskQuotaPlan, split iocontracts.Split) []string {
+	families := []string{}
+	for family, assignment := range plan.FamilyAssignment {
+		if assignment.Split == split {
+			families = append(families, family)
+		}
+	}
+	sort.Strings(families)
+	return families
+}
+
+func miss(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, reason string) iocontracts.DeficitDecision {
 	owner := input.Owner
 	if owner == "" {
 		owner = DefaultMissOwner
 	}
 	decision.DecisionKind = iocontracts.DecisionAcceptedMiss
 	decision.Miss = &iocontracts.AcceptedMiss{
-		QuotaTarget:    entry.QuotaTarget,
-		RemainingCount: entry.RemainingCount,
+		QuotaTarget:    row.QuotaTarget,
+		RemainingCount: row.RemainingCount,
 		Reason:         reason,
 		Owner:          owner,
 		PlanVersion:    input.Plan.PlanVersion,
@@ -391,36 +469,32 @@ func anyFamilyHasProbe(profiles map[string]iocontracts.FamilyProfile) bool {
 	return false
 }
 
-func entriesForFamily(entries []iocontracts.DeficitEntry, family string) []iocontracts.DeficitEntry {
-	result := make([]iocontracts.DeficitEntry, 0, len(entries))
-	for _, entry := range entries {
-		if familyOf(entry) == family {
-			result = append(result, entry)
-		}
-	}
-	return result
-}
-
-func entriesForTarget(entries []iocontracts.DeficitEntry, target iocontracts.QuotaTargetRef) []iocontracts.DeficitEntry {
-	result := make([]iocontracts.DeficitEntry, 0, len(entries))
-	for _, entry := range entries {
-		if entry.QuotaTarget == target {
-			result = append(result, entry)
-		}
-	}
-	return result
-}
-
-// countsFor projects entries into accepted or remaining counts keyed by the
-// quota dimension and value. The counts are never summed across dimensions.
-func countsFor(entries []iocontracts.DeficitEntry, accepted bool) map[string]int {
+// countsFor projects rows into accepted or remaining counts keyed by the quota
+// dimension and value. The counts are never summed across dimensions.
+func countsFor(rows []iocontracts.TargetRow, accepted bool) map[string]int {
 	counts := map[string]int{}
-	for _, entry := range entries {
-		key := fmt.Sprintf("%s=%s", entry.QuotaTarget.QuotaDimension, entry.QuotaTarget.DimensionValue)
+	for _, row := range rows {
+		key := fmt.Sprintf("%s=%s", row.QuotaTarget.QuotaDimension, row.QuotaTarget.DimensionValue)
 		if accepted {
-			counts[key] += entry.AcceptedCount
+			counts[key] += row.AcceptedCount
 		} else {
-			counts[key] += entry.RemainingCount
+			counts[key] += row.RemainingCount
+		}
+	}
+	return counts
+}
+
+func countsForTarget(rows []iocontracts.TargetRow, target iocontracts.QuotaTargetRef, accepted bool) map[string]int {
+	counts := map[string]int{}
+	for _, row := range rows {
+		if row.QuotaTarget != target {
+			continue
+		}
+		key := fmt.Sprintf("%s=%s", row.QuotaTarget.QuotaDimension, row.QuotaTarget.DimensionValue)
+		if accepted {
+			counts[key] += row.AcceptedCount
+		} else {
+			counts[key] += row.RemainingCount
 		}
 	}
 	return counts
@@ -430,7 +504,7 @@ func unassignedFamilies(plan iocontracts.TaskQuotaPlan) []string {
 	families := make([]string, 0, len(plan.FamilyProfiles))
 	for family := range plan.FamilyProfiles {
 		assignment, ok := plan.FamilyAssignment[family]
-		if !ok || assignment.TaskQuota <= 0 {
+		if !ok || assignment.FamilyTaskCapacity <= 0 {
 			families = append(families, family)
 		}
 	}
@@ -438,23 +512,13 @@ func unassignedFamilies(plan iocontracts.TaskQuotaPlan) []string {
 	return families
 }
 
-func unusedCapacityByFamily(plan iocontracts.TaskQuotaPlan) map[string]int {
+// unusedCapacityByFamily is the family task capacity the plan reports. The family is
+// a supply unit, not a quota; the measured accepted count is per program, and
+// the plan maps family to split, not program to family.
+func unusedCapacityByFamily(plan iocontracts.TaskQuotaPlan, measured []iocontracts.ProgramCapabilityProfile, assignments map[string]iocontracts.FamilyAssignment) map[string]int {
 	capacity := map[string]int{}
 	for family, familyProfile := range plan.FamilyProfiles {
-		used := plan.FamilyAssignment[family].TaskQuota
-		spare := familyProfile.FamilyTaskCapacity - used
-		if spare < 0 {
-			spare = 0
-		}
-		capacity[family] = spare
+		capacity[family] = familyProfile.FamilyTaskCapacity
 	}
 	return capacity
-}
-
-func unusedCapacity(plan iocontracts.TaskQuotaPlan) int {
-	total := 0
-	for _, spare := range unusedCapacityByFamily(plan) {
-		total += spare
-	}
-	return total
 }

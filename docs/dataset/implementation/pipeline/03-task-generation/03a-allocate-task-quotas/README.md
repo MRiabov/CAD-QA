@@ -12,8 +12,11 @@ before task definitions are generated.
 
 - Input: CAD graphs for the selected program pool, `ProgramMetadata` from `01a`
   and `ProgramSelection` from `01b`, the support-table derivation, the balance
-  policy (`balance.yaml`), the current target ledger (empty on the first plan),
-  the measured per-program capability profiles from a previous pass,
+  policy (`generator/config/<scope>/balance.yaml`), the current target ledger
+  (empty on the first plan),
+  the committed accepted task definitions from `03b` (empty on the first plan,
+  used by the supply check's per-program remaining capacity), the measured
+  per-program capability profiles from a previous pass,
   `ProgramReassignmentRequest` records from `03c`, and a top-up target from the
   controller (`--add-tasks N` → `release_task_count = accepted + N`).
 - Output: `TaskQuotaPlan`, the initialized `TargetLedger`, and the derived task

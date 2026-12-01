@@ -58,7 +58,7 @@ of the five task dimensions in
 | Clue type | one per clue, so a multiset | 3 | overlapping group, diagnostic |
 | Answer meaning | single | 12 | marginal cell, primary family |
 | Answer format | single | 6 | marginal cell |
-| Task reasoning step count | single | 1–5 | marginal cell, sampled 1/3/5 |
+| Task reasoning step count | single | 1–10 (P0 1–5) | marginal cell; the study uses 7/8/9 plus a step-1 control |
 
 Clue type is the mixed input. A five-step task carries five clue types, so a
 clue-type family overlaps the others and cannot partition the set. It is
@@ -76,9 +76,9 @@ retried only on an infrastructure failure.
 
 The study volume selects tasks to cover the axes, not to fill their Cartesian
 product. The selection enforces, within each answer meaning, a spread across
-target category, answer format, and step count 1/3/5, plus a minimum task count
-per clue type. The selected `task_id` set and its axis counts are recorded in
-the run manifest.
+target category, answer format, and the study's step set (7/8/9 plus the step-1
+control), plus a minimum task count per clue type. The selected `task_id` set
+and its axis counts are recorded in the run manifest.
 
 ## 4. Access conditions
 
@@ -195,7 +195,10 @@ Step counts: the study starts where failures are cheapest to find, at 7, 8,
 and 9, and keeps a 12-task step-1 control so a reader can see that the easy
 tier still passes. The high tiers are measured, not extrapolated. The
 release-side prerequisite is that the test split carries those tiers at the
-per-tier counts `DS-REQ-26` requires; the release report states them.
+per-tier counts `DS-REQ-26` requires; the release report states them. The
+default 9-step share (1%) leaves 15 test tasks at a 15% test split, below the
+study's 20-per-tier design; the distribution fix is open (Q4), not a planning
+rule in `03`.
 
 At 7–9 steps every task carries seven to nine clues, so clue-type presence is
 saturated and stops discriminating. The family axis at those tiers is
@@ -215,8 +218,8 @@ What the volume buys: 12 family cells per mode with six tasks each, 30 canary
 outcomes per family cell (60 when promoted); 72 per-task cells per mode at five
 trials; a paired mode contrast on 72 tasks; and ten trials on every cell that
 shows a failure. What it does not buy: a second LLM model, ten trials on cells
-the canary clears, measured step counts above 5, or intersections of two axes
-with more than one or two tasks. All are stated as limitations.
+the canary clears, a tenth-step tier, or intersections of two axes with more
+than one or two tasks. All are stated as limitations.
 
 Two caveats. The numbers are for `deepseek/deepseek-v4.1-flash-1017` at its
 measured prices; a frontier LLM model is 20 times the output price and cannot
@@ -256,3 +259,8 @@ at ten".
   runner.
 - **Q3.** Is the CadQuery mode environment viable on the chosen Python and host
   libraries? `[unverified — needs cadquery env]`.
+- **Q4.** The default step shares do not fill the 7–9 study tiers. At a 15%
+  test split the 9-step share (1%) leaves 15 test tasks against the study's 20,
+  so either the release grows, the high-tier shares rise, or the 9-step cell is
+  reported as underpowered. The owner fixes the distribution; `03` does not
+  compensate for it in the plan.

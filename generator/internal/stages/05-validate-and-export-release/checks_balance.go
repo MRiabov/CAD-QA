@@ -8,6 +8,7 @@ import (
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared/releasecheck"
 )
 
 func (e *checkEvaluator) shareRangeRows(check resolvedCheck) ([]iocontracts.CheckReportRow, error) {
@@ -87,7 +88,7 @@ func (e *checkEvaluator) shareRangeRow(
 		}
 		row.SupportedCell, row.ReasonCode = e.supportCell(spec, value, current.step)
 		if superseded(*row.Count, denominator, minimumCount, maximumCount, unique) {
-			row.Outcome = iocontracts.CheckOutcomeSuperseded
+			row.Outcome = iocontracts.CheckOutcomeInfeasible
 			return row, nil
 		}
 	}
@@ -145,7 +146,7 @@ func (e *checkEvaluator) boundsFor(check resolvedCheck, value string, denominato
 		if !ok {
 			return nil, nil, fmt.Errorf("minimum bound does not apply")
 		}
-		count := shared.CeilShare(share, denominator)
+		count := releasecheck.MinimumCount(share, denominator)
 		minimumCount = &count
 	}
 	if check.maximum != nil {
@@ -156,7 +157,7 @@ func (e *checkEvaluator) boundsFor(check resolvedCheck, value string, denominato
 		if !ok {
 			return nil, nil, fmt.Errorf("maximum bound does not apply")
 		}
-		count := shared.FloorShare(share, denominator)
+		count := releasecheck.MaximumCount(share, denominator)
 		maximumCount = &count
 	}
 	return minimumCount, maximumCount, nil
@@ -179,6 +180,17 @@ func (e *checkEvaluator) shareTargetRows(check resolvedCheck) ([]iocontracts.Che
 	if err != nil {
 		return nil, err
 	}
+	targets := make(map[string]float64, len(values))
+	for _, value := range values {
+		target, ok := check.target.mapping[value]
+		if !ok {
+			return nil, fmt.Errorf("the target mapping has no entry for %q", value)
+		}
+		targets[value] = target
+	}
+	if spec.name == dimensionStepCount {
+		targets = normalizedTargets(targets, values)
+	}
 	scopes, err := e.scopes(check.policy)
 	if err != nil {
 		return nil, err
@@ -188,10 +200,7 @@ func (e *checkEvaluator) shareTargetRows(check resolvedCheck) ([]iocontracts.Che
 	for _, current := range scopes {
 		counts, denominator := e.counts(spec, current)
 		for _, value := range values {
-			target, ok := check.target.mapping[value]
-			if !ok {
-				return nil, fmt.Errorf("the target mapping has no entry for %q", value)
-			}
+			target := targets[value]
 			minimum := shared.CeilShare(target-tolerance, denominator)
 			if minimum < 0 {
 				minimum = 0
@@ -211,6 +220,26 @@ func (e *checkEvaluator) shareTargetRows(check resolvedCheck) ([]iocontracts.Che
 	return rows, nil
 }
 
+// normalizedTargets normalizes the task reasoning step share over the in-scope
+// steps, as release-checks.md requires: a P0 release compares the 1-5 weights
+// normalized to one, not the raw mapping that also carries the P1 tail. An empty
+// or non-positive sum leaves the mapping alone, so a policy error surfaces as a
+// bound miss rather than a silent zero.
+func normalizedTargets(targets map[string]float64, values []string) map[string]float64 {
+	sum := 0.0
+	for _, value := range values {
+		sum += targets[value]
+	}
+	if sum <= 0 {
+		return targets
+	}
+	normalized := make(map[string]float64, len(targets))
+	for _, value := range values {
+		normalized[value] = targets[value] / sum
+	}
+	return normalized
+}
+
 // targetValues returns the in-scope values a target mapping covers. A target
 // key above the release scope is ignored, as balance.yaml says.
 func (e *checkEvaluator) targetValues(spec dimensionSpec, check resolvedCheck) ([]string, error) {
@@ -221,7 +250,7 @@ func (e *checkEvaluator) targetValues(spec dimensionSpec, check resolvedCheck) (
 	case dimensionSplit:
 		return check.target.keys(), nil
 	case dimensionStepCount:
-		steps, err := iocontracts.SupportStepCounts(e.input.Scope)
+		steps, err := iocontracts.SupportStepCounts(e.input.Balance.PlanStepCounts())
 		if err != nil {
 			return nil, err
 		}
@@ -264,9 +293,9 @@ func (e *checkEvaluator) relativeRangeRows(check resolvedCheck) ([]iocontracts.C
 		shares := shared.ConditionalShares(e.input.Balance, spec.name, supported)
 		minimumCounts := map[string]int{}
 		for _, value := range supported {
-			minimumCounts[value] = maxInt(1, shared.CeilShare(*check.below.scalar*shares[value], denominator))
+			minimumCounts[value] = maxInt(1, releasecheck.MinimumCount(*check.below.scalar*shares[value], denominator))
 		}
-		mixSuperseded := sumInts(minimumCounts) > denominator
+		mixSuperseded := releasecheck.MixInfeasible(countsOf(minimumCounts), denominator)
 		for _, value := range supported {
 			row := e.row(check, current, value, iocontracts.CheckOutcomePass)
 			minimum := minimumCounts[value]
@@ -278,7 +307,7 @@ func (e *checkEvaluator) relativeRangeRows(check resolvedCheck) ([]iocontracts.C
 			row.SupportedCell, row.ReasonCode = e.supportCell(spec, value, current.step)
 			switch {
 			case mixSuperseded:
-				row.Outcome = iocontracts.CheckOutcomeSuperseded
+				row.Outcome = iocontracts.CheckOutcomeInfeasible
 			case !withinBounds(counts[value], row.MinimumCount, row.MaximumCount):
 				row.Outcome = iocontracts.CheckOutcomeMiss
 			}
@@ -299,18 +328,10 @@ func withinBounds(count int, minimum, maximum *int) bool {
 }
 
 // superseded reports whether the coverage floor makes an interval bound
-// impossible, so the release is not at fault.
+// impossible, so the release is not at fault (TG-19). The arithmetic lives in
+// shared/releasecheck so 03a, 03d, and 05 cannot disagree about it.
 func superseded(count, denominator int, minimum, maximum *int, unique int) bool {
-	if minimum == nil || maximum == nil {
-		return false
-	}
-	if *maximum < *minimum {
-		return true
-	}
-	if unique < 1 || denominator == 0 {
-		return false
-	}
-	return unique*(*maximum) < denominator || unique*(*minimum) > denominator
+	return releasecheck.BoundInfeasible(minimum, maximum, unique, denominator)
 }
 
 func countOf(counts map[string]int, value string, cumulative bool) int {
@@ -380,4 +401,15 @@ func sumInts(values map[string]int) int {
 		total += value
 	}
 	return total
+}
+
+// countsOf returns a map's values in sorted-key order, so the mix test does not
+// depend on map iteration order.
+func countsOf(values map[string]int) []int {
+	keys := sortedKeys(values)
+	counts := make([]int, 0, len(keys))
+	for _, key := range keys {
+		counts = append(counts, values[key])
+	}
+	return counts
 }

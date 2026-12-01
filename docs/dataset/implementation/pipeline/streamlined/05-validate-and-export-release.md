@@ -18,6 +18,8 @@ review gate. The external benchmark transfer overlap is P1 only (`DS-ADR-19`).
 READ:
 
 - `ReleaseTable` from `04`
+- `ReleaseSelection` from `03d` → the selected task ids the release table is
+  filtered to
 - `RenderConfig` passed to `04` and `05` → `PromptTemplateSet`, `release_seed`
 - under the `full` validation mode, the task reasoning step support table from
   `03a`, and the `TaskQuotaPlan` field that records its hash
@@ -44,7 +46,14 @@ WRITE:
 - `release.parquet`, `failures.parquet`, `manifest.json`, `dataset-card.md`
 - `ReleaseArtifacts` `(release_id)`
 - write the release into `release/.tmp-<release_id>/` and rename it to
-  `release/<release_id>/`; replace `release/current` by an atomic symlink rename
+  `release/<release_id>/`; replace `release/current` by an atomic symlink
+  rename.
+  `release_id` names the release inputs, not the selected rows, so a plan
+  revision that selects a different set re-exports under the same id: replace
+  the existing release atomically when its bytes differ, and leave it alone when
+  they agree
+- filter the release table to the `03d` selected task ids, and reconcile the
+  rendered rows against that selection rather than the whole candidate pool
 - failure partition `05_validate_and_export_release`
 
 ## 1 — Validate the release table

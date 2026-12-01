@@ -25,6 +25,7 @@ var ErrNotImplemented = errors.New("pipeline stage is not implemented yet")
 // run directory, acquires the run lock, and runs the selected pipeline stages
 // in dependency order.
 func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
+	options = options.normalized()
 	logger := newLogger(options.LogLevel, stdout)
 	manifest, err := buildManifest(options)
 	if err != nil {
@@ -51,6 +52,9 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if err := environment.prepareTopUp(); err != nil {
+		return err
+	}
 	if err := environment.checkPrerequisites(); err != nil {
 		return err
 	}
@@ -67,6 +71,10 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			return err
 		}
 		forced := options.isForced(pipelineStage)
+		// A top-up appends a plan revision even when the initial 03a marker is
+		// complete. It is an append, not a forced byte-identical recompute.
+		topUpRevision := environment.topUp != nil && environment.topUp.Needed &&
+			pipelineStage == iocontracts.Stem03aAllocateTaskQuotas
 		marker, err := shared.ReadPipelineStageMarker(runDir, pipelineStage)
 		if err != nil {
 			return &BlockedError{Message: err.Error()}
@@ -80,7 +88,7 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			// force compares the recomputed part against the marker itself.
 			complete = false
 		}
-		if complete && !forced {
+		if complete && !forced && !topUpRevision {
 			logger.Info("pipeline stage skipped", "pipeline_stage", pipelineStage, "event", "skip")
 			if pipelineStage == iocontracts.Stem03bConstructTaskDefinitions {
 				if err := environment.resolveDeficits(ctx, environment.options.isForced(iocontracts.Stem03cResolveDeficits)); err != nil {
@@ -100,6 +108,8 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 		if planStage {
 			// The plan is not a result: it must not delete a stale part or
 			// commit a part, so it skips the forced/stale handling entirely.
+			result, err = environment.runPipelineStage(pipelineStageCtx, pipelineStage)
+		} else if topUpRevision {
 			result, err = environment.runPipelineStage(pipelineStageCtx, pipelineStage)
 		} else {
 			result, err = environment.runPipelineStageWithForce(pipelineStageCtx, pipelineStage, forced)
@@ -126,6 +136,8 @@ func Run(ctx context.Context, options RunOptions, stdout io.Writer) error {
 			"flush_count", result.FlushCount,
 			"units_reused", result.UnitsReused,
 			"units_recomputed", result.UnitsRecomputed,
+			"memo_hits", result.MemoHits,
+			"memo_searches", result.MemoSearches,
 		)
 		if planStage {
 			return nil
@@ -170,6 +182,13 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 	fixtures, err := loadSupportFixtureRefsFrom(coverageFixtures)
 	if err != nil {
 		return iocontracts.RunManifest{}, err
+	}
+	mode := iocontracts.RunModeRelease
+	sample := (*iocontracts.DevSample)(nil)
+	if options.DevSample {
+		mode = iocontracts.RunModeDevSample
+		sample = devSample(mode)
+		selection = applyDevSampleSelection(selection)
 	}
 	selection.RequiredIDs = make([]string, 0, len(fixtures))
 	for _, fixture := range fixtures {
@@ -239,9 +258,12 @@ func buildManifest(options RunOptions) (iocontracts.RunManifest, error) {
 	}
 	environment := executionEnvironment()
 	manifest := iocontracts.RunManifest{
-		SchemaVersion:       iocontracts.RunManifestSchemaVersion,
-		GeneratorVersion:    shared.GeneratorVersion,
-		ImplementationScope: options.Scope,
+		SchemaVersion:             iocontracts.RunManifestSchemaVersion,
+		GeneratorVersion:          shared.GeneratorVersion,
+		ImplementationScope:       options.Scope,
+		RunMode:                   mode,
+		DevSample:                 sample,
+		MaxTaskReasoningStepCount: balance.MaxPlanStep(),
 		ExternalDataset: iocontracts.ExternalDatasetRef{
 			URI:           options.ExternalDataset,
 			Revision:      options.ExternalDatasetRevision,

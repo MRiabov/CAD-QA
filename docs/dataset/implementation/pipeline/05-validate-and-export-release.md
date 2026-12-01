@@ -14,11 +14,16 @@ Coverage and balance checks:
 
 - `ReleaseTable` from `04` render prompt and choices.
 - The `RenderConfig` passed to `04` render prompt and choices.
+- The `ReleaseSelection` from `03d` select release tasks. `05` filters the
+  release table to its selected task ids and reconciles the rendered rows
+  against that selection, so a re-selection that drops tasks cannot leave a
+  stale earlier revision in the export.
 - The task reasoning step support table from `03a` allocate task quotas, with
   its schema version and hash, and the `TaskQuotaPlan` that records the hash it
   planned against. This input is required by the `full` validation mode and is
   not read by the `skeleton` validation mode.
-- `generator/config/balance.yaml` and `generator/config/release-checks.yaml`.
+- `generator/config/<scope>/balance.yaml` and
+  `generator/config/release-checks.yaml`.
 - The external dataset manifest from `01e` write external dataset manifest.
 - The per-program `GraphCompletenessReport` set from `02c` build CAD graph.
 - The `ExternalBenchmarkProgramSet` from the release author, for the P1 transfer
@@ -234,8 +239,8 @@ the selected count.
 
 ## Balance policy
 
-`05` reads the same `generator/config/balance.yaml` as `03a` allocate task
-quotas. It does not hold balance numbers of its own.
+`05` reads the same `generator/config/<scope>/balance.yaml` as `03a` allocate
+task quotas. It does not hold balance numbers of its own.
 
 - Validate the file: known keys only, `task_reasoning_step_share` and
   `release.splits` sum to 1 within `1e-9`, every share in `(0, 1]`,
@@ -422,9 +427,15 @@ Parquet parts, pipeline stage completion markers, resume, and atomic directory
 replacement — is [`../run-contract.md`](../run-contract.md). `05` writes the
 release into `release/.tmp-<release_id>/` and renames it to
 `release/<release_id>/`; `release/current` is replaced by an atomic symlink
-rename. The orchestrator writes the `05` pipeline stage completion marker after
-the release directory is durable. A failed export leaves the previous `current`
-and no visible `release.parquet` in a new release directory.
+rename. `release_id` names the release inputs, not the selected rows, so a plan
+revision that selects a different set re-exports under the same id: the
+committed directory is replaced atomically when its bytes differ and left
+untouched when they agree. The release table is filtered to the `03d`
+selected task ids, and 04's rendered rows are reconciled against that selection
+instead of the whole candidate pool. The orchestrator writes the `05` pipeline
+stage completion marker after the release directory is durable. A failed export
+leaves the previous `current` and no visible `release.parquet` in a new release
+directory.
 
 ## Not here
 

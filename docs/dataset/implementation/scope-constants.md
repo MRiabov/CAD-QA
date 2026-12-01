@@ -22,11 +22,13 @@ construction attempt may spend, and how expensive the CadQuery import is. The
 limits change what the release can contain, so they are not per-run tuning and
 not constants scattered through the code.
 
-`generator/config/scope-constants.yaml` is one versioned policy file per
-implementation scope. It is read by path, recorded by version and file hash in
-the run manifest, and part of `run_id`. The file's `implementation_scope` must
-equal the manifest's `implementation_scope`; a mismatch is an input error, not a
-new scope.
+Each implementation scope has one versioned policy file. P0's record is
+`generator/config/scope-constants.yaml`; P1's is
+`generator/config/p1/scope-constants.yaml`, carrying the P0 limits forward
+until a P1 measurement replaces one. The file is read by path, recorded by
+version and file hash in the run manifest, and part of `run_id`. The file's
+`implementation_scope` must equal the manifest's `implementation_scope`; a
+mismatch is an input error, not a new scope.
 
 The rule is one home for each number and one reader per number:
 
@@ -343,7 +345,7 @@ new plan version appends a new entry. A legacy top-level
 
 The measurement pass records the sample from a real run, computes the
 `max`/`p50`/`p90`/`p99` distribution of each column, and updates the four
-construction entries in `generator/config/scope-constants.yaml` in one policy
+construction entries in the scope's `scope-constants.yaml` in one policy
 revision. A sample with fewer than 50 programs is a dry run and does not move a
 constant.
 

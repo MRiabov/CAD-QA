@@ -129,10 +129,10 @@
     "dimension": "target_category",
     "dimension_value": "face",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "target_category",
@@ -210,10 +210,10 @@
     "dimension": "target_category",
     "dimension_value": "region",
     "task_reasoning_step_count": 4,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "target_category",
@@ -221,7 +221,7 @@
     "task_reasoning_step_count": 5,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -309,10 +309,10 @@
     "dimension": "target_category",
     "dimension_value": "vertex",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -420,7 +420,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "f413c84d79693e756ee55bea533e3392c5bd3c07aac88da955911d964d6d8aad"
+    "witness_program_sha256": "e89b1f93bace6c17454c5afb9ade15299235d7f642437228fb318ab88bf5680e"
   },
   {
     "dimension": "clue_type",
@@ -444,10 +444,10 @@
     "dimension": "clue_type",
     "dimension_value": "relation",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_reduction_form",
@@ -518,7 +518,7 @@
     "task_reasoning_step_count": 3,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -527,7 +527,7 @@
     "task_reasoning_step_count": 4,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -536,7 +536,7 @@
     "task_reasoning_step_count": 5,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -624,10 +624,10 @@
     "dimension": "answer_meaning",
     "dimension_value": "area",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "answer_meaning",
@@ -806,7 +806,7 @@
     "task_reasoning_step_count": 5,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -1067,7 +1067,7 @@
     "task_reasoning_step_count": 4,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {
@@ -1301,7 +1301,7 @@
     "task_reasoning_step_count": 5,
     "supported": false,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
+    "reason_code": "unknown_budget",
     "witness_program_sha256": null
   },
   {

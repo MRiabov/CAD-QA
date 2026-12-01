@@ -44,6 +44,12 @@ propagation (`TestStreamParquet*`).
 scope, not a scope file or a second grammar typed model. A value above the
 release scope has no quota target.
 
+`test_03a_support_unknown_is_not_absent` — a derivation whose search cap admits
+no definition records `unknown_budget`, not `no_valid_construction`; a cell
+whose candidates are all resolved and prove none keeps `no_valid_construction`.
+A larger cap that produces the definition turns the row supported with a
+witness.
+
 `test_03a_support_table_identity` — `03a` writes the support table before the
 quota plan part, the plan records its SHA-256, and a plan or table whose hash
 differs from the other is rejected. A fixture program with no accepted graph
@@ -54,6 +60,18 @@ accepted graph realizes keeps its supported row and its quota target. The census
 and `family_profiles` record the capability as absent, and the missing cell is
 the `05` `extraction_capability_coverage` miss, not a `03a` decision. The test
 pins that `03a` does not narrow the scope to what the graphs happen to offer.
+
+`test_03a_p1_step_rows` — a policy whose step set reaches 10 writes rows
+through step 10; a 1–5 policy table has no row above step 5. A plan that
+declares 7–9 needs a policy whose step set includes them and plans those
+quotas; a declared step with no supported row in the scoped table is an input
+error. The step set is policy, not a scope constant
+([`DS-ADR-28`](../../../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
+
+**Blocked by [`03a Q1`](../../../../open-questions.md#p1):**
+the six fixtures support steps 1–7 and mark 8–10 `unknown_budget`, so the
+current table cannot prove the 8–9 part of this test. The test stays until the
+P1 support baseline is settled.
 
 **TDD pin:** pins census reuse, the graph-hash key, and the single support
 derivation before `03a` exists.

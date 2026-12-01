@@ -10,36 +10,35 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// devTestPlan is one family with one member, one task reasoning step quota, and a
+// devTestPlan is one family with one member, one candidate step target, and a
 // census entry that names the graph identity the rows carry.
 func devTestPlan(graphIdentity string) iocontracts.TaskQuotaPlan {
 	targets := []iocontracts.QuotaTarget{{
+		Split:                  iocontracts.SplitTrain,
 		TaskReasoningStepCount: 1,
 		QuotaDimension:         iocontracts.DimensionTargetCategory,
 		DimensionValue:         string(iocontracts.TargetSolidState),
 		Minimum:                1,
-		QuotaTargetCount:       1,
-		Maximum:                1,
+		ReleaseTargetCount:     1,
+		ReleaseMaximum:         2,
+		CandidateTargetCount:   1,
+		CandidateMaximum:       2,
 		Priority:               iocontracts.PriorityCoverage,
 	}}
 	return iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
+		ReleaseTaskCount:     100,
+		CandidateStepQuotas:  map[iocontracts.Split]map[int]int{iocontracts.SplitTrain: {1: 1}},
 		QuotaTargets:         targets,
 		FamilyAssignment: map[string]iocontracts.FamilyAssignment{
 			"fixture-family": {
 				CadevolveProgramFamilyID: "fixture-family",
 				Split:                    iocontracts.SplitTrain,
-				TaskQuota:                1,
-				TaskReasoningStepQuotas:  map[int]int{1: 1},
-				QuotaTargets:             targets,
+				ProgramCount:             1,
+				FamilyTaskCapacity:       100,
 			},
 		},
-		ConstructionAttemptBudgets: []iocontracts.ConstructionAttemptBudget{{
-			CadevolveProgramFamilyID: "fixture-family",
-			TaskReasoningStepCount:   1,
-			AttemptBudget:            4,
-		}},
 		ProgramCensus: []iocontracts.ProgramCensusEntry{{
 			ProgramSHA256:       "synthetic-program",
 			GraphIdentitySHA256: graphIdentity,
@@ -56,6 +55,20 @@ func devTestPlan(graphIdentity string) iocontracts.TaskQuotaPlan {
 		}},
 		Subset: map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
+}
+
+func devTestRequests() []constructionRequest {
+	return []constructionRequest{{
+		programSHA256: "synthetic-program",
+		family:        "fixture-family",
+		split:         iocontracts.SplitTrain,
+		category:      iocontracts.TargetSolidState,
+		meaning:       iocontracts.AnswerIdentity,
+		format:        iocontracts.FormatMultipleChoice,
+		steps:         1,
+		quota:         1,
+		attemptBudget: 4,
+	}}
 }
 
 func devTestProgram() ProgramGraph {
@@ -120,18 +133,19 @@ func (cache *fakeDevCache) Store(program ProgramGraph, key iocontracts.Sha256, u
 	cache.stored = append(cache.stored, unit)
 }
 
-// Test03bDevKeyNamesTheStructuralInputs pins the dev key. The inputs that decide
-// the program's task count and the meaning space must move it; the constructor
-// code version is not a component at all.
+// Test03bDevKeyNamesTheStructuralInputs pins the dev key. The graph identity, the
+// split, the assigned requests, the request budgets, and the subset move it; the
+// constructor code version is not a component at all.
 func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 	plan := devTestPlan("graph-identity")
 	census := plan.ProgramCensus[0].Census
-	base, err := devKey(devTestProgram(), "graph-identity", plan, census, 1, 0)
+	requests := devTestRequests()
+	base, err := devKey(devTestProgram(), "graph-identity", plan, census, requests)
 	if err != nil {
 		t.Fatalf("dev key: %v", err)
 	}
 
-	otherGraph, err := devKey(devTestProgram(), "other-graph-identity", plan, census, 1, 0)
+	otherGraph, err := devKey(devTestProgram(), "other-graph-identity", plan, census, requests)
 	if err != nil {
 		t.Fatalf("other graph: %v", err)
 	}
@@ -141,7 +155,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 	otherSplit := devTestProgram()
 	otherSplit.Split = iocontracts.SplitValidation
-	splitKey, err := devKey(otherSplit, "graph-identity", plan, census, 1, 0)
+	splitKey, err := devKey(otherSplit, "graph-identity", plan, census, requests)
 	if err != nil {
 		t.Fatalf("other split: %v", err)
 	}
@@ -149,25 +163,19 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		t.Fatal("the split did not change the dev key")
 	}
 
-	smallerQuota := devTestPlan("graph-identity")
-	assignment := smallerQuota.FamilyAssignment["fixture-family"]
-	assignment.TaskReasoningStepQuotas = map[int]int{1: 2}
-	smallerQuota.FamilyAssignment["fixture-family"] = assignment
-	quotaKey, err := devKey(devTestProgram(), "graph-identity", smallerQuota, census, 1, 0)
+	moreQuota := devTestRequests()
+	moreQuota[0].quota = 2
+	quotaKey, err := devKey(devTestProgram(), "graph-identity", plan, census, moreQuota)
 	if err != nil {
 		t.Fatalf("other quota: %v", err)
 	}
 	if quotaKey == base {
-		t.Fatal("the per-program quota did not change the dev key")
+		t.Fatal("the request quota did not change the dev key")
 	}
 
-	fewerAttempts := devTestPlan("graph-identity")
-	fewerAttempts.ConstructionAttemptBudgets = []iocontracts.ConstructionAttemptBudget{{
-		CadevolveProgramFamilyID: "fixture-family",
-		TaskReasoningStepCount:   1,
-		AttemptBudget:            1,
-	}}
-	attemptKey, err := devKey(devTestProgram(), "graph-identity", fewerAttempts, census, 1, 0)
+	fewerAttempts := devTestRequests()
+	fewerAttempts[0].attemptBudget = 1
+	attemptKey, err := devKey(devTestProgram(), "graph-identity", plan, census, fewerAttempts)
 	if err != nil {
 		t.Fatalf("other attempts: %v", err)
 	}
@@ -177,7 +185,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 	otherSubset := devTestPlan("graph-identity")
 	otherSubset.Subset = map[int]iocontracts.Subset{1: iocontracts.SubsetMain}
-	subsetKey, err := devKey(devTestProgram(), "graph-identity", otherSubset, census, 1, 0)
+	subsetKey, err := devKey(devTestProgram(), "graph-identity", otherSubset, census, requests)
 	if err != nil {
 		t.Fatalf("other subset: %v", err)
 	}
@@ -185,26 +193,16 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		t.Fatal("the subset did not change the dev key")
 	}
 
-	// A second member of the same family holds a different share, so it holds a
-	// different key.
-	secondMember, err := devKey(devTestProgram(), "graph-identity", plan, census, 2, 1)
-	if err != nil {
-		t.Fatalf("second member: %v", err)
-	}
-	if secondMember == base {
-		t.Fatal("the family position did not change the dev key")
-	}
-
 	for _, change := range []struct {
 		name   string
 		schema definitionDevKeySchemas
 	}{
-		{"key schema", definitionDevKeySchemas{Key: "cadqa-03b-dev-v2", Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
+		{"key schema", definitionDevKeySchemas{Key: "cadqa-03b-dev-v4", Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
 		{"definition schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: "cadqa-task-v4", Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
 		{"answer schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: "cadqa-answer-v2", Vocabulary: ConstructorVocabularyVersion}},
 		{"vocabulary", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: "03b-vocabulary-v3"}},
 	} {
-		structural, err := definitionDevKeyFor(devTestProgram(), "graph-identity", plan, census, 1, 0, change.schema)
+		structural, err := definitionDevKeyFor(devTestProgram(), "graph-identity", plan, census, requests, change.schema)
 		if err != nil {
 			t.Fatalf("%s: %v", change.name, err)
 		}
@@ -216,8 +214,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 // Test03bDevReuseSkipsConstruction pins the read-through: an entry the cache
 // holds is returned as the unit's result, and the pass neither indexes the graph
-// nor constructs. A constructed unit would need a final solid state the view
-// build rejects here, so a construction attempt would become a failure row.
+// nor constructs.
 func Test03bDevReuseSkipsConstruction(t *testing.T) {
 	plan := devTestPlan("graph-identity")
 	cached := DevUnit{Definitions: []iocontracts.TaskDefinition{{TaskID: "cadqatask:cached"}}}
@@ -225,7 +222,7 @@ func Test03bDevReuseSkipsConstruction(t *testing.T) {
 	build := constructShardProgram(context.Background(), indexedProgram{index: 0, program: devTestProgram()}, Input{
 		Plan: plan,
 		Dev:  cache,
-	}, devTestRows("graph-identity"), 1, 0)
+	}, devTestRows("graph-identity"), devTestRequests())
 	if len(build.failures) != 0 {
 		t.Fatalf("a reused unit wrote %d failure rows", len(build.failures))
 	}
@@ -244,7 +241,7 @@ func Test03bDevReuseSkipsConstruction(t *testing.T) {
 }
 
 // Test03bDevMissConstructsAndStores pins the write side: a unit the cache does
-// not hold is constructed, stored under its dev key, and counted as recomputed.
+// not hold is constructed and stored under its dev key.
 func Test03bDevMissConstructsAndStores(t *testing.T) {
 	plan := devTestPlan("graph-identity")
 	cache := &fakeDevCache{}
@@ -252,7 +249,7 @@ func Test03bDevMissConstructsAndStores(t *testing.T) {
 		Plan:   plan,
 		Limits: shared.ConstructionLimits{Candidates: 4, Facts: 4, Expansions: 64, Rechecks: 4},
 		Dev:    cache,
-	}, devTestRows("graph-identity"), 1, 0)
+	}, devTestRows("graph-identity"), devTestRequests())
 	if build.reused {
 		t.Fatal("a unit the cache missed was reported as reused")
 	}

@@ -46,7 +46,7 @@ type AbsenceInput struct {
 	ReleaseID string
 	Failures  []shared.FailureRecord
 	Reports   []iocontracts.GraphCompletenessReport
-	Deficit   *iocontracts.DeficitLedger
+	Deficit   *iocontracts.TargetLedger
 }
 
 // AbsenceBlockKind is why the absence ledger blocks the export.
@@ -316,7 +316,7 @@ func deficitAbsenceRows(input AbsenceInput) ([]iocontracts.AbsenceLedgerRow, err
 		return nil, nil
 	}
 	rows := []iocontracts.AbsenceLedgerRow{}
-	for _, entry := range input.Deficit.Entries {
+	for _, entry := range input.Deficit.Rows {
 		if entry.RemainingCount <= 0 {
 			continue
 		}
@@ -387,7 +387,7 @@ func deriveAndWriteAbsenceLedger(
 	failures []shared.FailureRecord,
 	reports []iocontracts.GraphCompletenessReport,
 ) (AbsenceLedger, string, error) {
-	deficit, err := readDeficitLedger(input.DeficitLedgerPath)
+	deficit, err := readDeficitLedger(input.TargetLedgerPath)
 	if err != nil {
 		return AbsenceLedger{}, "", err
 	}
@@ -422,7 +422,7 @@ func WriteAbsenceLedger(path string, rows []iocontracts.AbsenceLedgerRow, identi
 	})
 }
 
-func readDeficitLedger(path string) (*iocontracts.DeficitLedger, error) {
+func readDeficitLedger(path string) (*iocontracts.TargetLedger, error) {
 	if path == "" {
 		return nil, fmt.Errorf("05: the full validation mode requires the 03b deficit ledger")
 	}
@@ -430,7 +430,7 @@ func readDeficitLedger(path string) (*iocontracts.DeficitLedger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read deficit ledger: %w", err)
 	}
-	var ledger iocontracts.DeficitLedger
+	var ledger iocontracts.TargetLedger
 	if err := shared.UnmarshalJSONStrict(data, &ledger); err != nil {
 		return nil, fmt.Errorf("decode deficit ledger: %w", err)
 	}

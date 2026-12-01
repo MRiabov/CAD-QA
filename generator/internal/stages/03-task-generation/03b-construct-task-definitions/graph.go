@@ -346,7 +346,7 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 
 // answerCandidates is the possible-answer set of one cell: every entity of the
 // target category that can carry the meaning's answer. An operation without a
-// volume change or topology change, or an open CadQuery profile without an
+// volume change or topology change, or an open CadQuery capabilityProfile without an
 // area, is not an answer candidate; it could not produce an answer at all.
 func (g *graphView) answerCandidates(category iocontracts.TargetCategory, support answerSupport) []uuid.UUID {
 	members := g.candidates(category)

@@ -1,6 +1,9 @@
 package iocontracts
 
-import "sort"
+import (
+	"fmt"
+	"sort"
+)
 
 // File support.go declares the task reasoning step support table models.
 //
@@ -55,6 +58,10 @@ const (
 	SupportReasonTargetNotIdentifiable SupportReason = "target_not_identifiable"
 	SupportReasonAmbiguousTarget       SupportReason = "ambiguous_target"
 	SupportReasonNoValidConstruction   SupportReason = "no_valid_construction"
+	// SupportReasonUnknownBudget marks a cell whose candidates stopped on the
+	// cover-search cap without a decision. It is not an absence: the search did
+	// not resolve the cell (task-step-support.md#reason-code).
+	SupportReasonUnknownBudget SupportReason = "unknown_budget"
 )
 
 // supportReasonOrder is the document's precedence order: when more than one
@@ -67,6 +74,7 @@ var supportReasonOrder = []SupportReason{
 	SupportReasonTargetNotIdentifiable,
 	SupportReasonAmbiguousTarget,
 	SupportReasonNoValidConstruction,
+	SupportReasonUnknownBudget,
 }
 
 // SupportReasonPrecedence returns the closed precedence order.
@@ -87,20 +95,25 @@ type TaskReasoningStepSupportRow struct {
 	WitnessProgramSHA256   *string             `json:"witness_program_sha256"   parquet:"witness_program_sha256,optional"`
 }
 
-// SupportMaxStepP0 is the highest P0 task reasoning step count: steps 1
-// through 5 are P0 and 6 through 10 are P1 (DS-REQ-26).
-const SupportMaxStepP0 = 5
-
-// SupportStepCounts is the in-scope task reasoning step counts.
-func SupportStepCounts(scope ImplementationScope) ([]int, error) {
-	if scope != ScopeP0 {
-		return nil, &unsupportedScopeError{scope: scope}
+// SupportStepCounts returns the validated, ordered task reasoning step set the
+// support derivation observes. The set comes from the balance policy, not a
+// scope constant, so a new tier is a policy edit.
+func SupportStepCounts(steps []int) ([]int, error) {
+	if len(steps) == 0 {
+		return nil, fmt.Errorf("the support step set is empty")
 	}
-	steps := make([]int, 0, SupportMaxStepP0)
-	for step := 1; step <= SupportMaxStepP0; step++ {
-		steps = append(steps, step)
+	ordered := append([]int(nil), steps...)
+	sort.Ints(ordered)
+	result := make([]int, 0, len(ordered))
+	for _, step := range ordered {
+		if step < 1 {
+			return nil, fmt.Errorf("support step %d is below 1", step)
+		}
+		if len(result) == 0 || result[len(result)-1] != step {
+			result = append(result, step)
+		}
 	}
-	return steps, nil
+	return result, nil
 }
 
 // SupportValue is one in-scope value of one dimension.
@@ -109,11 +122,13 @@ type SupportValue struct {
 	Value     string
 }
 
-// SupportVocabulary is the in-scope value set the derivation observes. The
-// P0 set mirrors the P0 vocabulary matrix; P1 and P2 are not declared yet, so
-// a run above P0 is an input error rather than an invented vocabulary.
+// SupportVocabulary is the in-scope value set the derivation observes. P0, P1,
+// and P2 share the declared value set for now; a scope-specific value set is a
+// future addition, not a step-count constant.
 func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
-	if scope != ScopeP0 {
+	switch scope {
+	case ScopeP0, ScopeP1, ScopeP2:
+	default:
 		return nil, &unsupportedScopeError{scope: scope}
 	}
 	values := []SupportValue{}
@@ -206,5 +221,5 @@ type unsupportedScopeError struct {
 }
 
 func (e *unsupportedScopeError) Error() string {
-	return "the support vocabulary is declared for scope p0 only, got " + string(e.scope)
+	return "the support vocabulary is declared for p0, p1, and p2, got " + string(e.scope)
 }

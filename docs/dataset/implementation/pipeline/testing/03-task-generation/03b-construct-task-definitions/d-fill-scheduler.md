@@ -32,6 +32,31 @@ exhausts its answer candidates records `answer_candidates_exhausted`; no cover
 records `no_cover`; a validity rejection records `rejected_<check>`. `03c` does
 not raise an attempt budget for a `search_budget` stop.
 
+`test_03b_witness_continuation` — a request whose first candidate reaches
+`max_cover_expansions` keeps trying the remaining candidates inside its attempt
+budget; a later candidate with a chain is accepted and the request records no
+stop. A request whose candidates all stop unresolved records `search_budget`
+with the candidate count as its attempt count, not one.
+
+`test_03b_candidate_order` — candidates are ordered by their fact-set size and
+then by row order; a candidate with fewer facts than the clue count is rejected
+without a search. The order changes which task a quota reaches, not which chains
+exist.
+
+`test_03b_run_total_scales_with_the_target` — a zero `max_total_expansions` or
+`max_total_attempts` takes the per-candidate-task estimate times the plan's
+candidate task target; a positive total overrides it, and a plan with no
+candidate target keeps the unlimited default.
+
+`test_03b_expansion_total_is_a_hard_bound` — a cap that affords three attempts
+allocates three across the batch, so the run spend never passes
+`max_total_expansions` even when every attempt hits its search cap.
+
+`test_03b_budget_trim_keeps_every_request_seen` — a tight total is shared as a
+water-fill: every request keeps at least its fair share of attempts before any
+request keeps a second, and a room thinner than the batch gives one attempt to
+the earliest requests rather than nothing to all of them.
+
 `test_03b_ledger_update` — an accepted definition decrements every target it
 fills; a rejected definition increments attempt and rejection counts and
 decrements no target. The measured capability profile records the attempt count,
@@ -41,9 +66,74 @@ attempts.
 `test_03b_part_residency` — a full sweep decodes each `02c` part once and holds
 one part at a time; the batch is grouped by part, not by request.
 
+`test_03b_search_memo_reuse` — the same question asked in a second fill round or
+a `03b` re-entry reads the memo and performs no second search; a changed quota
+or request budget leaves the key unchanged, while a constructor version,
+construction-limit, or construction-seed change invalidates it. A memo hit
+skips the search but not the part decode; the test does not assert a
+decode-free replay.
+
+`test_03b_proven_none_vs_unknown` — an exhausted search stores `proven_none`; a
+search stopped by `max_cover_expansions` stores `unknown(budget)`. A later pass
+with a larger cap retries the unknown; the same cap does not.
+
+`test_03b_program_effort_ceiling` — a program with several requests cannot
+exceed its per-plan effort ceiling. Every request receives its floor before any
+request receives extra; the extra `R - sum(F_i)` is offered in rank order up to
+the cell ceiling `max(F_i, ceil(C * fill.cell_attempt_share))`; when the floors
+exceed the ceiling, the rank decides the last floors and a defunded request
+records `attempt_gate` with zero attempts. A single request in a batch cannot
+take the whole ceiling: the cell ceiling is a share of the plan ceiling, not a
+share of the batch. The ledger's `program_attempts` persists across a `03b`
+re-entry, and a memo hit spends no attempt. The rank, not the step order,
+decides which requests get the last searches.
+
+`test_03b_target_first_harvest_budget` — a program with a step-9 target and a
+step-3 target spends its reserved effort on the step-9 search first. A step-3
+task harvested from a first-cover dead end updates only the step-3 row and
+leaves the step-9 remaining count unchanged. A full step-3 row does not cause a
+second search. Two requests to the same program share one harvest-accepted
+counter, so their accepted harvests sum to no more than the program's
+remaining task capacity; the scheduler's per-request reservation is a
+watermark, not an independent budget.
+
+`test_03b_prune_infeasible_cell` — a question whose census bound is below the
+step, whose cell has no answerable candidate, or whose graph lacks the fact
+type is not sent to the constructor and spends no attempt; the row records
+`quota_target_unassigned`. A question whose graph necessary-clue bound is below
+the clue count, or whose witness has fewer true facts than the clue count,
+records `no_cover` and `rejected(no_cover)` in the memo without an attempt. A
+filtered question is not `proven_none`.
+
+`test_03b_no_ladder_in_normal_pass` — a failed request records its stop detail
+and does not run a ladder of extra searches; capability measurement is a
+separate bounded probe.
+
+`test_03b_bounded_probe` — a program with measured maximum 5 and census bound 7
+probes at 6 with one witness. A cover at 6 sets the measured maximum to 6 and
+`probe_status = measured`; an exhausted search sets `probe_status = none` and
+leaves the measured maximum at 5; a cap-stopped search sets
+`probe_status = unknown_budget` and leaves it at 5. The probe spends one
+attempt and writes no definition.
+
 `test_03b_determinism_and_warm` — the same initial state and seed produce the
 same batches; a warm run starts from the final ledger and capability profiles
 and continues from the remaining targets instead of replaying the cold batches.
+
+`test_03b_plan_content_idempotence` — a pass with the same plan content reports
+the accepted task IDs and appends no part when only the plan version moved; a
+changed plan content runs the fill.
+
+`test_03b_scheduler_and_ledger_at_6_10` — a plan whose step quotas are
+6–10, 15, and 20, whose `max_task_reasoning_step_count` is 20, and whose census
+admits them schedules one request per step and decrements only the step-10 rows
+when a step-10 definition is accepted. The plan cap follows the highest
+positive quota, and a step above it is never scheduled, even when the census
+reports more distinct answers. The test asserts the scheduler and the ledger,
+not a release: a P0 policy's support table has no row above step 5, and a plan
+that declares 7–9 needs a policy whose declared step set includes them and a
+support table with supported rows there. Steps 7–9 are release- and
+evaluation-critical; step 10 is optional.
 
 ## Implementation map
 
@@ -56,7 +146,21 @@ and continues from the remaining targets instead of replaying the cold batches.
 | `test_03b_stop_details` | `Test03bDeficitStopDetails` and `Test03cConstructionStopDetails`. |
 | `test_03b_ledger_update` | `TestWriteTargetLedgerAppliesAcceptedDefinition`. |
 | `test_03b_part_residency` | `TestPartitionGraphRowsGroupsOneShardByProgram` and `TestGroupProgramsByShardKeepsInputIndexes`. |
-| `test_03b_determinism_and_warm` | `TestRowResumeAppendsARevisionAndSupersedes` and `TestPipelineEndToEndDevCacheReuses03bUnits` cover the row and dev-unit resume; a scheduler warm-continuation test is missing. |
+| `test_03b_search_memo_reuse` | `Test03bSearchMemoReuse` covers the persisted replay with no second search; `Test03bSearchMemoKeyIgnoresDemand` covers the quota and budget exclusion and the limit and seed invalidation; `TestPipelineEndToEndQuestionMemoReusesASecondRun` covers the shared-cache path across two run directories. |
+| `test_03b_proven_none_vs_unknown` | `Test03bProvenNoneVsUnknown` covers the exhausted-search miss, the cap-stopped unknown, and the larger-cap retry; `Test03bQuestionMemoClassification` pins the status mapping. |
+| `test_03b_program_effort_ceiling` | `Test03bProgramEffortWaterFill` covers the floor-then-extra water-fill, the cell ceiling, the rank-decided last floors, and the unlimited case; `Test03bProgramAttemptCeilingStopsThePass` covers the hard ceiling; `Test03bProgramAttemptCeilingSurvivesReentry` covers the persisted `program_attempts` spend. |
+| `test_03b_target_first_harvest_budget` | `Test03bHarvestAtPassLevel` covers the pass-level harvest and the no-substitution row; `Test03bHarvestCapacityAcrossRequests` covers the per-program harvest counter across two requests; `TestHarvestStepsUseTheExactRows` covers the exact-row and program-capacity gate. |
+| `test_03b_prune_infeasible_cell` | `Test03bPruneInfeasibleCell` covers the no-candidate row and the necessary-clue bound with no attempt. |
+| `test_03b_no_ladder_in_normal_pass` | `Test03bFailedRequestDoesNotLadder`. |
+| `test_03b_witness_continuation` | `Test03bRequestContinuesPastAStoppedCandidate` covers the all-candidates sweep and the single `search_budget` stop. |
+| `test_03b_run_total_scales_with_the_target` | `Test03bRunTotalScalesWithTheCandidateTarget`. |
+| `test_03b_expansion_total_is_a_hard_bound` | `Test03bExpansionTotalIsAHardBound`. |
+| `test_03b_budget_trim_keeps_every_request_seen` | `Test03bBudgetTrimKeepsEveryRequestSeen`. |
+| `test_03b_candidate_order` | `Test03bCandidateOrderPrefersTheSmallestFactSet`. |
+| `test_03b_bounded_probe` | `Test03bBoundedProbeCandidates` covers the probe step, the proven-none block, and the `program_probes` budget; `Test03bBoundedProbeWritesNoDefinition` covers one attempt and no definition. The cap-stopped `unknown_budget` mapping is the same search-budget path as `Test03bProvenNoneVsUnknown`; a golden graph that forces the cap is still missing. |
+| `test_03b_determinism_and_warm` | `TestRowResumeAppendsARevisionAndSupersedes` and `TestPipelineEndToEndDevCacheReuses03bUnits` cover the row and dev-unit resume; `TestSchedulerColdRunIsDeterministic` and `TestSchedulerWarmRunContinuesFromTheAcceptedSet` cover the two determinism claims. |
+| `test_03b_plan_content_idempotence` | `TestSchedulerWarmRunContinuesFromTheAcceptedSet` covers the same-content no-op; `TestPipelineEndToEnd`'s replan subtest covers a version-only replan at the end-to-end level. |
+| `test_03b_scheduler_and_ledger_at_6_10` | `TestSchedulerAndLedgerAtStepsSixToTen` and `TestSchedulerRefusesStepsAboveThePlanMaximum`. |
 
 ## What this does not prove
 

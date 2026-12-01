@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"testing"
 
 	"github.com/google/uuid"
@@ -223,7 +222,7 @@ func writeGraphPart[T any](t *testing.T, path string, rows []T) {
 
 func floatPtr(value float64) *float64 { return &value }
 
-// testBalancePolicy is a small readable policy for the M2 plan tests.
+// testBalancePolicy is a small readable policy for the plan tests.
 func testBalancePolicy(tasks int) shared.BalancePolicy {
 	return shared.BalancePolicy{
 		Version: 1,
@@ -234,6 +233,8 @@ func testBalancePolicy(tasks int) shared.BalancePolicy {
 			ThreeOrMoreStepMinShare: 0.80,
 			CadModelMaxShare:        0.01,
 			ShareTolerance:          0.01,
+			CandidateOversampling:   2,
+			RepairSwaps:             10,
 			Splits: map[shared.Split]float64{
 				shared.SplitTrain:      0.70,
 				shared.SplitValidation: 0.15,
@@ -242,12 +243,11 @@ func testBalancePolicy(tasks int) shared.BalancePolicy {
 			DistinctAnswerMin:     1,
 			CorrectAnswerMaxShare: 0.01,
 		},
-		TaskReasoningStepShare:           map[int]float64{1: 0.05, 2: 0.10, 3: 0.30, 4: 0.25, 5: 0.15, 6: 0.07, 7: 0.04, 8: 0.02, 9: 0.01, 10: 0.01},
-		TaskReasoningStepShareP0Fallback: map[int]float64{1: 0.05, 2: 0.15, 3: 0.40, 4: 0.25, 5: 0.15},
-		Expansion:                        shared.ExpansionBalancePolicy{Rounds: 3, GrowthSharePerRound: 0.20},
-		Construction: shared.ConstructionBalancePolicy{
-			AttemptMultiplier:              1.5,
-			HighRejectionAttemptMultiplier: 2.0,
+		TaskReasoningStepShare: map[int]float64{1: 0.05, 2: 0.10, 3: 0.30, 4: 0.25, 5: 0.15, 6: 0.07, 7: 0.04, 8: 0.02, 9: 0.01, 10: 0.01},
+		Expansion:              shared.ExpansionBalancePolicy{Rounds: 3, GrowthSharePerRound: 0.20},
+		Fill: shared.FillBalancePolicy{
+			BatchSize: 64, MaxRounds: 5, MaxTotalAttempts: 10000, MaxTotalExpansions: 100000,
+			AttemptBudget: 2, SearchBudget: 2000, ExplorationBudget: 1,
 		},
 		Dimensions: map[string]shared.DimensionBalancePolicy{
 			"target_category": {Max: floatPtr(0.25)},
@@ -274,118 +274,21 @@ func readPlan(t *testing.T, path string) iocontracts.TaskQuotaPlan {
 	return rows[0]
 }
 
-func TestCensusDerivation(t *testing.T) {
-	root := t.TempDir()
-	program, keys := writeGraphFixture(t, root, graphSpec{
-		programSHA:  "census-program",
-		family:      "family-a",
-		volume:      24,
-		faceAreas:   []float64{4, 6, 8},
-		edgeLengths: []float64{4, 5, 6},
-		pointProbe:  true,
-	})
-	graphs, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
-	if err != nil {
-		t.Fatalf("load census graph: %v", err)
-	}
-	census, err := deriveCensus(graphs[program.ProgramSHA256])
-	if err != nil {
-		t.Fatalf("derive census: %v", err)
-	}
-	if got, want := census.TargetCategories, []iocontracts.TargetCategory{
-		iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge,
-	}; !equalSlice(got, want) {
-		t.Fatalf("target_categories = %v, want %v", got, want)
-	}
-	if got, want := census.AnswerMeanings, []iocontracts.AnswerMeaning{
-		iocontracts.AnswerArea, iocontracts.AnswerLength, iocontracts.AnswerMembership,
-		iocontracts.AnswerVolume,
-	}; !equalSlice(got, want) {
-		t.Fatalf("answer_meanings = %v, want %v", got, want)
-	}
-	if census.EntityCounts[iocontracts.TargetSolidState] != 1 ||
-		census.EntityCounts[iocontracts.TargetFace] != len(keys.faces) ||
-		census.EntityCounts[iocontracts.TargetEdge] != len(keys.edges) {
-		t.Fatalf("entity_counts = %v", census.EntityCounts)
-	}
-	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerVolume, 1)
-	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerMembership, 1)
-	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerArea, 3)
-	assertBound(t, census, iocontracts.TargetEdge, iocontracts.AnswerLength, 3)
-	if census.StatesWithPointProbe != 1 {
-		t.Fatalf("states_with_point_probe = %d, want 1", census.StatesWithPointProbe)
-	}
-	if got := len(census.ClueConstructors); got != 6 {
-		t.Fatalf("clue_constructors = %d, want 6: %v", got, census.ClueConstructors)
-	}
-}
-
-// TestCensusIdentityStepsExcludeTheAnswerStep pins the identity bound: the
-// choice is the answer step, so n candidates carry at most n-1 clue steps.
-func TestCensusIdentityStepsExcludeTheAnswerStep(t *testing.T) {
-	root := t.TempDir()
-	program, keys := writeGraphFixture(t, root, graphSpec{
-		programSHA:  "identity-steps",
-		family:      "family-a",
-		volume:      24,
-		faceAreas:   []float64{1, 2, 3, 4, 5},
-		edgeLengths: []float64{4},
-	})
-	graph, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
-	if err != nil {
-		t.Fatalf("load census graph: %v", err)
-	}
-	if len(keys.faces) != 5 {
-		t.Fatalf("fixture has %d faces, want 5", len(keys.faces))
-	}
-	census, err := deriveCensus(graph[program.ProgramSHA256])
-	if err != nil {
-		t.Fatalf("derive census: %v", err)
-	}
-	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerIdentity, 4)
-}
-
-// TestCensusReadsTheBoundingBoxArm pins the shard projection: the loader keeps
-// the bounding box arm, so an extent answer still produces a step bound.
-func TestCensusReadsTheBoundingBoxArm(t *testing.T) {
-	root := t.TempDir()
-	box := iocontracts.BoundingBox{
-		Min: iocontracts.Point3D{X: -1, Y: -2, Z: -3},
-		Max: iocontracts.Point3D{X: 1, Y: 2, Z: 3},
-	}
-	program, _ := writeGraphFixture(t, root, graphSpec{
-		programSHA:  "extent-program",
-		family:      "family-a",
-		volume:      24,
-		faceAreas:   []float64{1, 2},
-		edgeLengths: []float64{1},
-		extent:      &box,
-	})
-	graphs, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
-	if err != nil {
-		t.Fatalf("load census graph: %v", err)
-	}
-	census, err := deriveCensus(graphs[program.ProgramSHA256])
-	if err != nil {
-		t.Fatalf("derive census: %v", err)
-	}
-	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerExtent, 1)
-}
-
-func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
+func planFixture(t *testing.T, tasks int) (string, iocontracts.TaskQuotaPlan, shared.BalancePolicy) {
+	t.Helper()
 	root := t.TempDir()
 	programs := []ProgramGraph{}
 	for _, spec := range []graphSpec{
-		{programSHA: "program-a", family: "family-a", volume: 24, faceAreas: []float64{4, 6, 8}, edgeLengths: []float64{4, 5, 6}},
+		{programSHA: "program-a", family: "family-a", volume: 24, faceAreas: []float64{4, 6, 8}, edgeLengths: []float64{4, 5, 6}, pointProbe: true},
 		{programSHA: "program-b", family: "family-b", volume: 30, faceAreas: []float64{4, 4, 6}, edgeLengths: []float64{2, 3, 4}},
 		{programSHA: "program-c", family: "family-c", volume: 12, faceAreas: []float64{1, 2, 3}, edgeLengths: []float64{1, 1, 2}},
 	} {
 		program, _ := writeGraphFixture(t, root, spec)
 		programs = append(programs, program)
 	}
-	policy := testBalancePolicy(3000)
+	policy := testBalancePolicy(tasks)
 	path := filepath.Join(root, "plan.parquet")
-	output, err := Run(context.Background(), withSupport(t, root, Input{
+	if _, err := Run(context.Background(), withSupport(t, root, Input{
 		Programs:               programs,
 		Balance:                policy,
 		BalancePolicySHA256:    "balance-sha",
@@ -394,94 +297,194 @@ func TestPlanKeepsTheP0CellsAtTheirSupportedSteps(t *testing.T) {
 		OutputPath:             path,
 		ArtifactIdentitySHA256: "plan-identity",
 		GeneratorVersion:       "test",
-	}, programs))
-	if err != nil {
+	}, programs)); err != nil {
 		t.Fatalf("run 03a: %v", err)
 	}
-	if output.FamilyCount != 3 {
-		t.Fatalf("family_count = %d, want 3", output.FamilyCount)
+	return root, readPlan(t, path), policy
+}
+
+// TestPlanAllocatesReleaseAndCandidateTargets pins the two target levels:
+// release.tasks_min is the release target, the candidate target is the
+// oversampled pool, and each split's step quotas sum exactly to its target.
+func TestPlanAllocatesReleaseAndCandidateTargets(t *testing.T) {
+	_, plan, policy := planFixture(t, 3000)
+	if plan.ReleaseTaskCount != policy.Release.TasksMin {
+		t.Fatalf("release_task_count = %d, want %d", plan.ReleaseTaskCount, policy.Release.TasksMin)
 	}
-	plan := readPlan(t, path)
-	if plan.PlanVersion != PlanVersion || plan.ParentPlanVersion == nil || *plan.ParentPlanVersion != ParentPlanVersion {
-		t.Fatalf("plan version = %d, parent = %v", plan.PlanVersion, plan.ParentPlanVersion)
+	wantCandidate := candidateTaskTarget(policy.Release.TasksMin, policy.Release.CandidateOversampling)
+	if plan.CandidateTaskTarget != wantCandidate || plan.CandidateOversampling != 2 {
+		t.Fatalf("candidate target = %d (oversampling %g), want %d", plan.CandidateTaskTarget, plan.CandidateOversampling, wantCandidate)
 	}
-	total := 0
-	for step, quota := range plan.TaskReasoningStepQuotas {
-		total += quota
-		if step < 1 || step > p0MaxPlanStep {
-			t.Fatalf("plan names step %d above the P0 maximum", step)
+	releaseSplitTotal := 0
+	candidateSplitTotal := 0
+	planMaxStep := 0
+	for _, split := range splitOrder() {
+		releaseTotal := 0
+		for step, quota := range plan.ReleaseStepQuotas[split] {
+			releaseTotal += quota
+			if step > planMaxStep {
+				planMaxStep = step
+			}
+		}
+		candidateTotal := 0
+		for step, quota := range plan.CandidateStepQuotas[split] {
+			candidateTotal += quota
+			if step > planMaxStep {
+				planMaxStep = step
+			}
+		}
+		releaseSplitTotal += releaseTotal
+		candidateSplitTotal += candidateTotal
+	}
+	if releaseSplitTotal != policy.Release.TasksMin {
+		t.Fatalf("release step quotas sum to %d, want %d", releaseSplitTotal, policy.Release.TasksMin)
+	}
+	if candidateSplitTotal != wantCandidate {
+		t.Fatalf("candidate step quotas sum to %d, want %d", candidateSplitTotal, wantCandidate)
+	}
+	if plan.MaxTaskReasoningStepCount != planMaxStep {
+		t.Fatalf("max step = %d, want the highest planned step %d", plan.MaxTaskReasoningStepCount, planMaxStep)
+	}
+	// The in-scope weights are the 5/10/30/25/15 proportions normalized to 100%.
+	if shares, err := stepShares(policy, []int{1, 2, 3, 4, 5}); err != nil {
+		t.Fatalf("step shares: %v", err)
+	} else if got := shares[5]; got < 0.176 || got > 0.177 {
+		t.Fatalf("normalized step 5 share = %f, want about 0.1765", got)
+	}
+}
+
+// TestPlanAssignsFamilyTaskCapacityNotQuota pins TG-20/TG-22: a family gets a split
+// and a capacity, never a task quota, Task reasoning step quota, or attempt budget.
+func TestPlanAssignsFamilyTaskCapacityNotQuota(t *testing.T) {
+	_, plan, policy := planFixture(t, 3000)
+	if len(plan.FamilyAssignment) != len(plan.FamilyProfiles) {
+		t.Fatalf("family_assignment has %d entries, family_profiles has %d", len(plan.FamilyAssignment), len(plan.FamilyProfiles))
+	}
+	cap := programTaskCap(policy)
+	for family, assignment := range plan.FamilyAssignment {
+		capabilityProfile, ok := plan.FamilyProfiles[family]
+		if !ok {
+			t.Fatalf("family %s has no capabilityProfile", family)
+		}
+		if capabilityProfile.Split == nil || *capabilityProfile.Split != assignment.Split {
+			t.Fatalf("family %s split = %v, assignment = %s", family, capabilityProfile.Split, assignment.Split)
+		}
+		if assignment.FamilyTaskCapacity != assignment.ProgramCount*cap {
+			t.Fatalf("family %s capacity = %d, want %d", family, assignment.FamilyTaskCapacity, assignment.ProgramCount*cap)
+		}
+		if capabilityProfile.FamilyTaskCapacity != assignment.FamilyTaskCapacity {
+			t.Fatalf("family %s capabilityProfile capacity = %d, assignment = %d", family, capabilityProfile.FamilyTaskCapacity, assignment.FamilyTaskCapacity)
 		}
 	}
-	if total != policy.Release.TasksMin {
-		t.Fatalf("step quotas sum to %d, want %d", total, policy.Release.TasksMin)
+	if got := programTaskCap(policy); got != 30 {
+		t.Fatalf("program task cap = %d, want 30 (1%% of 3000)", got)
 	}
+}
+
+// TestTargetLedgerInitializesOneRowPerTarget pins the single-count contract:
+// the plan holds the target and the ledger holds one live row with accepted = 0
+// and remaining = candidate target.
+func TestTargetLedgerInitializesOneRowPerTarget(t *testing.T) {
+	root, plan, _ := planFixture(t, 3000)
+	ledger, err := readTargetLedger(filepath.Join(root, "target-ledger.json"))
+	if err != nil {
+		t.Fatalf("read target ledger: %v", err)
+	}
+	if ledger.PlanVersion != plan.PlanVersion {
+		t.Fatalf("ledger plan version = %d, want %d", ledger.PlanVersion, plan.PlanVersion)
+	}
+	if ledger.ProgramAttempts == nil || len(ledger.ProgramAttempts) != 0 {
+		t.Fatalf("ledger starts with program_attempts %v, want an empty map", ledger.ProgramAttempts)
+	}
+	seen := map[iocontracts.QuotaTargetRef]struct{}{}
+	targets := map[iocontracts.QuotaTargetRef]iocontracts.QuotaTarget{}
+	for _, target := range plan.QuotaTargets {
+		if target.CandidateTargetCount <= 0 {
+			continue
+		}
+		ref := quotaRef(target.Split, target.TaskReasoningStepCount, target.QuotaDimension, target.DimensionValue)
+		targets[ref] = target
+	}
+	for _, row := range ledger.Rows {
+		if _, duplicate := seen[row.QuotaTarget]; duplicate {
+			t.Fatalf("ledger repeats target %+v", row.QuotaTarget)
+		}
+		seen[row.QuotaTarget] = struct{}{}
+		target, ok := targets[row.QuotaTarget]
+		if !ok {
+			t.Fatalf("ledger row %+v has no plan target", row.QuotaTarget)
+		}
+		if row.AcceptedCount != 0 {
+			t.Fatalf("ledger row %+v starts at accepted %d, want 0", row.QuotaTarget, row.AcceptedCount)
+		}
+		if row.RemainingCount > target.CandidateTargetCount {
+			t.Fatalf("ledger row %+v starts at remaining %d, above its candidate target %d", row.QuotaTarget, row.RemainingCount, target.CandidateTargetCount)
+		}
+		if row.RemainingCount != target.CandidateTargetCount && row.AllocationDetail == nil {
+			t.Fatalf("ledger row %+v is capped at %d without an allocation detail", row.QuotaTarget, row.RemainingCount)
+		}
+	}
+	if len(ledger.Rows) != len(targets) {
+		t.Fatalf("ledger has %d rows, plan has %d candidate targets", len(ledger.Rows), len(targets))
+	}
+}
+
+func TestPlanQuotaTargetsAreInsideTheirBounds(t *testing.T) {
+	_, plan, _ := planFixture(t, 3000)
+	for _, target := range plan.QuotaTargets {
+		if target.ReleaseTargetCount < target.Minimum {
+			t.Fatalf("target %+v release count %d is below minimum %d", target, target.ReleaseTargetCount, target.Minimum)
+		}
+		if target.ReleaseMaximum < target.Minimum {
+			t.Fatalf("target %+v release maximum %d is below minimum %d", target, target.ReleaseMaximum, target.Minimum)
+		}
+		if target.CandidateMaximum < target.ReleaseMaximum {
+			t.Fatalf("target %+v candidate maximum %d is below release maximum %d", target, target.CandidateMaximum, target.ReleaseMaximum)
+		}
+		if target.CandidateTargetCount <= 0 {
+			t.Fatalf("target %+v has no candidate target", target)
+		}
+		if target.Priority != iocontracts.PriorityCoverage &&
+			target.Priority != iocontracts.PriorityBalance &&
+			target.Priority != iocontracts.PriorityVolume {
+			t.Fatalf("target %+v has priority %q", target, target.Priority)
+		}
+	}
+}
+
+func TestClueOccurrenceBudgetCoversTheSupportedClueTypes(t *testing.T) {
+	root, plan, _ := planFixture(t, 3000)
 	supportRows, err := shared.ReadParquet[iocontracts.TaskReasoningStepSupportRow](filepath.Join(root, "support", "support.parquet"))
 	if err != nil {
 		t.Fatalf("read support table: %v", err)
 	}
-	if plan.SupportSchemaVersion != iocontracts.SupportSchemaVersion || plan.SupportTableSHA256 == "" {
-		t.Fatalf("plan records support schema %q and hash %q", plan.SupportSchemaVersion, plan.SupportTableSHA256)
-	}
-	assertP0Cells(t, plan.QuotaTargets, supportRows)
-	if got := len(plan.ProgramCensus); got != 3 {
-		t.Fatalf("program_census = %d entries, want 3", got)
-	}
-	for _, entry := range plan.ProgramCensus {
-		if entry.GraphIdentitySHA256 == "" {
-			t.Fatalf("census entry %s has no graph identity", entry.ProgramSHA256)
-		}
-		if len(entry.Census.MaxTaskReasoningStepCount) == 0 {
-			t.Fatalf("census entry %s has no step bounds", entry.ProgramSHA256)
+	supportedByStep := map[int]int{}
+	for _, row := range supportRows {
+		if row.Supported && row.Dimension == iocontracts.SupportClueType {
+			supportedByStep[int(row.TaskReasoningStepCount)]++
 		}
 	}
-	assertFamilyAssignments(t, plan, policy)
-	if plan.Subset[1] != iocontracts.SubsetWarmup || plan.Subset[2] != iocontracts.SubsetMain || plan.Subset[3] != iocontracts.SubsetMain {
-		t.Fatalf("subset = %v", plan.Subset)
-	}
-}
-
-func TestPlanRespectsTheCensusStepBound(t *testing.T) {
-	root := t.TempDir()
-	twoArea, _ := writeGraphFixture(t, root, graphSpec{
-		programSHA: "two-area", family: "two-area-family", volume: 10,
-		faceAreas: []float64{4, 4, 6}, edgeLengths: []float64{1, 2, 3},
-	})
-	path := filepath.Join(root, "plan.parquet")
-	if _, err := Run(context.Background(), withSupport(t, root, Input{
-		Programs:               []ProgramGraph{twoArea},
-		Balance:                testBalancePolicy(3000),
-		BalancePolicySHA256:    "balance-sha",
-		PlanSeed:               7,
-		ImplementationScope:    iocontracts.ScopeP0,
-		OutputPath:             path,
-		ArtifactIdentitySHA256: "plan-identity",
-		GeneratorVersion:       "test",
-	}, []ProgramGraph{twoArea})); err != nil {
-		t.Fatalf("run 03a: %v", err)
-	}
-	plan := readPlan(t, path)
-	assignment := plan.FamilyAssignment["two-area-family"]
-	for _, target := range assignment.QuotaTargets {
-		if target.TaskReasoningStepCount != 3 {
-			continue
-		}
-		if target.QuotaDimension == iocontracts.DimensionAnswerMeaning && target.DimensionValue == string(iocontracts.AnswerArea) {
-			t.Fatalf("the family's two distinct face areas produced a step-3 area target")
-		}
-		if target.QuotaDimension == iocontracts.DimensionTargetCategory && target.DimensionValue == string(iocontracts.TargetFace) {
-			t.Fatalf("the family's two distinct face areas produced a step-3 face target")
+	for _, split := range splitOrder() {
+		for step, occurrences := range plan.ReleaseClueOccurrences[split] {
+			if step == 1 {
+				if occurrences != 0 {
+					t.Fatalf("step 1 planned %d clue occurrences, want 0", occurrences)
+				}
+				continue
+			}
+			baseline := plan.ReleaseStepQuotas[split][step] * (step - 1)
+			if occurrences < baseline {
+				t.Fatalf("split %s step %d occurrences %d are below the answer-step baseline %d", split, step, occurrences, baseline)
+			}
 		}
 	}
-	edgeAtThree := false
-	for _, target := range assignment.QuotaTargets {
-		if target.TaskReasoningStepCount == 3 &&
-			target.QuotaDimension == iocontracts.DimensionAnswerMeaning &&
-			target.DimensionValue == string(iocontracts.AnswerLength) {
-			edgeAtThree = true
-		}
+	if len(plan.ClueQuotas) == 0 {
+		t.Fatal("plan has no clue quota rows")
 	}
-	if !edgeAtThree {
-		t.Fatalf("the family's three distinct edge lengths produced no step-3 length target")
+	for _, quota := range plan.ClueQuotas {
+		if quota.CandidateMaximum < quota.ReleaseMaximum {
+			t.Fatalf("clue quota %+v has candidate maximum below release maximum", quota)
+		}
 	}
 }
 
@@ -533,25 +536,6 @@ func TestPlanIsDeterministic(t *testing.T) {
 	}
 }
 
-func TestPerProgramTaskQuota(t *testing.T) {
-	cases := []struct {
-		tasks   int
-		usable  int
-		want    int
-		comment string
-	}{
-		{10000, 80, 100, "the one-percent cap binds"},
-		{10000, 3, 100, "the one-percent cap binds over a small pool"},
-		{3000, 3, 30, "the one-percent cap binds"},
-		{300, 3, 3, "the average term binds"},
-	}
-	for _, test := range cases {
-		if got := perProgramTaskQuota(test.tasks, test.usable); got != test.want {
-			t.Fatalf("perProgramTaskQuota(%d, %d) = %d, want %d (%s)", test.tasks, test.usable, got, test.want, test.comment)
-		}
-	}
-}
-
 func TestLargestRemainderSumsToTotal(t *testing.T) {
 	weights := map[string]float64{"train": 0.70, "validation": 0.15, "test": 0.15}
 	counts := largestRemainder(10001, weights, 7, "split")
@@ -570,64 +554,103 @@ func TestLargestRemainderSumsToTotal(t *testing.T) {
 	}
 }
 
-func assertFamilyAssignments(t *testing.T, plan iocontracts.TaskQuotaPlan, policy shared.BalancePolicy) {
-	t.Helper()
-	if len(plan.FamilyAssignment) != len(plan.FamilyProfiles) {
-		t.Fatalf("family_assignment has %d entries, family_profiles has %d", len(plan.FamilyAssignment), len(plan.FamilyProfiles))
+func TestAssignFamilySplitsPinsFamiliesWithAcceptedWork(t *testing.T) {
+	families := []string{"family-a", "family-b", "family-c", "family-d"}
+	capacities := map[string]int{"family-a": 40, "family-b": 30, "family-c": 30, "family-d": 20}
+	targets := map[iocontracts.Split]int{
+		iocontracts.SplitTrain:      70,
+		iocontracts.SplitValidation: 15,
+		iocontracts.SplitTest:       15,
 	}
-	splitFamilies := map[iocontracts.Split]int{}
-	for family, assignment := range plan.FamilyAssignment {
-		splitFamilies[assignment.Split]++
-		familyProfile, ok := plan.FamilyProfiles[family]
-		if !ok {
-			t.Fatalf("family %s has no family profile", family)
-		}
-		if familyProfile.Split == nil || *familyProfile.Split != assignment.Split {
-			t.Fatalf("family %s split = %v, assignment = %s", family, familyProfile.Split, assignment.Split)
-		}
-		if assignment.TaskQuota > familyProfile.FamilyTaskCapacity {
-			t.Fatalf("family %s task quota %d exceeds capacity %d", family, assignment.TaskQuota, familyProfile.FamilyTaskCapacity)
-		}
-		stepTotal := 0
-		for step, quota := range assignment.TaskReasoningStepQuotas {
-			stepTotal += quota
-			budget := 0
-			for _, entry := range plan.ConstructionAttemptBudgets {
-				if entry.CadevolveProgramFamilyID == family && entry.TaskReasoningStepCount == step {
-					budget = entry.AttemptBudget
-				}
-			}
-			want := attemptBudget(quota, policy.Construction.AttemptMultiplier)
-			if budget != want {
-				t.Fatalf("family %s step %d budget = %d, want %d", family, step, budget, want)
-			}
-		}
-		if stepTotal != assignment.TaskQuota {
-			t.Fatalf("family %s step quotas sum to %d, task quota is %d", family, stepTotal, assignment.TaskQuota)
+	assignment := assignFamilySplits(families, capacities, targets, 7, map[string]iocontracts.Split{
+		"family-a": iocontracts.SplitTest,
+	})
+	if assignment["family-a"] != iocontracts.SplitTest {
+		t.Fatalf("pinned family-a split = %q, want test", assignment["family-a"])
+	}
+	for _, family := range families {
+		if _, ok := assignment[family]; !ok {
+			t.Fatalf("family %s has no split", family)
 		}
 	}
-	for _, split := range splitOrder() {
-		if splitFamilies[split] == 0 {
-			t.Fatalf("split %s has no family: %v", split, splitFamilies)
-		}
+}
+
+func TestStepSharesNormalizeTheInScopeWeights(t *testing.T) {
+	policy := testBalancePolicy(3000)
+	shares, err := stepShares(policy, []int{1, 2, 3, 4, 5})
+	if err != nil {
+		t.Fatalf("step shares: %v", err)
 	}
-	for _, quota := range plan.ClueQuotas {
-		found := false
-		for _, target := range plan.QuotaTargets {
-			if target.TaskReasoningStepCount != quota.TaskReasoningStepCount ||
-				target.QuotaDimension != iocontracts.DimensionClueType ||
-				target.DimensionValue != string(quota.ClueType) {
-				continue
-			}
-			found = true
-			if target.Minimum != quota.Minimum || target.QuotaTargetCount != quota.TargetCount || target.Maximum != quota.Maximum {
-				t.Fatalf("clue quota %v disagrees with its target %v", quota, target)
-			}
-		}
-		if !found {
-			t.Fatalf("clue quota %v has no clue type target", quota)
-		}
+	total := 0.0
+	for _, share := range shares {
+		total += share
 	}
+	if total < 1-1e-9 || total > 1+1e-9 {
+		t.Fatalf("in-scope shares sum to %g, want 1", total)
+	}
+	if _, err := stepShares(policy, []int{5, 6}); err != nil {
+		t.Fatalf("P1 tail shares: %v", err)
+	}
+}
+
+func TestCensusDerivation(t *testing.T) {
+	root := t.TempDir()
+	program, keys := writeGraphFixture(t, root, graphSpec{
+		programSHA:  "census-program",
+		family:      "family-a",
+		volume:      24,
+		faceAreas:   []float64{4, 6, 8},
+		edgeLengths: []float64{4, 5, 6},
+		pointProbe:  true,
+	})
+	graphs, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
+	if err != nil {
+		t.Fatalf("load census graph: %v", err)
+	}
+	census, err := deriveCensus(graphs[program.ProgramSHA256])
+	if err != nil {
+		t.Fatalf("derive census: %v", err)
+	}
+	if got, want := census.TargetCategories, []iocontracts.TargetCategory{
+		iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge,
+	}; !equalSlice(got, want) {
+		t.Fatalf("target_categories = %v, want %v", got, want)
+	}
+	if census.EntityCounts[iocontracts.TargetSolidState] != 1 ||
+		census.EntityCounts[iocontracts.TargetFace] != len(keys.faces) ||
+		census.EntityCounts[iocontracts.TargetEdge] != len(keys.edges) {
+		t.Fatalf("entity_counts = %v", census.EntityCounts)
+	}
+	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerVolume, 1)
+	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerMembership, 1)
+	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerArea, 3)
+	assertBound(t, census, iocontracts.TargetEdge, iocontracts.AnswerLength, 3)
+	if census.StatesWithPointProbe != 1 {
+		t.Fatalf("states_with_point_probe = %d, want 1", census.StatesWithPointProbe)
+	}
+}
+
+func TestCensusIdentityStepsExcludeTheAnswerStep(t *testing.T) {
+	root := t.TempDir()
+	program, keys := writeGraphFixture(t, root, graphSpec{
+		programSHA:  "identity-steps",
+		family:      "family-a",
+		volume:      24,
+		faceAreas:   []float64{1, 2, 3, 4, 5},
+		edgeLengths: []float64{4},
+	})
+	graph, err := loadShardCensusGraphs(context.Background(), program.GraphDirectory, []ProgramGraph{program})
+	if err != nil {
+		t.Fatalf("load census graph: %v", err)
+	}
+	if len(keys.faces) != 5 {
+		t.Fatalf("fixture has %d faces, want 5", len(keys.faces))
+	}
+	census, err := deriveCensus(graph[program.ProgramSHA256])
+	if err != nil {
+		t.Fatalf("derive census: %v", err)
+	}
+	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerIdentity, 4)
 }
 
 func assertBound(t *testing.T, census iocontracts.ProgramCapabilityCensus, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, want int) {
@@ -641,59 +664,6 @@ func assertBound(t *testing.T, census iocontracts.ProgramCapabilityCensus, categ
 		}
 	}
 	t.Fatalf("census has no %s/%s bound", category, meaning)
-}
-
-func assertValues(t *testing.T, got, want []string) {
-	t.Helper()
-	sorted := append([]string(nil), got...)
-	sort.Strings(sorted)
-	if !equalSlice(sorted, want) {
-		t.Fatalf("values = %v, want %v", sorted, want)
-	}
-}
-
-func isP0Category(value string) bool {
-	switch iocontracts.TargetCategory(value) {
-	case iocontracts.TargetSolidState, iocontracts.TargetFace, iocontracts.TargetEdge,
-		iocontracts.TargetVertex, iocontracts.TargetFeature, iocontracts.TargetOperation,
-		iocontracts.TargetCadQueryProfile, iocontracts.TargetRegion:
-		return true
-	default:
-		return false
-	}
-}
-
-func isP0Meaning(value string) bool {
-	switch iocontracts.AnswerMeaning(value) {
-	case iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerArea,
-		iocontracts.AnswerLength, iocontracts.AnswerCount, iocontracts.AnswerMembership,
-		iocontracts.AnswerPosition, iocontracts.AnswerExtent,
-		iocontracts.AnswerMaterialChange, iocontracts.AnswerTopologyChange:
-		return true
-	default:
-		return false
-	}
-}
-
-func isP0Format(value string) bool {
-	switch iocontracts.AnswerFormat(value) {
-	case iocontracts.FormatNumber, iocontracts.FormatInteger, iocontracts.FormatBoolean,
-		iocontracts.FormatCoordinate, iocontracts.FormatBoundingBox,
-		iocontracts.FormatMultipleChoice:
-		return true
-	default:
-		return false
-	}
-}
-
-func isP0ClueType(value string) bool {
-	switch iocontracts.ClueType(value) {
-	case iocontracts.ClueProperty, iocontracts.ClueRelation,
-		iocontracts.ClueComparison, iocontracts.ClueProvenance:
-		return true
-	default:
-		return false
-	}
 }
 
 func equalSlice[T comparable](left, right []T) bool {

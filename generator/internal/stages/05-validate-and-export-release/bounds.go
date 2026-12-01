@@ -60,11 +60,8 @@ func resolveBound(raw shared.Bound, balance shared.BalancePolicy) (resolvedBound
 }
 
 func resolvePath(path string, balance shared.BalancePolicy) (resolvedBound, error) {
-	switch path {
-	case "task_reasoning_step_share":
+	if path == "task_reasoning_step_share" {
 		return mappingBound(balance.TaskReasoningStepShare, path)
-	case "task_reasoning_step_share_p0_fallback":
-		return mappingBound(balance.TaskReasoningStepShareP0Fallback, path)
 	}
 	parts := strings.Split(path, ".")
 	if len(parts) < 2 {

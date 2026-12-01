@@ -136,10 +136,29 @@ func TestRowResumeSkipsARejectedTask(t *testing.T) {
 // solid state, answer volume, number format, under the family's attempt budget.
 func oneCellPlan(programs ...ProgramGraph) iocontracts.TaskQuotaPlan {
 	plan := iocontracts.TaskQuotaPlan{
-		PlanVersion:          1,
-		BalancePolicyVersion: 1,
-		QuotaTargets:         oneCellTargets(),
-		Subset:               map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
+		PlanVersion:               1,
+		BalancePolicyVersion:      1,
+		ReleaseTaskCount:          len(programs),
+		CandidateStepQuotas:       map[iocontracts.Split]map[int]int{iocontracts.SplitTrain: {1: len(programs)}},
+		MaxTaskReasoningStepCount: 1,
+		QuotaTargets:              oneCellTargets(),
+		Subset:                    map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
+	}
+	for _, program := range programs {
+		plan.ProgramCensus = append(plan.ProgramCensus, iocontracts.ProgramCensusEntry{
+			ProgramSHA256:       program.ProgramSHA256,
+			GraphIdentitySHA256: program.ProgramSHA256 + "-identity",
+			Census: iocontracts.ProgramCapabilityCensus{
+				TargetCategories: []iocontracts.TargetCategory{iocontracts.TargetSolidState},
+				AnswerMeanings:   []iocontracts.AnswerMeaning{iocontracts.AnswerVolume},
+				EntityCounts:     map[iocontracts.TargetCategory]int{iocontracts.TargetSolidState: 1},
+				MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{{
+					TargetCategory: iocontracts.TargetSolidState,
+					AnswerMeaning:  iocontracts.AnswerVolume,
+					MaxSteps:       1,
+				}},
+			},
+		})
 	}
 	for _, program := range programs {
 		family := program.CadevolveProgramFamilyID
@@ -152,15 +171,9 @@ func oneCellPlan(programs ...ProgramGraph) iocontracts.TaskQuotaPlan {
 		plan.FamilyAssignment[family] = iocontracts.FamilyAssignment{
 			CadevolveProgramFamilyID: family,
 			Split:                    program.Split,
-			TaskQuota:                1,
-			TaskReasoningStepQuotas:  map[int]int{1: 1},
-			QuotaTargets:             oneCellTargets(),
+			ProgramCount:             1,
+			FamilyTaskCapacity:       4,
 		}
-		plan.ConstructionAttemptBudgets = append(plan.ConstructionAttemptBudgets, iocontracts.ConstructionAttemptBudget{
-			CadevolveProgramFamilyID: family,
-			TaskReasoningStepCount:   1,
-			AttemptBudget:            4,
-		})
 	}
 	return plan
 }
@@ -177,12 +190,15 @@ func oneCellTargets() []iocontracts.QuotaTarget {
 	targets := make([]iocontracts.QuotaTarget, 0, len(dimensions))
 	for _, entry := range dimensions {
 		targets = append(targets, iocontracts.QuotaTarget{
+			Split:                  iocontracts.SplitTrain,
 			TaskReasoningStepCount: 1,
 			QuotaDimension:         entry.dimension,
 			DimensionValue:         entry.value,
 			Minimum:                1,
-			QuotaTargetCount:       1,
-			Maximum:                1,
+			ReleaseTargetCount:     1,
+			ReleaseMaximum:         1,
+			CandidateTargetCount:   1,
+			CandidateMaximum:       1,
 			Priority:               iocontracts.PriorityCoverage,
 		})
 	}

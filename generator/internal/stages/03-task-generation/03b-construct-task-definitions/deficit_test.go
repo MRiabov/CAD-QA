@@ -22,65 +22,23 @@ func Test03bProbeDeficit(t *testing.T) {
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
 	}
-	targets := []iocontracts.QuotaTarget{
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionTargetCategory,
-			DimensionValue:         string(iocontracts.TargetSolidState),
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
-			Priority: iocontracts.PriorityCoverage,
-		},
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionAnswerMeaning,
-			DimensionValue:         string(iocontracts.AnswerMembership),
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
-			Priority: iocontracts.PriorityCoverage,
-		},
-		{
-			TaskReasoningStepCount: 1,
-			QuotaDimension:         iocontracts.DimensionAnswerFormat,
-			DimensionValue:         string(iocontracts.FormatBoolean),
-			Minimum:                1, QuotaTargetCount: 1, Maximum: 1,
-			Priority: iocontracts.PriorityCoverage,
-		},
-	}
 	plan := iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
-		QuotaTargets:         targets,
-		FamilyAssignment: map[string]iocontracts.FamilyAssignment{
-			"fixture-family": {
-				CadevolveProgramFamilyID: "fixture-family",
-				Split:                    iocontracts.SplitTrain,
-				TaskQuota:                1,
-				TaskReasoningStepQuotas:  map[int]int{1: 1},
-				QuotaTargets:             targets,
-			},
-		},
-		ConstructionAttemptBudgets: []iocontracts.ConstructionAttemptBudget{{
-			CadevolveProgramFamilyID: "fixture-family",
-			TaskReasoningStepCount:   1,
-			AttemptBudget:            4,
-		}},
-		ProgramCensus: []iocontracts.ProgramCensusEntry{{
-			ProgramSHA256:       graph.programSHA256,
-			GraphIdentitySHA256: graph.identity,
-			Census: iocontracts.ProgramCapabilityCensus{
-				TargetCategories: []iocontracts.TargetCategory{iocontracts.TargetSolidState},
-				AnswerMeanings:   []iocontracts.AnswerMeaning{iocontracts.AnswerMembership},
-				MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{{
-					TargetCategory: iocontracts.TargetSolidState,
-					AnswerMeaning:  iocontracts.AnswerMembership,
-					MaxSteps:       1,
-				}},
-				StatesWithPointProbe: 0,
-			},
-		}},
-		Subset: map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
+		Subset:               map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
-
-	outcome, err := constructProgramOnGraph(program, Input{Plan: plan, ConstructionSeed: 1}, graph, plan.ProgramCensus[0].Census, 1, 0)
+	request := constructionRequest{
+		programSHA256: graph.programSHA256,
+		family:        "fixture-family",
+		split:         iocontracts.SplitTrain,
+		category:      iocontracts.TargetSolidState,
+		meaning:       iocontracts.AnswerMembership,
+		format:        iocontracts.FormatBoolean,
+		steps:         1,
+		quota:         1,
+		attemptBudget: 4,
+	}
+	outcome, err := constructProgramOnGraph(program, Input{Plan: plan, ConstructionSeed: 1}, graph, []constructionRequest{request})
 	if err != nil {
 		t.Fatalf("program pass: %v", err)
 	}
@@ -90,14 +48,14 @@ func Test03bProbeDeficit(t *testing.T) {
 	if len(outcome.failures) != 0 {
 		t.Fatalf("a probe deficit wrote %d failure rows, want none", len(outcome.failures))
 	}
-	if len(outcome.deficits) != 1 {
-		t.Fatalf("deficits = %d, want one probe deficit", len(outcome.deficits))
+	if len(outcome.stops) != 1 {
+		t.Fatalf("stops = %d, want one probe stop", len(outcome.stops))
 	}
-	deficit := outcome.deficits[0]
-	if deficit.DeficitClass == nil || *deficit.DeficitClass != iocontracts.DeficitProbe {
-		t.Fatalf("deficit class = %v, want probe_deficit", deficit.DeficitClass)
+	stop := outcome.stops[0]
+	if !stop.probeDeficit {
+		t.Fatalf("stop is not a probe deficit: %+v", stop)
 	}
-	if deficit.RemainingCount != 1 {
-		t.Fatalf("remaining count = %d, want 1", deficit.RemainingCount)
+	if stop.remaining != 1 {
+		t.Fatalf("remaining count = %d, want 1", stop.remaining)
 	}
 }

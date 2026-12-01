@@ -38,6 +38,8 @@ documents that are not task rows:
 | Review coverage | release table and the run's task reasoning step support table | Reads how much review work is left: one row per required review cell, its coverage, the 6–10 tier targets, and the current defect tasks. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
+| Live target ledger | `03a-allocate-task-quotas/target-ledger.json` | Reads the accepted, rejected, and remaining count of every quota target, with the controller's deficit class and allocation detail. Read-only. |
+| Release selection | `03d-select-release-tasks/release-selection.json` | Reads how each release target was filled from the accepted candidate pool, with its disposition, bound, and reported detail. Read-only. |
 
 Constructed definitions are not a separate input. The `P0-W4a` sample is
 rendered by `04`, exported by `05` in `skeleton` mode, and reviewed as ordinary
@@ -99,8 +101,9 @@ sits inside a run. `--graph` supplies the CAD graph whose entities carry the
 fingerprint of each clue-bound entity; without it the scene is one neutral
 colour and the clue labels are absent. The graph flag accepts one `02c` part
 directory or a parts directory containing `*/nodes.parquet` files.
-`--absence-ledger` and `--residual-ledger` override the two read-only ledger
-paths.
+`--absence-ledger` and `--residual-ledger` override the two derived ledger
+paths. `--target-ledger` and `--release-selection` override the two run-level
+control records and default to the run's `03a` and `03d` directories.
 
 ## Inputs
 

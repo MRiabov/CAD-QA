@@ -58,7 +58,11 @@ and keeps the current plan version:
 - every target stays within its `minimum` and `maximum`;
 - a family with accepted tasks keeps its split;
 - every split's capacity reaches its target, or `split_capacity_short` is
-  recorded.
+  recorded;
+- every task-count target's new demand is within its cell supply, or
+  `quota_target_infeasible` is recorded with `remaining = supply` and the
+  accepted tasks already in the cell lower the new demand
+  ([`c-quota-allocation.md#supply-check`](c-quota-allocation.md#supply-check)).
 
 `03a` may apply the request to unused capacity only:
 
@@ -112,8 +116,8 @@ A quota target enters the target ledger as a deficit when:
 Record the allocation detail from the pass: `coverage_infeasible`,
 `answer_meaning_infeasible`, `clue_coverage_infeasible`,
 `identity_quota_infeasible`, `cap_conflict`, `split_capacity_short`,
-`program_floor_short`, `quota_target_unassigned`, `attempt_gate`,
-`search_budget`, `answer_candidates_exhausted`, or `no_cover`.
+`program_floor_short`, `quota_target_unassigned`, `quota_target_infeasible`,
+`attempt_gate`, `search_budget`, `answer_candidates_exhausted`, or `no_cover`.
 
 The detail says what the allocator or constructor hit, not what to do about it.
 `03c` resolve deficits maps it to a `DeficitClass`. `03c` decides whether to

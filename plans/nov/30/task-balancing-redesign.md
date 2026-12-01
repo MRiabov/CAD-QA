@@ -111,9 +111,11 @@ Dimensions:
 **Task reasoning step mix (Q12).** There is one target: the even default
 proportions 5 / 10 / 30 / 25 / 15 for steps 1–5. Do not switch to the
 `task_reasoning_step_share_p0_fallback` 5 / 15 / 40 / 25 / 15. The default 1–5
-weights sum to 85% because the 6–10 P1 tail is the other 15%; for a P0 release,
-`03a` and `05` both normalize the in-scope 1–5 weights to 100% (about
-5.9 / 11.8 / 35.3 / 29.4 / 17.6). The policy carries one mapping, not two.
+weights sum to 85% because the 6–10 P1 tail is the other 15%; for a 1–5 plan,
+`03a` and `05` both normalize the declared 1–5 weights to 100% (about
+5.9 / 11.8 / 35.3 / 29.4 / 17.6). The policy carries one mapping, not two, and
+the plan's step set comes from the policy, not the scope
+([`DS-ADR-28`](../../../docs/dataset/implementation/decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
 
 A candidate pool needs two maxima. `candidate_maximum` is the cap the scheduler
 uses while filling the candidate pool; it may be looser than the release cap.

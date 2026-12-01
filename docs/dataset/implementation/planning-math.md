@@ -12,7 +12,7 @@ this document explains how the constraints combine.
   CAD graph, and the measured per-program capability profile from construction.
 - The release implementation scope, from the product priorities.
 - The release and candidate task targets in the PRD and the release contract.
-- The balance policy in `generator/config/balance.yaml`.
+- The balance policy in `generator/config/<scope>/balance.yaml`.
 - The split rule: a CADEvolve program family belongs to one split.
 - The target ledger: the live accepted, remaining, and decision counts per
   target (`TG-22`).
@@ -72,23 +72,30 @@ over clues. Task target category is coverage-only at each step count; its 25%
 cap is plan-level. The step count mix is a target, not a hard quota. A miss is
 documented and accepted by the owner.
 
-The table records the default policy. The release instance is the root
-`balance.yaml`, which `03a` allocate task quotas reads when planning and `05`
-validate and export release reads when checking. A release may depart from a
-default; the manifest records the policy version and hash, so the departure is
-visible.
+The table records the default policy. The release instance is
+`generator/config/<scope>/balance.yaml`, which `03a` allocate task quotas reads
+when planning and `05` validate and export release reads when checking. A
+release may depart from a default; the manifest records the policy version and
+hash, so the departure is visible.
 
-The default step mix is 5 / 10 / 30 / 25 / 15 for steps 1–5, plus the P1 6–10
-tail. A P0 release filters the mapping to 1–5 and normalizes the in-scope
-weights to 100%; there is no second P0 fallback mapping (`TG-20`). The candidate
-and release levels use the same proportions at their own task totals.
+The default step mix is 5 / 10 / 30 / 25 / 15 for steps 1–5, plus the 6–10
+tail. The plan's declared step set is every positive share key at or below
+`max_task_reasoning_step_count`; a 1–5 plan normalizes the 1–5 weights to 100%,
+and a plan that enables the tail normalizes the full mapping. The step set is
+policy, not a scope constant, and there is no second fallback mapping (`TG-20`,
+[`DS-ADR-28`](decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
+The candidate and release levels use the same proportions at their own task
+totals.
 
-Construction attempts are per request, not per family and step. `03a` carries no
-attempt budget; `03b`'s fill scheduler uses `fill.attempt_budget`,
-`fill.search_budget`, and the run totals `fill.max_total_attempts` and
-`fill.max_total_expansions`. Rejections consume construction attempts, not
-release rows. An underfilled request is a target-ledger deficit; there is no
-per-target top-up loop inside one request (`TG-23`).
+Construction attempts are per request and bounded by a per-program ceiling, not
+a family-and-step budget. `03a` carries no attempt budget; `03b`'s fill
+scheduler allocates `fill.program_attempt_ceiling` across a program's requests
+by rank up to `fill.cell_attempt_share`, and each request carries
+`fill.attempt_budget` and `fill.search_budget`. The run totals are
+`fill.max_total_attempts` and `fill.max_total_expansions`. Rejections consume
+construction attempts, not release rows. An underfilled request is a
+target-ledger deficit; there is no per-target top-up loop inside one request
+(`TG-23`, `TG-29`).
 
 ## Per-step balance
 
@@ -101,8 +108,9 @@ The release-side check, including the clue reduction form exception and the
 infeasible outcome, is in
 [`pipeline/05-validate-and-export-release/release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md).
 
-This document fixes the coverage rule, the implementation-scope rule, the
-plan-level bounds, and the split rule. The quota allocator applies them.
+This document fixes the coverage rule, the implementation-scope rule for
+vocabulary values, the policy step-set rule, the plan-level bounds, and the
+split rule. The quota allocator applies them.
 
 ## Splits
 

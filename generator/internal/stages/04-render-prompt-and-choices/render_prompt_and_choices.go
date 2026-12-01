@@ -41,6 +41,10 @@ type Input struct {
 	FlushPolicy            shared.FlushPolicy
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
+	// SelectionPath is the 03d ReleaseSelection control record. `04` renders
+	// only the tasks it names. Empty renders every definition, which is the
+	// dev path where no selection record exists.
+	SelectionPath string
 }
 
 // Output is the written release-table parts.
@@ -132,7 +136,11 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
-	if len(input.Definitions) == 0 {
+	definitions, err := selectedDefinitions(input.Definitions, input.SelectionPath)
+	if err != nil {
+		return Output{}, err
+	}
+	if len(definitions) == 0 {
 		return Output{}, fmt.Errorf("04 needs at least one task definition")
 	}
 	dataset, ok := input.Templates.Namespaces["dataset"]
@@ -150,7 +158,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	results := make(chan rendered, 2*jobs)
 	semaphore := make(chan struct{}, jobs)
 	var wait sync.WaitGroup
-	for _, definition := range input.Definitions {
+	for _, definition := range definitions {
 		wait.Add(1)
 		go func(definition iocontracts.TaskDefinition) {
 			defer wait.Done()

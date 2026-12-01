@@ -28,17 +28,11 @@ func TestLoadBalancePolicy(t *testing.T) {
 	if policy.TaskReasoningStepShare[3] != 0.30 {
 		t.Fatalf("step 3 share = %g, want 0.30", policy.TaskReasoningStepShare[3])
 	}
-	if len(policy.TaskReasoningStepShareP0Fallback) != 5 {
-		t.Fatalf(
-			"task_reasoning_step_share_p0_fallback has %d entries, want 5",
-			len(policy.TaskReasoningStepShareP0Fallback),
-		)
+	if policy.Release.CandidateOversampling != 2 {
+		t.Fatalf("release.candidate_oversampling = %g, want 2", policy.Release.CandidateOversampling)
 	}
-	if policy.TaskReasoningStepShareP0Fallback[3] != 0.40 {
-		t.Fatalf(
-			"fallback step 3 share = %g, want 0.40",
-			policy.TaskReasoningStepShareP0Fallback[3],
-		)
+	if policy.Fill.AttemptBudget < 1 || policy.Fill.SearchBudget < 1 {
+		t.Fatalf("fill budgets = %+v", policy.Fill)
 	}
 	if policy.Release.Splits[SplitTrain] != 0.70 {
 		t.Fatalf("train split = %g, want 0.70", policy.Release.Splits[SplitTrain])
@@ -56,6 +50,44 @@ func TestLoadBalancePolicy(t *testing.T) {
 	}
 	if reductionForm.Severe == nil || reductionForm.Severe.Above != 4.0 {
 		t.Fatalf("clue_reduction_form severe = %+v, want above 4.0", reductionForm.Severe)
+	}
+}
+
+func TestScopedBalancePoliciesLoad(t *testing.T) {
+	root := moduleRoot(t)
+	for _, scope := range []string{"p0", "p1"} {
+		policy, err := LoadBalancePolicy(filepath.Join(root, "config", scope, "balance.yaml"))
+		if err != nil {
+			t.Fatalf("%s balance policy: %v", scope, err)
+		}
+		if policy.MaxPlanStep() < 1 {
+			t.Fatalf("%s balance policy has no plan steps", scope)
+		}
+	}
+}
+
+func TestPlanStepCountsFollowThePolicyNotAScopeConstant(t *testing.T) {
+	shares := map[int]float64{}
+	for step := 1; step <= 20; step++ {
+		shares[step] = 0.05
+	}
+	if err := validateStepShare("task_reasoning_step_share", shares); err != nil {
+		t.Fatalf("a 20-step share map is valid: %v", err)
+	}
+	policy := BalancePolicy{TaskReasoningStepShare: shares, MaxTaskReasoningStepCount: 20}
+	if got := policy.MaxPlanStep(); got != 20 {
+		t.Fatalf("max plan step = %d, want 20", got)
+	}
+	if got := len(policy.PlanStepCounts()); got != 20 {
+		t.Fatalf("plan steps = %d, want 20", got)
+	}
+	policy.MaxTaskReasoningStepCount = 15
+	if got := policy.MaxPlanStep(); got != 15 {
+		t.Fatalf("capped max plan step = %d, want 15", got)
+	}
+	policy.MaxTaskReasoningStepCount = 0
+	if got := policy.MaxPlanStep(); got != 20 {
+		t.Fatalf("uncapped max plan step = %d, want 20", got)
 	}
 }
 
@@ -84,13 +116,8 @@ func TestBalancePolicyRejectsBadShares(t *testing.T) {
 				SplitTest:       0.5,
 			},
 		},
-		TaskReasoningStepShare:           map[int]float64{1: 1},
-		TaskReasoningStepShareP0Fallback: map[int]float64{1: 1},
-		Expansion:                        ExpansionBalancePolicy{Rounds: 1},
-		Construction: ConstructionBalancePolicy{
-			AttemptMultiplier:              1,
-			HighRejectionAttemptMultiplier: 1,
-		},
+		TaskReasoningStepShare: map[int]float64{1: 1},
+		Expansion:              ExpansionBalancePolicy{Rounds: 1, GrowthSharePerRound: 0.2},
 	}
 	if err := policy.Validate(); err == nil {
 		t.Fatal("split shares summing above 1 were accepted")

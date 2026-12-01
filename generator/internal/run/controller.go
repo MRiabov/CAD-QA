@@ -6,54 +6,66 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 	select_program_pool "github.com/MRiabov/CAD-QA/generator/internal/stages/01-external-dataset-etl/01b-select-program-pool"
 	allocate_task_quotas "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03a-allocate-task-quotas"
+	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
 	resolve_deficits "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03c-resolve-deficits"
 )
 
-// deficitLedgerPath is the one control document 03b writes and 03c rewrites.
-func (e *environment) deficitLedgerPath() string {
-	return filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json")
+// targetLedgerPath is the one control document 03a initializes, 03b updates,
+// and 03c rewrites.
+func (e *environment) targetLedgerPath() string {
+	return filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), allocate_task_quotas.TargetLedgerFileName)
 }
 
-func (e *environment) readDeficitLedger() (iocontracts.DeficitLedger, error) {
-	var ledger iocontracts.DeficitLedger
-	if err := shared.ReadJSONFile(e.deficitLedgerPath(), &ledger); err != nil {
-		return iocontracts.DeficitLedger{}, err
+func (e *environment) readTargetLedger() (iocontracts.TargetLedger, error) {
+	var ledger iocontracts.TargetLedger
+	if err := shared.ReadJSONFile(e.targetLedgerPath(), &ledger); err != nil {
+		return iocontracts.TargetLedger{}, err
 	}
 	return ledger, nil
 }
 
-func (e *environment) writeDeficitLedger(ledger iocontracts.DeficitLedger) error {
-	return shared.WriteJSONAtomic(e.deficitLedgerPath(), ledger)
+func (e *environment) writeTargetLedger(ledger iocontracts.TargetLedger) error {
+	return shared.WriteJSONAtomic(e.targetLedgerPath(), ledger)
 }
 
 // resolveDeficits runs the 03c loop after 03b. It is a controller, not a
 // pipeline stage: it writes only the deficit ledger and re-enters the `03`
 // stages a decision names under their normal resume rules.
 func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
-	if _, err := os.Stat(e.deficitLedgerPath()); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(e.targetLedgerPath()); errors.Is(err, os.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
 	}
-	ledger, err := e.readDeficitLedger()
+	ledger, err := e.readTargetLedger()
 	if err != nil {
 		return err
 	}
-	if len(ledger.Entries) == 0 {
+	if len(ledger.Rows) == 0 {
 		return nil
 	}
-	if !forced && ledger.ExpansionRound > 0 && noPendingRequest(ledger) {
-		// The previous controller pass already stopped on accepted misses.
+	latest, _, err := e.latestPlan()
+	if err != nil {
+		return err
+	}
+	if !forced && ledger.ExpansionRound > 0 && ledger.PlanVersion == latest.PlanVersion && noPendingRequest(ledger) {
+		// The previous controller pass already stopped on accepted misses for this
+		// plan; re-resolving would repeat stages whose result cannot change.
 		return nil
 	}
+	// A reassignment raises one row's request budget and re-enters 03b, so a
+	// pool with many rows whose stop detail is `attempt_gate` needs one pass per row. The cap is a
+	// safety valve against a loop that makes no progress, not the stop rule:
+	// the expansion rounds and accepted misses end the loop normally.
 	const (
-		maxPasses   = 8
+		maxPasses   = 64
 		retryBudget = 1
 	)
 	passed := 0
@@ -71,10 +83,15 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 			return err
 		}
 		e.ensureFloorDeficit(&ledger, selection, len(graphs))
+		measured, err := e.measuredCapabilityProfiles()
+		if err != nil {
+			return err
+		}
 		output, err := resolve_deficits.Resolve(ctx, resolve_deficits.Input{
 			Ledger:           ledger,
 			Plan:             plan,
 			Policy:           selection.Policy,
+			MeasuredProfiles: measured,
 			ProgramCount:     len(graphs),
 			Round:            ledger.ExpansionRound,
 			RetryBudget:      retryBudget,
@@ -83,12 +100,41 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 		if err != nil {
 			return err
 		}
-		if err := e.writeDeficitLedger(output.Ledger); err != nil {
+		if output.Next == nil && len(output.Reassignments) == 0 && reflect.DeepEqual(output.Ledger.Decisions, ledger.Decisions) {
+			// A rerun that finds nothing actionable must not rewrite the ledger:
+			// the update sequence is part of its bytes, and 03d's stage identity
+			// names the ledger hash.
+			return nil
+		}
+		if err := e.writeTargetLedger(output.Ledger); err != nil {
 			return err
 		}
-		if output.Next == nil {
+		if output.Next == nil && len(output.Reassignments) == 0 {
 			e.logger.Info("03c stopped", "expansion_round", output.Ledger.ExpansionRound)
 			return nil
+		}
+		if len(output.Reassignments) > 0 {
+			// Every fast-loop change shares one plan revision and one 03b
+			// re-entry. The hints stay in the ledger decisions, so 03b reads them
+			// all in that pass instead of one row per controller pass.
+			requests := make([]iocontracts.ProgramReassignmentRequest, 0, len(output.Reassignments))
+			for _, decision := range output.Reassignments {
+				if decision.Reassignment != nil {
+					requests = append(requests, *decision.Reassignment)
+				}
+			}
+			if err := e.applyReassignments(ctx, plan, requests); err != nil {
+				return err
+			}
+			ledger, err = e.readTargetLedger()
+			if err != nil {
+				return err
+			}
+			if resolve_deficits.RemainingTotal(ledger) == 0 {
+				e.logger.Info("03c filled every deficit", "expansion_round", ledger.ExpansionRound)
+				return nil
+			}
+			continue
 		}
 		// A reassignment is a retry, not a guaranteed fill. The remaining total
 		// is compared across the 03b re-entry so a retry that adds nothing spends
@@ -117,11 +163,11 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 		default:
 			return fmt.Errorf("03c returned an actionable decision of kind %q", output.Next.DecisionKind)
 		}
-		ledger, err = e.readDeficitLedger()
+		ledger, err = e.readTargetLedger()
 		if err != nil {
 			return err
 		}
-		if len(ledger.Entries) == 0 {
+		if resolve_deficits.RemainingTotal(ledger) == 0 {
 			e.logger.Info("03c filled every deficit", "expansion_round", ledger.ExpansionRound)
 			return nil
 		}
@@ -134,8 +180,12 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 					"remaining_before", remainingBefore,
 					"remaining_after", remainingAfter,
 				)
-				resolve_deficits.SpendClassRetries(&ledger, plan.FamilyProfiles, appliedClass, retryBudget)
-				if err := e.writeDeficitLedger(ledger); err != nil {
+				measured, err = e.measuredCapabilityProfiles()
+				if err != nil {
+					return err
+				}
+				resolve_deficits.SpendClassRetries(&ledger, plan, measured, appliedClass, retryBudget)
+				if err := e.writeTargetLedger(ledger); err != nil {
 					return err
 				}
 			}
@@ -148,20 +198,20 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 // The floor is a selection-policy input, so the controller reconciles it before
 // every resolve; the entry survives 03b's construction rewrite because it is
 // stamped with the `03a` pipeline stage.
-func (e *environment) ensureFloorDeficit(ledger *iocontracts.DeficitLedger, selection iocontracts.ProgramSelection, usablePrograms int) {
-	kept := ledger.Entries[:0]
-	for _, entry := range ledger.Entries {
-		if entry.QuotaTarget != iocontracts.ProgramFloorTarget {
-			kept = append(kept, entry)
+func (e *environment) ensureFloorDeficit(ledger *iocontracts.TargetLedger, selection iocontracts.ProgramSelection, usablePrograms int) {
+	kept := ledger.Rows[:0]
+	for _, row := range ledger.Rows {
+		if row.QuotaTarget != iocontracts.ProgramFloorTarget {
+			kept = append(kept, row)
 		}
 	}
-	ledger.Entries = kept
+	ledger.Rows = kept
 	short := selection.Policy.UsableFloor - usablePrograms
 	if short <= 0 {
 		return
 	}
 	detail := iocontracts.DetailProgramFloorShort
-	ledger.Entries = append(ledger.Entries, iocontracts.DeficitEntry{
+	ledger.Rows = append(ledger.Rows, iocontracts.TargetRow{
 		PipelineStage:    iocontracts.Stem03aAllocateTaskQuotas,
 		QuotaTarget:      iocontracts.ProgramFloorTarget,
 		AcceptedCount:    usablePrograms,
@@ -172,7 +222,7 @@ func (e *environment) ensureFloorDeficit(ledger *iocontracts.DeficitLedger, sele
 
 // noPendingRequest reports whether the ledger's last decision is a request that
 // still needs acting on. An accepted miss ends the loop.
-func noPendingRequest(ledger iocontracts.DeficitLedger) bool {
+func noPendingRequest(ledger iocontracts.TargetLedger) bool {
 	for _, decision := range ledger.Decisions {
 		if decision.DecisionKind == iocontracts.DecisionProgramRequest ||
 			decision.DecisionKind == iocontracts.DecisionReassignment {
@@ -185,7 +235,7 @@ func noPendingRequest(ledger iocontracts.DeficitLedger) bool {
 // applyReassignment writes the next plan revision from the fast-loop change and
 // resumes 03b. It does not fetch, normalize, or execute.
 func (e *environment) applyReassignment(ctx context.Context, plan iocontracts.TaskQuotaPlan, request iocontracts.ProgramReassignmentRequest) error {
-	next, err := allocate_task_quotas.ApplyReassignment(plan, request.RequestedChange, plan.ConstructionAttemptMultiplier)
+	next, err := allocate_task_quotas.ApplyReassignment(plan, request)
 	if err != nil {
 		return err
 	}
@@ -215,11 +265,7 @@ func (e *environment) applyReassignment(ctx context.Context, plan iocontracts.Ta
 }
 
 func nextTaskCount(plan iocontracts.TaskQuotaPlan) int {
-	total := 0
-	for _, assignment := range plan.FamilyAssignment {
-		total += assignment.TaskQuota
-	}
-	return total
+	return plan.ReleaseTaskCount
 }
 
 // expandProgramPool runs the slow loop: supplemental selection, fetch,
@@ -243,6 +289,12 @@ func (e *environment) expandProgramPool(ctx context.Context, request iocontracts
 	})
 	if err != nil {
 		return 0, err
+	}
+	// An empty delta is an accepted miss, not an empty re-entry: fetching,
+	// normalizing, executing, and graphing nothing would rewrite a timing report
+	// and a pipeline-stage marker without changing a row (03c-resolve-deficits).
+	if output.Added == 0 {
+		return 0, nil
 	}
 	// 01b's marker counts the active set, not every selected row: the reserve
 	// rows in `selection.Rows` are fetched by 01c but never normalized or
@@ -311,7 +363,10 @@ func (e *environment) replanAfterExpansion(ctx context.Context, prior iocontract
 			GraphDirectory:           graph.PartPath,
 		})
 	}
-	result, err := e.runAllocation(ctx, programs, prior.PlanVersion+1)
+	result, err := e.runAllocation(ctx, programs, prior.PlanVersion+1, &planOverride{
+		ReleaseTaskCount:  prior.ReleaseTaskCount,
+		ParentPlanVersion: prior.PlanVersion,
+	})
 	if err != nil {
 		return err
 	}
@@ -320,34 +375,61 @@ func (e *environment) replanAfterExpansion(ctx context.Context, prior iocontract
 
 // recordUnmetRequest turns a program request that found no eligible program
 // into an accepted miss, so the loop stops with the reason in the ledger.
-func (e *environment) recordUnmetRequest(ledger iocontracts.DeficitLedger, decision iocontracts.DeficitDecision) error {
+func (e *environment) recordUnmetRequest(ledger iocontracts.TargetLedger, decision iocontracts.DeficitDecision) error {
+	// The round's program request found no program. Every remaining row shares
+	// that answer, so the loop stops with an accepted miss per row instead of
+	// re-entering the stages for an empty delta.
+	remaining := map[iocontracts.QuotaTargetRef]int{}
+	for _, row := range ledger.Rows {
+		remaining[row.QuotaTarget] = row.RemainingCount
+	}
+	for index := range ledger.Decisions {
+		row := iocontracts.TargetRow{
+			QuotaTarget:    ledger.Decisions[index].QuotaTarget,
+			RemainingCount: remaining[ledger.Decisions[index].QuotaTarget],
+		}
+		if ledger.Decisions[index].DeficitClass != (iocontracts.DeficitClass("")) {
+			class := ledger.Decisions[index].DeficitClass
+			row.DeficitClass = &class
+		}
+		setMissDecision(&ledger, row)
+	}
+	for _, row := range ledger.Rows {
+		if row.RemainingCount <= 0 && row.QuotaTarget != decision.QuotaTarget {
+			continue
+		}
+		setMissDecision(&ledger, row)
+	}
+	return e.writeTargetLedger(ledger)
+}
+
+// setMissDecision replaces one row's decision with the shared accepted miss.
+func setMissDecision(ledger *iocontracts.TargetLedger, row iocontracts.TargetRow) {
 	miss := &iocontracts.AcceptedMiss{
-		QuotaTarget:    decision.QuotaTarget,
-		RemainingCount: 0,
+		QuotaTarget:    row.QuotaTarget,
+		RemainingCount: row.RemainingCount,
 		Reason:         "no_eligible_program",
 		Owner:          resolve_deficits.DefaultMissOwner,
 		PlanVersion:    ledger.PlanVersion,
 	}
-	for _, entry := range ledger.Entries {
-		if entry.QuotaTarget == decision.QuotaTarget {
-			miss.RemainingCount = entry.RemainingCount
-			break
-		}
+	newDecision := iocontracts.DeficitDecision{
+		DecisionKind:   iocontracts.DecisionAcceptedMiss,
+		QuotaTarget:    row.QuotaTarget,
+		RemainingCount: row.RemainingCount,
+		Miss:           miss,
+	}
+	if row.DeficitClass != nil {
+		newDecision.DeficitClass = *row.DeficitClass
 	}
 	for index := range ledger.Decisions {
-		if ledger.Decisions[index].QuotaTarget != decision.QuotaTarget {
+		if ledger.Decisions[index].QuotaTarget != row.QuotaTarget {
 			continue
 		}
-		ledger.Decisions[index].DecisionKind = iocontracts.DecisionAcceptedMiss
-		ledger.Decisions[index].ProgramRequest = nil
-		ledger.Decisions[index].Miss = miss
-		ledger.ExpansionRound--
-		if ledger.ExpansionRound < 0 {
-			ledger.ExpansionRound = 0
-		}
-		break
+		newDecision.DeficitClass = ledger.Decisions[index].DeficitClass
+		ledger.Decisions[index] = newDecision
+		return
 	}
-	return e.writeDeficitLedger(ledger)
+	ledger.Decisions = append(ledger.Decisions, newDecision)
 }
 
 // runControllerStage runs one pipeline stage the controller re-entered and
@@ -380,4 +462,45 @@ func (e *environment) runControllerStage(ctx context.Context, pipelineStage ioco
 		"units_recomputed", result.UnitsRecomputed,
 	)
 	return result, nil
+}
+
+// measuredCapabilityProfiles reads the measured per-program capability profile
+// table when a previous 03b pass wrote it. A missing table is empty.
+func (e *environment) measuredCapabilityProfiles() ([]iocontracts.ProgramCapabilityProfile, error) {
+	path := filepath.Join(
+		shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),
+		construct_task_definitions.CapabilityProfileFileName,
+	)
+	return shared.ReadParquetIfExists[iocontracts.ProgramCapabilityProfile](path)
+}
+
+// applyReassignments writes one plan revision carrying every fast-loop change
+// and re-enters 03b once, so the ledger's raise-request-attempts hints are read
+// in a single pass.
+func (e *environment) applyReassignments(ctx context.Context, plan iocontracts.TaskQuotaPlan, requests []iocontracts.ProgramReassignmentRequest) error {
+	next, err := allocate_task_quotas.ApplyReassignments(plan, requests)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(
+		shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas),
+		fmt.Sprintf("task-quota-plan-%d.parquet", next.PlanVersion),
+	)
+	if err := shared.WriteParquetPart(path, []iocontracts.TaskQuotaPlan{next}, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
+		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas),
+		SchemaVersion:          "cadqa-task-plan-v1",
+		GeneratorVersion:       e.manifest.GeneratorVersion,
+		Complete:               true,
+	}); err != nil {
+		return err
+	}
+	if err := e.writeMarker(iocontracts.Stem03aAllocateTaskQuotas, e.pipelineStageIdentityValue(iocontracts.Stem03aAllocateTaskQuotas), pipelineStageResult{
+		RowCount: int64(nextTaskCount(next)),
+		Outputs:  map[string]string{"part": path},
+	}); err != nil {
+		return err
+	}
+	_, err = e.runControllerStage(ctx, iocontracts.Stem03bConstructTaskDefinitions)
+	return err
 }

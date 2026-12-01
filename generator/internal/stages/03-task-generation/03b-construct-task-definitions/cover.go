@@ -18,6 +18,9 @@ type chainSearch struct {
 	expansions    int
 	maxExpansions int
 	exhausted     bool
+	answerStep    int
+	wanted        map[int]bool
+	harvests      map[int][]evaluatedClue
 	order         []evaluatedClue
 	chosen        []evaluatedClue
 }
@@ -29,8 +32,18 @@ type chainSearch struct {
 // number of set intersections the search evaluated, so the cost measurement can
 // record the observed `max_cover_expansions`.
 func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions int) ([]evaluatedClue, bool, int) {
+	target, _, exhausted, expansions := searchChainWithHarvest(
+		possible, answerGroup, facts, projection, witness, length, maxExpansions, 0, nil,
+	)
+	return target, exhausted, expansions
+}
+
+// searchChainWithHarvest is searchChain plus demand-gated first-cover harvests.
+// A branch that covers before the target is a dead end for the target, so it
+// may fill a shorter step row without reducing the target row.
+func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions, answerStep int, wanted map[int]bool) ([]evaluatedClue, map[int][]evaluatedClue, bool, int) {
 	if length < 1 {
-		return nil, false, 0
+		return nil, nil, false, 0
 	}
 	ordered := make([]evaluatedClue, len(facts))
 	copy(ordered, facts)
@@ -51,6 +64,9 @@ func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *
 		projection:    projection,
 		answerGroup:   answerGroup,
 		maxExpansions: maxExpansions,
+		answerStep:    answerStep,
+		wanted:        wanted,
+		harvests:      map[int][]evaluatedClue{},
 		order:         ordered,
 		chosen:        make([]evaluatedClue, 0, length),
 	}
@@ -58,9 +74,9 @@ func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *
 	if search.descend(possible, used) {
 		result := make([]evaluatedClue, len(search.chosen))
 		copy(result, search.chosen)
-		return result, false, search.expansions
+		return result, search.harvests, false, search.expansions
 	}
-	return nil, search.exhausted, search.expansions
+	return nil, search.harvests, search.exhausted, search.expansions
 }
 
 // cluesNecessary decides the clue_necessary rule over the chosen chain: removing
@@ -96,6 +112,28 @@ func (s *chainSearch) cluesNecessary(final mask) bool {
 	return true
 }
 
+// harvest records one first-cover chain for a shorter step only when the
+// scheduler said that row still has demand. The row is separate from the
+// target; the target search continues on other branches.
+func (s *chainSearch) harvest(current mask, depth int) {
+	if len(s.wanted) == 0 {
+		return
+	}
+	step := depth + s.answerStep
+	if !s.wanted[step] {
+		return
+	}
+	if _, ok := s.harvests[step]; ok {
+		return
+	}
+	if !s.cluesNecessary(current) {
+		return
+	}
+	chain := make([]evaluatedClue, len(s.chosen))
+	copy(chain, s.chosen)
+	s.harvests[step] = chain
+}
+
 // descend searches one depth level. It stops at the first completed chain, so
 // the result is deterministic for a fixed fact order.
 func (s *chainSearch) descend(current mask, used []bool) bool {
@@ -112,6 +150,10 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		}
 		return s.cluesNecessary(current)
 	}
+	if s.answerGroup.covers(current) {
+		s.harvest(current, depth)
+		return false
+	}
 	remaining := s.length - depth
 	for index, fact := range s.order {
 		if used[index] {
@@ -122,8 +164,10 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 			continue
 		}
 		// Every remaining clue must remove at least one candidate, so the
-		// surviving set must be able to shrink one more time per clue.
-		if next.count()-1 < remaining-1 {
+		// surviving set must be able to shrink one more time per clue. A set
+		// that already covers the answer group is the exception: descend once to
+		// harvest the first cover, then prune it as a target dead end.
+		if next.count()-1 < remaining-1 && !s.answerGroup.covers(next) {
 			continue
 		}
 		s.expansions++

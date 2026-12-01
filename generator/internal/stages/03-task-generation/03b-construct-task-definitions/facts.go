@@ -186,7 +186,7 @@ func angleRelationSpecs(graph *graphView, projection *projection) []factSpec {
 	return specs
 }
 
-// provenanceSpecs builds provenance facts from the typed operation and CadQuery profile
+// provenanceSpecs builds provenance facts from the typed operation and CadQuery capabilityProfile
 // expressions the graph holds. An expression is a property of the
 // program, never a graph entity key (MC-99).
 func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
@@ -228,8 +228,8 @@ func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
 	return specs
 }
 
-// cadqueryProfileExpression builds a CadQuery profile expression. An `other`
-// CadQuery profile has no label in prompts.yaml, so it cannot be a clue; the
+// cadqueryProfileExpression builds a CadQuery capabilityProfile expression. An `other`
+// CadQuery capabilityProfile has no label in prompts.yaml, so it cannot be a clue; the
 // renderer rejects it and the task is a render-time task defect, matching the
 // rule for face values.
 func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.ProvenanceCheck, bool) {
@@ -242,7 +242,7 @@ func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.Pro
 		return iocontracts.ProvenanceCheck{}, false
 	}
 	return iocontracts.ProvenanceCheck{
-		ValueKind:           "profile",
+		ValueKind:           "capabilityProfile",
 		CadQueryProfileKind: pointerTo(string(attributes.CadQueryProfileKind)),
 		Order:               operation.Order,
 		ProgramLine:         operation.ProgramLine,
@@ -307,16 +307,19 @@ func measurementSpecs(graph *graphView, projection *projection) ([]factSpec, err
 	specs := make([]factSpec, 0, 32)
 	for _, name := range acceptedMeasurementNames(projection.category) {
 		values := make([]float64, 0, projection.size())
-		missing := false
 		for _, row := range projection.rows {
 			value, ok := graph.measuredValue(row.entityKey, name)
 			if !ok {
-				missing = true
-				break
+				// A candidate without the measurement is not selected by a
+				// threshold on it (evaluateMeasurement skips it), so the fact
+				// still narrows the cell. Dropping the whole measurement for
+				// one missing candidate left operation cells with only
+				// single-extension provenance facts.
+				continue
 			}
 			values = append(values, value)
 		}
-		if missing || len(values) == 0 {
+		if len(values) < 2 {
 			continue
 		}
 		distinct := distinctValues(values)
@@ -587,7 +590,7 @@ func factsTrueOf(factSet []evaluatedClue, witness, maxFacts int) []evaluatedClue
 func (spec factSpec) clueReductionForm() *iocontracts.ClueReductionForm {
 	if spec.reference == nil {
 		if spec.check.Provenance != nil {
-			// A provenance clue names an operation or profile expression, so it
+			// A provenance clue names an operation or capabilityProfile expression, so it
 			// has a reference and a reduction form like any other reference clue.
 			form := iocontracts.ReductionFiltered
 			return &form

@@ -204,6 +204,10 @@ harness adds its own system prompt, answer instruction, and submission format;
   and rendering has no shared mutable state.
 - The release table has one deterministic writer. The writer merges rows by
   `task_id`.
+- `04` renders the task set `03d` selected, not the whole candidate pool. Its
+  pipeline stage identity names that set (`release_selection_task_set_sha256`,
+  the sorted selected task ids) so a plan revision that selects the same tasks
+  does not re-render them; a changed selection re-renders the release table.
 - The release table is committed as deterministic shard parts. A `04` unit is
   one task; its identity is the definition content and render inputs, not the
   `03b` part hash

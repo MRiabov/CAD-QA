@@ -84,7 +84,7 @@ choice pool, bind a new target, compute the answer, or decide validity.
 | [`a-construction.md`](a-construction.md) | Graph boundary, target binding, clue schema, validity, step accounting, and the search algorithm. |
 | [`b-answer-semantics.md`](b-answer-semantics.md) | Answer step, format, multiple-choice pool, resolver, evidence, and equality. |
 | [`c-definition-identity.md`](c-definition-identity.md) | Canonical order, serialization, the three hashes, and provenance. |
-| [`d-fill-scheduler.md`](d-fill-scheduler.md) | The fill rounds, request shape, per-request budgets, fairness, stop details, and the target-ledger update. |
+| [`d-fill-scheduler.md`](d-fill-scheduler.md) | The fill rounds, request shape, program effort ceiling, search memo, fairness, stop details, and the target-ledger update. |
 
 ## Dev cache
 
@@ -119,8 +119,14 @@ The dev key is the canonical hash of:
 
 The unit is one program. A changed request set rewrites the key and re-runs the
 program's pass; accepted definitions are still reused by `task_id` and
-`definition_sha256`. Per-request units would avoid that re-run and are a
-`TG-10`/`TG-16` change, not part of this contract.
+`definition_sha256`.
+
+The search memo is the per-question form
+([`d-fill-scheduler.md#search-memo`](d-fill-scheduler.md#search-memo)): it is
+keyed by the question, not by the request set, and holds the witness outcome
+(`definition`, `rejected`, `proven_none`, `unknown`). It is cap-neutral and is
+shared across rounds, re-entries, and plan revisions; the dev cache stays the
+program-level demand unit.
 
 It does not name `constructor_version`, the construction seed, or the search
 limits. Those are atoms a declared invalidation rule narrows, so a constructor

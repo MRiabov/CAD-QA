@@ -319,6 +319,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 	releaseHash := fileHash(t, filepath.Join(releaseDir, "release.parquet"))
 	markerHashesBefore := markerHashes(t, runDir)
 	partCountBefore := partCount(t, runDir)
+	firstLogs := logs.String()
 	logs.Reset()
 	if err := Run(context.Background(), options, &logs); err != nil {
 		t.Fatalf("second run: %v\nlogs:\n%s", err, logs.String())
@@ -327,6 +328,11 @@ func TestPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("second run changed release.parquet")
 	}
 	if got := markerHashes(t, runDir); !equalMaps(markerHashesBefore, got) {
+		for name, hash := range got {
+			if markerHashesBefore[name] != hash {
+				t.Fatalf("second run changed the %s marker: %s, was %s\nfirst logs:\n%s\nsecond logs:\n%s", name, hash, markerHashesBefore[name], firstLogs, logs.String())
+			}
+		}
 		t.Fatalf("second run changed a pipeline stage marker")
 	}
 	if got := partCount(t, runDir); got != partCountBefore {
@@ -361,17 +367,12 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("remove %s: %v", markerPath, err)
 		}
 	}
-	definitionParts, err := os.ReadDir(filepath.Join(runDir, "03b-construct-task-definitions", "parts"))
-	if err != nil {
-		t.Fatalf("read definition parts: %v", err)
-	}
-	for _, part := range definitionParts {
-		definitionPath := filepath.Join(runDir, "03b-construct-task-definitions", "parts", part.Name())
-		if err := os.Remove(definitionPath); err != nil {
-			t.Fatalf("remove %s: %v", definitionPath, err)
-		}
-		break
-	}
+	// A committed definition part is not part of the interrupted state: an
+	// accepted task is immutable, and a deleted definition part is an integrity
+	// error the force path repairs (the "missing part" subtest below). The
+	// interrupt simulation removes the markers and the extraction captures, so
+	// the run re-enters 03b with its accepted definitions on disk and must
+	// append nothing.
 	unitPartPath := filepath.Join(runDir, "02b-execute-cadquery", "parts", interruptedProgram)
 	if err := os.RemoveAll(unitPartPath); err != nil {
 		t.Fatalf("remove %s: %v", unitPartPath, err)

@@ -71,7 +71,12 @@ add records the shortfall as part of the same request.
 
 `AcceptedMiss` records the target, the remaining count, the reason, the owner,
 and the plan version. The controller records `owner` as `dataset owner` when the
-stop rule ends the loop; an explicit owner acceptance replaces it. The round
+stop rule ends the loop; an explicit owner acceptance replaces it.
+
+Every decision also records the row's remaining count, so `03b` can tell a
+settled ruling from one whose demand has since grown: a row at or below the
+recorded count is not scheduled again, and a row whose count grew (a top-up, a
+revised target, or a deleted definition part) is. The round
 count and the growth cap are plan fields, not constants in `03c`: `03a`
 allocate task quotas stamps `expansion_rounds` and
 `expansion_growth_share_per_round` from `expansion` in `balance.yaml`.
@@ -107,6 +112,7 @@ choose the class. The mapping is:
 | `coverage_infeasible`, `answer_meaning_infeasible`, `clue_coverage_infeasible`, `identity_quota_infeasible` | `structural_deficit` |
 | `cap_conflict` | `plan_conflict` |
 | `split_capacity_short`, `program_floor_short` | `capacity_deficit` |
+| `quota_target_infeasible` | `capacity_deficit`; the programs have the capability but not the remaining task capacity |
 | `quota_target_unassigned` | `capability_deficit` when no measured capability profile has the capability, otherwise `capacity_deficit` |
 | `attempt_gate` | `construction_deficit` |
 | `search_budget` | `construction_deficit`; the response is the constructor-version change, not a cheap retry |
@@ -236,6 +242,12 @@ It contains:
   own;
 - accepted and remaining counts for the affected targets and task reasoning
   step counts;
+- the metadata-visible family constraints: the split's families for a
+  `split_capacity_short` row, or the families in the row's split, plus any
+  unassigned family, whose roll-up reports the missing capability. A family
+  already assigned to another split is not a constraint for this row. A
+  metadata constraint the plan cannot name stays empty, and the request extends
+  the hash order instead;
 - useful feature tags, collections, or family constraints;
 - whether to extend the existing selection order or target metadata;
 - the number of programs requested;
@@ -297,3 +309,34 @@ a request, and the operator sees it in the ledger that `05` reads.
 
 Task construction, prompt rendering, release selection, release validation, and
 export.
+
+## Open questions
+
+### Q1 — Does an empty program delta miss every remaining row?
+
+**Question.** When `01b`'s supplemental selection adds no program, does the
+`no_eligible_program` accepted miss apply to the row that requested the
+programs, to every row of the same capability, or to every row still in
+deficit?
+
+**What is settled.** An empty delta is an accepted miss, not an empty re-entry,
+and the controller records `no_eligible_program` for it (§ProgramRequest). The
+controller stamps every row with `remaining_count > 0` with that reason,
+whatever capability it asked for.
+
+**Why it is open.** The two readings differ in what the ledger can explain. The
+2026-12-02 dev sample (`p1-dev-pass-2026-12-02d`) ended with 206 accepted miss
+rows, all `no_eligible_program`, including the 46 `operation` targets — while
+every program's census lists `operation` in `target_categories`, so at least
+some of those rows may have had an eligible program and no cover. The pool
+exhaustion and a per-row capability gap are currently indistinguishable, which
+is the distinction the P1 skew analysis needs.
+
+**What a resolution must settle.** Whether the miss is per-row or batch-wide,
+and if batch-wide, which field records that the pool, not the row, was the
+limit. A per-row ruling has to keep the loop stopping: the reason is that no
+further re-entry changes a row, not that every row has the same cause.
+
+**Blocks.** The per-category supply claim in
+[`task-balancing-work-list.md`](../../../../../plans/nov/30/task-balancing-work-list.md#p1-dev-release--2026-12-02)
+and the reason-code reading in `05`'s deficit report.

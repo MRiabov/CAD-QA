@@ -3,12 +3,14 @@ import type {
   Facets,
   GoldVerdictRequest,
   LedgerPage,
+  ReleaseSelectionRow,
   ResidualLedgerRow,
   ReviewCoverage,
   ReviewQueuePage,
   ReviewRequest,
   ScenePayload,
   TaskDetail,
+  TargetLedgerRow,
   TaskPage,
   TaskReview,
 } from "./types";
@@ -92,6 +94,22 @@ export function fetchResidualLedger(
 ): Promise<LedgerPage<ResidualLedgerRow>> {
   return getJson<LedgerPage<ResidualLedgerRow>>(
     `/api/residual-ledger?offset=${offset}&limit=${limit}`,
+  );
+}
+
+export function fetchTargetLedger(
+  offset: number,
+  limit: number,
+): Promise<LedgerPage<TargetLedgerRow>> {
+  return getJson<LedgerPage<TargetLedgerRow>>(`/api/target-ledger?offset=${offset}&limit=${limit}`);
+}
+
+export function fetchReleaseSelection(
+  offset: number,
+  limit: number,
+): Promise<LedgerPage<ReleaseSelectionRow>> {
+  return getJson<LedgerPage<ReleaseSelectionRow>>(
+    `/api/release-selection?offset=${offset}&limit=${limit}`,
   );
 }
 

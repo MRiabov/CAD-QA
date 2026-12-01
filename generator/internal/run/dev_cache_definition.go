@@ -22,6 +22,7 @@ const (
 	definitionDevFailuresPart       = "failures.parquet"
 	definitionDevProvenanceDocument = "provenance.json"
 	definitionDevDeficitsDocument   = "deficits.json"
+	definitionDevCapabilityDocument = "capability.json"
 )
 
 // definitionTraits is the selection record a 03b declared rule is evaluated
@@ -130,8 +131,11 @@ func (c definitionDevCache) Store(program construct_task_definitions.ProgramGrap
 		return
 	}
 	environment.writeDefinitionDevProvenance(c.plan, program, key, unit)
-	if err := environment.cache.WriteDevDocument(pipelineStage, key, definitionDevDeficitsDocument, unit.Deficits); err != nil {
+	if err := environment.cache.WriteDevDocument(pipelineStage, key, definitionDevDeficitsDocument, unit.Stops); err != nil {
 		environment.logger.Warn("dev cache deficits write failed", "pipeline_stage", pipelineStage, "unit", program.ProgramSHA256, "error", err)
+	}
+	if err := environment.cache.WriteDevDocument(pipelineStage, key, definitionDevCapabilityDocument, unit.Counts); err != nil {
+		environment.logger.Warn("dev cache capability write failed", "pipeline_stage", pipelineStage, "unit", program.ProgramSHA256, "error", err)
 	}
 }
 
@@ -186,7 +190,7 @@ func (e *environment) restoreDefinitionDev(program construct_task_definitions.Pr
 		e.removeDefinitionDev(key)
 		return construct_task_definitions.DevUnit{}, false
 	}
-	var deficits []iocontracts.DeficitEntry
+	var deficits []construct_task_definitions.DevStop
 	present, err := e.cache.ReadDevDocument(pipelineStage, key, definitionDevDeficitsDocument, &deficits)
 	if err != nil {
 		e.logger.Warn("dev cache restore failed", "pipeline_stage", pipelineStage, "unit", program.ProgramSHA256, "error", err)
@@ -198,7 +202,19 @@ func (e *environment) restoreDefinitionDev(program construct_task_definitions.Pr
 		// cheaper than a unit whose deficits silently vanish from the ledger.
 		return construct_task_definitions.DevUnit{}, false
 	}
-	return construct_task_definitions.DevUnit{Definitions: definitions, Failures: failures, Deficits: deficits}, true
+	var counts []construct_task_definitions.DevCapabilityCount
+	present, err = e.cache.ReadDevDocument(pipelineStage, key, definitionDevCapabilityDocument, &counts)
+	if err != nil {
+		e.logger.Warn("dev cache restore failed", "pipeline_stage", pipelineStage, "unit", program.ProgramSHA256, "error", err)
+		return construct_task_definitions.DevUnit{}, false
+	}
+	if !present {
+		// A unit without its measured cells cannot move the capability profiles
+		// the way its construction did, so reusing it would schedule a different
+		// next batch.
+		return construct_task_definitions.DevUnit{}, false
+	}
+	return construct_task_definitions.DevUnit{Definitions: definitions, Failures: failures, Stops: deficits, Counts: counts}, true
 }
 
 func (e *environment) removeDefinitionDev(key iocontracts.Sha256) {
@@ -237,7 +253,7 @@ func (e *environment) writeDefinitionDevProvenance(plan iocontracts.TaskQuotaPla
 
 // definitionTraitsOf reads the constructible traits of one unit's definitions.
 func definitionTraitsOf(unit construct_task_definitions.DevUnit) definitionTraits {
-	traits := definitionTraits{HasDeficit: len(unit.Deficits) > 0}
+	traits := definitionTraits{HasDeficit: len(unit.Stops) > 0}
 	for _, definition := range unit.Definitions {
 		traits.TargetCategories = append(traits.TargetCategories, string(definition.TargetCategory))
 		traits.AnswerMeanings = append(traits.AnswerMeanings, string(definition.AnswerMeaning))

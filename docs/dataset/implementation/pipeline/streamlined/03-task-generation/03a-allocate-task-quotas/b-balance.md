@@ -8,8 +8,9 @@
 
 READ:
 
-- `balance.yaml` → `release`, `candidate_oversampling`,
-  `task_reasoning_step_share`, `fill`, `expansion`, `dimensions`, `version`
+- `generator/config/<scope>/balance.yaml` → `release`,
+  `candidate_oversampling`, `task_reasoning_step_share`,
+  `max_task_reasoning_step_count`, `fill`, `expansion`, `dimensions`, `version`
 - the support-table derivation → `supported_values`
 
 TRANSFORM:
@@ -23,8 +24,10 @@ TRANSFORM:
   `target` means an equal share among supported values
 - a `target` or `values` entry naming a value unsupported at the scoped task
   reasoning step count is an error, not a zero
-- `task_reasoning_step_share` is filtered to the release scope and normalized
-  before allocation; there is no second P0 fallback mapping
+- the plan step set is every positive `task_reasoning_step_share` key at or
+  below `max_task_reasoning_step_count` (zero takes the largest key); the
+  shares are normalized over that set before allocation; adding 15 or 20 is a
+  YAML edit, not a code branch; there is no second mapping
 - `candidate_oversampling` is at least 1; `fill` carries the round, batch, and
   per-request budget counts
 - `03a` holds no balance number of its own

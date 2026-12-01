@@ -1,20 +1,47 @@
 package construct_task_definitions
 
 import (
+	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// programOutcome is one program pass's produced definitions, failures, and
-// deficits.
+// programOutcome is one program pass's produced definitions, failures, stop
+// details, and measured cells.
 type programOutcome struct {
 	index       int
 	definitions []iocontracts.TaskDefinition
 	failures    []shared.FailureRecord
-	deficits    []iocontracts.DeficitEntry
+	stops       []requestStop
 	costs       []constructionCost
+	counts      map[capabilityCell]*capabilityCount
+	// attempts and expansions are the pass's actual spend. A memo hit spends
+	// none, so the run total follows the work done, not the reserved budget.
+	attempts   int
+	expansions int
+	// memoHits and memoSearches report the question memo's effect on this pass.
+	memoHits     int
+	memoSearches int
+	// probes counts the probes that advanced the measured maximum, the count
+	// the ledger's program_probes accumulates.
+	probes int
+}
+
+// requestStop is one underfilled request's ledger update. The accepted
+// definitions are applied centrally; the stop names why the request stopped.
+type requestStop struct {
+	ref             iocontracts.QuotaTargetRef
+	detail          iocontracts.AllocationDetail
+	class           iocontracts.DeficitClass
+	attempts        int
+	rejected        int
+	rejections      map[string]int
+	remaining       int
+	requestedFamily string
+	probeDeficit    bool
 }
 
 // promptGroup is the accepted definition of one prompt identity and its answer.
@@ -73,57 +100,244 @@ func (b *promptBookkeeping) offer(definition iocontracts.TaskDefinition) (prompt
 }
 
 // constructProgramOnGraph runs one program pass over the graph view the shard
-// decode produced: the census and every request assigned to the program read
-// the same view (TG-10). The census is passed in because the caller needs it for
-// the program's dev key before the pass decides to construct (dev_cache.go). A
-// pass-level test can build the view from a synthetic graph without writing
-// Parquet parts.
-func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, census iocontracts.ProgramCapabilityCensus, members, memberIndex int) (programOutcome, error) {
-	share := planShare(input.Plan, program.CadevolveProgramFamilyID, members, memberIndex)
-	requests := requestsFor(input.Plan, program.CadevolveProgramFamilyID, share, census)
-	attemptLimit := 0
-	for _, request := range requests {
-		attemptLimit += share.attemptsPerProgram[request.steps]
+// decode produced. Every request assigned to the program reads the same view
+// (TG-10). A pass-level test can build the view from a synthetic graph without
+// writing Parquet parts.
+func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView, requests []constructionRequest) (programOutcome, error) {
+	attemptLimit := input.Fill.ProgramAttemptCeiling
+	attemptsBlocked := false
+	if attemptLimit > 0 {
+		remaining := attemptLimit - input.programAttempts[program.ProgramSHA256]
+		if remaining <= 0 {
+			attemptsBlocked = true
+		} else {
+			attemptLimit = remaining
+		}
 	}
 	pass := newConstructionPass(graph, program, input.Plan, input.ConstructionSeed, attemptLimit, input.Limits)
-	outcome := programOutcome{}
+	pass.attemptsBlocked = attemptsBlocked
+	pass.memo = input.memo
+	outcome := programOutcome{counts: map[capabilityCell]*capabilityCount{}}
 	bookkeeping := newPromptBookkeeping()
+	harvestAccepted := 0
 	for _, request := range requests {
+		if request.probe {
+			if request.attemptBudget < 1 || !pass.canAttempt() {
+				continue
+			}
+			projected, projectionErr := pass.projection(request.category, request.meaning, request.format)
+			if projectionErr != nil {
+				outcome.failures = append(outcome.failures, failureRecord(program, "internal", projectionErr.Error()))
+				continue
+			}
+			pass.takeAttempt()
+			clueCount := request.steps - answerStepCount(request.meaning)
+			status, probeErr := pass.probeCover(projected, clueCount, request.searchBudget)
+			if probeErr != nil {
+				return outcome, probeErr
+			}
+			counter := outcome.counts[capabilityCell{category: request.category, meaning: request.meaning}]
+			if counter == nil {
+				counter = &capabilityCount{}
+				outcome.counts[capabilityCell{category: request.category, meaning: request.meaning}] = counter
+			}
+			counter.attempts++
+			counter.probeStatus = status
+			if status == iocontracts.ProbeMeasured {
+				counter.maxSteps = request.steps
+				outcome.probes++
+			}
+			continue
+		}
 		if request.quota < 1 {
 			continue
 		}
 		if request.meaning == iocontracts.AnswerMembership && !graph.hasPointProbe() {
 			// No definition was attempted: the bound state has no surviving
 			// point probe, so the class is a probe deficit, not a failure row.
-			outcome.deficits = append(outcome.deficits, probeDeficitFor(request))
+			outcome.stops = append(outcome.stops, requestStop{
+				ref:          probeDeficitTarget(request),
+				remaining:    request.quota,
+				probeDeficit: true,
+			})
 			continue
 		}
 		projected, projectionErr := pass.projection(request.category, request.meaning, request.format)
 		if projectionErr != nil {
+			if errors.Is(projectionErr, errNoAnswerableCandidate) {
+				outcome.stops = append(outcome.stops, requestStop{
+					ref:       probeDeficitTarget(request),
+					detail:    iocontracts.DetailQuotaTargetUnassigned,
+					class:     iocontracts.DeficitCapability,
+					remaining: request.quota,
+				})
+				continue
+			}
 			// The census said the cell is reachable, so a projection failure is a
 			// constructor or graph defect, not a property of the task.
 			outcome.failures = append(outcome.failures, failureRecord(program, "internal", projectionErr.Error()))
 			continue
 		}
+		clueCount := request.steps - answerStepCount(request.meaning)
+		if projected.size() == 0 {
+			outcome.stops = append(outcome.stops, requestStop{
+				ref:       probeDeficitTarget(request),
+				detail:    iocontracts.DetailQuotaTargetUnassigned,
+				class:     iocontracts.DeficitCapability,
+				remaining: request.quota,
+			})
+			continue
+		}
+		if clueCount > 0 {
+			factSet, factErr := pass.evaluatedFactSet(projected)
+			if factErr != nil {
+				outcome.failures = append(outcome.failures, failureRecord(program, "internal", factErr.Error()))
+				continue
+			}
+			if len(factSet) == 0 {
+				outcome.stops = append(outcome.stops, requestStop{
+					ref:       probeDeficitTarget(request),
+					detail:    iocontracts.DetailQuotaTargetUnassigned,
+					class:     iocontracts.DeficitCapability,
+					remaining: request.quota,
+				})
+				continue
+			}
+		}
 		accepted := 0
 		attempts := 0
+		requestAttempts := 0
 		rejections := make([]rejection, 0, 8)
-		budgetExhausted := false
+		stop := stopNone
+		attempted := 0
 		limit := projected.size()
 		if limit > pass.limits.Candidates {
 			limit = pass.limits.Candidates
 		}
-		for witness := 0; witness < limit && accepted < request.quota; witness++ {
+		maxClueSteps := maximumClueSteps(projected)
+		harvestedMax := 0
+		harvested := map[int]int{}
+		wanted := make(map[int]bool, len(request.harvestSteps))
+		for step, count := range request.harvestSteps {
+			if count > 0 {
+				wanted[step] = true
+			}
+		}
+		effectiveSearchCap := request.searchBudget
+		if effectiveSearchCap <= 0 || effectiveSearchCap > pass.limits.Expansions {
+			effectiveSearchCap = pass.limits.Expansions
+		}
+		candidates, orderErr := pass.candidateOrder(projected, limit)
+		if orderErr != nil {
+			return outcome, orderErr
+		}
+		unresolved := 0
+		for _, witness := range candidates {
+			if accepted >= request.quota {
+				break
+			}
+			key := questionKeyFor(program, pass.graph.identity, pass.limits, input.ConstructionSeed, request, witness)
+			if entry, ok := pass.memo.lookupReusable(key, effectiveSearchCap); ok {
+				outcome.memoHits++
+				switch entry.status {
+				case memoDefinition:
+					if entry.definition == nil {
+						continue
+					}
+					definition := *entry.definition
+					if err := pass.applyAssignment(&definition); err != nil {
+						return outcome, err
+					}
+					if stored, already := input.Accepted[definition.TaskID]; already && stored == definition.DefinitionSHA256 {
+						// A committed task fills no new row in this pass.
+						continue
+					}
+					if err := acceptConstructedDefinition(bookkeeping, definition, &accepted, &rejections); err != nil {
+						return outcome, err
+					}
+					continue
+				case memoRejected:
+					rejections = append(rejections, rejection{reason: entry.rejectionReason, detail: entry.rejectionDetail})
+					continue
+				case memoProvenNone:
+					rejections = append(rejections, rejection{reason: "no_cover", detail: entry.rejectionDetail, provenNone: true})
+					continue
+				case memoUnknown:
+					// The same cap already stopped this question; retrying it
+					// would spend an attempt for the same answer. The request
+					// still tries its other candidates (d-fill-scheduler.md).
+					unresolved++
+					continue
+				}
+			}
+			if clueCount > maxClueSteps {
+				rejected := &rejection{
+					reason: "no_cover",
+					detail: fmt.Sprintf("%d clues exceed the %d-clue bound of the %d distinct answers", clueCount, maxClueSteps, projected.distinctAnswers(projected.all())),
+				}
+				rejections = append(rejections, *rejected)
+				pass.memo.store(key, memoEntryFor(iocontracts.TaskDefinition{}, rejected, nil, effectiveSearchCap))
+				continue
+			}
+			facts, factsErr := pass.witnessFacts(projected, witness)
+			if factsErr != nil {
+				return outcome, factsErr
+			}
+			if len(facts) < clueCount {
+				rejected := &rejection{
+					reason: "no_cover",
+					detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount),
+				}
+				rejections = append(rejections, *rejected)
+				pass.memo.store(key, memoEntryFor(iocontracts.TaskDefinition{}, rejected, nil, effectiveSearchCap))
+				continue
+			}
+			if request.attemptBudget >= 0 && requestAttempts >= request.attemptBudget {
+				stop = stopAttemptGate
+				break
+			}
 			if !pass.canAttempt() {
-				budgetExhausted = true
+				stop = stopAttemptGate
 				break
 			}
 			pass.takeAttempt()
+			requestAttempts++
 			attempts++
-			definition, rejected, constructErr := pass.constructWitness(projected, witness, request.steps-answerStepCount(request.meaning))
+			attempted++
+			outcome.memoSearches++
+			pass.currentWanted = wanted
+			definition, rejected, constructErr := pass.constructWitness(projected, witness, clueCount, request.searchBudget)
+			pass.memo.store(key, memoEntryFor(definition, rejected, constructErr, effectiveSearchCap))
+			for _, harvestedDefinition := range pass.pendingHarvests {
+				if harvestAccepted >= request.harvestCap {
+					break
+				}
+				step := harvestedDefinition.TaskReasoningStepCount
+				if harvested[step] >= request.harvestSteps[step] {
+					continue
+				}
+				decision, decisionErr := bookkeeping.offer(harvestedDefinition)
+				if decisionErr != nil {
+					return outcome, decisionErr
+				}
+				if decision.accepted {
+					harvested[step]++
+					harvestAccepted++
+					if step > harvestedMax {
+						harvestedMax = step
+					}
+				}
+			}
 			if constructErr != nil {
-				if constructErr == errConstructionBudget {
-					budgetExhausted = true
+				if errors.Is(constructErr, errSearchBudget) {
+					// One candidate's search reached the cap. The remaining
+					// candidates are still worth a search; the request reports
+					// search_budget only if it ends unresolved.
+					unresolved++
+					continue
+				}
+				if errors.Is(constructErr, errConstructionBudget) {
+					stop = stopAttemptGate
 					break
 				}
 				return outcome, constructErr
@@ -132,33 +346,74 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 				rejections = append(rejections, *rejected)
 				continue
 			}
-			decision, decisionErr := bookkeeping.offer(definition)
-			if decisionErr != nil {
-				return outcome, decisionErr
-			}
-			if decision.ambiguous {
-				accepted--
-				rejections = append(rejections, rejection{
-					reason: "prompt_ambiguous",
-					detail: "two definitions share a prompt identity and disagree on the gold answer",
-				})
-				continue
-			}
-			if decision.accepted {
-				accepted++
+			if err := acceptConstructedDefinition(bookkeeping, definition, &accepted, &rejections); err != nil {
+				return outcome, err
 			}
 		}
+		measured := harvestedMax
+		if accepted > 0 {
+			measured = request.steps
+		}
+		counter := outcome.counts[capabilityCell{category: request.category, meaning: request.meaning}]
+		if counter == nil {
+			counter = &capabilityCount{}
+			outcome.counts[capabilityCell{category: request.category, meaning: request.meaning}] = counter
+		}
+		counter.attempts += attempts
+		counter.accepted += accepted
+		counter.unresolved += unresolved
+		if measured > counter.maxSteps {
+			counter.maxSteps = measured
+		}
 		if accepted < request.quota {
-			outcome.deficits = append(outcome.deficits, deficitFor(request, accepted, rejections, attempts, request.quota-accepted, budgetExhausted))
+			if stop == stopNone {
+				switch {
+				case unresolved > 0:
+					stop = stopSearchBudget
+				case attempted >= limit && !allNoCover(rejections):
+					stop = stopAnswerCandidatesExhausted
+				default:
+					stop = stopNoCover
+				}
+			}
+			stopRow := stopFor(request, accepted, rejections, attempts, request.quota-accepted, stop)
+			stopRow.requestedFamily = request.family
+			outcome.stops = append(outcome.stops, stopRow)
 		}
 		outcome.failures = append(outcome.failures, rejectionRows(program, rejections)...)
 	}
 	outcome.costs = pass.costSamples()
+	outcome.attempts = len(outcome.costs)
+	for _, sample := range outcome.costs {
+		outcome.expansions += sample.Expansions
+	}
 	outcome.definitions = bookkeeping.definitions
 	sort.Slice(outcome.definitions, func(left, right int) bool {
 		return outcome.definitions[left].TaskID < outcome.definitions[right].TaskID
 	})
 	return outcome, nil
+}
+
+// acceptConstructedDefinition offers one definition to the prompt groups and
+// keeps the accepted count consistent with the decision. A disagreeing group
+// removes a previously accepted task, so the count drops.
+func acceptConstructedDefinition(bookkeeping *promptBookkeeping, definition iocontracts.TaskDefinition, accepted *int, rejections *[]rejection) error {
+	decision, err := bookkeeping.offer(definition)
+	if err != nil {
+		return err
+	}
+	if decision.ambiguous {
+		*accepted--
+		*rejections = append(*rejections, rejection{
+			reason: "prompt_ambiguous",
+			detail: "two definitions share a prompt identity and disagree on the gold answer",
+		})
+		return nil
+	}
+	if decision.accepted {
+		*accepted++
+	}
+	return nil
 }
 
 // removeDefinition drops the accepted definition with one task id.
@@ -182,32 +437,94 @@ func goldTextOf(definition iocontracts.TaskDefinition) string {
 	return choiceAnswerText(definition.GoldAnswer)
 }
 
-// deficitFor records one underfilled request. The ledger itself is a 03c
-// document; 03b reports the class and the reason, and 03c decides what to do
-// with them.
-func deficitFor(request constructionRequest, accepted int, rejections []rejection, attempts, remaining int, budgetExhausted bool) iocontracts.DeficitEntry {
-	detail := iocontracts.DetailConstructionBudget
-	if !budgetExhausted {
-		detail = ""
-	}
-	deficitClass := iocontracts.DeficitConstruction
+// stopFor records one underfilled request. The ledger is shared by 03a, 03b,
+// and 03c: this pass records the class and the stop detail, and 03c decides what
+// to do with them. Distinct stop details replace the single old
+// `construction_budget` so 03c can tell an attempt gate from a search cap.
+func stopFor(request constructionRequest, accepted int, rejections []rejection, attempts, remaining int, stop constructionStop) requestStop {
 	rejectionCounts := map[string]int{}
 	for _, rejected := range rejections {
 		rejectionCounts[rejected.reason]++
 	}
-	family := request.family
-	entry := iocontracts.DeficitEntry{
-		QuotaTarget:              quotaTargetRef(request),
-		CadevolveProgramFamilyID: &family,
-		AcceptedCount:            accepted,
-		RejectedCount:            len(rejections),
-		RemainingCount:           remaining,
-		DeficitClass:             &deficitClass,
-		RejectionCounts:          rejectionCounts,
-		AttemptCount:             attempts,
+	detail := stop.detail()
+	if stop == stopAnswerCandidatesExhausted {
+		if rejected := firstNonNoCover(rejections); rejected != "" {
+			detail = iocontracts.AllocationDetail("rejected_" + rejected)
+		}
 	}
-	if detail != "" {
-		entry.AllocationDetail = &detail
+	return requestStop{
+		ref:        probeDeficitTarget(request),
+		detail:     detail,
+		class:      iocontracts.DeficitConstruction,
+		attempts:   attempts,
+		rejected:   len(rejections),
+		rejections: rejectionCounts,
+		remaining:  remaining,
 	}
-	return entry
+}
+
+// firstNonNoCover names the first rejection reason that is not a structural
+// no-cover. The sorted order makes the chosen detail deterministic.
+func firstNonNoCover(rejections []rejection) string {
+	reasons := make([]string, 0, len(rejections))
+	for _, rejected := range rejections {
+		if rejected.reason != "no_cover" {
+			reasons = append(reasons, rejected.reason)
+		}
+	}
+	if len(reasons) == 0 {
+		return ""
+	}
+	sort.Strings(reasons)
+	return reasons[0]
+}
+
+// allNoCover reports whether every attempted candidate failed for the same
+// structural reason: no clue chain leaves the answer unique. Any other rejection
+// means the answer candidate set was exhausted after real constraints.
+func allNoCover(rejections []rejection) bool {
+	if len(rejections) == 0 {
+		return false
+	}
+	for _, rejected := range rejections {
+		if rejected.reason != "no_cover" {
+			return false
+		}
+	}
+	return true
+}
+
+// candidateOrder lists the candidate rows one request tries, ascending by the
+// number of facts true of the row and then by row order. A row with fewer facts
+// than the clue count cannot carry the chain and is cheap to reject first; the
+// smallest searches follow. The order is deterministic and changes no chain
+// that exists (d-fill-scheduler.md#budgets-and-stop-details).
+func (p *constructionPass) candidateOrder(projected *projection, limit int) ([]int, error) {
+	factCounts := make([]int, limit)
+	for witness := 0; witness < limit; witness++ {
+		facts, err := p.witnessFacts(projected, witness)
+		if err != nil {
+			return nil, err
+		}
+		factCounts[witness] = len(facts)
+	}
+	return orderByFactCount(factCounts), nil
+}
+
+// orderByFactCount returns candidate indices ascending by fact count, then by
+// index. It is the order a request tries its candidates in.
+func orderByFactCount(factCounts []int) []int {
+	order := make([]int, len(factCounts))
+	for index := range factCounts {
+		order[index] = index
+	}
+	sort.SliceStable(order, func(left, right int) bool {
+		leftCount := factCounts[order[left]]
+		rightCount := factCounts[order[right]]
+		if leftCount != rightCount {
+			return leftCount < rightCount
+		}
+		return order[left] < order[right]
+	})
+	return order
 }

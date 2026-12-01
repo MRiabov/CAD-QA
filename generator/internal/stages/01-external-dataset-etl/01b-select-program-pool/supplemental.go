@@ -123,8 +123,10 @@ type SupplementalOutput struct {
 }
 
 // RunSupplemental appends a ProgramSelectionDelta to the immutable initial
-// selection. Extend continues the existing deterministic hash order; a
-// program-floor request promotes reserve rows instead of selecting new ones.
+// selection. A program-floor request promotes reserve rows. A target request
+// promotes the reserve rows whose metadata-visible constraint matches, then
+// extends the selection for the rest; an extend request continues the existing
+// deterministic hash order. An unselected candidate is never a reserve.
 func RunSupplemental(ctx context.Context, input SupplementalInput) (SupplementalOutput, error) {
 	if err := ctx.Err(); err != nil {
 		return SupplementalOutput{}, err
@@ -141,44 +143,37 @@ func RunSupplemental(ctx context.Context, input SupplementalInput) (Supplemental
 	familyCount := map[string]int{}
 	for _, row := range input.Selection.Rows {
 		existing[row.CADEvolveID] = true
-		familyCount[row.CadevolveProgramFamilyID]++
+		// The family cap counts active programs only; a family at the cap can
+		// still supply reserve rows.
+		if row.Status == iocontracts.PoolActive {
+			familyCount[row.CadevolveProgramFamilyID]++
+		}
+	}
+	metadataByID := make(map[string]iocontracts.ProgramMetadata, len(input.MetadataRows))
+	for _, metadata := range input.MetadataRows {
+		metadataByID[metadata.CADEvolveID] = metadata
 	}
 	added := make([]iocontracts.ProgramSelectionRow, 0, requested)
 	if input.Request.Reason == string(iocontracts.DetailProgramFloorShort) {
-		for _, row := range input.Selection.Rows {
-			if row.Status != iocontracts.PoolReserve || len(added) >= requested {
-				continue
-			}
-			row.Status = iocontracts.PoolActive
-			added = append(added, row)
-		}
+		added = promoteReserveRows(input.Selection.Rows, requested, nil, metadataByID, familyCount)
 	} else {
-		exclusions, byCollection, err := buildCandidates(policy, input.MetadataRows)
-		if err != nil {
-			return SupplementalOutput{}, err
-		}
-		_ = exclusions
-		for _, collection := range policy.Scope.Collections {
-			for _, item := range byCollection[collection] {
-				if len(added) >= requested {
-					break
-				}
-				cadevolveID := item.metadata.CADEvolveID
-				if existing[cadevolveID] {
-					continue
-				}
-				family := deriveFamily(item.metadata, item.tier)
-				if familyCount[family] >= policy.FamilyCap {
-					continue
-				}
-				existing[cadevolveID] = true
-				familyCount[family]++
-				added = append(added, selectionRow(item, family, iocontracts.PoolActive))
-			}
-			if len(added) >= requested {
-				break
+		if input.Request.Mode == iocontracts.RequestTarget {
+			if hasMetadataConstraint(input.Request) {
+				added = promoteReserveRows(input.Selection.Rows, requested, &input.Request, metadataByID, familyCount)
 			}
 		}
+		if len(added) < requested {
+			extended, err := extendSelection(input, requested-len(added), existing, familyCount)
+			if err != nil {
+				return SupplementalOutput{}, err
+			}
+			added = append(added, extended...)
+		}
+	}
+	if len(added) == 0 {
+		// An empty delta is an accepted miss, not an empty re-entry: it writes no
+		// part, so its part directory and marker stay consistent.
+		return SupplementalOutput{Added: 0}, nil
 	}
 	deltaID, requestID, err := supplementalIDs(input.Request, input.Selection.Policy.Version)
 	if err != nil {
@@ -222,19 +217,151 @@ func RunSupplemental(ctx context.Context, input SupplementalInput) (Supplemental
 	return SupplementalOutput{PartPath: partPath, Delta: delta, Added: len(added)}, nil
 }
 
+// promoteReserveRows marks matching reserve rows active. A nil request promotes
+// any reserve row, which is the program-floor case. A target request matches on
+// the metadata-visible constraint it names; a row that matches no constraint is
+// left for a later request.
+func promoteReserveRows(
+	rows []iocontracts.ProgramSelectionRow,
+	requested int,
+	request *iocontracts.ProgramRequest,
+	metadataByID map[string]iocontracts.ProgramMetadata,
+	familyCount map[string]int,
+) []iocontracts.ProgramSelectionRow {
+	promoted := make([]iocontracts.ProgramSelectionRow, 0, requested)
+	for _, row := range rows {
+		if len(promoted) >= requested {
+			break
+		}
+		if row.Status != iocontracts.PoolReserve {
+			continue
+		}
+		if request != nil && !reserveMatches(row, *request, metadataByID) {
+			continue
+		}
+		row.Status = iocontracts.PoolActive
+		promoted = append(promoted, row)
+		familyCount[row.CadevolveProgramFamilyID]++
+	}
+	return promoted
+}
+
+// reserveMatches reports whether a reserve row satisfies one of the request's
+// metadata-visible constraints. A request with no constraint names no target.
+func reserveMatches(row iocontracts.ProgramSelectionRow, request iocontracts.ProgramRequest, metadataByID map[string]iocontracts.ProgramMetadata) bool {
+	if slices.Contains(request.FamilyConstraints, row.CadevolveProgramFamilyID) {
+		return true
+	}
+	if slices.Contains(request.Collections, string(row.UpstreamCollection)) {
+		return true
+	}
+	if len(request.FeatureTags) == 0 {
+		return false
+	}
+	metadata, ok := metadataByID[row.CADEvolveID]
+	if !ok {
+		return false
+	}
+	for _, tag := range metadata.FeatureTags {
+		if slices.Contains(request.FeatureTags, tag) {
+			return true
+		}
+	}
+	return false
+}
+
+// extendSelection continues the per-collection hash order beyond the selected
+// set. A target request keeps only candidates that satisfy its metadata-visible
+// constraint; an extend request takes the next candidates in order.
+func extendSelection(
+	input SupplementalInput,
+	requested int,
+	existing map[string]bool,
+	familyCount map[string]int,
+) ([]iocontracts.ProgramSelectionRow, error) {
+	policy := input.Selection.Policy
+	exclusions, byCollection, err := buildCandidates(policy, input.MetadataRows)
+	if err != nil {
+		return nil, err
+	}
+	_ = exclusions
+	added := make([]iocontracts.ProgramSelectionRow, 0, requested)
+	for _, collection := range policy.Scope.Collections {
+		for _, item := range byCollection[collection] {
+			if len(added) >= requested {
+				break
+			}
+			cadevolveID := item.metadata.CADEvolveID
+			if existing[cadevolveID] {
+				continue
+			}
+			family := deriveFamily(item.metadata, item.tier)
+			if familyCount[family] >= policy.FamilyCap {
+				continue
+			}
+			if input.Request.Mode == iocontracts.RequestTarget && hasMetadataConstraint(input.Request) && !candidateMatches(item.metadata, family, input.Request) {
+				continue
+			}
+			existing[cadevolveID] = true
+			familyCount[family]++
+			added = append(added, selectionRow(item, family, iocontracts.PoolActive))
+		}
+		if len(added) >= requested {
+			break
+		}
+	}
+	return added, nil
+}
+
+// candidateMatches reports whether an unselected candidate satisfies one of the
+// request's metadata-visible constraints.
+func candidateMatches(metadata iocontracts.ProgramMetadata, family string, request iocontracts.ProgramRequest) bool {
+	if slices.Contains(request.FamilyConstraints, family) {
+		return true
+	}
+	if slices.Contains(request.Collections, string(metadata.UpstreamCollection)) {
+		return true
+	}
+	for _, tag := range metadata.FeatureTags {
+		if slices.Contains(request.FeatureTags, tag) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasMetadataConstraint reports whether a request names a constraint `01b` can
+// check without a graph.
+func hasMetadataConstraint(request iocontracts.ProgramRequest) bool {
+	return len(request.FamilyConstraints) > 0 || len(request.Collections) > 0 || len(request.FeatureTags) > 0
+}
+
 // supplementalIDs derive the stable delta and request IDs from the request
-// identity, so the same request cannot write two delta parts.
+// identity, so the same request cannot write two delta parts. The metadata
+// constraints and count are part of the identity: a later request for the same
+// quota target but a different family set is a different delta, not an
+// overwrite.
 func supplementalIDs(request iocontracts.ProgramRequest, policyVersion int) (string, string, error) {
 	identity, err := shared.SHA256Canonical(struct {
-		PolicyVersion int                        `json:"policy_version"`
-		PlanVersion   int                        `json:"plan_version"`
-		QuotaTarget   iocontracts.QuotaTargetRef `json:"quota_target"`
-		Reason        string                     `json:"reason"`
+		PolicyVersion         int                         `json:"policy_version"`
+		PlanVersion           int                         `json:"plan_version"`
+		QuotaTarget           iocontracts.QuotaTargetRef  `json:"quota_target"`
+		Reason                string                      `json:"reason"`
+		MissingCapability     iocontracts.QuotaCapability `json:"missing_capability"`
+		FamilyConstraints     []string                    `json:"family_constraints"`
+		Collections           []string                    `json:"collections"`
+		FeatureTags           []iocontracts.FeatureTag    `json:"feature_tags"`
+		RequestedProgramCount int                         `json:"requested_program_count"`
 	}{
-		PolicyVersion: policyVersion,
-		PlanVersion:   request.PlanVersion,
-		QuotaTarget:   request.QuotaTarget,
-		Reason:        request.Reason,
+		PolicyVersion:         policyVersion,
+		PlanVersion:           request.PlanVersion,
+		QuotaTarget:           request.QuotaTarget,
+		Reason:                request.Reason,
+		MissingCapability:     request.MissingCapability,
+		FamilyConstraints:     request.FamilyConstraints,
+		Collections:           request.Collections,
+		FeatureTags:           request.FeatureTags,
+		RequestedProgramCount: request.RequestedProgramCount,
 	})
 	if err != nil {
 		return "", "", err

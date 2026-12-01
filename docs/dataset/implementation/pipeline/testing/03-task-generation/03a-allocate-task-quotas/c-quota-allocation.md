@@ -54,7 +54,9 @@ support every value the fixture marks.
 - `program_task_cap` is 10 (1% of 1,000), so the four families have capacities
   400, 300, 300, and 200, and each split's capacity reaches its target;
 - the target ledger has one row per `(split, step, dimension, value)`, with
-  `accepted = 0` and `remaining = release_target_count`;
+  `accepted = 0` and `remaining = candidate_target_count`, except a row the
+  supply check caps at `min(candidate_target_count, supply)` and a row marked
+  `quota_target_unassigned` starts at 0;
 - `family_profiles` carries the union of the member programs' capabilities, the
   summed entity counts, the states with a surviving point probe, and the census
   `max_task_reasoning_step_count`, and no census table is written anywhere.
@@ -75,6 +77,13 @@ the release size unreachable.
 `test_03a_deterministic` — the same seed and policy produce a byte-identical
 plan and ledger; a changed seed changes the tie-breaks and therefore the plan.
 
+`test_03a_step_six_to_ten` — a P1 support projection that carries steps 6–10
+produces targets at every one of those steps and sets
+`max_task_reasoning_step_count` to the highest targeted step, so the allocator
+does not stop at the P0 maximum and does not normalize the tail away. The test
+supplies the P1 projection directly; the P0 support vocabulary has no row above
+5, so a P0 plan cannot declare those steps.
+
 **TDD pin:** pins the release and candidate task reasoning step quotas, the
 identity adjustment and its clue occurrences, the coverage floor of one, the
 reduction-form coverage rule, the bound rounding, the candidate maximum, the
@@ -87,11 +96,25 @@ exists.
   values records `coverage_infeasible` and drops no supported value.
 - `test_03a_cap_conflict` — a cap that no value has slack for records
   `cap_conflict`, and the plan does not silently exceed the cap.
+- `test_03a_meaning_targets_fill_the_task_reasoning_step_quota` — a step's
+  supported meaning targets sum to the Task reasoning step quota when the Split
+  task target is the cap denominator; steps with one, seven, and eight meanings
+  are covered.
 - `test_03a_split_capacity_short` — a split with no capable family records
   `split_capacity_short` and leaves the split unfilled, rather than moving a
   family across splits.
-- `test_03a_quota_target_unassigned` — a quota target that no program in the
-  split supports records `quota_target_unassigned`.
+- `test_03a_quota_target_unassigned` — a target whose value no program in the
+  split supports at the step count records `quota_target_unassigned`, sets the
+  ledger remaining to 0, and keeps the plan target.
+- `test_03a_quota_target_infeasible` — two programs with three face candidates
+  and a cap of 10 give a step-3 face supply of 6; a target of 8 records
+  `quota_target_infeasible` with remaining 0 and the plan target 8, while a
+  target of 5 passes. A multiple-choice target is unassigned when every
+  category has fewer than five candidates. A clue-type row with the same count
+  is not marked infeasible: its target is an occurrence count. The test also
+  covers a revision: the accepted-in-cell count lowers the new demand and the
+  accepted-by-program count lowers the remaining capacity. The test asserts the
+  `capacity_deficit` class of the detail.
 - `test_03a_step_bound_routing` — a program whose census
   `max_task_reasoning_step_count` for a target category and answer meaning is
   below a target's step count is not eligible for that target. When no program

@@ -91,8 +91,8 @@ run directory and recomputes only the `02b` units whose environment changed.
 | `generator_version` | string | Declared generator version. Not derived from git. |
 | `implementation_scope` | enum `p0`, `p1`, `p2` | Dataset implementation scope. |
 | `run_mode` | enum `release`, `dev_sample` | The run mode. A dev sample carries its own thresholds and is never exported as a release. |
-| `dev_sample` | struct, nullable | `task_target` (500), `program_count` (100, or the whole pool below 100; at least 50), and `candidate_oversampling` (1). Null for a release. |
-| `max_task_reasoning_step_count` | integer | The effective implementation-scope step cap: 5 for P0, up to 10 for a declared P1 preview. `03b` uses it as the upper bound beside the program census. |
+| `dev_sample` | struct, nullable | `task_target` (500), `program_count` (100, or the whole pool below 100; at least 50), `candidate_oversampling` (1), and `cad_model_max_share` (0.05). Null for a release. |
+| `max_task_reasoning_step_count` | integer | The highest task reasoning step count in the plan's positive share set (the `task_reasoning_step_share` keys at or below the policy's `max_task_reasoning_step_count`). It follows the policy, not a scope constant; `03b` uses it as the upper bound beside the program census. |
 | `external_dataset` | struct | `uri`, `revision`, `schema_version` of the CADEvolve Parquet cache. |
 | `selection` | struct | `SelectionPolicy` values, including `seed`, and `policy_sha256`. |
 | `plan_seed` | integer | Deterministic seed for `03a` allocate task quotas. |
@@ -543,7 +543,10 @@ For `03b` and `04`, identity is row-level, one task per row:
   reached through another request is the same row and is deduplicated by
   `task_id`.
 - `04`: `(definition_sha256, prompt template version, prompts.yaml hash,
-  release_seed, release_schema, renderer)`.
+  release_seed, release_schema, renderer)`. The `03d` selection is a
+  pipeline-stage input (`release_selection_task_set_sha256`, the sorted selected
+  task ids), not a row identity: a plan revision that selects the same tasks
+  re-renders nothing, and a changed selection re-renders the release table.
 
 The `03a` plan part hash is not an input to either. A replan changes the work
 list and leaves every accepted row valid. An upstream content change is not a
@@ -567,7 +570,7 @@ content identity, never the shard file hash.
 | `03a` | `02c` pipeline stage parts hash, `01a` metadata part hash, `01b` selection part hash, constructor version, support derivation version, fixture set hash, balance policy hash, `scope_constants` hash, parent plan hash, `plan_seed`, `planner` version. The support table hash is an output recorded in the plan, not an identity input; the live target ledger is a scheduling input, not identity. |
 | `03b` | `program_sha256`, `graph_identity_sha256`, `task_definition_schema` version, `constructor` version, `construction_seed`. The `03a` plan part hash and the request set are work-list inputs, not identity. |
 | `03d` | `03b` parts hash, target ledger hash, balance policy hash, `release_seed`, `implementation_scope`, and the selection schema version. |
-| `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version. The `03d` selection is a work-list input, not definition identity. |
+| `04` | `definition_sha256`, prompt template version, `prompts.yaml` hash, `release_seed`, `release_schema` version, `renderer` version, and `release_selection_task_set_sha256`. The selection task set is a pipeline-stage input, not a row identity. |
 | `05` | `04` pipeline stage parts hash, `01d`, `02a`, `02b`, `02c`, and `03b` failure parts hashes, `01e` external dataset manifest hash, support table hash (full validation mode), prompt template version, `prompts.yaml` hash, balance policy hash, checks policy hash, `scope_constants` hash, external benchmark hash (P1), `release_schema` version, `exporter` version. |
 
 A changed input for one program invalidates that program's downstream
@@ -636,6 +639,11 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
   inside each file is the identity check. There is no JSON index; a
   `provenance.json` beside a dev entry is a per-entry control document, not an
   index.
+- `03b` keeps a question-keyed search memo at
+  `<cache_dir>/03b-construct-task-definitions/memo/question-memo.parquet`. It is
+  not a part entry: it holds answered constructor questions, it is safe to
+  delete, and a lost entry is a re-search, not a failure. A config switch that
+  allocates a new run directory reuses it through the shared cache.
 - `generator run` defaults to a dev cache. A dev entry is a directory
   `<cache_dir>/<pipeline_stage>/dev/<dev_key>/entry/` with a `provenance.json`
   beside it. Each pipeline stage composes its own dev key, and the key omits the
@@ -713,16 +721,16 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--plan-seed` | yes | — | Deterministic task quota plan seed. |
 | `--release-seed` | yes | — | `RenderConfig.release_seed`. |
 | `--scope` | no | `p0` | `p0`, `p1`, or `p2`. |
-| `--balance` | no | `generator/config/balance.yaml` | Balance policy file. |
+| `--balance` | no | `generator/config/<scope>/balance.yaml` | Balance policy file. The scope default is `p0`; `p1` reads `generator/config/p1/balance.yaml`. |
 | `--checks` | no | `generator/config/release-checks.yaml`; `generator/config/release-checks-dev.yaml` with `--dev-sample` | Check policy file. |
-| `--scope-constants` | no | `generator/config/scope-constants.yaml` | Implementation-scope constants record. |
+| `--scope-constants` | no | `generator/config/scope-constants.yaml`; `generator/config/p1/scope-constants.yaml` for `p1` | Implementation-scope constants record. The file's `implementation_scope` must match the run's, so a P1 run passes the `p1/` record. |
 | `--coverage-fixtures` | no | `docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json` | Committed coverage fixture set. `01b` pins its `source_id` values into the active pool and `03a` derives the support table over its graphs. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
 | `--tolerance-policy` | no | `generator/config/tolerance.yaml` | Tolerance policy file. |
-| `--external-benchmark` | conditional | — | Pinned external benchmark program set. P1 only: required with `--scope p1` when `--to` includes `05`. |
-| `--external-benchmark-id` | conditional | — | Benchmark name. Required with `--external-benchmark`. |
-| `--external-benchmark-revision` | conditional | — | Benchmark revision. Required with `--external-benchmark`. |
-| `--external-benchmark-split` | conditional | — | Declared benchmark split. Required with `--external-benchmark`. |
+| `--external-benchmark` | no | — | Pinned external benchmark program set, recorded as release provenance when supplied. P1 only; `05` reads no check from it at P1. |
+| `--external-benchmark-id` | no | — | Benchmark name. Passed with `--external-benchmark`. |
+| `--external-benchmark-revision` | no | — | Benchmark revision. Passed with `--external-benchmark`. |
+| `--external-benchmark-split` | no | — | Declared benchmark split. Passed with `--external-benchmark`. |
 | `--review-ledger` | no | `<run_dir>/05-validate-and-export-release/review-ledger.parquet` | Dataset release task review ledger read by `05` under the `full` validation mode. |
 | `--residual-ledger` | no | `<run_dir>/05-validate-and-export-release/residual-ledger.parquet` | Dataset release geometry residual ledger read by `05` under the `full` validation mode. |
 | `--known-misses` | no | none | JSON document of the enforced release-check misses the owner accepts, with the reason and owner of each. `05` copies the measured counts from the report row; an entry that matches no enforced miss is an input error. |
@@ -772,9 +780,10 @@ an unknown field is a usage error. The manifest records the effective values
 and the canonical hash.
 
 `--external-benchmark` names a Parquet program set, not a config file. It is a
-P1 input; a P0 run does not pass it. At P1 run start the orchestrator hashes its
-bytes and records `external_benchmark` with the URI, name, revision, split, and
-hash in `run.json`. `05` re-reads that path and rejects a file whose hash
+P1 input; a P0 run does not pass it, and a P1 run that reaches `05` does not
+require it. When supplied, the orchestrator hashes its bytes at run start and
+records `external_benchmark` with the URI, name, revision, split, and hash in
+`run.json`. `05` re-reads that path and rejects a file whose hash
 differs, so a resume cannot silently check against a different set.
 
 `--review-ledger` and `--residual-ledger` name the two human and sampled control
@@ -805,17 +814,22 @@ there is no separate CLI target-override language. The mode sets:
 dev_sample_task_target      = 500
 dev_sample_program_count    = 100
 dev_candidate_oversampling  = 1
+dev_cad_model_max_share     = 0.05
 ```
 
 The program slice is the first 100 programs of the stable hash order, or the
 whole pool when it is smaller; fewer than 50 is a dev input error. The run
-manifest records the mode, target, program count, and oversampling, and marks
-the output `dev_sample`. A dev sample is never exported as a release.
+manifest records the mode, target, program count, oversampling, and per-program
+share, and marks the output `dev_sample`. A dev sample is never exported as a
+release.
 
 The mode sets `release.tasks_min = 500`, `release.programs_min = 50`,
-`active_count = 100`, and `usable_floor = 50` for the run and records them in
-the manifest and the plan. `05` runs its normal path with the `--checks` file;
-in this mode `--checks` defaults to `generator/config/release-checks-dev.yaml`.
+`release.cad_model_max_share = 0.05`, `active_count = 100`, and
+`usable_floor = 50` for the run and records them in the manifest and the plan.
+The 5% share is the dev analogue of the release's 1% guard: 25 tasks per
+program instead of 5, so the sample can show a program's range. `05` runs its
+normal path with the `--checks` file; in this mode `--checks` defaults to
+`generator/config/release-checks-dev.yaml`.
 The dev checks file uses the same schema as `release-checks.yaml`, reads those
 dev thresholds through the usual paths, and marks the release-only rows
 `not_applicable` with a reason. There is no dev-only `05` code path.

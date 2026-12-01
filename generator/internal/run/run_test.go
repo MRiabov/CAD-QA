@@ -109,37 +109,16 @@ func TestRunRejectsUnknownForce(t *testing.T) {
 	}
 }
 
-func TestRunRequiresExternalBenchmarkForRelease(t *testing.T) {
+// TestRunDoesNotRequireAnExternalBenchmarkForRelease pins that a P1 run whose
+// range includes 05 validates without a benchmark set. 05 reads no check that
+// would use one at P1 and records null identity fields, so the requirement was
+// removed (DS-ADR-19, amended 2026-12-02). The run itself still fails on the
+// missing dataset path; only the flag requirement is under test.
+func TestRunDoesNotRequireAnExternalBenchmarkForRelease(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := Main(context.Background(), append(baseRunArgs(), "--scope", "p1"), &stdout, &stderr)
-	if code != ExitBlocked {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
-	}
-	if !strings.Contains(stderr.String(), "--external-benchmark") {
-		t.Fatalf("stderr = %q", stderr.String())
-	}
-}
-
-func TestRunRequiresExternalBenchmarkSplitForRelease(t *testing.T) {
-	args := []string{
-		"run",
-		"--external-dataset", "cache",
-		"--external-dataset-revision", "rev",
-		"--selection-policy", "selection.yaml",
-		"--plan-seed", "1",
-		"--release-seed", "2",
-		"--scope", "p1",
-		"--external-benchmark", "bench",
-		"--external-benchmark-id", "bench-id",
-		"--external-benchmark-revision", "bench-rev",
-	}
-	var stdout, stderr bytes.Buffer
-	code := Main(context.Background(), args, &stdout, &stderr)
-	if code != ExitBlocked {
-		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
-	}
-	if !strings.Contains(stderr.String(), "--external-benchmark-split") {
-		t.Fatalf("stderr = %q", stderr.String())
+	Main(context.Background(), append(baseRunArgs(), "--scope", "p1"), &stdout, &stderr)
+	if strings.Contains(stderr.String(), "--external-benchmark") {
+		t.Fatalf("a P1 release run still requires a benchmark set: %q", stderr.String())
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -17,6 +18,7 @@ import (
 	fetch_program_pool "github.com/MRiabov/CAD-QA/generator/internal/stages/01-external-dataset-etl/01c-fetch-program-pool"
 	write_external_dataset_manifest "github.com/MRiabov/CAD-QA/generator/internal/stages/01-external-dataset-etl/01e-write-external-dataset-manifest"
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
+	allocate_task_quotas "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03a-allocate-task-quotas"
 	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
 	render_prompt_and_choices "github.com/MRiabov/CAD-QA/generator/internal/stages/04-render-prompt-and-choices"
 	validate_and_export_release "github.com/MRiabov/CAD-QA/generator/internal/stages/05-validate-and-export-release"
@@ -44,6 +46,8 @@ func (e *environment) runPipelineStageImpl(ctx context.Context, pipelineStage io
 		return e.pipelineStage03a(ctx)
 	case iocontracts.Stem03bConstructTaskDefinitions:
 		return e.pipelineStage03b(ctx)
+	case iocontracts.Stem03dSelectReleaseTasks:
+		return e.pipelineStage03d(ctx)
 	case iocontracts.Stem04RenderPromptAndChoices:
 		return e.pipelineStage04(ctx)
 	case iocontracts.Stem05ValidateAndExportRelease:
@@ -92,6 +96,12 @@ func (e *environment) pipelineStage01b(ctx context.Context) (pipelineStageResult
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
+	}
+	if e.manifest.RunMode == iocontracts.RunModeDevSample && result.Active < DevSampleProgramFloor {
+		return pipelineStageResult{}, &UsageError{Message: fmt.Sprintf(
+			"--dev-sample needs at least %d programs; the selection policy supplied %d",
+			DevSampleProgramFloor, result.Active,
+		)}
 	}
 	return pipelineStageResult{RowCount: int64(result.Active), Outputs: map[string]string{"part": result.PartPath}}, nil
 }
@@ -340,6 +350,22 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	balance, err := e.effectiveBalance()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	acceptedDefinitions, err := e.taskDefinitions()
+	if err != nil {
+		return pipelineStageResult{}, err
+	}
+	pipelineStageDir := shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions)
+	// The question memo is shared across runs through the cache, so a config
+	// switch that allocates a new run directory reuses the answers it already
+	// has. A no-cache run re-searches.
+	memoPath := ""
+	if !e.cache.Disabled && e.cache.Root != "" {
+		memoPath = filepath.Join(e.cache.Root, string(iocontracts.Stem03bConstructTaskDefinitions), "memo", construct_task_definitions.QuestionMemoFileName)
+	}
 	result, err := construct_task_definitions.Run(ctx, construct_task_definitions.Input{
 		Programs:                  programs,
 		Plan:                      plan,
@@ -359,16 +385,28 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		GeneratorVersion:          e.manifest.GeneratorVersion,
 		ConstructionSeed:          e.manifest.PlanSeed,
 		Limits:                    limits,
-		LedgerPath:                filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		LedgerPath:                filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), allocate_task_quotas.TargetLedgerFileName),
+		CapabilityProfilePath:     filepath.Join(pipelineStageDir, construct_task_definitions.CapabilityProfileFileName),
+		CostsPath:                 filepath.Join(pipelineStageDir, construct_task_definitions.CostsFileName),
+		MemoPath:                  memoPath,
+		Fill:                      balance.Fill,
+		ProgramTaskCap:            programTaskCapFor(plan.ReleaseTaskCount, balance.Release.CadModelMaxShare),
+		AcceptedDefinitions:       acceptedDefinitions,
 		Dev:                       e.definitionDevCache(plan),
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
 	outputs := map[string]string{
-		"part_count":     fmt.Sprintf("%d", len(result.PartPaths)),
-		"deficit_count":  fmt.Sprintf("%d", result.DeficitCount),
-		"deficit_ledger": filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		"part_count":       fmt.Sprintf("%d", len(result.PartPaths)),
+		"deficit_count":    fmt.Sprintf("%d", result.DeficitCount),
+		"fill_rounds":      fmt.Sprintf("%d", result.Rounds),
+		"budget_spent":     fmt.Sprintf("%t", result.BudgetSpent),
+		"profile_rows":     fmt.Sprintf("%d", result.CapabilityProfileRows),
+		"memo_hits":        fmt.Sprintf("%d", result.MemoHits),
+		"memo_searches":    fmt.Sprintf("%d", result.MemoSearches),
+		"target_ledger":    filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), allocate_task_quotas.TargetLedgerFileName),
+		"capability_table": filepath.Join(pipelineStageDir, construct_task_definitions.CapabilityProfileFileName),
 	}
 	for reason, count := range result.RejectionCounts {
 		outputs["rejected_"+reason] = fmt.Sprintf("%d", count)
@@ -382,6 +420,8 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 		FlushCount:      result.FlushCount,
 		UnitsReused:     result.UnitsReused,
 		UnitsRecomputed: result.UnitsRecomputed,
+		MemoHits:        result.MemoHits,
+		MemoSearches:    result.MemoSearches,
 		Outputs:         outputs,
 	}, nil
 }
@@ -403,6 +443,23 @@ func (e *environment) pipelineStage04(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	// 04 renders the 03d selection. The selection record is optional until
+	// 03d is a selectable stage: a run that has not produced one renders the
+	// whole pool, which is the dev path.
+	selectionPath := ""
+	if _, statErr := os.Stat(e.releaseSelectionPath()); statErr == nil {
+		selectionPath = e.releaseSelectionPath()
+	}
+	if selectionPath != "" && e.committedPartsDirectory == "" {
+		// The release table is derived from the selected set, not an append-only
+		// content table. When 04 runs with a selection, replace the prior table;
+		// otherwise a re-selection that drops a task leaves the dropped row in
+		// an older revision and the release no longer matches the selection.
+		partsDirectory := shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem04RenderPromptAndChoices)
+		if err := os.RemoveAll(partsDirectory); err != nil {
+			return pipelineStageResult{}, fmt.Errorf("clear the 04 release table: %w", err)
+		}
+	}
 	resume, err := e.releaseRowResume()
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -422,6 +479,7 @@ func (e *environment) pipelineStage04(ctx context.Context) (pipelineStageResult,
 		FlushPolicy:            e.flushPolicy(),
 		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem04RenderPromptAndChoices),
 		GeneratorVersion:       e.manifest.GeneratorVersion,
+		SelectionPath:          selectionPath,
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
@@ -441,7 +499,7 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
-	balance, err := shared.LoadBalancePolicy(e.options.Balance)
+	balance, err := e.effectiveBalance()
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
@@ -469,6 +527,10 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	tableParts, err := e.successParts(iocontracts.Stem04RenderPromptAndChoices)
 	if err != nil {
 		return pipelineStageResult{}, err
+	}
+	selectionPath := ""
+	if _, statErr := os.Stat(e.releaseSelectionPath()); statErr == nil {
+		selectionPath = e.releaseSelectionPath()
 	}
 	failureParts, err := e.allFailureParts()
 	if err != nil {
@@ -499,9 +561,10 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 		PromptTemplateVersion:  templates.Version,
 		ExternalManifestPath:   filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem01eWriteExternalDatasetManifest), "external-dataset-manifest.json"),
 		ReleaseTableParts:      tableParts,
+		SelectionPath:          selectionPath,
 		FailurePartPaths:       failureParts,
 		CompletenessParts:      completenessParts,
-		DeficitLedgerPath:      filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions), "deficit-ledger.json"),
+		TargetLedgerPath:       filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), allocate_task_quotas.TargetLedgerFileName),
 		SupportTablePath:       filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet"),
 		PlanPartPaths:          planParts,
 		KnownMisses:            knownMisses,
@@ -780,4 +843,15 @@ func (e *environment) pipelineStageIdentityValue(pipelineStage iocontracts.Pipel
 		return ""
 	}
 	return identity
+}
+
+// programTaskCapFor is the per-program cap at a release target: the release 1%
+// guard, or the dev 5% share. A top-up raises the target, so the cap reads the
+// plan's release count, not the policy file's.
+func programTaskCapFor(releaseTaskCount int, share float64) int {
+	cap := shared.FloorShare(share, releaseTaskCount)
+	if cap < 1 {
+		return 1
+	}
+	return cap
 }

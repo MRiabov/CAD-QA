@@ -49,7 +49,14 @@ TRANSFORM:
 - `supported_values(s, d)` is the support-table derivation's output, filtered by
   `implementation_scope`; `03a` derives it in-process and writes the table, and
   does not read the table as a planning input
-- a value above the release scope has no supported row
+- a value above the release scope has no supported row; the step rows are the
+  policy's declared step set, so a 1–5 policy table stops at 5 and a policy
+  that enables 6–10 carries those step rows
+- a plan that declares 7–9 needs a policy whose step set includes them; a
+  declared step with no supported row in the scoped table is an input error
+- a cell that produced no definition with at least one candidate unresolved on
+  the cover-search cap is `unknown_budget`; `no_valid_construction` requires
+  every attempted candidate to be resolved
 - a fixture program with no accepted graph fails `03a` and names the fixture
 - the plan records `support_schema_version` and `support_table_sha256`, and `05`
   must read the same pair
@@ -58,10 +65,13 @@ TRANSFORM:
   are not the release gate for the missing capability
 - a capability is present only when the graph asserts the relation or
   measurement and its evidence is present
+- the census is a necessary bound, not an existence proof; the plan's supply
+  check (`c-quota-allocation.md#plan-acceptance`) sums it over eligible
+  programs, and a target above that sum is a declared miss, not a deficit
 - pair elements exist only for the pairs the pair emission rule allows
 
 WRITE:
 
-- `support/support.parquet` — one row per dimension value and task reasoning
-  step count, filtered to `implementation_scope`
+- `support/support.parquet` — one row per in-scope dimension value and each
+  step in the policy's declared step set
 - the census and capability profiles are fields of `TaskQuotaPlan`

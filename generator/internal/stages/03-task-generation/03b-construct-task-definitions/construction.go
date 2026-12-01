@@ -12,9 +12,13 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// errConstructionBudget reports that a cost constant stopped an attempt. It is
-// a deficit with detail `construction_budget`, not a failure row.
+// errConstructionBudget reports that the validity recheck budget stopped an
+// attempt. It is a deficit with the `attempt_gate` stop detail, not a failure row.
 var errConstructionBudget = errors.New("construction budget exhausted")
+
+// errSearchBudget reports that the request's cover-search expansion cap stopped
+// an attempt. It is a deficit with detail `search_budget`, not a failure row.
+var errSearchBudget = errors.New("cover-search budget exhausted")
 
 // targetBindingFor binds one target entity. A region target also records its
 // sign, so 04 can name the material instead of the graph noun (DS-REQ-47).
@@ -36,22 +40,30 @@ func targetBindingFor(graph *graphView, category iocontracts.TargetCategory, ent
 type rejection struct {
 	reason string
 	detail string
+	// provenNone marks a search that exhausted the candidate space without a
+	// chain. The memo stores it as proven_none; a structural no_cover and a
+	// cap-stopped search are not proven_none.
+	provenNone bool
 }
 
 // constructionPass is one program's construction work for one plan revision: the
 // graph, the census, and the projected candidate rows are loaded once (TG-10).
 type constructionPass struct {
-	graph        *graphView
-	program      ProgramGraph
-	plan         iocontracts.TaskQuotaPlan
-	seed         int64
-	projections  map[projectionKey]*projection
-	specs        map[projectionKey][]factSpec
-	factSet      map[projectionKey][]evaluatedClue
-	attempts     int
-	attemptLimit int
-	limits       shared.ConstructionLimits
-	costs        []constructionCost
+	graph           *graphView
+	program         ProgramGraph
+	plan            iocontracts.TaskQuotaPlan
+	seed            int64
+	projections     map[projectionKey]*projection
+	specs           map[projectionKey][]factSpec
+	factSet         map[projectionKey][]evaluatedClue
+	attempts        int
+	attemptLimit    int
+	attemptsBlocked bool
+	limits          shared.ConstructionLimits
+	memo            *questionMemo
+	costs           []constructionCost
+	currentWanted   map[int]bool
+	pendingHarvests []iocontracts.TaskDefinition
 }
 
 // constructionCost is one attempt's observed search size, so the cost constants
@@ -151,6 +163,9 @@ func (p *constructionPass) evaluatedFactSet(projected *projection) ([]evaluatedC
 // witness. The budget is per program pass, a deterministic share of the
 // family-and-step budget, so parallel passes cannot race for it.
 func (p *constructionPass) canAttempt() bool {
+	if p.attemptsBlocked {
+		return false
+	}
 	if p.attemptLimit <= 0 {
 		return true
 	}
@@ -162,44 +177,41 @@ func (p *constructionPass) takeAttempt() {
 }
 
 // constructWitness searches for a chain of exactly clueCount clues and returns
-// the definition, a rejection, or errConstructionBudget.
-func (p *constructionPass) constructWitness(projected *projection, witness, clueCount int) (iocontracts.TaskDefinition, *rejection, error) {
-	p.costs = append(p.costs, constructionCost{
-		Category:   projected.category,
-		Meaning:    projected.meaning,
-		Steps:      clueCount + answerStepCount(projected.meaning),
-		Candidates: projected.size(),
-	})
-	if projected.rows[witness].text == unmeasuredAnswerText {
-		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: "the witness has no measurable answer"}, nil
+// the definition, a rejection, errSearchBudget, or errConstructionBudget.
+func (p *constructionPass) constructWitness(projected *projection, witness, clueCount int, searchBudgets ...int) (iocontracts.TaskDefinition, *rejection, error) {
+	searchBudget := 0
+	if len(searchBudgets) > 0 {
+		searchBudget = searchBudgets[0]
 	}
-	possible := projected.all()
-	group := projected.answerGroup(witness)
-	if clueCount > maximumClueSteps(projected) {
-		return iocontracts.TaskDefinition{}, &rejection{
-			reason: "no_cover",
-			detail: fmt.Sprintf("%d clues exceed the %d-clue bound of the %d distinct answers", clueCount, maximumClueSteps(projected), projected.distinctAnswers(possible)),
-		}, nil
-	}
-	if clueCount == 0 {
-		// The direct binding names one candidate: a category with one instance.
-		if possible.count() != 1 {
-			return iocontracts.TaskDefinition{}, &rejection{reason: "target_binding_unambiguous", detail: "the direct binding resolves to more than one entity"}, nil
-		}
-		if !possible.covers(group) {
-			return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: "the direct binding does not leave the answer unique"}, nil
-		}
-		return p.definitionFor(projected, witness, nil, possible)
-	}
-	factSet, err := p.evaluatedFactSet(projected)
+	chain, harvests, rejected, err := p.searchCover(projected, witness, clueCount, searchBudget)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
+	possible := projected.all()
+	p.pendingHarvests = p.harvestDefinitions(projected, witness, possible, harvests)
+	if rejected != nil {
+		return iocontracts.TaskDefinition{}, rejected, nil
+	}
+	if clueCount == 0 {
+		return p.definitionFor(projected, witness, nil, possible)
+	}
+	definition, rejected, err := p.definitionFor(projected, witness, canonicalChain(possible, chain), possible)
+	if err != nil {
+		return iocontracts.TaskDefinition{}, nil, err
+	}
+	return definition, rejected, nil
+}
+
+// witnessFacts is the fact set the witness can use. A clue must not print the
+// answer: the constructor knows the witness and the threshold text, so it drops
+// such a clue here rather than leave 05 to reject the release row; a threshold
+// that rounds onto the answer's value is also false for the witness.
+func (p *constructionPass) witnessFacts(projected *projection, witness int) ([]evaluatedClue, error) {
+	factSet, err := p.evaluatedFactSet(projected)
+	if err != nil {
+		return nil, err
+	}
 	facts := factsTrueOf(factSet, witness, p.limits.Facts)
-	// A clue must not print the answer. The constructor knows the witness and
-	// the threshold text, so it drops such a clue here rather than leave 05 to
-	// reject the release row; a threshold that rounds onto the answer's value is
-	// also false for the witness.
 	if answerText := numericAnswerText(projected.answerValue(witness)); answerText != "" {
 		kept := facts[:0]
 		for _, fact := range facts {
@@ -209,19 +221,115 @@ func (p *constructionPass) constructWitness(projected *projection, witness, clue
 		}
 		facts = kept
 	}
+	return facts, nil
+}
+
+// probeCover runs the bounded cover search at one probe step and reports only
+// whether a first cover exists. It writes no definition and runs no validity
+// check: the probe measures the cell, not a task.
+func (p *constructionPass) probeCover(projected *projection, clueCount, searchBudget int) (iocontracts.ProbeStatus, error) {
+	_, _, rejected, err := p.searchCover(projected, 0, clueCount, searchBudget)
+	if errors.Is(err, errSearchBudget) {
+		return iocontracts.ProbeUnknownBudget, nil
+	}
+	if err != nil {
+		return iocontracts.ProbeNotRun, err
+	}
+	if rejected != nil {
+		return iocontracts.ProbeNone, nil
+	}
+	return iocontracts.ProbeMeasured, nil
+}
+
+// searchCover is the shared bounded cover search. It records one cost sample,
+// returns the chain and any shorter first covers, and reports a structural
+// rejection or errSearchBudget. A nil chain with no rejection is the direct
+// binding's zero-clue cover.
+func (p *constructionPass) searchCover(projected *projection, witness, clueCount, searchBudget int) ([]evaluatedClue, map[int][]evaluatedClue, *rejection, error) {
+	p.pendingHarvests = nil
+	p.costs = append(p.costs, constructionCost{
+		Category:   projected.category,
+		Meaning:    projected.meaning,
+		Steps:      clueCount + answerStepCount(projected.meaning),
+		Candidates: projected.size(),
+	})
+	if projected.rows[witness].text == unmeasuredAnswerText {
+		return nil, nil, &rejection{reason: "no_cover", detail: "the witness has no measurable answer"}, nil
+	}
+	possible := projected.all()
+	group := projected.answerGroup(witness)
+	if clueCount > maximumClueSteps(projected) {
+		return nil, nil, &rejection{
+			reason: "no_cover",
+			detail: fmt.Sprintf("%d clues exceed the %d-clue bound of the %d distinct answers", clueCount, maximumClueSteps(projected), projected.distinctAnswers(possible)),
+		}, nil
+	}
+	if clueCount == 0 {
+		// The direct binding names one candidate: a category with one instance.
+		if possible.count() != 1 {
+			return nil, nil, &rejection{reason: "target_binding_unambiguous", detail: "the direct binding resolves to more than one entity"}, nil
+		}
+		if !possible.covers(group) {
+			return nil, nil, &rejection{reason: "no_cover", detail: "the direct binding does not leave the answer unique"}, nil
+		}
+		return nil, nil, nil, nil
+	}
+	facts, err := p.witnessFacts(projected, witness)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	p.recordCost(func(sample *constructionCost) { sample.Facts = len(facts) })
 	if len(facts) < clueCount {
-		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount)}, nil
+		return nil, nil, &rejection{reason: "no_cover", detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount)}, nil
 	}
-	chain, exhausted, expansions := searchChain(possible, group, facts, projected, witness, clueCount, p.limits.Expansions)
+	maxExpansions := p.limits.Expansions
+	if searchBudget > 0 && searchBudget < maxExpansions {
+		maxExpansions = searchBudget
+	}
+	chain, harvests, exhausted, expansions := searchChainWithHarvest(
+		possible, group, facts, projected, witness, clueCount, maxExpansions,
+		answerStepCount(projected.meaning), p.currentWanted,
+	)
 	p.recordCost(func(sample *constructionCost) { sample.Expansions = expansions })
 	if exhausted {
-		return iocontracts.TaskDefinition{}, nil, errConstructionBudget
+		return nil, nil, nil, errSearchBudget
 	}
 	if chain == nil {
-		return iocontracts.TaskDefinition{}, &rejection{reason: "no_cover", detail: fmt.Sprintf("no %d-clue chain leaves the answer unique", clueCount)}, nil
+		return nil, harvests, &rejection{
+			reason:     "no_cover",
+			detail:     fmt.Sprintf("no %d-clue chain leaves the answer unique", clueCount),
+			provenNone: true,
+		}, nil
 	}
-	return p.definitionFor(projected, witness, canonicalChain(possible, chain), possible)
+	return chain, harvests, nil, nil
+}
+
+// harvestDefinitions builds the shorter first-cover tasks the search recorded.
+// A harvest that fails a validity gate is skipped; it is not a target failure.
+func (p *constructionPass) harvestDefinitions(projected *projection, witness int, possible mask, harvests map[int][]evaluatedClue) []iocontracts.TaskDefinition {
+	if len(harvests) == 0 {
+		return nil
+	}
+	steps := make([]int, 0, len(harvests))
+	for step := range harvests {
+		steps = append(steps, step)
+	}
+	sort.Ints(steps)
+	definitions := make([]iocontracts.TaskDefinition, 0, len(steps))
+	for _, step := range steps {
+		definition, rejected, err := p.definitionFor(projected, witness, canonicalChain(possible, harvests[step]), possible)
+		if err != nil {
+			if errors.Is(err, errConstructionBudget) {
+				break
+			}
+			continue
+		}
+		if rejected != nil || definition.TaskID == "" {
+			continue
+		}
+		definitions = append(definitions, definition)
+	}
+	return definitions
 }
 
 // rejectUnsupportedClueCombinations rejects a pinned chain that uses a
@@ -295,13 +403,13 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if len(chain) > p.limits.Rechecks {
 		return iocontracts.TaskDefinition{}, nil, errConstructionBudget
 	}
-	// A CadQuery profile target is always bound by a clue. A CadQuery profile
+	// A CadQuery capabilityProfile target is always bound by a clue. A CadQuery capabilityProfile
 	// is a construction-only entity and its area is a 2D sketch property, so a
-	// 0-clue CadQuery profile task is a shortcut, not a shape-dependent answer.
+	// 0-clue CadQuery capabilityProfile task is a shortcut, not a shape-dependent answer.
 	if len(chain) == 0 && projected.category == iocontracts.TargetCadQueryProfile {
 		return iocontracts.TaskDefinition{}, &rejection{
 			reason: "no_cover",
-			detail: "a CadQuery profile target needs a clue; a 0-clue CadQuery profile task is a shortcut",
+			detail: "a CadQuery capabilityProfile target needs a clue; a 0-clue CadQuery capabilityProfile task is a shortcut",
 		}, nil
 	}
 	p.recordCost(func(sample *constructionCost) { sample.Rechecks = len(chain) })
@@ -460,6 +568,24 @@ func (p *constructionPass) stepAssignment(steps int) (int, iocontracts.Subset, e
 		return steps, iocontracts.SubsetWarmup, nil
 	}
 	return steps, iocontracts.SubsetMain, nil
+}
+
+// applyAssignment refreshes the scheduling fields a replan can change. The
+// definition identity excludes them (TG-3), so a memo replay keeps its task and
+// definition hash while it moves to the current plan, family, split, and
+// subset.
+func (p *constructionPass) applyAssignment(definition *iocontracts.TaskDefinition) error {
+	steps, subset, err := p.stepAssignment(definition.TaskReasoningStepCount)
+	if err != nil {
+		return err
+	}
+	definition.TaskReasoningStepCount = steps
+	definition.Subset = subset
+	definition.Split = p.program.Split
+	definition.CadevolveProgramFamilyID = p.program.CadevolveProgramFamilyID
+	definition.Provenance.PlanVersion = p.plan.PlanVersion
+	definition.Provenance.BalancePolicyVersion = p.plan.BalancePolicyVersion
+	return nil
 }
 
 // chainBindings records the set each clue leaves, keyed by its clue ID. The

@@ -1,10 +1,10 @@
 // Package allocate_task_quotas implements 03a allocate task quotas.
 //
-// This is the full P0 task vocabulary plan revision. It replaces the M2-only
-// revision: it derives the program capability census from the graph tables,
-// stores it in the plan for 03b, and names every P0 cell the census supports
-// through task reasoning step 5. The support table and the expansion/deficit
-// loop remain P0-W5 work.
+// The package derives the program capability census and the task reasoning step
+// support table, allocates the release and candidate targets of
+// c-quota-allocation.md, assigns each program family to one split with a
+// capacity, and initializes the live target ledger. The plan stores immutable
+// targets; the ledger carries the accepted and remaining counts.
 package allocate_task_quotas
 
 import (
@@ -29,9 +29,27 @@ type Input struct {
 	PlanSeed            int64
 	ImplementationScope iocontracts.ImplementationScope
 	OutputPath          string
+	// TargetLedgerPath is where the plan's live target ledger is initialized.
+	// 03b updates it and 03c rewrites its decisions, so it is required.
+	TargetLedgerPath string
 	// PlanVersion is the revision this derive writes. Zero uses the initial
-	// PlanVersion; a slow-loop replan passes the prior revision plus one.
+	// PlanVersion; a slow-loop replan or a top-up passes the prior revision plus
+	// one.
 	PlanVersion int
+	// ParentPlanVersion names the plan this revision replaces. Nil uses the
+	// initial parent.
+	ParentPlanVersion *int
+	// ReleaseTaskCount overrides the balance policy's release target. Zero uses
+	// release.tasks_min; a top-up passes the previous plan's target plus N.
+	ReleaseTaskCount int
+	// MaxTaskReasoningStepCount is the manifest's configured step cap. Zero
+	// takes the highest step the support table supports. The plan never exceeds
+	// the support table's steps.
+	MaxTaskReasoningStepCount int
+	// ResetExpansionRound starts a top-up's expansion budget afresh. A slow-loop
+	// replan keeps the round, because one plan's budget bounds that loop; a
+	// top-up is new demand for the same graphs.
+	ResetExpansionRound bool
 	// SupportPath is where the derivation writes support/support.parquet. The
 	// plan records its hash, so it is required.
 	SupportPath string
@@ -40,6 +58,13 @@ type Input struct {
 	SupportFixtures []SupportFixtureRef
 	// SupportFixtureSetSHA256 is the manifest's hash of the fixture program set.
 	SupportFixtureSetSHA256 iocontracts.Sha256
+	// AcceptedTasks is the committed 03b projection the supply check reads on a
+	// plan revision. The initial plan passes none.
+	AcceptedTasks []AcceptedTask
+	// PreviousFamilyAssignment is the split every family had in the plan this
+	// revision replaces. A family with accepted tasks keeps its split
+	// (d-replan.md#replanning-after-a-deficit); the initial plan passes none.
+	PreviousFamilyAssignment map[string]iocontracts.Split
 	// Limits are the constructor's four count bounds, read from the
 	// scope-constants record. The support derivation runs the same constructor.
 	Limits                 shared.ConstructionLimits
@@ -69,14 +94,16 @@ type ProgramGraph struct {
 
 // Output is the written plan.
 type Output struct {
-	PartPath     string
-	TaskCount    int
-	PlanVersion  int
-	FamilyCount  int
-	EntityCounts map[iocontracts.TargetCategory]int
+	PartPath         string
+	TaskCount        int
+	CandidateCount   int
+	PlanVersion      int
+	FamilyCount      int
+	QuotaTargetCount int
+	EntityCounts     map[iocontracts.TargetCategory]int
 }
 
-// Run derives the census and writes the full P0 task quota plan.
+// Run derives the census and writes the target plan and the live target ledger.
 func Run(ctx context.Context, input Input) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
@@ -84,10 +111,28 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if len(input.Programs) == 0 {
 		return Output{}, fmt.Errorf("03a needs at least one program graph")
 	}
+	if input.TargetLedgerPath == "" {
+		return Output{}, fmt.Errorf("03a needs a target ledger path")
+	}
 	programs, err := orderedPrograms(input.Programs)
 	if err != nil {
 		return Output{}, err
 	}
+	releaseTaskCount := input.Balance.Release.TasksMin
+	if input.ReleaseTaskCount > 0 {
+		releaseTaskCount = input.ReleaseTaskCount
+	}
+	planVersion := PlanVersion
+	if input.PlanVersion > 0 && input.PlanVersion != PlanVersion {
+		planVersion = input.PlanVersion
+	}
+	parentVersion := ParentPlanVersion
+	if input.ParentPlanVersion != nil {
+		parentVersion = *input.ParentPlanVersion
+	} else if planVersion != PlanVersion {
+		parentVersion = planVersion - 1
+	}
+	oversampling := input.Balance.Release.CandidateOversampling
 	entriesByProgram, err := censusPrograms(ctx, input, programs)
 	if err != nil {
 		return Output{}, err
@@ -104,101 +149,149 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}
 	sort.Strings(familyIDs)
 
-	perProgram := perProgramTaskQuota(input.Balance.Release.TasksMin, len(programs))
+	perProgramCap := programTaskCapForRelease(input.Balance, releaseTaskCount)
 	profiles := map[string]iocontracts.FamilyProfile{}
 	capacities := map[string]int{}
 	for _, family := range familyIDs {
 		members := families[family]
-		capacity := familyTaskCapacity(len(members), perProgram, 1.0)
+		capacity := familyTaskCapacity(len(members), perProgramCap)
 		capacities[family] = capacity
-		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, perProgram, capacity)
+		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, capacity)
 	}
 	support, supportSchemaVersion, supportTableSHA256, err := deriveRunSupport(ctx, input, programs)
 	if err != nil {
 		return Output{}, err
 	}
 	if len(support.steps) == 0 {
-		return Output{}, fmt.Errorf("03a found no P0 cell the coverage fixture set can construct")
+		return Output{}, fmt.Errorf("03a found no supported cell the coverage fixture set can construct")
 	}
-	shares, err := stepShares(input.Balance, input.ImplementationScope, support.steps)
+	shares, err := stepShares(input.Balance, support.steps)
 	if err != nil {
 		return Output{}, err
 	}
-	quotas := stepQuotas(input.Balance.Release.TasksMin, shares, input.PlanSeed)
-	targets, clueQuotas, clueOccurrences := globalTargets(input.Balance, support, quotas, input.Balance.Release.TasksMin, input.PlanSeed)
-	releaseSplits := splitTargets(input.Balance, input.Balance.Release.TasksMin, input.PlanSeed)
-	assignment := assignFamilySplits(familyIDs, capacities, releaseSplits, input.PlanSeed)
-	familyQuotas := allocateFamilyQuotas(familyIDs, capacities, assignment, releaseSplits, input.PlanSeed)
+	candidateCount := candidateTaskTarget(releaseTaskCount, oversampling)
+	releaseSplits := splitTargets(input.Balance, releaseTaskCount, input.PlanSeed)
+	candidateSplits := splitTargets(input.Balance, candidateCount, input.PlanSeed)
+	releaseStepQuotas := map[iocontracts.Split]map[int]int{}
+	candidateStepQuotas := map[iocontracts.Split]map[int]int{}
+	for _, split := range splitOrder() {
+		releaseStepQuotas[split] = stepQuotas(releaseSplits[split], shares, input.PlanSeed)
+		candidateStepQuotas[split] = stepQuotas(candidateSplits[split], shares, input.PlanSeed)
+	}
+	allocation := allocateQuotaTargets(
+		input.Balance, support, releaseStepQuotas, candidateStepQuotas,
+		releaseSplits, input.PlanSeed, oversampling,
+	)
+	acceptedByProgram := map[string]int{}
+	for _, task := range input.AcceptedTasks {
+		acceptedByProgram[task.ProgramSHA256]++
+	}
+	pinnedFamilies := map[string]iocontracts.Split{}
+	for _, family := range familyIDs {
+		for _, program := range families[family] {
+			if acceptedByProgram[program.ProgramSHA256] == 0 {
+				continue
+			}
+			if split, ok := input.PreviousFamilyAssignment[family]; ok {
+				pinnedFamilies[family] = split
+			}
+			break
+		}
+	}
+	assignment := assignFamilySplits(familyIDs, capacities, releaseSplits, input.PlanSeed, pinnedFamilies)
 
-	assignments := map[string]iocontracts.FamilyAssignment{}
-	budgets := []iocontracts.ConstructionAttemptBudget{}
 	entityCounts := map[iocontracts.TargetCategory]int{}
-	plannedTasks := 0
+	familyAssignments := map[string]iocontracts.FamilyAssignment{}
+	splitCapacity := map[iocontracts.Split]int{}
 	for _, family := range familyIDs {
 		familyProfile := profiles[family]
 		split := assignment[family]
 		familyProfile.Split = &split
 		profiles[family] = familyProfile
-		supportedSteps := supportedStepCounts(familyProfile)
-		stepQuotas := familyStepQuotas(family, familyQuotas[family], shares, supportedSteps, input.PlanSeed)
-		familyTaskQuota := 0
-		for _, step := range supportedSteps {
-			familyTaskQuota += stepQuotas[step]
-		}
-		assignments[family] = iocontracts.FamilyAssignment{
+		familyAssignments[family] = iocontracts.FamilyAssignment{
 			CadevolveProgramFamilyID: family,
 			Split:                    split,
-			TaskQuota:                familyTaskQuota,
-			TaskReasoningStepQuotas:  stepQuotas,
-			QuotaTargets:             familyTargets(familyProfile, stepQuotas, support, input.Balance, input.PlanSeed),
+			ProgramCount:             familyProfile.ProgramCount,
+			FamilyTaskCapacity:       capacities[family],
 		}
-		plannedTasks += familyTaskQuota
-		for _, step := range supportedSteps {
-			budget := attemptBudget(stepQuotas[step], input.Balance.Construction.AttemptMultiplier)
-			if budget <= 0 {
-				continue
-			}
-			budgets = append(budgets, iocontracts.ConstructionAttemptBudget{
-				CadevolveProgramFamilyID: family,
-				TaskReasoningStepCount:   step,
-				AttemptBudget:            budget,
-			})
-		}
+		splitCapacity[split] += capacities[family]
 		for category, count := range familyProfile.EntityCounts {
 			entityCounts[category] += count
 		}
 	}
+	// A split whose capacity is below its task target is not repairable by
+	// moving a family across splits; record the obstacle on each of its rows.
+	for _, split := range splitOrder() {
+		if splitCapacity[split] >= releaseSplits[split] {
+			continue
+		}
+		for _, target := range allocation.targets {
+			if target.Split != split || target.CandidateTargetCount <= 0 {
+				continue
+			}
+			allocation.details = append(allocation.details, allocationDetail{
+				quotaTarget: quotaRef(split, target.TaskReasoningStepCount, target.QuotaDimension, target.DimensionValue),
+				detail:      iocontracts.DetailSplitCapacityShort,
+			})
+		}
+	}
+
+	// A revision bounds only its new demand against the accepted work already
+	// in the cell. The initial plan has no existing ledger.
+	acceptedInCell := map[iocontracts.QuotaTargetRef]int{}
+	var existingLedger iocontracts.TargetLedger
+	hasExistingLedger := false
+	if planVersion > PlanVersion {
+		existingLedger, hasExistingLedger, err = readExistingTargetLedger(input.TargetLedgerPath)
+		if err != nil {
+			return Output{}, err
+		}
+		if hasExistingLedger {
+			for _, row := range existingLedger.Rows {
+				acceptedInCell[row.QuotaTarget] = row.AcceptedCount
+			}
+		}
+	}
+	supplyDetails, supplyRemaining := supplyCheck(
+		planVersion, allocation.targets, programs, assignment, entriesByProgram,
+		perProgramCap, acceptedByProgram, acceptedInCell,
+	)
+	allocation.details = append(allocation.details, supplyDetails...)
+
 	subsets := map[int]iocontracts.Subset{}
 	for _, step := range support.steps {
 		subsets[step] = subsetForStep(step)
 	}
-	parent := ParentPlanVersion
-	plan := iocontracts.TaskQuotaPlan{
-		PlanVersion:                   PlanVersion,
-		ParentPlanVersion:             &parent,
-		Seed:                          input.PlanSeed,
-		BalancePolicyVersion:          input.Balance.Version,
-		BalancePolicySHA256:           string(input.BalancePolicySHA256),
-		SupportSchemaVersion:          supportSchemaVersion,
-		SupportTableSHA256:            supportTableSHA256,
-		TaskReasoningStepQuotas:       quotas,
-		QuotaTargets:                  targets,
-		ClueQuotas:                    clueQuotas,
-		ClueOccurrences:               clueOccurrences,
-		ProgramCensus:                 entries,
-		FamilyProfiles:                profiles,
-		FamilyAssignment:              assignments,
-		ConstructionAttemptBudgets:    budgets,
-		ConstructionAttemptMultiplier: input.Balance.Construction.AttemptMultiplier,
-		ExpansionTier:                 iocontracts.ExpansionTierC,
-		ExpansionRounds:               input.Balance.Expansion.Rounds,
-		ExpansionGrowthSharePerRound:  input.Balance.Expansion.GrowthSharePerRound,
-		Subset:                        subsets,
+	maxStep := support.steps[len(support.steps)-1]
+	if input.MaxTaskReasoningStepCount > 0 && input.MaxTaskReasoningStepCount < maxStep {
+		maxStep = input.MaxTaskReasoningStepCount
 	}
-	if input.PlanVersion > 0 && input.PlanVersion != PlanVersion {
-		plan.PlanVersion = input.PlanVersion
-		parent := input.PlanVersion - 1
-		plan.ParentPlanVersion = &parent
+	plan := iocontracts.TaskQuotaPlan{
+		PlanVersion:                  planVersion,
+		ParentPlanVersion:            &parentVersion,
+		Seed:                         input.PlanSeed,
+		BalancePolicyVersion:         input.Balance.Version,
+		BalancePolicySHA256:          string(input.BalancePolicySHA256),
+		ScopeConstantsSHA256:         "",
+		SupportSchemaVersion:         supportSchemaVersion,
+		SupportTableSHA256:           supportTableSHA256,
+		ReleaseTaskCount:             releaseTaskCount,
+		CandidateTaskTarget:          candidateCount,
+		CandidateOversampling:        oversampling,
+		ReleaseStepQuotas:            releaseStepQuotas,
+		CandidateStepQuotas:          candidateStepQuotas,
+		QuotaTargets:                 allocation.targets,
+		ClueQuotas:                   allocation.clueQuotas,
+		ReleaseClueOccurrences:       allocation.releaseOccurrences,
+		CandidateClueOccurrences:     allocation.candidateOccurrences,
+		ProgramCensus:                entries,
+		FamilyProfiles:               profiles,
+		FamilyAssignment:             familyAssignments,
+		ExpansionTier:                iocontracts.ExpansionTierC,
+		ExpansionRounds:              input.Balance.Expansion.Rounds,
+		ExpansionGrowthSharePerRound: input.Balance.Expansion.GrowthSharePerRound,
+		MaxTaskReasoningStepCount:    maxStep,
+		Subset:                       subsets,
 	}
 	if err := shared.WriteParquetPart(input.OutputPath, []iocontracts.TaskQuotaPlan{plan}, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
@@ -209,16 +302,21 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	}); err != nil {
 		return Output{}, err
 	}
-	plannedTasks = 0
-	for _, assignment := range plan.FamilyAssignment {
-		plannedTasks += assignment.TaskQuota
+	ledger := initializeTargetLedger(plan, allocation.details, supplyRemaining)
+	if hasExistingLedger {
+		ledger = revisionTargetLedger(existingLedger, plan, allocation.details, supplyRemaining, input.ResetExpansionRound)
+	}
+	if err := writeTargetLedger(input.TargetLedgerPath, ledger); err != nil {
+		return Output{}, err
 	}
 	return Output{
-		PartPath:     input.OutputPath,
-		TaskCount:    plannedTasks,
-		PlanVersion:  plan.PlanVersion,
-		FamilyCount:  len(familyIDs),
-		EntityCounts: entityCounts,
+		PartPath:         input.OutputPath,
+		TaskCount:        releaseTaskCount,
+		CandidateCount:   candidateCount,
+		PlanVersion:      plan.PlanVersion,
+		FamilyCount:      len(familyIDs),
+		QuotaTargetCount: len(plan.QuotaTargets),
+		EntityCounts:     entityCounts,
 	}, nil
 }
 
@@ -342,30 +440,16 @@ func orderedPrograms(programs []ProgramGraph) ([]ProgramGraph, error) {
 	return result, nil
 }
 
-// supportedStepCounts is the step counts one family's census can construct.
-func supportedStepCounts(familyProfile iocontracts.FamilyProfile) []int {
-	byStep := cellsByStep(familyProfile.EntityCounts, familyProfile.MaxTaskReasoningStepCount)
-	steps := make([]int, 0, len(byStep))
-	for step := range byStep {
-		steps = append(steps, step)
-	}
-	sort.Ints(steps)
-	return steps
-}
-
 // mergeFamilyProfile unions the member programs' capabilities and sums their
-// entity counts (03a c-quota-allocation.md#family-profiles).
-func mergeFamilyProfile(family string, members []ProgramGraph, entries map[string]iocontracts.ProgramCensusEntry, perProgram, capacity int) iocontracts.FamilyProfile {
+// entity counts. It is a roll-up for 03c, not a quota.
+func mergeFamilyProfile(family string, members []ProgramGraph, entries map[string]iocontracts.ProgramCensusEntry, capacity int) iocontracts.FamilyProfile {
 	familyProfile := iocontracts.FamilyProfile{
-		CadevolveProgramFamilyID:     family,
-		ProgramCount:                 len(members),
-		ClueReductionForms:           map[iocontracts.ClueType][]iocontracts.ClueReductionForm{},
-		Measurements:                 map[string][]string{},
-		EntityCounts:                 map[iocontracts.TargetCategory]int{},
-		TaskQuotaPerProgram:          perProgram,
-		FamilyTaskCapacity:           capacity,
-		ProbeSuccessRate:             1.0,
-		QuotaTargetProbeSuccessRates: map[string]float64{},
+		CadevolveProgramFamilyID: family,
+		ProgramCount:             len(members),
+		ClueReductionForms:       map[iocontracts.ClueType][]iocontracts.ClueReductionForm{},
+		Measurements:             map[string][]string{},
+		EntityCounts:             map[iocontracts.TargetCategory]int{},
+		FamilyTaskCapacity:       capacity,
 	}
 	stepBounds := map[string]iocontracts.TaskStepBound{}
 	for _, member := range members {

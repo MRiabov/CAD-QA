@@ -80,9 +80,12 @@ TRANSFORM:
   or target the missing feature tag, collection, or family
 - `program_floor_short` → the delta rows are fetched reserve rows marked
   active; do not select new programs
-- a target request promotes a reserve row instead of extending when the
-  requested constraint is metadata-visible and a reserve row satisfies it; a
-  graph capability metadata cannot see extends the selection
+- a target request promotes the reserve rows whose metadata-visible constraint
+  (family, collection, or feature tag) matches, then extends the hash order for
+  the remaining count; a graph capability metadata cannot see extends the
+  selection without a metadata filter
+- a target request with a constraint no reserve or unselected candidate
+  satisfies adds nothing and leaves the accepted miss to `03c`
 - emit a `ProgramSelectionDelta`; never replace or rewrite the original
   selection
 - record request ID, policy version, added IDs, and reason

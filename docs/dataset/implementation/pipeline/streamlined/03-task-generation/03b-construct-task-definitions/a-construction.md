@@ -56,11 +56,18 @@ TRANSFORM:
   `chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step)`;
   the search returns a chain of exactly the requested length, because every clue
   narrows and is necessary, and a bounded search never enumerates the space
+- the search checks coverage at every depth; a branch that first covers before
+  the target is a dead end for the target, and is emitted at its own step count
+  only when the category, answer meaning, and answer format rows at that step
+  still have remaining capacity, capped by the program's remaining task
+  capacity; the target row is unchanged and the harvest spends only the work
+  already done
 - order the chain by dependency first, then narrowed-set size descending,
   tie-break by stable hash; this canonical order is identity-bearing and
   validity is checked against it
-- no cover at the target step count writes one `no_cover` failure row and leaves
-  the target as a deficit for `03a`/`03c`; never accept a longer or shorter task
+- no chain at the target step count writes one `no_cover` failure row and leaves
+  the target as a deficit for `03a`/`03c`; never accept a longer task, and never
+  treat a harvested shorter task as filling the target
 - construction is deterministic for the graph, plan version, definition-schema
   version, and seed; candidate order, fact order, tie-breaks, and the cover
   search are fixed by `constructor_version`
@@ -71,7 +78,14 @@ TRANSFORM:
   exhausting a budget records the matching stop detail (`attempt_gate`,
   `search_budget`, `answer_candidates_exhausted`, or `no_cover`), not a failure
   row
+- a failed request does not ladder; the only extra search is a bounded probe at
+  `measured_max + 1` with one witness and the cell's search budget, which
+  writes no definition and records `probe_status = measured | none |
+  unknown_budget`; only `measured` moves the measured maximum; the ledger's
+  `program_probes` bounds the probes per program at `fill.exploration_budget`
 - every limit is a count; no wall-clock deadline
+A candidate without the measurement is not selected by a fact on it; one
+absent reading does not remove the measurement from the cell.
 
 WRITE:
 
@@ -210,7 +224,8 @@ TRANSFORM:
   past its candidate maximum; a clue row over its candidate maximum is recorded
   on the definition, not rejected
 - the scheduler issues one request per program, cell, and step count with an
-  `attempt_budget` and a `search_budget`; the run totals bound the fill
+  `attempt_budget` and a `search_budget`; the program's effort ceiling bounds
+  its requests and the run totals are persisted across re-entries
 - a pass is one program's construction pass for one request; the graph and
   census are loaded once, and the program's targets at that step count are
   filled from the same pass

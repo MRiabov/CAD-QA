@@ -70,23 +70,36 @@ func TestPipelineEndToEndDevCacheReuses03bUnits(t *testing.T) {
 		t.Fatalf("first pass units = %+v, want 0 reused and %d recomputed", units, programs)
 	}
 
-	// A forced rerun is a new 03b pass over the same inputs: every unit has a dev
-	// entry, so the pass reuses all of them and rewrites the same rows.
+	// A forced recompute is a cold pass over the final plan, and the first run
+	// ended on a revised plan, so its request set is a new dev key: this pass
+	// constructs and seeds the entries a repeat can reuse (RB10: a changed
+	// request set recomputes the program's pass).
 	options.Force = []string{string(iocontracts.Stem03bConstructTaskDefinitions)}
 	logs.Reset()
 	if err := Run(context.Background(), options, &logs); err != nil {
-		t.Fatalf("second run: %v\nlogs:\n%s", err, logs.String())
+		t.Fatalf("forced run: %v\nlogs:\n%s", err, logs.String())
+	}
+	seeded := readDefinitions(t, runDir)
+	if len(seeded) == 0 {
+		t.Fatalf("the forced pass constructed no task definitions")
+	}
+
+	// The same cold pass again has the same request set, so every dev entry hits
+	// and the pass rewrites the same rows.
+	logs.Reset()
+	if err := Run(context.Background(), options, &logs); err != nil {
+		t.Fatalf("reuse run: %v\nlogs:\n%s", err, logs.String())
 	}
 	reused := readDefinitions(t, runDir)
-	if len(reused) != len(constructed) {
-		t.Fatalf("second pass wrote %d definitions, want the %d of the first pass", len(reused), len(constructed))
+	if len(reused) != len(seeded) {
+		t.Fatalf("reuse pass wrote %d definitions, want the %d of the forced pass", len(reused), len(seeded))
 	}
-	for taskID, definition := range constructed {
+	for taskID, definition := range seeded {
 		if reused[taskID].DefinitionSHA256 != definition.DefinitionSHA256 {
 			t.Fatalf("task %s changed its definition hash across a dev reuse", taskID)
 		}
 	}
 	if units := finishUnits(t, logs.String(), string(iocontracts.Stem03bConstructTaskDefinitions)); units.Reused != programs || units.Recomputed != 0 {
-		t.Fatalf("second pass units = %+v, want %d reused and 0 recomputed", units, programs)
+		t.Fatalf("reuse pass units = %+v, want %d reused and 0 recomputed", units, programs)
 	}
 }

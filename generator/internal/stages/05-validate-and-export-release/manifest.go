@@ -91,6 +91,8 @@ func buildManifest(
 		SchemaVersion:                     1,
 		CreatedAt:                         nowUTC(),
 		ImplementationScope:               input.Manifest.ImplementationScope,
+		RunMode:                           input.Manifest.RunMode,
+		DevSample:                         input.Manifest.DevSample,
 		GeneratorVersion:                  input.GeneratorVersion,
 		UpstreamDatasetVersion:            external.CacheRevision,
 		ExternalDatasetManifestSHA256:     string(externalManifestHash(input)),

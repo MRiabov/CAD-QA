@@ -353,9 +353,12 @@ rejections; the accepted set is all-pass by construction.
 
 ## Per-request construction budget
 
-The fill scheduler owns the attempt budget (`TG-20`). Each request carries
-`attempt_budget` and `search_budget`; the run carries `fill.max_total_attempts`
-and `fill.max_total_expansions`. The plan carries no family-and-step budget.
+The fill scheduler owns the effort ceiling (`TG-20`). The pass owns a
+per-program ceiling per plan revision and allocates it across the program's
+requests by rank; each request carries `attempt_budget` and `search_budget` as
+its floor and expansion cap. The run carries `fill.max_total_attempts` and
+`fill.max_total_expansions` and persists the spend across re-entries. The plan
+carries no family-and-step budget.
 Within a program, the cell's count is spread over the meanings the program can
 construct: every supported meaning gets one unit first, and the remainder
 follows the unreserved meaning deficit
@@ -372,8 +375,8 @@ part of the row identity
 Accepted definitions are not regenerated or revalidated while the input versions
 are unchanged.
 
-A program pass runs every construction request assigned to that program; the
-request, not the pass, carries the attempt and search budget. Passes are
+A program pass runs every construction request assigned to that program under
+the program ceiling, not one independent request budget per request. Passes are
 parallel across programs, one `02c` part at a time (`TG-16`). Extra accepted
 definitions are candidate-pool rows; `03d` selects the release, so they are not
 release rows yet. Track accepted and rejected counts per quota target and step
@@ -462,8 +465,10 @@ facts = true_facts(graph, candidate)
 ```
 
 Each fact carries the set of candidates it selects, its **extension**. A fact
-exists only when the graph asserts it and its measurement is present, so an
-unsupported predicate is never attempted.
+exists only when the graph asserts it and its measurement is present for the
+candidates it selects, so an unsupported predicate is never attempted. A
+candidate without the measurement is simply not selected by a fact on it; one
+absent reading does not remove the measurement from the cell.
 
 ```text
 fact: "adjacent to the cylindrical face"
@@ -592,18 +597,38 @@ chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_cou
 - The cover target is the **wrong-answer candidates**, not every other
   candidate. Candidates that remain and give the same answer are the
   answer-equivalent set (`DS-REQ-15`).
-- `cover` is a bounded set-cover search. Applying a fact is a set intersection,
-  so a greedy cover gives the shortest chain and a less greedy cover gives a
-  longer one.
+- `cover` is a bounded depth-first set-cover search. It starts from
+  `possible_answers` and the witness's answer group, and applies the facts true
+  of the witness. It is not a search backward from the answer, and it is not a
+  path search: the witness is fixed and the chain explains why it is unique.
+- Applying a fact is a set intersection, so a greedy cover gives the shortest
+  chain and a less greedy cover gives a longer one. Facts are ordered
+  broad-to-narrow so the target-length branches stay available.
 - The target step count is a search parameter. If the plan asks for four steps,
   the search looks for a three-clue cover plus the answer step.
-- No cover at the target step count is a deficit for `03a`/`03c`, not a reason
-  to accept a longer or shorter task.
+- The search checks coverage at every depth, not only at the target. A branch
+  that first covers before the target is a dead end for the target: extending
+  it would add redundant clues and fail `clue_necessary`. The search may emit
+  that chain as a task at its own step count **only when the target ledger
+  still has remaining demand at that step**; otherwise it backtracks without
+  validating the shorter chain.
+- A harvested shorter task is a separate row. It never reduces the target
+  row's remaining count and never substitutes for the target. The target
+  request keeps its reserved budget; the harvest spends only work the target
+  branch already did before it became a dead end.
+- The harvest is accepted only up to the smallest remaining count on the
+  category, answer meaning, and answer format rows at that step, capped by the
+  program's remaining task capacity. The pass decrements that count as it
+  accepts, so a full sub-slice stops the harvest without a second search.
+- No chain at the target step count is a deficit for `03a`/`03c`. Do not accept
+  a longer task, and do not treat a harvested shorter task as filling the
+  target.
 - The search completes a chain only when every chosen clue passes
   `clue_necessary`, so a padded chain is never returned; the validity gate
   rechecks the rule independently.
 - The search runs under the [cost budget](#cost-budget); exhausting it is a
-  deficit, not a reason to search longer.
+  deficit recorded as `unknown(budget)`, not a reason to search longer or to
+  harvest a shorter task.
 
 ### Step 4 — chain order
 
@@ -651,6 +676,55 @@ defaults.
 | `max_construction_facts` | Facts considered per candidate. | 64 |
 | `max_cover_expansions` | Set intersections the cover search may evaluate per attempt. | 20,000 |
 | `max_validity_rechecks` | Clue-removal rechecks the validity gates may run per chain. | 64 |
+
+The 20,000 `max_cover_expansions` value is measured on steps 1–5. The 7–9 value
+is `[unverified — needs 7-9 run]`: the evaluation needs chains at 7–9, while
+proving that no chain exists is a separate budget. A failed 7–9 question records
+`unknown(budget)`, not a ladder of extra searches.
+
+### Bounded maximum-step probe
+
+A failed target request records its stop and does not ladder. The only extra
+search is a **probe**: one bounded cover search at `probe_step`, used to
+measure whether a program can construct above its measured maximum. The
+scheduler may ask for at most `fill.exploration_budget` probes per program per
+plan revision; a `measured` probe advances the measured maximum by one, so a
+later probe tests the next step.
+
+The scheduler asks for a probe when all hold:
+
+- the cell (program, target category, answer meaning) has demand at a step
+  above `measured_max_task_reasoning_step_count`;
+- `probe_step = measured_max + 1` is at or below the program's census bound and
+  the plan's `max_task_reasoning_step_count`;
+- `fill.exploration_budget >= 1` and the program has remaining effort.
+
+The probe uses the cell's stable first witness and the request's
+`search_budget`. It runs the cover search at `probe_step`; it does not run the
+validity gates and writes no definition. The probe request carries
+`desired_count = 0` and `attempt_budget = 1`; it is ordered by the rank with the
+other requests, and its one attempt is charged to the program ceiling. Its
+expansions count against the run total. The ledger's `program_probes` counts the
+probe steps that advanced the measured maximum in the plan revision; `03a`
+resets it with `program_attempts`. The scheduler asks for a probe only while the
+count is below `fill.exploration_budget`.
+
+The result:
+
+- a first cover exists: `measured_max_task_reasoning_step_count = probe_step`
+  and `probe_status = measured`;
+- the search exhausts the candidate space without a cover: `probe_status =
+  none`; the measured maximum stays the prior value and the scheduler does not
+  ask the program for that step again in the plan revision;
+- the expansion cap stops the search: `probe_status = unknown_budget`; the
+  measured maximum stays the prior value and a later larger cap may retry.
+
+The capability profile carries `probe_status` beside
+`measured_max_task_reasoning_step_count`. The scheduler reads the status: a
+`measured` step is routable, `none` is not, and `unknown_budget` is not a
+measured maximum. The probe is not the old ladder: it never tries every shorter
+length and never accepts a task; it is one search at one step above the
+measured maximum, bounded by `fill.exploration_budget`.
 
 When a budget is exhausted the attempt stops and the target ledger records the
 matching stop detail for the targets it could not fill. It is not a failure row,

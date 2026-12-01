@@ -90,7 +90,7 @@ expected collisions, read from the file areas each item names, are:
 
 | File or area | Items | Note |
 |---|---|---|
-| `generator/config/balance.yaml` | RB5, RB6, RB8, RB10 | RB6 and RB8 add keys |
+| `generator/config/<scope>/balance.yaml` | RB5, RB6, RB8, RB10 | RB6 and RB8 add keys |
 | `generator/config/release-checks.yaml` | RB5, RB8, RB12 | shared evaluator rows |
 | Run manifest and `run.json` | RB9, RB10, RB11 | serialize these |
 | `03b` package | RB3, RB4, RB5, RB10, RB11 | RB4 and RB5 overlap |
@@ -155,8 +155,9 @@ synthetic pool with no cap room overfills nothing.
 
 ### RB3 — Separate the stop details
 
-**State:** proposed. The 2026-11-30 branch implementation was forward-reverted
-on 2026-11-30; the code starts from `main`. **Depends on:** none.
+**State:** implemented on branch `task-balancing`; the Go package tests and the
+end-to-end suite pin the closed stop details and their classification.
+**Depends on:** none.
 
 - Add the closed allocation details `attempt_gate`, `search_budget`,
   `answer_candidates_exhausted`, and the existing `no_cover`.
@@ -175,8 +176,9 @@ cannot apply one as a cheap retry.
 
 ### RB4 — Measure the achieved task reasoning step count
 
-**State:** proposed. The 2026-11-30 branch implementation was forward-reverted
-on 2026-11-30; the code starts from `main`. The 6-10 measurement run stays RB6.
+**State:** implemented on branch `task-balancing`; the measured maximum and its
+probe are written by `03b` and read by the fill scheduler. The 6-10 measurement
+run stays RB6; the bounded probe that replaces the removed ladder is F6.
 **Depends on:** RB3.
 
 - `03b` reports `measured_max_task_reasoning_step_count` for a failed high-step
@@ -196,13 +198,13 @@ scheduler test.
 
 ### RB5 — Add the target ledger and fill scheduler
 
-**State:** proposed. The earlier target ledger, split/step-share
-normalisation, and first fill pass were forward-reverted on 2026-11-30; the
-code starts from `main`. The slice includes the candidate and release target
-levels, the ranked request list (tier, normalized deficit, probe rate, share
-penalty, fairness bound, cell watermark), meaning allocation, the round loop,
-`preferred_clue_types`, the `TG-24` reassignment, and the RB1/RB2 invariant
-tests. Release-check parity is RB12.
+**State:** implemented on branch `task-balancing`: the target ledger, the
+candidate and release target levels, the ranked request list, meaning
+allocation, the round loop, `preferred_clue_types`, the `TG-24` reassignment,
+and the RB1/RB2 invariant tests. A settled deficit ruling now records the
+remaining count it settled and survives a resume, so a rerun does not retry it.
+Release-check parity is RB12. The outstanding RB5 follow-ups are F1–F5 in §1's
+follow-up table.
 **Depends on:** RB3, RB4, and the docs/contract pass; RB1/RB2 are invariants
 encoded in this slice, not separate prerequisites.
 
@@ -256,8 +258,17 @@ in-scope steps.
 
 ### RB6 — Re-measure the task reasoning step count question before changing the mix
 
-**State:** proposed. **Depends on:** RB4, RB5. The 6–10 assertion is a
-scheduler and ledger test, so it needs RB5's ledger.
+**State:** implemented on branch `task-balancing`: the allocator writes targets
+from whatever step rows the support projection carries, the fill scheduler and
+the target ledger are asserted at steps 6–10
+(`TestSchedulerAndLedgerAtStepsSixToTen`,
+`TestSchedulerRefusesStepsAboveThePlanMaximum`,
+`TestAllocationPlansStepsSixToTen`), and the full-pool measurement is in
+Appendix C. The assertion is the scheduler and the ledger, not a release: the
+P0 support vocabulary stops at step 5, so a real 6–10 release remains a
+declared P1 preview. The step-5 target decision remains the owner's; Appendix C
+records the measurement it uses. **Depends on:** RB4, RB5. The 6–10 assertion
+is a scheduler and ledger test, so it needs RB5's ledger.
 
 - Re-run the full pool with a per-request attempt budget and a higher
   `max_cover_expansions`.
@@ -278,8 +289,14 @@ release run is recorded as a P1 preview, not inferred.
 
 ### RB7 — Lazy supply and pool sizing
 
-**State:** proposed. **Depends on:** RB6, RB5. The candidate task target it
-compares against is RB5's `release.tasks_min * candidate_oversampling`.
+**State:** implemented on branch `task-balancing`: the initial pool is sized by
+the selection policy, not a task-yield estimate; a target `ProgramRequest`
+carries the metadata-visible family constraints `03c` derives, and `01b`
+promotes matching reserve rows before it extends the hash order; the family cap
+counts active programs only; reserve and unselected rows stay out of `01d`/`02`.
+The docs `01b`/`01c` own the rule and `03c` names the request shape. **Depends
+on:** RB6, RB5. The candidate task target it compares against is RB5's
+`release.tasks_min * candidate_oversampling`.
 
 - Do not size the pool from a guessed 6-task yield. The measured yield is 15–57
   per program in `w6a-render-e2e` (mean 36) and 4–22 in `p0-w4a-sample`; the 1 %
@@ -300,13 +317,13 @@ set.
 
 ### RB8 — Add selective sampling and release selection
 
-**State:** proposed. The earlier provisional `03d` was forward-reverted on
-2026-11-30; the code starts from `main`. The slice consumes the candidate and
-release target levels RB5 builds, and adds the shared deficit-fill rank, the
-coverage, balance, and volume passes, the bounded repair, the shared
+**State:** implemented on branch `task-balancing`: the shared deficit-fill
+rank, the coverage, balance, and volume passes, the bounded repair, the shared
 release-check evaluator with the `infeasible` and `known_miss` records, the
-release-check set, and one definition per prompt identity. The parity test stays
-RB12. **Depends on:** RB5.
+release-check set, and one definition per prompt identity. `04` renders the
+selected set and `05` filters and reconciles against it; the release id names
+the release inputs, so a changed selection replaces the release directory under
+the same id. The parity test is RB12. **Depends on:** RB5.
 
 - Add the release selection step `03d`, the final `03` sub-step (Q7): fill the
   release target ledger with the shared deficit-fill rank (coverage, then
@@ -336,7 +353,11 @@ recorded; and `05` has nothing to drop except extraction capability misses.
 
 ### RB9 — Add the dev iteration mode
 
-**State:** proposed. **Depends on:** RB5, RB8.
+**State:** implemented on branch `task-balancing`; a dev sample runs the same
+scheduler, constructor, and selection code and marks its output `dev_sample`.
+Under the full checks policy its `05` still holds the review gate (the dev
+sample is a review aid, and the gate wants reviewed tasks and a residual draw);
+a skeleton policy completes the export. **Depends on:** RB5, RB8.
 
 - Add a run mode with a 500-task target, a 100-program slice (the pool below
   100, at least 50), and no candidate oversampling (Q8).
@@ -359,7 +380,10 @@ one rare target and records a precise miss when no program can fill it.
 
 ### RB10 — Make the scheduler reproducible and cacheable
 
-**State:** proposed. **Depends on:** RB5, RB8.
+**State:** implemented on branch `task-balancing`: the scheduler inputs are
+recorded, the capability profile is content-keyed, and a warm run reuses the
+accepted definitions. The remaining memo decode cost is F7. **Depends on:**
+RB5, RB8.
 
 - Record the scheduler inputs: the run inputs in `run.json` (seeds, the
   maximum task reasoning step count, and the balance and scope-constants policy
@@ -387,7 +411,9 @@ expected reused and recomputed units.
 
 ### RB11 — Incremental top-up
 
-**State:** proposed. **Depends on:** RB9, RB10.
+**State:** implemented on branch `task-balancing`; the top-up delta is a new
+plan revision and the accepted parts stay byte-identical. **Depends on:** RB9,
+RB10.
 
 - Add `--add-tasks N` that raises the release target by `N`; the candidate
   target is the new release target times `candidate_oversampling`. In a dev
@@ -411,7 +437,9 @@ until the requested count or a precise miss.
 
 ### RB12 — Release-check parity
 
-**State:** proposed. **Depends on:** RB5, RB8.
+**State:** implemented on branch `task-balancing`; the parity test runs the
+selection and the `05` evaluator over the same synthetic pool. **Depends on:**
+RB5, RB8.
 
 - Add a test that fills a synthetic candidate pool to the target ledger, runs
   the release selection, and evaluates the same checks `05` evaluates.
@@ -430,6 +458,161 @@ until the requested count or a precise miss.
 scheduler filled, and it fails when the selection is bypassed, a cap is
 removed, or an infeasible pair is not recorded.
 
+### RB13 — Fill run totals scale with the target
+
+**State:** implemented on branch `task-balancing` (2026-12-02). **Depends on:**
+RB5, RB6.
+
+The run totals were constants (`max_total_attempts: 200000`,
+`max_total_expansions: 20000000`), sized on the 500-task dev sample. The
+2026-12-02 dev sample spent 20.4M expansions for 304 definitions, so the same
+constant would stop a 10,000-task release after a few hundred tasks.
+
+- A zero `max_total_attempts` or `max_total_expansions` takes
+  `fill.attempts_per_candidate_task` or `fill.expansions_per_candidate_task`
+  times the plan's candidate task target; a positive total overrides it.
+- The committed estimates are 10 attempts and 100,000 expansions per candidate
+  task, against a measured 7–9 attempts and 67,000–98,000 expansions per
+  definition on the 2026-12-01 and 2026-12-02 dev samples.
+- The expansion total bounds candidate searches, not requests. An attempt spends
+  at most one `search_budget`, so the batch's allocated attempt budget is
+  trimmed to
+  `min(max_total_attempts − attempts_spent, (max_total_expansions −
+  expansions_spent) ÷ search_budget)`. The trim is a water-fill: every request
+  keeps its first attempt before any request keeps a second, and the remainder
+  goes to the earliest requests that still have room.
+- Reserving `attempt_budget × search_budget` per request at admission was tried
+  on 2026-12-02 and reverted: the worst case is 400k per request against a
+  measured ~3k, so a 50M total admitted ~125 requests and the run built 83
+  definitions (cold question memo) and 115 (warm) where the old admission built
+  304. Definitions follow the cells a batch covers, not the attempts one cell
+  spends.
+
+**Pass condition:** a plan with a candidate target derives its totals from the
+estimates; the batch's allocated attempt budget never exceeds either run total;
+the trim gives every request its first attempt before any request keeps a
+second. `Test03bRunTotalScalesWithTheCandidateTarget`,
+`Test03bExpansionTotalIsAHardBound`, and
+`Test03bBudgetTrimKeepsEveryRequestSeen` pin them. The 2026-12-02 dev sample at
+the derived totals built 339 definitions and selected 337, against 304 and 299
+before the change, in 6m25s.
+
+### Outstanding follow-ups — 2026-12-01
+
+RB3–RB12 are implemented on the branch. All F1–F7 are implemented or closed by
+contract; the only remaining gap is the golden-graph test for the cap-stopped
+probe mapping, recorded in the testing doc. The
+authoritative gap, owner doc, and closing check are in
+[`unimplemented-fixes.md`](../../../docs/dataset/implementation/unimplemented-fixes.md);
+this table owns only order and state. They are follow-ups inside RB4, RB5, and
+RB10, not new RB items, and none reopens a completed RB pass condition.
+
+| Follow-up | Parent | State | Closes when |
+|---|---|---|---|
+| `F1` 03a plan-time supply check | RB5 | implemented: the per-row task-count bound caps an infeasible row at its supply | `test_03a_quota_target_infeasible` (passes) |
+| `F2` 03b rank-allocated program effort | RB5 | implemented: floors, rank water-fill, cell ceiling, and persisted `program_attempts` | `test_03b_program_effort_ceiling` (passes) |
+| `F3` 03b prune before the constructor | RB5 | implemented: the no-candidate, no-fact, and clue-bound filters run before the attempt | `test_03b_prune_infeasible_cell` (passes) |
+| `F4` Pass-level harvest coverage | RB5 | implemented and tested: the pass emits the harvested definitions and fills only their own rows | `test_03b_harvest_not_target_substitution` (passes) |
+| `F5` Harvest capacity across requests | RB5 | implemented: the scheduler reserves a watermark and the pass keeps one counter per program | `test_03b_target_first_harvest_budget` (passes) |
+| `F6` Bounded maximum-step probe | RB4, RB6 | implemented: one probe at `measured_max + 1`, `probe_status`, and the `program_probes` budget | `test_03b_bounded_probe` (passes) |
+| `F7` Memo hit still decodes the graph | RB10 | resolved by contract: a memo hit skips the search; the part decode is one sweep and the no-decode claim is removed | no code check; the doc correction is the closure |
+
+`F1`–`F7` are done. The last batch was the constructor-quality pass: the supply
+check fails an infeasible cell before construction, the rank split protects a
+high-step request, and the probe supplies a measured maximum instead of the
+census bound. `F3` and `F4` are the next constructor-quality pass; `F5` is the
+next cache and efficiency pass. This order is a sequence, not a dependency
+claim: `F1`–`F5` are independent, and `F6` needs only the capability profile row
+shape, which is already live.
+
+### T1 — Rebuild each 03b test graph once, not once per record
+
+**State:** implemented, 2026-12-01. **Depends on:** none. This is test-tier
+cost, not a behaviour gap; `F1`–`F6` do not wait for it.
+
+The `03b` contract tier — `Test03bGoldenRecordContract`,
+`Test03bTaskConstructionOracleRecords`, `TestSupportTableOverCoverageFixtures`,
+and the acceptance, property, region, and choice-pool tests — rebuilds the graph
+through `02a`/`02b`/`02c` for every record it constructs. There are 30
+`buildGraph` sites over 10 distinct programs: the plain box program is built 11
+times and the box-with-hole program 10. Each site starts two fresh Python
+workers, and `import cadquery` alone takes 2.2 s here, so the tier spends about
+96 of the package's roughly 140 seconds re-importing OCP and re-executing the
+same shapes.
+
+- Memo `buildGraph` lazily for the life of the test binary, keyed by the program
+  text hash, the `02a`/`02b`/`02c` version, and the scope-constants hash,
+  writing into a package-scoped temp directory instead of a per-test
+  `t.TempDir()`. The 30 builds become 10, and the geometry tier drops from
+  about 96 s to about 32 s. Lazy, not an eager `TestMain` preflight: an eager
+  setup would make `-run TestX` pay every build and would turn a graph failure
+  into a whole-binary setup failure.
+- Do **not** run the tier in parallel. The tests pin constructor and
+  cover-search arithmetic, where an interleaved failure is much harder to read
+  than a slow pass; deterministic failure output is worth more than the wall
+  clock.
+- Add a `testing.Short()` skip for the geometry tier, so the scheduler and
+  ledger tests run in under a second and the full tier stays in the Go gate.
+- Do not cache the graph across runs. A disk cache keyed by the same inputs
+  would remove the remaining ~32 s on a warm machine, and it is rejected: a warm
+  hit that misses one input hides a graph-schema change, which is the failure
+  this tier exists to catch. Fresh-by-construction stays.
+- No contract change is needed. The test doc's rule that the graph under test is
+  `02c`'s graph and not a checked-in copy still holds: one memoized rebuild per
+  distinct program is still `02c`'s graph. `03b` reads only typed Parquet, so a
+  committed graph part per program is the alternative, and it is rejected for
+  the same staleness reason.
+
+**Pass condition:** the geometry tier finishes in about 35 s and the whole
+`03b` package in about 75 s on this 8-core machine, `-short` finishes in under
+5 s, the assertions are unchanged, and a graph-schema or scope-constants change
+still fails the tier rather than passing against a cached graph.
+
+**Result (2026-12-01):** the `03b` package runs in 45 s cold and 0.36 s under
+`-short` on this machine. The memo key covers the program text hash, the
+AST/runtime/graph schema versions, the graph rule-set version, the
+normalization version, the implementation scope, and the scope-constants hash;
+`TestGraphFixtureKeyNamesEveryInput` pins the dynamic inputs.
+
+### D1 — Multi-step references, the ordered chain
+
+**State:** owned by `P1-W7`
+([implementation plan](../21/dataset-implementation-plan.md#p1-work-list)),
+last in P1 order. **Owner doc:**
+[`task-structure.md`](../../../docs/dataset/requirements/task-structure.md#22-task-clue)
+section 2.2 and section 9 Q3.
+
+The 8–10 tiers are unbuilt. Steps 1–7 are supported since `c4ed1a2`: the
+derivation now sweeps a request's candidates cheapest-first and treats a
+candidate that stops on the expansion cap as unresolved, so the table carries
+22 / 21 / 20 / 15 / 12 / 8 / 6 rows at steps 1–7. Steps 8–10 carry no supported
+row and are `unknown_budget` on every cell: the 20k cap stopped every candidate
+without a decision, so the table no longer claims a grammar limit there.
+
+The tail therefore has two prices. Raising `max_cover_expansions` is a
+`scope-constants` and `constructor_version` change that invalidates definitions,
+and the ordered chain adds the axis instead. Both are owner calls; `P1-W7` is
+the requirements contract, and the cap increase is the measurement that would
+say whether the chain is even needed for step 8.
+
+The ceiling is the clue vocabulary: the current contract lets a clue read the
+set an earlier clue left, but not the set the clue matched, so a relation chain
+stops after one hop. The resolution is a clue that narrows a set which is not
+the target, with a later clue referring to the set it left: multi-step
+references, the ordered chain of relation clues. Section 2.2 already describes
+that scope as adding "a binding rather than a new clue contract".
+
+This is a requirements contract change, not an `03a` or `03b` fix. Until it
+lands, the P1 step set stops at the supported maximum, and a declared step with
+no supported row stays the `03a` input-error question recorded in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions).
+The diagnosis and the two probes are in that open question.
+
+**Closes when:** the multi-step-reference contract is written in
+`task-structure.md`, its prompt phrase and binding are in `prompt-content.md`,
+and one 7-step task is constructed on the dev sample and recorded in the
+support table.
+
 ## 2. Owning docs to change before code
 
 | Doc | Change |
@@ -445,9 +628,9 @@ removed, or an infeasible pair is not recorded.
 | `pipeline/03-task-generation.md`, `pipeline/00-end-to-end.md`, and `pipeline/io-contracts.md` | The new `03d` sub-step and the candidate-to-release IO contract. |
 | `run-contract.md` | The dev-sample mode, the custom dev policy, `--add-tasks`, the top-up manifest fields, the candidate oversampling factor, and the scheduler inputs. |
 | New `devtools/dev-sample.md` | The dev run mode, the custom policy, the top-up, the dev-mode `05` settings, and the "dev sample, never a release" rule. |
-| `generator/config/balance.yaml` | New capacity, candidate oversampling, step-range, scheduler, per-request attempt/search budget, and `release.repair_swaps` keys; one even step-share mapping with the P0 fallback retired; the dev policy is a separate file with the same schema. |
-| `generator/config/release-checks.yaml` | The `candidate_maximum` and `release_maximum` split; normalize the step-share target over the release scope; the `infeasible` and `known_misses` path the selection shares. A new `release-checks-dev.yaml` carries the dev thresholds and the release-only `not_applicable` rows. |
-| `05-validate-and-export-release/release-checks.md` | The ledger-to-check mapping; normalize the step-share target over the in-scope steps; the selection enforces the same rows; the extraction capability exception. |
+| `generator/config/<scope>/balance.yaml` | New capacity, candidate oversampling, step-range, scheduler, per-request attempt/search budget, and `release.repair_swaps` keys; one even step-share mapping with the P0 fallback retired; the dev policy is a separate file with the same schema. |
+| `generator/config/release-checks.yaml` | The `candidate_maximum` and `release_maximum` split; normalize the step-share target over the plan's declared step set; the `infeasible` and `known_misses` path the selection shares. A new `release-checks-dev.yaml` carries the dev thresholds and the release-only `not_applicable` rows. |
+| `05-validate-and-export-release/release-checks.md` | The ledger-to-check mapping; normalize the step-share target over the plan's step set; the selection enforces the same rows; the extraction capability exception. |
 | `docs/dataset/implementation/pipeline/03-task-generation/decisions.md` | New decisions extending or superseding `TG-5`, `TG-6` (`TG-20`), `TG-10`, `TG-16`, and `TG-18`; `TG-19` already records the shared evaluator, and `TG-26` records the shared deficit-fill core. |
 | `docs/dataset/implementation/pipeline/01b-select-program-pool.md` | RB7's measured-capacity pool sizing and the difference between program reserve and unselected candidates. |
 | `docs/dataset/implementation/pipeline/01c-fetch-program-pool.md` | RB7 and RB9's promotion rule and lazy graph build. |
@@ -510,13 +693,13 @@ it joins this table only after it is answered.
 | Q3 | No per-program cap exists below the 1 % hard cap; the diminishing-return weight is a score, not a cap. Per-program diversity, if wanted later, is a release-selection downsample. | [`03b/d-fill-scheduler.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md) |
 | Q4 | Clue type and clue reduction form are balanced at selection from observed candidates; `preferred_clue_types` is a soft construction hint. | [`03d-select-release-tasks.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03d-select-release-tasks.md), [`03b/d-fill-scheduler.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md) |
 | Q5 | The support table is a QA and feasibility baseline, not a per-family supply promise; allocation reads the measured capability profiles and the target ledger. | [`03a/a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md) |
-| Q6 | `candidate_oversampling = 2` is a policy value, not a constant. | [`generator/config/balance.yaml`](../../../generator/config/balance.yaml), [`03a/b-balance.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md) |
+| Q6 | `candidate_oversampling = 2` is a policy value, not a constant. | [`generator/config/p0/balance.yaml`](../../../generator/config/p0/balance.yaml), [`03a/b-balance.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md) |
 | Q7 | Release selection is `03d`, the final `03` sub-step before `04`; the `03d` mirrors are required. | [`TG-21`](../../../docs/dataset/implementation/pipeline/03-task-generation/decisions.md), [`03d-select-release-tasks.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03d-select-release-tasks.md) |
 | Q8 | The dev sample is 500 tasks from the first 100 programs of the stable hash slice (the pool below 100, at least 50) with no candidate oversampling. | [`devtools/dev-sample.md`](../../../docs/dataset/implementation/devtools/dev-sample.md) |
 | Q9 | Assert the scheduler and ledger at 6–10 in this work batch; a real 6–10 release run stays a declared P1 preview. | `RB6` in this file |
 | Q10 | The custom dev policy is a YAML file with the same schema and loader as `balance.yaml`; it has no separate CLI target-override language. | [`devtools/dev-sample.md`](../../../docs/dataset/implementation/devtools/dev-sample.md) |
 | Q11 | Keep the current `run_id` anchoring; a dev top-up stays in the same run as a new plan revision. The meaning of `run_id` across separate parts stays a known structural issue. | [`run-contract.md` §9.1.1](../../../docs/dataset/implementation/run-contract.md#911-dev-sample-mode-and-top-up) |
-| Q12 | Steps 1–5 use 5 / 10 / 30 / 25 / 15, normalized over the in-scope steps; the separate P0 fallback mapping is retired. | [`planning-math.md`](../../../docs/dataset/implementation/planning-math.md), [`03a/c-quota-allocation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/c-quota-allocation.md) |
+| Q12 | Steps 1–5 use 5 / 10 / 30 / 25 / 15, normalized over the policy's declared step set; the separate P0 fallback mapping is retired. | [`planning-math.md`](../../../docs/dataset/implementation/planning-math.md), [`03a/c-quota-allocation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/c-quota-allocation.md) |
 | Q13 | Selection runs before `04`; there is no backfill path, and rerunning `04` after a fix is cheap. | [`TG-21`](../../../docs/dataset/implementation/pipeline/03-task-generation/decisions.md), [`03d` §Why selection is before `04`](../../../docs/dataset/implementation/pipeline/03-task-generation/03d-select-release-tasks.md#why-selection-is-before-04) |
 | Q14 | The target ledger replaces the deficit ledger; a deficit is `target - accepted`. | [`TG-22`](../../../docs/dataset/implementation/pipeline/03-task-generation/decisions.md) |
 | Q15 | `03d` enforces release bounds through the same evaluator, outcome set, and `infeasible` rule as `03a` and `05`; it proposes but never accepts a `known_miss`. | [`TG-19`](../../../docs/dataset/implementation/pipeline/03-task-generation/decisions.md) |
@@ -579,3 +762,303 @@ PY
 The diagnostic record is
 `runs/manual_verification/p0-dev-pass-2026-11-30/diagnosis.md` (run artifact,
 not committed).
+
+## Appendix C — RB6 measurement
+
+The full-pool measurement is
+`runs/manual_verification/task-balancing-measure/run0001`, run
+`cadqarun:341040f31319a497647e86e5d64699aec24861db53d0601e7d2dcc8156fb8270`.
+It is a measurement run, not a release: P0 scope, a 500-task release target, a
+500-task candidate target (`candidate_oversampling = 1`), 1,500 selected active
+programs, 450 reserve programs, and 1,216 usable graphs. The measurement inputs
+are the per-request `fill.attempt_budget = 20` and
+`fill.search_budget = 20,000`, and a measurement-only scope-constants copy with
+`max_cover_expansions = 50,000` (version 6, not committed). The run uses one
+fill round and a 5,000,000-expansion total so the measurement ends in one
+session.
+
+| Step | Planned | Accepted | Accepted share |
+|---:|---:|---:|---:|
+| 1 | 29 | 9 | 8.4% |
+| 2 | 59 | 22 | 20.6% |
+| 3 | 177 | 44 | 41.1% |
+| 4 | 147 | 18 | 16.8% |
+| 5 | 88 | 14 | 13.1% |
+| total | 500 | 107 | 100% |
+
+The accepted cells are in the run's `03b` parts. Step 5 is produced only by
+`edge` + `length` (7) and `edge` + `position` (7); step 4 is spread over `edge`,
+`face`, and `vertex`. The remaining ledger counts are 78 / 122 / 558 / 658 /
+333 by step. The largest remaining details at step 5 are 92 `cap_conflict` and
+241 rows with no allocation detail; step 4 adds 42 `search_budget` and 149
+`cap_conflict`.
+
+This run fills 107 of 500 tasks. The small target, the per-dimension caps, and
+the one-round 5M expansion budget dominate it, so it measures capability at
+full pool size rather than a release-size projection. It is not evidence that
+the release is short.
+
+The dev sample `task-balancing-dev/run0002` measured 189 tasks: 10 / 28 / 58 /
+64 / 29 by step, or 5.3% / 14.8% / 30.7% / 33.9% / 15.3%. Step 5 reached 15.3%
+against the 17.6% normalized P0 share (15/85), so the step-5 target is
+reachable in the dev sample; the old full-pool run's 2.6% step-5 share is the
+state RB6 was written against.
+
+RB7 was also exercised by the same run. After the fill rounds, `03c` recorded a
+capacity deficit and requested one program. The supplemental delta promoted
+reserve `src_ca214178a2a800fd` (family
+`abc:00020477_7cca6039c4264c968692f42f`) instead of selecting a new program.
+The `02c` re-entry reported `units_reused: 1216` and `units_recomputed: 1`, so
+only the promoted program was graphed; the other 449 reserve rows were never
+normalized or graphed. The loop stopped at `expansion_round = 1`.
+
+The step-5 target decision is the owner's. The measured options are: keep the
+15/85 step-5 share with no pool expansion (the dev sample supports it),
+record a release-scale miss after a 10,000-task run, or expand the pool. This
+plan records the numbers; it does not choose.
+
+## P1 dev run — 2026-12-01
+
+The first P1 dev sample is
+`runs/manual_verification/p1-dev-pass-2026-12-01/runs/run0003` (skeleton checks;
+the earlier `run0001` and `run0002` are the same inputs before the family fix
+and before the skeleton export). It selected 118 programs and produced 194
+candidate definitions, 189 selected tasks, and 24 failure rows in 8m24s on the
+first pass; the warm skeleton pass took 4m46s.
+
+The release step mix is 9 / 23 / 66 / 65 / 21 / 5 for steps 1–6. **No task at
+step 7–10 was planned or constructed.** The support table supported 22 / 21 /
+20 / 14 / 8 / 6 rows at steps 1–6 and zero at steps 7–10; every step-7 cell read
+`no_valid_construction`, so `03a` wrote `max_task_reasoning_step_count = 6` and
+normalized the step shares over 1–6, and the P1 tail never reached `03b`.
+
+That reading is superseded for step 7 by `c4ed1a2`. The zero at step 7 was
+partly a search defect: a request ended at the first candidate whose cover
+search reached the expansion cap, and the candidates were tried in row order.
+With the request sweeping its candidates cheapest-first, the derivation
+supports steps 1–7 (22 / 21 / 20 / 15 / 12 / 8 / 6 rows) and marks every step-8
+to step-10 row `unknown_budget` — undecided on the 20k cap, not proven absent.
+`run0003` predates the fix, so its step mix is the pre-fix state, not the P1
+ceiling.
+
+This is not a search-cost regression. `03a` took 15–17 s including the ten-step
+support derivation, `03b` took 10–31 s per pass, and the 03b question memo
+reported 285 hits against 613 searches in the first pass. The dominant repeated
+cost is outside `03`: the three `03c` slow-loop rounds re-enter `02b` for 3–9
+promoted programs, and each re-entry costs 9–41 s, mostly worker startup. The
+existing 02b/02c caches are reused (108 of 117 02b units in `run0002`, 105 of
+105 in the warm pass, and 93 of 93 graphs in the warm pass).
+
+A targeted diagnostic on `gusseted-lattice` edge/position raised the search
+budget from 20k to 2M expansions for steps 7–10, in row order from the first
+candidate. Every run consumed its whole budget and produced no definition, while
+the cell has 64 facts available. Read as a statement about that cell in that
+order, it says the first candidates are expensive; it is not a proof that no
+chain exists, and the cheapest-first order produces the 6-clue chain at the
+default cap. The order-bound reading is what made the ceiling look like a
+vocabulary limit at 6.
+
+A second probe ran three cells on the dev sample's largest graph
+(`ce4c2291…`, 1,665 edges and 698 faces) at steps 5–7 with 20k and 200k
+expansions, in row order. No step-6 or step-7 cell produced a definition; the
+only success was edge-length step 5, from 4,008 expansions. A graph over four
+times the size of the gusseted lattice does not make the chain appear in row
+order either, which is the same order effect rather than a fixture limit. The
+cause of an 8-step ceiling is still the clue contract as far as anyone can see:
+a clue must be necessary, facts on one measurement nest and subsume each other,
+and a relation chain stops after one hop because the set a clue matched never
+becomes a reference. The cause is mainly positional: most facts fix one
+coordinate, and a second threshold on the same axis is subsumed by the first, so
+X, Y, and Z each buy about one clue. That bounds the axes near seven, which is
+where the table stops; it is a hypothesis for 8–10, not a measurement. The
+likely resolution is multi-step references — the ordered chain, now
+`P1-W7` in the
+[implementation plan](../21/dataset-implementation-plan.md#p1-work-list) — which
+is a requirements contract. The work item is
+[D1](#d1--multi-step-references-the-ordered-chain); the diagnosis is in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions).
+
+The run also exposed a family-isolation defect: `03a` re-assigned every family
+from the recomputed capacity set on each plan revision, so seven families ended
+up in two splits and `05` rejected the release. `49bf3b5` pins a family with
+accepted tasks to its previous split and adds the assignment and revision
+tests. `run0003` passes the family check.
+
+A fresh dev sample cannot pass the **full** validation mode: `05` requires the
+task review and residual ledgers, which only a review pass writes. `run0002`
+stopped there; `run0003` used `release-checks-skeleton.yaml` so the row set
+could be opened in the dataset browser. The dev sample doc says `05` runs its
+normal path; it does not yet say which checks file a browsable dev sample uses.
+The 8–10 support question is recorded in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions).
+
+## P1 dev release skew — 2026-12-01
+
+The optimization pass is closed on the owner's 2026-12-01 call. The caches, the
+`03b` question memo, and the test-tier graph memo hold; the dev pass is 8m24s
+cold and 4m46s warm. The full-run limit is not the cached stages. The run spent
+18,952,587 expansions over three fill rounds and `budget_spent` is false, so the
+stop was the round and eligible-program limits, not the expansion cap. At about
+97,700 expansions per definition, a 10,000-task release at
+`candidate_oversampling: 2` is 20,000 candidates and about 2.0 billion
+expansions, roughly 100 times the dev spend: the cap, the rounds, and the
+meaning demand have to scale together before a full pass.
+
+The released mix is not the planned mix. The plan targets 500 tasks and `03b`
+built 194; `03d` selected 189 of them, so the release inherits the candidate
+pool's composition.
+
+| Dimension | Plan (of 500) | Release (of 189) |
+|---|---|---|
+| target category edge | 211 (42.0%) | 101 (53.4%) |
+| target category face | 94 (18.8%) | 30 (15.9%) |
+| target category operation | 47 (9.4%) | 0 |
+| target category vertex | 88 (17.6%) | 34 (18.0%) |
+| answer meaning identity | 71 (14.2%) | 59 (31.2%) |
+| answer meaning position | 82 (16.4%) | 51 (27.0%) |
+| answer meaning length | 58 (11.6%) | 45 (23.8%) |
+| clue comparison | 342 clues | 258 (49.8%) |
+| clue centroid coordinate | not measured | 315 of 518 (60.8%) |
+
+Every category and meaning is underfilled in absolute terms; face falls further
+short than edge and operation does not appear at all, so the shares of what did
+get built move toward edge, identity, position, and length. Edge is the largest
+supplier, not a met category: 101 of its 211 target, and its share comes from
+the cheap length and identity cells at steps 2–4, not from the expensive
+position cells.
+
+The dev release carries 77 programs, at most 5 tasks each and 2.5 on average.
+That artifact predates the 2026-12-01 dev-share change: dev mode set
+`release.tasks_min` to 500 but left `release.cad_model_max_share` at 1%, so
+`program_task_cap` was 5. Dev mode now sets the share to 5%, or 25 tasks at the
+500-task target, and records it in the manifest; a release keeps 1% (100 tasks
+at 10,000). The fill scheduler still divides each cell's remaining demand by
+its eligible program count, so every program takes about one task per cell; the
+cap is a ceiling, not a sampling target. A re-run is needed to measure how far
+the 25-task cap changes the sample.
+
+The causes are recorded where the contract lives. The meaning-ceiling and
+operation-facts causes below were fixed after this run (`a84f456`); the
+target-category cap arithmetic and the `R-12` dispositions remain open:
+
+- **Answer-meaning demand ceiling.** The meaning rows assigned 12 / 24 / 82 /
+  60 / 29 / 14 tasks at steps 1–6, 330 of the 500 target. The per-meaning
+  bounds — the 10% release cap and the half-target minimum — left 28–49% of each
+  step with no meaning row. The cap denominator is now the split task target,
+  not the step quota, so the meaning rows fill each step; the 330 is the
+  pre-fix number.
+- **Search budget and cell yield.** The run spent 94.8% of the reservation cap
+  over three rounds but `budget_spent` is false; the stop was the round and
+  eligible-program limit. The 18,952,587 total is not broken down by cell: the
+  cost artifact holds only the last pass (about 660k), where edge spends 334k
+  for 103 definitions (~3.2k each), face 184k for 30 (~6.1k), and vertex 142k
+  for 34 (~4.2k). The probed high-step position and area cells do run to the
+  20k cap without a definition, but their share of the run total is not
+  recorded, so the pool is not evidence that one category was queued ahead of
+  another. `03a` recorded 199 `no_eligible_program` misses; the pool was 194 of
+  the 330 the pre-fix meaning rows demanded, so the per-split coverage floors
+  and the identity clue floor dominate the shares at 38% of the planned size.
+  This is supply and yield, not selection order.
+- **Target-category cap arithmetic.** The 25% cap is applied to every step row
+  with the split total as its denominator, so a split can reach six times the
+  cap. The plan's own edge target is 42%. Recorded in
+  [`unimplemented-fixes.md`](../../../docs/dataset/implementation/unimplemented-fixes.md).
+- **Operation facts.** The operation cell had one usable fact per program and no
+  definition in any plan version. `volume_change` is on the operation nodes, but
+  one candidate without the measurement dropped it for the whole cell, leaving
+  only provenance facts of extension 1. Fixed: a candidate without the
+  measurement is now not selected by that fact, and the cell keeps the
+  measurement for the other candidates.
+- **Policy coverage.** `R-12` is P1, but the three share rows in
+  `release-checks.yaml` are `deferred`, and the policy has no dimension over the
+  clue's measurement. The centroid share is invisible to every row. The
+  measurement dimension is `03a/b-balance.md` Q1; enabling the `R-12` rows is
+  the owner's call.
+- **Selection scope.** `03d` keeps P0 values whatever the requested scope. This
+  is inert while `SupportVocabulary` ignores its scope argument, but it is the
+  wrong rule for a P1 release.
+
+The work items are the two `unimplemented-fixes` entries (cap arithmetic,
+operation facts), the two owner decisions (`R-12` enforcement and the
+measurement dimension), and budget sizing before the first full run.
+
+## P1 dev release — 2026-12-02
+
+The 2026-12-01 numbers above predate the meaning-ceiling, operation-facts, and
+budget fixes. The sample below is the current dev release number.
+
+`runs/manual_verification/p1-dev-pass-2026-12-02d/runs/run0001` runs the same
+inputs, seeds, and selection as `p1-dev-pass-2026-12-02`, on branch
+`task-balancing` at the fair-trim fix. It builds 339 definitions, selects 337,
+runs 6m25s, and spends 1,463,095 expansions of a derived 50M total over 1,107
+attempts and four plan revisions.
+
+| Step count | Plan (of 500) | Release share | Plan share |
+|---|---|---|---|
+| 1 | 26 | 3.8% | 5.2% |
+| 2 | 52 | 10.9% | 10.4% |
+| 3 | 155 | 29.8% | 31.3% |
+| 4 | 131 | 28.6% | 26.0% |
+| 5 | 79 | 18.3% | 15.6% |
+| 6 | 36 | 7.4% | 7.3% |
+| 7 | 21 | 1.2% | 4.2% |
+
+At least three steps is 85.8% of the release, above the 80% floor. The largest
+drift is step 7 at 3.0pp, so a `05` run would fail `share_tolerance` (1pp) on
+the step rows, as `UF-3` predicts.
+
+`05` reached the P1 path for the first time on 2026-12-02: `04` renders in
+349 ms and `05` itself runs in under a second on the resumed run. It stops at
+the review gate, which under `full` mode needs the dataset browser's task
+review ledger and the residual sample ledger; each is a human-review artifact,
+so no release row was evaluated. That is `dev-sample` Q1 in
+[`open-questions.md`](../../../docs/dataset/implementation/open-questions.md).
+The external-benchmark requirement that had blocked every P1 run from reaching
+`05` was removed the same day (`DS-ADR-19` amended); the one `extractor_gap`
+absence in this pool (`02b`, `missing_state`) was accepted by the owner in
+`accepted-absences.json` beside the run.
+
+The category mix moved toward the plan but three cells still build nothing:
+
+| Dimension value | Plan | Release |
+|---|---|---|
+| target category edge | 144 | 109 (32.3%) |
+| target category face | 125 | 107 (31.8%) |
+| target category vertex | 99 | 63 (18.7%) |
+| target category region | 74 | 49 (14.5%) |
+| target category operation | 46 | 0 |
+| answer meaning position | 150 | 114 (33.8%) |
+| answer meaning area | 89 | 73 (21.7%) |
+| answer meaning length | 86 | 63 (18.7%) |
+| answer meaning identity | 68 | 53 (15.7%) |
+| answer meaning material_change | 33 | 0 |
+| answer meaning topology_change | 36 | 0 |
+| answer meaning extent | 5 | 0 |
+| answer meaning membership | 5 | 0 |
+
+The release ends with 206 accepted misses, all `no_eligible_program`, which is
+125 of the 502 planned targets that produced nothing. Every program's census
+lists `operation` in `target_categories`, so the blanket reason hides whether
+those rows had an eligible program and no cover; that reading is
+[`03c` Q1](../../../docs/dataset/implementation/open-questions.md#03c-q1--does-an-empty-program-delta-miss-every-remaining-row).
+
+## Fill totals and the reservation regression — 2026-12-02
+
+The run totals are derived from the candidate task target (`RB13`). The first
+attempt at a hard bound reserved `attempt_budget × search_budget` per request,
+which is 400k against a measured ~3k per attempt; the batch closed after about
+125 requests and the same policy built 83 definitions cold and 115 warm, against
+304 under the old admission. The fair-trim fix (`8e1077b`) covers the batch
+instead: 339 definitions at 1.46M expansions, so the cap is not binding at dev
+scale and the estimate (100,000 per candidate task) is about twenty times the
+measured spend per task. The exact numbers are in `RB13`.
+
+Two dev-loop follow-ups are open, neither a branch blocker:
+
+- `DevSampleProgramCount` is a Go constant in `mode.go`, so changing the 100
+  program slice is a rebuild, not a config edit. A dev sizing measurement wants
+  it beside the other dev values.
+- The 100,000-expansion estimate is provisional: the dev sample spends about
+  4,300 per candidate task and never reaches the cap, so only a release-scale
+  run validates it. Sizing a release from the dev number would understate the
+  cost of a pool that keeps its options open.

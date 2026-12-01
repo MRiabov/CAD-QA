@@ -36,27 +36,43 @@ type CheckEvaluation struct {
 // An enforced miss without a matching accepted known miss is an error: the
 // export is refused, and no manifest is written.
 func EvaluateChecks(input CheckInput) (CheckEvaluation, error) {
-	if len(input.Policy.Checks) == 0 {
+	rows, err := EvaluateChecksRows(input)
+	if err != nil {
+		return CheckEvaluation{}, err
+	}
+	if len(rows) == 0 {
 		return CheckEvaluation{}, nil
 	}
+	return acceptMisses(rows, input.KnownMisses)
+}
+
+// EvaluateChecksRows runs every check in the policy and returns its report rows
+// without the accepted-miss gate. `05` calls it through EvaluateChecks, so the
+// export gate and the rows are the same arithmetic. `03d` calls it on the
+// synthetic release view its selection produces: the selection records what the
+// rows mean, and it never accepts a miss on the owner's behalf (TG-19).
+func EvaluateChecksRows(input CheckInput) ([]iocontracts.CheckReportRow, error) {
+	if len(input.Policy.Checks) == 0 {
+		return nil, nil
+	}
 	if err := input.requireSupportTable(); err != nil {
-		return CheckEvaluation{}, err
+		return nil, err
 	}
 	resolved, err := resolveChecks(input.Policy, input.Balance)
 	if err != nil {
-		return CheckEvaluation{}, err
+		return nil, err
 	}
 	evaluator := &checkEvaluator{input: input}
 	rows := []iocontracts.CheckReportRow{}
 	for _, check := range resolved {
 		checkRows, err := evaluator.rows(check)
 		if err != nil {
-			return CheckEvaluation{}, fmt.Errorf("check %q: %w", check.policy.ID, err)
+			return nil, fmt.Errorf("check %q: %w", check.policy.ID, err)
 		}
 		rows = append(rows, checkRows...)
 	}
 	sortCheckRows(rows)
-	return acceptMisses(rows, input.KnownMisses)
+	return rows, nil
 }
 
 // requireSupportTable refuses a policy that names a support dimension when the
@@ -195,7 +211,7 @@ func (e *checkEvaluator) scopes(check shared.ReleaseCheck) ([]scope, error) {
 	case shared.CheckScopeRelease:
 		return []scope{{label: "release"}}, nil
 	case shared.CheckScopePerStep:
-		steps, err := iocontracts.SupportStepCounts(e.input.Scope)
+		steps, err := iocontracts.SupportStepCounts(e.input.Balance.PlanStepCounts())
 		if err != nil {
 			return nil, err
 		}

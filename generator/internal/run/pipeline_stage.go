@@ -23,6 +23,8 @@ type pipelineStageResult struct {
 	FlushCount      int
 	UnitsReused     int
 	UnitsRecomputed int
+	MemoHits        int
+	MemoSearches    int
 	Outputs         map[string]string
 }
 
@@ -46,6 +48,9 @@ type environment struct {
 	// the backup.
 	committedPartsDirectory    string
 	committedFailuresDirectory string
+	// topUp is the `--add-tasks` decision: the plan revision the run appends
+	// before it continues through 03b, 03d, 04, and 05.
+	topUp *topUpPlan
 }
 
 // flushPolicy is the run's Parquet commit cadence for stages that hold rows.
@@ -174,8 +179,13 @@ var prerequisiteStages = map[iocontracts.PipelineStageStem][]iocontracts.Pipelin
 		iocontracts.Stem03aAllocateTaskQuotas,
 		iocontracts.Stem02cBuildCADGraph,
 	},
+	iocontracts.Stem03dSelectReleaseTasks: {
+		iocontracts.Stem03aAllocateTaskQuotas,
+		iocontracts.Stem03bConstructTaskDefinitions,
+	},
 	iocontracts.Stem04RenderPromptAndChoices: {
 		iocontracts.Stem03bConstructTaskDefinitions,
+		iocontracts.Stem03dSelectReleaseTasks,
 		iocontracts.Stem01dNormalizePrograms,
 	},
 	iocontracts.Stem05ValidateAndExportRelease: {iocontracts.Stem04RenderPromptAndChoices},
@@ -273,6 +283,13 @@ func (e *environment) pipelineStageInputs(pipelineStage iocontracts.PipelineStag
 		inputs["selection_policy_sha256"] = string(e.manifest.Selection.PolicySHA256)
 	}
 	for _, prerequisite := range prerequisiteStages[pipelineStage] {
+		if pipelineStage == iocontracts.Stem04RenderPromptAndChoices &&
+			prerequisite == iocontracts.Stem03dSelectReleaseTasks {
+			// The explicit release-selection task-set hash below names the
+			// only 03d output 04 reads. Hashing the whole selection record would
+			// re-render a plan revision that selects the same tasks.
+			continue
+		}
 		hash, err := e.pipelineStagePartsHash(prerequisite)
 		if err != nil {
 			return nil, err
@@ -285,6 +302,27 @@ func (e *environment) pipelineStageInputs(pipelineStage iocontracts.PipelineStag
 			return nil, err
 		}
 		inputs["execution_environment"] = string(environmentHash)
+	}
+	if pipelineStage == iocontracts.Stem03dSelectReleaseTasks {
+		// The live target ledger is not a run input: run.json is written before
+		// 03a creates it. It names the selection instead
+		// (run-contract.md#912-scheduler-inputs). The hash covers the rows the
+		// selection reads, not the controller's audit sequence.
+		hash, err := e.targetLedgerIdentityHash()
+		if err != nil {
+			return nil, err
+		}
+		inputs["target_ledger_sha256"] = string(hash)
+	}
+	if pipelineStage == iocontracts.Stem04RenderPromptAndChoices {
+		// 04 renders the 03d selected set. A plan revision that selects the same
+		// tasks must not re-render them, so the identity names the set, not the
+		// whole selection record.
+		hash, err := e.releaseSelectionTaskSetHash()
+		if err != nil {
+			return nil, err
+		}
+		inputs["release_selection_task_set_sha256"] = string(hash)
 	}
 	return inputs, nil
 }

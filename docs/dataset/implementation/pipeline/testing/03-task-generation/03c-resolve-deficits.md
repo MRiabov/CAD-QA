@@ -105,6 +105,13 @@ synthetic target `(split, 0, target_category, pool)`, and its response is a
 promotes fetched reserve rows to active rather than selecting new programs. An
 exhausted reserve records an `AcceptedMiss`.
 
+`test_03c_target_request_names_families` — a `ProgramRequest` names the
+metadata-visible family constraints of its row: every family in the split for a
+`split_capacity_short` row, and the families whose roll-up reports the
+capability for a capability or unassigned-target row. A request with a
+constraint uses `mode = target`; a request with no metadata-visible constraint
+uses `mode = extend`.
+
 **TDD pin:** pins the seven-class mapping, the capability lookup, the local
 probe rule, the escalation order, and the round budget before `03c` exists.
 
@@ -147,6 +154,7 @@ entry and never reaches the request.
 | `test_03c_round_budget_comes_from_the_plan` | `Test03cRoundBudgetComesFromThePlan`. |
 | `test_03c_settled_ledger_is_not_re_resolved` | missing; the controller still tests `expansion_round > 0`. |
 | `test_03c_program_floor_promotes_reserve` | `Test03cProgramFloorPromotesReserve`. |
+| `test_03c_target_request_names_families` | `Test03cTargetRequestNamesMetadataFamilies` and `Test03cProgramRequestCarriesTheFamilyConstraint`. |
 | `test_03c_structural_deficit_is_not_a_data_request` | `Test03cStructuralDeficitIsNotADataRequest`. |
 | `test_03c_delta_keeps_the_selection_immutable` | missing. |
 | `test_03c_owner_accepts_the_miss` | `Test03cOwnerAcceptsTheMiss`. |

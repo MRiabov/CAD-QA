@@ -6,6 +6,24 @@ package iocontracts
 // RunManifestSchemaVersion is the run.json schema version.
 const RunManifestSchemaVersion = 1
 
+// RunMode is the run's declared mode. A dev sample carries its own thresholds
+// and is never exported as a release.
+type RunMode string
+
+const (
+	RunModeRelease   RunMode = "release"
+	RunModeDevSample RunMode = "dev_sample"
+)
+
+// DevSample records the dev sample numbers in the manifest. It is null for a
+// release run.
+type DevSample struct {
+	TaskTarget            int     `json:"task_target"`
+	ProgramCount          int     `json:"program_count"`
+	CandidateOversampling float64 `json:"candidate_oversampling"`
+	CadModelMaxShare      float64 `json:"cad_model_max_share"`
+}
+
 // ExternalDatasetRef names the pinned CADEvolve Parquet cache.
 type ExternalDatasetRef struct {
 	URI           string `json:"uri"`
@@ -106,64 +124,73 @@ type PromptFileRef struct {
 // RunIdentity is the part of the manifest that run_id hashes. It deliberately
 // omits run_id, run_number, and execution_environment.
 type RunIdentity struct {
-	SchemaVersion          int                 `json:"schema_version"`
-	GeneratorVersion       string              `json:"generator_version"`
-	ImplementationScope    ImplementationScope `json:"implementation_scope"`
-	ExternalDataset        ExternalDatasetRef  `json:"external_dataset"`
-	Selection              SelectionRef        `json:"selection"`
-	PlanSeed               int64               `json:"plan_seed"`
-	ReleaseSeed            int64               `json:"release_seed"`
-	JournalShardCount      int                 `json:"journal_shard_count"`
-	ExternalBenchmark      *ExternalBenchmark  `json:"external_benchmark"`
-	SupportFixtures        SupportFixtures     `json:"support_fixtures"`
-	ComponentVersions      ComponentVersions   `json:"component_versions"`
-	TolerancePolicy        TolerancePolicy     `json:"tolerance_policy"`
-	TolerancePolicyVersion int                 `json:"tolerance_policy_version"`
-	TolerancePolicySHA256  Sha256              `json:"tolerance_policy_sha256"`
-	PolicyFiles            PolicyFiles         `json:"policy_files"`
+	SchemaVersion             int                 `json:"schema_version"`
+	GeneratorVersion          string              `json:"generator_version"`
+	ImplementationScope       ImplementationScope `json:"implementation_scope"`
+	RunMode                   RunMode             `json:"run_mode"`
+	DevSample                 *DevSample          `json:"dev_sample"`
+	MaxTaskReasoningStepCount int                 `json:"max_task_reasoning_step_count"`
+	ExternalDataset           ExternalDatasetRef  `json:"external_dataset"`
+	Selection                 SelectionRef        `json:"selection"`
+	PlanSeed                  int64               `json:"plan_seed"`
+	ReleaseSeed               int64               `json:"release_seed"`
+	JournalShardCount         int                 `json:"journal_shard_count"`
+	ExternalBenchmark         *ExternalBenchmark  `json:"external_benchmark"`
+	SupportFixtures           SupportFixtures     `json:"support_fixtures"`
+	ComponentVersions         ComponentVersions   `json:"component_versions"`
+	TolerancePolicy           TolerancePolicy     `json:"tolerance_policy"`
+	TolerancePolicyVersion    int                 `json:"tolerance_policy_version"`
+	TolerancePolicySHA256     Sha256              `json:"tolerance_policy_sha256"`
+	PolicyFiles               PolicyFiles         `json:"policy_files"`
 }
 
 // RunManifest is run.json. The orchestrator writes it once before the first
 // pipeline stage and never edits it.
 type RunManifest struct {
-	RunID                  string               `json:"run_id"`
-	RunNumber              int                  `json:"run_number"`
-	SchemaVersion          int                  `json:"schema_version"`
-	GeneratorVersion       string               `json:"generator_version"`
-	ImplementationScope    ImplementationScope  `json:"implementation_scope"`
-	ExternalDataset        ExternalDatasetRef   `json:"external_dataset"`
-	Selection              SelectionRef         `json:"selection"`
-	PlanSeed               int64                `json:"plan_seed"`
-	ReleaseSeed            int64                `json:"release_seed"`
-	JournalShardCount      int                  `json:"journal_shard_count"`
-	ExternalBenchmark      *ExternalBenchmark   `json:"external_benchmark"`
-	SupportFixtures        SupportFixtures      `json:"support_fixtures"`
-	ComponentVersions      ComponentVersions    `json:"component_versions"`
-	ExecutionEnvironment   ExecutionEnvironment `json:"execution_environment"`
-	TolerancePolicy        TolerancePolicy      `json:"tolerance_policy"`
-	TolerancePolicyVersion int                  `json:"tolerance_policy_version"`
-	TolerancePolicySHA256  Sha256               `json:"tolerance_policy_sha256"`
-	PolicyFiles            PolicyFiles          `json:"policy_files"`
+	RunID                     string               `json:"run_id"`
+	RunNumber                 int                  `json:"run_number"`
+	SchemaVersion             int                  `json:"schema_version"`
+	GeneratorVersion          string               `json:"generator_version"`
+	ImplementationScope       ImplementationScope  `json:"implementation_scope"`
+	RunMode                   RunMode              `json:"run_mode"`
+	DevSample                 *DevSample           `json:"dev_sample"`
+	MaxTaskReasoningStepCount int                  `json:"max_task_reasoning_step_count"`
+	ExternalDataset           ExternalDatasetRef   `json:"external_dataset"`
+	Selection                 SelectionRef         `json:"selection"`
+	PlanSeed                  int64                `json:"plan_seed"`
+	ReleaseSeed               int64                `json:"release_seed"`
+	JournalShardCount         int                  `json:"journal_shard_count"`
+	ExternalBenchmark         *ExternalBenchmark   `json:"external_benchmark"`
+	SupportFixtures           SupportFixtures      `json:"support_fixtures"`
+	ComponentVersions         ComponentVersions    `json:"component_versions"`
+	ExecutionEnvironment      ExecutionEnvironment `json:"execution_environment"`
+	TolerancePolicy           TolerancePolicy      `json:"tolerance_policy"`
+	TolerancePolicyVersion    int                  `json:"tolerance_policy_version"`
+	TolerancePolicySHA256     Sha256               `json:"tolerance_policy_sha256"`
+	PolicyFiles               PolicyFiles          `json:"policy_files"`
 }
 
 // Identity returns the part of the manifest that run_id hashes.
 func (m RunManifest) Identity() RunIdentity {
 	return RunIdentity{
-		SchemaVersion:          m.SchemaVersion,
-		GeneratorVersion:       m.GeneratorVersion,
-		ImplementationScope:    m.ImplementationScope,
-		ExternalDataset:        m.ExternalDataset,
-		Selection:              m.Selection,
-		PlanSeed:               m.PlanSeed,
-		ReleaseSeed:            m.ReleaseSeed,
-		JournalShardCount:      m.JournalShardCount,
-		ExternalBenchmark:      m.ExternalBenchmark,
-		SupportFixtures:        m.SupportFixtures,
-		ComponentVersions:      m.ComponentVersions,
-		TolerancePolicy:        m.TolerancePolicy,
-		TolerancePolicyVersion: m.TolerancePolicyVersion,
-		TolerancePolicySHA256:  m.TolerancePolicySHA256,
-		PolicyFiles:            m.PolicyFiles,
+		SchemaVersion:             m.SchemaVersion,
+		GeneratorVersion:          m.GeneratorVersion,
+		ImplementationScope:       m.ImplementationScope,
+		RunMode:                   m.RunMode,
+		DevSample:                 m.DevSample,
+		MaxTaskReasoningStepCount: m.MaxTaskReasoningStepCount,
+		ExternalDataset:           m.ExternalDataset,
+		Selection:                 m.Selection,
+		PlanSeed:                  m.PlanSeed,
+		ReleaseSeed:               m.ReleaseSeed,
+		JournalShardCount:         m.JournalShardCount,
+		ExternalBenchmark:         m.ExternalBenchmark,
+		SupportFixtures:           m.SupportFixtures,
+		ComponentVersions:         m.ComponentVersions,
+		TolerancePolicy:           m.TolerancePolicy,
+		TolerancePolicyVersion:    m.TolerancePolicyVersion,
+		TolerancePolicySHA256:     m.TolerancePolicySHA256,
+		PolicyFiles:               m.PolicyFiles,
 	}
 }
 

@@ -94,6 +94,35 @@ func TestCoverSearchRefusesToPad(t *testing.T) {
 	}
 }
 
+func TestCoverSearchHarvestsFirstCoverWhenWanted(t *testing.T) {
+	possible := everyCandidate(4)
+	group := newMask(4)
+	group.set(0)
+	facts := []evaluatedClue{
+		syntheticFact("covers", 4, 0),
+		syntheticFact("weak", 4, 0, 1),
+	}
+	target, harvests, exhausted, _ := searchChainWithHarvest(
+		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, map[int]bool{2: true},
+	)
+	if exhausted {
+		t.Fatalf("the short coverage exhausted the search")
+	}
+	if target != nil {
+		t.Fatalf("a two-clue target exists only by padding; got %v", target)
+	}
+	if len(harvests[2]) != 1 {
+		t.Fatalf("harvest at step 2 = %d clues, want one", len(harvests[2]))
+	}
+	// With no demand at that step, the same dead end is not harvested.
+	_, unwelcome, _, _ := searchChainWithHarvest(
+		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, nil,
+	)
+	if len(unwelcome) != 0 {
+		t.Fatalf("harvested %d steps without demand", len(unwelcome))
+	}
+}
+
 func TestCoverSearchReportsBudgetExhaustion(t *testing.T) {
 	possible := everyCandidate(6)
 	group := newMask(6)

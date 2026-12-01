@@ -46,7 +46,7 @@ func definitionDevSample() construct_task_definitions.DevUnit {
 				}},
 			}},
 		}},
-		Deficits: []iocontracts.DeficitEntry{{RemainingCount: 1}},
+		Stops: []construct_task_definitions.DevStop{{RemainingCount: 1}},
 	}
 }
 
@@ -70,8 +70,8 @@ func Test03bDevEntryRoundTripsOneUnit(t *testing.T) {
 	if len(restored.Failures) != 1 || restored.Failures[0].ReasonCode != "no_cover" {
 		t.Fatalf("failures = %+v, want the stored row", restored.Failures)
 	}
-	if len(restored.Deficits) != 1 {
-		t.Fatalf("deficits = %+v, want the stored entry", restored.Deficits)
+	if len(restored.Stops) != 1 {
+		t.Fatalf("stops = %+v, want the stored entry", restored.Stops)
 	}
 	provenance, ok, err := environment.readDefinitionDevProvenance(key)
 	if err != nil || !ok {
@@ -138,7 +138,7 @@ func Test03bUndeclaredConstructorChangeIsLoggedAndReused(t *testing.T) {
 	program := definitionDevProgram()
 	key := iocontracts.Sha256("dev-03b-key")
 	unit := definitionDevSample()
-	unit.Deficits = nil
+	unit.Stops = nil
 	definitionDevCache{environment: environment}.Store(program, key, unit)
 
 	// The entry was produced under an older constructor version, and no rule

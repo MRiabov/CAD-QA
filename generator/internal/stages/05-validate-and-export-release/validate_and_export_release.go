@@ -33,9 +33,13 @@ type Input struct {
 	PromptTemplateVersion string
 	ExternalManifestPath  string
 	ReleaseTableParts     []string
-	FailurePartPaths      []string
-	CompletenessParts     []string
-	DeficitLedgerPath     string
+	// SelectionPath is the 03d ReleaseSelection. When set, the release table is
+	// filtered to the selected task IDs, so a re-selection that drops tasks
+	// cannot leave a stale earlier revision in the exported release.
+	SelectionPath     string
+	FailurePartPaths  []string
+	CompletenessParts []string
+	TargetLedgerPath  string
 	// SupportTablePath is the run's support/support.parquet. PlanPartPaths names
 	// the 03a plan parts it must match. The full validation mode reads both; the
 	// skeleton mode reads neither.
@@ -73,6 +77,12 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	table, err := readReleaseTable(input.ReleaseTableParts)
 	if err != nil {
 		return Output{}, err
+	}
+	if input.SelectionPath != "" {
+		table, err = filterReleaseTable(table, input.SelectionPath)
+		if err != nil {
+			return Output{}, err
+		}
 	}
 	failures, err := mergeFailures(input.FailurePartPaths)
 	if err != nil {
@@ -121,9 +131,6 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		}
 	}
 	releasePath := filepath.Join(input.ReleaseRoot, releaseID)
-	if _, err := os.Stat(releasePath); err == nil {
-		return Output{}, fmt.Errorf("release %s already exists", releasePath)
-	}
 	staging := filepath.Join(input.ReleaseRoot, ".tmp-"+releaseID)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return Output{}, fmt.Errorf("create release staging directory: %w", err)
@@ -232,9 +239,47 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		cleanup()
 		return Output{}, err
 	}
+	// The release id names the release inputs, not the rendered rows, so a plan
+	// revision that selects a different set of tasks re-exports under the same
+	// id. Replace the directory atomically when the bytes differ, and leave it
+	// alone when they agree. The previous release stays visible until the new
+	// one is durable, so a failed export leaves
+	// `release/current` pointing at the last good release
+	// (run-contract.md#10).
+	previousPath := ""
+	if existingHash, hashErr := shared.SHA256File(filepath.Join(releasePath, "release.parquet")); hashErr == nil {
+		if existingHash == tableHash {
+			cleanup()
+			if err := replaceCurrent(input.ReleaseRoot, releaseID); err != nil {
+				return Output{}, err
+			}
+			return Output{
+				ReleaseID:          releaseID,
+				ReleasePath:        releasePath,
+				ReleaseTableSHA256: tableHash,
+				TaskCount:          len(table),
+				FailureCount:       len(failures),
+			}, nil
+		}
+		previousPath = filepath.Join(input.ReleaseRoot, ".previous-"+releaseID)
+		if err := os.RemoveAll(previousPath); err != nil {
+			cleanup()
+			return Output{}, err
+		}
+		if err := os.Rename(releasePath, previousPath); err != nil {
+			cleanup()
+			return Output{}, fmt.Errorf("move the previous release aside: %w", err)
+		}
+	}
 	if err := os.Rename(staging, releasePath); err != nil {
 		cleanup()
+		if previousPath != "" {
+			_ = os.Rename(previousPath, releasePath)
+		}
 		return Output{}, fmt.Errorf("rename release into place: %w", err)
+	}
+	if previousPath != "" {
+		_ = os.RemoveAll(previousPath)
 	}
 	if err := replaceCurrent(input.ReleaseRoot, releaseID); err != nil {
 		return Output{}, err
@@ -246,6 +291,40 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		TaskCount:          len(table),
 		FailureCount:       len(failures),
 	}, nil
+}
+
+// filterReleaseTable keeps the rows the 03d selection names. The release is a
+// selected subset of the candidate pool, so a stale earlier revision for an
+// unselected task must not reach the release table.
+func filterReleaseTable(table iocontracts.ReleaseTable, selectionPath string) (iocontracts.ReleaseTable, error) {
+	var selection iocontracts.ReleaseSelection
+	if err := shared.ReadJSONFile(selectionPath, &selection); err != nil {
+		return nil, fmt.Errorf("05: read the 03d release selection: %w", err)
+	}
+	selected := make(map[string]struct{}, len(selection.SelectedTaskIDs))
+	for _, id := range selection.SelectedTaskIDs {
+		selected[id] = struct{}{}
+	}
+	filtered := make(iocontracts.ReleaseTable, 0, len(selected))
+	found := make(map[string]struct{}, len(selected))
+	for _, row := range table {
+		if _, ok := selected[row.TaskID]; !ok {
+			continue
+		}
+		filtered = append(filtered, row)
+		found[row.TaskID] = struct{}{}
+	}
+	if len(found) != len(selected) {
+		missing := make([]string, 0, len(selected)-len(found))
+		for id := range selected {
+			if _, ok := found[id]; !ok {
+				missing = append(missing, id)
+			}
+		}
+		return nil, fmt.Errorf("05: the release table is missing %d selected task(s), first %s", len(missing), missing[0])
+	}
+	sort.Slice(filtered, func(left, right int) bool { return filtered[left].TaskID < filtered[right].TaskID })
+	return filtered, nil
 }
 
 func readReleaseTable(paths []string) (iocontracts.ReleaseTable, error) {
@@ -381,11 +460,24 @@ func reconcile(input Input, table iocontracts.ReleaseTable, failures []shared.Fa
 	// starts at 03b and runs through 04 to the exported table.
 	taskRows := pipelineStageRows[iocontracts.Stem03bConstructTaskDefinitions]
 	renderFailures := countFailuresAt(failures, iocontracts.Stem04RenderPromptAndChoices)
-	if pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices]+int64(renderFailures) != taskRows {
+	rendered := pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices] + int64(renderFailures)
+	if input.SelectionPath != "" {
+		// 03d selects a release subset from the accepted candidate pool, so
+		// rendered rows reconcile against the selection, not the whole pool.
+		var selection iocontracts.ReleaseSelection
+		if err := shared.ReadJSONFile(input.SelectionPath, &selection); err != nil {
+			return fmt.Errorf("05: read the 03d release selection: %w", err)
+		}
+		if int64(len(selection.SelectedTaskIDs)) != rendered {
+			return fmt.Errorf(
+				"task reconciliation at %s: %d selected, %d rendered, %d recorded",
+				iocontracts.Stem04RenderPromptAndChoices, len(selection.SelectedTaskIDs), rendered, renderFailures,
+			)
+		}
+	} else if rendered != taskRows {
 		return fmt.Errorf(
 			"task reconciliation at %s: %d constructed, %d rendered, %d recorded",
-			iocontracts.Stem04RenderPromptAndChoices, taskRows,
-			pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices], renderFailures,
+			iocontracts.Stem04RenderPromptAndChoices, taskRows, rendered, renderFailures,
 		)
 	}
 	if int64(len(table)) != pipelineStageRows[iocontracts.Stem04RenderPromptAndChoices] {
