@@ -259,6 +259,11 @@ and records the reviewer's verdicts in the dataset release task review ledger.
 `05` derives the dataset release absence ledger from its own inputs and reads
 the task and geometry residual ledgers; it never renders.
 
+A run's ledger starts empty; seeding it with rows whose task content survived
+from an earlier run is the
+[ledger carry step](../devtools/review-ledger-carry.md), run before export.
+`05` reads whatever ledger the run owns and never carries rows itself.
+
 The sample is the cross product of clue type, answer meaning, answer format, and
 task reasoning step count, restricted to the cells the support table supports
 and the release contains. Steps 6–10 use at least 30 tasks per tier, or every

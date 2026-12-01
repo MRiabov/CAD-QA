@@ -8,7 +8,8 @@ with `T` on the unique target and `T?` on the other possible targets,
 2026-11-30. Browsing a release table or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
-clue-coloured scene with clue labels, the `pending` verdict, the per-card
+review-coverage cell view, the clue-coloured scene with clue labels, the
+`pending` verdict, the per-card
 verdict badge for both inputs, the floor axes grid, and the read-only absence
 and geometry residual ledger views are `available`, as is the clipboard
 diagnostics hand-off.
@@ -34,6 +35,7 @@ documents that are not task rows:
 |---|---|---|
 | Tasks | release table or gold oracles | Opens one task: prompt (when there is one), gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
 | Review queue | release table and the run's task reasoning step support table, or gold oracles | Works the sample in priority order: coverage gap for a release, verdict state for gold. It is a sort over the Tasks view, not a second list. |
+| Review coverage | release table and the run's task reasoning step support table | Reads how much review work is left: one row per required review cell, its coverage, the 6–10 tier targets, and the current defect tasks. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
 
@@ -212,6 +214,45 @@ a re-check, then a verified record. Within one state the higher task reasoning
 step count comes first and the slug breaks the tie, so two loads open the same
 order. The queue never hides a record; a verified record stays at the end.
 
+## Review coverage
+
+The **Review coverage** view aggregates the queue's matrix instead of listing
+tasks. It answers how much review work is left, which the queue cannot: the
+queue never hides reviewed work, so its length is not the remaining work.
+
+A row is one **review cell** — task reasoning step count, clue type, answer
+meaning, and answer format — with the number of tasks in it and its current
+verdicts. Coverage is binary and per cell: one current `pass` in the cell covers
+it, so a cell holding hundreds of tasks still needs one review. The task count
+is shown to choose a cell, not as work. One task contributes one cell per
+distinct clue type it carries, so a single review can cover two or three cells.
+
+Rows are grouped by task reasoning step count. Within a group, uncovered cells
+come first and then the canonical cell order the queue uses (clue type, answer
+meaning, answer format). A group header carries its covered and total cell
+counts. Steps 6–10 additionally show a bar of tasks with a current pass against
+30 tasks, or the whole tier when it is smaller, because that rule counts tasks
+rather than cells.
+
+A `defect` is not coverage work. A separate section lists every task whose
+current key carries a `defect`, deduplicated by task rather than by cell: one
+task with several clue types blocks several cells but is one fix. Each row
+carries its `defect_note`, which is the fix instruction, and opens the task, so
+the detail panel's `Copy diagnostics` hand-off is one click away. A defect
+blocks the export even when another task covers the cell, so a covered cell can
+still be blocked.
+
+The view reads the whole release and ignores the task-list filters: the review
+gate is computed over the whole release, and a filtered denominator would stop
+matching it. The header therefore reports the review gate's own quantities —
+uncovered cells, tier shortfalls, and defect tasks — not a filtered sample.
+
+Clicking a cell opens the `Tasks` view with the review queue on and the cell's
+step, clue type, answer meaning, and answer format applied as list filters. The
+task list shows those four values as a removable chip, so the queue is the work
+list for that box. They are ordinary query parameters and do not change the
+coverage numbers.
+
 ## Outputs
 
 The tool writes no release file. It writes the
@@ -222,6 +263,12 @@ path `05` reads; `--review-ledger` overrides it and `--reviewer` names the
 reviewer. `05` copies the ledger into the release and never renders. A gold
 verdict rewrites the one record JSON in place, atomically; the file keeps its
 trailing newline and every byte is the same on a rerun with the same verdict.
+
+A run directory starts with an empty ledger. When the previous run's task
+content survived into this one, the [ledger carry tool](review-ledger-carry.md)
+seeds the run's ledger before the browser opens: it copies the earlier rows and
+reports how many match the current release keys. The browser itself never
+carries; every row it appends is a verdict on a task it served.
 
 It caches one tessellation per program, `TaskDefinition`, and CAD graph identity
 under
@@ -257,7 +304,8 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
-| `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values. |
+| `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&clue_type=&answer_format=&step=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
+| `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
 | `POST /api/gold-verdict` | Applies an `accept` or `reject` to one gold record; the body carries `task_id`, `verdict`, and the `note` a rejection requires. Returns the updated detail. |
@@ -271,10 +319,14 @@ tessellation or to the clue bindings invalidates it.
 ## Frontend
 
 The app is three columns: the task list with the filter bar, the 3D view, and
-the detail panel. A top-level `Other` menu opens the two read-only ledger views;
-the `Tasks` view is the default. The task list has a `Review queue` toggle that
-replaces the file order with the priority order while keeping the same list
-and filters, so the queue is a sort over the Tasks view. The priority is the
+the detail panel. The top bar opens `Tasks`, `Review coverage`, and, under
+`Other`, the two read-only ledger views; `Tasks` is the default. `Review
+coverage` replaces the list column with the step-grouped cell list and the
+defect rows above it, and the 3D view and detail panel stay empty until a row is
+opened. A cell filter set from that view appears above the task cards as one
+removable chip. The task list has a `Review queue` toggle that replaces the file
+order with the priority order while keeping the same list and filters, so the
+queue is a sort over the Tasks view. The priority is the
 coverage gap for a release and the verdict state for gold; gold opens in the
 queue order because its input is the review set, and the toggle returns it to
 file order. Every card carries one verdict badge at the top right, whichever

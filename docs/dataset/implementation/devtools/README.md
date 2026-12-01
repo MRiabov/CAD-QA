@@ -64,16 +64,20 @@ this answer match the geometry. An automated check cannot make that judgement.
 
 The one human review frontend is the [dataset browser](dataset-browser.md). It
 lists, filters, and opens release tasks or gold oracles, orders the review queue
-by coverage gap, and records a release row's verdict in the dataset release task
-review ledger. The absence and geometry residual ledgers are derived and
-machine-checked; the browser shows them read-only under its `Other` menu and
-never asks for a verdict on them.
+by coverage gap, shows the coverage aggregation of the queue's cells, and
+records a release row's verdict in the dataset release task review ledger. The
+absence and geometry residual ledgers are derived and machine-checked; the
+browser shows them read-only under its `Other` menu and never asks for a verdict
+on them. The [ledger carry tool](review-ledger-carry.md) seeds a new run's
+ledger with rows carried from an earlier run, so a run directory boundary does
+not discard a review of unchanged content.
 
 ## Tools
 
 | Tool | What it does | Status |
 |---|---|---|
-| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks or gold oracles; orders the review queue by coverage gap, records a verdict in the task review ledger, and shows the derived absence and residual ledgers read-only. | `available` for release and gold |
+| [`dataset-browser.md`](dataset-browser.md) | Lists, filters, and opens release tasks or gold oracles; orders the review queue by coverage gap, shows the review-coverage cell view, records a verdict in the task review ledger, and shows the derived absence and residual ledgers read-only. | `available` for release and gold |
+| [`review-ledger-carry.md`](review-ledger-carry.md) | Copies the rows of an earlier run's task review ledger into a new run's ledger, keeping the content-addressed rows that still match, and reports the matched, inert, and defect rows. | `available` |
 | [`brep-projection.md`](brep-projection.md) | Re-derives the shape-derived runtime tables from persisted BREP and compares them with the executed capture, as the `O4` determinism and cost check. | `available`; the result is a no-go (`DS-ADR-25`) |
 | [`residual-sample.md`](residual-sample.md) | Draws the pinned pool sample, runs the CAD graph kernel-oracle differential, and writes the dataset release geometry residual ledger. | `available`; the `v1` sample ran, and the `v2` draw waits on the current `02c` rule set |
 | [`yield-report.md`](yield-report.md) | Measures accepted definitions per program, per family, and per step count on a 50–100-program draw, and writes the construction yield report. | `available` |

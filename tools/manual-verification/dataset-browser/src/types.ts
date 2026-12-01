@@ -249,6 +249,41 @@ export interface ReviewQueuePage {
   entries: ReviewQueueEntry[];
 }
 
+export interface ReviewCellProgress {
+  cell: ReviewCell;
+  task_count: number;
+  pass_count: number;
+  pending_count: number;
+  defect_count: number;
+  covered: boolean;
+}
+
+export interface ReviewTierProgress {
+  step: number;
+  task_count: number;
+  pass_count: number;
+  target: number;
+}
+
+export interface ReviewDefect {
+  task: TaskSummary;
+  cells: ReviewCell[];
+  note: string | null;
+  reviewer: string;
+  reviewed_at: string;
+}
+
+export interface ReviewCoverage {
+  available: boolean;
+  reason: string | null;
+  cell_total: number;
+  cell_covered: number;
+  cells: ReviewCellProgress[];
+  tiers: ReviewTierProgress[];
+  defects: ReviewDefect[];
+  blocked: boolean;
+}
+
 export interface LedgerPage<Row> {
   available: boolean;
   path: string;

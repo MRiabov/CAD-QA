@@ -98,6 +98,18 @@ covers the rendered wording. A task whose content or wording changes gets a new
 key and needs a new review. A task reproduced with the same inputs keeps its key
 and its prior verdict.
 
+A run directory starts with no review ledger, so a new run would otherwise
+discard a verdict whose task content did not change. A run's ledger may be
+seeded with rows **carried** from an earlier run. A carried row is a copy, not a
+shared file: the new run owns its ledger, and the row keeps its original
+`reviewer` and `reviewed_at`. It is evidence exactly when its key matches a
+release row, so the content-addressed key keeps a carried approval from speaking
+about changed content. A carried row whose key matches no current release row is
+inert: it is kept, it covers no cell, and it blocks nothing. Seeding the ledger
+is a person-run step,
+[`carry_review_ledger.py`](../implementation/devtools/review-ledger-carry.md),
+and `05` itself never carries rows.
+
 `scene_sha256` covers the canonical scene payload: the tessellated geometry, the
 clue colours, and the labels. The browser serves that scene from
 `program_sha256`, the `TaskDefinition`, the CAD graph, and `scene_version`, so

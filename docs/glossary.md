@@ -978,12 +978,23 @@ validates and exports.
 ### Dataset browser
 
 The one human frontend for dataset review: a task list, a coverage-gap-ordered
-review queue, an interactive 3D view, and read-only views of the derived review
-ledgers. It records the **Dataset release task review ledger** and writes no
-static render. `In code:` `tools/manual-verification/dataset_browser.py` and
+review queue, a review-coverage view over the queue's cells, an interactive 3D
+view, and read-only views of the derived review ledgers. It records the
+**Dataset release task review ledger** and writes no static render. `In code:`
+`tools/manual-verification/dataset_browser.py` and
 `tools/manual-verification/dataset-browser/`. `Distinct from:` the **Dataset
 release absence ledger** and **Dataset release geometry residual ledger**, which
 are derived and machine-checked, and from a pipeline stage, which it is not.
+
+---
+
+### Review coverage
+
+The **Dataset browser** aggregation of the review queue's cells: one row per
+required **review cell**, with its tasks and current verdicts, the 6–10 tier
+targets, and the tasks whose current key carries a `defect`. It reports how much
+review work is left; the **Review queue** never hides reviewed work, so its
+length is not the remaining work.
 
 ---
 
@@ -995,6 +1006,17 @@ The append-only record of one human verdict per task in a dataset release, keyed
 **Dataset release absence ledger**, which covers subjects that never became
 release rows, and the **Dataset release geometry residual ledger**, which
 records the CAD graph kernel-oracle differential.
+
+---
+
+### Carried review row
+
+A **Dataset release task review ledger** row copied from an earlier run into the
+current run's ledger before its review gate runs. It keeps its original
+`reviewer` and `reviewed_at`, and it is evidence exactly when its
+`(task_id, definition_sha256, prompt_sha256)` key matches a current release row.
+`In code:` `carry_review_ledger.py`. `Distinct from:` a row the current run
+reviewed, which always matches its key by construction.
 
 ---
 

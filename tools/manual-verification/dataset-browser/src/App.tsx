@@ -4,6 +4,7 @@ import {
   fetchFacets,
   fetchResidualLedger,
   fetchReview,
+  fetchReviewCoverage,
   fetchReviewQueue,
   fetchScene,
   fetchTask,
@@ -12,6 +13,7 @@ import {
   submitReview,
 } from "./api";
 import type { TaskQuery } from "./api";
+import { CoverageView } from "./CoverageView";
 import { LedgerView } from "./LedgerView";
 import type { LedgerColumn } from "./LedgerView";
 import { SceneView } from "./SceneView";
@@ -23,6 +25,8 @@ import type {
   GoldVerdict,
   LedgerPage,
   ResidualLedgerRow,
+  ReviewCell,
+  ReviewCoverage,
   ReviewQueuePage,
   ReviewVerdict,
   ScenePayload,
@@ -31,7 +35,7 @@ import type {
   TaskReview,
 } from "./types";
 
-type View = "tasks" | "absence" | "residual";
+type View = "tasks" | "coverage" | "absence" | "residual";
 
 const INITIAL_QUERY: TaskQuery = {
   offset: 0,
@@ -41,6 +45,9 @@ const INITIAL_QUERY: TaskQuery = {
   subset: "",
   targetCategory: "",
   answerMeaning: "",
+  clueType: "",
+  answerFormat: "",
+  step: "",
   order: "file",
   seed: "0",
 };
@@ -94,6 +101,7 @@ export default function App() {
   const [pageVersion, setPageVersion] = useState(0);
   const [page, setPage] = useState<TaskPage | null>(null);
   const [queue, setQueue] = useState<ReviewQueuePage | null>(null);
+  const [coverage, setCoverage] = useState<ReviewCoverage | null>(null);
   const [ledgerOffset, setLedgerOffset] = useState(0);
   const [absence, setAbsence] = useState<LedgerPage<AbsenceLedgerRow> | null>(null);
   const [residual, setResidual] = useState<LedgerPage<ResidualLedgerRow> | null>(null);
@@ -171,6 +179,24 @@ export default function App() {
       cancelled = true;
     };
   }, [query, queueMode, queueVersion]);
+
+  useEffect(() => {
+    if (view !== "coverage") return;
+    let cancelled = false;
+    fetchReviewCoverage()
+      .then((next) => {
+        if (!cancelled) {
+          setCoverage(next);
+          setError(null);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(String(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, pageVersion, queueVersion]);
 
   useEffect(() => {
     if (view === "tasks") return;
@@ -258,6 +284,46 @@ export default function App() {
       .catch((reason: unknown) => setError(String(reason)));
   };
 
+  const openCoverageCell = (cell: ReviewCell) => {
+    setQuery((current) => ({
+      ...current,
+      clueType: cell.clue_type,
+      answerMeaning: cell.answer_meaning,
+      answerFormat: cell.answer_format,
+      step: String(cell.task_reasoning_step_count),
+      offset: 0,
+    }));
+    setQueueMode(true);
+    setView("tasks");
+    setActiveId(null);
+  };
+
+  const openCoverageTask = (taskId: string) => {
+    setQuery((current) => ({
+      ...current,
+      search: taskId,
+      clueType: "",
+      answerMeaning: "",
+      answerFormat: "",
+      step: "",
+      offset: 0,
+    }));
+    setQueueMode(false);
+    setView("tasks");
+    setActiveId(taskId);
+  };
+
+  const clearCellFilter = () => {
+    setQuery((current) => ({
+      ...current,
+      clueType: "",
+      answerMeaning: "",
+      answerFormat: "",
+      step: "",
+      offset: 0,
+    }));
+  };
+
   const chooseView = (next: View) => {
     setView(next);
     setLedgerOffset(0);
@@ -299,6 +365,13 @@ export default function App() {
           >
             Tasks
           </button>
+          <button
+            type="button"
+            className={view === "coverage" ? "active" : ""}
+            onClick={() => chooseView("coverage")}
+          >
+            Review coverage
+          </button>
           <select
             value={view === "tasks" ? "" : view}
             onChange={(event) => chooseView(event.target.value as View)}
@@ -322,6 +395,7 @@ export default function App() {
             query={query}
             activeId={activeId}
             onQueryChange={setQuery}
+            onClearCell={clearCellFilter}
             onToggleQueue={() => {
               const next = !queueMode;
               setQueueMode(next);
@@ -344,6 +418,14 @@ export default function App() {
             reviewReason={facets?.review_reason ?? null}
             onReview={handleReview}
             onGoldVerdict={handleGoldVerdict}
+          />
+        </main>
+      ) : view === "coverage" ? (
+        <main className="coverage-layout">
+          <CoverageView
+            coverage={coverage}
+            onOpenCell={openCoverageCell}
+            onOpenTask={openCoverageTask}
           />
         </main>
       ) : (

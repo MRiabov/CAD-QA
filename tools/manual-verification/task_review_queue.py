@@ -141,6 +141,70 @@ class ReviewQueuePage(BaseModel):
     entries: list[ReviewQueueEntry] = Field(default_factory=list)
 
 
+class ReviewCellProgress(BaseModel):
+    """One required cell and its current verdicts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cell: ReviewCell
+    task_count: int = Field(ge=0)
+    pass_count: int = Field(ge=0)
+    pending_count: int = Field(ge=0)
+    defect_count: int = Field(ge=0)
+    covered: bool
+
+
+class ReviewTierProgress(BaseModel):
+    """One 6-10 tier's task target and current pass count."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step: int = Field(ge=1, le=10)
+    task_count: int = Field(ge=0)
+    pass_count: int = Field(ge=0)
+    target: int = Field(ge=0)
+
+
+class ReviewDefect(BaseModel):
+    """One task whose current key carries a defect, and the cells it blocks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task: TaskSummary
+    cells: list[ReviewCell] = Field(default_factory=list)
+    note: str | None = Field(default=None)
+    reviewer: str = Field(min_length=1)
+    reviewed_at: str = Field(min_length=1)
+
+
+class ReviewCoverage(BaseModel):
+    """The whole-release review aggregation the coverage view reads."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    available: bool = True
+    reason: str | None = None
+    cell_total: int = Field(ge=0)
+    cell_covered: int = Field(ge=0)
+    cells: list[ReviewCellProgress] = Field(default_factory=list)
+    tiers: list[ReviewTierProgress] = Field(default_factory=list)
+    defects: list[ReviewDefect] = Field(default_factory=list)
+    blocked: bool = False
+
+
+class _CoverageState(BaseModel):
+    """One pass over the release's cells, verdicts, and tiers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cells_by_task: dict[str, list[ReviewCell]]
+    cell_tasks: dict[tuple[str, str, str, int], set[str]]
+    cell_passes: dict[tuple[str, str, str, int], set[str]]
+    tier_tasks: dict[int, set[str]]
+    tier_passes: dict[int, set[str]]
+    reviews: dict[str, TaskReview | None]
+
+
 class ReviewQueue:
     """The ordered sample over one release table."""
 
@@ -191,45 +255,23 @@ class ReviewQueue:
     ) -> ReviewQueuePage:
         """Order the filtered rows by coverage gap and slice one page."""
 
-        def current(row: TaskRow) -> TaskReview | None:
-            return self.review_store.latest_for_row(row)
-
-        cells_by_task: dict[str, list[ReviewCell]] = {}
-        cell_passes: dict[tuple[str, str, str, int], set[str]] = {}
-        tier_tasks: dict[int, set[str]] = {}
-        tier_passes: dict[int, set[str]] = {}
-        for row in self.rows:
-            review = current(row)
-            passed = review is not None and review.verdict is ReviewVerdict.PASS
-            if passed:
-                tier_passes.setdefault(row.task_reasoning_step_count, set()).add(
-                    row.task_id
-                )
-            tier_tasks.setdefault(row.task_reasoning_step_count, set()).add(row.task_id)
-            cells = self._required_cells(row)
-            if not cells:
-                continue
-            cells_by_task[row.task_id] = cells
-            for cell in cells:
-                key = cell.key()
-                if passed:
-                    cell_passes.setdefault(key, set()).add(row.task_id)
-
-        covered = {key for key, passed in cell_passes.items() if passed}
+        state = self._coverage_state()
+        covered = {key for key, passed in state.cell_passes.items() if passed}
         tier_target = {
-            tier: min(TIER_TARGET, len(tasks)) for tier, tasks in tier_tasks.items()
+            tier: min(TIER_TARGET, len(tasks))
+            for tier, tasks in state.tier_tasks.items()
         }
 
         ordered: list[tuple[tuple[int, int, int, int, str], ReviewQueueEntry]] = []
         for row in rows:
-            cells = cells_by_task.get(row.task_id)
+            cells = state.cells_by_task.get(row.task_id)
             if not cells:
                 continue
             uncovered = [cell for cell in cells if cell.key() not in covered]
             has_gap = bool(uncovered)
             step = row.task_reasoning_step_count
             target = tier_target.get(step, 0)
-            tier_pass_count = len(tier_passes.get(step, set()))
+            tier_pass_count = len(state.tier_passes.get(step, set()))
             under_target = 6 <= step <= 10 and tier_pass_count < target
             remaining = max(0, target - tier_pass_count)
             if has_gap:
@@ -240,7 +282,7 @@ class ReviewQueue:
                 reason = ReviewQueueReason.STEP_ORDER
             else:
                 reason = ReviewQueueReason.STABLE_ORDER
-            review = current(row)
+            review = state.reviews.get(row.task_id)
             entry = ReviewQueueEntry(
                 task=summary(row, review),
                 cell=(uncovered[0] if uncovered else cells[0]),
@@ -274,6 +316,136 @@ class ReviewQueue:
             entries=[entry for _, entry in window],
         )
 
+    def coverage(self) -> ReviewCoverage:
+        """Aggregate every required cell, the 6-10 tiers, and the defects.
+
+        The whole release is the denominator, not the task-list filters: the
+        review gate is computed over the release, so a filtered view would stop
+        matching what blocks the export.
+        """
+
+        state = self._coverage_state()
+        cells: list[ReviewCellProgress] = []
+        for key, task_ids in state.cell_tasks.items():
+            reviews = [state.reviews.get(task_id) for task_id in task_ids]
+            cells.append(
+                ReviewCellProgress(
+                    cell=ReviewCell(
+                        clue_type=key[0],
+                        answer_meaning=key[1],
+                        answer_format=key[2],
+                        task_reasoning_step_count=key[3],
+                    ),
+                    task_count=len(task_ids),
+                    pass_count=sum(
+                        1
+                        for review in reviews
+                        if review is not None and review.verdict is ReviewVerdict.PASS
+                    ),
+                    pending_count=sum(
+                        1
+                        for review in reviews
+                        if review is not None
+                        and review.verdict is ReviewVerdict.PENDING
+                    ),
+                    defect_count=sum(
+                        1
+                        for review in reviews
+                        if review is not None and review.verdict is ReviewVerdict.DEFECT
+                    ),
+                    covered=bool(state.cell_passes.get(key)),
+                )
+            )
+        cells.sort(
+            key=lambda item: (
+                item.cell.task_reasoning_step_count,
+                item.covered,
+                item.cell.clue_type,
+                item.cell.answer_meaning,
+                item.cell.answer_format,
+            )
+        )
+
+        tiers: list[ReviewTierProgress] = []
+        for step in sorted(state.tier_tasks):
+            if step < 6:
+                continue
+            tasks = state.tier_tasks[step]
+            tiers.append(
+                ReviewTierProgress(
+                    step=step,
+                    task_count=len(tasks),
+                    pass_count=len(state.tier_passes.get(step, set())),
+                    target=min(TIER_TARGET, len(tasks)),
+                )
+            )
+
+        defects: list[ReviewDefect] = []
+        for row in self.rows:
+            review = state.reviews.get(row.task_id)
+            if review is None or review.verdict is not ReviewVerdict.DEFECT:
+                continue
+            defects.append(
+                ReviewDefect(
+                    task=summary(row, review),
+                    cells=state.cells_by_task.get(row.task_id, []),
+                    note=review.defect_note,
+                    reviewer=review.reviewer,
+                    reviewed_at=review.reviewed_at,
+                )
+            )
+        defects.sort(key=lambda item: item.task.task_id)
+
+        return ReviewCoverage(
+            cell_total=len(cells),
+            cell_covered=sum(1 for item in cells if item.covered),
+            cells=cells,
+            tiers=tiers,
+            defects=defects,
+            blocked=(
+                any(not item.covered for item in cells)
+                or any(item.pass_count < item.target for item in tiers)
+                or bool(defects)
+            ),
+        )
+
+    def _coverage_state(self) -> _CoverageState:
+        """One pass over the whole release; the queue and the view share it."""
+
+        cells_by_task: dict[str, list[ReviewCell]] = {}
+        cell_tasks: dict[tuple[str, str, str, int], set[str]] = {}
+        cell_passes: dict[tuple[str, str, str, int], set[str]] = {}
+        tier_tasks: dict[int, set[str]] = {}
+        tier_passes: dict[int, set[str]] = {}
+        reviews: dict[str, TaskReview | None] = {}
+        for row in self.rows:
+            review = self.review_store.latest_for_row(row)
+            reviews[row.task_id] = review
+            passed = review is not None and review.verdict is ReviewVerdict.PASS
+            tier_tasks.setdefault(row.task_reasoning_step_count, set()).add(row.task_id)
+            if passed:
+                tier_passes.setdefault(row.task_reasoning_step_count, set()).add(
+                    row.task_id
+                )
+            cells = self._required_cells(row)
+            if not cells:
+                continue
+            cells_by_task[row.task_id] = cells
+            for cell in cells:
+                key = cell.key()
+                cell_tasks.setdefault(key, set()).add(row.task_id)
+                if passed:
+                    cell_passes.setdefault(key, set()).add(row.task_id)
+        return _CoverageState(
+            cells_by_task=cells_by_task,
+            cell_tasks=cell_tasks,
+            cell_passes=cell_passes,
+            tier_tasks=tier_tasks,
+            tier_passes=tier_passes,
+            reviews=reviews,
+        )
+
+
 class GoldReviewQueue:
     """The review queue over the checked-in gold records.
 
@@ -299,9 +471,7 @@ class GoldReviewQueue:
                 continue
             rank, reason, verdict, reviewed_at = gold_queue_state(oracle)
             coverage = oracle.covers
-            clue_type = (
-                coverage.clue_types[0].value if coverage.clue_types else NO_CLUE
-            )
+            clue_type = coverage.clue_types[0].value if coverage.clue_types else NO_CLUE
             entry = ReviewQueueEntry(
                 task=summary(row),
                 cell=ReviewCell(
@@ -316,9 +486,7 @@ class GoldReviewQueue:
                 coverage_gap=False,
                 reason=reason,
             )
-            ordered.append(
-                ((rank, -row.task_reasoning_step_count, row.task_id), entry)
-            )
+            ordered.append(((rank, -row.task_reasoning_step_count, row.task_id), entry))
         ordered.sort(key=lambda item: item[0])
         window = ordered[offset : offset + limit]
         return ReviewQueuePage(

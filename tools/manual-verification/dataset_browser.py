@@ -85,7 +85,9 @@ from task_release import (
     summary,
 )
 from task_review_queue import (
+    NO_CLUE,
     GoldReviewQueue,
+    ReviewCoverage,
     ReviewQueue,
     ReviewQueuePage,
     SupportTable,
@@ -228,7 +230,9 @@ class TaskIndex:
                 review_store.reason
                 if review_store is not None
                 else (
-                    None if gold_store is not None else "review is unavailable for this input"
+                    None
+                    if gold_store is not None
+                    else "review is unavailable for this input"
                 )
             ),
             review_queue_enabled=review_queue is not None,
@@ -237,9 +241,7 @@ class TaskIndex:
                 if review_queue is None
                 else None
             ),
-            gold_progress=(
-                _gold_progress(self.rows) if input_kind == "gold" else None
-            ),
+            gold_progress=(_gold_progress(self.rows) if input_kind == "gold" else None),
         )
 
     def filtered(
@@ -250,8 +252,11 @@ class TaskIndex:
         subset: str,
         target_category: str,
         answer_meaning: str,
+        clue_type: str = "",
+        answer_format: str = "",
+        step: int = 0,
     ) -> list[TaskRow]:
-        """Apply the task-list filters; both the list and queue use this."""
+        """Apply the task-list filters; the list, queue, and cells use this."""
 
         rows = self.rows
         if search:
@@ -275,6 +280,17 @@ class TaskIndex:
             rows = [row for row in rows if row.target_category == target_category]
         if answer_meaning:
             rows = [row for row in rows if row.answer_meaning == answer_meaning]
+        if clue_type:
+            rows = [
+                row
+                for row in rows
+                if clue_type in row.clue_types
+                or (clue_type == NO_CLUE and not row.clue_types)
+            ]
+        if answer_format:
+            rows = [row for row in rows if row.answer_format == answer_format]
+        if step:
+            rows = [row for row in rows if row.task_reasoning_step_count == step]
         return rows
 
     def _latest_review(self, row: TaskRow) -> TaskReview | None:
@@ -296,6 +312,9 @@ class TaskIndex:
         answer_meaning: str,
         order: str,
         seed: str,
+        clue_type: str = "",
+        answer_format: str = "",
+        step: int = 0,
     ) -> TaskPage:
         """Filter, order, and slice the task list."""
 
@@ -305,6 +324,9 @@ class TaskIndex:
             subset=subset,
             target_category=target_category,
             answer_meaning=answer_meaning,
+            clue_type=clue_type,
+            answer_format=answer_format,
+            step=step,
         )
         if order == "random":
             rows = list(rows)
@@ -328,6 +350,9 @@ class TaskIndex:
         subset: str,
         target_category: str,
         answer_meaning: str,
+        clue_type: str = "",
+        answer_format: str = "",
+        step: int = 0,
     ) -> ReviewQueuePage:
         """Order the filtered task list by coverage gap or verdict state."""
 
@@ -341,8 +366,29 @@ class TaskIndex:
             subset=subset,
             target_category=target_category,
             answer_meaning=answer_meaning,
+            clue_type=clue_type,
+            answer_format=answer_format,
+            step=step,
         )
         return self.review_queue.page(rows, offset=offset, limit=limit)
+
+    def coverage(self) -> ReviewCoverage:
+        """The whole-release coverage aggregation, or why it is unavailable."""
+
+        if not isinstance(self.review_queue, ReviewQueue):
+            reason = (
+                "gold records have no review coverage matrix"
+                if isinstance(self.review_queue, GoldReviewQueue)
+                else (self.facets.review_queue_reason or "review coverage unavailable")
+            )
+            return ReviewCoverage(
+                available=False,
+                reason=reason,
+                cell_total=0,
+                cell_covered=0,
+                blocked=False,
+            )
+        return self.review_queue.coverage()
 
     def detail(self, task_id: str) -> TaskDetail:
         """The detail payload for one task."""
@@ -360,9 +406,7 @@ class TaskIndex:
         row = self.by_id.get(request.task_id)
         if row is None:
             raise KeyError(request.task_id)
-        oracle = self.gold_store.verdict(
-            request.task_id, request.verdict, request.note
-        )
+        oracle = self.gold_store.verdict(request.task_id, request.verdict, request.note)
         row.oracle = oracle
         row.diagnostics = list(oracle_diagnostics(oracle))
         self.facets.gold_progress = _gold_progress(self.rows)
@@ -455,6 +499,8 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                 self._send_json(self._tasks(query).model_dump())
             elif path == "/api/review-queue":
                 self._send_json(self._queue(query).model_dump())
+            elif path == "/api/review-coverage":
+                self._send_json(self.index.coverage().model_dump())
             elif path == "/api/absence-ledger":
                 offset, limit = self._page_params(query)
                 self._send_json(
@@ -494,16 +540,18 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 request = GoldVerdictRequest.model_validate(body)
                 updated = self.index.gold_verdict(request)
-                self._send_json(
-                    updated.model_dump(), status=HTTPStatus.CREATED
-                )
+                self._send_json(updated.model_dump(), status=HTTPStatus.CREATED)
                 return
             if path != "/api/reviews":
                 self._send_error(HTTPStatus.NOT_FOUND, "file not found")
                 return
             store = self.review_store
             if store is None or not store.enabled:
-                reason = store.reason if store is not None else "gold records use /api/gold-verdict"
+                reason = (
+                    store.reason
+                    if store is not None
+                    else "gold records use /api/gold-verdict"
+                )
                 raise BadRequest(reason or "review is unavailable")
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length) or b"{}")
@@ -560,6 +608,9 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             subset=_str_param(query, "subset"),
             target_category=_str_param(query, "target_category"),
             answer_meaning=_str_param(query, "answer_meaning"),
+            clue_type=_str_param(query, "clue_type"),
+            answer_format=_str_param(query, "answer_format"),
+            step=_int_param(query, "step", 0),
             order=_str_param(query, "order", "file"),
             seed=_str_param(query, "seed", "0"),
         )
@@ -574,6 +625,9 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             subset=_str_param(query, "subset"),
             target_category=_str_param(query, "target_category"),
             answer_meaning=_str_param(query, "answer_meaning"),
+            clue_type=_str_param(query, "clue_type"),
+            answer_format=_str_param(query, "answer_format"),
+            step=_int_param(query, "step", 0),
         )
 
     def _page_params(self, query: dict[str, list[str]]) -> tuple[int, int]:

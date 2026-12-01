@@ -4,6 +4,7 @@ import type {
   GoldVerdictRequest,
   LedgerPage,
   ResidualLedgerRow,
+  ReviewCoverage,
   ReviewQueuePage,
   ReviewRequest,
   ScenePayload,
@@ -20,6 +21,9 @@ export interface TaskQuery {
   subset: string;
   targetCategory: string;
   answerMeaning: string;
+  clueType: string;
+  answerFormat: string;
+  step: string;
   order: "file" | "random";
   seed: string;
 }
@@ -46,6 +50,9 @@ export function fetchTasks(query: TaskQuery): Promise<TaskPage> {
   if (query.subset) params.set("subset", query.subset);
   if (query.targetCategory) params.set("target_category", query.targetCategory);
   if (query.answerMeaning) params.set("answer_meaning", query.answerMeaning);
+  if (query.clueType) params.set("clue_type", query.clueType);
+  if (query.answerFormat) params.set("answer_format", query.answerFormat);
+  if (query.step) params.set("step", query.step);
   params.set("order", query.order);
   if (query.order === "random") params.set("seed", query.seed);
   return getJson<TaskPage>(`/api/tasks?${params.toString()}`);
@@ -60,7 +67,14 @@ export function fetchReviewQueue(query: TaskQuery): Promise<ReviewQueuePage> {
   if (query.subset) params.set("subset", query.subset);
   if (query.targetCategory) params.set("target_category", query.targetCategory);
   if (query.answerMeaning) params.set("answer_meaning", query.answerMeaning);
+  if (query.clueType) params.set("clue_type", query.clueType);
+  if (query.answerFormat) params.set("answer_format", query.answerFormat);
+  if (query.step) params.set("step", query.step);
   return getJson<ReviewQueuePage>(`/api/review-queue?${params.toString()}`);
+}
+
+export function fetchReviewCoverage(): Promise<ReviewCoverage> {
+  return getJson<ReviewCoverage>("/api/review-coverage");
 }
 
 export function fetchAbsenceLedger(

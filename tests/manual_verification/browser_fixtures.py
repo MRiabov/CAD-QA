@@ -3,14 +3,32 @@
 from __future__ import annotations
 
 import json
+import sys
+import threading
 import urllib.error
 import urllib.request
+from collections.abc import Generator
+from contextlib import contextmanager
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid5
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+from dataset_browser import LedgerStore, TaskIndex, build_handler
+from task_release import (
+    ReviewStore,
+    TaskRow,
+    load_definition_hashes,
+    load_release_rows,
+)
+from task_review_queue import ReviewQueue, load_support_table
 
 PROGRAM = """import cadquery as cq
 
@@ -500,3 +518,84 @@ def post_json(url: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as error:
         return error.code, json.loads(error.read())
+
+
+# The review-queue fixtures live here because the queue, coverage, and API
+# tests share them.
+
+QUEUE_TASKS = (
+    ("cadqatask:a", "train", "main", "edge", "length", "q1", "1"),
+    ("cadqatask:b", "train", "main", "edge", "length", "q2", "2"),
+    ("cadqatask:c", "train", "main", "face", "area", "q3", "3"),
+    ("cadqatask:d", "test", "main", "edge", "length", "q4", "4"),
+    ("cadqatask:e", "test", "main", "edge", "length", "q5", "5"),
+)
+QUEUE_CLUES = [
+    ["property"],
+    ["property"],
+    ["relation"],
+    ["property"],
+    ["property"],
+]
+QUEUE_STEPS = [1, 1, 2, 7, 7]
+SUPPORT_ROWS = [
+    ("clue_type", "property", 1, True),
+    ("clue_type", "property", 7, True),
+    ("clue_type", "relation", 2, False),
+    ("answer_meaning", "length", 1, True),
+    ("answer_meaning", "length", 7, True),
+    ("answer_meaning", "area", 2, True),
+    ("answer_format", "number", 1, True),
+    ("answer_format", "number", 2, True),
+    ("answer_format", "number", 7, True),
+]
+
+
+def build_queue(
+    tmp_path: Path,
+) -> tuple[ReviewQueue, ReviewStore, list[TaskRow]]:
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        tasks=QUEUE_TASKS,
+        clue_types=QUEUE_CLUES,
+        steps=QUEUE_STEPS,
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions, tasks=QUEUE_TASKS)
+    support_path = tmp_path / "support.parquet"
+    write_support_table(support_path, SUPPORT_ROWS)
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    queue = ReviewQueue(
+        load_release_rows(table),
+        store,
+        load_support_table(support_path),
+        "seed",
+    )
+    return queue, store, load_release_rows(table)
+
+
+@contextmanager
+def serve(
+    index: TaskIndex,
+    *,
+    review_store: ReviewStore | None = None,
+    ledger_store: LedgerStore | None = None,
+) -> Generator[str]:
+    dist = Path(index.cache_dir).parent / "dist"
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        build_handler(index, dist, review_store, ledger_store),
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

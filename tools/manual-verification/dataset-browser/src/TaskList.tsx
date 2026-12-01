@@ -16,6 +16,7 @@ interface TaskListProps {
   query: TaskQuery;
   activeId: string | null;
   onQueryChange: (query: TaskQuery) => void;
+  onClearCell: () => void;
   onToggleQueue: () => void;
   onSelect: (taskId: string) => void;
 }
@@ -122,6 +123,7 @@ export function TaskList({
   query,
   activeId,
   onQueryChange,
+  onClearCell,
   onToggleQueue,
   onSelect,
 }: TaskListProps) {
@@ -132,6 +134,13 @@ export function TaskList({
   const first = count === 0 ? 0 : query.offset + 1;
   const last = query.offset + count;
   const gold = facets?.input_kind === "gold";
+  const cellParts = [
+    query.step ? `step ${query.step}` : "",
+    query.clueType,
+    query.answerMeaning,
+    query.answerFormat,
+  ].filter(Boolean);
+  const cellFilter = Boolean(query.clueType || query.answerFormat || query.step);
 
   return (
     <section className="task-list">
@@ -199,6 +208,15 @@ export function TaskList({
           </button>
         </div>
       </div>
+
+      {cellFilter ? (
+        <div className="cell-chip">
+          <span>Cell: {cellParts.join(" · ")}</span>
+          <button type="button" onClick={onClearCell}>
+            Clear
+          </button>
+        </div>
+      ) : null}
 
       <div className="task-cards">
         {queueMode
