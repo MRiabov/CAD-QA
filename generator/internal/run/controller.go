@@ -374,62 +374,61 @@ func (e *environment) replanAfterExpansion(ctx context.Context, prior iocontract
 }
 
 // recordUnmetRequest turns a program request that found no eligible program
-// into an accepted miss, so the loop stops with the reason in the ledger.
-func (e *environment) recordUnmetRequest(ledger iocontracts.TargetLedger, decision iocontracts.DeficitDecision) error {
-	// The round's program request found no program. Every remaining row shares
-	// that answer, so the loop stops with an accepted miss per row instead of
-	// re-entering the stages for an empty delta.
-	remaining := map[iocontracts.QuotaTargetRef]int{}
-	for _, row := range ledger.Rows {
-		remaining[row.QuotaTarget] = row.RemainingCount
-	}
+// into accepted misses, so the loop stops with each row's own reason in the
+// ledger. The empty delta is a batch fact — the round's request could not grow
+// the pool — and it is recorded once on the requesting row. It is not a
+// per-row cause: the request names a graph capability, which supplemental
+// selection cannot filter on, so the delta says nothing about a row the
+// request did not name. Each row the slow loop serves keeps the reason its own
+// class gives it.
+func (e *environment) recordUnmetRequest(ledger iocontracts.TargetLedger, request iocontracts.DeficitDecision) error {
 	for index := range ledger.Decisions {
-		row := iocontracts.TargetRow{
-			QuotaTarget:    ledger.Decisions[index].QuotaTarget,
-			RemainingCount: remaining[ledger.Decisions[index].QuotaTarget],
-		}
-		if ledger.Decisions[index].DeficitClass != (iocontracts.DeficitClass("")) {
-			class := ledger.Decisions[index].DeficitClass
-			row.DeficitClass = &class
-		}
-		setMissDecision(&ledger, row)
-	}
-	for _, row := range ledger.Rows {
-		if row.RemainingCount <= 0 && row.QuotaTarget != decision.QuotaTarget {
+		reason := emptyDeltaMissReason(ledger.Decisions[index])
+		if reason == "" {
 			continue
 		}
-		setMissDecision(&ledger, row)
+		setMissDecision(&ledger, index, reason)
+		if ledger.Decisions[index].QuotaTarget == request.QuotaTarget {
+			ledger.Decisions[index].Note = "the round's program request added no program"
+		}
 	}
 	return e.writeTargetLedger(ledger)
 }
 
-// setMissDecision replaces one row's decision with the shared accepted miss.
-func setMissDecision(ledger *iocontracts.TargetLedger, row iocontracts.TargetRow) {
-	miss := &iocontracts.AcceptedMiss{
-		QuotaTarget:    row.QuotaTarget,
-		RemainingCount: row.RemainingCount,
-		Reason:         "no_eligible_program",
+// emptyDeltaMissReason returns the reason an empty program delta records for
+// one row. Only the classes the slow loop serves take the miss; every other
+// row keeps the ruling 03c already made, because the request never answered
+// it. The reason names the row's obstacle, not the request's outcome.
+func emptyDeltaMissReason(decision iocontracts.DeficitDecision) iocontracts.MissReason {
+	if decision.QuotaTarget == iocontracts.ProgramFloorTarget {
+		// The floor target sorts first in 03c's row order and is the only row
+		// with step 0, so it is the row that issued the round's request. An
+		// empty delta means the reserve it expected to promote was gone.
+		return iocontracts.MissReasonReserveExhausted
+	}
+	switch decision.DeficitClass {
+	case iocontracts.DeficitCapability:
+		return iocontracts.MissReasonNoEligibleProgram
+	case iocontracts.DeficitCapacity:
+		return iocontracts.MissReasonNoSpareCapacity
+	default:
+		return ""
+	}
+}
+
+// setMissDecision replaces one decision with the accepted miss its row needs.
+func setMissDecision(ledger *iocontracts.TargetLedger, index int, reason iocontracts.MissReason) {
+	decision := &ledger.Decisions[index]
+	decision.DecisionKind = iocontracts.DecisionAcceptedMiss
+	decision.ProgramRequest = nil
+	decision.Reassignment = nil
+	decision.Miss = &iocontracts.AcceptedMiss{
+		QuotaTarget:    decision.QuotaTarget,
+		RemainingCount: decision.RemainingCount,
+		Reason:         reason,
 		Owner:          resolve_deficits.DefaultMissOwner,
 		PlanVersion:    ledger.PlanVersion,
 	}
-	newDecision := iocontracts.DeficitDecision{
-		DecisionKind:   iocontracts.DecisionAcceptedMiss,
-		QuotaTarget:    row.QuotaTarget,
-		RemainingCount: row.RemainingCount,
-		Miss:           miss,
-	}
-	if row.DeficitClass != nil {
-		newDecision.DeficitClass = *row.DeficitClass
-	}
-	for index := range ledger.Decisions {
-		if ledger.Decisions[index].QuotaTarget != row.QuotaTarget {
-			continue
-		}
-		newDecision.DeficitClass = ledger.Decisions[index].DeficitClass
-		ledger.Decisions[index] = newDecision
-		return
-	}
-	ledger.Decisions = append(ledger.Decisions, newDecision)
 }
 
 // runControllerStage runs one pipeline stage the controller re-entered and

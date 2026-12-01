@@ -227,7 +227,7 @@ func decide(row iocontracts.TargetRow, class iocontracts.DeficitClass, input Inp
 func decideCapability(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, programRequestBudget *int) iocontracts.DeficitDecision {
 	count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
 	if input.Round >= input.Plan.ExpansionRounds || count < 1 {
-		return miss(row, decision, input, "expansion_rounds_exhausted")
+		return miss(row, decision, input, iocontracts.MissReasonExpansionRoundsExhausted)
 	}
 	if *programRequestBudget < 1 {
 		decision.Note = "this row shares the round's program request"
@@ -249,7 +249,7 @@ func decideCapacity(row iocontracts.TargetRow, decision iocontracts.DeficitDecis
 			return decision
 		}
 		if input.ReserveAvailable <= 0 {
-			return miss(row, decision, input, "reserve_exhausted")
+			return miss(row, decision, input, iocontracts.MissReasonReserveExhausted)
 		}
 		if *programRequestBudget < 1 {
 			decision.Note = "this row shares the round's program request"
@@ -276,7 +276,7 @@ func decideCapacity(row iocontracts.TargetRow, decision iocontracts.DeficitDecis
 	}
 	count := roundProgramCount(input.ProgramCount, input.Plan.ExpansionGrowthSharePerRound)
 	if input.Round >= input.Plan.ExpansionRounds || count < 1 {
-		return miss(row, decision, input, "expansion_rounds_exhausted")
+		return miss(row, decision, input, iocontracts.MissReasonExpansionRoundsExhausted)
 	}
 	if *programRequestBudget < 1 {
 		decision.Note = "this row shares the round's program request"
@@ -431,7 +431,7 @@ func familiesInSplit(plan iocontracts.TaskQuotaPlan, split iocontracts.Split) []
 	return families
 }
 
-func miss(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, reason string) iocontracts.DeficitDecision {
+func miss(row iocontracts.TargetRow, decision iocontracts.DeficitDecision, input Input, reason iocontracts.MissReason) iocontracts.DeficitDecision {
 	owner := input.Owner
 	if owner == "" {
 		owner = DefaultMissOwner

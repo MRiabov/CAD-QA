@@ -3,8 +3,8 @@
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
 submission-scope questions and the 03a package-boundary questions opened
-2026-12-01; task-structure Q7 and Q8, 03b Q1, and 03a Q2 closed 2026-12-01;
-the multi-step-reference contract resolved 2026-12-01.
+2026-12-01; task-structure Q7 and Q8, 03b Q1, 03a Q2, and 03c Q1 closed
+2026-12-01; the multi-step-reference contract resolved 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -26,7 +26,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 |---|---|---|---|---|
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
-| [`03c-resolve-deficits.md`](pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row) | Q1 | P1 | The per-category supply claim in the P1 skew analysis | Does an empty program delta miss every remaining row, or only the row that requested programs? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
@@ -129,7 +128,6 @@ the verification point is `test_03a_p1_step_rows`. Then delete this entry.
 
 [03a-support]: pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions
 [03a-balance]: pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions
-[03c]: pipeline/03-task-generation/03c-resolve-deficits.md#open-questions
 
 ### 03a/b-balance Q1 — Clue-measurement balance dimension
 
@@ -165,33 +163,6 @@ release records the centroid share as an accepted shortfall until `D1` lands.
 
 **To close it.** Decide in `b-balance.md` and the release-check table, add the
 row and its test, then delete this entry.
-
-### 03c Q1 — Does an empty program delta miss every remaining row?
-
-**Owner:** [`03c`][03c] · **Priority:** P1 · **Blocks:** the per-category
-supply claim in the P1 skew analysis and the reason-code reading in `05`'s
-deficit report.
-
-**Question.** When `01b`'s supplemental selection adds no program, does
-`no_eligible_program` apply to the row that requested the programs, to every row
-of that capability, or to every row still in deficit?
-
-**What is settled.** An empty delta is an accepted miss, not an empty re-entry.
-The controller currently stamps every row with `remaining_count > 0` with that
-reason, whatever capability the request named.
-
-**Why it is open.** The 2026-12-01e dev sample ended with 206 accepted miss
-rows, all `no_eligible_program`, including the 46 `operation` targets — while
-every program's census lists `operation` in `target_categories`. At least some
-of those rows may have had an eligible program and no cover, so the ledger
-cannot separate pool exhaustion from a per-row capability gap, which is exactly
-the distinction the skew analysis reads.
-
-**To close it.** Decide whether the miss is per-row or batch-wide, and if
-batch-wide, add the field that records the pool, not the row, as the limit. A
-per-row ruling must keep the loop stopping: the reason to stop is that no
-re-entry changes a row, not that every row has one cause. Then delete this
-entry.
 
 ### P1-W2 disposition after the dataset-only scope change
 

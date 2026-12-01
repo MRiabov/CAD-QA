@@ -31,6 +31,8 @@ TRANSFORM:
 - `DeficitClass` is closed:
   `capability_deficit, probe_deficit, capacity_deficit, construction_deficit,
   constructor_deficit, plan_conflict, structural_deficit`
+- `MissReason` is closed: `no_eligible_program, no_spare_capacity,
+  reserve_exhausted, expansion_rounds_exhausted`
 - capability lookup: read the family roll-up for a first check, then the
   measured per-program capability profile; at least one program has the
   capability → `capacity_deficit`; none → `capability_deficit`; a capability
@@ -41,9 +43,12 @@ TRANSFORM:
   cannot; the request names the split's families (split-capacity short) or the
   families whose roll-up reports the capability, and `01b` promotes a matching
   reserve row before it extends the selection
-- a `ProgramSelectionDelta` that adds no program is an accepted miss with reason
-  `no_eligible_program`; do not re-enter `01c`, `01d`, `02a`, `02b`, or `02c`
-  for an empty delta
+- a `ProgramSelectionDelta` that adds no program stops the loop; do not re-enter
+  `01c`, `01d`, `02a`, `02b`, or `02c` for an empty delta. The miss is per row
+  by the row's own class, not by the request's outcome: `capability_deficit` →
+  `no_eligible_program`, `capacity_deficit` → `no_spare_capacity`, the
+  program-floor row → `reserve_exhausted`; every other class keeps its
+  `no_request` ruling
 - `construction_deficit` with `attempt_gate` → a `raise_request_attempts`
   reassignment whose `count` is the new per-request attempt budget; `03b` reads
   it from the decision, and the plan stores no family budget (`TG-23`, `TG-24`)
@@ -113,4 +118,4 @@ WRITE:
   remaining counts, useful feature tags, collections or family constraints,
   `extend | target`, requested program count, maximum graph-build budget,
   reason, plan version
-- `AcceptedMiss` → target, remaining count, reason, owner, plan version
+- `AcceptedMiss` → target, remaining count, `MissReason`, owner, plan version

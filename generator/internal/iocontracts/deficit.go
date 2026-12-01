@@ -165,11 +165,32 @@ type ProgramRequest struct {
 	PlanVersion           int                `json:"plan_version"`
 }
 
+// MissReason is the closed reason an accepted miss records. It names the
+// obstacle of the row, not the outcome of the request that returned an empty
+// delta: a request names a capability, but supplemental selection can only
+// filter metadata, so its empty answer does not speak for every row.
+type MissReason string
+
+const (
+	// MissReasonNoEligibleProgram: no family roll-up or measured capability
+	// table reports the capability.
+	MissReasonNoEligibleProgram MissReason = "no_eligible_program"
+	// MissReasonNoSpareCapacity: a capable program exists, but the plan has no
+	// capacity left for it.
+	MissReasonNoSpareCapacity MissReason = "no_spare_capacity"
+	// MissReasonReserveExhausted: the program-floor request expected a reserve
+	// row to promote and none was left.
+	MissReasonReserveExhausted MissReason = "reserve_exhausted"
+	// MissReasonExpansionRoundsExhausted: the plan's expansion round budget
+	// ended the loop before the row was answered.
+	MissReasonExpansionRoundsExhausted MissReason = "expansion_rounds_exhausted"
+)
+
 // AcceptedMiss is one unfilled quota target the loop stops on.
 type AcceptedMiss struct {
 	QuotaTarget    QuotaTargetRef `json:"quota_target"`
 	RemainingCount int            `json:"remaining_count"`
-	Reason         string         `json:"reason"`
+	Reason         MissReason     `json:"reason"`
 	Owner          string         `json:"owner"`
 	PlanVersion    int            `json:"plan_version"`
 }

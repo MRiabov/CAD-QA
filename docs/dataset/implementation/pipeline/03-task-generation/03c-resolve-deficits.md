@@ -63,15 +63,17 @@ and the fast loop uses only the graphs of active programs.
 ## Stop rule
 
 An expansion round adds at most 20% of the current program pool. After three
-rounds, stop and record an `AcceptedMiss` for each unfilled target. The round's
-program count is `max(1, floor(pool_size * expansion_growth_share_per_round))`,
-so a 120-program pool asks for 24, a 144-program pool for 28, and a 172-program
-pool for 34. A round that would ask for more programs than the pool can still
-add records the shortfall as part of the same request.
+rounds, stop: every unfilled row of a class the slow loop serves records an
+`AcceptedMiss`, and every other class keeps the `no_request` ruling it already
+carries. The round's program count is
+`max(1, floor(pool_size * expansion_growth_share_per_round))`, so a 120-program
+pool asks for 24, a 144-program pool for 28, and a 172-program pool for 34. A
+round that would ask for more programs than the pool can still add records the
+shortfall as part of the same request.
 
-`AcceptedMiss` records the target, the remaining count, the reason, the owner,
-and the plan version. The controller records `owner` as `dataset owner` when the
-stop rule ends the loop; an explicit owner acceptance replaces it.
+`AcceptedMiss` records the target, the remaining count, the `MissReason`, the
+owner, and the plan version. The controller records `owner` as `dataset owner`
+when the stop rule ends the loop; an explicit owner acceptance replaces it.
 
 Every decision also records the row's remaining count, so `03b` can tell a
 settled ruling from one whose demand has since grown: a row at or below the
@@ -260,9 +262,42 @@ in an assigned family inherits its split. A genuinely new family is assigned in
 `03a` before generation.
 
 A delta that adds no program is an accepted miss, not an empty re-entry. The
-controller records `no_eligible_program` and does not run `01c`, `01d`, `02a`,
-`02b`, or `02c` for an empty delta: an empty re-entry would rewrite a timing
-report and a pipeline stage marker without changing a row.
+controller does not run `01c`, `01d`, `02a`, `02b`, or `02c` for an empty
+delta: an empty re-entry would rewrite a timing report and a pipeline stage
+marker without changing a row. The empty delta stops the loop and fills no row.
+
+The miss is recorded per row, and the reason is the row's own obstacle, not the
+request's outcome. A `ProgramRequest` names one missing capability and a set of
+metadata constraints, but `01b` cannot filter on a graph capability, because a
+capability is not metadata; the selection it can answer is over families,
+collections, tags, and the hash order. Its empty delta therefore says the pool
+cannot grow under that constraint. A `capability_deficit` row already means no
+measured capability profile reports the capability, and a `capacity_deficit`
+row already means one does but the plan has no capacity left. The empty delta
+does not change either reading, so it must not replace one with the other:
+
+| Row class | Accepted-miss reason | Reading |
+|---|---|---|
+| `capability_deficit` | `no_eligible_program` | No family roll-up or program capability profile reports the capability. |
+| `capacity_deficit` | `no_spare_capacity` | A capable program exists, but the plan has no capacity left for it. |
+| program-floor row | `reserve_exhausted` | The reserve the floor request expected to promote was not there. |
+| every other class | unchanged `no_request` ruling | The row was never waiting on a program; its note names the `03c` or `03b` fix. |
+
+The pool-cannot-grow fact is recorded once, as a note on the requesting row's
+decision; a miss reason states only its own row's obstacle. A `capacity_deficit`
+row therefore reads as capacity-limited whether or not its family set was the
+one the request searched.
+
+Only the classes the slow loop serves (`capability_deficit` and
+`capacity_deficit`, including the synthetic program-floor row) take the miss.
+A `construction_deficit`, `plan_conflict`, `structural_deficit`,
+`constructor_deficit`, or `probe_deficit` row keeps the ruling `03c` already
+recorded for it; the empty delta is not evidence about that row.
+
+`MissReason` is the closed reason set, so a report can count reasons without
+string matching: `no_eligible_program`, `no_spare_capacity`,
+`reserve_exhausted`, and `expansion_rounds_exhausted`. The last is the round
+budget ending the loop in §Stop rule, not an empty delta.
 
 ## Escalation order
 
@@ -302,15 +337,16 @@ share that request; the first by the order above names the capability and the
 rest record a `no_request` decision that points at it. Reassignments are not
 round-scoped and one row may produce one.
 
-When the stop rule ends the loop, the row's decision is the `AcceptedMiss`, not
-a request, and the operator sees it in the ledger that `05` reads.
+When the stop rule ends the loop, a row the loop was serving records the
+`AcceptedMiss` instead of a request, and a row of another class keeps its
+`no_request` ruling; the operator sees both in the ledger that `05` reads.
 
 ## Not here
 
 Task construction, prompt rendering, release selection, release validation, and
 export.
 
-## Open questions
+## Resolved questions
 
 ### Q1 — Does an empty program delta miss every remaining row?
 
@@ -319,24 +355,34 @@ export.
 programs, to every row of the same capability, or to every row still in
 deficit?
 
-**What is settled.** An empty delta is an accepted miss, not an empty re-entry,
-and the controller records `no_eligible_program` for it (§ProgramRequest). The
-controller stamps every row with `remaining_count > 0` with that reason,
-whatever capability it asked for.
+**Resolved 2026-12-01: per row, by the row's own deficit class.** The empty
+delta stops the loop and is not itself a per-row cause (§ProgramRequest). Only
+the rows the slow loop serves take an accepted miss, and each takes the reason
+its class gives it: `no_eligible_program` for `capability_deficit`,
+`no_spare_capacity` for `capacity_deficit`, and `reserve_exhausted` for the
+program-floor row. Every other class keeps its `no_request` ruling.
 
-**Why it is open.** The two readings differ in what the ledger can explain. The
-2026-12-01e dev sample (`p1-dev-pass-2026-12-01e`) ended with 206 accepted miss
-rows, all `no_eligible_program`, including the 46 `operation` targets — while
-every program's census lists `operation` in `target_categories`, so at least
-some of those rows may have had an eligible program and no cover. The pool
-exhaustion and a per-row capability gap are currently indistinguishable, which
-is the distinction the P1 skew analysis needs.
+The ruling rests on what `01b` can answer. The request names a missing
+capability, but supplemental selection filters on metadata-visible families,
+collections, tags, and the hash order, because a graph capability is not
+metadata. An empty delta therefore proves the pool cannot grow under that
+constraint, not that the requested capability is absent. The class already
+carries that distinction: `capability_deficit` means no program has the
+capability, and `capacity_deficit` means one does. Copying the request's
+outcome onto every remaining row made the ledger unable to separate the two.
 
-**What a resolution must settle.** Whether the miss is per-row or batch-wide,
-and if batch-wide, which field records that the pool, not the row, was the
-limit. A per-row ruling has to keep the loop stopping: the reason is that no
-further re-entry changes a row, not that every row has the same cause.
+The loop still stops on the first empty delta: no further re-entry changes a
+row, because the pool that was searched cannot grow. That is the stop reason,
+and it does not require every row to share one cause.
 
-**Blocks.** The per-category supply claim in
+**Cost of the previous reading.** The 2026-12-01e dev sample
+(`p1-dev-pass-2026-12-01e`) ended with 206 accepted miss rows, all
+`no_eligible_program`, including the 46 `operation` targets, while every
+program's census lists `operation` in `target_categories`. The blanket reason
+hid whether those rows had an eligible program and no cover, which is the
+supply distinction the P1 skew analysis reads.
+
+**Consequences.**
 [`task-balancing-work-list.md`](../../../../../plans/nov/30/task-balancing-work-list.md#p1-dev-release--2026-12-01)
-and the reason-code reading in `05`'s deficit report.
+records the dev sample against the old reading; its ledger cannot be re-read.
+The next dev release reports capacity misses separately from supply misses.

@@ -1040,8 +1040,11 @@ The category mix moved toward the plan but three cells still build nothing:
 The release ends with 206 accepted misses, all `no_eligible_program`, which is
 125 of the 502 planned targets that produced nothing. Every program's census
 lists `operation` in `target_categories`, so the blanket reason hides whether
-those rows had an eligible program and no cover; that reading is
-[`03c` Q1](../../../docs/dataset/implementation/open-questions.md#03c-q1--does-an-empty-program-delta-miss-every-remaining-row).
+those rows had an eligible program and no cover. The controller now records the
+miss per row by the row's own class
+([`03c` Q1](../../../docs/dataset/implementation/pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row)),
+so a capacity-limited row is `no_spare_capacity` in the next release; this
+sample predates that reading and cannot be re-read.
 
 ## Fill totals and the reservation regression — 2026-12-01
 

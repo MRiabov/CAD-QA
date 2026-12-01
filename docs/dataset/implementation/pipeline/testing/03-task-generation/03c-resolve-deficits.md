@@ -127,10 +127,15 @@ probe rule, the escalation order, and the round budget before `03c` exists.
   budget is spent and records the owner.
 - `test_03c_no_render_no_export` — `03c` writes no release row and no prompt;
   the release artifacts are absent after every loop.
-- `test_03c_empty_delta_is_an_accepted_miss` — a `ProgramSelectionDelta` that
-  adds no program records an `AcceptedMiss` with reason `no_eligible_program`.
-  The controller does not re-enter `01c`, `01d`, `02a`, `02b`, or `02c` for the
-  empty delta; the `02b` timing report still has one executed row per program.
+- `test_03c_empty_delta_misses_per_row` — a `ProgramSelectionDelta` that adds
+  no program stops the loop and records the miss per row by the row's own
+  class: `capability_deficit` → `no_eligible_program`, `capacity_deficit` →
+  `no_spare_capacity`, and the program-floor row → `reserve_exhausted`. A
+  `construction_deficit`, `plan_conflict`, `structural_deficit`, or
+  `probe_deficit` row keeps its `no_request` ruling and note, so the empty
+  delta does not overwrite a cause it did not answer. The controller does not
+  re-enter `01c`, `01d`, `02a`, `02b`, or `02c` for the empty delta; the `02b`
+  timing report still has one executed row per program.
 
 `TestSlowLoopExpandsThePool` — a deficit whose retry adds no task does not
 repeat the retry per entry; the controller measures the total remaining count
@@ -160,7 +165,7 @@ entry and never reaches the request.
 | `test_03c_owner_accepts_the_miss` | `Test03cOwnerAcceptsTheMiss`. |
 | `test_03c_no_render_no_export` | `Test03cNoRenderNoExport`. |
 | `TestSlowLoopExpandsThePool` | `TestSlowLoopExpandsThePool`. |
-| `test_03c_empty_delta_is_an_accepted_miss` | missing; it is the first fix for the red end-to-end baseline. |
+| `test_03c_empty_delta_misses_per_row` | `Test03cEmptyDeltaMissesPerRow`. |
 
 ## What this does not prove
 
