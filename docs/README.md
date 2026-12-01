@@ -30,7 +30,8 @@ fine-tuning effort on top of it.
     generator, including the generation pipeline.
 11. **`train-and-eval/datasets.md`** — the dataset → DatasetRole assignment.
 12. **`train-and-eval/fine-tuning/`** — the training pipeline.
-13. **`train-and-eval/evaluation/`** — harnesses and baselines.
+13. **`eval/implementation/runner.md`** — the LLM model evaluation runner. The
+    older `train-and-eval/evaluation/` design is stale input for it.
 
 ## Canonical references
 
@@ -48,7 +49,8 @@ fine-tuning effort on top of it.
 | How the LLM model is trained | `train-and-eval/fine-tuning/training.md` |
 | Which data we train on, and in what order | `train-and-eval/fine-tuning/data.md` |
 | The post-training loop (SFT → RL-readiness gate → RL) | `train-and-eval/fine-tuning/system.md` |
-| How models are evaluated | `train-and-eval/evaluation/plan.md` |
+| How models are evaluated | `eval/implementation/runner.md` |
+| The evaluation design the rebuild replaced | `train-and-eval/evaluation/plan.md` |
 | Which dataset serves which role | `train-and-eval/datasets.md` |
 | Paper citations and study notes | `research/` |
 | Past experiments | `experiments/` |

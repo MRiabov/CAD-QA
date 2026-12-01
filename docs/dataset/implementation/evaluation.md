@@ -3,8 +3,10 @@
 **Status:** `exists` — the prompt-only view and the grader are implemented in
 `generator/internal/evaluation/` and exposed as `generator eval`;
 `grade_test.go` scores a gold answer and a near miss, and `prompt_only_test.go`
-checks that the view omits every answer column. The LLM model-invocation harness
-and evaluation prompts are still external
+checks that the view omits every answer column. The LLM model-invocation runner
+and evaluation prompts are a separate consumer tool
+([`eval/runner.md`](../../eval/implementation/runner.md)), not part of the
+dataset pipeline
 ([`DS-ADR-20`](decisions.md#ds-adr-20--the-repository-ships-the-prompt-only-view-and-the-grader-not-the-llm-model-invocation-harness)).
 2026-11-27.
 
@@ -25,12 +27,14 @@ The P0 deliverable is the evaluation material:
 - the **submission contract**, the envelope and per-format parse rules a
   harness must follow.
 
-The repository does not ship an LLM model-invocation harness or evaluation
-prompts. A harness is external: it reads the prompt-only view, runs its own LLM
-model loop with its own system prompt, answer instruction, and submit tool, and
-writes a responses file. That split is `DS-ADR-20`; it keeps LLM model selection
-and compute tools out of the dataset pipeline and leaves one scoring predicate
-in the repository.
+The dataset pipeline does not ship LLM model invocation or evaluation prompts.
+A runner is external to it: it reads the prompt-only view, runs its
+own LLM model loop with its own system prompt, answer instruction, and submit
+tool, and writes a responses file. That split is `DS-ADR-20`; it keeps LLM model
+selection and compute tools out of the dataset pipeline and leaves one scoring
+predicate in the repository. The repository's own runner sits outside the
+dataset pipeline at
+[`eval/runner.md`](../../eval/implementation/runner.md) (`EV-01`).
 
 ## 2. Prompt-only view
 

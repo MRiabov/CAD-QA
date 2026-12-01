@@ -486,14 +486,18 @@ used as supervision. `Distinct from:`
 
 ### Submit tool
 
-The typed answer tools an LLM model emits to answer (`submit_label`,
-`submit_number`, …).
+The single tool an LLM model calls to answer; its argument is the answer as
+text, which the grader parses under the row's answer format. `Distinct from:`
+the **shell** tool. `In code:` tool name `submit`.
 
 ---
 
-### run_code
+### shell
 
-The sandboxed Python/NumPy compute tool available to the LLM model.
+The sandboxed command tool available to an LLM model in the `numpy` and
+`cadquery` LLM harness modes. It runs one command in the mode environment and
+returns exit code, standard output, and standard error. `Distinct from:` the
+**Submit tool**. `In code:` tool name `shell`.
 
 ---
 
@@ -1185,9 +1189,41 @@ stated precision, which is the same comparison the release grader performs.
 ### Evaluation material
 
 The answer-free prompt-only view, the grader, and the submission contract needed
-to score an LLM model on a release. The model-invocation harness is external
-(`DS-ADR-20`). Contract:
+to score an LLM model on a release. The model-invocation runner is the separate
+`eval/` tool (`EV-01`), not part of the dataset pipeline. Contract:
 [`dataset/implementation/evaluation.md`](dataset/implementation/evaluation.md).
+
+---
+
+### Evaluation runner
+
+The repository tool under `eval/` that runs one CAD-QA task set against an LLM
+model in a fixed LLM harness mode, inside a sandbox, and writes the responses
+files and the attempts ledger the study reads. `Distinct from:` the **Grader**,
+the **LLM harness mode**, and **Harbor**. Contract:
+[`eval/implementation/runner.md`](eval/implementation/runner.md).
+
+---
+
+### Evaluation trial
+
+One `(task, LLM harness mode)` execution of the evaluation runner at one trial
+index. The failure rule reads ten trials per cell. `In code:` `trial`.
+
+---
+
+### Evaluation cell
+
+The attempts that share one LLM harness mode and one group of tasks on one of
+the five task axes, or on one task. The failure rule is applied per cell.
+`Distinct from:` a **Quota target**, which counts construction production.
+
+---
+
+### Evaluation attempt
+
+One launch of an evaluation trial. An attempt is retried only on an
+infrastructure failure; a model outcome ends it. `In code:` `Attempt`.
 
 ---
 
@@ -1334,3 +1370,11 @@ baseline · harness (the runner, distinct from **LLM harness mode**) · Harbor
 task · slice (rc10 / release10k / clean-100) · tool-assisted upper bound ·
 reference form · gold query (the task-construction oracle query, distinct from
 **Gold query program**).
+
+---
+
+### Evaluation canary
+
+The first five trials of an evaluation cell, used to decide whether the cell is
+escalated to ten trials. `Distinct from:` an **Evaluation trial**, which is one
+execution. Rule: [`report.md`](eval/implementation/report.md#21-canary-screen).
