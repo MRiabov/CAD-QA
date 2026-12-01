@@ -199,8 +199,9 @@ A `Distance` or `Angle` answer needs no new reference form. It reads the
 reference set of a task clue, which is one of the forms above. The question
 names that reference. It may cite the clue by category ("an edge from clue 1")
 only when the clue names one set of that category; when the target and the
-reference share a category, it names the reference phrase instead. The pair's
-second side is the clue's reference, not a second condition.
+reference share a category, it names the reference phrase instead. A named
+reference set is named by its label (`face R1`), not by a category citation. The
+pair's second side is the clue's reference, not a second condition.
 
 ### Not a form
 
@@ -229,6 +230,23 @@ section 3.2 follow:
   state and would narrow nothing.
 
 ## P1
+
+### A named reference set
+
+A multi-step reference declares one or more named reference sets before the
+clues (`task-structure.md` §2.2). A named set is not the target: it is narrowed
+by its own clues and read by later ones, and no question asks for it.
+
+| Form | Phrase | Example | Usable when |
+|---|---|---|---|
+| Declaration | `<Category> <label> is a <category> whose <condition>` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14 | the task binds the set |
+| Direct reference | `<category> <label>` | face R1 | a clue or the answer reads the set |
+| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 | the set was narrowed by at least one clue |
+
+The label is `R1`, `R2`, ... in declaration order. The declaration states the
+reference's one defining condition; each set clue adds another condition and one
+task clue step. A named set is read, not traversed: no phrase derives another
+set from it.
 
 ### The task target
 

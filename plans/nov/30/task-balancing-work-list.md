@@ -574,13 +574,14 @@ AST/runtime/graph schema versions, the graph rule-set version, the
 normalization version, the implementation scope, and the scope-constants hash;
 `TestGraphFixtureKeyNamesEveryInput` pins the dynamic inputs.
 
-### D1 — Multi-step references, the ordered chain
+### D1 — Multi-step references
 
 **State:** owned by `P1-W7`
 ([implementation plan](../21/dataset-implementation-plan.md#p1-work-list)),
 last in P1 order. **Owner doc:**
 [`task-structure.md`](../../../docs/dataset/requirements/task-structure.md#22-task-clue)
-section 2.2 and section 9 Q3.
+section 2.2 and section 9 Q10. The contract is written (2026-12-01); the
+constructor is unbuilt.
 
 The 8–10 tiers are unbuilt. Steps 1–7 are supported since `c4ed1a2`: the
 derivation now sweeps a request's candidates cheapest-first and treats a
@@ -591,18 +592,18 @@ without a decision, so the table no longer claims a grammar limit there.
 
 The tail therefore has two prices. Raising `max_cover_expansions` is a
 `scope-constants` and `constructor_version` change that invalidates definitions,
-and the ordered chain adds the axis instead. Both are owner calls; `P1-W7` is
-the requirements contract, and the cap increase is the measurement that would
-say whether the chain is even needed for step 8.
+and the multi-step reference adds the axis instead. Both are owner calls;
+`P1-W7` is the requirements contract, and the cap increase is the measurement
+that would say whether the multi-step reference is even needed for step 8.
 
 The ceiling is the clue vocabulary: the current contract lets a clue read the
 set an earlier clue left, but not the set the clue matched, so a relation chain
 stops after one hop. The resolution is a clue that narrows a set which is not
 the target, with a later clue referring to the set it left: multi-step
-references, the ordered chain of relation clues. Section 2.2 already describes
-that scope as adding "a binding rather than a new clue contract".
+references, now the named reference set contract in section 2.2 and Q10.
 
-This is a requirements contract change, not an `03a` or `03b` fix. Until it
+This was a requirements contract change, not an `03a` or `03b` fix. The contract
+has landed (2026-12-01) and the constructor is the remaining work. Until it
 lands, the P1 step set stops at the supported maximum, and a declared step with
 no supported row stays the `03a` input-error question recorded in
 [`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions).
@@ -611,7 +612,8 @@ The diagnosis and the two probes are in that open question.
 **Closes when:** the multi-step-reference contract is written in
 `task-structure.md`, its prompt phrase and binding are in `prompt-content.md`,
 and one 7-step task is constructed on the dev sample and recorded in the
-support table.
+support table. The first two are done (2026-12-01); the construction is the
+remaining condition.
 
 ## 2. Owning docs to change before code
 
@@ -871,11 +873,10 @@ becomes a reference. The cause is mainly positional: most facts fix one
 coordinate, and a second threshold on the same axis is subsumed by the first, so
 X, Y, and Z each buy about one clue. That bounds the axes near seven, which is
 where the table stops; it is a hypothesis for 8–10, not a measurement. The
-likely resolution is multi-step references — the ordered chain, now
-`P1-W7` in the
+likely resolution is multi-step references, now `P1-W7` in the
 [implementation plan](../21/dataset-implementation-plan.md#p1-work-list) — which
 is a requirements contract. The work item is
-[D1](#d1--multi-step-references-the-ordered-chain); the diagnosis is in
+[D1](#d1--multi-step-references); the diagnosis is in
 [`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions).
 
 The run also exposed a family-isolation defect: `03a` re-assigned every family
@@ -1115,5 +1116,5 @@ the release at the same count, and the units moved off edge land in operation,
 region, and vertex cells the current vocabulary builds little of. A release uses
 `candidate_oversampling: 2`, so the pool keeps the productive cells while the
 release selects against the cap. The supply for the other cells is what `P1-W6`
-(the P1 categories, meanings, clue types, and formats) and `P1-W7` (the chain
-that makes 8-10 constructible) add.
+(the P1 categories, meanings, clue types, and formats) and `P1-W7` (the
+multi-step reference that makes 8-10 constructible) add.

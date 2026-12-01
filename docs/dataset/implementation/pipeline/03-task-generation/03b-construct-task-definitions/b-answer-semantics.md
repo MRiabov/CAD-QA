@@ -70,7 +70,7 @@ P1 keeps this identifier: a repeated centroid stays a rejection and an entry
 does not gain a second property. The 2026-11-29 review measured 2.4% of identity
 rows in that state, which the owner accepts as de minimis. If the rows now
 rejected for a repeated centroid ever need a construction route, that route is
-the ordered clue chain (`P1-W7`), not an extra property in the option text.
+the multi-step reference (`P1-W7`), not an extra property in the option text.
 
 A non-identity multiple-choice entry keeps the typed `distinguishing_facts`
 union, not free text. Its groups are the same typed checks a clue uses: a
@@ -289,7 +289,7 @@ None.
   whose identity entries share a centroid stays rejected by `choice_pool_valid`,
   and an entry does not gain a second property. The owner accepts the measured
   2.4% of identity rows as de minimis, and the construction route for those
-  rows, if one is ever needed, is the ordered clue chain (`P1-W7`), not an
+  rows, if one is ever needed, is the multi-step reference (`P1-W7`), not an
   expanded option description. `04`, `prompt-templates.md`, and the `03b` test
   contract already carry the centroid-only description, so this resolution
   changes no other contract.

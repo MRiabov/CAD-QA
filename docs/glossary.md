@@ -686,6 +686,8 @@ How a task clue's reference set is reduced from the entities of the graph:
   cylindrical face";
 - `selected_in_earlier_clue` — the set an earlier task clue left, such as "the
   faces from clue 1"; in P0 that is the surviving possible-answer set;
+- `named_reference_set` — the set a declared named reference set holds after its
+  clues, such as "face R1";
 - `aggregated` — a set reduced to one entity by an extreme or rank;
 - `cross_state` — the before/after solid state pair.
 
@@ -699,8 +701,40 @@ A task clue with no reference has no clue reduction form. `In code:`
 The reference set a task clue names, kept with that clue so the answer step can
 read it. A bound reference is not a second task target: no later clue narrows it
 and it never becomes a target. A pair answer reads it existentially, taking the
-nearest member, so a set with several members still yields one number.
+nearest member, so a set with several members still yields one number. A named
+reference set is the declared exception: it is narrowed by its own set clues and
+read by later target clues, and it still never becomes a target.
 `In code:` `reference_set`.
+
+---
+
+### Named reference set
+
+A set a multi-step reference declares in addition to the task target: a label
+(`R1`, `R2`, ...), a category over the bound state, and one defining condition,
+narrowed by its own set clues, and read by later task clues or the answer step.
+It is never the task target and the task never asks for it. A named reference
+set is read, not traversed: a set-derived provenance such as "the operation that
+created face R1" is not a reference.
+
+---
+
+### Set clue
+
+A task clue whose subject is a named reference set rather than the task target.
+It is one task clue and one task clue step, and it must strictly shrink its set.
+A set with `c` conditions adds `c - 1` steps: the declaration's defining
+condition is part of the reference, and each set clue is a step. A provenance
+clue is single-valued and never narrows a set.
+
+---
+
+### Multi-step reference
+
+A P1 task with one target and one or more named reference sets: the set clues
+narrow their sets, then the target clues narrow the target and may read a set.
+It is not a task clue type, and it does not add a second target or a second
+answer.
 
 ---
 

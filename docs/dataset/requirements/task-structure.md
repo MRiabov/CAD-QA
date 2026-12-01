@@ -141,8 +141,9 @@ A provenance clue is single-valued: it names one operation or one CadQuery
 profile, has no clue reduction form, and binds no reference set. A set-derived
 provenance, such as "the operation that created the faces from clue 2", is not a
 reference form: it would derive a set of creating operations from the referenced
-set, which is an ordered-chain step, not a reference. It ships only if the
-ordered-chain contract admits that step.
+set, which traverses from it rather than reading it. Q10 does not admit that
+step: a named reference set is read, not traversed, so a set-derived provenance
+does not ship.
 
 A property clue has one of two shapes:
 
@@ -211,16 +212,18 @@ alone.
 |---|---|---|
 | `filtered` | The entities of a category that satisfy conditions. | P0 |
 | `selected_in_earlier_clue` | The set an earlier task clue left. | P0 |
+| `named_reference_set` | The set a declared named reference set holds after its clues. | P1 |
 | `aggregated` | A set reduced to one entity by an extreme or rank. | P1 |
 | `cross_state` | The before/after solid state pair. | P2 |
 
-All four reduce a set; none creates one. The reference is a set, not a single
+All five reduce a set; none creates one. The reference is a set, not a single
 entity. A relation or comparison is true when at least one member of the
 reference set satisfies it; a clue states "every" only when it says so. The
-reference does not add a task clue step; the clue stays one task clue. A
-reference set of a category uses the target category's candidate definition: an
-edge or vertex reference holds no seam artifact, and a narrowing count over the
-reference counts that same set.
+reference does not add a task clue step; the clue stays one task clue. A named
+reference set's set clues are separate task clues and count as their own steps.
+A reference set of a category uses the target category's candidate definition:
+an edge or vertex reference holds no seam artifact, and a narrowing count over
+the reference counts that same set.
 
 Not every clue type can carry every reduction form. These combinations cannot
 exist, so no task uses one:
@@ -231,6 +234,7 @@ exist, so no task uses one:
 | comparison with `selected_in_earlier_clue` | The set an earlier clue left makes the comparison the ordering predicate "not the maximum" (or, for `gt`, "not the minimum"); that is a P1 aggregation clue, not a comparison clue. |
 | aggregation with `aggregated` | That is an aggregation over an aggregate, and it is written as two clues. |
 | `selected_in_earlier_clue` at task reasoning step count 1 | It needs an earlier task clue. |
+| `named_reference_set` at task reasoning step count 1 | It needs at least one set clue, so the task has more than one step. |
 | `cross_state` in P0 and P1 | It needs a second solid state, and P0 and P1 use the final state only (`DS-REQ-08`). |
 
 A comparison task clue compares the target with a filtered reference set
@@ -240,19 +244,66 @@ several members, the clue is read
 existentially unless it says "every remaining entity". It does not compare with
 the set an earlier clue left: with that reference the existential reading says
 only that the target is not the maximum, and the "every" reading says it is
-below the minimum, so the clue is ordering and belongs to P1 aggregation.
+below the minimum, so the clue is ordering and belongs to P1 aggregation. A
+named reference set is a different reference: it is declared and narrowed on its
+own, so a comparison with it is an ordinary comparison, not a comparison with
+the target's earlier set.
 
 A task clue states one condition. A list item that combines a named relation
 with a property is two task clues and is split into two list items; a
 measured-angle relation is already one condition.
 
-A chain is not a task clue type. It is a P2 implementation of an ordered
-sequence of relation task clues: each relation is one task clue and one task
-clue step.
+A multi-step reference is not a task clue type. It is the P1 form of a task that
+binds one or more **named reference sets** in addition to the target: sets that
+are not the task target, each narrowed by its own task clues and read by later
+task clues. Each set clue and each target clue is one task clue and one task
+clue step, so a multi-step reference can exceed the one-hop limit of a relation
+clue. It still has exactly one target and one answer.
 
-A task clue narrows the set of possible answers: it leaves fewer candidates than
-it found. A condition that does not narrow is not a task clue. The canonical
-term for the condition is **task clue**.
+**Named reference sets.** A multi-step reference task binds one or more named
+reference sets in addition to the target. A named reference set is a set of
+entities that is not the task target: it is declared in the prompt with a label,
+a category over the bound state, and one defining condition, narrowed by its own
+task clues, and read by later task clues or the answer step. It never becomes a
+target, and the task never asks for it.
+
+A named reference set is declared before the target clues run, as `DS-REQ-08`
+binds the state scope before them. The declaration names the label, the
+category, and one condition, so it is a named `filtered` reference: its base set
+is the entities of that category in the state scope that satisfy the condition.
+The declaration is not a task clue and adds no task reasoning step; its
+condition is the reference's own condition, like the one condition a filtered
+reference states. Labels are `R1`, `R2`, and so on, in declaration order.
+
+A **set clue** is a task clue whose subject is a named reference set rather than
+the target. It uses the clue types and wording of a target clue, read against
+the set; a provenance clue is single-valued and never narrows a set (Q7). Each
+set clue must strictly shrink its set: a condition that leaves the same members
+is not a set clue. A set with no set clues is a filtered reference under a
+label; construction uses the plain filtered form when the reference is read
+once. A set with `c` conditions therefore adds `c - 1` task clue steps: its
+defining condition is part of the declaration, and each set clue is one step. A
+task may bind several sets, but they are independent bases: a set clue narrows
+the set it names and does not read another named set, and one clue reads one
+set. That exclusion is deliberate, not a gap: reading one set from another is
+the first step toward a set-to-set join, so it is a separate contract. The flat
+form keeps the typed model local: a set clue's reference is an ordinary
+reference until that contract lands.
+
+A later clue or the answer step names a set by its label: `face R1`. When it
+must say which version of the set it reads, it also cites the last set clue that
+narrowed it: `the face R1 from clue 2`. The reference form is
+`named_reference_set`, and the set is read existentially, like any reference.
+
+A named reference set is read, not traversed. A reference resolves or measures a
+member of the set; it does not derive another set from it. A set-derived
+provenance, such as "the operation that created face R1", is not a reference
+form and does not ship with a multi-step reference (Q7).
+
+A target clue narrows the set of possible answers: it leaves fewer candidates
+than it found. A set clue narrows its set the same way. A condition that does
+not narrow is not a task clue. The canonical term for the condition is **task
+clue**.
 
 Narrowing is local to the clue's position in the chain and does not make the
 clue necessary. Every task clue must also be **necessary**: removing it and
@@ -263,21 +314,30 @@ is one answer and not two. A clue that passes neither test is redundant: the
 task is shortened by dropping it, never kept at its length to reach a task
 reasoning step count. Removing a clue that a later clue refers to by
 `selected_in_earlier_clue` changes that reference set, which is the case the "or
-change the answer" half covers.
+change the answer" half covers. A set clue is necessary only when removing it
+changes the final answer: a set that shrinks without changing what a later clue
+or the answer step reads is redundant.
 
 A necessary clue needs a wrong answer that survives every other clue; otherwise
-removing the clue already leaves one answer. In a chain whose references are
-conditions, each clue step therefore consumes one distinct wrong answer. A
-candidate set with `m` distinct answers supports at most `m - 1` clue steps, and
-`m` task reasoning steps when the answer is a value. A later clue that refers to
-an earlier clue's set is the exception: removing the clue changes that set, and
-the "or change the answer" half applies.
+removing the clue already leaves one answer. In a task whose references are
+conditions, each target clue step therefore consumes one distinct wrong answer.
+A candidate set with `m` distinct answers supports at most `m - 1` target clue
+steps, and `m` task reasoning steps when the answer is a value. A later clue
+that refers to an earlier clue's set is the exception: removing the clue changes
+that set, and the "or change the answer" half applies.
 
-In P0 that set is the task target, and a task has one. A later scope may let a
-clue narrow a set that is not the target: the clue already records the set it
-narrowed and how far it narrowed it, and the prompt already has a phrase for the
-set a clue left ("the faces from clue 2"), so that scope adds a binding rather
-than a new clue contract.
+A set clue does not narrow the target candidate set, so it does not consume one
+of the target's `m - 1` steps. It is bounded by its own set: the defining
+condition and each set clue must remove at least one member, so a set that holds
+`s` members after its defining condition supports at most `s - 1` set clues.
+That is why a multi-step reference can exceed the bound the target's distinct
+answers set.
+
+In P0 that set is the task target, and a task has one. P1 adds named reference
+sets (defined above): a set that is not the target, narrowed by its own clues,
+and read by later clues. The clue already records the set it narrowed and how
+far it narrowed it, so the addition is a declaration and a binding rather than a
+new clue contract.
 
 A clue that names a reference also **binds** it. The bound set is the reference
 the clue evaluated, and the answer step may read it: a pair answer — `Distance`,
@@ -285,8 +345,10 @@ or `Angle` between two entities — takes the distance, or the angle, between th
 bound target and the nearest member of that set, so a set with several members
 still yields one number and a set with one member supplies that member. An angle
 to a program axis reads the axis the clue already names, not a set. The binding
-never becomes a target and no later clue narrows it, so the task keeps one
-target. A pair answer whose task binds no reference is not generated.
+never becomes a target, so the task keeps one target. An ordinary bound
+reference is read-only: no later clue narrows it. A named reference set is the
+declared exception, defined above. A pair answer whose task binds no reference
+is not generated.
 
 A task may also need a **task answer step** after the task target is identified,
 such as reporting the volume of the selected solid state. A task answer step is
@@ -388,7 +450,7 @@ Task reasoning step count is the number of task reasoning steps a task requires
 (`DS-REQ-16`):
 
 - **Task clue step**: applies one task clue and reduces the set of possible
-  answers.
+  answers, or narrows a named reference set the answer depends on.
 - **Task answer step**: produces the answer once the task target is identified.
 - **Task reasoning step**: either a task clue step or a task answer step.
 
@@ -399,6 +461,9 @@ task answer step. For example:
   step, so step count 1.
 - A task with two task clues and a count answer has two task clue steps and one
   task answer step, so step count 3.
+- A task with a two-condition named reference, one target clue, and a count
+  answer has one set clue step, one target clue step, and one task answer step,
+  so step count 3. The reference's defining condition is not a step.
 
 The step count is computed from the actual task solution sequence, not from a
 label. The lowest step count in the release is 1; there are no 0-step tasks
@@ -688,15 +753,16 @@ together.
   single-valued.* A provenance clue names one operation or one CadQuery
   profile; it has no clue reduction form and binds no reference set. A
   set-derived provenance, such as "the operation that created the faces from
-  clue 2", is an ordered-chain step: it derives the creating operations of the
-  referenced set, and the reference grammar reads a set without traversing from
-  it. The ordered-chain contract (`P1-W7`) decides whether that step ships, and
-  provenance is one consumer if it does. The face creator is already a derived
+  clue 2", is a traversal: it derives the creating operations of the referenced
+  set, and the reference grammar reads a set without traversing from it. Q10
+  settles the multi-step-reference contract without traversal, so a set-derived
+  provenance does not ship; it would need its own decision. The
+  face creator is already a derived
   reference-class label (`graph-content.md` §4.1), but `creates` still reaches
   only features and solid states. Read existentially, the set form is the
   single-valued clue when the set has one creating operation and a weak union
-  when it has several, so it adds no discriminating power before the chain
-  needs it.
+  when it has several, so it adds no discriminating power before the multi-step
+  reference needs it.
 
 - **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?*
   *Resolved 2026-12-01: every B-rep vertex, except a seam endpoint.* The
@@ -715,3 +781,22 @@ together.
   or "bogus" face is not covered by this resolution: no face-quality rule
   exists, and the extractor rejects an invalid solid state rather than a single
   face.
+
+- **Q10.** *May a task narrow a set that is not the target?* *Resolved
+  2026-12-01: named reference sets, P1.* A task may bind one or more named
+  reference sets in addition to its one target. A set is declared with a label
+  (`R1`, `R2`, ...), a category over the bound state, and one defining
+  condition, narrowed by its own set clues, and read by later target clues; it
+  never becomes a target and the task never asks for it. The declaration is not
+  a step: a set clue is one task clue step, so a set with `c` conditions adds
+  `c - 1` steps. The task's step count is its set clues plus its target clues
+  plus the answer step. A later clue names the set as `face R1`, citing the last
+  set clue that narrowed it when the version matters. The set is read, not
+  traversed: a set-derived provenance such as "the operation that created face
+  R1" is not a reference form (Q7). This extends Q3: an ordinary bound reference
+  stays read-only, and only a declared named set is narrowable. The sets are
+  independent: a set clue does not read another named set, and relaxing that is
+  a separate contract. A set clue is necessary only when removing it changes the
+  final answer, and the `m - 1` distinct-answer bound counts target clues only,
+  which is how a multi-step reference exceeds the one-hop and distinct-answer
+  ceilings. Priority is P1; the constructor is `P1-W7`.

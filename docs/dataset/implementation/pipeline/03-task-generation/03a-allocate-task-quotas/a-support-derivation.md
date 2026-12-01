@@ -226,16 +226,16 @@ for 8–10, not a measurement.
 **Likely resolution.** The vocabulary grows through **multi-step references**:
 a clue may narrow a set that is not the target, and a later clue may refer to
 the set it left, chaining reference lookups. `task-structure.md` section 2.2
-already describes that scope as adding "a binding rather than a new clue
-contract", and the ordered chain of relation clues is the same mechanism. It is
-`P1-W7`, the last item in P1 order, and it is where the 8–10 tiers come from
-unless an owner-approved cap increase decides them first.
+and Q10 now define that scope as named reference sets: a declaration and a
+binding rather than a new clue type. It is `P1-W7`, the last item in P1 order,
+and it is where the 8–10 tiers come from unless an owner-approved cap increase
+decides them first.
 
-**What a resolution must settle.** The shape of the multi-step-reference
-contract: which set a clue may bind, how the prompt names it, and how the
-ordered chain interacts with necessity. It must also say whether a declared
-step with no supported row is an `03a` input error, and whether the current
-narrowing is accepted for a dev sample.
+**What a resolution must settle.** The contract is settled (Q10): a task may
+bind named reference sets, each narrowed by its own clues and read by later
+ones. What remains is the tail: whether a declared step with no supported row is
+an `03a` input error, and whether the current narrowing is accepted for a dev
+sample.
 
 **To close it.** Either a step-8 task is reproduced and recorded, or the owner
 records that 8–10 stay `unknown_budget` and the release claims steps 1–7.

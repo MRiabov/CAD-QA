@@ -2,9 +2,9 @@
 
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
-submission-scope questions, the ordered-chain contract, and the 03a
-package-boundary questions opened 2026-12-01; task-structure Q7 and Q8 and 03b
-Q1 closed 2026-12-01; task-structure Q10 opened and closed 2026-12-01.
+submission-scope questions and the 03a package-boundary questions opened
+2026-12-01; task-structure Q7 and Q8 and 03b Q1 closed 2026-12-01; the
+multi-step-reference contract resolved 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -35,7 +35,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q3 | P1 | `P1-W7` and the 8–10 tiers | What is the contract for an ordered chain that narrows a set which is not the target? |
+| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the 8–10 tiers | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 
 ## P0
 
@@ -322,42 +322,42 @@ recorded limitation.
 **To close it.** Set the disposition in `release-checks.md` and
 `generator/config/release-checks.yaml`, then delete this entry.
 
-### task-structure Q3 — Ordered chain contract
+### task-structure Q10 — Multi-step reference contract
 
 **Owner:**
-[`task-structure.md` §9](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P1 · **Blocks:** `P1-W7` and the 8–10 tiers.
+[`task-structure.md` §9](../requirements/task-structure.md#9-resolved-questions)
+· **Priority:** P1 · **Blocks:** `P1-W7`'s construction evidence and the 8–10
+tiers.
 
-**Question.** What is the contract for an ordered chain: which phrase names a
-set that is not the target, what binds it, and how does a later clue refer to
-the set the earlier clue left?
+**Question.** The contract is written (Q10). Can the constructor produce one
+7-step task with a named reference set on the dev sample and record it in the
+support table?
 
 **What is settled.**
 
-- Q3 resolved P0 to one target and one bound reference: a clue's reference set
-  is bound by that clue, no later clue narrows it, and it never becomes a
-  target (`task-structure.md` §9).
-- The two-set join stays P1 or P2: it needs a step that narrows a set which is
-  not the target, and that step is still undecided.
-- `task-structure.md` §2.2 already names the shape: a chain is an ordered
-  sequence of relation task clues, each one clue and one step, not a clue type.
-- The 2026-12-01 P1 dev run planned and built steps 1–6 only and produced no
-  7-step definition at any search budget, because a relation chain stops after
-  one hop and same-axis positional facts subsume each other.
+- A task may bind one or more named reference sets in addition to its one
+  target. A set is declared with a label (`R1`, `R2`, ...), a category over the
+  bound state, and one defining condition, narrowed by its own set clues, and
+  read by later target clues (`task-structure.md` §2.2 and §9 Q10).
+- A set clue is one task clue step and must strictly shrink its set. The
+  declaration carries the set's one defining condition and is not a step, so a
+  set with `c` conditions adds `c - 1` steps. A later clue names the set as
+  `face R1`, or `the face R1 from clue 2` when the version matters. The
+  reduction form is `named_reference_set`.
+- A set clue is necessary only when removing it changes the final answer; the
+  `m - 1` distinct-answer bound counts target clues only.
+- The set is read, not traversed. Set-derived provenance stays out (Q7).
+- The phrase and declaration are in `prompt-content.md` §4.3, and the forms are
+  in `views/reference-forms.md` and `views/clue-list.md`.
 
-**What a resolution must settle.** The phrase for the intermediate set, whether
-it is bound by clue id, whether a later clue or an answer may read it, and how
-narrowing and necessity (`DS-REQ-34`) are checked across the chain. It must also
-say whether the intermediate set is a second target or a bound reference
-extended to be narrowable, and whether a later clue may traverse from that set
-(a set-derived provenance, such as the operation that created it) rather than
-read it directly; those answers decide whether a chain is one task or a new
-task shape.
+**What a resolution must settle.** One 7-step task on the dev sample, with its
+clue list and the support-table row the constructor produces. The contract is
+not complete until a task of that length is constructible; if no 7-step task
+with a named reference set exists on the dev sample, record why and revisit the
+contract or the sample before the entry closes.
 
-**To close it.** Write the contract in `task-structure.md` §2.2 and §9, add the
-phrase and binding to `prompt-content.md`, construct one 7-step task on the dev
-sample, record it in the support table, then delete this entry. `P1-W7` is the
-work item.
+**To close it.** Construct the task on the dev sample and record it in the
+support table, then delete this entry. `P1-W7` is the work item.
 
 ## P2
 

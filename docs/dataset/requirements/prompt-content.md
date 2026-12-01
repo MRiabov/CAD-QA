@@ -11,16 +11,18 @@ not repeat their closed value sets.
 ## 1. Prompt parts
 
 The prompt is delivered as the user message. It has a frame convention line and
-up to five parts, in this order:
+up to six parts, in this order:
 
 1. **Program text**: the complete CadQuery program, unchanged except for
    normalization.
 2. **Question**: the interrogative sentence that asks what to answer.
-3. **Target note**: a definition of the target category, only when the category
+3. **Reference sets**: the declarations of the task's named reference sets, only
+   when the task binds one; each is a label and a category, not a condition.
+4. **Target note**: a definition of the target category, only when the category
    name alone is ambiguous. An edge and a vertex target carry one (section 1.2).
-4. **Task clues**: a numbered list of conditions the answer must satisfy, in
+5. **Task clues**: a numbered list of conditions the answer must satisfy, in
    reasoning order.
-5. **Choices**: a short list of multiple-choice options, only when the answer
+6. **Choices**: a short list of multiple-choice options, only when the answer
    format is multiple choice.
 
 The question is only the interrogative sentence; the task that contains it is
@@ -123,8 +125,9 @@ the clue names exactly one set of that category; the category then identifies
 the reference. A clue that narrows one category and binds the same category
 names two sets of it, so a category citation cannot say which set it means; the
 question names the reference phrase instead, such as "the face touching the
-bottom of the axis-aligned bounding box". The question does not restate the
-clue's condition. "Shortest" or "nearest" makes the reading unambiguous when
+bottom of the axis-aligned bounding box". A named reference set is named by its
+label: `face R1`, or `the face R1 from clue 2`. The question does not restate
+the clue's condition. "Shortest" or "nearest" makes the reading unambiguous when
 the bound reference set holds several members. A pair answer with no bound
 reference is not rendered.
 
@@ -142,7 +145,8 @@ prose paragraphs.
    reasoning order. They are presented as a numbered list (`DS-REQ-06`); the
    number is presentation, not a task reasoning step count. Every clue must also
    be necessary, so a later clue may not make an earlier one redundant
-   (`task-structure.md` §2.2).
+   (`task-structure.md` §2.2). A set clue appears before any clue that reads its
+   set.
 3. Each task clue must be checkable against the program and the shape it
    builds.
 4. Each task clue must be understandable without internal terms.
@@ -194,8 +198,10 @@ a different clue: the relation is written "The task target is <relation> the
 ("adjacent to", "an edge of"). From the container side containment is a verb
 ("contains"), and that sentence has no frame yet.
 
-A chain is a P2 sequence of relation clues: each relation is its own numbered
-list item and one task clue step. The sequence rule is in `task-structure.md`.
+A multi-step reference is a P1 task with one target and one or more named
+reference sets: each set clue and each target clue is its own numbered list item
+and one task clue step. The sequence rule and the set declaration are in
+`task-structure.md` section 2.2.
 
 The placeholders are filled with real entities and measurements when a task is
 built. A task clue is never a template with placeholder text left in it.
@@ -218,8 +224,10 @@ A reference may also state one measurement condition: "a face whose area is
 greater than 10", or an angle: "a face whose outward normal is within 45 degrees
 of +z". Exactly one condition is allowed, because a reference is one statement
 and must be unambiguous on its own. A referenced entity that needs two
-conditions, and so two steps of its own, is out of P0 scope; it is the two-set
-join that `task-structure.md` section 9 Q3 defers.
+conditions, and so two steps of its own, is out of P0 scope. P1 handles it as a
+named reference set, declared and narrowed by its own set clues
+(`task-structure.md` §2.2 and Q10); it is not a second condition in one
+reference.
 
 A region reference is named by the material it is: "the material a CadQuery
 operation adds" or "the material a CadQuery operation removes", never "a
@@ -281,6 +289,38 @@ on one named CadQuery workplane in almost every case, so a phrase that names it
 selects the whole program and narrows nothing; a face-derived or custom frame
 has no phrase at all. A CadQuery workplane stays a graph entity and a P1 answer,
 and it is a P1 task target (`DS-REQ-42`).
+
+### 4.3 Reference sets (P1)
+
+A multi-step reference declares its named reference sets before the clues. A
+declaration names the label, the category over the bound solid state, and one
+defining condition:
+
+```text
+Reference sets:
+Face R1 is a face whose area centroid Y coordinate is greater than 49.14.
+Face R2 is a cylindrical face.
+```
+
+The declaration is not a task clue and adds no step. It states the reference's
+one defining condition, exactly like a filtered reference; each set clue after
+it is one task clue step and narrows the set further. A set with no set clues is
+a filtered reference under a label. Labels are `R1`, `R2`, and so on, in
+declaration order. The sets are independent: a set clue does not read another
+named set.
+
+A set clue is worded like a target clue, with the label in place of "the task
+target":
+
+- "Face R1 has an area greater than 10."
+- "Face R1 is adjacent to a face facing +z."
+- "The area centroid Y coordinate of face R2 is greater than 49.14."
+
+A later clue or the answer step names the set by its label: `face R1`. When it
+must name a version, it cites the last set clue that narrowed it: `the face R1
+from clue 2`. The label takes no article; the sentence supplies `the` when it
+cites the set. A named set is never the target, so the question still names the
+target category.
 
 ## 5. Multiple-choice choices
 

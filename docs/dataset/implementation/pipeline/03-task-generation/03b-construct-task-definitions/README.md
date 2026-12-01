@@ -221,8 +221,10 @@ unit recomputes.
 - **Q2.** *Resolved 2026-10-21.* Option B: atomic predicates. Each relation or
   property is one task clue and one task clue step. A list item that states a
   relation and a property is split into two task clues. A chain is not one task
-  clue; it is a P2 ordered sequence of relation task clues, one step per
-  relation. Task clues are rendered as numbered list items, not prose.
+  clue; it is one task clue per step. `task-structure.md` Q10 (2026-12-01)
+  revises it to one target plus named reference sets, with each set clue and
+  each target clue one step and the declaration's defining condition not a step.
+  Task clues are rendered as numbered list items, not prose.
 
 - **Q4.** *Resolved 2026-10-21.* Multiple choice is valid for every answer
   meaning; it is a presentation wrapper, not a separate answer meaning. The

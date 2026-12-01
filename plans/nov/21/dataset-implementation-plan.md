@@ -106,7 +106,7 @@ The name is what a person reads and says.
 | `P1-W4` | License, attribution, and publication |
 | `P1-W5` | Shortcut-resistance quality gate over the answer dependency chain |
 | `P1-W6` | P1 task vocabulary: aggregation and provenance |
-| `P1-W7` | Multi-step references: the ordered clue chain |
+| `P1-W7` | Multi-step references |
 | `P2-W1` | Near-miss multiple-choice distractors (`Q6`) |
 | `P2-W2` | Arbitrary Python control flow in P-tier programs |
 | `P2-W3` | Kernel-assisted evaluation upper bound |
@@ -1159,9 +1159,9 @@ and CadQuery selector result, and the aggregated edge and vertex form, are
 missing (`views/reference-forms.md` section P1); they ship with the templates,
 not as a separate item.
 
-`P1-W7` is the ordered chain: `task-structure.md` section 2.2 calls a chain an
-ordered sequence of relation task clues, and section 9 Q3 leaves the step that
-narrows a set which is not the target as P1 or P2. The support table supports
+`P1-W7` is the multi-step reference: `task-structure.md` section 2.2 defines it
+as one target plus named reference sets, and section 9 Q10 settles the step that
+narrows a set which is not the target. The support table supports
 steps 1–7 and marks every step-8 to step-10 row `unknown_budget`, so 8–10 are
 undecided on the 20k cap rather than proven absent: the rows that read as absent
 were a search defect (the request ended at the first candidate that reached the
@@ -1172,8 +1172,8 @@ change that invalidates definitions, and `P1-W7` adds the axis instead. The
 cause is mainly positional: most facts fix one centroid
 coordinate, and a second threshold on the same axis is subsumed by the first
 (`DS-REQ-34`), so X, Y, and Z each buy about one necessary clue. The owner
-records the ordered chain as P1, last in order, as the path that can extend the
-ladder to 10; it is not on the 2026-12-04 submission path.
+records the multi-step reference as P1, last in order, as the path that can
+extend the ladder to 10; it is not on the 2026-12-04 submission path.
 
 **State (2026-12-01).** `P1-W1` has the scheduler and ledger assertion at 6–10
 scheduled as `RB6` in
@@ -1190,8 +1190,13 @@ Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
 `P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
 the typed clue contract exists in
 `generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
-refuses to render it. `P1-W7` is unbuilt and its contract is open
+refuses to render it. `P1-W7`'s contract is written (`task-structure.md` §9
+Q10); its constructor is unbuilt. The remaining evidence is one 7-step task on
+the dev sample recorded in the support table
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
+The step measure itself is slated to change to condition count
+([`condition-count-step-measure.md`](../../dec/01/condition-count-step-measure.md));
+the 1–7 ladder is measured under the old clue count.
 
 ## P2 work list
 
@@ -1250,7 +1255,7 @@ defect, not a scheduling choice.
 | PRD section 11 documentation deliverable | `P1-W4` |
 | P1 task vocabulary (task-structure section 2) | `P1-W6` |
 | P1 graph inputs (graph-content sections 2–4) | `P1-W6` |
-| Ordered chain (task-structure section 2.2 and Q3) | `P1-W7` |
+| Multi-step reference (task-structure section 2.2 and Q10) | `P1-W7` |
 
 ## Owner verification points
 

@@ -527,7 +527,8 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-16 — Task reasoning step count is the only measure
 
-- **Status:** accepted (2026-10-21).
+- **Status:** accepted (2026-10-21); amended 2026-12-01 for multi-step
+  references.
 - **Context:** The previous step-count targets were mathematically inconsistent,
   and the earlier "difficulty level" label was ambiguous about what is counted.
 - **Decision:** A **task reasoning step** is either a task clue step or a task
@@ -536,6 +537,10 @@ numbers are the citation keys and never change meaning.
   30%, 25%, 15%, 7%, 4%, 2%, 1%, and 1%. At least 80% of the release needs three
   or more task reasoning steps. One-step tasks form the labeled warmup subset. A
   value answer has at most 9 task clue steps; an identity answer has at most 10.
+  A task clue step narrows the answer candidates directly or through a named
+  reference set the answer depends on. A named set's defining condition is part
+  of the reference and is not a step; each extra condition is a set clue and a
+  step, so a set with `c` conditions adds `c - 1` task clue steps.
 - **Consequences:** A 10,000-task release contains about 500 warmup tasks and
   8,500 tasks at three or more steps. Steps 6 through 10 are P1 and ship only
   through the 6–10 release gate (`PRD.md` section 6.1). Product text says "task
@@ -1086,7 +1091,7 @@ numbers are the citation keys and never change meaning.
   choice keeps its typed fact description. P1 keeps the centroid-only
   identifier, resolved 2026-12-01 in `b-answer-semantics.md` Q1: a repeated
   centroid stays a rejection, and the construction route for those rows, if one
-  is ever needed, is the ordered clue chain (`P1-W7`), not an expanded
+  is ever needed, is the multi-step reference (`P1-W7`), not an expanded
   description.
 
 ---

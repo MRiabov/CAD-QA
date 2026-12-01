@@ -73,11 +73,29 @@ the graph carries a creating operation on a feature, not on a face, edge, or
 vertex, and a fair feature identity answer needs a feature measurement and an
 aggregation, which is P1.
 
+### Reference sets
+
+A multi-step reference declares its named reference sets before the clues
+(`task-structure.md` §2.2). A declaration names a label and a category; a set
+clue is the target clue string with the set in place of the target:
+
+| Line | String | Example |
+|---|---|---|
+| Declaration | `<Category> <label> is a <category> whose <condition>.` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14. |
+| Set clue | the target clue string with the label in place of `<target>` | Face R1 has an area greater than 10. |
+| Direct reference | `<category> <label>` | face R1 |
+| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 |
+
+The declaration is not a clue; its condition is the reference's defining
+condition. Each set clue is one task clue step, so a set with `c` conditions
+adds `c - 1` steps.
+
 ### Phrases for a second entity
 
 | Form | Phrase | Example |
 |---|---|---|
 | `aggregated` | an extreme or rank of that set | the largest of the faces from clue 1; the second largest of the faces from clue 1 |
+| `named_reference_set` | the declared set, by label | face R1; the face R1 from clue 2 |
 
 ## P2
 
