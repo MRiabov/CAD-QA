@@ -66,6 +66,12 @@ whose centroids print the same at that precision are the same option, so the
 pool is rejected by `choice_pool_valid`; a subject with no centroid measurement
 is rejected too. The pool is not padded with prose.
 
+P1 keeps this identifier: a repeated centroid stays a rejection and an entry
+does not gain a second property. The 2026-11-29 review measured 2.4% of identity
+rows in that state, which the owner accepts as de minimis. If the rows now
+rejected for a repeated centroid ever need a construction route, that route is
+the ordered clue chain (`P1-W7`), not an extra property in the option text.
+
 A non-identity multiple-choice entry keeps the typed `distinguishing_facts`
 union, not free text. Its groups are the same typed checks a clue uses: a
 categorical feature, a measurement comparison, a named relation, or a provenance
@@ -275,10 +281,15 @@ The precision comes from the answer format and the release scoring rule:
 
 ## Open questions
 
-- **Q1.** P1: should an identity option's description expand from its centroid
-  when the centroid is ambiguous? P0 rejects a pool whose entries share a
-  centroid at the stated coordinate precision. A P1 alternative is to add one
-  extra property to the ambiguous entries, for example the radius or length of a
-  concentric circular edge. The owner leans to keeping the centroid-only
-  identifier; whether P1 ever adds the extra property is open. This does not
-  block P0.
+None.
+
+## Resolved questions
+
+- **Q1.** *Resolved 2026-12-01.* P1 keeps the centroid-only identifier: a pool
+  whose identity entries share a centroid stays rejected by `choice_pool_valid`,
+  and an entry does not gain a second property. The owner accepts the measured
+  2.4% of identity rows as de minimis, and the construction route for those
+  rows, if one is ever needed, is the ordered clue chain (`P1-W7`), not an
+  expanded option description. `04`, `prompt-templates.md`, and the `03b` test
+  contract already carry the centroid-only description, so this resolution
+  changes no other contract.

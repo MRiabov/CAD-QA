@@ -1083,9 +1083,11 @@ numbers are the citation keys and never change meaning.
   the rule. On the reviewed release this rejects 22 concentric-edge pools and
   one CadQuery-profile pool that has no centroid, 2.4% of identity rows and
   0.28% of all task rows, inside the 5% failure budget. Non-identity multiple
-  choice keeps its typed fact description. Whether P1 expands from the centroid
-  when it is ambiguous is `b-answer-semantics.md` Q1; the owner leans to keeping
-  it centroid-only.
+  choice keeps its typed fact description. P1 keeps the centroid-only
+  identifier, resolved 2026-12-01 in `b-answer-semantics.md` Q1: a repeated
+  centroid stays a rejection, and the construction route for those rows, if one
+  is ever needed, is the ordered clue chain (`P1-W7`), not an expanded
+  description.
 
 ---
 

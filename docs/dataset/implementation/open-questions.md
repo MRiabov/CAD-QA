@@ -3,7 +3,7 @@
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
 submission-scope questions, the ordered-chain contract, and the 03a
-package-boundary questions opened 2026-12-01.
+package-boundary questions opened 2026-12-01; 03b Q1 closed 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -25,7 +25,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 |---|---|---|---|---|
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
-| [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
 | [`03c-resolve-deficits.md`](pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row) | Q1 | P1 | The per-category supply claim in the P1 skew analysis | Does an empty program delta miss every remaining row, or only the row that requested programs? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q2 | P2 | The `file-trees` package rule and the two census copies | Is the `03a`→`03b` support-derivation import an accepted exception, or does the derivation move to a shared package? |
@@ -323,42 +322,6 @@ policy. It must also name which release path a browsable dev sample writes.
 
 **To close it.** Decide in `dev-sample.md` and the `05` review gate, add the
 test, and update the run contract's dev-sample section. Then delete this entry.
-
-### 03b/b-answer-semantics Q1 — Identity description expansion
-
-**Owner:**
-[`b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions)
-· **Priority:** P1 · **Blocks:** any P1 change to identity option descriptions.
-
-**Question.** Should an identity option's description expand from its centroid
-when the centroid is ambiguous?
-
-**What is settled.**
-
-- P0 describes an identity option by the candidate entity's `centroid` at the
-  stated coordinate precision; a pool whose entries share a centroid is rejected
-  (`choice_pool_valid`).
-- The 2026-11-29 review measured 22 concentric-edge pools and one CadQuery
-  profile without a centroid, 2.4% of identity rows, and the owner accepted the
-  rejection at P0.
-- A single centroid is the strongest single identifier available: a 3D point at
-  four significant figures, measured for every P0 identity category except the
-  CadQuery profile.
-
-**Why it is still open.** A repeated centroid could be disambiguated by one
-extra property, for example the radius or length of a concentric circular edge,
-but that reintroduces a property selector for a small share of rows. The owner
-leans to keeping the centroid-only identifier; whether P1 should ever add the
-extra property is not decided.
-
-**What a resolution must settle.** Whether P1 keeps the centroid-only
-identifier; if not, which single extra property is admissible, whether it
-replaces the centroid or is a conjunction, and how the pool check treats a
-missing extra property.
-
-**To close it.** Decide in `b-answer-semantics.md` §Multiple-choice choices,
-then update the `04` step doc, `prompt-templates.md`, and the test contract, and
-delete this entry.
 
 ### P1-W2 disposition after the dataset-only scope change
 
