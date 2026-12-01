@@ -124,6 +124,7 @@ generator/
     p1/scope-constants.yaml                P1 scope-constants record
     release-checks.yaml
     release-checks-dev.yaml
+    release-checks-dev-skeleton.yaml
     scope-constants.yaml                   P0 scope-constants record
     tolerance.yaml
     prompts.yaml
@@ -493,8 +494,9 @@ Parquet artifact models; `iocontracts/` holds the Parquet and in-memory models.
 | `data/`, `runs/` | Run output: `runs/run<NNNN>/`, `runs/cache/`, and `runs/manual_verification/<tool>/`. Gitignored. | The run. |
 
 Generator inputs (`balance.yaml`, `release-checks.yaml`,
-`release-checks-dev.yaml`, `scope-constants.yaml`, `tolerance.yaml`, and
-`prompts.yaml`) live in `generator/config/`; see the Go
+`release-checks-dev.yaml`, `release-checks-dev-skeleton.yaml`,
+`scope-constants.yaml`, `tolerance.yaml`, and `prompts.yaml`) live in
+`generator/config/`; see the Go
 module tree above. They are read by path and recorded by hash, not embedded in
 the binary. The balance policy and the scope-constants record are per scope:
 P0's files are the root `balance.yaml` and `scope-constants.yaml`, and P1's are

@@ -136,39 +136,3 @@ land through `P1-W6`.
 requested scope, passes `05` without the P0-only scope filter, and
 `step_count_range_p0` does not reject the P1 rows. A P0-only plan still
 produces the safety-net release.
-
-### UF-7 — the dataset browser reads a release, but the review gate runs first
-
-**Owner docs:**
-[dataset browser inputs](devtools/dataset-browser.md#inputs) and the
-[review gate](pipeline/05-validate-and-export-release.md#review-gate), with
-`dev-sample` Q1 in [`open-questions.md`](open-questions.md). **Status:** open.
-
-The browser was specified on 2026-11-27 as a view over the release: a sample is
-"a view over the release, not a second tool", and `--release` resolves a release
-directory, the `current` symlink, or `release.parquet`. On 2026-11-30 `05`
-began gating the full export on the review ledger. The two decisions invert the
-order: `evaluateFullReviewGate` runs before `05` writes `release.parquet`, so a
-fresh full-mode run has no table to review and no ledger for the review gate.
-
-The evidence is in the 2026-12-02 dev sample: `05` stops at "read task review
-ledger ... no such file or directory", and
-`task-balancing-dev/run0001` shows the same outcome (its `05` directory holds
-only `absence-ledger.parquet` and no `stage.json`). The ledger carry step
-bridges runs that already have verdicts; the first full-mode release of a
-lineage has nothing to carry. `05` already works around the inversion for the
-absence ledger, which it writes before the review gate "so a blocked export
-still leaves it for the dataset browser"; the task review ledger cannot be
-handled
-that way because it is human verdicts, not a derivation.
-
-**Fix.** The browser accepts a run directory and reads the rendered table from
-`04-render-prompt-and-choices` parts — the same rows `05` reads through
-`ReleaseTableParts` — while still accepting an exported release for post-hoc
-sampling. Writing a draft `release.parquet` before the review gate is the
-alternative, and it is rejected: it conflicts with the atomic release write and
-would leave a shippable-looking file behind a failed review.
-
-**Verification.** A fresh `--dev-sample` run reaches `05` and exports with
-review coverage from a ledger the browser wrote against the run's candidate
-table, with no prior release in the run's lineage.

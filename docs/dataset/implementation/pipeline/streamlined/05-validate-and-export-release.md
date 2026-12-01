@@ -9,11 +9,12 @@ This pipeline stage mirrors the authoritative `05` file and folder. The flow for
 this pipeline stage is here; the coverage and balance arithmetic is in
 [`release-checks.md`](05-validate-and-export-release/release-checks.md).
 
-`05` reads `validation_mode` from `release-checks.yaml`. `skeleton` is the P0-W2
-walking skeleton: it validates the table, reconciles failures, and enforces
-`graph_completeness`, but runs only the checks the file lists and reads no
-support table or review ledger. `full` adds the support-table check and the
-review gate. The external benchmark transfer overlap is P1 only (`DS-ADR-19`).
+`05` reads `validation_mode` and `review_gate` from `release-checks.yaml`.
+`skeleton` is the P0-W2 walking skeleton: it validates the table, reconciles
+failures, and enforces `graph_completeness`, but runs only the checks the file
+lists and reads no support table or review ledger. `full` adds the support-table
+check and, unless the policy sets `review_gate: skipped`, the review gate. The
+external benchmark transfer overlap is P1 only (`DS-ADR-19`).
 
 READ:
 
@@ -33,9 +34,10 @@ READ:
   `program_sha256`, and the P1 `ast_normalized_sha256` and `final_shape_hash`
 - failure partitions for each pipeline stage
 - the target ledger from `03b`
-- the run manifest; under the `full` validation mode, the dataset release task
-  review ledger and the dataset release geometry residual ledger, at
-  `--review-ledger` and `--residual-ledger`
+- the run manifest; under the `full` validation mode, unless the policy sets
+  `review_gate: skipped`, the dataset release task review ledger and the
+  dataset release geometry residual ledger, at `--review-ledger` and
+  `--residual-ledger`
 - the owner's accepted misses, from `--known-misses`; each entry names a report
   row and its reason, and the measured counts are copied from the report
 - the owner's accepted-absence document, from `--accepted-absences`; each entry
@@ -149,6 +151,9 @@ WRITE:
 TRANSFORM:
 
 - this step runs under the `full` validation mode; `skeleton` reads no ledger
+- a policy with `review_gate: skipped` derives and writes the absence ledger,
+  but no review ledger blocks the export; it reads no task review or residual
+  ledger
 - dataset release task review ledger: require a current `pass` for every
   required sampling cell; a `defect` or a missing cell blocks the export
 - a review cell is

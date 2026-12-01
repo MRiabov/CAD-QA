@@ -74,6 +74,62 @@ func TestLoadCheckPolicySkeletonAllowsNoChecks(t *testing.T) {
 	}
 }
 
+func TestCheckPolicyReviewGateDefaultsToRequired(t *testing.T) {
+	policy := CheckPolicy{Version: 1, ValidationMode: ValidationModeFull, Checks: []ReleaseCheck{{
+		ID:          "check",
+		Requirement: []string{"R-8"},
+		Arithmetic:  CheckArithmeticCoverage,
+		Scope:       CheckScopeRelease,
+		Dimension:   "answer_format",
+		Disposition: CheckDispositionReported,
+	}}}
+
+	if got := policy.EffectiveReviewGate(); got != ReviewGateRequired {
+		t.Fatalf("review_gate = %q, want required", got)
+	}
+	if err := policy.Validate(); err != nil {
+		t.Fatalf("validate: %v", err)
+	}
+}
+
+func TestLoadCheckPolicyAcceptsASkippedReviewGate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "release-checks.yaml")
+	document := "version: 1\nreview_gate: skipped\nchecks:\n  - id: check\n" +
+		"    requirement: [R-8]\n    arithmetic: coverage\n    scope: release\n" +
+		"    dimension: answer_format\n    disposition: reported\n"
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
+		t.Fatalf("write policy: %v", err)
+	}
+
+	policy, err := LoadCheckPolicy(path)
+	if err != nil {
+		t.Fatalf("load policy: %v", err)
+	}
+	if policy.EffectiveReviewGate() != ReviewGateSkipped {
+		t.Fatalf("review_gate = %q, want skipped", policy.EffectiveReviewGate())
+	}
+}
+
+func TestCheckPolicyRejectsUnknownReviewGate(t *testing.T) {
+	policy := CheckPolicy{
+		Version:        1,
+		ValidationMode: ValidationModeFull,
+		ReviewGate:     "waived",
+		Checks: []ReleaseCheck{{
+			ID:          "check",
+			Requirement: []string{"R-8"},
+			Arithmetic:  CheckArithmeticCoverage,
+			Scope:       CheckScopeRelease,
+			Dimension:   "answer_format",
+			Disposition: CheckDispositionReported,
+		}},
+	}
+
+	if err := policy.Validate(); err == nil {
+		t.Fatal("unknown review gate was accepted")
+	}
+}
+
 func TestCheckPolicyRejectsUnknownValidationMode(t *testing.T) {
 	policy := CheckPolicy{Version: 1, ValidationMode: "walking", Checks: []ReleaseCheck{{}}}
 

@@ -28,11 +28,14 @@ from browser_fixtures import (
 from dataset_browser import TaskIndex, build_handler
 from task_oracles import GoldStore, GoldVerdict, GoldVerdictRequest, load_oracle_rows
 from task_release import (
+    RENDERED_PARTS_DIR,
     ReviewStore,
     ReviewVerdict,
     load_definition_hashes,
     load_release_rows,
+    load_run_rows,
     prompt_preview,
+    selected_task_ids,
 )
 from task_review_queue import GoldReviewQueue
 from task_scene import SCENE_VERSION, TARGET_COLOR, PrimitiveKind, scene_digest
@@ -263,6 +266,77 @@ def test_facets_carry_the_input_path(tmp_path: Path) -> None:
     )
     assert index.facets.input_path == str(table)
     assert index.facets.input_kind == "release"
+
+
+def rendered_run(tmp_path: Path) -> tuple[Path, Path]:
+    """Build a run directory with two rendered revisions of the fixture rows."""
+
+    run = tmp_path / "run0001"
+    parts = run / RENDERED_PARTS_DIR
+    parts.mkdir(parents=True)
+    write_release(parts / f"shard-00-00-{'a' * 64}.parquet")
+    newer = (
+        "cadqatask:aaa",
+        "train",
+        "main",
+        "edge",
+        "length",
+        "A newer question?",
+        "1000",
+    )
+    write_release(parts / f"shard-00-01-{'b' * 64}.parquet", tasks=(newer,))
+    return run, parts
+
+
+def test_run_rows_use_the_latest_rendered_revision(tmp_path: Path) -> None:
+    run, parts = rendered_run(tmp_path)
+
+    rows, table_path = load_run_rows(run)
+
+    assert table_path == parts
+    assert [row.task_id for row in rows] == [task[0] for task in TASKS]
+    assert rows[0].prompt is not None
+    assert "A newer question?" in rows[0].prompt
+    assert "How long is the target edge?" not in rows[0].prompt
+
+
+def test_run_rows_apply_the_03d_selection(tmp_path: Path) -> None:
+    run, _ = rendered_run(tmp_path)
+    selection = run / "03d-select-release-tasks" / "release-selection.json"
+    selection.parent.mkdir(parents=True)
+    selection.write_text(
+        json.dumps({"selected_task_ids": ["cadqatask:aaa", "cadqatask:ccc"]}),
+        encoding="utf-8",
+    )
+
+    rows, _ = load_run_rows(run)
+
+    assert [row.task_id for row in rows] == ["cadqatask:aaa", "cadqatask:ccc"]
+    assert selected_task_ids(run) == {"cadqatask:aaa", "cadqatask:ccc"}
+
+
+def test_run_rows_name_a_selected_task_the_parts_lack(tmp_path: Path) -> None:
+    run, _ = rendered_run(tmp_path)
+    selection = run / "03d-select-release-tasks" / "release-selection.json"
+    selection.parent.mkdir(parents=True)
+    selection.write_text(
+        json.dumps({"selected_task_ids": ["cadqatask:missing"]}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit, match="missing 1 selected task"):
+        load_run_rows(run)
+
+
+def test_run_rows_reject_a_repeated_task_in_one_revision(tmp_path: Path) -> None:
+    run = tmp_path / "run0001"
+    parts = run / RENDERED_PARTS_DIR
+    parts.mkdir(parents=True)
+    write_release(parts / f"shard-00-00-{'a' * 64}.parquet", tasks=(TASKS[0],))
+    write_release(parts / f"shard-01-00-{'a' * 64}.parquet", tasks=(TASKS[0],))
+
+    with pytest.raises(SystemExit, match="repeat task_id"):
+        load_run_rows(run)
 
 
 def test_scene_is_cached_by_program(index: TaskIndex, tmp_path: Path) -> None:

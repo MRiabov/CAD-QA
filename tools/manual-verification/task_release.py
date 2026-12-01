@@ -12,6 +12,7 @@ This is a manual-verification devtool. The generator never imports it.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
@@ -29,6 +30,12 @@ from task_oracle_schema import TaskOracle
 
 PYTHON_FENCE = re.compile(r"```python\n(?P<code>.*?)\n```", re.DOTALL)
 FENCE = re.compile(r"```python\n.*?\n```", re.DOTALL)
+SHARD_PART = re.compile(
+    r"^shard-(?P<shard>[0-9]{2})(?:-(?P<sequence>[0-9]{2}))?"
+    r"-(?P<identity>[0-9a-f]{64})\.parquet$"
+)
+RENDERED_PARTS_DIR = "04-render-prompt-and-choices/parts"
+RELEASE_SELECTION = "03d-select-release-tasks/release-selection.json"
 
 
 class Split(StrEnum):
@@ -297,6 +304,109 @@ def load_rows(table_path: Path) -> list[ReleaseRow]:
     return rows
 
 
+def resolve_run_dir(run: Path) -> Path:
+    """Resolve a run directory whose ``04`` rendered parts a review starts from."""
+
+    if not run.is_dir():
+        raise SystemExit(f"run path does not exist: {run}")
+    parts = run / RENDERED_PARTS_DIR
+    if not parts.is_dir():
+        raise SystemExit(f"{run} has no rendered 04 parts at {parts}")
+    return run
+
+
+def release_part_paths(parts_dir: Path) -> list[Path]:
+    """Order the rendered parts the way ``05`` reads them: revision, shard, name."""
+
+    def order(path: Path) -> tuple[int, int, str]:
+        match = SHARD_PART.match(path.name)
+        assert match is not None
+        return (
+            int(match.group("sequence") or 0),
+            int(match.group("shard")),
+            path.name,
+        )
+
+    parts = [
+        path
+        for path in parts_dir.glob("*.parquet")
+        if SHARD_PART.match(path.name) is not None
+    ]
+    if not parts:
+        raise SystemExit(f"{parts_dir} has no rendered release parts")
+    return sorted(parts, key=order)
+
+
+def load_release_rows_from_parts(parts_dir: Path) -> list[TaskRow]:
+    """Read the ``04`` revision parts, keeping the latest row per task.
+
+    This mirrors ``05`` ``readReleaseTable``: a later revision supersedes an
+    earlier row, and a repeated task id inside one revision is a defect.
+    """
+
+    by_task: dict[str, ReleaseRow] = {}
+    sequence_by_task: dict[str, int] = {}
+    for path in release_part_paths(parts_dir):
+        match = SHARD_PART.match(path.name)
+        assert match is not None
+        sequence = int(match.group("sequence") or 0)
+        for row in load_rows(path):
+            previous = sequence_by_task.get(row.task_id)
+            if previous == sequence:
+                raise SystemExit(
+                    f"rendered parts repeat task_id {row.task_id} "
+                    f"in revision {sequence}"
+                )
+            by_task[row.task_id] = row
+            sequence_by_task[row.task_id] = sequence
+    return [
+        to_task_row(row) for row in sorted(by_task.values(), key=lambda r: r.task_id)
+    ]
+
+
+def selected_task_ids(run: Path) -> set[str] | None:
+    """Read the ``03d`` selected set, or none when the run never selected."""
+
+    path = run / RELEASE_SELECTION
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"read the 03d release selection {path}: {error}") from error
+    selected = payload.get("selected_task_ids") if isinstance(payload, dict) else None
+    if not isinstance(selected, list) or not all(
+        isinstance(task_id, str) for task_id in selected
+    ):
+        raise SystemExit(f"{path} carries no selected_task_ids list")
+    return set(selected)
+
+
+def load_run_rows(run: Path) -> tuple[list[TaskRow], Path]:
+    """Read the rows a fresh run will export, before ``05`` writes a table.
+
+    ``05`` filters its ``04`` rows to the ``03d`` selection, so the browser
+    applies the same filter; a task the selection drops is not review work.
+    """
+
+    run = resolve_run_dir(run)
+    parts_dir = run / RENDERED_PARTS_DIR
+    rows = load_release_rows_from_parts(parts_dir)
+    selected = selected_task_ids(run)
+    if selected is not None:
+        rows = [row for row in rows if row.task_id in selected]
+        present = {row.task_id for row in rows}
+        missing = selected - present
+        if missing:
+            raise SystemExit(
+                f"the rendered rows are missing {len(missing)} selected task(s), "
+                f"first {min(missing)}"
+            )
+    if not rows:
+        raise SystemExit(f"{run} has no rendered rows to review")
+    return rows, parts_dir
+
+
 def program_text(prompt: str) -> str:
     """Extract the Python fence from the rendered prompt."""
 
@@ -406,7 +516,9 @@ def answer_display(row: ReleaseRow) -> str:
         case AnswerValueKind.POINT:
             return point_text(answer.point) if answer.point is not None else ""
         case AnswerValueKind.BOUNDING_BOX:
-            return box_text(answer.bounding_box) if answer.bounding_box is not None else ""
+            return (
+                box_text(answer.bounding_box) if answer.bounding_box is not None else ""
+            )
         case AnswerValueKind.STRUCTURED:
             return str(answer.structured)
     raise ValueError(f"unsupported answer kind: {answer.answer_kind}")

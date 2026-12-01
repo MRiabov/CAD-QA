@@ -7,9 +7,9 @@
 
 READ:
 
-- `release-checks.yaml` → the ordered check list, each check's `id`,
-  `arithmetic`, `scope`, `dimension`, `value`, `minimum_value`, bounds,
-  disposition, and `known_misses`
+- `release-checks.yaml` → `validation_mode`, `review_gate`, the ordered check
+  list, each check's `id`, `arithmetic`, `scope`, `dimension`, `value`,
+  `minimum_value`, bounds, disposition, and `known_misses`
 - `balance.yaml` → `dimensions`, `release.splits`, `release.share_tolerance`
 - the support-table derivation → `supported_values`
 - `ReleaseTable` → observed counts
@@ -17,9 +17,9 @@ READ:
 TRANSFORM:
 
 - validate `release-checks.yaml` before any check runs: known fields, known
-  `arithmetic`, unique `id`, and every bound reference resolves in
-  `balance.yaml`; a `target` or `values` entry naming an unsupported cell is an
-  error
+  `arithmetic`, known `validation_mode` and `review_gate`, unique `id`, and
+  every bound reference resolves in `balance.yaml`; a `target` or `values` entry
+  naming an unsupported cell is an error
 - the support table is the in-scope derived table from `03a`; its hash and
   schema version must equal the plan's
 - `reference_share(scope, dimension, value) = policy_share(value) / sum(policy_share(x) for x in supported_values(scope, dimension))`;

@@ -105,6 +105,15 @@ The validation mode is release-validation provenance: it changes which checks
 run, not which release rows are written, and it is identified by the policy
 file's version and hash.
 
+`review_gate` is `required` (the default) or `skipped`. It is read only under
+the `full` validation mode. `required` holds the three-ledger review gate;
+`skipped` still runs every listed check and verifies the support table, and `05`
+still derives and writes the absence ledger, but no review ledger blocks the
+export; the task review and geometry residual ledgers are not read. A policy
+that omits the field is a release policy and keeps the review gate. The
+review-gate policy is release-validation provenance like the validation mode, so
+it is covered by the policy file's version and hash and not by `release_id`.
+
 A check that is not in the file is not run. A report row whose check is not in
 the file is a defect. That is what makes a missing check visible: the list is
 one artifact, not a table in this document and a second table in code.
@@ -135,13 +144,14 @@ checks:
 | `disposition` | `enforced`, `reported`, or `deferred`. |
 | bounds | The fields the `arithmetic` needs. |
 
-The root document carries `version`, optional `validation_mode`, and `checks`.
-`05` rejects an unknown field, an unknown `arithmetic`, an unknown
-`validation_mode`, a duplicate `id`, and a bound reference that does not resolve
-in `balance.yaml`. A policy that fails validation stops the export before any
-check runs. A `target` or `values` entry that names a cell the support table
-marks unsupported is a policy error, like an unknown key: an unsupported cell
-has no target and no share.
+The root document carries `version`, optional `validation_mode`, optional
+`review_gate`, and `checks`. `05` rejects an unknown field, an unknown
+`arithmetic`, an unknown `validation_mode`, an unknown `review_gate`, a
+duplicate `id`, and a bound reference that does not resolve in `balance.yaml`. A
+policy that fails validation stops the export before any check runs. A `target`
+or `values` entry that names a cell the support table marks unsupported is a
+policy error, like an unknown key: an unsupported cell has no target and no
+share.
 
 The requirement sources are `R-4`, `R-7`, `R-8`, `R-9`, `R-10`, `R-11`, `R-12`,
 `R-15`, `R-19` for extraction capability coverage, `PRD-8` for the PRD section 8

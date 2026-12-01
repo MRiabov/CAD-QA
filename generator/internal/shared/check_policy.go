@@ -48,11 +48,23 @@ const (
 	ValidationModeSkeleton ValidationMode = "skeleton"
 )
 
+// ReviewGatePolicy declares whether the full validation mode holds the
+// three-ledger review gate. It is a policy statement, not a run-mode branch:
+// a dev sample's policy skips the review gate, and a release policy requires
+// it.
+type ReviewGatePolicy string
+
+const (
+	ReviewGateRequired ReviewGatePolicy = "required"
+	ReviewGateSkipped  ReviewGatePolicy = "skipped"
+)
+
 // CheckPolicy is the typed root release-checks.yaml document.
 type CheckPolicy struct {
-	Version        int            `yaml:"version"`
-	ValidationMode ValidationMode `yaml:"validation_mode"`
-	Checks         []ReleaseCheck `yaml:"checks"`
+	Version        int              `yaml:"version"`
+	ValidationMode ValidationMode   `yaml:"validation_mode"`
+	ReviewGate     ReviewGatePolicy `yaml:"review_gate"`
+	Checks         []ReleaseCheck   `yaml:"checks"`
 }
 
 // EffectiveValidationMode returns the configured validation mode, defaulting to full
@@ -62,6 +74,16 @@ func (p CheckPolicy) EffectiveValidationMode() ValidationMode {
 		return ValidationModeFull
 	}
 	return p.ValidationMode
+}
+
+// EffectiveReviewGate returns the configured review-gate policy, defaulting to
+// required when the field is absent. A release policy that omits it still
+// blocks on the review ledgers.
+func (p CheckPolicy) EffectiveReviewGate() ReviewGatePolicy {
+	if p.ReviewGate == "" {
+		return ReviewGateRequired
+	}
+	return p.ReviewGate
 }
 
 // ReleaseCheck is one row of the release check policy. A bound is a number or
@@ -153,6 +175,11 @@ func (p CheckPolicy) Validate() error {
 	case ValidationModeSkeleton:
 	default:
 		return fmt.Errorf("unknown validation mode %q", p.ValidationMode)
+	}
+	switch p.EffectiveReviewGate() {
+	case ReviewGateRequired, ReviewGateSkipped:
+	default:
+		return fmt.Errorf("unknown review gate %q", p.ReviewGate)
 	}
 	seen := make(map[string]struct{}, len(p.Checks))
 	for index, check := range p.Checks {

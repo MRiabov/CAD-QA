@@ -175,6 +175,10 @@ the manifest-last rule before `05` exists.
   verdict is not an approval, a review whose `(definition_sha256,
   prompt_sha256)` key no longer matches the release row does not cover it, and a
   later pass supersedes an earlier defect for the same key.
+- `test_05_skipped_review_gate` — a `full` policy with `review_gate: skipped`
+  runs its check rows and exports with no task review or residual ledger, writes
+  the derived absence ledger, and records its hash with null review and residual
+  hashes; the same policy with an accepted-absence document is an input error.
 - `test_05_absence_ledger_gap` — a program failure with no absence row, a
   zero-count capability cell with no row, and a target-ledger row with a
   remaining count and no row each block; a capability row blocks by its

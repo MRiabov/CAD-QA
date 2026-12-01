@@ -48,8 +48,9 @@ Coverage and balance checks:
   `<run_dir>/05-validate-and-export-release/review-ledger.parquet`), and the
   dataset release geometry residual ledger from the residual sample tool, read
   from `--residual-ledger` (default
-  `<run_dir>/05-validate-and-export-release/residual-ledger.parquet`). `05`
-  derives the dataset release absence ledger itself.
+  `<run_dir>/05-validate-and-export-release/residual-ledger.parquet`). A
+  policy with `review_gate: skipped` reads neither. `05` derives the dataset
+  release absence ledger itself.
 - Under the `full` validation mode, the owner's accepted-absence document from
   `--accepted-absences` (default: none). The file is the small JSON control
   document in
@@ -71,15 +72,27 @@ release rows are written.
 | `graph_completeness` | enforced | enforced |
 | `release-checks.yaml` checks | only the checks the file lists; the W2 fixture lists none | every check in the file |
 | Task reasoning step support table | not read; the manifest hash fields are null | required; schema version and hash must equal the plan's |
-| Review gate (task review, absence, residual ledgers) | not run; the manifest ledger hashes are null | enforced |
+| Review gate (task review, absence, residual ledgers) | not run; the manifest ledger hashes are null | enforced unless the policy sets `review_gate: skipped` |
 | External benchmark transfer overlap (R-16) | not run | not run at P0; P1 only |
 
 A `skeleton` export is an internal P0-W2 walking-skeleton artifact, not a
 consumer release: it carries no support table, no review ledgers, and makes no
 R-16 claim. `P0-W5` supplies the support table, `P0-W6` supplies the review
 gate, and `P1-W2` supplies the benchmark set and the transfer overlap. The
-`full` validation mode requires the support table and all three ledgers, so it
-cannot silently omit a check the skeleton skips.
+`full` validation mode requires the support table, so it cannot silently omit a
+check the skeleton skips.
+
+A `full` policy may declare `review_gate: skipped` when the review gate's inputs
+cannot exist yet, as a fresh dev sample's cannot. The check rows still run and
+the support table is still verified; `05` still derives and writes the absence
+ledger for the browser, but none of the three ledgers block the export. It
+does not read the task review or geometry residual ledger, so those two manifest
+hashes are null. The derived absence ledger is review provenance, so its hash is
+recorded. The policy is the declaration, not
+the run mode, and a release policy that omits `review_gate` keeps the review
+gate required. `--accepted-absences` is review-gate input, so naming it with
+`review_gate: skipped` is an input error rather than a silently ignored
+document.
 
 ## Scope
 
@@ -165,8 +178,9 @@ cannot silently omit a check the skeleton skips.
   `manifest.json`. `05` validates the set it reads against the run manifest
   before it runs the check. At P0 all four benchmark fields are null.
 - Under the `full` validation mode, hold the review gate before export against
-  the three ledgers (R-17). The dataset release task review ledger requires a
-  current `pass` per required sampling cell. The dataset release absence ledger
+  the three ledgers (R-17) unless the policy declares `review_gate: skipped`.
+  The dataset release task review ledger requires a current `pass` per required
+  sampling cell. The dataset release absence ledger
   is derived from the failure partitions, the `GraphCompletenessReport` set, and
   the target ledger, and blocks on a missing key, on a capability row, or on an
   `extractor_gap` disposition the owner has not accepted. A capability row
@@ -263,13 +277,19 @@ checked against the policy it names. The manifest makes the departure visible.
 
 ## Review gate
 
-The review gate runs under the `full` validation mode. The `skeleton` validation
-mode reads no ledger and copies none, and its manifest ledger hashes are null.
+The review gate runs under the `full` validation mode and follows the policy's
+`review_gate` field. The `skeleton` validation mode reads no ledger and copies
+none, and its manifest ledger hashes are null. A `full` policy with
+`review_gate: skipped` derives and writes the absence ledger but reads no task
+review or residual ledger; its review and residual hashes are null.
 
 The [dataset browser](../devtools/dataset-browser.md) selects the task sample
 and records the reviewer's verdicts in the dataset release task review ledger.
-`05` derives the dataset release absence ledger from its own inputs and reads
-the task and geometry residual ledgers; it never renders.
+A fresh run is reviewable before its release exists: the browser's `--run`
+input reads the `04` rendered parts, filtered by `03d` when a selection exists,
+which is the candidate table `05` will export. `05` derives the dataset release
+absence ledger from its own inputs and reads the task and geometry residual
+ledgers; it never renders.
 
 A run's ledger starts empty; seeding it with rows whose task content survived
 from an earlier run is the
@@ -401,10 +421,11 @@ and the card outline is section 8. `05` owns both.
   `absence_ledger_sha256`, and `residual_ledger_sha256` from the three ledgers.
   They are excluded from the `release_id` inputs: they are review provenance,
   not generation inputs, so re-reviewing a release does not change its identity.
-  The `skeleton` validation mode records all three as null. When the owner
-  supplies an accepted-absence document, record `accepted_absences_sha256` and
-  `accepted_absence_count`; they are review provenance and excluded from
-  `release_id` in the same way.
+  The `skeleton` validation mode records all three as null. A `full` policy with
+  `review_gate: skipped` records the derived absence ledger hash and null review
+  and residual hashes. When the owner supplies an accepted-absence document,
+  record `accepted_absences_sha256` and `accepted_absence_count`; they are
+  review provenance and excluded from `release_id` in the same way.
 - At P1, record `external_benchmark_id`, `external_benchmark_revision`,
   `external_benchmark_split`, and `external_benchmark_program_set_sha256` from
   the validated set and the run manifest. They are validation provenance, not

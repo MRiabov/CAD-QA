@@ -29,7 +29,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03c-resolve-deficits.md`](pipeline/03-task-generation/03c-resolve-deficits.md#q1--does-an-empty-program-delta-miss-every-remaining-row) | Q1 | P1 | The per-category supply claim in the P1 skew analysis | Does an empty program delta miss every remaining row, or only the row that requested programs? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q2 | P2 | The `file-trees` package rule and the two census copies | Is the `03a`→`03b` support-derivation import an accepted exception, or does the derivation move to a shared package? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
-| [`devtools/dev-sample.md`](devtools/dev-sample.md#open-questions) | Q1 | P1 | A fresh `--dev-sample` run through `05` and the browsable dev release | Which `05` checks file completes a fresh dev sample when full mode needs review and residual ledgers? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
@@ -227,47 +226,6 @@ batch-wide, add the field that records the pool, not the row, as the limit. A
 per-row ruling must keep the loop stopping: the reason to stop is that no
 re-entry changes a row, not that every row has one cause. Then delete this
 entry.
-
-### dev-sample Q1 — A fresh dev sample cannot finish `05`
-
-**Owner:**
-[`dev-sample.md`](devtools/dev-sample.md#open-questions) ·
-**Priority:** P1 · **Blocks:** a fresh `--dev-sample` run through `05` and the
-browsable dev release.
-
-**Question.** `--dev-sample` defaults `--checks` to
-`generator/config/release-checks-dev.yaml`, which declares
-`validation_mode: full`. Full mode also runs the task review gate and the
-geometry residual gate. A fresh dev sample has no review ledger and no residual
-ledger, so `05` blocks before it writes a release. The 2026-11-30 P0 dev pass
-and the 2026-12-01 P1 dev pass both passed
-`release-checks-skeleton.yaml` explicitly; the default cannot finish.
-
-**What is settled.**
-
-- A dev sample is a review aid and is never exported as a release.
-- `05` runs its normal path; the dev checks file marks release-only rows
-  `not_applicable` and the rest `reported`.
-- The review and residual ledgers are full-mode inputs.
-
-**Why it is open.** The dev checks file wants the checks to run in reported
-mode, but full mode also enables two gates that need artifacts a fresh sample
-does not have. The review gate is also circular for a fresh run: the dataset
-browser reads a release table, `05` writes `release.parquet` only after the
-review gate passes, and that review gate needs the browser's ledger. The carry
-step bridges runs that already have verdicts; the first full-mode release of a
-lineage has neither. Defaulting to skeleton checks skips the checks the dev file
-exists to run; skipping only the gates is the dev-only validation code the doc
-says does not exist; empty ledgers fail the coverage and completeness rules.
-
-**What a resolution must settle.** Whether the dev sample defaults to a
-skeleton policy, whether `05` skips the review and residual gates for
-`dev_sample` while still evaluating the check rows, whether a review pass
-becomes a required step, or whether the checks file gains a declared gate
-policy. It must also name which release path a browsable dev sample writes.
-
-**To close it.** Decide in `dev-sample.md` and the `05` review gate, add the
-test, and update the run contract's dev-sample section. Then delete this entry.
 
 ### P1-W2 disposition after the dataset-only scope change
 

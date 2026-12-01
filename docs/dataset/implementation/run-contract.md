@@ -832,7 +832,17 @@ normal path with the `--checks` file; in this mode `--checks` defaults to
 `generator/config/release-checks-dev.yaml`.
 The dev checks file uses the same schema as `release-checks.yaml`, reads those
 dev thresholds through the usual paths, and marks the release-only rows
-`not_applicable` with a reason. There is no dev-only `05` code path.
+`not_applicable` with a reason. It declares `review_gate: skipped`, so the check
+rows run and the absence ledger is still derived, but the task review and
+geometry residual gate does not block a fresh sample that has neither ledger.
+There is no dev-only `05` code path:
+[`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md#the-check-policy-file)
+owns the field. `generator/config/release-checks-dev-skeleton.yaml` is the
+committed walking-skeleton dev policy for a row set that needs no support table
+or check rows. A browsable sample writes the normal `05` release path,
+`release/current`, and is reviewed through the browser's `--run` input against
+the run's `04` rendered parts
+([`dataset-browser.md`](devtools/dataset-browser.md#inputs)).
 
 ### 9.1.2 Scheduler inputs
 

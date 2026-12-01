@@ -543,9 +543,9 @@ for one row.
 | `checks` | One or more rows per coverage and balance check in [`05` validate and export release](../implementation/pipeline/05-validate-and-export-release/release-checks.md). |
 | `known_misses` | The `checks` misses the owner accepted, with their reasons. |
 | `failure_count` | Rows in `failures.parquet`. |
-| `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. Null in a `skeleton` export. |
-| `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. Null in a `skeleton` export. |
-| `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. Null in a `skeleton` export. |
+| `review_ledger_sha256` | SHA-256 of the dataset release task review ledger. Null in a `skeleton` export and under a `full` policy with `review_gate: skipped`. |
+| `absence_ledger_sha256` | SHA-256 of the dataset release absence ledger. Null in a `skeleton` export, which derives no absence ledger. |
+| `residual_ledger_sha256` | SHA-256 of the dataset release geometry residual ledger. Null in a `skeleton` export and under a `full` policy with `review_gate: skipped`. |
 | `family_split_registry_sha256` | SHA-256 of the release's family-to-split registry (`DA-8`). It pins the durable `cadevolve_program_family_id -> split` assignment the next cumulative release reads. Excluded from `release_id`. |
 | `accepted_absences_sha256`, `accepted_absence_count` | SHA-256 of the owner's accepted-absence document and the number of entries it accepts. Null and 0 when no document is supplied, including every `skeleton` export. |
 

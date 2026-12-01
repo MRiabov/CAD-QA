@@ -1,13 +1,18 @@
 """Local dataset browser over one task-row schema.
 
 The browser serves the JSON API the Vite+ app in ``dataset-browser/`` reads, and
-serves the built app when ``dataset-browser/dist`` exists. It reads one
-``release.parquet`` or the checked-in task-construction oracles, maps both into
-one ``TaskRow``, paginates the task list, orders the coverage-gap review queue,
-and tessellates a task's final solid state on demand. One scene is cached per
-program and task definition, so tasks that share both share a scene.
+serves the built app when ``dataset-browser/dist`` exists. It reads a fresh
+run's ``04`` rendered parts, an exported ``release.parquet``, or the checked-in
+task-construction oracles, maps all three into one ``TaskRow``, paginates the
+task list, orders the coverage-gap review queue, and tessellates a task's final
+solid state on demand. One scene is cached per program and task definition, so
+tasks that share both share a scene.
 
 Run the API and the Vite dev server separately while developing::
+
+    uv run python tools/manual-verification/dataset_browser.py \
+        --run runs/run0001 \
+        --graph runs/run0001/02c-build-cad-graph/parts
 
     uv run python tools/manual-verification/dataset_browser.py \
         --release runs/run0001/05-validate-and-export-release/current \
@@ -55,7 +60,6 @@ from task_ledgers import (
     AbsenceLedgerRow,
     ReleaseSelection,
     ReleaseSelectionPage,
-    ReleaseSelectionRow,
     ResidualLedgerPage,
     ResidualLedgerRow,
     TargetLedgerPage,
@@ -85,12 +89,13 @@ from task_release import (
     TaskPage,
     TaskReview,
     TaskRow,
-    default_review_ledger_path,
     detail,
     execute_program,
     load_release_rows,
+    load_run_rows,
     release_run_dir,
     release_table_path,
+    resolve_run_dir,
     summary,
 )
 from task_review_queue import (
@@ -776,9 +781,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument(
+        "--run",
+        type=Path,
+        help="run directory whose 04 rendered parts are the review table",
+    )
+    inputs.add_argument(
         "--release",
         type=Path,
-        help="release directory, current symlink, or release.parquet",
+        help="exported release directory, current symlink, or release.parquet",
     )
     inputs.add_argument(
         "--oracles",
@@ -847,22 +857,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def default_run_artifact(release: Path, relative: str) -> Path | None:
-    """A run-level control record when the release sits inside a run."""
+def run_artifact(run_dir: Path | None, relative: str) -> Path | None:
+    """A run-level control record, for a run directory or a release inside one."""
 
-    run_dir = release_run_dir(release)
     if run_dir is None:
         return None
     return run_dir / relative
 
 
-def default_support_table(release: Path) -> Path | None:
-    """The run's produced support table, when the release sits inside a run."""
+def run_support_table(run_dir: Path | None) -> Path | None:
+    """The run's produced support table, when the input belongs to a run."""
 
-    run_dir = release_run_dir(release)
-    if run_dir is None:
-        return None
-    return run_dir / "03a-allocate-task-quotas" / "support" / "support.parquet"
+    return run_artifact(run_dir, "03a-allocate-task-quotas/support/support.parquet")
+
+
+def run_ledger_path(run_dir: Path | None, name: str) -> Path | None:
+    """The run's ``05`` ledger path, whether or not the export has written it."""
+
+    return run_artifact(run_dir, f"05-validate-and-export-release/{name}")
 
 
 def default_ledger_path(release: Path, name: str) -> Path | None:
@@ -872,16 +884,12 @@ def default_ledger_path(release: Path, name: str) -> Path | None:
     candidate = release_dir / name
     if candidate.is_file():
         return candidate
-    run_dir = release_run_dir(release)
-    if run_dir is None:
-        return candidate
-    return run_dir / "05-validate-and-export-release" / name
+    return run_ledger_path(release_run_dir(release), name) or candidate
 
 
-def release_seed(release: Path) -> str:
+def release_seed(run_dir: Path | None) -> str:
     """The release seed for the stable queue order, or ``0`` outside a run."""
 
-    run_dir = release_run_dir(release)
     if run_dir is None:
         return "0"
     manifest = run_dir / "run.json"
@@ -894,16 +902,16 @@ def release_seed(release: Path) -> str:
     return "0" if value is None else str(value)
 
 
-def load_definitions(args: argparse.Namespace) -> dict[str, TaskDefinitionRow] | None:
-    """Resolve and read the task definitions for one release."""
+def load_definitions(
+    args: argparse.Namespace, run_dir: Path | None
+) -> dict[str, TaskDefinitionRow] | None:
+    """Resolve and read the task definitions for one release or run."""
 
     definitions = args.definitions
     if definitions is None:
-        run_dir = release_run_dir(args.release)
-        if run_dir is not None:
-            candidate = run_dir / "03b-construct-task-definitions"
-            if candidate.is_dir():
-                definitions = candidate
+        candidate = run_artifact(run_dir, "03b-construct-task-definitions")
+        if candidate is not None and candidate.is_dir():
+            definitions = candidate
     if definitions is None:
         return None
     return load_task_definitions(definitions)
@@ -912,11 +920,12 @@ def load_definitions(args: argparse.Namespace) -> dict[str, TaskDefinitionRow] |
 def build_review_store(
     args: argparse.Namespace,
     definitions: dict[str, TaskDefinitionRow] | None,
+    run_dir: Path | None,
 ) -> ReviewStore:
-    """Resolve the definition hashes and ledger path for one release."""
+    """Resolve the definition hashes and ledger path for one release or run."""
 
     hashes = definition_hashes(definitions) if definitions is not None else {}
-    ledger = args.review_ledger or default_review_ledger_path(args.release)
+    ledger = args.review_ledger or run_ledger_path(run_dir, "review-ledger.parquet")
     return ReviewStore(ledger, hashes, args.reviewer)
 
 
@@ -924,21 +933,22 @@ def build_queue(
     args: argparse.Namespace,
     rows: list[TaskRow],
     review_store: ReviewStore,
+    run_dir: Path | None,
 ) -> tuple[ReviewQueue | None, str | None]:
     """Build the review queue, or name why it is unavailable."""
 
     if not review_store.enabled:
         return None, review_store.reason
-    support_path = args.support_table or default_support_table(args.release)
+    support_path = args.support_table or run_support_table(run_dir)
     if support_path is None:
-        return None, "the release is not inside a run; pass --support-table"
+        return None, "the input is not inside a run; pass --support-table"
     if not support_path.is_file():
         if args.support_table is not None:
             raise SystemExit(f"support table does not exist: {support_path}")
         return None, f"no support table at {support_path}; pass --support-table"
     support: SupportTable = load_support_table(support_path)
     return (
-        ReviewQueue(rows, review_store, support, release_seed(args.release)),
+        ReviewQueue(rows, review_store, support, release_seed(run_dir)),
         None,
     )
 
@@ -968,13 +978,20 @@ def main(argv: list[str] | None = None) -> int:
         title = "CAD-QA gold oracle review"
         queue_line = "Review queue: unreviewed records first"
     else:
-        table_path = release_table_path(args.release)
-        rows = load_release_rows(table_path)
-        definitions = load_definitions(args)
+        if args.run is not None:
+            run_dir = resolve_run_dir(args.run)
+            rows, table_path = load_run_rows(run_dir)
+            input_line = f"Run rendered table: {table_path}"
+        else:
+            run_dir = release_run_dir(args.release)
+            table_path = release_table_path(args.release)
+            rows = load_release_rows(table_path)
+            input_line = f"Release table: {table_path}"
+        definitions = load_definitions(args, run_dir)
         if args.graph is not None:
             graph = GraphIndex(graph_entity_paths(args.graph))
-        review_store = build_review_store(args, definitions)
-        queue, queue_reason = build_queue(args, rows, review_store)
+        review_store = build_review_store(args, definitions, run_dir)
+        queue, queue_reason = build_queue(args, rows, review_store, run_dir)
         index = TaskIndex(
             rows,
             args.cache_dir,
@@ -986,25 +1003,28 @@ def main(argv: list[str] | None = None) -> int:
             queue_reason=queue_reason,
             input_path=str(table_path),
         )
-        absence_path = args.absence_ledger or default_ledger_path(
-            args.release, "absence-ledger.parquet"
-        )
-        residual_path = args.residual_ledger or default_ledger_path(
-            args.release, "residual-ledger.parquet"
-        )
+        if args.run is not None:
+            absence_path = args.absence_ledger or run_ledger_path(
+                run_dir, "absence-ledger.parquet"
+            )
+            residual_path = args.residual_ledger or run_ledger_path(
+                run_dir, "residual-ledger.parquet"
+            )
+        else:
+            absence_path = args.absence_ledger or default_ledger_path(
+                args.release, "absence-ledger.parquet"
+            )
+            residual_path = args.residual_ledger or default_ledger_path(
+                args.release, "residual-ledger.parquet"
+            )
         ledger_store = LedgerStore(
             absence_path,
             residual_path,
             args.target_ledger
-            or default_run_artifact(
-                args.release, "03a-allocate-task-quotas/target-ledger.json"
-            ),
+            or run_artifact(run_dir, "03a-allocate-task-quotas/target-ledger.json"),
             args.release_selection
-            or default_run_artifact(
-                args.release, "03d-select-release-tasks/release-selection.json"
-            ),
+            or run_artifact(run_dir, "03d-select-release-tasks/release-selection.json"),
         )
-        input_line = f"Release table: {table_path}"
         title = "CAD-QA dataset browser"
         queue_line = (
             "Review queue: available"

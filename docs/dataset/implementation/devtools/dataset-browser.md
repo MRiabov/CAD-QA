@@ -5,7 +5,7 @@ one human review frontend on 2026-11-27; a release clue reference marks its
 closest compared member and falls back to a graph-centroid point when it is not
 on the final solid, and the answer-equivalent set is drawn in the target colour
 with `T` on the unique target and `T?` on the other possible targets,
-2026-11-30. Browsing a release table or the
+2026-11-30. Browsing a run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 review-coverage cell view, the clue-coloured scene with clue labels, the
@@ -14,11 +14,12 @@ verdict badge for both inputs, the floor axes grid, and the read-only absence
 and geometry residual ledger views are `available`, as is the clipboard
 diagnostics hand-off.
 
-`tools/manual-verification/dataset_browser.py` serves a local JSON API over one
-release `release.parquet`, one directory of
-[task-construction oracles](../pipeline/testing/oracles/task-construction/README.md),
-or one release run's review inputs. `tools/manual-verification/dataset-browser/`
-is a Vite+ app that lists, filters, and opens tasks; the 3D view is three.js.
+`tools/manual-verification/dataset_browser.py` serves a local JSON API over a
+release run's `04` rendered parts, an exported release `release.parquet`, or one
+directory of
+[task-construction oracles](../pipeline/testing/oracles/task-construction/README.md).
+`tools/manual-verification/dataset-browser/` is a Vite+ app that lists, filters,
+and opens tasks; the 3D view is three.js.
 
 It is the one human frontend for dataset review. A sample is a view over the
 release, not a second tool: the browser selects and orders the tasks and records
@@ -60,14 +61,26 @@ the task rows and the scene cache in memory:
 
 ```bash
 uv run python tools/manual-verification/dataset_browser.py \
-  --release runs/run0001/05-validate-and-export-release/current
+  --run runs/run0001
 
 cd tools/manual-verification/dataset-browser
 pnpm install
 pnpm dev
 ```
 
-`--release` and `--oracles` are mutually exclusive, and one is required.
+`--run`, `--release`, and `--oracles` are mutually exclusive, and one is
+required. `--run` names a run directory and reads its
+`04-render-prompt-and-choices/parts` table, so a fresh run is reviewable before
+`05` writes `release.parquet`. It applies the run's `03d` selection when one
+exists, which is the same filter `05` applies, so the review covers exactly the
+rows the export will carry. Without a selection it reads every rendered row.
+`--release` reads an exported release for post-hoc sampling:
+
+```bash
+uv run python tools/manual-verification/dataset_browser.py \
+  --release runs/run0001/05-validate-and-export-release/current
+```
+
 `--oracles` takes the directory of gold records, so the gold set is reviewable
 before any release exists:
 
@@ -91,13 +104,13 @@ Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
 `--web-dist` override the defaults. `--review-ledger` moves the ledger path
 (default `<run_dir>/05-validate-and-export-release/review-ledger.parquet`),
 `--reviewer` names the reviewer and defaults to the local user, and
-`--definitions` supplies the `TaskDefinition` set the ledger keys on. When the
-release sits inside a run, the API reads
-`<run_dir>/03b-construct-task-definitions/parts` and the default ledger path;
-otherwise pass both flags. `--support-table` supplies the task reasoning step
-support table the review queue reads, and defaults to
-`<run_dir>/03a-allocate-task-quotas/support/support.parquet` when the release
-sits inside a run. `--graph` supplies the CAD graph whose entities carry the
+`--definitions` supplies the `TaskDefinition` set the ledger keys on. For
+`--run`, or a release inside a run, the API reads
+`<run_dir>/03b-construct-task-definitions/parts` and the default ledger path; a
+copied release outside a run needs both flags. `--support-table` supplies the
+task reasoning step support table the review queue reads, and defaults to
+`<run_dir>/03a-allocate-task-quotas/support/support.parquet` for `--run` or a
+release inside a run. `--graph` supplies the CAD graph whose entities carry the
 fingerprint of each clue-bound entity; without it the scene is one neutral
 colour and the clue labels are absent. The graph flag accepts one `02c` part
 directory or a parts directory containing `*/nodes.parquet` files.
@@ -109,17 +122,20 @@ control records and default to the run's `03a` and `03d` directories.
 
 One of:
 
+- a run directory's `04-render-prompt-and-choices/parts` row set, filtered to
+  the `03d` selection when one exists; this is the candidate table `05` will
+  export;
 - the release `release.parquet` row set, with the Python fence in each row's
   prompt as the program the reviewer reads;
 - the gold-oracle directory, one `<slug>.json` per record; the record's
   `program.text` is the program and its answer, clues, gold query, coverage,
   and exclusions are the review material.
 
-The release table carries no separate program column, and the prompt is the
-reviewer's own view of the program, so the fence is the right input. The API
-executes the program: run it only on a release you generated, or on the
-checked-in gold records. Gold rows take their split and subset from the input
-(`gold`/`oracle`), not from a release column.
+A run's rendered parts and a release table carry no separate program column,
+and the prompt is the reviewer's own view of the program, so the fence is the
+right input. The API executes the program: run it only on a run or release you
+generated, or on the checked-in gold records. Gold rows take their split and
+subset from the input (`gold`/`oracle`), not from a release column.
 
 The review queue also reads the task reasoning step support table from the run
 (`03a-allocate-task-quotas/support/support.parquet`); it is not copied into the
@@ -156,13 +172,12 @@ zoomed out every other one drops to keep them from colliding; all grid lines
 stay. Like the other toggles, `axes` is a view switch only: the served scene,
 its hash, and the review ledger are unchanged.
 
-When a release has already exported, `release.parquet` and the three ledgers sit
-in the release directory. The browser reads them from there; `--absence-ledger`
-and `--residual-ledger` override the paths while the release is still being
-reviewed, and `--support-table` points at the run's support table when the run
-directory has moved. Without an override the absence and residual ledgers are
-looked for in the release directory first and then in
-`<run_dir>/05-validate-and-export-release/`. A missing ledger leaves its view
+A release directory holds `release.parquet` and the three ledgers, and the
+browser reads them from there. For `--run`, or while a release is still being
+reviewed, the absence and residual ledgers are read from
+`<run_dir>/05-validate-and-export-release/`; `--absence-ledger` and
+`--residual-ledger` override them, and `--support-table` points at the run's
+support table when the run directory has moved. A missing ledger leaves its view
 empty and names the path it looked for; it is not an error. The task review
 ledger is written to the run, not into the release: its default path is
 `<run_dir>/05-validate-and-export-release/review-ledger.parquet`, which is the
@@ -263,9 +278,11 @@ The tool writes no release file. It writes the
 for a release row the reviewer records a verdict on, at
 `<run_dir>/05-validate-and-export-release/review-ledger.parquet`, the default
 path `05` reads; `--review-ledger` overrides it and `--reviewer` names the
-reviewer. `05` copies the ledger into the release and never renders. A gold
-verdict rewrites the one record JSON in place, atomically; the file keeps its
-trailing newline and every byte is the same on a rerun with the same verdict.
+reviewer. `05` copies the ledger into the release and never renders. The same
+write against a `--run` row is how a fresh full-mode run gets its first verdicts
+before `05` writes `release.parquet`. A gold verdict rewrites the one record
+JSON in place, atomically; the file keeps its trailing newline and every byte is
+the same on a rerun with the same verdict.
 
 A run directory starts with an empty ledger. When the previous run's task
 content survived into this one, the [ledger carry tool](review-ledger-carry.md)

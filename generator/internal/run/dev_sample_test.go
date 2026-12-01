@@ -154,8 +154,11 @@ func TestDevSampleChecksPolicyLoads(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load dev checks: %v", err)
 	}
-	if policy.Version != 2 {
-		t.Fatalf("dev checks version = %d, want 2", policy.Version)
+	if policy.Version != 3 {
+		t.Fatalf("dev checks version = %d, want 3", policy.Version)
+	}
+	if policy.EffectiveReviewGate() != shared.ReviewGateSkipped {
+		t.Fatalf("dev review_gate = %q, want skipped", policy.EffectiveReviewGate())
 	}
 	if len(policy.Checks) == 0 {
 		t.Fatal("dev checks have no rows")
@@ -167,6 +170,25 @@ func TestDevSampleChecksPolicyLoads(t *testing.T) {
 	}
 	if _, err := shared.LoadBalancePolicy(filepath.Join(root, "generator/config/balance.yaml")); err != nil {
 		t.Fatalf("release balance: %v", err)
+	}
+}
+
+// TestDevSampleSkeletonChecksPolicyLoads pins the committed bootstrap policy:
+// the walking-skeleton mode loads with no check rows, so it needs no support
+// table and no review ledger.
+func TestDevSampleSkeletonChecksPolicyLoads(t *testing.T) {
+	root := testRepositoryRoot(t)
+	policy, err := shared.LoadCheckPolicy(filepath.Join(
+		root, "generator/config/release-checks-dev-skeleton.yaml",
+	))
+	if err != nil {
+		t.Fatalf("load skeleton dev checks: %v", err)
+	}
+	if policy.EffectiveValidationMode() != shared.ValidationModeSkeleton {
+		t.Fatalf("validation_mode = %q, want skeleton", policy.EffectiveValidationMode())
+	}
+	if len(policy.Checks) != 0 {
+		t.Fatalf("skeleton dev checks = %d, want 0", len(policy.Checks))
 	}
 }
 

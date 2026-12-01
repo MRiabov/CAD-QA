@@ -12,10 +12,18 @@
 # bound language. A custom dev `BalancePolicy` still supplies the shares and
 # dimension bounds through the usual bound paths.
 #
+# `review_gate: skipped` is the declared bootstrap for a fresh sample: the
+# task review and geometry residual ledgers need a release that does not exist
+# yet. The check rows still run, the support table is still verified, and `05`
+# still derives and writes the absence ledger for the browser; only the review
+# gate that needs human or sampled ledgers is skipped. A release policy leaves
+# the review gate required.
+#
 # Comments are not data.
 
-version: 2
+version: 3
 validation_mode: full
+review_gate: skipped
 
 # Release-only rows are not in this file, so they are not run (release-checks.md
 # "A check that is not in the file is not run"). Each is not applicable to a

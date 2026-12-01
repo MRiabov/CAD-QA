@@ -63,6 +63,12 @@ type ReviewGateResult struct {
 // accepted-absence document, and checks the three full-mode review gates. The
 // absence ledger is written before the gates run, so a blocked export still
 // leaves it for the dataset browser.
+//
+// A policy that sets review_gate: skipped still derives and writes the absence
+// ledger, because it is a derived view the browser reads, but it holds none of
+// the three gates: it does not read the task review or geometry residual ledger
+// and the derived absence ledger does not block. That is the declared bootstrap
+// a fresh dev sample needs; a release policy leaves the review gate required.
 func evaluateFullReviewGate(
 	input Input,
 	releaseID string,
@@ -74,6 +80,15 @@ func evaluateFullReviewGate(
 	absenceLedger, absencePath, err := deriveAndWriteAbsenceLedger(input, releaseID, failures, reports)
 	if err != nil {
 		return ReviewGateResult{}, err
+	}
+	if input.Checks.EffectiveReviewGate() == shared.ReviewGateSkipped {
+		if input.AcceptedAbsencesPath != "" {
+			return ReviewGateResult{}, fmt.Errorf(
+				"05: review_gate is skipped but --accepted-absences names %s",
+				input.AcceptedAbsencesPath,
+			)
+		}
+		return ReviewGateResult{AbsenceLedgerPath: absencePath}, nil
 	}
 	accepted, err := loadAcceptedAbsenceDocument(input.AcceptedAbsencesPath)
 	if err != nil {

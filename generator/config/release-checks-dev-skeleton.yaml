@@ -1,0 +1,14 @@
+# Dev-sample walking-skeleton check policy.
+#
+# `--dev-sample --checks generator/config/release-checks-dev-skeleton.yaml`
+# writes a browsable row set through the same `05` path as any release. The
+# skeleton validation mode enforces release-table validation, failure
+# reconciliation, and graph_completeness, runs no policy check rows, reads no
+# support table, and reads no review ledger. The default dev policy
+# (`release-checks-dev.yaml`) is the one that runs the check rows.
+#
+# Comments are not data.
+
+version: 1
+validation_mode: skeleton
+checks: []

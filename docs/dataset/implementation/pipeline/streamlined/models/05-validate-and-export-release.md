@@ -86,7 +86,9 @@ that `05` verifies, not a release artifact, so it is excluded from `release_id`.
 
 The support-table fields and the three ledger hashes are null in a `skeleton`
 export: it reads no support table and no ledger. The `full` validation mode
-requires all of them. The accepted-absence fields are null and 0 when no
+requires the support table; a policy with `review_gate: skipped` reads no task
+review or residual ledger, so those two hashes are null, while the derived
+absence-ledger hash is set. The accepted-absence fields are null and 0 when no
 document is supplied. The external benchmark fields are null at P0 and set at
 P1. `family_split_registry_sha256` is always set, because the registry is a
 release output in both validation modes; it is release provenance and is

@@ -57,6 +57,19 @@ marks the release-only rows `not_applicable` with a reason. `05` runs its normal
 path, so there is no dev-only validation code. The output is marked `dev_sample`
 in the manifest and is never exported as a release.
 
+The dev policy declares `review_gate: skipped`. The check rows still run, the
+support table is still verified, and `05` still derives and writes the absence
+ledger the browser reads; only the review gate that needs the task review and
+geometry residual ledgers is skipped. Those ledgers are full-mode inputs a fresh
+sample does not have, and a release policy leaves the review gate `required`
+([`release-checks.md`](../pipeline/05-validate-and-export-release/release-checks.md#the-check-policy-file)).
+
+`generator/config/release-checks-dev-skeleton.yaml` is the committed
+walking-skeleton variant: `validation_mode: skeleton` with no check rows, for a
+browsable row set that does not need a support table. Pass it explicitly when a
+skeleton export is the point; the default dev policy is the one that runs the
+check rows.
+
 ## Top-up
 
 `--add-tasks N` raises the release target by `N` in the same run and a new plan
@@ -77,57 +90,39 @@ The dev sample is a review aid. Its manifest mode is `dev_sample`, its checks
 are the dev variant, and it is never passed to export as a release. The release
 path is the full run with the release policy and the full candidate pool.
 
-## Open questions
+## Resolved questions
 
 ### Q1 — Which `05` checks file completes a fresh dev sample?
 
-**Question.** `--dev-sample` defaults `--checks` to
-`generator/config/release-checks-dev.yaml`, which declares
-`validation_mode: full`. Full mode also runs the task review gate and the
-geometry residual gate. A fresh dev sample has no review ledger and no residual
-ledger, so `05` blocks before it writes a release. The 2026-11-30 P0 dev pass
-and the 2026-12-01 P1 dev pass both passed a skeleton checks file explicitly to
-get a browsable row set; the default dev sample cannot finish. That file was
-never committed: `runs/manual_verification/task-balancing-dev/run0002` records
-checks policy `dd28c14e` version 1, and its release manifest carries null
-`support_table_sha256`, `review_ledger_sha256`, and `residual_ledger_sha256`,
-which is the `skeleton` signature. `run0001` is the other outcome: its `05`
-directory holds only `absence-ledger.parquet` and no `stage.json`, because the
-absence ledger blocks the export before the release is written.
+*Resolved 2026-12-01: the checks file declares its review-gate policy.* A fresh
+`--dev-sample` keeps `generator/config/release-checks-dev.yaml` as its default
+and runs every check row it lists. The file declares `review_gate: skipped`, so
+`05` still derives and writes the absence ledger but does not hold the task
+review or geometry residual gate; those two ledgers are full-mode inputs a
+fresh sample does not have. This is a policy statement, not a dev-mode branch in
+`05`, so a release policy that omits `review_gate` keeps the review gate
+`required` and the export blocked until the ledgers pass.
 
-**What is settled.**
+The browser side of the bootstrap is the run input: a reviewer opens
+`--run <run_dir>` against the `04` rendered parts, records the verdicts in the
+run's task review ledger, and `05` then exports with review coverage from that
+ledger and no prior release in the lineage
+([`dataset-browser.md`](dataset-browser.md#inputs)). The earlier dev passes
+passed a skeleton policy explicitly; that policy is now committed as
+`generator/config/release-checks-dev-skeleton.yaml`, so a skeleton export no
+longer depends on a test fixture and is still available when the support table
+is the input being skipped.
+
+**What the resolution settled.**
 
 - A dev sample is a review aid and is never exported as a release.
 - `05` runs its normal path; the dev checks file marks release-only rows
   `not_applicable` and the remaining rows `reported`.
-- The task review and geometry residual ledgers are full-mode inputs.
-
-**Why it is open.** The dev checks file wants the checks to run in reported
-mode, but full mode also enables two gates that need artifacts a fresh sample
-does not have. Defaulting the sample to skeleton checks would skip the checks
-the dev file exists to run; skipping only the two gates in dev-sample mode is
-the dev-only validation code the doc says does not exist; supplying empty
-ledgers fails the review coverage and residual completeness rules.
-
-The review gate is also circular for a fresh run. The dataset browser reads a
-release table, `05` writes `release.parquet` only after the review gate passes,
-and that review gate needs the browser's ledger. The ledger carry step bridges
-runs that already have verdicts, but the first full-mode release of a lineage
-has nothing to review and nothing to carry. A skeleton draft export is the
-only bootstrap today, which is why the missing skeleton dev checks file
-matters.
-
-**What a resolution must settle.** Whether the dev sample defaults to a
-skeleton policy, whether `05` skips the review and residual gates when the run
-mode is `dev_sample` while still evaluating the check rows, whether a review
-pass becomes a required step before a dev release, or whether the checks file
-gains a declared gate policy. It must also say which release path a browsable
-dev sample writes.
-
-**To close it.** Decide in this doc and in the `05` review gate, add the
-corresponding test, and update the run contract's dev-sample section.
-
-## Resolved questions
+- The task review and geometry residual ledgers are full-mode inputs; the dev
+  policy declares that the review gate does not hold without them.
+- A browsable dev sample writes the normal `05` release path, `release/current`
+  in the run's release root. A skeleton dev policy writes the same path with
+  null support-table and ledger hashes.
 
 ### Q2 — Does the per-program task cap scale with the dev target?
 

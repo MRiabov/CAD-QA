@@ -285,6 +285,62 @@ func TestRunFullExportWritesTheThreeReviewLedgers(t *testing.T) {
 	}
 }
 
+// TestRunFullExportSkippedGateExportsWithoutReviewLedgers pins the declared
+// bootstrap: a full-mode policy with review_gate: skipped still derives the
+// absence ledger for the browser but writes a release with no task review or
+// residual ledger input.
+func TestRunFullExportSkippedGateExportsWithoutReviewLedgers(t *testing.T) {
+	runDir := t.TempDir()
+	input := fullExportInput(t, runDir)
+	input.Checks.ReviewGate = shared.ReviewGateSkipped
+	input.ReviewLedgerPath = ""
+	input.ResidualLedgerPath = ""
+	output, err := Run(context.Background(), input)
+	if err != nil {
+		t.Fatalf("full export with a skipped review gate: %v", err)
+	}
+	for _, name := range []string{
+		"release.parquet",
+		"absence-ledger.parquet",
+		"manifest.json",
+	} {
+		if _, err := os.Stat(filepath.Join(output.ReleasePath, name)); err != nil {
+			t.Fatalf("release artifact %s: %v", name, err)
+		}
+	}
+	manifestData, err := os.ReadFile(filepath.Join(output.ReleasePath, "manifest.json"))
+	if err != nil {
+		t.Fatalf("read release manifest: %v", err)
+	}
+	var manifest iocontracts.ReleaseManifest
+	if err := shared.UnmarshalJSONStrict(manifestData, &manifest); err != nil {
+		t.Fatalf("decode release manifest: %v", err)
+	}
+	if manifest.AbsenceLedgerSHA256 == nil || *manifest.AbsenceLedgerSHA256 == "" {
+		t.Error("manifest has no absence_ledger_sha256")
+	}
+	if manifest.ReviewLedgerSHA256 != nil {
+		t.Errorf("manifest review_ledger_sha256 = %q, want null", *manifest.ReviewLedgerSHA256)
+	}
+	if manifest.ResidualLedgerSHA256 != nil {
+		t.Errorf("manifest residual_ledger_sha256 = %q, want null", *manifest.ResidualLedgerSHA256)
+	}
+}
+
+// TestRunFullExportRejectsAcceptedAbsencesWhenReviewGateIsSkipped keeps the
+// policy honest: an accepted-absence document is review-gate input, so a policy
+// that skips the review gate cannot silently ignore it.
+func TestRunFullExportRejectsAcceptedAbsencesWhenReviewGateIsSkipped(t *testing.T) {
+	runDir := t.TempDir()
+	input := fullExportInput(t, runDir)
+	input.Checks.ReviewGate = shared.ReviewGateSkipped
+	input.AcceptedAbsencesPath = filepath.Join(runDir, "accepted-absences.json")
+	_, err := Run(context.Background(), input)
+	if err == nil || !strings.Contains(err.Error(), "review_gate is skipped") {
+		t.Fatalf("full export error = %v, want the skipped review gate", err)
+	}
+}
+
 // TestRunFullExportBlocksWithoutAReviewPass keeps the review gate honest: removing the
 // pass leaves the export refused and writes no release.
 func TestRunFullExportBlocksWithoutAReviewPass(t *testing.T) {

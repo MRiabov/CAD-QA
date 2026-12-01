@@ -45,10 +45,10 @@ and `split` or `extraction_capability` under `per_split` fails policy
 validation.
 
 `test_05_unknown_check_field` — an unknown field, an unknown `arithmetic`, an
-unknown `validation_mode`, a duplicate `id`, or a bound reference that does not
-resolve in `balance.yaml` stops the export before any check runs, and no check
-report row is written. A `skeleton` policy with no checks loads; a `full` policy
-with no checks does not.
+unknown `validation_mode`, an unknown `review_gate`, a duplicate `id`, or a
+bound reference that does not resolve in `balance.yaml` stops the export before
+any check runs, and no check report row is written. A `skeleton` policy with no
+checks loads; a `full` policy with no checks does not.
 
 `test_05_bound_conversion` — each arithmetic converts its bound to an integer
 count with the documented rounding: `share_range` rounds the lower bound up and
