@@ -163,6 +163,12 @@ func (g *graphView) candidates(category iocontracts.TargetCategory) []uuid.UUID 
 				continue
 			}
 		}
+		if category == iocontracts.TargetEdge && g.isSeamEdge(key) {
+			continue
+		}
+		if category == iocontracts.TargetVertex && g.isSeamVertex(key) {
+			continue
+		}
 		result = append(result, key)
 	}
 	return result
@@ -209,6 +215,25 @@ func (g *graphView) sources(entity uuid.UUID, relation iocontracts.RelationType)
 func (g *graphView) hasRelation(entity uuid.UUID, relation iocontracts.RelationType) bool {
 	return len(g.forward[relationKey{entity: entity, relation: relation}]) > 0 ||
 		len(g.reverse[relationKey{entity: entity, relation: relation}]) > 0
+}
+
+// isSeamEdge reports whether an edge is a kernel seam: an edge with exactly one
+// adjacent face. A closed solid bounds every non-seam edge with two faces; on a
+// periodic surface the kernel stores the seam as one edge with one face. The
+// seam is a representation artifact, not a geometric edge, so a task never names
+// it (task-structure.md section 2.1).
+func (g *graphView) isSeamEdge(edge uuid.UUID) bool {
+	return len(g.sources(edge, iocontracts.RelHasEdge)) == 1
+}
+
+// isSeamVertex reports whether a vertex is an endpoint of a seam edge.
+func (g *graphView) isSeamVertex(vertex uuid.UUID) bool {
+	for _, edge := range g.sources(vertex, iocontracts.RelHasVertex) {
+		if g.isSeamEdge(edge) {
+			return true
+		}
+	}
+	return false
 }
 
 // related returns the entities one target stands in a relation to. An

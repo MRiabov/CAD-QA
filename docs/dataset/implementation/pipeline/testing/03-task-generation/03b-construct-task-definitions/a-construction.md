@@ -17,7 +17,7 @@ pinned construction input, and compares it per
 graph from the record's `program.text` through the committed `02a`/`02b`/`02c`
 stages, so the graph under test is 02c's graph and not a checked-in copy.
 
-**When** `03b` constructs the three-step length task.
+**When** `03b` constructs the two-step length task.
 
 **Then** compare:
 
@@ -33,8 +33,9 @@ stages, so the graph under test is 02c's graph and not a checked-in copy.
 
 Also assert the counts against the graph: `possible_answer_count` is the number
 of target-category entities in the final state, and each clue's `before` and
-`after` are the graph counts. That is the part the record format test cannot
-prove.
+`after` are the graph counts. A seam edge and a seam endpoint are never in
+`possible_answer_count` or a reference set, while the graph still contains them
+([`a-construction.md#target-binding`](../../../03-task-generation/03b-construct-task-definitions/a-construction.md#target-binding)).
 
 `test_03b_validity_record_is_complete` — for every accepted definition over the
 coverage fixtures in [`../../fixtures/`](../../fixtures/),
@@ -98,15 +99,13 @@ and three volume-change readings still emits volume-change facts; the other
 three candidates are not selected by the threshold and do not remove the
 measurement.
 
-`test_03b_redundant_clue_rejected` — two assertions on the same program:
-
-1. Append the plan's third clue for the box with a hole, a comparison of the two
-   circular edges' lengths. After the second clue one edge remains, so `before`
-   and `after` are both 1 and the definition fails `clue_narrows`. The failure
-   names that check, not a generic rejection.
-2. Ask for a four-step length task. Construction yields no accepted definition,
-   one `no_cover` failure row, and a deficit for the unfilled target. It does
-   not add a clue to reach the count.
+`test_03b_redundant_clue_rejected` — two assertions. A chain that adds a clue
+leaving the set exactly where it already was fails `clue_narrows`; the failure
+names that check, not a generic rejection. A three-step length request over the
+box with a hole yields no accepted definition, one `no_cover` failure row, and a
+deficit for the unfilled target: the one clue already leaves the two
+equal-length circular edges, so the second clue cannot narrow, and the search
+does not add a clue to reach the count.
 
 `test_03b_first_cover_harvest` — a target four-step request whose DFS branch
 first covers the answer group after two clues emits a three-step task when the
@@ -176,6 +175,15 @@ under `same_answer`, every clue narrows its candidate set, and every clue is
 true of all final answer-equivalent candidates. A mismatch is a constructor,
 graph, or contract defect; the record is not edited to match the constructor.
 
+`test_03b_seam_artifact_excluded` — over the box with a through-hole program,
+whose final solid carries 15 B-rep edges and 10 vertices, the edge candidate
+set holds the 14 non-seam edges and the vertex candidate set holds the 8
+non-seam vertices. The graph still holds the seam edge and its two endpoints,
+so the filter is a candidate rule, not an extraction rule
+([`graph-content.md`](../../../../../requirements/graph-content.md#23-seam-artifacts)).
+A seam endpoint is a vertex on an edge with exactly one adjacent face, so a
+fillet-join vertex stays a candidate.
+
 `test_03b_region_candidate_scope` — a region whose operation's after state is
 the final state or an ancestor of it is a target and reference candidate; a tool
 body that no final state contains is not. A region target carries its sign in
@@ -229,6 +237,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_search_budget_stop` | `TestCoverSearchReportsBudgetExhaustion`. |
 | `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
 | `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope` and `Test03bRegionTargetCarriesSign`. |
+| `test_03b_seam_artifact_excluded` | `TestSeamArtifactsAreNotCandidates`. |
 
 `P0-W4b` adds the oracle-record row; the vocabulary half is the twenty
 records in

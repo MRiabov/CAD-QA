@@ -107,7 +107,7 @@ What is the area of the target face?
 adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and
 200. Dropping the clue leaves all 8 faces, so it is necessary.
 
-### 4. Length of an edge, two containment clues
+### 4. Length of an edge, one containment clue
 
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up.
@@ -124,20 +124,21 @@ result = hole.cutBlind(-2)
 ```
 
 What is the length of the target edge?
+A seam that a curved surface uses to close on itself is not an edge of the solid.
 
-1. The target edge is an edge of the face touching the top of the axis-aligned bounding box.
-2. The target edge is an edge of the cylindrical face.
+1. The target edge is an edge of the cylindrical face.
 
 ````
 
-**Answer:** `12.57` mm, the circle where the hole meets the top face.
-**Counts:** 15 possible answers (the edges of the final state), clue 1: 15 → 5
-(the four outer edges of the top face and the circle), clue 2: 5 → 1. Necessity:
-dropping clue 1 leaves the three edges of the cylindrical face, the two circles
-and the seam, so the answer is not unique; dropping clue 2 leaves the five edges
-of the top face.
+**Answer:** `12.57` mm, either circle of the hole. **Counts:** 14 possible
+answers (the edges of the final state, excluding the cylindrical face's seam
+edge), 1 clue: 14 → 2. The two circular edges are the answer-equivalent set:
+both are `2π·2 = 12.57` mm, so the clue keeps both and the answer is unique.
 
-The second clue leaves one, so it is the final clue.
+The clue is necessary: dropping it leaves all 14 edge candidates. A second clue
+comparing the two circular edges would not narrow, because the answer group
+already holds both, so the two-step task is the longest one this target
+supports.
 
 ### 5. Centroid of a face, a position clue
 

@@ -3,7 +3,8 @@
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
 submission-scope questions, the ordered-chain contract, and the 03a
-package-boundary questions opened 2026-12-01; 03b Q1 closed 2026-12-01.
+package-boundary questions opened 2026-12-01; task-structure Q7 and Q8 and 03b
+Q1 closed 2026-12-01; task-structure Q10 opened and closed 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -32,7 +33,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
@@ -561,73 +561,3 @@ decoded identity whenever the part is decoded anyway.
 **To close it.** Measure, then either record the decode as accepted dev-run cost
 and delete this entry, or write the probe and its reconciliation rule into the
 `03b` step doc.
-
-### task-structure Q8 — Vertex target and face count
-
-**Owner:**
-[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P2 · **Blocks:** `P2-W6`, cross-kernel vertex stability, and the
-meaning of a vertex task's candidate counts.
-
-**Question.** Is a target vertex a geometric corner or any B-rep vertex, and
-how should the prompt define it?
-
-**What is settled.**
-
-- Vertex is a P0 target category, "a vertex of a solid state"
-  (`task-structure.md` §2.1). The P0 vocabulary matrix carries vertex targets
-  through `box-vertex-position` and `stacked-vertex-position-step-5`; the
-  covered evidence is at step count 4, and the step-5 record is constructed by
-  the oracle test with removed-material clues and is proposed pending owner
-  verification (`DS-REQ-47`).
-- The graph has `Vertex`, `has_vertex` Edge → Vertex, and `endpoint_of` Edge
-  endpoint → Edge (P1); it has no `vertex_kind` or `is_corner` field.
-- OCCT B-reps carry seam vertices (the ends of a periodic surface's seam),
-  split vertices from Boolean splits, and smooth tangency vertices. Their
-  presence depends on the kernel and its tolerances. The plan records a `1e-4`
-  hole-radius change that flips a shape from 33 edges and 24 vertices, with
-  three one-face edges, to 27 edges and 18 vertices at the same volume.
-- A face's `vertex_count` reads the same topology: a plain cylindrical face
-  reports two vertices, the seam edge's endpoints, and each Boolean split or
-  chamfer intersection adds boundary endpoints. The count is therefore a
-  topological count, not the geometric corners a reader sees. `DS-REQ-45`
-  keeps counts out of P0 clues, so no prompt reads it while this question is
-  open; the corner definition decides both a vertex target and a face count.
-- The stacked oracle already shows the split: its final solid has 22 vertices,
-  16 real corners and six seam endpoints. Its clue chain narrows
-  22 → 10 → 4 → 2 → 1, while replaying over the 16 real corners gives
-  16 → 8 → 4 → 2 → 1 and the same answer. `possible_answer_count` and the
-  narrowing counts therefore record OCCT topology, not the task.
-
-**Why it is still open.** Three decisions are tangled:
-
-- which vertices are candidates: all B-rep vertices, or only geometric corners;
-- whether the filter applies to the candidate set and narrowing counts or only
-  to targets and references; the current oracle filters nothing, so seam
-  endpoints survive clue 1 and fall out on a threshold;
-- how the prompt defines a vertex. "Geometric corner" is checkable from the
-  shape; "topological vertex" is not visible to the LLM model and is
-  kernel-specific.
-
-**What each reading costs.**
-
-- **Filter to corners.** Add `vertex_kind` or `is_corner` from `02b`, filter
-  `03b` candidates, references, and counts, state "geometric corner" in the
-  prompt, and add a `05` release gate. The answer and its metadata become
-  kernel-independent, and the prompt is true.
-- **Keep all B-rep vertices.** The prompt must say "topological vertex", the
-  LLM model cannot check it, and a task's answer and counts can change with
-  the kernel or a tolerance.
-- **Filter targets only.** The record stays internally inconsistent, because
-  the candidate count the prompt is built from includes vertices the prompt's
-  definition excludes.
-
-`P2-W6` follows the first reading and ships the filter and the prompt sentence
-together: filtering silently leaves the LLM model guessing, and stating the
-definition without the filter makes the prompt false.
-
-**To close it.** Decide the vertex definition in `task-structure.md` §2.1 and
-its effect on reference sets in §2.2; add the field to `graph-content.md` and
-`02b`; filter `03b`; add the prompt sentence to the P2 templates; add the
-release gate to `05`; update the vertex oracle's expected counts; then move Q8
-to §9 and delete this entry.

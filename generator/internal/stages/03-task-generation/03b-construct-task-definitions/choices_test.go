@@ -113,7 +113,7 @@ func Test03bChoicePoolRejectsSmallPenultimate(t *testing.T) {
 // pool whose entries include two concentric edges shares a centroid and is
 // rejected, not described by a conjunction.
 func Test03bChoicePoolRejectsSharedCentroid(t *testing.T) {
-	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nwp2 = wp.circle(10)\nwp3 = wp2.circle(5)\nresult = wp3.extrude(5)\n")
+	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nwp2 = wp.circle(10)\nwp3 = wp2.circle(5)\ntube = wp3.extrude(5)\nflange_wp = cq.Workplane(\"XY\")\nflange = flange_wp.box(30, 30, 1)\nresult = tube.union(flange)\n")
 	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
 	if err != nil {
 		t.Fatalf("load graph: %v", err)

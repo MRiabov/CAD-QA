@@ -47,8 +47,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 6
-version: cadqa_prompt_v20
+schema_version: 7
+version: cadqa_prompt_v21
 
 namespaces:
   dataset:
@@ -313,7 +313,10 @@ renders a unit. Schema version 5 added `cadquery_profile_kind`, so a provenance
 clue can name the CadQuery profile it reads. Schema version 6 added the
 `region_material` and `centroid_point` tables and the category-specific
 `centroid_<axis>_<category>` rows, so a region reference names its material and
-a centroid names its measure (`DS-REQ-47`).
+a centroid names its measure (`DS-REQ-47`). Schema version 7 added the
+`dataset.target_note.edge` and `dataset.target_note.vertex` templates and the
+`target_note` placeholder in `dataset.prompt_shell`, so an edge or vertex prompt
+states that a curved surface's seam is not a target.
 
 ## 6. Templates and selection
 
@@ -323,6 +326,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Rendered part | Template ID | Selection rule |
 |---|---|---|
 | Prompt layout | `dataset.prompt_shell` | Always. |
+| Target note | `dataset.target_note.<target_category>` | The target category has a note template; `edge` and `vertex` ship one. The note is rendered directly after the question, so a category with no note leaves no extra line. |
 | Question | `dataset.question.<answer_meaning>` | `answer_meaning` from the definition. |
 | Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`. |
 | Property clue, range | `dataset.clue.property.range` | `clue_type=property`, check has `range`. |
@@ -352,6 +356,12 @@ field. The selection is deterministic; it does not use an LLM.
 A provenance choice fact's `provenance_label` is rendered from
 `dataset.provenance.operation_label` or `.profile_label`, the same as a
 provenance clue.
+
+A target note is copy, not a clue: it defines the target category and does not
+narrow the candidate set. The edge note states that a seam a curved surface uses
+to close on itself is not an edge; the vertex note states the same for a vertex.
+`04` renders the note after the question, and `05` refuses an edge or vertex
+release whose prompt omits it (`prompt-content.md` section 1.2).
 
 The P0 question IDs are `identity`, `volume`, `area`, `length`, `distance`,
 `angle`, `count`, `membership`, `position`, `extent`, `material_change`, and

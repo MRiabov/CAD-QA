@@ -15,8 +15,8 @@
   "task": {
     "target_category": "edge",
     "state_scope": "final",
-    "possible_answer_count": 15,
-    "task_reasoning_step_count": 3,
+    "possible_answer_count": 14,
+    "task_reasoning_step_count": 2,
     "answer_meaning": "length",
     "native_answer_format": "number",
     "answer_format": "number",
@@ -25,31 +25,6 @@
   "clues": [
     {
       "order": 1,
-      "clue_type": "relation",
-      "clue_reduction_form": "filtered",
-      "statement": "The target edge is an edge of the face touching the top of the axis-aligned bounding box.",
-      "subject": {
-        "kind": "target"
-      },
-      "check": {
-        "predicate_kind": "relation",
-        "relation_shape": "named",
-        "relation_type": "has_edge",
-        "direction": "object_to_subject",
-        "object": {
-          "category": "face",
-          "filters": {
-            "position": "max_z"
-          }
-        }
-      },
-      "narrows": {
-        "before": 15,
-        "after": 5
-      }
-    },
-    {
-      "order": 2,
       "clue_type": "relation",
       "clue_reduction_form": "filtered",
       "statement": "The target edge is an edge of the cylindrical face of the hole.",
@@ -69,8 +44,8 @@
         }
       },
       "narrows": {
-        "before": 5,
-        "after": 1
+        "before": 14,
+        "after": 2
       }
     }
   ],
@@ -94,13 +69,23 @@
             "category": "edge",
             "filters": {
               "curve_kind": "circle",
-              "centroid_z": "2.5"
+              "centroid_z": "0.5"
             }
           },
           "measurement": "length"
         }
       ],
       "answer_equivalent_set": [
+        {
+          "subject": {
+            "category": "edge",
+            "filters": {
+              "curve_kind": "circle",
+              "centroid_z": "0.5"
+            }
+          },
+          "answer": "12.57"
+        },
         {
           "subject": {
             "category": "edge",

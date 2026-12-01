@@ -48,8 +48,8 @@ The task target is the entity or value the task asks about.
 | Feature | The modeling feature an operation creates or changes. | P1 |
 | Solid state | The shape after an operation, including the final shape. | P0 |
 | Face | A face of a solid state. | P0 |
-| Edge | An edge of a solid state. | P0 |
-| Vertex | A vertex of a solid state. | P0 |
+| Edge | A B-rep edge of a solid state, excluding a seam edge. | P0 |
+| Vertex | A B-rep vertex of a solid state, excluding a seam endpoint. | P0 |
 | Edge endpoint | One end of an edge. | P1 |
 | CadQuery profile | The two-dimensional shape a sketch draws. | P0 |
 | CadQuery workplane | The frame a sketch or feature is built on. | P1 |
@@ -64,6 +64,20 @@ The `Priority` column is the priority of a category as a task target. It is not
 the graph-input priority in [`graph-content.md`](graph-content.md) section 2: a
 CadQuery program is a P0 graph input because every graph entity belongs to one,
 and a P1 task target because a question about a whole program ships later.
+
+An edge or vertex target is never a seam of a curved surface. A **seam edge**
+is an edge with one adjacent face: the kernel stores the seam of a periodic
+surface as one edge rather than two, and a **seam endpoint** is a vertex on such
+an edge. These are representation artifacts, not geometry. A clue never names
+one, and a target, a reference set, and a narrowing count hold the other B-rep
+edges and vertices. The filter applies where the candidate set is built, so a
+reference and a count read the same set (section 2.2). Every other B-rep edge
+and vertex is a candidate; in particular, a vertex where a fillet joins the
+solid stays a candidate. A seam endpoint is excluded even when it is a singular
+tip of one face: a full cone's apex is a seam endpoint, so it is not a target.
+The rule is deliberately conservative, because a tip cannot be told from a
+smooth pole such as a sphere's pole without a local-geometry measurement the
+graph does not carry.
 
 A task has exactly one task target category. If the answer is a measurement
 taken from an entity, the entity is the task target and the measurement is the
@@ -203,7 +217,10 @@ alone.
 All four reduce a set; none creates one. The reference is a set, not a single
 entity. A relation or comparison is true when at least one member of the
 reference set satisfies it; a clue states "every" only when it says so. The
-reference does not add a task clue step; the clue stays one task clue.
+reference does not add a task clue step; the clue stays one task clue. A
+reference set of a category uses the target category's candidate definition: an
+edge or vertex reference holds no seam artifact, and a narrowing count over the
+reference counts that same set.
 
 Not every clue type can carry every reduction form. These combinations cannot
 exist, so no task uses one:
@@ -569,13 +586,6 @@ together.
 
 ## 8. Open questions
 
-- **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?* A B-rep
-  can carry seam, split, and smooth tangency vertices whose presence depends on
-  the kernel and its tolerances, so a task that targets one is not stable across
-  kernels. The question is whether task construction should filter them, and,
-  because the LLM model cannot see the B-rep, how the prompt should define the
-  target vertex. The P2-W6 work item carries the graph flag, the filter, and the
-  prompt wording.
 - **Q9.** *Does a 0-clue task have to name its target by a condition in the
   question?* The 2026-11-29 target-condition rule above says it does. The code
   renders `the target <category>` instead, and `prompt-content.md` §3 and
@@ -687,3 +697,21 @@ together.
   single-valued clue when the set has one creating operation and a weak union
   when it has several, so it adds no discriminating power before the chain
   needs it.
+
+- **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?*
+  *Resolved 2026-12-01: every B-rep vertex, except a seam endpoint.* The
+  owner accepted all B-rep vertices because the LLM model knows CadQuery and
+  can reason about them, and a corner-style filter would also drop the vertices
+  where a fillet joins the solid. The artifact to exclude is narrower: the seam
+  of a periodic surface. OCCT stores a cylinder's seam as one edge with one
+  adjacent face, and its endpoints as seam endpoints; a seam edge and its
+  endpoints are representation, not geometry, so they are never a target, a
+  reference, or part of a narrowing count. The same rule applies to an edge
+  target. `03b` derives the
+  seam from the graph's `has_edge` and `has_vertex` relations, so the graph
+  keeps every B-rep entity and only the candidate set filters. `04` states the
+  seam rule in the edge and vertex target note, and `05` refuses an edge or
+  vertex release whose prompt omits it (`prompt-content.md` §1.2). A degenerate
+  or "bogus" face is not covered by this resolution: no face-quality rule
+  exists, and the extractor rejects an invalid solid state rather than a single
+  face.

@@ -98,6 +98,7 @@ func Test03bClueCapability(t *testing.T) {
 		graph, faces := syntheticGraph(t, []syntheticFace{
 			{area: 50, faceSurfaceKind: iocontracts.FaceSurfacePlane, positions: []iocontracts.FramePosition{iocontracts.PositionMinZ}},
 			{area: 100, faceSurfaceKind: iocontracts.FaceSurfacePlane, positions: []iocontracts.FramePosition{iocontracts.PositionMaxZ}},
+			{area: 25, faceSurfaceKind: iocontracts.FaceSurfacePlane},
 		})
 		edges := []uuid.UUID{
 			addSyntheticEdge(t, graph, 10),
@@ -109,6 +110,11 @@ func Test03bClueCapability(t *testing.T) {
 		addSyntheticRelation(graph, faces[0], edges[1], iocontracts.RelHasEdge)
 		addSyntheticRelation(graph, faces[1], edges[2], iocontracts.RelHasEdge)
 		addSyntheticRelation(graph, faces[1], edges[3], iocontracts.RelHasEdge)
+		// Every synthetic edge needs a second face so it is not a seam edge.
+		addSyntheticRelation(graph, faces[2], edges[0], iocontracts.RelHasEdge)
+		addSyntheticRelation(graph, faces[2], edges[1], iocontracts.RelHasEdge)
+		addSyntheticRelation(graph, faces[2], edges[2], iocontracts.RelHasEdge)
+		addSyntheticRelation(graph, faces[2], edges[3], iocontracts.RelHasEdge)
 
 		projected := mustProject(t, graph, iocontracts.TargetEdge, iocontracts.AnswerLength)
 		category := string(iocontracts.TargetFace)

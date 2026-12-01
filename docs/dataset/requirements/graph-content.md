@@ -127,6 +127,36 @@ relation from its solid state. Its point and distance are the `probe_point` and
 attributes. Storage and table names belong to the `02c` build CAD graph
 contract, not here.
 
+### 2.3 Seam artifacts
+
+A periodic surface carries a **seam**: OCCT stores the closure of a cylinder,
+cone, sphere, or torus as one edge with one adjacent face rather than two. The
+edge is a **seam edge**, and its endpoints are **seam endpoints**.
+
+A seam is representation, not geometry. The graph keeps the seam edge and its
+vertices, so the entity table and the topology relations describe the B-rep
+completely, but a task never names them:
+
+- a seam edge is not an edge candidate, so it is never an edge target or a
+  member of an edge reference set;
+- a seam endpoint is not a vertex candidate, so it is never a vertex target or a
+  member of a vertex reference set;
+- a narrowing count over either category counts the candidates, not the seam.
+
+`03b` derives the seam from the graph: an edge whose `has_edge` sources number
+exactly one is a seam edge, and a vertex whose `has_vertex` sources include such
+an edge is a seam endpoint. The derivation reads the face incidence, not the
+geometric type of the face, so a cone, sphere, or torus closes the same way a
+cylinder does; a tapered hole's cone face is filtered like a straight one. The
+filter is applied
+once, where a candidate set is built, so a clue and an answer read the same set
+(`task-structure.md` section 2.1). A stored topology count such as a face's
+`vertex_count` remains a B-rep count; the seam filter is on task candidates, not
+on the graph. A missing `has_edge` relation would make a real edge look like a
+seam, so the derivation relies on the graph being complete; that is what the
+extraction pipeline's completeness report already checks per program
+([`graph-completeness.md`](../implementation/pipeline/extraction/graph-completeness.md)).
+
 ## 3. Relations
 
 Relations connect graph entities. The graph must contain at least the following

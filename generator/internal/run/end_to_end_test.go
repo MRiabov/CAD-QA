@@ -222,10 +222,13 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("program %s has no constructed task", program.CADEvolveID)
 		}
 	}
+	// The fixture pool's only non-seam edges are circular rims, so the sample
+	// covers edge position rather than edge length. Edge length stays covered by
+	// the box-with-hole golden record and the edge oracle.
 	for _, group := range []string{
 		string(iocontracts.TargetSolidState) + "/" + string(iocontracts.AnswerVolume),
 		string(iocontracts.TargetFace) + "/" + string(iocontracts.AnswerArea),
-		string(iocontracts.TargetEdge) + "/" + string(iocontracts.AnswerLength),
+		string(iocontracts.TargetEdge) + "/" + string(iocontracts.AnswerPosition),
 	} {
 		if _, ok := groups[group]; !ok {
 			t.Fatalf("the M2 sample has no %s task", group)

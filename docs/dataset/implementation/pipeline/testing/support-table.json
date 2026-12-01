@@ -282,10 +282,10 @@
     "dimension": "target_category",
     "dimension_value": "vertex",
     "task_reasoning_step_count": 2,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
+    "reason_code": "no_valid_construction",
+    "witness_program_sha256": null
   },
   {
     "dimension": "target_category",
@@ -420,7 +420,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "e89b1f93bace6c17454c5afb9ade15299235d7f642437228fb318ab88bf5680e"
+    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
   },
   {
     "dimension": "clue_type",

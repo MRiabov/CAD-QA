@@ -14,6 +14,11 @@ import (
 
 var labelSequence = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 
+// seamDefinitionPhrase is the opening of the edge and vertex target notes in
+// prompts.yaml. An edge or vertex prompt without it is refused, so a release
+// cannot name a curved surface's seam as a target (prompt-content.md 1.2).
+const seamDefinitionPhrase = "A seam that a curved surface uses to close on itself"
+
 // validateTable enforces the release-table rules the skeleton mode keeps.
 func validateTable(table iocontracts.ReleaseTable, completeness []iocontracts.GraphCompletenessReport) error {
 	if len(table) == 0 {
@@ -44,6 +49,10 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	}
 	if !strings.HasPrefix(row.Prompt, "Directions use the program frame:") {
 		return fmt.Errorf("prompt has no frame convention")
+	}
+	if (row.TargetCategory == iocontracts.TargetEdge || row.TargetCategory == iocontracts.TargetVertex) &&
+		!strings.Contains(row.Prompt, seamDefinitionPhrase) {
+		return fmt.Errorf("%s prompt has no seam definition", row.TargetCategory)
 	}
 	if answerAppearsInPrompt(row) {
 		return fmt.Errorf("prompt contains the gold answer")

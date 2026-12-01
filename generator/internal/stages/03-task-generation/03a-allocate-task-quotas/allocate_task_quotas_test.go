@@ -116,6 +116,7 @@ func graphFixtureRows(spec graphSpec) ([]iocontracts.CADGraphEntity, []iocontrac
 	}
 	relations := []iocontracts.GraphRelation{
 		graphRelation(programID, keys.faces[0], keys.edges[0], iocontracts.RelHasEdge),
+		graphRelation(programID, keys.faces[1], keys.edges[0], iocontracts.RelHasEdge),
 		graphRelation(programID, keys.faces[0], keys.faces[1], iocontracts.RelAdjacentTo),
 	}
 	if spec.pointProbe {

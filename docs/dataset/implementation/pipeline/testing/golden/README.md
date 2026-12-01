@@ -331,34 +331,33 @@ hole = plane.circle(2)
 result = hole.cutBlind(-2)
 ```
 
-The task is a three-step edge-length task: two relation clues, then the answer
+The task is a two-step edge-length task: one relation clue, then the answer
 step. The canonical chain is:
 
 | Step | Clue | Set after | Clue type | Reduction form |
 |---|---|---|---|---|
-| 1 | The edge is on the top face of the box. | 5 edges | Relation | `filtered` |
-| 2 | The edge is on the cylindrical face of the hole. | 1 edge | Relation | `filtered` |
+| 1 | The edge is an edge of the cylindrical face of the hole. | 2 edges | Relation | `filtered` |
 | Answer | Return the length. | `12.57` | — | answer meaning: length |
 
-The final set is the top circular edge of the hole. Its length is
-`2π·2 = 12.566...`, rounded to `12.57` at four significant figures. The
-`answer_equivalent_set` is a singleton.
+The final set is the two circular edges of the hole. Both have the length
+`2π·2 = 12.566...`, rounded to `12.57` at four significant figures, so the
+answer is unique and the `answer_equivalent_set` holds both edges. The kept
+definition binds the first witness in stable candidate order (`DS-REQ-15`), and
+the general uniqueness rule is tested by the construction property tests.
 
-The counts are the actual graph counts. The final solid has 15 edges, not 14:
-the cylindrical face carries a periodic seam edge in addition to the two
-circular edges. Clue 1 selects the five edges of the top face; the seam edge is
-not one of them. Clue 2 then selects the one edge shared by the top face and
-the cylindrical face. Each clue states one condition (`DS-REQ-31`): clue 1 names
-the face position `max_z`, not a face surface kind and a centroid together.
+The counts are the actual graph counts. The final solid carries 15 B-rep edges,
+all of them in the graph, one being the periodic seam edge of the cylindrical
+face. That seam edge is not a target or a reference
+([`graph-content.md`](../../../../requirements/graph-content.md#23-seam-artifacts)),
+so `possible_answer_count` is 14, and clue 1 keeps the two circular edges. The
+clue states one condition (`DS-REQ-31`): it names the face's categorical
+feature, not that feature and a centroid together.
 
-The plan's worked example counted 14 edges and expected clue 2 to leave two
-circular edges. That count is wrong for the BRep. The plan's third clue is also
-redundant. After clue 2 only one edge remains, so the comparison cannot narrow.
-Even in the plan's idealized two-circle set, both circles have the same length,
-so selecting the top one would not change the answer. The valid P0 length task
-is three steps, not four. `DS-REQ-15` still holds: the answer-equivalent set is
-a singleton here, and the general rule is tested by the construction property
-tests.
+The plan's worked example expected a second, comparative clue over the two
+circular edges to leave one edge. That clue is redundant: both circular edges
+have the same length, so the comparison changes neither the set nor the answer,
+and the cover search refuses to pad it. The valid P0 length task is two steps,
+not four.
 
 ## 8. What the test proves
 

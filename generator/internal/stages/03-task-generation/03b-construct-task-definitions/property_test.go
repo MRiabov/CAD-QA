@@ -9,11 +9,10 @@ import (
 )
 
 // prismProgram is a program the committed 02a/02b/02c stages execute. It draws
-// a cylinder: three faces with two distinct areas and three edges with two
-// distinct lengths, so the answer-equivalent set of a 2-step task holds two
-// equal-answer entities. The golden record's box-with-hole program also builds
-// a graph now that 02b captures CadQuery selectors, but its answer set does not
-// hold the equal-answer pair this test pins.
+// a cylinder: three faces with two distinct areas and three B-rep edges, one of
+// them the cylinder's seam. The task layer excludes the seam, leaving two
+// equal-length circular edges: the face area set supports a two-step task, while
+// the edge length set holds one distinct answer and supports no clue step.
 const prismProgram = "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\")\nwp2 = wp1.circle(38)\nwp3 = wp2.extrude(200)\nwp4 = wp3.translate([-100, 0, 0])\nresult = wp4\n"
 
 // Test03bPropertyOverConstructedDefinitions checks the construction properties
@@ -41,7 +40,6 @@ func Test03bPropertyOverConstructedDefinitions(t *testing.T) {
 		steps    int
 	}{
 		{iocontracts.TargetFace, iocontracts.AnswerArea, iocontracts.FormatNumber, 2},
-		{iocontracts.TargetEdge, iocontracts.AnswerLength, iocontracts.FormatNumber, 2},
 	}
 	for _, cell := range cells {
 		t.Run(string(cell.category)+"-"+string(cell.meaning)+"-"+itoa(cell.steps), func(t *testing.T) {
@@ -66,6 +64,20 @@ func Test03bPropertyOverConstructedDefinitions(t *testing.T) {
 				t.Fatalf("no witness produced a %d-step definition", cell.steps)
 			}
 		})
+	}
+
+	// The prism's cylindrical side carries a seam edge. The filter leaves the two
+	// equal-length circular edges, so the edge length answer set holds one
+	// distinct answer and supports no clue step.
+	edgeProjection, err := pass.projection(iocontracts.TargetEdge, iocontracts.AnswerLength, iocontracts.FormatNumber)
+	if err != nil {
+		t.Fatalf("project edge length: %v", err)
+	}
+	if edgeProjection.size() != 2 {
+		t.Fatalf("the prism has %d edge candidates, want the two circular edges", edgeProjection.size())
+	}
+	if distinct := edgeProjection.distinctAnswers(edgeProjection.all()); distinct != 1 {
+		t.Fatalf("the prism has %d distinct edge lengths, want 1", distinct)
 	}
 
 	// The necessary-clue bound: the prism has two distinct face areas, so it

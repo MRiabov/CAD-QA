@@ -6,7 +6,7 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored five-step vertex position task. The program places four distinct cuts on one box with CenterOfBoundBox workplanes, so the final solid has twenty-two vertices and the target is a real three-edge corner of the rectangular pocket, not a seam or split vertex. The clue chain compares the vertex with a filtered +x face and two filtered removed-material sets, narrows 22 to 10 to 4 to 2 to 1, and the answer is the surviving vertex point. The region references were rewritten to the removed-material form (DS-REQ-47).",
+    "rationale": "Hand-authored five-step vertex position task. The program places four distinct cuts on one box with CenterOfBoundBox workplanes, so the final solid has twenty-two B-rep vertices, sixteen of them not seam endpoints, and the target is a real three-edge corner of the rectangular pocket. The clue chain compares the vertex with a filtered +x face and two filtered removed-material sets, narrows 16 to 8 to 4 to 2 to 1, and the answer is the surviving vertex point. The region references were rewritten to the removed-material form (DS-REQ-47).",
     "gold_query": {
       "status": "passed",
       "stdout": "{\"x\": \"10\", \"y\": \"-9\", \"z\": \"5\"}",
@@ -28,7 +28,7 @@
     "target_category": "vertex",
     "question": "What is the position of the target vertex?",
     "state_scope": "final",
-    "possible_answer_count": 22,
+    "possible_answer_count": 16,
     "task_reasoning_step_count": 5,
     "answer_meaning": "position",
     "native_answer_format": "coordinate",
@@ -54,8 +54,8 @@
         }
       },
       "narrows": {
-        "before": 22,
-        "after": 10
+        "before": 16,
+        "after": 8
       }
     },
     {
@@ -74,7 +74,7 @@
         "range_max": null
       },
       "narrows": {
-        "before": 10,
+        "before": 8,
         "after": 4
       }
     },
@@ -208,7 +208,7 @@
     "The program is the first record whose task needs five reasoning steps: four clue steps and one answer step.",
     "The comparison references are existential over their filtered sets, as task-structure.md section 2.2 defines.",
     "The target (10, -9, 5) is a three-edge corner of the rectangular pocket. An earlier draft targeted (-8, -9, 5), which is the endpoint of a one-face seam edge and is not a real corner.",
-    "The answer does not depend on the cylindrical cuts' seam edges. OCCT puts a seam edge on every cylindrical face, so the solid carries 22 topological vertices: 16 real corners and six seam endpoints, two per hole. The two seam endpoints at (11, 8, 0) and (11, 8, 5) survive clue 1 and are removed by clue 2's threshold 10.5, the constructor's canonical midpoint between the pocket face at X 10 and the seam endpoint at X 11, so replaying the clues over the 16 real corners alone gives 16 to 8 to 4 to 2 to 1 and still leaves (10, -9, 5).",
-    "possible_answer_count and the clue 1 and clue 2 narrowing counts therefore record OCCT topology, not the task: a kernel without cylindrical seams, such as Autodesk Inventor, would record 16 and 8 to 4. This record is the worked example for the geometric-corner vertex filter in P2-W6, which has to filter the candidate set a clue narrows, not only the answer target and its references."
+    "The answer does not depend on the cylindrical cuts' seam edges. OCCT puts a seam edge on every cylindrical face, so the solid carries 22 B-rep vertices: 16 ordinary vertices and six seam endpoints, two per hole. The task layer excludes a seam endpoint before the candidate set, so possible_answer_count is 16 and the clue chain narrows 16 to 8 to 4 to 2 to 1. The two seam endpoints at (11, 8, 0) and (11, 8, 5) would otherwise survive clue 1 and fall out on clue 2's threshold 10.5.",
+    "This record is the worked example for the seam filter: a seam edge or seam endpoint is a kernel representation artifact and is never a target, a reference, or part of a narrowing count, while every other B-rep edge and vertex stays a candidate. A kernel without cylindrical seams records the same counts."
   ]
 }

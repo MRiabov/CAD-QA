@@ -41,6 +41,15 @@ measurement instance, but no P0 task uses one. A task target and an answer
 measurement are different: the target is the entity the task asks about; the
 answer meaning says what is reported about it.
 
+The candidate set is the entities of the target category in the bound state
+scope. An edge or vertex candidate is never a seam artifact: `03b` derives the
+seam from the graph's `has_edge` sources and `has_vertex` sources
+(`graph-content.md` section 2.3), and a seam edge or seam endpoint is not a
+candidate, a reference member, or part of a narrowing count
+([`task-structure.md` section 2.1](../../../../requirements/task-structure.md)).
+The filter is applied once, where the candidate set is built, so a clue and an
+answer read the same set.
+
 A CadQuery profile target is always bound by a clue. A 0-clue CadQuery profile
 task is not constructed: the CadQuery profile is a construction-only entity and
 its area is a 2D sketch property, so the task is a shortcut. The rejection
@@ -756,12 +765,13 @@ and the release are reproducible.
 
 The box-with-hole program in
 [`golden/box-with-hole.json`](../../testing/golden/box-with-hole.json) is the
-first golden record. The final solid has 15 edges, not 14: the cylindrical face
-carries a periodic seam edge. The face touching the top of the axis-aligned
-bounding box leaves five edges, and the cylindrical face leaves the one edge
-shared with that face, so the chain is two relation clues plus the length
-answer. The clue reduction form capability profile is
-`[(relation, filtered), (relation, filtered)]`. The checked-in record still
-spells that form `named` until the rebuild. The record format and comparison
+first golden record. The final solid carries 15 B-rep edges, one of them the
+cylindrical face's periodic seam edge. The task layer excludes that edge, so
+14 edges are candidates
+([`graph-content.md` §2.3](../../../../requirements/graph-content.md#23-seam-artifacts)).
+One clue keeps the cylindrical face's two circular edges, and both share the
+length 12.57, so the answer is unique and the answer-equivalent set holds both.
+The chain is one relation clue plus the length answer. The clue reduction form
+capability profile is `[(relation, filtered)]`. The record format and comparison
 rules are in
 [`golden/README.md`](../../testing/golden/README.md).

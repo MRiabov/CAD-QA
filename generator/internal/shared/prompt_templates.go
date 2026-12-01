@@ -41,6 +41,8 @@ var placeholderForms = map[string]bool{
 // validation error, so a partial file cannot ship.
 var requiredDatasetTemplates = []string{
 	"dataset.prompt_shell",
+	"dataset.target_note.edge",
+	"dataset.target_note.vertex",
 	"dataset.question.identity",
 	"dataset.question.volume",
 	"dataset.question.area",

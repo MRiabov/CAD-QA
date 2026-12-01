@@ -48,6 +48,11 @@ the clue (`task-structure.md` section 2.1).
 | Region | the target added material / the target removed material | What is the volume of the target removed material? |
 | Feature | the target feature | Which feature satisfies these conditions? |
 
+A seam edge, and a vertex on one, is a kernel representation artifact of a
+periodic surface and is not a task edge or vertex. The edge and vertex prompts
+state the rule (`prompt-content.md` §1.2), so the category phrase names the
+candidate set.
+
 A target is never named by its category alone. A task with no clue replaces the
 shell with a condition from the category's section below — for example
 `the circular CadQuery profile`, not `the target CadQuery profile`. A

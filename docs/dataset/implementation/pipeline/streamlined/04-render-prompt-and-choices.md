@@ -45,6 +45,9 @@ TRANSFORM:
 - `variant_index = hash(template_id, task_render_seed) mod len(variants)`
 - select templates by part and definition field:
   - prompt layout: `dataset.prompt_shell`
+  - target note: `dataset.target_note.<target_category>` when the category has
+    one (`edge`, `vertex`); render it directly after the question, before the
+    blank line that starts the clue list
   - question: `dataset.question.<answer_meaning>`
   - property clue: `dataset.clue.property.threshold` when the check has
     `threshold`, `dataset.clue.property.range` when it has `range`

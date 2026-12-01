@@ -360,8 +360,10 @@ search).
    reaches the pass, its cell records `quota_target_unassigned` and no attempt.
 2. **The cell has no answerable candidate.** When the projection has no
    answerable candidate for the target category and answer meaning, the request
-   records `quota_target_unassigned` and no attempt. A projection failure that
-   is not a no-candidate condition is an internal failure, not a filter.
+   records `quota_target_unassigned` and no attempt. The seam filter is one
+   cause: a program whose only edges are seams has an empty edge candidate set.
+   A projection failure that is not a no-candidate condition is an internal
+   failure, not a filter.
 3. **The graph has no fact type the answer meaning reads.** When the cell's
    evaluated fact set is empty, the request records `quota_target_unassigned`
    and no attempt.

@@ -243,6 +243,18 @@ A face, edge, or vertex of a solid state.
 
 ---
 
+### CAD seam artifact
+
+The representation of a periodic surface's closure: a **CAD seam edge** is an
+edge with one adjacent face, and a **CAD seam endpoint** is a vertex on such an
+edge. OCCT stores a cylinder's, cone's, sphere's, or torus's seam this way. It
+is not geometry, so a CAD seam edge or endpoint is never a task target, a
+reference member, or part of a narrowing count, although the graph keeps every
+seam entity. `In code:` the `03b` seam predicate derived from `has_edge` and
+`has_vertex`.
+
+---
+
 ### CAD graph categorical feature
 
 A closed value on a CAD graph entity that a task clue compares for equality,

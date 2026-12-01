@@ -293,14 +293,16 @@ func searchableAnswerMeaningsFor(category iocontracts.TargetCategory, candidates
 	return meanings
 }
 
+// errNoAnswerableCandidate marks a projection with no candidate in the final
+// state. It is a cell-level capability miss, not a constructor defect: the seam
+// filter can leave an edge or vertex category empty, and a program that does
+// not build the category at all looks the same.
+var errNoAnswerableCandidate = errors.New("no answerable candidate")
+
 // projectAnswers resolves the answer of every candidate of one target category
 // once. A candidate without the required graph measurement rejects the
 // projection instead of dropping the candidate: a missing graph element is an
 // extractor gap, not a smaller answer candidate set.
-// errNoAnswerableCandidate marks a projection with no candidate in the final
-// state. It is a cell-level capability miss, not a constructor defect.
-var errNoAnswerableCandidate = errors.New("no answerable candidate")
-
 func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, format iocontracts.AnswerFormat) (*projection, error) {
 	native, err := nativeAnswerFormat(meaning)
 	if err != nil {

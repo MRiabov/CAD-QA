@@ -4,13 +4,13 @@
   "slug": "box-with-hole-edge-length",
   "verification": {
     "status": "verified",
-    "verified_by": "MRiabov",
-    "verified_at": "2026-11-25",
-    "rationale": "The task description and answer were written by hand. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Rebuilt 2026-11-25 against the settled clue-reduction-form, categorical-feature, and measured-direction contract. Owner accepted this record after reviewing the current set in the task browser on 2026-11-25.",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-01",
+    "rationale": "Hand-authored edge length task rewritten 2026-12-01 after the seam filter removed the cylindrical face's seam edge. The final solid keeps all 15 B-rep edges in the graph; the task layer excludes the seam edge, so 14 edges are candidates and one clue keeps the two circular edges. Both share the length 12.57, so the answer is unique and the kept definition binds the first witness in stable candidate order (DS-REQ-15). The gold query executes the program with plain CadQuery and prints the answer. Owner review is pending because the seam rule changed the record's step count and narrowing counts.",
     "gold_query": {
       "status": "passed",
       "stdout": "12.57",
-      "checked_at": "2026-11-28"
+      "checked_at": "2026-12-01"
     },
     "rejection": null
   },
@@ -29,39 +29,17 @@
     "target_category": "edge",
     "question": "What is the length of the target edge?",
     "state_scope": "final",
-    "possible_answer_count": 15,
-    "task_reasoning_step_count": 3,
+    "possible_answer_count": 14,
+    "task_reasoning_step_count": 2,
     "answer_meaning": "length",
     "native_answer_format": "number",
     "answer_format": "number",
     "geometry_required": true,
-    "uniqueness": "Only the top circular edge is shared by the top annular face and the cylindrical face."
+    "uniqueness": "The target edge is an edge of the cylindrical face. The two circular edges share the length 12.57, so the answer is unique; the kept definition binds the first witness in stable candidate order (DS-REQ-15)."
   },
   "clues": [
     {
       "order": 1,
-      "clue_type": "relation",
-      "clue_reduction_form": "filtered",
-      "statement": "The target edge is an edge of the face touching the top of the axis-aligned bounding box.",
-      "check": {
-        "predicate_kind": "relation",
-        "relation_shape": "named",
-        "relation_type": "has_edge",
-        "direction": "object_to_subject",
-        "object": {
-          "category": "face",
-          "filters": {
-            "position": "max_z"
-          }
-        }
-      },
-      "narrows": {
-        "before": 15,
-        "after": 5
-      }
-    },
-    {
-      "order": 2,
       "clue_type": "relation",
       "clue_reduction_form": "filtered",
       "statement": "The target edge is an edge of the cylindrical face.",
@@ -78,8 +56,8 @@
         }
       },
       "narrows": {
-        "before": 5,
-        "after": 1
+        "before": 14,
+        "after": 2
       }
     }
   ],
@@ -120,6 +98,16 @@
           }
         },
         "value": "12.57"
+      },
+      {
+        "subject": {
+          "category": "edge",
+          "filters": {
+            "curve_kind": "circle",
+            "centroid_z": "0.5"
+          }
+        },
+        "value": "12.57"
       }
     ]
   },
@@ -132,21 +120,18 @@
   "covers": {
     "target_category": "edge",
     "clue_types": [
-      "relation",
       "relation"
     ],
     "clue_reduction_forms": [
-      "filtered",
       "filtered"
     ],
     "answer_meaning": "length",
     "answer_format": "number",
-    "task_reasoning_step_count": 3
+    "task_reasoning_step_count": 2
   },
   "excluded": [],
   "notes": [
-    "The final solid has 15 edges: the cylindrical face carries a periodic seam edge.",
-    "The top circular edge is the only edge shared by the top annular face and the cylindrical face.",
-    "The length is 2 * pi * 2 = 12.566... -> 12.57."
+    "The final solid has 15 B-rep edges, one of them the cylindrical face's periodic seam edge. The task layer excludes the seam edge, leaving 14 edge candidates.",
+    "The two circular edges of the cylindrical face are the only candidates that satisfy the clue and share the length 2 * pi * 2 = 12.566... -> 12.57."
   ]
 }

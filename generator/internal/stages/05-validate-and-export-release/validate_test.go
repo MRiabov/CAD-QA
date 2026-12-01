@@ -222,3 +222,28 @@ func TestDecimalNotationAcceptsPlainText(t *testing.T) {
 func textPointer(text string) *string {
 	return &text
 }
+
+func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
+	for _, category := range []iocontracts.TargetCategory{
+		iocontracts.TargetEdge,
+		iocontracts.TargetVertex,
+	} {
+		row := fullExportRow()
+		row.TargetCategory = category
+		row.Prompt = promptWithProgram("What is the target " + string(category) + "?")
+		row.PromptSHA256 = sha256Text(row.Prompt)
+
+		if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "seam definition") {
+			t.Fatalf("%s prompt without the seam definition error = %v", category, err)
+		}
+
+		row.Prompt = promptWithProgram(
+			"What is the target " + string(category) + "?\n\n" +
+				"A seam that a curved surface uses to close on itself is not an " + string(category) + ".",
+		)
+		row.PromptSHA256 = sha256Text(row.Prompt)
+		if err := validateRow(row); err != nil {
+			t.Fatalf("%s prompt with the seam definition: %v", category, err)
+		}
+	}
+}

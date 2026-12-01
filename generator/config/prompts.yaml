@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 6
-version: cadqa_prompt_v20
+schema_version: 7
+version: cadqa_prompt_v21
 
 namespaces:
   dataset:
@@ -201,6 +201,7 @@ namespaces:
             ```
 
             {{question}}
+            {{target_note}}
 
             {{clue_list}}
 
@@ -208,8 +209,19 @@ namespaces:
         placeholders:
           program_text: code
           question: text
+          target_note: text
           clue_list: numbered_list
           choices: list
+
+      dataset.target_note.edge:
+        variants:
+          - "A seam that a curved surface uses to close on itself is not an edge of the solid."
+        placeholders: {}
+
+      dataset.target_note.vertex:
+        variants:
+          - "A seam that a curved surface uses to close on itself is not a vertex of the solid."
+        placeholders: {}
 
       dataset.question.identity:
         variants:

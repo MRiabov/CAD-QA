@@ -411,6 +411,10 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
+	targetNote, err := renderTargetNote(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
 	clueList, err := renderClueList(dataset, definition, seed)
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
@@ -428,6 +432,7 @@ func project(
 		// the line break before the closing fence.
 		"program_text": codeValue(strings.TrimSuffix(programText, "\n")),
 		"question":     textValue(question),
+		"target_note":  textValue(targetNote),
 		"clue_list":    numberedListValue(clueList),
 		"choices":      listValue(choiceLines),
 	})

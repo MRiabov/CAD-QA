@@ -64,6 +64,9 @@ TRANSFORM:
   `definition_sha256` on every row; the review ledger keys on it
 - the prompt is answer-free; a multiple-choice label is not answer data, because
   the prompt lists every label
+- an edge or vertex row's prompt states that a curved surface's seam is not a
+  target; the check is a fixed phrase, and a prompt without it is refused
+  ([`prompt-content.md` §1.2](../../../requirements/prompt-content.md#12-target-note))
 - `task_id` is unique; exactly one answer set per row
 - recompute `prompt_sha256` from the `prompt` bytes
 - `clue_types` has one entry per `clue_reduction_form_profile` entry, same order

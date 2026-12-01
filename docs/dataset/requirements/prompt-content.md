@@ -11,14 +11,16 @@ not repeat their closed value sets.
 ## 1. Prompt parts
 
 The prompt is delivered as the user message. It has a frame convention line and
-up to four parts, in this order:
+up to five parts, in this order:
 
 1. **Program text**: the complete CadQuery program, unchanged except for
    normalization.
 2. **Question**: the interrogative sentence that asks what to answer.
-3. **Task clues**: a numbered list of conditions the answer must satisfy, in
+3. **Target note**: a definition of the target category, only when the category
+   name alone is ambiguous. An edge and a vertex target carry one (section 1.2).
+4. **Task clues**: a numbered list of conditions the answer must satisfy, in
    reasoning order.
-4. **Choices**: a short list of multiple-choice options, only when the answer
+5. **Choices**: a short list of multiple-choice options, only when the answer
    format is multiple choice.
 
 The question is only the interrogative sentence; the task that contains it is
@@ -54,6 +56,23 @@ name and never a sorted-by-area rank.
 | `min_z` | bottom |
 
 The graph stores the frame name; the prompt renders the word from this table.
+
+### 1.2 Target note
+
+A target note defines the task target category when the category word alone is
+ambiguous. An edge and a vertex target carry one: OCCT stores the seam of a
+periodic surface as one edge with one adjacent face, and its endpoints, and the
+LLM model cannot see which of the B-rep edges and vertices those are. The note
+states the rule the candidate set uses:
+
+> A seam that a curved surface uses to close on itself is not an edge of the
+> solid.
+
+The vertex note says the same with "vertex" in place of "edge". The note is not
+a task clue: it does not narrow the candidate set and does not add a task
+reasoning step. It is prompt copy in `prompts.yaml`, selected by the target
+category, rendered on the line after the question, so `05` can refuse an edge or
+vertex release whose prompt omits it.
 
 ## 2. Program text
 

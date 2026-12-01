@@ -89,16 +89,23 @@ cannot silently omit a check the skeleton skips.
   revision sequence, so the exported table has one row per task.
 - Check that the authored prompt text is answer-free. The prompt has parts
   ([`prompt-content.md` §1](../../requirements/prompt-content.md#1-prompt-parts)):
-  the frame convention, the program text, the question, the clue list, and the
-  choice list. The program text is input the LLM model has to reason about, and
-  a numeric answer that happens to appear among the program's own literals is
-  not a leak; the choice list is answer data, and `choice_pool_valid` is the
-  check that keeps it honest. The checked region is the prompt with the fenced
-  program block removed and with a line the choice list contributes removed,
-  which leaves the frame line, the question, and the clue list. The answer is
-  compared by its canonical text; a label answer is compared by the answer value
-  that label stands for, because a label is an index into the choice list and
-  can never be unique in the text.
+  the frame convention, the program text, the question, the target note (edge
+  and vertex only), the clue list, and the choice list. The program text is
+  input the LLM model has to reason about, and a numeric answer that happens to
+  appear among the program's own literals is not a leak; the choice list is
+  answer data, and `choice_pool_valid` is the check that keeps it honest. The
+  checked region is the prompt with the fenced program block removed and with a
+  line the choice list contributes removed, which leaves the frame line, the
+  question, the target note, and the clue list. The answer is compared by its
+  canonical text; a label answer is compared by the answer value that label
+  stands for, because a label is an index into the choice list and can never be
+  unique in the text.
+- Check that an edge or vertex target prompt states the seam rule
+  ([`prompt-content.md` §1.2](../../requirements/prompt-content.md#12-target-note)).
+  Like the frame convention, the check is a fixed phrase: a row whose prompt
+  omits it is refused. The candidate filter and the sentence ship together, so a
+  release cannot name a curved surface's seam as an edge or a vertex
+  (`graph-content.md` section 2.3).
 - Check `task_id` uniqueness and exactly one answer set per row.
 - Check that every number a release row writes is plain decimal text with
   no exponent (`DS-REQ-14`): the prompt outside the program fence, every

@@ -268,3 +268,83 @@ func firstLine(text string) string {
 	}
 	return text
 }
+
+// TestRenderTargetNoteNamesOnlySeamArtifacts pins the target note selection: an
+// edge and a vertex state that a curved surface's seam is not a target, and a
+// face carries no note.
+func TestRenderTargetNoteNamesOnlySeamArtifacts(t *testing.T) {
+	dataset := testDataset(t)
+	cases := map[iocontracts.TargetCategory]string{
+		iocontracts.TargetEdge:   "is not an edge of the solid",
+		iocontracts.TargetVertex: "is not a vertex of the solid",
+		iocontracts.TargetFace:   "",
+	}
+	for category, want := range cases {
+		note, err := renderTargetNote(dataset, iocontracts.TaskDefinition{TargetCategory: category}, 0)
+		if err != nil {
+			t.Fatalf("%s note: %v", category, err)
+		}
+		if want == "" {
+			if note != "" {
+				t.Fatalf("%s note = %q, want none", category, note)
+			}
+			continue
+		}
+		if !strings.Contains(note, want) {
+			t.Fatalf("%s note = %q, want %q", category, note, want)
+		}
+	}
+}
+
+// TestProjectRendersTheVertexSeamNote pins that the note reaches the prompt
+// directly after the question, and that a category with no note leaves no gap
+// of its own: both layouts keep one blank line before the clue list.
+func TestProjectRendersTheVertexSeamNote(t *testing.T) {
+	dataset := testDataset(t)
+	vertex := volumeDefinition()
+	vertex.TaskID = "cadqatask:vertex-note"
+	vertex.TargetCategory = iocontracts.TargetVertex
+	vertex.AnswerMeaning = iocontracts.AnswerPosition
+	vertex.AnswerFormat = iocontracts.FormatCoordinate
+	vertex.NativeAnswerFormat = iocontracts.FormatCoordinate
+	vertex.GoldAnswer = iocontracts.AnswerValue{
+		ValueKind: "point",
+		Point:     &iocontracts.Point3D{},
+	}
+	vertex.AnswerParameter = &iocontracts.AnswerParameter{
+		ValueKind: "position_point",
+		PointKind: stringPointer("vertex_point"),
+	}
+
+	render := func(definition iocontracts.TaskDefinition) string {
+		row, err := project(definition, Input{
+			ReleaseSeed: 7,
+			ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+		}, dataset)
+		if err != nil {
+			t.Fatalf("project %s: %v", definition.TaskID, err)
+		}
+		return row.Prompt
+	}
+
+	note := "A seam that a curved surface uses to close on itself is not a vertex of the solid."
+	question := "What is the position of the target vertex?"
+	withNote := render(vertex)
+	questionEnd := strings.Index(withNote, question) + len(question)
+	noteIndex := strings.Index(withNote, note)
+	clueIndex := strings.Index(withNote, "1. ")
+	if noteIndex != questionEnd+1 {
+		t.Fatalf("the vertex seam note does not follow the question:\n%s", withNote)
+	}
+	if withNote[noteIndex+len(note):clueIndex] != "\n\n" {
+		t.Fatalf("the vertex prompt does not keep one blank line before the clue list:\n%s", withNote)
+	}
+
+	withoutNote := render(volumeDefinition())
+	volumeQuestion := "What is the volume of the target solid state?"
+	volumeQuestionEnd := strings.Index(withoutNote, volumeQuestion) + len(volumeQuestion)
+	volumeClueIndex := strings.Index(withoutNote, "1. ")
+	if withoutNote[volumeQuestionEnd:volumeClueIndex] != "\n\n" {
+		t.Fatalf("a category without a note leaves a gap before the clue list:\n%s", withoutNote)
+	}
+}

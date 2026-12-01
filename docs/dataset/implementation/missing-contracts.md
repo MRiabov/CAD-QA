@@ -669,8 +669,9 @@ closed in the 2026-11-25 benchmark-program-set pass.
   description, canonical clue sequence, answer, and evidence. The first record
   is `pipeline/testing/golden/box-with-hole.json`; the `03b` Go test validates
   the format (`missing` until the constructor lands). The box-with-hole chain is
-  three steps, not the plan's four: the BRep seam edge changes the counts, and
-  the plan's comparison is redundant.
+  two steps: the seam edge is a B-rep edge the task layer excludes, and the
+  plan's comparison over the two circular edges is redundant because they share
+  the answer.
 - `MC-11` — `04` takes `NormalizedProgram` and `RenderConfig` (the validated
   `PromptTemplateSet` plus the release `RenderSeed`). The task render seed is
   derived from the release seed and `task_id`, and the manifest records the
