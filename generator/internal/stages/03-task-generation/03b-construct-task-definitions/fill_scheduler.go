@@ -498,7 +498,7 @@ func (s *fillScheduler) finishBatch(requests map[string][]constructionRequest, r
 // total. The expansion total is not reserved here: one request may spend
 // `attempt_budget × search_budget`, and reserving that worst case at admission
 // let only ~125 requests into a 50M batch, so the run built 83 definitions
-// where the same policy built 304 (2026-12-02 dev samples). The expansion total
+// where the same policy built 304 (2026-12-01b dev samples). The expansion total
 // is enforced by trimAttemptsToRunTotal, which bounds the batch's whole
 // allocated attempt budget, and by the pass, which stops when a program's share
 // is spent (d-fill-scheduler.md#budgets-and-stop-details).

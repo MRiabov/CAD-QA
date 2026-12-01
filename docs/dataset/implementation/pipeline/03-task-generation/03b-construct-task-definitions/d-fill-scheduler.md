@@ -239,7 +239,7 @@ overrides the derivation. A constant total cannot serve both samples: 20M
 expansions covered the 500-task dev sample and would stop a 10,000-task release
 after a few hundred tasks. The committed estimates are 10 attempts and 100,000
 expansions per candidate task, against a measured 7–9 attempts and 67,000–98,000
-expansions per definition on the 2026-12-01 and 2026-12-02 dev samples.
+expansions per definition on the 2026-12-01 and 2026-12-01b dev samples.
 
 The expansion total bounds candidate searches, not requests. A request may spend
 up to `attempt_budget × search_budget`, and an attempt spends at most one
@@ -254,15 +254,15 @@ keeps its first attempt — or as many requests as the room affords get one —
 before any request keeps a second, and the remainder goes to the earliest
 requests that still have room. The alternative, reserving the worst case
 (`attempt_budget × search_budget`) per request at admission, closes the batch
-after about 125 requests against a 50M total; on the 2026-12-02 dev samples a
+after about 125 requests against a 50M total; on the 2026-12-01b dev samples a
 tail cut built 83 definitions where the fair trim built 304 at the same policy,
 because
 definitions follow the number of cells the batch covers, not the attempts one
 cell spends.
 
 Until 2026-12-01 the total was an estimate: admission reserved one
-`search_budget` per request and the pass could spend more, so the 2026-12-02 dev
-sample finished at 20.4M against a 20M total.
+`search_budget` per request and the pass could spend more, so the 2026-12-01b
+dev sample finished at 20.4M against a 20M total.
 
 The target request's reserved effort is not spent on a first-cover harvest: the
 harvest uses work the target branch already did before it became a dead end,

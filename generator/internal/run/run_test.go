@@ -112,7 +112,7 @@ func TestRunRejectsUnknownForce(t *testing.T) {
 // TestRunDoesNotRequireAnExternalBenchmarkForRelease pins that a P1 run whose
 // range includes 05 validates without a benchmark set. 05 reads no check that
 // would use one at P1 and records null identity fields, so the requirement was
-// removed (DS-ADR-19, amended 2026-12-02). The run itself still fails on the
+// removed (DS-ADR-19, amended 2026-12-01). The run itself still fails on the
 // missing dataset path; only the flag requirement is under test.
 func TestRunDoesNotRequireAnExternalBenchmarkForRelease(t *testing.T) {
 	var stdout, stderr bytes.Buffer

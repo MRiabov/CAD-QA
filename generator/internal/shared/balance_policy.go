@@ -103,7 +103,7 @@ type FillBalancePolicy struct {
 	// AttemptsPerCandidateTask and ExpansionsPerCandidateTask are the run
 	// budget per candidate task. They scale a release and a dev sample to the
 	// same budget per task; the committed estimates come from the 2026-12-01
-	// and 2026-12-02 dev samples
+	// and 2026-12-01b dev samples
 	// (d-fill-scheduler.md#budgets-and-stop-details).
 	AttemptsPerCandidateTask   int `yaml:"attempts_per_candidate_task"`
 	ExpansionsPerCandidateTask int `yaml:"expansions_per_candidate_task"`

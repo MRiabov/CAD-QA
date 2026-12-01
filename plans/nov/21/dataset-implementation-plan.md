@@ -1183,9 +1183,9 @@ scheduled as `RB6` in
 `unknown_budget`. The target mix stays 1–10, with `P1-W1` for the tiers and
 `P1-W7` for the chain that makes 8–10 constructible. `P1-W2` has no consumer.
 `P1-W3`'s bounds are typed in `generator/config/release-checks.yaml`; the three
-R-12 share rows are `enforced` since 2026-12-02, and their current outcomes
+R-12 share rows are `enforced` since 2026-12-01, and their current outcomes
 are in
-[`task-balancing-work-list.md`](../30/task-balancing-work-list.md#r-12-enforcement--2026-12-02).
+[`task-balancing-work-list.md`](../30/task-balancing-work-list.md#r-12-enforcement--2026-12-01).
 Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
 `P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
 the typed clue contract exists in

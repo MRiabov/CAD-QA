@@ -180,12 +180,12 @@ of that capability, or to every row still in deficit?
 The controller currently stamps every row with `remaining_count > 0` with that
 reason, whatever capability the request named.
 
-**Why it is open.** The 2026-12-02 dev sample ended with 206 accepted miss rows,
-all `no_eligible_program`, including the 46 `operation` targets — while every
-program's census lists `operation` in `target_categories`. At least some of
-those rows may have had an eligible program and no cover, so the ledger cannot
-separate pool exhaustion from a per-row capability gap, which is exactly the
-distinction the skew analysis reads.
+**Why it is open.** The 2026-12-01e dev sample ended with 206 accepted miss
+rows, all `no_eligible_program`, including the 46 `operation` targets — while
+every program's census lists `operation` in `target_categories`. At least some
+of those rows may have had an eligible program and no cover, so the ledger
+cannot separate pool exhaustion from a per-row capability gap, which is exactly
+the distinction the skew analysis reads.
 
 **To close it.** Decide whether the miss is per-row or batch-wide, and if
 batch-wide, add the field that records the pool, not the row, as the limit. A
@@ -216,7 +216,7 @@ no transfer evaluation?
   `DS-ADR-19` made the
   four `--external-benchmark*` flags required when a P1 run's range included
   `05`, and no `ExternalBenchmarkProgramSet` exists in the repository, so no P1
-  run reached `05`. That requirement was removed on 2026-12-02 (`DS-ADR-19`
+  run reached `05`. That requirement was removed on 2026-12-01 (`DS-ADR-19`
   amended): a P1 run needs no benchmark set, and `05` runs no check that would
   read one. `P1-W2` has no consumer again, so only its disposition remains.
 

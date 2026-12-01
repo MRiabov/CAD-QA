@@ -325,7 +325,7 @@ controller stamps every row with `remaining_count > 0` with that reason,
 whatever capability it asked for.
 
 **Why it is open.** The two readings differ in what the ledger can explain. The
-2026-12-02 dev sample (`p1-dev-pass-2026-12-02d`) ended with 206 accepted miss
+2026-12-01e dev sample (`p1-dev-pass-2026-12-01e`) ended with 206 accepted miss
 rows, all `no_eligible_program`, including the 46 `operation` targets — while
 every program's census lists `operation` in `target_categories`, so at least
 some of those rows may have had an eligible program and no cover. The pool
@@ -338,5 +338,5 @@ limit. A per-row ruling has to keep the loop stopping: the reason is that no
 further re-entry changes a row, not that every row has the same cause.
 
 **Blocks.** The per-category supply claim in
-[`task-balancing-work-list.md`](../../../../../plans/nov/30/task-balancing-work-list.md#p1-dev-release--2026-12-02)
+[`task-balancing-work-list.md`](../../../../../plans/nov/30/task-balancing-work-list.md#p1-dev-release--2026-12-01)
 and the reason-code reading in `05`'s deficit report.

@@ -82,7 +82,7 @@ func Test03bExpansionTotalIsAHardBound(t *testing.T) {
 // Test03bBudgetTrimKeepsEveryRequestSeen pins the trim's fairness. The room is
 // shared water-fill from the top, so a tight total still gives every request its
 // first attempt before any request gets a second. A tail cut spends the room on
-// the earliest requests and leaves the rest of the cells unseen; the 2026-12-02
+// the earliest requests and leaves the rest of the cells unseen; the 2026-12-01b
 // dev samples built 83 definitions under a tail cut and 304 under this trim.
 func Test03bBudgetTrimKeepsEveryRequestSeen(t *testing.T) {
 	scheduler := &fillScheduler{fill: shared.FillBalancePolicy{

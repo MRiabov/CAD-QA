@@ -6,7 +6,7 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// splitCapSupport is the 2026-12-02 dev sample's support projection: seven task
+// splitCapSupport is the 2026-12-01b dev sample's support projection: seven task
 // reasoning steps, with the high steps narrowing to one target category, one
 // answer meaning, and one answer format. It is the structure that makes the
 // per-split cap bind (UF-3).

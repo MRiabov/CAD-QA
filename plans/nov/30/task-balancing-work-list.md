@@ -460,12 +460,12 @@ removed, or an infeasible pair is not recorded.
 
 ### RB13 — Fill run totals scale with the target
 
-**State:** implemented on branch `task-balancing` (2026-12-02). **Depends on:**
+**State:** implemented on branch `task-balancing` (2026-12-01). **Depends on:**
 RB5, RB6.
 
 The run totals were constants (`max_total_attempts: 200000`,
 `max_total_expansions: 20000000`), sized on the 500-task dev sample. The
-2026-12-02 dev sample spent 20.4M expansions for 304 definitions, so the same
+2026-12-01b dev sample spent 20.4M expansions for 304 definitions, so the same
 constant would stop a 10,000-task release after a few hundred tasks.
 
 - A zero `max_total_attempts` or `max_total_expansions` takes
@@ -473,7 +473,7 @@ constant would stop a 10,000-task release after a few hundred tasks.
   times the plan's candidate task target; a positive total overrides it.
 - The committed estimates are 10 attempts and 100,000 expansions per candidate
   task, against a measured 7–9 attempts and 67,000–98,000 expansions per
-  definition on the 2026-12-01 and 2026-12-02 dev samples.
+  definition on the 2026-12-01 and 2026-12-01b dev samples.
 - The expansion total bounds candidate searches, not requests. An attempt spends
   at most one `search_budget`, so the batch's allocated attempt budget is
   trimmed to
@@ -482,7 +482,7 @@ constant would stop a 10,000-task release after a few hundred tasks.
   keeps its first attempt before any request keeps a second, and the remainder
   goes to the earliest requests that still have room.
 - Reserving `attempt_budget × search_budget` per request at admission was tried
-  on 2026-12-02 and reverted: the worst case is 400k per request against a
+  on 2026-12-01 and reverted: the worst case is 400k per request against a
   measured ~3k, so a 50M total admitted ~125 requests and the run built 83
   definitions (cold question memo) and 115 (warm) where the old admission built
   304. Definitions follow the cells a batch covers, not the attempts one cell
@@ -493,7 +493,7 @@ estimates; the batch's allocated attempt budget never exceeds either run total;
 the trim gives every request its first attempt before any request keeps a
 second. `Test03bRunTotalScalesWithTheCandidateTarget`,
 `Test03bExpansionTotalIsAHardBound`, and
-`Test03bBudgetTrimKeepsEveryRequestSeen` pin them. The 2026-12-02 dev sample at
+`Test03bBudgetTrimKeepsEveryRequestSeen` pin them. The 2026-12-01e dev sample at
 the derived totals built 339 definitions and selected 337, against 304 and 299
 before the change, in 6m25s.
 
@@ -983,13 +983,13 @@ The work items are the two `unimplemented-fixes` entries (cap arithmetic,
 operation facts), the two owner decisions (`R-12` enforcement and the
 measurement dimension), and budget sizing before the first full run.
 
-## P1 dev release — 2026-12-02
+## P1 dev release — 2026-12-01
 
 The 2026-12-01 numbers above predate the meaning-ceiling, operation-facts, and
 budget fixes. The sample below is the current dev release number.
 
-`runs/manual_verification/p1-dev-pass-2026-12-02d/runs/run0001` runs the same
-inputs, seeds, and selection as `p1-dev-pass-2026-12-02`, on branch
+`runs/manual_verification/p1-dev-pass-2026-12-01e/runs/run0001` runs the same
+inputs, seeds, and selection as `p1-dev-pass-2026-12-01b`, on branch
 `task-balancing` at the fair-trim fix. It builds 339 definitions, selects 337,
 runs 6m25s, and spends 1,463,095 expansions of a derived 50M total over 1,107
 attempts and four plan revisions.
@@ -1008,7 +1008,7 @@ At least three steps is 85.8% of the release, above the 80% floor. The largest
 drift is step 7 at 3.0pp, so a `05` run would fail `share_tolerance` (1pp) on
 the step rows, as `UF-3` predicts.
 
-`05` reached the P1 path for the first time on 2026-12-02: `04` renders in
+`05` reached the P1 path for the first time on 2026-12-01: `04` renders in
 349 ms and `05` itself runs in under a second on the resumed run. It stops at
 the review gate, which under `full` mode needs the dataset browser's task
 review ledger and the residual sample ledger; each is a human-review artifact,
@@ -1043,7 +1043,7 @@ lists `operation` in `target_categories`, so the blanket reason hides whether
 those rows had an eligible program and no cover; that reading is
 [`03c` Q1](../../../docs/dataset/implementation/open-questions.md#03c-q1--does-an-empty-program-delta-miss-every-remaining-row).
 
-## Fill totals and the reservation regression — 2026-12-02
+## Fill totals and the reservation regression — 2026-12-01
 
 The run totals are derived from the candidate task target (`RB13`). The first
 attempt at a hard bound reserved `attempt_budget × search_budget` per request,
@@ -1064,7 +1064,7 @@ Two dev-loop follow-ups are open, neither a branch blocker:
   run validates it. Sizing a release from the dev number would understate the
   cost of a pool that keeps its options open.
 
-## R-12 enforcement — 2026-12-02
+## R-12 enforcement — 2026-12-01
 
 The three R-12 release rows are no longer `deferred`:
 `answer_meaning_share_range`, `target_category_share_cap`, and
@@ -1086,7 +1086,7 @@ and `P1-W7`, not a bound change:
   `infeasible` today, not a miss. `P1-W6` adds aggregation and provenance, so
   the P1 vocabulary has five types and `5 x 25% = 125%`; the cap becomes
   feasible.
-- **Answer meaning.** Each meaning is 1-10% of tasks. On the 2026-12-02
+- **Answer meaning.** Each meaning is 1-10% of tasks. On the 2026-12-01b
   projection the train split's steps 4 and 5 take 146 tasks among four meanings
   (area, identity, length, position), and four meanings at 10% of 350 cover only
   140: those steps alone cannot be filled inside the cap. Steps 6 and 7 support
@@ -1097,13 +1097,13 @@ and `P1-W7`, not a bound change:
 - **Target category** is feasible on the current projection: the step-5 to
   step-7 sets are edge/face/vertex, edge/face, and edge, and the 25% budget is
   enough. The plan now caps edge at 87 of the train split's 350 (25%) and moves
-  the removed units into operation, region, and vertex. The 2026-12-02d release
+  the removed units into operation, region, and vertex. The 2026-12-01e release
   was built from the old plan (144 edge, 39% coordinate, 150 position), so it
   still misses; the next run measures the corrected plan.
 
 The corrected plan's dev run is
-`runs/manual_verification/uf3-r12-2026-12-02`. On the same inputs and seeds as
-`p1-dev-pass-2026-12-02d` the plan caps every target category and answer format
+`runs/manual_verification/uf3-r12-2026-12-01`. On the same inputs and seeds as
+`p1-dev-pass-2026-12-01e` the plan caps every target category and answer format
 at 87 of the train split's 350 (24.9%); answer meaning still records 10
 `cap_conflict` rows for the feasibility reason above. The build then falls from
 339 to 268 definitions and the selection from 337 to 266, and the release is

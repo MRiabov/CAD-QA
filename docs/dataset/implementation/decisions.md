@@ -562,7 +562,7 @@ meaning.
 
 ## DS-ADR-19 — The transfer overlap check is P1, not P0
 
-- **Status:** accepted (2026-11-27); amended 2026-12-02: the
+- **Status:** accepted (2026-11-27); amended 2026-12-01: the
   `--external-benchmark*` flags are optional at every scope. The P1 release
   gate requires no benchmark set, because `05` reads none at P1 and the
   same-CAD-model audit is a separate P1 audit (`DS-ADR-16`). A supplied set is

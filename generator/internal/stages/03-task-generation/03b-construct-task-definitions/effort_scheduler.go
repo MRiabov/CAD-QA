@@ -87,7 +87,7 @@ func (s *fillScheduler) allocateProgramCeilings(requests map[string][]constructi
 //
 // The trim is a water-fill from the top, not a cut of the lowest-ranked
 // requests. A tail cut spends the whole room on the first few requests and
-// leaves the rest of the cells unseen; on the 2026-12-02 dev samples that
+// leaves the rest of the cells unseen; on the 2026-12-01b dev samples that
 // difference was 83 definitions against 304 at the same policy. Every request
 // keeps its one attempt before any request keeps a second.
 func (s *fillScheduler) trimAttemptsToRunTotal(requests map[string][]constructionRequest, spend runSpend) int {
