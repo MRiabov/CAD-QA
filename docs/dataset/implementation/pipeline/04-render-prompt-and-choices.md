@@ -7,8 +7,8 @@ and, for multiple choice, the rendered choice set.
 
 ## Scope
 
-- Render the prompt from program text, question, task clues, choices, and answer
-  instruction.
+- Render the prompt from program text, question, reference sets, task clues,
+  choices, and answer instruction.
 - Prefix the prompt with the frame convention from `prompt-content.md` section
   1.1. It is fixed, not a per-task variant.
 - Keep the prompt answer-free.
@@ -73,6 +73,20 @@ Rendering may not invent a value. A projection that needs a field the definition
 does not carry is a `03b` construct task definitions defect, not a rendering
 decision.
 
+## Rendering the reference-set part
+
+When `reference_sets` is non-empty, `04` renders one line per set before the
+clue list:
+
+```text
+Face R1 is a face whose area centroid Y coordinate is greater than 49.14.
+```
+
+The label, category, and declaration condition come from the typed binding. The
+declaration is one condition; it is not a numbered clue. A named set is never a
+task target, so no question asks for it. The part is absent when the task binds
+no named set.
+
 ## Rendering the clue list and the choice block
 
 - The clue list is one numbered item per `TaskClue`, in the definition's
@@ -80,17 +94,20 @@ decision.
   (the selection table in [`../prompt-templates.md`](../prompt-templates.md)
   section 6), and every placeholder is filled from typed definition fields.
 - A clue subject is the task target, rendered as `the target <category>`. A
-  region target is the exception: its `TargetBinding.region_sign` selects **the
-  target added material** or **the target removed material**, and the prompt
-  never says "region" (`DS-REQ-47`). A region target with no sign stops the
-  render; it is a `03b` defect.
+  set clue's subject is its named reference set, rendered as `face R1`; it is
+  not `the target <category>`. A region target is the exception: its
+  `TargetBinding.region_sign` selects **the target added material** or **the
+  target removed material**, and the prompt never says "region" (`DS-REQ-47`).
+  A region target with no sign stops the render; it is a `03b` defect.
 - A reference clue's `reference` is a noun phrase built from its `BindingRef`
-  and clue reduction form. `04` has no graph: the reference set's size is the
-  number of entity references the clue result carries, one per bound member,
-  and the determiner follows it: `the` for one member, the indefinite article
-  (`a` or `an`, by the first sound of the phrase) for several. A set bound by an
-  earlier clue is plural; an `aggregated` or `cross_state` reference is not a P0
-  render and stops the render.
+  and clue reduction form. A `named_reference_set` reference renders as
+  `face R1`, or `the face R1 from clue <n>` when the definition names the
+  version; it is not a filtered noun phrase. `04` has no graph: the reference
+  set's size is the number of entity references the clue result carries, one
+  per bound member, and the determiner follows it: `the` for one member, the
+  indefinite article (`a` or `an`, by the first sound of the phrase) for
+  several. A set bound by an earlier clue is plural; an `aggregated` or
+  `cross_state` reference is not a P0 render and stops the render.
 - A region reference is the mass noun **the material a CadQuery operation adds**
   or **the material a CadQuery operation removes**, selected by
   `BindingRef.region_sign`; it keeps that determiner whatever the bound-set

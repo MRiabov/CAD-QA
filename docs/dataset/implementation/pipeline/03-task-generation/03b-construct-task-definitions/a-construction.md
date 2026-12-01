@@ -76,6 +76,7 @@ A `BindingRef` is one of:
 - the task target;
 - a result of an earlier task clue;
 - a filtered set of graph entities;
+- a declared named reference set, by label;
 - a literal value.
 
 When a clue has a reference binding other than the task target, the binding
@@ -85,10 +86,47 @@ carries `clue_reduction_form` (`DS-REQ-04`):
 |---|---|---|
 | `filtered` | the entities of a category that satisfy conditions | "adjacent to a cylindrical face" |
 | `selected_in_earlier_clue` | the set an earlier task clue left | "adjacent to the faces from clue 1" |
+| `named_reference_set` | the set a declared named reference set holds after its clues | "adjacent to face R1" |
 | `aggregated` | a set reduced to one entity by an extreme or rank | "adjacent to the largest of the faces from clue 1" |
 | `cross_state` | the before/after solid state pair | P2 only |
 
 A reference is a set, read existentially (`DS-REQ-29`).
+
+### Named reference sets (P1)
+
+A multi-step reference task declares one or more named reference sets on
+`TaskDefinition.ReferenceSets`, before the clue sequence:
+
+| Field | Meaning |
+|---|---|
+| `label` | `R1`, `R2`, ... in declaration order. |
+| `category` | The target category the set holds: face, edge, vertex, and so on. |
+| `state_scope` | The bound solid state. |
+| `declaration` | The one defining condition, a `BindingRef` with `value_kind = "filtered"` and exactly one predicate. |
+| `clue_ids` | The set clues in order, derived from `task_clues` where the subject is `reference_set` for this label. |
+
+A set clue is a `TaskClue` whose `subject` is a `BindingRef` with
+`value_kind = "reference_set"`, `reference_set_label = <label>`, and
+`clue_reduction_form = "named_reference_set"`. Its `check` is one condition. Its
+`result.before_count` and `result.after_count` count the set members, and
+`result.bound_entities` is the set after the clue. A set clue does not narrow
+the target candidate set.
+
+A target clue that reads a named set carries a `BindingRef` with
+`value_kind = "reference_set"` and `reference_set_label = <label>` in its
+`check.reference`; its reduction form is `named_reference_set`. The set is read
+existentially, like any reference.
+
+A pair answer that reads a named set records `reference_set_label` rather than
+`reference_clue_id`, because the set is not one clue's result.
+`reference_clue_id` stays the field for a clue-bound set
+(`selected_in_earlier_clue`).
+
+The declaration condition and each set clue are the set's conditions. The
+step-count function counts them under
+[`condition-count-step-measure.md`](../../../../../../plans/dec/01/condition-count-step-measure.md):
+a set with `c` conditions contributes `c` reference steps. The set is read, not
+traversed: no field derives a second set from it.
 
 The binding records the expression, not its members: the entity category, the
 one condition the reference phrase names, the reduction form, and the
@@ -126,14 +164,13 @@ The definition also records `clue_reduction_form_profile`, the ordered
 export release checks that its clue types match `clue_types` and uses the forms
 for clue reduction form coverage.
 
-A comparison compares the target with a **filtered** reference set. It does not
-compare with the set an earlier clue left: that set is the target's own
-surviving candidate set, so the existential reading says only that the target is
-not the maximum (or, for `gt`, not the minimum), which is the P1 aggregation
-predicate. The reference form is therefore `filtered` only;
-`selected_in_earlier_clue` is read by a relation, and `adjacent_to` is the P0
-case. The comparison is read existentially unless it says "every remaining
-entity".
+A comparison compares the target with a **filtered** reference set or a
+**named reference set**. It does not compare with the set an earlier clue left:
+that set is the target's own surviving candidate set, so the existential
+reading says only that the target is not the maximum (or, for `gt`, not the
+minimum), which is the P1 aggregation predicate. `selected_in_earlier_clue` is
+read by a relation, and `adjacent_to` is the P0 case. The comparison is read
+existentially unless it says "every remaining entity".
 
 ## Clue capability
 
@@ -165,9 +202,9 @@ evaluated only in a P1 run; a P0 run records no entry for it.
 
 | Check | Rule |
 |---|---|
-| `clue_satisfied` | Every task clue is satisfied by the bound entities. |
-| `clue_narrows` | Every task clue narrows the possible answers. |
-| `clue_necessary` | Removing any task clue leaves at least two distinct answers, or changes the answer (`DS-REQ-34`, `TG-1`). |
+| `clue_satisfied` | Every task clue is satisfied by the bound entities; a set clue is satisfied by its named set. |
+| `clue_narrows` | Every target clue narrows the possible answers; every set clue strictly shrinks its set. |
+| `clue_necessary` | Removing any task clue leaves at least two distinct answers, or changes the answer (`DS-REQ-34`, `TG-1`); a set clue is necessary only when the answer changes. |
 | `predicate_margin` | Every predicate a task uses is decided by at least the clear-case margin ([Clear-case margin](#clear-case-margin)). |
 | `answer_equivalence` | Every candidate in the answer-equivalent set produces the same answer under `same_answer`; an identity answer requires a singleton set (`DS-REQ-15`). |
 | `scalar_target_agrees` | For a scalar target, every remaining instance has the same value. |
@@ -522,7 +559,9 @@ The rule is one predicate per catch-all in the graph contracts,
 clue and a choice cannot disagree about which kinds are nameable.
 
 A **reference set** is one entity category plus at most one condition
-(`DS-REQ-31`). The condition mechanisms are:
+(`DS-REQ-31`). A named reference set is the multi-condition form: its
+declaration states the first condition and each set clue states another. The
+condition mechanisms are:
 
 | Condition | Reference phrase | P0 |
 |---|---|---|
@@ -532,6 +571,7 @@ A **reference set** is one entity category plus at most one condition
 | Measured value | a face, edge, or region whose stated measurement compares to a stated value or range | `P0-W4b` |
 | Region sign | the material a CadQuery operation adds, or the material it removes (`DS-REQ-47`) | `P0-W4b` |
 | Earlier clue | the set an earlier clue left (`selected_in_earlier_clue`) | `P0-W4b` |
+| Named reference set | the declared set by label (`named_reference_set`) | `P1-W7` |
 
 A region reference is a set of eligible regions of one sign. A region is
 eligible only when its operation's after state is the final solid state or an

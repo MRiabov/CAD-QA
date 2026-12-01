@@ -18,12 +18,14 @@ release target is a candidate-pool row that `03d` may leave unselected.
 Canonical task identity is:
 
 ```text
-(program_sha256, target binding identity, canonical task clue sequence, answer meaning)
+(program_sha256, target binding identity, named reference set declarations,
+ canonical task clue sequence, answer meaning)
 ```
 
 For a scalar target, the target binding identity is the measurement name. The
 subject is not part of it, because several subjects can share that measurement
-value.
+value. A named reference set declaration carries its label, category, state
+scope, and defining condition; its set clues are in the clue sequence.
 
 `task_id` remains binding-specific: two equal-answer witnesses with the same
 canonical clue sequence are different definitions. Construction keeps one by
@@ -97,12 +99,13 @@ the hash.
 | `answer_sha256` | the answer and scoring fields | release answer column integrity |
 
 `definition_sha256` covers `state_scope`, `possible_answer_count`,
-`target_binding`, `task_clues`,
+`target_binding`, `reference_sets`, `task_clues`,
 `clue_reduction_form_profile`, `answer_meaning`, `answer_parameter`,
-`reference_clue_id`, `gold_answer`, `tolerance`, `scoring_rule`,
-`answer_evidence`, and `choice_pool` in construction order. It also covers the
-inputs that change that content: `program_sha256`, `graph_identity_sha256`,
-`graph_schema_version`, `runtime_extraction_sha256`, `constructor_version`,
+`reference_clue_id`, `reference_set_label`, `gold_answer`, `tolerance`,
+`scoring_rule`, `answer_evidence`, and `choice_pool` in construction order. It
+also covers the inputs that change that content: `program_sha256`,
+`graph_identity_sha256`, `graph_schema_version`,
+`runtime_extraction_sha256`, `constructor_version`,
 `definition_schema_version`, and `construction_seed`.
 
 `task_id` is computed from the clue expression with the evaluated `result`
