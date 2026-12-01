@@ -240,34 +240,19 @@ sample.
 **To close it.** Either a step-8 task is reproduced and recorded, or the owner
 records that 8–10 stay `unknown_budget` and the release claims steps 1–7.
 
+## Resolved questions
+
 ### Q2 — Is the 03a→03b support-derivation import an accepted exception?
 
-**Question.** `03a` imports `03b` to call `DeriveSupportTable` and to name
-its `SupportFixture` (`support_table.go`).
-[`file-trees.md`](../../../file-trees.md#rules) rule 7 says a pipeline stage
-package imports `iocontracts` and `shared` and never another pipeline stage
-package to obtain a typed model, and rule 3 says a shared derivation is a
-package when two stages import it. The planned
-`task-reasoning-step-support-table` package was never extracted, and the census
-is now two copies (`03a/census.go` and `03b/census.go`). Is the one-way
-`03a`→`03b` import the declared exception, or does the derivation, with the
-census, move to a shared package?
-
-**What is settled.** The derivation is one implementation, not a grammar model
-(`TG-4`); `03a` writes the table and `03b` consumes the same derivation, so the
-plan and the table cannot disagree. The constructor owns the search, so the
-derivation's rules live with `03b`.
-
-**Why it is open.** The import obtains a function, not a typed model, so the
-rule's purpose wording may not cover it; but `03a` now depends on `03b`'s
-package, and the census has two copies. Extracting a shared package is a
-refactor that touches both stages and the test-ownership table; leaving it is a
-rule exception that `file-trees.md` does not name.
-
-**What a resolution must settle.** Whether the shared package is
-`task-reasoning-step-support-table` (with the census), or the import is recorded
-as the one exception; and whether the two census copies converge or stay
-stage-local.
-
-**To close it.** Record the exception in `file-trees.md` rule 7, or extract the
-package and update the file tree and test homes. Then delete this entry.
+**Resolved 2026-12-01: yes, as a rare exception.** The one-way `03a`→`03b`
+import is declared in [`file-trees.md`](../../../file-trees.md#rules) rule 7. It
+obtains a function, not a typed model: the support-table derivation is one
+implementation whose rules live with the constructor that owns the search
+(`TG-4`), and `03a` writes the output of that same derivation, so the plan and
+the table cannot disagree. The `task-reasoning-step-support-table` package is
+not extracted. The two census copies stay in their own pipeline stage packages
+(`03a/census.go`, `03b/census.go`), pinned to the same projection by the
+support-table test contract
+([`pipeline/testing/00-support-tables.md`](../../testing/00-support-tables.md)).
+The exception is narrow: a further cross-pipeline-stage import needs its own
+recorded exception or an extracted shared package.

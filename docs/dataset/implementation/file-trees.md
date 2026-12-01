@@ -44,7 +44,14 @@ external by `DS-ADR-20`.
    package may import `iocontracts` and `shared`; it never imports another
    pipeline stage package to obtain a typed model. Control records that flow
    backwards (`ProgramReassignmentRequest`, `ProgramRequest`, `AcceptedMiss`)
-   live there too.
+   live there too. One exception is declared, and it is the only one: `03a`
+   imports `03b` to call `DeriveSupportTable` and to name its `SupportFixture`
+   (`03a/support_table.go`). The import obtains a function, not a typed model:
+   the support-table derivation is one implementation whose rules live with the
+   constructor that owns the search (`TG-4`), and `03a` writes the output of
+   that same derivation. The dependency is one way, `03a`→`03b`. It is a rare
+   exception, not a pattern: a further cross-pipeline-stage import needs its own
+   recorded exception or an extracted shared package.
 8. **A pipeline stage with sub-documents gets at least one Go file per
    sub-document**, named after the sub-document stem. A file that reaches the
    800-line warning splits by responsibility; the split files keep the
@@ -325,13 +332,15 @@ imports it; it is a sibling of `shared/` because a subpackage would make
 `deficit-fill/` is a separate package under
 `internal/stages/03-task-generation/` because two pipeline stages import it:
 `03b` and `03d` share the deficit-fill rank. The capability census and the
-support-table derivation are not separate packages yet: `03a` derives the
-census it reads from `02c` shards (`census.go`, `shard_census.go`), `03b`
-derives the constructor's copy (`census.go`), and the support-table derivation
-lives in `03b` (`support.go`) with `03a` writing its output
-(`support_table.go`). The two census derivations are pinned to the same
-projection by the support-table test contract
+support-table derivation do not get a shared package. `03a` derives the census
+it reads from `02c` shards (`census.go`, `shard_census.go`) and `03b` derives
+the constructor's copy (`census.go`); the two stay local to their own pipeline
+stage packages, pinned to the same projection by the support-table test
+contract
 ([`pipeline/testing/00-support-tables.md`](pipeline/testing/00-support-tables.md)).
+The support-table derivation lives in `03b` (`support.go`), and `03a` writes its
+output (`support_table.go`) through the one declared cross-pipeline-stage import
+in rule 7.
 
 `releasecheck/` is a subpackage of `shared/` rather than a file in the `shared`
 package, because `03d` and `05` both import it and `05` owns the outcome set it
