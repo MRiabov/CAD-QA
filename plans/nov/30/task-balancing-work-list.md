@@ -1062,3 +1062,58 @@ Two dev-loop follow-ups are open, neither a branch blocker:
   4,300 per candidate task and never reaches the cap, so only a release-scale
   run validates it. Sizing a release from the dev number would understate the
   cost of a pool that keeps its options open.
+
+## R-12 enforcement — 2026-12-02
+
+The three R-12 release rows are no longer `deferred`:
+`answer_meaning_share_range`, `target_category_share_cap`, and
+`clue_type_share_cap` are `enforced` in
+`release-checks.yaml`; the dev checks file keeps them `reported`. The plan-side
+half is the split budget in
+[`c-quota-allocation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/c-quota-allocation.md#coverage-bounds-and-plan-caps):
+the target category, answer format, and answer meaning caps are one budget per
+split across the step rows, so the plan no longer plans 39% coordinate against a
+25% cap or 30% position against a 10% cap. `TestSplitCapIsOneBudgetPerSplit`
+pins the target-category case and the answer-meaning conflict.
+
+The arithmetic on the current support projection is why the rows need `P1-W6`
+and `P1-W7`, not a bound change:
+
+- **Clue type.** `R-12` caps a clue type at 25% of the clues. The P0 vocabulary
+  has three clue types (property, relation, comparison), and three values
+  cannot each stay at or below 25% of a partition: `3 x 25% < 100%`. The row is
+  `infeasible` today, not a miss. `P1-W6` adds aggregation and provenance, so
+  the P1 vocabulary has five types and `5 x 25% = 125%`; the cap becomes
+  feasible.
+- **Answer meaning.** Each meaning is 1-10% of tasks. On the 2026-12-02
+  projection the train split's steps 4 and 5 take 146 tasks among four meanings
+  (area, identity, length, position), and four meanings at 10% of 350 cover only
+  140: those steps alone cannot be filled inside the cap. Steps 6 and 7 support
+  only position, so position is at least 41 tasks of 350 (11.7%) before any
+  other step. `P1-W6` adds the P1 meanings (rank and CadQuery workplane state,
+  with their formats), and `P1-W7` makes 8-10 constructible, so both sets widen.
+  Until then the row is a miss on the built release, not an infeasible bound.
+- **Target category** is feasible on the current projection: the step-5 to
+  step-7 sets are edge/face/vertex, edge/face, and edge, and the 25% budget is
+  enough. The plan now caps edge at 87 of the train split's 350 (25%) and moves
+  the removed units into operation, region, and vertex. The 2026-12-02d release
+  was built from the old plan (144 edge, 39% coordinate, 150 position), so it
+  still misses; the next run measures the corrected plan.
+
+The corrected plan's dev run is
+`runs/manual_verification/uf3-r12-2026-12-02`. On the same inputs and seeds as
+`p1-dev-pass-2026-12-02d` the plan caps every target category and answer format
+at 87 of the train split's 350 (24.9%); answer meaning still records 10
+`cap_conflict` rows for the feasibility reason above. The build then falls from
+339 to 268 definitions and the selection from 337 to 266, and the release is
+34.6% edge, 31.2% face, 30.5% coordinate, and 30.5% position. Step 3 falls to
+16.2% of the release against the 31.3% plan and step 4 rises to 35.0%.
+
+That regression is the dev sample's construction, not the cap arithmetic: a dev
+sample sets candidate oversampling to 1, so the cap binds the candidate pool and
+the release at the same count, and the units moved off edge land in operation,
+region, and vertex cells the current vocabulary builds little of. A release uses
+`candidate_oversampling: 2`, so the pool keeps the productive cells while the
+release selects against the cap. The supply for the other cells is what `P1-W6`
+(the P1 categories, meanings, clue types, and formats) and `P1-W7` (the chain
+that makes 8-10 constructible) add.

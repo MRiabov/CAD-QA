@@ -105,50 +105,6 @@ state`.
 **Blocked by.** Q9 decides whether any qualification stays. The final-state
 wording can ship independently if Q9 keeps it.
 
-### UF-3 — the target-category cap is applied per step row
-
-**Owner docs:**
-[coverage bounds and plan caps](pipeline/03-task-generation/03a-allocate-task-quotas/c-quota-allocation.md#coverage-bounds-and-plan-caps);
-requirement `R-12`. **Status:** open.
-
-The doc says each release bound is per split and the global bound is the sum
-over splits. `dimensionBounds` receives the split task target for
-`target_category` but is called once per `(split, step)` row, so each of the six
-step rows gets the full 25% cap and the split can reach 150% of it.
-`clampToBounds` then clamps each row alone, so no row looks in conflict. The
-2026-12-02 dev sample planned edge at 144 of 502 (28.8%) and face at 125
-(25.0%), and the release delivered 109 of 337 (32.3%) edge and 107 (31.8%)
-face against a 25% cap.
-
-**Why not a plan item.** A bounds call site and its test; the policy number
-stays in `balance.yaml`.
-
-**Verification.** A planner test that the sum over the step rows of one split
-stays inside `floor(dimensions.target_category.max * split target)`.
-
-### UF-4 — the R-12 release balance rows are deferred for P1
-
-**Owner docs:**
-[release checks](pipeline/05-validate-and-export-release/release-checks.md);
-requirement `R-12`. **Status:** blocked by UF-3.
-
-`target_category_share_cap`, `clue_type_share_cap`, and
-`answer_meaning_share_range` are `deferred` in
-`generator/config/release-checks.yaml`, so `05` emits no row for them. `R-12` is
-P1 and requires no target category above 25% of the release, no clue type above
-25%, and every answer meaning inside 1–10%. The 2026-12-01 dev release was 53%
-edge, 50% comparison, and 31% identity; the 2026-12-02 sample is 32.3% edge,
-31.8% face, and 33.8% position. Both would pass without a row saying so.
-
-Enforcing the rows now would fail every P1 release: the category row is
-arithmetic over six step rows, and the 5–6 rows no longer force edge alone, but
-the per-row cap still lets one split reach six times its bound. The 2026-12-02
-dev release is 32.3% edge, 31.8% face, and 33.8% position, so all three rows
-would fail today if they were enforced. It cannot be judged until UF-3 closes.
-
-**Verification.** The three rows are `enforced` and a P1 release either passes
-them or blocks.
-
 ### UF-6 — the release gates treat the P0/P1 split as a release boundary
 
 **Owner docs:**

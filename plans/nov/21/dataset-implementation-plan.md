@@ -1182,10 +1182,13 @@ scheduled as `RB6` in
 `03b` search fix; the derivation now supports steps 1–7 and leaves 8–10
 `unknown_budget`. The target mix stays 1–10, with `P1-W1` for the tiers and
 `P1-W7` for the chain that makes 8–10 constructible. `P1-W2` has no consumer.
-`P1-W3`'s bounds are typed in `generator/config/release-checks.yaml` with
-`disposition: deferred`; its registry writer is part of `P0-W6b` and its
-cumulative reader is unbuilt. `P1-W4` is not a submission blocker. `P1-W5` is
-unbuilt. `P1-W6` is unbuilt: the typed clue contract exists in
+`P1-W3`'s bounds are typed in `generator/config/release-checks.yaml`; the three
+R-12 share rows are `enforced` since 2026-12-02, and their current outcomes
+are in
+[`task-balancing-work-list.md`](../30/task-balancing-work-list.md#r-12-enforcement--2026-12-02).
+Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
+`P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
+the typed clue contract exists in
 `generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
 refuses to render it. `P1-W7` is unbuilt and its contract is open
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).

@@ -34,10 +34,16 @@ TRANSFORM:
   - identity and clue floors follow the canonical equations at both levels
   - bounds: release minimum and maximum from the policy at the split scope;
     candidate maximum is `ceil(candidate_oversampling * release_maximum)`
+  - target category, answer format, and answer meaning share one cap budget
+    per split across their step rows. Allocate the step rows high to low and cap
+    a row at the dimension value's remaining budget minus the coverage floor the
+    earlier steps cannot avoid (one per supporting step, or the whole Task
+    reasoning step quota when the dimension value is the only supported value
+    there). Move removed units to a supported value with slack in the same step;
+    a dimension value still over its budget records `cap_conflict` and the task
+    reasoning step total is kept
 - `supported_value_count > available task or clue count` →
   `coverage_infeasible`; never drop a supported value
-- a release target over its cap → move units to slack; no slack →
-  `cap_conflict`
 - a task-count target (category, meaning, or format) above the cell's supply
   (`sum over eligible programs of min(candidate supply, remaining program
   capacity)`) → `quota_target_infeasible` with `remaining = supply`; no eligible

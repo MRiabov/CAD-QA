@@ -266,11 +266,26 @@ shortfall.
   `release_maximum = floor(dimensions.clue_type.max * release_planned_clue_occurrences[split][s])`;
   candidate maximum `ceil(candidate_oversampling * release_maximum)`.
 
+The target category, answer format, and answer meaning caps are one budget per
+split, shared by every step row of that dimension. The clue type cap is per
+step, because its denominator is that step's planned clue occurrences.
+
+`03a` allocates a shared-cap dimension one step count at a time and gives a row
+at most the dimension value's remaining budget minus the coverage floor the
+earlier steps cannot avoid: one per step where the dimension value is
+supported, or the whole Task reasoning step quota when it is the only supported
+value there. Units a cap removes move to a supported value with slack in the
+same step, so the step total does not change. A dimension value still above its
+budget after that records `cap_conflict` on the first row where it exceeds it;
+the plan keeps the task reasoning step total rather than dropping a unit,
+because dropping one would stop the dimension's rows from filling the step.
+When the support structure makes the cap impossible — for example a dimension
+value is the only supported one across steps whose share alone exceeds the cap
+— the conflict is the record and the plan does not invent support.
+
 The target count is the desired count; the minimum and maximum are acceptance
-bounds. When a target count violates a release cap, move units to values with
-slack. If no value has slack, record `cap_conflict`; do not silently exceed the
-cap. A candidate target may exceed a release cap up to `candidate_maximum`; the
-selection enforces `release_maximum`.
+bounds. A candidate target may exceed a release cap up to `candidate_maximum`;
+the selection enforces `release_maximum`.
 
 ## Program capacity and split assignment
 

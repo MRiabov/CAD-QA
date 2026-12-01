@@ -57,11 +57,22 @@ func MixInfeasible(minimumCounts []int, denominator int) bool {
 }
 
 // BoundInfeasible applies the interval test to one resolved pair of bounds. A
-// one-sided bound has no conflict, so a nil bound is never infeasible. It is the
-// nil-safe form a report row uses.
+// one-sided bound is still tested on its own side: a cap that leaves every
+// supported value at most `maximum_count` cannot cover the denominator, and a
+// floor that gives every value at least `minimum_count` cannot fit inside it.
+// It is the nil-safe form a report row uses.
 func BoundInfeasible(minimumCount, maximumCount *int, supportedValues, denominator int) bool {
-	if minimumCount == nil || maximumCount == nil {
+	if supportedValues < 1 || denominator <= 0 {
 		return false
 	}
-	return IntervalInfeasible(supportedValues, *minimumCount, *maximumCount, denominator)
+	if minimumCount == nil && maximumCount == nil {
+		return false
+	}
+	if minimumCount != nil && maximumCount != nil && SingleInfeasible(*minimumCount, *maximumCount) {
+		return true
+	}
+	if maximumCount != nil && supportedValues*(*maximumCount) < denominator {
+		return true
+	}
+	return minimumCount != nil && supportedValues*(*minimumCount) > denominator
 }

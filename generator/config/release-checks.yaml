@@ -262,7 +262,7 @@ checks:
     dimension: answer_meaning
     minimum: dimensions.answer_meaning.min
     maximum: dimensions.answer_meaning.max
-    disposition: deferred
+    disposition: enforced
 
   - id: target_category_share_cap
     requirement: [R-12]
@@ -270,7 +270,7 @@ checks:
     scope: release
     dimension: target_category
     maximum: dimensions.target_category.max
-    disposition: deferred
+    disposition: enforced
 
   - id: clue_type_share_cap
     requirement: [R-12]
@@ -278,7 +278,7 @@ checks:
     scope: release
     dimension: clue_type
     maximum: dimensions.clue_type.max
-    disposition: deferred
+    disposition: enforced
 
   # `dimensions.clue_reduction_form.target` is `equal`, so the reference share is
   # one over the number of supported forms.

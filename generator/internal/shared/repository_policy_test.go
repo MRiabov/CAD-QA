@@ -177,6 +177,36 @@ func TestCheckPolicyCitations(t *testing.T) {
 	}
 }
 
+// TestR12ShareRowsAreEnforced pins UF-4: the release-scope R-12 rows are not
+// deferred. R-12 is a P1 requirement, so a P1 release must report them and
+// block on a miss. The clue type row is `infeasible` while the vocabulary has
+// three clue types (three at 25% cover only 75%); P1-W6 adds aggregation and
+// provenance and makes it feasible. The row exposes that dependency instead of
+// passing silently.
+func TestR12ShareRowsAreEnforced(t *testing.T) {
+	policy := loadRootCheckPolicy(t)
+	want := map[string]bool{
+		"answer_meaning_share_range": true,
+		"target_category_share_cap":  true,
+		"clue_type_share_cap":        true,
+	}
+	for _, check := range policy.Checks {
+		if !want[check.ID] {
+			continue
+		}
+		delete(want, check.ID)
+		if check.Disposition != CheckDispositionEnforced {
+			t.Errorf("%s disposition = %q, want enforced", check.ID, check.Disposition)
+		}
+		if check.Scope != CheckScopeRelease {
+			t.Errorf("%s scope = %q, want release", check.ID, check.Scope)
+		}
+	}
+	for id := range want {
+		t.Errorf("%s is missing from release-checks.yaml", id)
+	}
+}
+
 // TestCheckBoundsResolveAgainstBalance holds the cross-file contract: a bound
 // that is not a number is a dotted path into balance.yaml. The loader checks one
 // file at a time, so only this test can see both.

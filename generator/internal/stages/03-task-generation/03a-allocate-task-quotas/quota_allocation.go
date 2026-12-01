@@ -47,16 +47,37 @@ func allocateQuotaTargets(
 		allocation.candidateOccurrences[split] = map[int]int{}
 	}
 	for _, split := range splitOrder() {
-		for _, step := range support.steps {
+		releaseTarget := splitRelease[split]
+		categorySupport, categoryValues := supportedByStep(support.steps, support.categoriesByStep)
+		formatSupport, formatValues := supportedByStep(support.steps, support.formatsByStep)
+		meaningSupport, meaningValues := supportedByStep(support.steps, support.meaningsByStep)
+		categoryRelease := newSplitShareBudget(policy, iocontracts.DimensionTargetCategory,
+			categoryValues, support.steps, releaseSteps[split], categorySupport, releaseTarget, 1)
+		categoryCandidate := newSplitShareBudget(policy, iocontracts.DimensionTargetCategory,
+			categoryValues, support.steps, candidateSteps[split], categorySupport, releaseTarget, oversampling)
+		formatRelease := newSplitShareBudget(policy, iocontracts.DimensionAnswerFormat,
+			formatValues, support.steps, releaseSteps[split], formatSupport, releaseTarget, 1)
+		formatCandidate := newSplitShareBudget(policy, iocontracts.DimensionAnswerFormat,
+			formatValues, support.steps, candidateSteps[split], formatSupport, releaseTarget, oversampling)
+		meaningRelease := newSplitShareBudget(policy, iocontracts.DimensionAnswerMeaning,
+			meaningValues, support.steps, releaseSteps[split], meaningSupport, releaseTarget, 1)
+		meaningCandidate := newSplitShareBudget(policy, iocontracts.DimensionAnswerMeaning,
+			meaningValues, support.steps, candidateSteps[split], meaningSupport, releaseTarget, oversampling)
+		// Allocate the highest step first: its quota is the part the earlier
+		// rows cannot move elsewhere when it is the only supported value. The
+		// budget then keeps one unit per earlier supported step in reserve, so
+		// coverage at a low step cannot push a value over its split cap.
+		for index := len(support.steps) - 1; index >= 0; index-- {
+			step := support.steps[index]
 			releaseTotal := releaseSteps[split][step]
 			candidateTotal := candidateSteps[split][step]
-			releaseTarget := splitRelease[split]
 			meanings := support.meaningsByStep[step]
 			clueTypes := support.clueTypesByStep[step]
 			forms := support.reductionFormsByStep[step]
 			releaseOcc, candidateOcc, meaningTargets, details := allocateMeaningTargets(
 				policy, split, step, meanings, len(clueTypes),
 				releaseTotal, candidateTotal, releaseTarget, seed, oversampling,
+				meaningRelease, meaningCandidate,
 			)
 			allocation.releaseOccurrences[split][step] = releaseOcc
 			allocation.candidateOccurrences[split][step] = candidateOcc
@@ -68,12 +89,14 @@ func allocateQuotaTargets(
 				targetCategoryStrings(support.categoriesByStep[step]),
 				releaseTotal, candidateTotal, releaseTarget, releaseTarget,
 				releaseTarget, seed, oversampling,
+				categoryRelease, categoryCandidate,
 			)...)
 			allocation.targets = append(allocation.targets, allocation.shareTargets(
 				policy, split, step, iocontracts.DimensionAnswerFormat,
 				answerFormatStrings(support.formatsByStep[step]),
 				releaseTotal, candidateTotal, releaseTarget, releaseTarget,
 				releaseTarget, seed, oversampling,
+				formatRelease, formatCandidate,
 			)...)
 			if releaseOcc > 0 {
 				allocation.targets = append(allocation.targets, allocation.shareTargets(
@@ -81,6 +104,7 @@ func allocateQuotaTargets(
 					clueTypeStrings(clueTypes),
 					releaseOcc, candidateOcc, releaseOcc, releaseOcc,
 					releaseTarget, seed, oversampling,
+					nil, nil,
 				)...)
 				if releaseOcc < len(clueTypes) {
 					allocation.details = append(allocation.details, allocationDetail{
@@ -100,7 +124,8 @@ func allocateQuotaTargets(
 
 // shareTargets allocates one share-bearing dimension at both levels. The release
 // and candidate counts are computed from their own totals, never by multiplying
-// the release count by the oversampling factor (c-quota-allocation.md).
+// the release count by the oversampling factor (c-quota-allocation.md). A
+// budget is nil for a dimension whose cap is per step (clue type).
 func (a *planAllocation) shareTargets(
 	policy shared.BalancePolicy,
 	split iocontracts.Split,
@@ -112,6 +137,7 @@ func (a *planAllocation) shareTargets(
 	splitReleaseTarget int,
 	seed int64,
 	oversampling float64,
+	releaseBudget, candidateBudget *splitShareBudget,
 ) []iocontracts.QuotaTarget {
 	if len(values) == 0 {
 		return nil
@@ -122,6 +148,12 @@ func (a *planAllocation) shareTargets(
 	key := fmt.Sprintf("dimension|%s|%s|%d", split, dimension, step)
 	releaseCounts := coverageCounts(releaseTotal, shares, seed, key)
 	candidateCounts := coverageCounts(candidateTotal, shares, seed, key)
+	floors := map[string]int{}
+	for _, value := range sorted {
+		floors[value] = 1
+	}
+	releaseCounts = a.applyBudget(releaseBudget, split, step, dimension, releaseCounts, floors)
+	candidateCounts = a.applyBudget(candidateBudget, split, step, dimension, candidateCounts, floors)
 
 	minimums := map[string]int{}
 	releaseMaxima := map[string]int{}
@@ -131,17 +163,15 @@ func (a *planAllocation) shareTargets(
 			policy, dimension, value, releaseCounts[value],
 			releaseDenominator, splitReleaseTarget, oversampling,
 		)
+		if releaseCounts[value] > releaseMaximum {
+			a.details = append(a.details, allocationDetail{
+				quotaTarget: quotaRef(split, step, dimension, value),
+				detail:      iocontracts.DetailCapConflict,
+			})
+		}
 		minimums[value] = minimum
 		releaseMaxima[value] = releaseMaximum
 		candidateMaxima[value] = candidateMaximum
-	}
-	clampedRelease, releaseConflict := clampToBounds(releaseCounts, releaseMaxima)
-	clampedCandidate, candidateConflict := clampToBounds(candidateCounts, candidateMaxima)
-	if releaseConflict || candidateConflict {
-		a.details = append(a.details, allocationDetail{
-			quotaTarget: quotaRef(split, step, dimension, sorted[0]),
-			detail:      iocontracts.DetailCapConflict,
-		})
 	}
 	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
 	for _, value := range sorted {
@@ -151,14 +181,37 @@ func (a *planAllocation) shareTargets(
 			QuotaDimension:         dimension,
 			DimensionValue:         value,
 			Minimum:                minimums[value],
-			ReleaseTargetCount:     clampedRelease[value],
+			ReleaseTargetCount:     releaseCounts[value],
 			ReleaseMaximum:         releaseMaxima[value],
-			CandidateTargetCount:   clampedCandidate[value],
+			CandidateTargetCount:   candidateCounts[value],
 			CandidateMaximum:       candidateMaxima[value],
-			Priority:               priorityFor(clampedRelease[value], minimums[value], releaseMaxima[value]),
+			Priority:               priorityFor(releaseCounts[value], minimums[value], releaseMaxima[value]),
 		})
 	}
 	return targets
+}
+
+// applyBudget caps one step row against its split budget and records the values
+// whose split total has just crossed the cap. A nil budget leaves the counts
+// alone, which is how the per-step clue type cap works.
+func (a *planAllocation) applyBudget(
+	budget *splitShareBudget,
+	split iocontracts.Split,
+	step int,
+	dimension iocontracts.QuotaDimension,
+	counts, floors map[string]int,
+) map[string]int {
+	if budget == nil {
+		return counts
+	}
+	capped, over := budget.apply(step, counts, floors)
+	for _, value := range over {
+		a.details = append(a.details, allocationDetail{
+			quotaTarget: quotaRef(split, step, dimension, value),
+			detail:      iocontracts.DetailCapConflict,
+		})
+	}
+	return capped
 }
 
 // reductionFormTargets names the supported reduction forms as a coverage floor
@@ -199,6 +252,7 @@ func allocateMeaningTargets(
 	meanings []iocontracts.AnswerMeaning,
 	supportedClueCount, releaseTotal, candidateTotal, splitReleaseTarget int,
 	seed int64, oversampling float64,
+	releaseBudget, candidateBudget *splitShareBudget,
 ) (int, int, []iocontracts.QuotaTarget, []allocationDetail) {
 	if len(meanings) == 0 {
 		return 0, 0, nil, nil
@@ -301,6 +355,46 @@ func allocateMeaningTargets(
 		candidateCounts[values[identityIndex]] = candidateIdentity
 	}
 
+	// The cap is one budget per split, so a step allocates against what the
+	// later steps cannot avoid (c-quota-allocation.md#coverage-bounds-and-plan-caps).
+	// The identity clue floor is a floor the cap cannot remove.
+	floors := make(map[string]int, len(values))
+	candidateFloors := make(map[string]int, len(values))
+	for _, value := range values {
+		floors[value] = 1
+		candidateFloors[value] = 1
+	}
+	if identityIndex >= 0 {
+		floors[values[identityIndex]] = maxInt(1, releaseClueFloor)
+		candidateFloors[values[identityIndex]] = maxInt(1, candidateClueFloor)
+	}
+	if releaseBudget != nil {
+		capped, over := releaseBudget.apply(step, releaseCounts, floors)
+		releaseCounts = capped
+		for _, value := range over {
+			details = append(details, allocationDetail{
+				quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerMeaning, value),
+				detail:      iocontracts.DetailCapConflict,
+			})
+		}
+	}
+	if candidateBudget != nil {
+		capped, over := candidateBudget.apply(step, candidateCounts, candidateFloors)
+		candidateCounts = capped
+		for _, value := range over {
+			details = append(details, allocationDetail{
+				quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerMeaning, value),
+				detail:      iocontracts.DetailCapConflict,
+			})
+		}
+	}
+	if identityIndex >= 0 {
+		releaseIdentity = releaseCounts[values[identityIndex]]
+		candidateIdentity = candidateCounts[values[identityIndex]]
+	}
+	releaseOccurrences = releaseBaseline + releaseIdentity
+	candidateOccurrences = candidateBaseline + candidateIdentity
+
 	minimums := map[string]int{}
 	releaseMaxima := map[string]int{}
 	candidateMaxima := map[string]int{}
@@ -322,14 +416,6 @@ func allocateMeaningTargets(
 		releaseMaxima[value] = releaseMaximum
 		candidateMaxima[value] = candidateMaximum
 	}
-	clampedRelease, releaseConflict := clampToBounds(releaseCounts, releaseMaxima)
-	clampedCandidate, candidateConflict := clampToBounds(candidateCounts, candidateMaxima)
-	if releaseConflict || candidateConflict {
-		details = append(details, allocationDetail{
-			quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerMeaning, values[0]),
-			detail:      iocontracts.DetailCapConflict,
-		})
-	}
 	targets := make([]iocontracts.QuotaTarget, 0, len(values))
 	for _, value := range values {
 		targets = append(targets, iocontracts.QuotaTarget{
@@ -338,11 +424,11 @@ func allocateMeaningTargets(
 			QuotaDimension:         iocontracts.DimensionAnswerMeaning,
 			DimensionValue:         value,
 			Minimum:                minimums[value],
-			ReleaseTargetCount:     clampedRelease[value],
+			ReleaseTargetCount:     releaseCounts[value],
 			ReleaseMaximum:         releaseMaxima[value],
-			CandidateTargetCount:   clampedCandidate[value],
+			CandidateTargetCount:   candidateCounts[value],
 			CandidateMaximum:       candidateMaxima[value],
-			Priority:               priorityFor(clampedRelease[value], minimums[value], releaseMaxima[value]),
+			Priority:               priorityFor(releaseCounts[value], minimums[value], releaseMaxima[value]),
 		})
 	}
 	return releaseOccurrences, candidateOccurrences, targets, details

@@ -47,16 +47,38 @@ func TestMixInfeasible(t *testing.T) {
 	}
 }
 
-func TestBoundInfeasibleIsNilSafe(t *testing.T) {
-	if BoundInfeasible(nil, intPointer(1), 3, 10) {
-		t.Fatal("a one-sided lower bound cannot be infeasible")
+// TestBoundInfeasibleTestsEachSide pins the first infeasibility test for a
+// one-sided bound: a cap that leaves every supported value at most
+// `maximum_count` cannot cover the denominator, and a floor that gives every
+// value at least `minimum_count` cannot fit inside it. The clue type cap is the
+// live case: three clue types capped at 25% each can cover only 75%.
+func TestBoundInfeasibleTestsEachSide(t *testing.T) {
+	if BoundInfeasible(nil, intPointer(4), 3, 10) {
+		t.Fatal("three values capped at four can cover ten tasks")
 	}
-	if BoundInfeasible(intPointer(1), nil, 3, 10) {
-		t.Fatal("a one-sided upper bound cannot be infeasible")
+	if !BoundInfeasible(nil, intPointer(1), 3, 10) {
+		t.Fatal("three values capped at one cannot cover ten tasks")
 	}
-	if !BoundInfeasible(intPointer(1), intPointer(1), 6, 10) {
-		t.Fatal("six supported values capped at one each cannot cover ten tasks")
+	if BoundInfeasible(intPointer(3), intPointer(4), 3, 10) {
+		t.Fatal("three values between three and four can cover ten tasks")
 	}
+	if !BoundInfeasible(intPointer(4), nil, 3, 10) {
+		t.Fatal("three values at four each cannot fit inside ten tasks")
+	}
+	if !BoundInfeasible(intPointer(2), intPointer(1), 3, 10) {
+		t.Fatal("a cap below its floor is infeasible")
+	}
+	if BoundInfeasible(nil, nil, 3, 10) {
+		t.Fatal("no bound is not infeasible")
+	}
+	if !BoundInfeasible(nil, MaximumCountPointer(0.25, 100), 3, 100) {
+		t.Fatal("three clue types capped at 25% cannot cover the clues")
+	}
+}
+
+func MaximumCountPointer(share float64, denominator int) *int {
+	count := MaximumCount(share, denominator)
+	return &count
 }
 
 // TestBoundConversionMatchesTheSharedRule pins the rounding direction the plan

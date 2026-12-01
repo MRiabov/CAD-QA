@@ -96,6 +96,16 @@ exists.
   values records `coverage_infeasible` and drops no supported value.
 - `test_03a_cap_conflict` — a cap that no value has slack for records
   `cap_conflict`, and the plan does not silently exceed the cap.
+- `test_03a_split_cap_budget` — one split's target-category, answer-format, or
+  answer-meaning rows share a single cap budget. A step that would take a value
+  over the split cap moves units to a supported value with slack in the same
+  step, and a later step that can take only one value reserves that step's
+  floor before the earlier rows spend it. The sum over a split's step rows of
+  each value is at most `floor(dimensions.<dimension>.max * split target)`
+  when the support structure can satisfy it. A support structure that cannot
+  satisfy the cap (one meaning is the only supported value across steps whose
+  share alone exceeds the cap) records `cap_conflict` and keeps every step
+  total.
 - `test_03a_meaning_targets_fill_the_task_reasoning_step_quota` — a step's
   supported meaning targets sum to the Task reasoning step quota when the Split
   task target is the cap denominator; steps with one, seven, and eight meanings

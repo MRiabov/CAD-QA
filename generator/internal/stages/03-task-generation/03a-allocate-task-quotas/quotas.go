@@ -218,47 +218,6 @@ func ceilHalf(value int) int {
 	return int(math.Ceil(0.5 * float64(value)))
 }
 
-// clampToBounds moves units from an over-cap value to a value with slack. It
-// returns the clamped counts and whether no slack remained, which is a
-// `cap_conflict` for the allocated dimension.
-func clampToBounds(counts map[string]int, maxima map[string]int) (map[string]int, bool) {
-	values := make([]string, 0, len(counts))
-	for value := range counts {
-		values = append(values, value)
-	}
-	sort.Strings(values)
-	conflict := false
-	for {
-		over := ""
-		for _, value := range values {
-			if counts[value] > maxima[value] {
-				if over == "" || counts[value]-maxima[value] > counts[over]-maxima[over] {
-					over = value
-				}
-			}
-		}
-		if over == "" {
-			return counts, conflict
-		}
-		slack := ""
-		for _, value := range values {
-			if value == over || counts[value] >= maxima[value] {
-				continue
-			}
-			if slack == "" || counts[value] < counts[slack] {
-				slack = value
-			}
-		}
-		if slack == "" {
-			counts[over] = maxima[over]
-			conflict = true
-			continue
-		}
-		counts[over]--
-		counts[slack]++
-	}
-}
-
 // priorityFor classifies a target row into the shared deficit-fill tier. A row
 // whose target is the coverage floor is coverage; a share-bearing target is
 // balance; a capped target with no headroom is volume.

@@ -268,9 +268,16 @@ func TestNoShareOfItsOwn(t *testing.T) {
 	table := iocontracts.ReleaseTable{}
 	for index := 0; index < 10; index++ {
 		row := baseRow("t"+string(rune('a'+index)), 1)
-		if index >= 2 {
+		switch {
+		case index < 6:
+			row.AnswerFormat = iocontracts.FormatNumber
+		case index < 8:
 			row.AnswerFormat = iocontracts.FormatInteger
 			row.GoldAnswer = iocontracts.AnswerValue{ValueKind: "integer", Integer: int64Pointer(1)}
+		case index < 9:
+			row.AnswerFormat = iocontracts.FormatBoolean
+		default:
+			row.AnswerFormat = iocontracts.FormatCoordinate
 		}
 		table = append(table, row)
 	}
@@ -279,19 +286,21 @@ func TestNoShareOfItsOwn(t *testing.T) {
 	}}
 	balance := testBalance()
 	tight := balance.Dimensions[string(iocontracts.DimensionAnswerFormat)]
-	tight.Max = floatPointer(0.1)
+	tight.Max = floatPointer(0.3)
 	balance.Dimensions[string(iocontracts.DimensionAnswerFormat)] = tight
 
 	formatSupport := []iocontracts.TaskReasoningStepSupportRow{
 		supportRow(iocontracts.SupportAnswerFormat, string(iocontracts.FormatNumber), 1, true, ""),
 		supportRow(iocontracts.SupportAnswerFormat, string(iocontracts.FormatInteger), 1, true, ""),
+		supportRow(iocontracts.SupportAnswerFormat, string(iocontracts.FormatBoolean), 1, true, ""),
+		supportRow(iocontracts.SupportAnswerFormat, string(iocontracts.FormatCoordinate), 1, true, ""),
 	}
 	tightEvaluation, err := EvaluateChecks(CheckInput{Table: table, Support: formatSupport, Scope: iocontracts.ScopeP0, Balance: balance, Policy: policy})
 	if err != nil {
 		t.Fatalf("evaluate tight: %v", err)
 	}
 	if got := outcomeOf(t, tightEvaluation, "format_cap", "release", string(iocontracts.FormatNumber)); got != iocontracts.CheckOutcomeMiss {
-		t.Fatalf("a 20%% share with a 10%% cap = %q, want miss", got)
+		t.Fatalf("a 60%% share with a 30%% cap = %q, want miss", got)
 	}
 
 	loose := testBalance()
