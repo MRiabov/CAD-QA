@@ -28,6 +28,23 @@ implementation order (`DS-ADR-01`), and the generator's work items are numbered
 by them (`P0-W2` and so on; `P0-W1` is the historical contract-close-out name,
 not a work item). They are different number spaces.
 
+## Current scope (2026-12-01)
+
+The owner recorded that the deliverable is the dataset submission due
+2026-12-04, and that no LLM model is trained and no transfer evaluation is run.
+`Phase 2`–`Phase 4` are not on the current path: they stay in this file as
+design, not as scheduled work, and their pass conditions are not submission
+criteria. `Phase 5` still applies, scoped to the dataset release. The
+dataset-side evaluation material (`generator eval`) remains a release
+deliverable because a consumer scores answers with it
+([`evaluation.md`](dataset/implementation/evaluation.md)); it does not invoke an
+LLM model.
+
+Read the Goal above against this scope: the verified benchmark release is the
+current deliverable; the training result (H2) and the transfer (H3) are not. The
+dataset work list and its submission cut are in
+[`plans/nov/21/dataset-implementation-plan.md`](../plans/nov/21/dataset-implementation-plan.md#submission-scope--dataset-only-2026-12-01).
+
 ## Phase 0 — Trust audit (no GPU) [P0]
 
 Establish what the code actually does, so later numbers are trustworthy. The
@@ -69,18 +86,19 @@ decision is recorded (FT-D11) before Phase 3 design.
 
 ## Phase 1 — Freeze the benchmark [P0]
 
-- Freeze the dataset actually used for training (first run ~1–2k rows) with a
-  group-safe held-out split. The regenerated ~10,000-row `benchmark-release`
-  tier is a **contingency** for scale/public release, not a prerequisite for the
-  first SFT; the 1,445-row release is superseded. (A public benchmark-release
-  claim still follows the release requirements in
+- Freeze the dataset actually used for the submission (first run ~1–2k rows)
+  with a group-safe held-out split. The regenerated ~10,000-row
+  `benchmark-release` tier is a **contingency** for scale/public release, not a
+  prerequisite for the submission; the 1,445-row release is superseded. (A
+  public benchmark-release claim still follows the release requirements in
   `docs/dataset/requirements/PRD.md`.)
 - Build and freeze the held-out test; assert no train/test row or CadQuery
   program overlap.
 - Close the 1-step synthesis gap and run the 6–10 pilot. The release ladder is
   `{1..10}`: 1–5 P0, 6–10 P1 gated by the selection pilot and manual review
   (dataset PRD §6.1). 0-step is not used.
-- Fix `json`/`number` teacher coverage.
+- Fix `json`/`number` teacher coverage (training path; not a submission
+  criterion).
 - Publish with tagged revision hashes.
 
 **Pass condition:** immutable test set with group-safe splits; the
@@ -92,9 +110,9 @@ work lists, exit criteria, and the requirement-to-item mapping are in
 
 - The `P0` list ends with the first real release: task reasoning steps 1–5, the
   P0 task vocabulary, and the P0 checks.
-- The `P1` list adds the 6–10 tiers behind the section 6.1 release gate, the
-  transfer benchmark set, cumulative split preservation, the P1 balance bounds,
-  and publication.
+- The `P1` list adds the 6–10 tiers behind the section 6.1 release gate, the P1
+  task vocabulary, cumulative split preservation, the P1 balance bounds, and
+  publication.
 
 ## Phase 2 — Refresh baselines [P1; `no_tools`/`cadquery` P2]
 

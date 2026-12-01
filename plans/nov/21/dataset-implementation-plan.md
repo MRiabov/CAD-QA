@@ -1,6 +1,6 @@
 # Dataset implementation plan — 2026-11-21
 
-**Status:** working plan, updated 2026-11-30 against commit `a93e020`.
+**Status:** working plan, updated 2026-12-01 against commit `a56f390`.
 Walking skeleton (`P0-W2`) is closed. Extraction and execution depth (`P0-W3`)
 is done: extraction and execution depth on a 100-program slice (`P0-W3a`) and
 graph completeness and oracle calibration on the full program pool (`P0-W3b`)
@@ -13,6 +13,12 @@ partial scene check, because `04` still renders the skeleton prompt without clue
 sentences; the waiver is recorded in the W4a section and `P0-W4b` may proceed.
 The contract close-out that preceded `P0-W2` is documentation work recorded in
 the owner docs, not a work item in this plan.
+
+On 2026-12-01 the owner recorded that the deliverable is the dataset submission
+due 2026-12-04, with no LLM model training and no transfer evaluation. That
+retires the training-only P1 items and reprices the rest; the decision and the
+resulting item states are in
+[Submission scope — dataset only](#submission-scope--dataset-only-2026-12-01).
 
 This document owns the order in which the replacement dataset generator is
 built, keyed by the requirement scope each work item implements. It does not own
@@ -48,12 +54,15 @@ by them and by nothing else.
 - `P0` is the first release: task reasoning steps 1–5, the P0 task vocabulary,
   and the P0 checks. It ends with a release that meets the PRD's P0 targets or
   records each miss as a `known_miss`.
-- `P1` starts only after that release exists. It adds the 6–10 tiers behind the
-  PRD section 6.1 release gate, the transfer benchmark set, cumulative split
-  preservation, the P1 balance bounds, and publication.
+- `P1` adds the 6–10 tiers behind the
+  PRD section 6.1 release gate, the P1 task vocabulary, cumulative split
+  preservation, the P1 balance bounds, and publication. It starts once the P0
+  release exists, except for the tier and vocabulary work the submission target
+  pulls forward; see
+  [Submission scope](#submission-scope--dataset-only-2026-12-01).
 - `P2` may never execute.
 
-Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W5`, and `P2-W1`–`P2-W6`.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W7`, and `P2-W1`–`P2-W6`.
 `P0-W1` is the historical name of the closed contract close-out and is not a
 work item. `W` is a work item and the number is dependency order within the
 scope. The suffix is deliberately not `T` or `M`: `task` already means a CAD-QA
@@ -96,6 +105,8 @@ The name is what a person reads and says.
 | `P1-W3` | Cumulative releases and P1 balance bounds |
 | `P1-W4` | License, attribution, and publication |
 | `P1-W5` | Shortcut-resistance quality gate over the answer dependency chain |
+| `P1-W6` | P1 task vocabulary: aggregation and provenance |
+| `P1-W7` | Multi-step references: the ordered clue chain |
 | `P2-W1` | Near-miss multiple-choice distractors (`Q6`) |
 | `P2-W2` | Arbitrary Python control flow in P-tier programs |
 | `P2-W3` | Kernel-assisted evaluation upper bound |
@@ -168,7 +179,7 @@ depends on it.
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the current run0002 with 51 real misses (run0007: 48); the pass condition needs a release-ready run or accepted misses, and the `full` export path itself is wired by `P0-W6c` |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | Code done 2026-11-30 — browser queue, clue colours, `pending`, and ledger views landed; the review-coverage view reports uncovered cells, the 6–10 tier progress, and the defect tasks; the ledger carry tool seeds a new run's ledger from an earlier run and reports matched, inert, and defect rows; `04` carries `definition_sha256`; `05` reads all three ledgers and the accepted-absence document, writes the absence ledger before the review gate, and the orchestrator no longer refuses `full`. The checkpoint waits on a release-ready run or accepted misses, because the current run is refused at the release-check gate first |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
-| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; `docs/development-plan.md` Phase 2 can start | Open |
+| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; the release is the submission artifact | Open |
 
 State is as of 2026-11-30. `P0-W2` and `P0-W6d` are closed; the contract
 close-out that preceded `P0-W2` is documentation work recorded in the owner
@@ -1063,25 +1074,109 @@ model invocation harness stays external (`DS-ADR-20`).
 
 ## P0-W7 — first P0 release: tag, manifest, and sign-off
 
-Tag the release revision, record the run manifest, and hand off to
-`docs/development-plan.md` Phase 2. Everything after that is the existing
-project plan, not this one.
+Tag the release revision, record the run manifest, and make the release the
+submission artifact. Everything after that is the existing project plan, not
+this one; after the 2026-12-01 scope change the handoff target is the release
+directory and its dataset card, not `docs/development-plan.md` Phase 2.
+
+## Submission scope — dataset only (2026-12-01)
+
+The owner recorded on 2026-12-01 that the deliverable is the dataset submission
+due 2026-12-04, and that no LLM model is trained and no transfer evaluation is
+run. The decision is in
+[`docs/development-plan.md`](../../../docs/development-plan.md#current-scope-2026-12-01).
+The dataset-side evaluation material (`P0-W6d`) stays as the scoring half of the
+release; the training and baseline phases it was priced against are not on the
+current path.
+
+What the scope change settles:
+
+- **`P1-W2` has no consumer.** R-16 exists to keep a transfer evaluation
+  uncontaminated. With no transfer evaluation there is nothing to protect. The
+  item keeps its code so it is not re-invented; whether it is withdrawn or moved
+  to `P2` is in
+  [`open-questions.md`](../../../docs/dataset/implementation/open-questions.md).
+- **`P1-W4` stays a publication item.** The submission is internal, so licence
+  and attribution are not a 2026-12-04 blocker; they remain required before the
+  release leaves the owner's control.
+- **`P1-W1` and `P1-W6` may run alongside the P0 release.** The submission
+  target comes before the P0 sign-off, and both items are scope extensions, not
+  rewrites. This is the exception the P1 bullet above names.
+- **The release claims the highest contiguous tier that passes PRD section
+  6.1, and the target is 1–10.** A tier that fails its section 6.1 release
+  gate is reported as not covered; the plan does not pre-claim a fallback.
+  Step 6 is measured as supported today; 7–10 are the stretch `P1-W1` and
+  `P1-W7` exist to reach.
+- **The P1 balance bounds stay in scope** (`P1-W3`, bounds half), because they
+  are what a consumer checks. The cumulative-release half has no second release
+  to serve and is not on the submission path.
+- **`P1-W5` is reported, not blocking.** The dependency-chain rule still
+  refuses a shortcut definition at construction time, and the release report
+  states the rejection count (`R-5`), but the submission does not hold the
+  export on a new threshold.
 
 ## P1 work list
 
-`P1` starts only when `P0-W7` exists. Each item names the requirement it adds.
+`P1` claims start when `P0-W7` exists; `P1-W1` and `P1-W6` may be built before
+it for the submission target. Each item names the requirement it adds.
 
 | Work item | Requirements | Goal |
 |---|---|---|
-| `P1-W1` | R-9 (6–10) | Reasoning-step tiers 6–10 behind the PRD section 6.1 release gate: a synthesis pilot, at least two real candidates, 30 reviewed tasks per tier or every task, and a test row per tier |
-| `P1-W2` | R-16 | External benchmark program set and transfer overlap audit: the exact-text overlap check and the same-CAD-model audit (`MC-49`, `DS-ADR-19`) |
-| `P1-W3` | R-11, R-12 | Cumulative releases and P1 balance bounds (PRD section 10): honour the family-to-split registry, and add the P1 bounds (no CAD model above 1%, no clue type above 25%, answer-meaning shares, at least 1,000 distinct answers) |
-| `P1-W4` | R-18 | License, attribution, and publication: `DA-9`, the public dataset card, and the tagged revision |
-| `P1-W5` | R-5 | Shortcut-resistance quality gate over the answer dependency chain: the standalone dependency-chain function, the `shortcut_resistance` validity rule, and the P1 rejection count. Last P1 item; it may move to P2 if the graph parts are not retained or the threshold check is not worth its cost |
+| `P1-W1` | R-9 (6–10), R-17 | Reasoning-step tiers 6–10 behind the PRD section 6.1 release gate: a synthesis pilot, at least two real candidates, 30 reviewed tasks per tier or every task, and a test row per tier |
+| `P1-W2` | R-16 | External benchmark program set and transfer overlap audit: the exact-text overlap check and the same-CAD-model audit (`MC-49`, `DS-ADR-19`). No consumer after 2026-12-01 |
+| `P1-W3` | R-11, R-12 | Cumulative releases and P1 balance bounds (PRD sections 8 and 10): honour the family-to-split registry and the 70/15/15 split proportions, and add the P1 bounds — no CAD model above 1%, no target category above 25%, no clue type above 25% or outside half–twice its supported share, answer meanings 1–10% and within half–twice, clue reduction forms at an equal share, at least 1,000 distinct answers, and no correct answer above 1% |
+| `P1-W4` | R-18 | License, attribution, publication, and the reproduction and review documentation (PRD section 11): `DA-9`, the public dataset card, and the tagged revision |
+| `P1-W5` | R-5 | Shortcut-resistance quality gate over the answer dependency chain: the standalone dependency-chain function, the `shortcut_resistance` validity rule, and the P1 rejection count. It may move to P2 if the graph parts are not retained or the threshold check is not worth its cost |
+| `P1-W6` | R-1, R-2, R-6–R-8, R-17, R-19 | P1 task vocabulary: the aggregation (extreme and rank) and provenance clues, their target categories, answer meanings, clue reduction forms, and answer formats; one named intermediate solid state; the P1 reference phrases, including path and CadQuery selector result and the aggregated edge and vertex form; and the P1 graph inputs the tasks read (`coplanar_with`, `coaxial_with`, perimeter, CadQuery workplane frame, CadQuery selector count, bounding-box change, and the path-tangent angle). After the 6–10 tiers are proven; it may run in parallel instead |
+| `P1-W7` | R-1, R-2, R-9, R-17, R-19 | Multi-step references: a clue narrows a set that is not the target and a later clue refers to the set it left, so a chain can exceed one relation hop. Last P1 item; the stretch that makes the 7–10 tiers constructible |
 
 `P1-W1` reuses `P0-W4b`'s constructor and `P0-W6b`'s checks; it is a scope
 extension, not a rewrite. A tier that fails its release gate is reported as not
 covered, and the release claims the highest contiguous tier that passed.
+
+`P1-W2` is retained as a code, not as work. R-16 protects a transfer
+evaluation, and the 2026-12-01 scope change removes the evaluation; the item's
+disposition (withdrawn or moved to `P2`) is tracked in
+[`open-questions.md`](../../../docs/dataset/implementation/open-questions.md).
+
+`P1-W6` is the home the P1 vocabulary was missing: `task-structure.md` section 2
+marks Aggregation and Provenance as P1, and `03b` and `04` carry the typed
+contract but refuse to construct or render it. It adds the values, not a new
+axis: aggregation's extreme and rank forms and its `aggregated` reduction form,
+provenance's operation and CadQuery-profile forms, the P1 target categories,
+`Rank` and `CadQuery workplane state`, the `Structured object` answer format,
+one named intermediate solid state (`DS-REQ-08`), and a prompt template and
+renderer branch for each. `cross_state` stays excluded
+in P0 and P1 (`task-structure.md` section 2.2). The reference phrases for Path
+and CadQuery selector result, and the aggregated edge and vertex form, are
+missing (`views/reference-forms.md` section P1); they ship with the templates,
+not as a separate item.
+
+`P1-W7` is the ordered chain: `task-structure.md` section 2.2 calls a chain an
+ordered sequence of relation task clues, and section 9 Q3 leaves the step that
+narrows a set which is not the target as P1 or P2. The 2026-12-01 P1 dev run
+planned and built steps 1–6 only; the support table carries 22 / 21 / 20 / 14 /
+8 / 6 rows at steps 1–6 and none at 7–10, and a 2M-expansion diagnostic on the
+largest graph still produced no 7-step definition, so the search budget is not
+the blocker. The cause is mainly positional: most facts fix one centroid
+coordinate, and a second threshold on the same axis is subsumed by the first
+(`DS-REQ-34`), so X, Y, and Z each buy about one necessary clue. The owner
+records the ordered chain as P1, last in order, as the path that can extend the
+ladder to 10; it is not on the 2026-12-04 submission path.
+
+**State (2026-12-01).** `P1-W1` has the scheduler and ledger assertion at 6–10
+scheduled as `RB6` in
+[`task-balancing-work-list.md`](../30/task-balancing-work-list.md). The
+2026-12-01 P1 dev run measured steps 1–6 and planned nothing above 6; the
+target mix stays 1–10, with `P1-W1` for the tiers and `P1-W7` for the chain
+that makes 7–10 constructible. `P1-W2` has no consumer. `P1-W3`'s
+bounds are typed in `generator/config/release-checks.yaml` with
+`disposition: deferred`; its registry writer is part of `P0-W6b` and its
+cumulative reader is unbuilt. `P1-W4` is not a submission blocker. `P1-W5` is
+unbuilt. `P1-W6` is unbuilt: the typed clue contract exists in
+`generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
+refuses to render it. `P1-W7` is unbuilt and its contract is open
+([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 
 ## P2 work list
 
@@ -1118,6 +1213,29 @@ planning defect, not a scheduling choice.
 | R-17 a careful human understands every task | `P0-W2`, `P0-W4a`, `P0-W4b`, `P0-W6a`, `P0-W6c`, `P0-W7` |
 | R-18 the dataset is reproducible | `P0-W2`, `P0-W6b`, `P0-W7` |
 | R-19 nothing disappears silently | `P0-W2`, `P0-W3a`, `P0-W3b`, `P0-W3c`, `P0-W4a`, `P0-W4b`, `P0-W5`, `P0-W6b`, `P0-W6c` |
+
+## P1 requirement coverage
+
+Every P1 requirement and every P1 generation input has a work item, or a
+recorded reason it needs none. A P1 requirement with no row is a planning
+defect, not a scheduling choice.
+
+| Requirement or input | Work items |
+|---|---|
+| R-5 trivial shortcuts | `P1-W5` |
+| R-9 steps 6–10 | `P1-W1` (the tiers), `P1-W7` (the chain) |
+| R-10 no CAD model above 1% | `P1-W3` |
+| R-11 varied answers | `P1-W3` |
+| R-12 balance at every step count | `P1-W3` |
+| R-16 transfer contamination | `P1-W2` (retired; no consumer) |
+| R-17 review up to 10 steps | `P1-W1` |
+| R-18 reproduction, licence, publication | `P1-W4` |
+| R-21 fast iteration | The review-ledger carry exists today; the dev sample (`RB9`) and the top-up (`RB11`) are scheduled in [`task-balancing-work-list.md`](../30/task-balancing-work-list.md); no P1 item |
+| PRD section 10 split proportions | `P1-W3` |
+| PRD section 11 documentation deliverable | `P1-W4` |
+| P1 task vocabulary (task-structure section 2) | `P1-W6` |
+| P1 graph inputs (graph-content sections 2–4) | `P1-W6` |
+| Ordered chain (task-structure section 2.2 and Q3) | `P1-W7` |
 
 ## Owner verification points
 
@@ -1273,10 +1391,11 @@ schema to maintain.
 - **Do not run the real pool without resume.** `P0-W2` proves it with the
   interrupt test; a `P0-W3b` pass that bypasses it turns a 12.5-hour execution
   into a single-point failure.
-- **Do not pull `P1` work into `P0`.** The 6–10 tiers, the transfer set, and the
-  P1 balance bounds wait for the P0 release; only the family-to-split registry
-  writer is early, because the first release would otherwise become the
-  migration.
+- **Do not pull `P1` work into `P0`.** The 6–10 tiers, the P1 task vocabulary,
+  and the P1 balance bounds wait for the P0 release; only the family-to-split
+  registry writer is early, because the first release would otherwise become the
+  migration. The 2026-12-01 submission scope names the one exception: the tier
+  and vocabulary work may run alongside the release.
 - **Do not read `missing-contracts.md` as the status of the contract
   close-out.** It is explicitly ephemeral and tracks the entries someone
   remembered to file. The contract close-out is closed and no `MC-*` entry is

@@ -1,7 +1,9 @@
 # Open questions
 
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
-task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30.
+task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
+submission-scope questions and the ordered-chain contract question opened
+2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -28,6 +30,10 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
+| [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
+| [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
+| [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q3 | P1 | `P1-W7` and the 7–10 tiers | What is the contract for an ordered chain that narrows a set which is not the target? |
 
 ## P0
 
@@ -175,6 +181,129 @@ missing extra property.
 **To close it.** Decide in `b-answer-semantics.md` §Multiple-choice choices,
 then update the `04` step doc, `prompt-templates.md`, and the test contract, and
 delete this entry.
+
+### P1-W2 disposition after the dataset-only scope change
+
+**Owner:**
+[`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list)
+· **Priority:** P1 · **Blocks:** nothing scheduled; decides whether R-16 stays a
+P1 requirement.
+
+**Question.** Is `P1-W2` withdrawn, or moved to `P2`, now that the project runs
+no transfer evaluation?
+
+**What is settled.**
+
+- `P1-W2` builds the external benchmark program set and the transfer overlap
+  audit (`MC-49`, `DS-ADR-19`); R-16 exists to keep a transfer evaluation
+  uncontaminated.
+- On 2026-12-01 the owner recorded that no LLM model is trained and no transfer
+  evaluation is run, so the check has no consumer and R-16 protects nothing.
+- The item keeps its code in the plan; the 2026-11-27 `DS-ADR-19` already moved
+  the check out of P0, so nothing shipped depends on it.
+
+**What a resolution must settle.** Whether R-16 is withdrawn as a requirement
+or stays as a P1 requirement for a future transfer study; if it stays, whether
+its artifact (`ExternalBenchmarkProgramSet`) is still priced or left unbuilt.
+
+**To close it.** Record the answer beside R-16 in
+[`PRD.md` §7.3](../requirements/PRD.md#73-splits-and-reuse) and in the
+plan's P1 work list, then delete this entry. Moving the item to `P2` is the
+reading that keeps the code reachable.
+
+### PRD rationale after the dataset-only scope change
+
+**Owner:**
+[`PRD.md`](../requirements/PRD.md#priorities) · **Priority:** P1 · **Blocks:**
+the PRD's P0 rationale and the development plan's goal sentence.
+
+**Question.** Does the PRD keep "without it, the dataset cannot support the
+primary no-kernel training and evaluation claim" as the P0 rationale now that
+no LLM model is trained?
+
+**What is settled.**
+
+- The PRD priority table gives P0 that rationale, and
+  [`development-plan.md`](../../development-plan.md#goal) still states the
+  training and transfer goals.
+- The owner recorded on 2026-12-01 that the deliverable is the dataset
+  submission and that no training or transfer evaluation happens
+  ([`development-plan.md` §Current scope](../../development-plan.md#current-scope-2026-12-01)).
+- The release requirements themselves (task correctness, coverage, review,
+  reproduction) do not depend on the training claim; only the rationale and the
+  thesis framing change.
+
+**What a resolution must settle.** Whether P0's rationale becomes "required for
+the benchmark release" with the training claim retained as future work, or
+whether the research goal is removed from the PRD and development plan
+entirely. The first keeps the documents honest about the plan; the second
+deletes the programme, which the owner has not decided.
+
+**To close it.** Edit the priority table and the goal sentence, then delete this
+entry.
+
+### P1 balance bounds: enforced or reported
+
+**Owner:**
+[`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md)
+· **Priority:** P1 · **Blocks:** the 2026-12-04 export gate.
+
+**Question.** For the submission, do the P1 balance bounds block the export, or
+are they reported?
+
+**What is settled.**
+
+- `P1-W3` adds the P1 bounds: no CAD model above 1%, no clue type above 25%,
+  answer-meaning shares, at least 1,000 distinct answers (`PRD` §10, R-11,
+  R-12).
+- `05` gives every check a disposition: `enforced` blocks until the owner
+  accepts the miss into `known_misses`, `reported` records a non-blocking miss,
+  and `deferred` reports no outcome.
+- A `reported` miss is not a known miss, because there is nothing to accept.
+
+**What a resolution must settle.** One disposition per bound. `enforced` makes
+the submission wait for a clean balance or a written acceptance; `reported`
+publishes the imbalance in the card and lets the export proceed. The submission
+date makes this the difference between a blocked export and a release with a
+recorded limitation.
+
+**To close it.** Set the disposition in `release-checks.md` and
+`generator/config/release-checks.yaml`, then delete this entry.
+
+### task-structure Q3 — Ordered chain contract
+
+**Owner:**
+[`task-structure.md` §9](../requirements/task-structure.md#8-open-questions) ·
+**Priority:** P1 · **Blocks:** `P1-W7` and the 7–10 tiers.
+
+**Question.** What is the contract for an ordered chain: which phrase names a
+set that is not the target, what binds it, and how does a later clue refer to
+the set the earlier clue left?
+
+**What is settled.**
+
+- Q3 resolved P0 to one target and one bound reference: a clue's reference set
+  is bound by that clue, no later clue narrows it, and it never becomes a
+  target (`task-structure.md` §9).
+- The two-set join stays P1 or P2: it needs a step that narrows a set which is
+  not the target, and that step is still undecided.
+- `task-structure.md` §2.2 already names the shape: a chain is an ordered
+  sequence of relation task clues, each one clue and one step, not a clue type.
+- The 2026-12-01 P1 dev run planned and built steps 1–6 only and produced no
+  7-step definition at any search budget, because a relation chain stops after
+  one hop and same-axis positional facts subsume each other.
+
+**What a resolution must settle.** The phrase for the intermediate set, whether
+it is bound by clue id, whether a later clue or an answer may read it, and how
+narrowing and necessity (`DS-REQ-34`) are checked across the chain. It must also
+say whether the intermediate set is a second target or a bound reference
+extended to be narrowable; that answer decides whether a chain is one task or a
+new task shape.
+
+**To close it.** Write the contract in `task-structure.md` §2.2 and §9, add the
+phrase and binding to `prompt-content.md`, construct one 7-step task on the dev
+sample, record it in the support table, then delete this entry. `P1-W7` is the
+work item.
 
 ## P2
 
