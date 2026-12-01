@@ -32,6 +32,7 @@ between pipeline stages is
 | [`stacks.md`](stacks.md) | Declared Python and Go toolchains and libraries. |
 | [`open-questions.md`](open-questions.md) | Centralized inventory of unresolved questions across pipeline docs. |
 | [`missing-contracts.md`](missing-contracts.md) | Ephemeral audit backlog of absent contracts by priority and decision owner. |
+| [`unimplemented-fixes.md`](unimplemented-fixes.md) | Ephemeral ledger of fixes the docs already decide but the code does not implement yet. |
 | [`pipeline/testing/`](pipeline/testing/README.md) | Per-pipeline-stage test contracts and end-to-end tests. |
 | [`pipeline/streamlined/`](pipeline/streamlined/README.md) | Executable "what" docs, without rationale. |
 | [`pipeline/streamlined/models/`](pipeline/streamlined/models/README.md) | Typed model declarations, ownership, and a pipeline stage boundary audit. |

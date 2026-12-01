@@ -52,7 +52,9 @@ A target is never named by its category alone. A task with no clue replaces the
 shell with a condition from the category's section below — for example
 `the circular CadQuery profile`, not `the target CadQuery profile`. A
 clue-bearing task keeps the shell; the clue is the condition. The final solid
-state is the one shell that is already a condition.
+state is the one shell that is already a condition. [missing — the renderer
+emits `the target <category>` for every 0-clue task; see
+`unimplemented-fixes.md` UF-1 and `task-structure.md` Q9.]
 
 Vertex, CadQuery profile, and Region are P0; the region record is constructed
 but proposed pending owner verification, and the vertex and CadQuery profile

@@ -72,7 +72,10 @@ not be replaced by a simplified description.
 
 The question is the interrogative sentence in the prompt. It always names the
 task target category and asks what to answer. It does not contain a condition
-and does not narrow the candidates (`DS-REQ-06`).
+and does not narrow the candidates (`DS-REQ-06`). [stale —
+`task-structure.md` §2.1 now requires a 0-clue question to state the target
+condition. Q9 decides which rule stands; the renderer currently follows this
+sentence.]
 
 Examples of a question:
 

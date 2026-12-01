@@ -112,6 +112,10 @@ numbers are the citation keys and never change meaning.
   is presentation, not a task reasoning step count.
 - **Consequences:** The prompt renderer has one layout. The question does not
   narrow candidates; every task clue still maps to one task clue step.
+- **Open (2026-11-30):** `task-structure.md` §2.1 now requires a 0-clue
+  question to state the target condition, which contradicts this decision's
+  consequence that the question does not narrow. `task-structure.md` Q9 decides
+  which stands; the renderer currently follows this decision.
 
 ---
 

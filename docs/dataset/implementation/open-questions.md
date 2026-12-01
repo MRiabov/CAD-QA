@@ -1,7 +1,7 @@
 # Open questions
 
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
-task-structure Q6 closed 2026-11-30.
+task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -21,12 +21,69 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q7 | P1 | The P1 provenance clue copy and feature-identity tasks | May a provenance clue point at a second set, or is it always one operation or CadQuery profile? |
 | [`03b/b-answer-semantics.md`](pipeline/03-task-generation/03b-construct-task-definitions/b-answer-semantics.md#open-questions) | Q1 | P1 | A P1 change to identity option descriptions | Should an identity option's description expand from its centroid when the centroid is ambiguous? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q8 | P2 | `P2-W6`, cross-kernel vertex stability, and the meaning of a vertex task's candidate counts | Is a target vertex a geometric corner or any B-rep vertex, and how should the prompt define it? |
+
+## P0
+
+### task-structure Q9 — Target condition in a 0-clue question
+
+**Owner:**
+[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
+**Priority:** P0 · **Blocks:** `04` target wording, the naming validity of
+1,052 0-clue rows in `run0002`, and `unimplemented-fixes.md` UF-1 and UF-2.
+
+**Question.** Must a 0-clue task name its target by a condition in the
+question, or is the target shell enough when the category resolves to one
+entity?
+
+**What is settled.**
+
+- The 2026-11-29 target-condition rule says a target carries a condition, a
+  category with one member is not a reference, and a 0-clue task carries the
+  condition in the question (`task-structure.md` §2.1).
+- `reference-forms.md` projects it: `the circular CadQuery profile`, not
+  `the target CadQuery profile`.
+- `prompt-content.md` §3 and `DS-REQ-06` still say the question does not
+  contain a condition and does not narrow. The two statements contradict.
+- The code follows the older statement: `04` renders `the target <category>`
+  for every 0-clue task. `run0002` has 1,052 0-clue rows that are not CadQuery
+  profile tasks: 1,028 solid-state count, 22 region position, one face area,
+  and one edge position
+  (`docs/experiments/2026-11-30-zero-clue-task-audit.md`).
+- The 0-clue CadQuery profile area task was rejected on 2026-11-30 for a
+  different reason: its construction-only answer is a shortcut.
+
+**Why it is still open.** The owner deferred the decision on 2026-11-30. Two
+readings:
+
+- **Keep the condition rule.** Implement it in `04` and the templates, reject a
+  0-clue task whose category has several candidates and no condition, and
+  settle the `the final solid state` wording (UF-1, UF-2). Cost: a renderer and
+  prompt-version change, and a rejection path for the 1,028 count rows until
+  the wording lands.
+- **Withdraw it.** Record the shell `the target <category>` as the contract and
+  rely on the candidate set and the state scope to make the target unique.
+  Cost: 1,052 prompts continue to say "target" without a condition; the
+  singleton face and edge rows read as unique by elimination, and the 1,028
+  solid-state rows do not say which of 2–76 states is meant.
+
+**What a resolution must settle.**
+
+- whether the question states a condition at all;
+- if yes, which categories have a condition phrase and which keep the shell;
+- how a 0-clue task whose category has several candidates is handled;
+- whether `the final solid state` replaces `the target solid state`;
+- which of `prompt-content.md` §3 or `task-structure.md` §2.1 is authoritative.
+
+**To close it.** Decide in `task-structure.md` §2.1, align `prompt-content.md`
+§3 and `DS-REQ-06`, implement or withdraw UF-1 and UF-2, regenerate the
+release, then delete this entry.
 
 ## P1
 

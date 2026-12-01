@@ -34,6 +34,8 @@ answer. The Phase 2 baseline measures that.
 |---|---|---|---|---|---|---|---|
 | Box volume | `box(10, 20, 5)` | volume `1000` | `box` | 1 | no | `fail` | One operation; the literals determine the answer. |
 | Box face area | `box(10, 20, 5)`, face facing +z | area `200` | `box` | 1 | no | `fail` | One operation; the face area is a literal product. |
+| CadQuery profile area, 0-clue | `circle(2)` | area `12.57` | `circle` | 1 | no | `fail` | The CadQuery profile is a 2D sketch; the area is the literal from the radius. |
+| Region center of mass, 0-clue | `box(10, 20, 5)` at the origin | center of mass `(0, 0, 0)` | `box` | 1 | no | `fail` | The added material is the first primitive; its center of mass is the CadQuery workplane origin. |
 | Cylinder volume | `cylinder(2, 10)` | volume `125.66` | `cylinder` | 1 | no | `fail` | One primitive; closed form from the arguments. |
 | Translated box volume | `box(10, 20, 5).translate((5, 0, 0))` | volume `1000` | `box`, `translate` | 2 | no | `fail` | A move does not change topology; the volume is still literal. |
 | Box with a hole, volume | `box(10, 20, 5).faces(">Z").hole(2)` | volume `937.17` | `box`, `hole` | 2 | yes | `pass` | The removed material changes topology, so the floor passes it. The volume is still closed-form; the Phase 2 baseline is the real test. |

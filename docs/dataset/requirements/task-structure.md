@@ -87,11 +87,14 @@ that narrows the candidate set to it. A category having one member does not make
 that member the target: `the target face` is not a reference when the program
 has one face. A task with a clue carries the condition in the clue, because a
 clue always narrows (section 2.2); a task with no clue carries it in the
-question.
+question. [missing — the renderer still emits `the target <category>` for a
+0-clue task; see `unimplemented-fixes.md` UF-1. Whether this rule stands is
+Q9.]
 
 The final solid state and its bounding box are qualified by being final: the
 question says `the final solid state`, and the `the target solid state` shell is
-allowed only for that state.
+allowed only for that state. [missing — the renderer emits `the target solid
+state` for all 1,028 0-clue count rows; see `unimplemented-fixes.md` UF-2.]
 
 A scalar target is a measurement instance: a subject, a measurement, and a
 value. The subject may be an entity or a solid state. The candidate set is every
@@ -569,6 +572,13 @@ together.
   because the LLM model cannot see the B-rep, how the prompt should define the
   target vertex. The P2-W6 work item carries the graph flag, the filter, and the
   prompt wording.
+- **Q9.** *Does a 0-clue task have to name its target by a condition in the
+  question?* The 2026-11-29 target-condition rule above says it does. The code
+  renders `the target <category>` instead, and `prompt-content.md` §3 and
+  `DS-REQ-06` still say the question does not narrow. The owner deferred the
+  decision on 2026-11-30. The resolution decides whether UF-1 and UF-2 are
+  implemented or withdrawn, and whether the 1,052 0-clue rows in `run0002` are
+  invalid for the naming reason.
 
 ## 9. Resolved questions
 

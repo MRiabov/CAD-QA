@@ -46,6 +46,9 @@ docs/
       decisions.md              # requirements decisions (DS-REQ-*)
     implementation/
       decisions.md              # implementation decisions that span pipeline stages (DS-ADR-*)
+      open-questions.md         # unresolved questions across pipeline docs
+      missing-contracts.md      # absent contracts by owner and priority
+      unimplemented-fixes.md    # doc-decided fixes the code still lacks
     pipeline/
       00-overview.md            # DAG + stage IO contract
       NN[a-z]-<slug>.md         # 01-source-ingestion.md, 01a-…, 04c-…

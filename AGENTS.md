@@ -19,7 +19,7 @@ the repository's contracts; every fact it names has its home in `docs/`.
 | Code layout | [`docs/dataset/implementation/file-trees.md`](docs/dataset/implementation/file-trees.md) |
 | Developer tools | [`docs/dataset/implementation/devtools/README.md`](docs/dataset/implementation/devtools/README.md) |
 | Whether a performance change is in scope | [`DS-ADR-15`](docs/dataset/implementation/decisions.md#ds-adr-15--run-wall-time-is-cadquery-execution-not-graph-work) |
-| What is open, and who decides it | [`open-questions.md`](docs/dataset/implementation/open-questions.md) and [`missing-contracts.md`](docs/dataset/implementation/missing-contracts.md) |
+| What is open, and who decides it | [`open-questions.md`](docs/dataset/implementation/open-questions.md), [`missing-contracts.md`](docs/dataset/implementation/missing-contracts.md), and [`unimplemented-fixes.md`](docs/dataset/implementation/unimplemented-fixes.md) |
 | What to build next, and where it stands | [`plans/nov/21/dataset-implementation-plan.md`](plans/nov/21/dataset-implementation-plan.md) |
 | Why the next extraction pass costs what it does | [`plans/nov/28/extraction-rerun-optimization.md`](plans/nov/28/extraction-rerun-optimization.md) |
 
@@ -51,9 +51,12 @@ An unresolved question is recorded at its narrowest scope and mirrored in
 [`open-questions.md`](docs/dataset/implementation/open-questions.md), naming the
 owning doc and what it blocks. An absent contract goes in
 [`missing-contracts.md`](docs/dataset/implementation/missing-contracts.md) with a
-recommendation and a work item or owner action. Both files are ephemeral
-inventories: the owning doc is authoritative and holds the resolution, and the
-mirror entry is deleted when the item closes.
+recommendation and a work item or owner action. A behaviour the docs already
+decide but the code does not implement goes in
+[`unimplemented-fixes.md`](docs/dataset/implementation/unimplemented-fixes.md)
+when it is smaller than a plan work item. These files are ephemeral inventories:
+the owning doc is authoritative and holds the resolution, and the mirror entry
+is deleted when the item closes.
 
 A plan owns order and state; a doc owns a contract. Do not restate a plan's
 state in this file or in a contract doc — read the plan's work list.
