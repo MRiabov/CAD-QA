@@ -228,7 +228,7 @@ func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.A
 	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetFace:
 		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "face_centroid"}, true
 	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetEdge:
-		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "edge_midpoint"}, true
+		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "edge_centroid"}, true
 	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetVertex:
 		return answerSupport{valueKind: answerPoint, measurement: iocontracts.MeasureCentroid, unit: iocontracts.UnitMillimetre, evidenceRule: "centroid", pointKind: "vertex_point"}, true
 	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetRegion:

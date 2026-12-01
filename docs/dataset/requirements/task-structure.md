@@ -304,7 +304,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Count | A number of entities. | P0 |
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
-| Position | A point location in space, declared by the question: a face centroid, an edge midpoint, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
+| Position | A point location in space, declared by the question: a face centroid, an edge length centroid, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
 | Extent | A minimum and maximum corner. | P0 |
 | CadQuery workplane state | The frame of a CadQuery workplane. | P1 |
 | Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P0 |
@@ -313,13 +313,13 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 
 Position, membership, topology change, and a face–axis angle declare a parameter
 in the question: the declared point kind for a position (face centroid, edge
-midpoint, vertex point, added/removed material center of mass, or
-solid-state centroid), the point for
-a membership, the category for a topology change, and the directed axis for a
-face–axis angle. A position parameter is a point kind, not coordinates; the
-coordinates are the answer. The parameter is part of the task definition and the
-answer evidence, not a convention the resolver picks. A material change declares
-no parameter; its sign carries the direction.
+length centroid, vertex point, added/removed material center of mass, or
+solid-state centroid), the point for a membership, the category for a topology
+change, and the directed axis for a face–axis angle. A position parameter is a
+point kind, not coordinates; the coordinates are the answer. The parameter is
+part of the task definition and the answer evidence, not a convention the
+resolver picks. A material change declares no parameter; its sign carries the
+direction.
 
 The answer meaning is not the answer format. A volume can be returned as a
 number; a membership result can be returned as yes or no; an identity is
@@ -344,7 +344,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Count | `Count`, or a stored count such as `face_count`. | the counted entity kind |
 | Rank | A 1-based position in a reference set ordered by one measurement and one direction. Derived by the task, not a stored measurement. | the ordering measurement and direction |
 | Membership | The `is_inside` predicate on a solid state. | the point or point probe |
-| Position | `Centroid` of the task target entity or solid state. | face centroid, edge midpoint, vertex point, added/removed material center of mass, or solid state centroid |
+| Position | `Centroid` of the task target entity or solid state. | face centroid, edge length centroid, vertex point, added/removed material center of mass, or solid state centroid |
 | Extent | `Bounding box`. | none |
 | CadQuery workplane state | `CadQuery workplane frame`. | none |
 | Material change | `Volume change`. | none; the sign carries add or remove |
@@ -354,9 +354,9 @@ vocabularies cannot drift. The measurement definitions are in
 `Rank` orders a reference set by one ordering measurement and one direction;
 section 2.2 fixes the measurement set, the direction words, and how
 construction avoids a tie. `Position` on an edge reads the edge centroid, which
-is the midpoint only for a straight edge; a Position answer that needs the
-midpoint of a curved edge is not generated until the graph stores that
-midpoint.
+is the length centroid and coincides with the midpoint only for a straight edge.
+A curved edge's Position answer is that length centroid, and the question names
+it as one.
 
 ### 2.5 Task reasoning step count
 

@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 6
-version: cadqa_prompt_v19
+version: cadqa_prompt_v20
 
 namespaces:
   dataset:
@@ -110,9 +110,6 @@ namespaces:
         coordinate_y: "Y coordinate"
         coordinate_z: "Z coordinate"
         distance_to_origin: "distance to the global origin"
-        midpoint_x: "midpoint X coordinate"
-        midpoint_y: "midpoint Y coordinate"
-        midpoint_z: "midpoint Z coordinate"
 
       comparator:
         gt: "greater than"
@@ -136,7 +133,7 @@ namespaces:
 
       position_parameter:
         face_centroid: "area centroid"
-        edge_midpoint: "midpoint"
+        edge_centroid: "length centroid"
         vertex_point: "position"
         region_centroid: "center of mass"
         solid_state_centroid: "center of mass"

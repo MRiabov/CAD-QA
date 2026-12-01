@@ -61,7 +61,7 @@ the graph has it.
 | face | `centroid` | Position: the area centroid, and the comparison clue on a centroid coordinate |
 | face | `edge_count`, `vertex_count` | Count |
 | edge | `length` | Length |
-| edge | `centroid` | Position: the length centroid, the midpoint only for a straight edge |
+| edge | `centroid` | Position: the length centroid, which is the midpoint of a straight edge |
 | vertex | `centroid` | Position: the vertex point |
 | CadQuery profile | `area` | Area |
 | region | `volume` | Volume; target or reference condition |

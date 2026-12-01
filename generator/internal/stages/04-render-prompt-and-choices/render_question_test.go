@@ -27,7 +27,7 @@ func questionFixture(t *testing.T, meaning iocontracts.AnswerMeaning, template s
 			"position_parameter": {
 				"face_centroid":   "area centroid",
 				"vertex_point":    "position",
-				"edge_midpoint":   "midpoint",
+				"edge_centroid":   "length centroid",
 				"region_centroid": "center of mass",
 			},
 			"counted_entity": {
@@ -123,6 +123,24 @@ func TestQuestionRendersThePositionParameter(t *testing.T) {
 	}
 	text := questionText(t, definition, namespace)
 	if text != "What is the area centroid of the target face?" {
+		t.Fatalf("question = %q", text)
+	}
+}
+
+// TestQuestionNamesAnEdgePositionAsItsLengthCentroid pins DS-REQ-47 on the
+// question: an edge Position answers the edge centroid, so the question names
+// that measure. A midpoint and a length centroid are the same point only on a
+// straight edge, and the prompt must name the point it scores.
+func TestQuestionNamesAnEdgePositionAsItsLengthCentroid(t *testing.T) {
+	namespace := testDataset(t)
+	pointKind := "edge_centroid"
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:   iocontracts.AnswerPosition,
+		TargetCategory:  iocontracts.TargetEdge,
+		AnswerParameter: &iocontracts.AnswerParameter{ValueKind: "position_point", PointKind: &pointKind},
+	}
+	text := questionText(t, definition, namespace)
+	if text != "What is the length centroid of the target edge?" {
 		t.Fatalf("question = %q", text)
 	}
 }

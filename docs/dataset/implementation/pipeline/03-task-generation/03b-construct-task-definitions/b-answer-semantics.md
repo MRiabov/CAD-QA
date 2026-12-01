@@ -174,7 +174,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
 | Count | The number of entities in the bound set. | Set size. |
 | Membership | Inside or outside, from the point probe. | Probe classification. |
-| Position | The declared point: face area centroid, edge midpoint, vertex point, added/removed material center of mass, or solid state center of mass. | Kernel point or graph centroid. |
+| Position | The declared point: face area centroid, edge length centroid, vertex point, added/removed material center of mass, or solid state center of mass. | Kernel point or graph centroid. |
 | Extent | The minimum and maximum corner of the bounding box in the program frame. | Graph bounding box. |
 | Material change | The signed volume or count the bound operation adds or removes. | Signed volume change or feature count. |
 | Topology change | The signed change in the declared category. | Topology change. |
@@ -200,8 +200,9 @@ from the artifact and the rule.
 the declared point kind for a position, the point for a membership, the category
 for a topology change, and the directed axis for a face–axis angle
 (`DS-REQ-39`). A position answer's parameter is `position_point` with a
-`point_kind` — face area centroid, edge midpoint, vertex point, added/removed
-material center of mass, or solid-state center of mass — not the coordinates.
+`point_kind` — face area centroid, edge length centroid, vertex point,
+added/removed material center of mass, or solid-state center of mass — not the
+coordinates.
 The coordinates come from the resolver and stay in `answer_evidence`; putting
 them in the parameter would render the answer into the prompt. A material change
 declares no parameter: its sign carries the direction, so a cut answers a

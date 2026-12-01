@@ -217,9 +217,10 @@ closed in the 2026-11-25 benchmark-program-set pass.
   rows are no longer partial. `test_03b_shortcut_resistance` is the only
   remaining missing row, and it is P1.
 - `MC-104` — `AnswerParameter` has a `position_point` group with a `point_kind`
-  (face centroid, edge midpoint, vertex point, region centroid, solid-state
-  centroid), included in `definition_sha256`. `04` renders the question from the
-  declared point kind, not coordinates; the oracle README and model doc agree.
+  (face centroid, edge length centroid, vertex point, region centroid,
+  solid-state centroid), included in `definition_sha256`. `04` renders the
+  question from the declared point kind, not coordinates; the oracle README and
+  model doc agree.
 - `MC-92` — `MustExtractCapability` is a typed closed set, and `05` evaluates
   `extraction_capability_coverage` from the accepted report set, writes the
   manifest row, names every missing cell, and blocks. The evaluator, derived-row

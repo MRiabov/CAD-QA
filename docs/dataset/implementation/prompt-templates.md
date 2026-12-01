@@ -48,7 +48,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 6
-version: cadqa_prompt_v19
+version: cadqa_prompt_v20
 
 namespaces:
   dataset:
@@ -271,7 +271,7 @@ The P0 label tables are:
 | `centroid_point` | `face`, `edge`, `vertex`, `region`, `solid_state` | `label.centroid_point` |
 | `comparator` | `gt`, `ge`, `lt`, `le`, `eq` | `label.comparator` |
 | `relation` | `adjacent_to`, `has_edge`, `has_vertex` | `label.relation` |
-| `position_parameter` | `face_centroid`, `edge_midpoint`, `vertex_point`, `region_centroid`, `solid_state_centroid` | `label.position_parameter` |
+| `position_parameter` | `face_centroid`, `edge_centroid`, `vertex_point`, `region_centroid`, `solid_state_centroid` | `label.position_parameter` |
 | `counted_entity` | `face`, `edge`, `vertex`, `selected_entity` | `label.counted_entity` |
 | `frame` | `program_frame` | `label.frame` |
 | `face_surface_kind` | `plane`, `cylinder`, `cone` | `label.face_surface_kind` |

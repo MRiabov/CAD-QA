@@ -237,7 +237,7 @@ class Direction(StrEnum):
 
 class PositionPointKind(StrEnum):
     FACE_CENTROID = "face_centroid"
-    EDGE_MIDPOINT = "edge_midpoint"
+    EDGE_CENTROID = "edge_centroid"
     VERTEX_POINT = "vertex_point"
     REGION_CENTROID = "region_centroid"
     SOLID_STATE_CENTROID = "solid_state_centroid"

@@ -332,7 +332,7 @@ category for a topology change", and is null otherwise.
 | Parameter kind | Carries | Why |
 |---|---|---|
 | `membership_point` | The point the probe classifies. | The point is the question parameter and the probe input, bound once. |
-| `position_point` | The point kind (`face_centroid`, `edge_midpoint`, `vertex_point`, `region_centroid`, `solid_state_centroid`). | The coordinates are the answer. Storing them in the parameter would render the answer into the prompt. |
+| `position_point` | The point kind (`face_centroid`, `edge_centroid`, `vertex_point`, `region_centroid`, `solid_state_centroid`). | The coordinates are the answer. Storing them in the parameter would render the answer into the prompt. |
 | `topology_category` | `face`, `edge`, or `vertex`. | The question declares which count changes. |
 | `angle_axis` | The directed program axis (`+x`, `-x`, `+y`, `-y`, `+z`, `-z`). | The axis is the question parameter for a face–axis angle and is not the answer. |
 

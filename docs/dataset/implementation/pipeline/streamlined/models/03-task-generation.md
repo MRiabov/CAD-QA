@@ -550,7 +550,7 @@ type PositionPointKind string
 
 const (
 	PointFaceCentroid        PositionPointKind = "face_centroid"
-	PointEdgeMidpoint        PositionPointKind = "edge_midpoint"
+	PointEdgeCentroid        PositionPointKind = "edge_centroid"
 	PointVertexPoint         PositionPointKind = "vertex_point"
 	PointRegionCentroid      PositionPointKind = "region_centroid"
 	PointSolidStateCentroid  PositionPointKind = "solid_state_centroid"
