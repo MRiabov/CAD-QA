@@ -32,7 +32,7 @@ func identityFixtureEnvironment(t *testing.T) *environment {
 			ImplementationScope: iocontracts.ScopeP0,
 			ExecutionEnvironment: iocontracts.ExecutionEnvironment{
 				OSArch:             "linux/amd64",
-				TimeoutSeconds:     30,
+				TimeoutSeconds:     60,
 				MemoryLimitBytes:   2 * 1024 * 1024 * 1024,
 				WorkerPreload:      true,
 				WorkerRequestLimit: 64,

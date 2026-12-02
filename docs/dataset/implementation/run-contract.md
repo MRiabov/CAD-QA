@@ -46,7 +46,7 @@ it is the resumable state of the run (`DS-ADR-06`).
   rows, written to an immutable file. The part is the completion marker for the
   units whose rows it holds. There is no per-unit JSON checkpoint.
 - A pipeline stage whose unit is as long as the flush interval uses one unit per
-  part. `02b` execute CadQuery is that pipeline stage: a unit is 30 seconds and
+  part. `02b` execute CadQuery is that pipeline stage: a unit is 60 seconds and
   the default flush interval is 30 seconds.
 - Unit independence: one unit's failure never fails its shard or the other units
   in it. The writer commits the units that succeeded and the failure partition
@@ -64,7 +64,7 @@ it is the resumable state of the run (`DS-ADR-06`).
   order (§4.1); an intermediate flush may be in completion order. A forced
   recompute that produces different bytes is a defect, not a new result.
 
-The reason is cost. With 1,500 active programs, 30 seconds per execution, and
+The reason is cost. With 1,500 active programs, 60 seconds per execution, and
 about 20,000 relations per program, an interrupted run without a resume rule
 recomputes hours of work. Pipeline stage docs already promise retries and
 cache hits; this document is the contract that makes those promises true.

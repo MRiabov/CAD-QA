@@ -69,7 +69,7 @@
           "type": "number"
         },
         "timeout_seconds": {
-          "default": 30,
+          "default": 60,
           "exclusiveMinimum": 0,
           "title": "Timeout Seconds",
           "type": "integer"

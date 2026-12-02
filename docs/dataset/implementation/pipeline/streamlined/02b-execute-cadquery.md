@@ -35,7 +35,7 @@ TRANSFORM:
   rule that names another pipeline stage's atom or criterion is an input error
 - `--dry-run` writes the `02b` reuse/recompute plan and stops after `02b`
   without executing a unit
-- run each program in a child Python process (`EX-14`); 30 seconds wall clock
+- run each program in a child Python process (`EX-14`); 60 seconds wall clock
   and 2 GiB address space; a changed limit is a new execution environment and a
   new cache key
 - kill on timeout → `timeout`; memory-limit failure → `memory`

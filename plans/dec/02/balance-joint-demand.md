@@ -598,6 +598,13 @@ diverge. The E2E pass condition (promotion used, deficit reduced) holds in every
 run; the exact counts require an idle host or a timeout decision before they can
 be claimed as a reproducible rerun.
 
+**Owner decision, 2026-12-02.** The `02b` wall clock is raised from 30 to 60
+seconds; the decision is in
+`docs/dataset/implementation/pipeline/02b-execute-cadquery.md` under Resolved
+questions. The runs above measured the 30-second limit; later runs measure the
+60-second one and invalidate the `02b` unit identity. The ready timeout stays
+10 seconds.
+
 Two reporting notes: the final `03b` marker reports `fill_rounds = 0`
 because its last pass short-circuits; the ledger's `expansion_round` is 3 and
 is the run's round count. The first run's 69 controller-written accepted misses

@@ -147,7 +147,7 @@ class S02bExecuteCadqueryRequest(PipelineStageRequest):
     normalized_part_path: str = Field(min_length=1)
     ast_part_directory: str = Field(min_length=1)
     output_directory: str = Field(min_length=1)
-    timeout_seconds: int = Field(default=30, gt=0)
+    timeout_seconds: int = Field(default=60, gt=0)
     memory_limit_bytes: int = Field(default=2 * 1024 * 1024 * 1024, gt=0)
     implementation_scope: str = Field(default="p0", min_length=1)
     max_anchor_class_size: int = Field(ge=1)

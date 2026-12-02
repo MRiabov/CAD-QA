@@ -79,7 +79,7 @@ func TestRuntimeDevKeyNamesOnlyTheStructuralInputs(t *testing.T) {
 		{"python", func(e *environment) { e.manifest.ComponentVersions.Python = "3.13.0" }},
 		{"OCP", func(e *environment) { e.manifest.ComponentVersions.OCP = "7.9.0" }},
 		{"memory limit", func(e *environment) { e.manifest.ExecutionEnvironment.MemoryLimitBytes = 1 << 30 }},
-		{"timeout", func(e *environment) { e.manifest.ExecutionEnvironment.TimeoutSeconds = 60 }},
+		{"timeout", func(e *environment) { e.manifest.ExecutionEnvironment.TimeoutSeconds = 90 }},
 		{"worker request limit", func(e *environment) { e.manifest.ExecutionEnvironment.WorkerRequestLimit = 32 }},
 		{"scope record", func(e *environment) {
 			e.manifest.PolicyFiles.ScopeConstants.SHA256 = iocontracts.Sha256("b" + strings.Repeat("0", 63))
@@ -132,6 +132,11 @@ func TestRuntimeDevKeyNamesOnlyTheStructuralInputs(t *testing.T) {
 // lets a dev run reuse the O3b cache. The literal is the pre-O3b composition.
 func TestLegacyRuntimeUnitIdentityMatchesPreO3b(t *testing.T) {
 	environment := identityFixtureEnvironment(t)
+	// The legacy namespace was written under the 30-second execution
+	// environment. Pin that value: the bridge is tested against the keys it must
+	// adopt, and the current 60-second default is a different environment that
+	// invalidates those entries.
+	environment.manifest.ExecutionEnvironment.TimeoutSeconds = 30
 	got, err := environment.legacyRuntimeUnitIdentity("program", "ast-result")
 	if err != nil {
 		t.Fatalf("legacy key: %v", err)

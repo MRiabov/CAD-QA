@@ -282,7 +282,7 @@ func TestStageIdentityIncludesThe02bExecutionEnvironment(t *testing.T) {
 		manifest: iocontracts.RunManifest{
 			ExecutionEnvironment: iocontracts.ExecutionEnvironment{
 				OSArch:             "linux/amd64",
-				TimeoutSeconds:     30,
+				TimeoutSeconds:     60,
 				MemoryLimitBytes:   2 << 30,
 				WorkerPreload:      true,
 				WorkerRequestLimit: 32,
@@ -297,7 +297,7 @@ func TestStageIdentityIncludesThe02bExecutionEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("04 identity: %v", err)
 	}
-	environment.manifest.ExecutionEnvironment.TimeoutSeconds = 60
+	environment.manifest.ExecutionEnvironment.TimeoutSeconds = 90
 	after, err := environment.pipelineStageIdentity(iocontracts.Stem02bExecuteCadQuery)
 	if err != nil {
 		t.Fatalf("02b identity after a change: %v", err)

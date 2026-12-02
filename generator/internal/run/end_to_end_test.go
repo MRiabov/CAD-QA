@@ -1178,7 +1178,7 @@ func assertExecuteCadqueryTimings(t *testing.T, runDir string, expected int, cac
 		if row.Status != "success" || row.CacheStatus != cacheStatus {
 			t.Fatalf("timing row %s = %s/%s, want success/%s", row.ProgramSHA256, row.Status, row.CacheStatus, cacheStatus)
 		}
-		if row.TimeoutSeconds != 30 || row.MemoryLimitBytes != 2<<30 || row.EnvironmentID == "" {
+		if row.TimeoutSeconds != 60 || row.MemoryLimitBytes != 2<<30 || row.EnvironmentID == "" {
 			t.Fatalf("timing row %s has limits %d/%d in %q", row.ProgramSHA256, row.TimeoutSeconds, row.MemoryLimitBytes, row.EnvironmentID)
 		}
 		if cacheStatus == "cache_hit" {

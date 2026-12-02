@@ -327,7 +327,7 @@ func componentVersions() iocontracts.ComponentVersions {
 func executionEnvironment() iocontracts.ExecutionEnvironment {
 	return iocontracts.ExecutionEnvironment{
 		OSArch:             runtime.GOOS + "/" + runtime.GOARCH,
-		TimeoutSeconds:     30,
+		TimeoutSeconds:     60,
 		MemoryLimitBytes:   2 * 1024 * 1024 * 1024,
 		WorkerPreload:      true,
 		WorkerRequestLimit: shared.DefaultWorkerRequestLimit,

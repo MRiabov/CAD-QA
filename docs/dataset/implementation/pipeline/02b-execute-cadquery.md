@@ -44,15 +44,15 @@ validate against `CadQueryAstDocument`
 - Treat CADEvolve programs as trusted build inputs; do not add a network,
   filesystem, or prompt-injection boundary.
 - Pin the CadQuery and OCP versions and record them in the result.
-- Use stable defaults: 30 seconds wall clock and a 2 GiB address-space budget
-  per child process. The 30-second clock starts at the child's ready signal. The
+- Use stable defaults: 60 seconds wall clock and a 2 GiB address-space budget
+  per child process. The 60-second clock starts at the child's ready signal. The
   budget is added to the child's inherited preload address space at fork, so the
   preload is not charged twice
   ([`EX-30`](extraction/decisions.md#ex-30--a-forked-child-reports-through-a-status-document-and-the-parent-commits)).
   A changed limit is a new execution environment and a new cache key.
 - A child that does not signal ready within 10 seconds is killed and recorded as
   an `internal` failure. The ready timeout is a fixed constant, outside the
-  30-second execution budget.
+  60-second execution budget.
 - The worker's ready document reports the preload duration and the resident set
   after the preload. The orchestrator copies them into the timing report as
   `import_ms`; they are startup, not program execution.
@@ -237,7 +237,7 @@ stored order.
 
 The cost is measured, not assumed: on the selected program pool the full emitted
 set costs 38.5 ms at the median, 185 ms at p90, and 811 ms at the worst sampled
-program, against the 30-second child limit (`EX-25`). The generic distance
+program, against the 60-second child limit (`EX-25`). The generic distance
 dispatcher is 20–3,000 times slower per pair and must not be used.
 
 ## Field contracts
@@ -385,8 +385,12 @@ tombstone, is not recomputed unless it is forced.
 - **Sandbox.** *Resolved 2026-10-21.* No security sandbox. Run each program in a
   child process with a timeout and memory limit. CADEvolve programs are trusted
   build inputs, so network and filesystem isolation are not requirements.
-- **Execution limits.** *Resolved 2026-10-21.* Use 30 seconds and 2 GiB per
-  child as stable defaults.
+- **Execution limits.** *Resolved 2026-10-21, raised 2026-12-02.* Use 60
+  seconds and 2 GiB per child as stable defaults. The 30-second limit rejected a
+  varying set of programs under host load: identical 2026-12-02 P1 dev runs
+  recorded one to six `timeout` failures, which changed the accepted pool and
+  every count downstream. The ready timeout stays 10 seconds, and a changed
+  limit remains a new execution environment and a new cache key.
 - **Entity identity.** *Resolved 2026-10-21.* Do not persist kernel handles. Use
   the stable geometric entity ID emitted by `02b`; reject fingerprint
   collisions.

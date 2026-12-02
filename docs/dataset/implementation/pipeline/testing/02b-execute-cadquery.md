@@ -53,7 +53,7 @@ diagonal, and asserts only the rows above survive. It does not need a degenerate
 program: a well-formed solid keeps its centroid probe, so no realistic program
 reaches zero probes.
 
-`test_02b_failure_tombstones` — a program that raises, one that exceeds the 30
+`test_02b_failure_tombstones` — a program that raises, one that exceeds the 60
 second wall clock, and one that exceeds 2 GiB each produce a failure tombstone
 naming the failure, with no partial success result. A re-run produces the same
 tombstone.
