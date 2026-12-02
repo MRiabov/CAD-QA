@@ -269,6 +269,13 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
 - Other agents may have work in flight under `.worktrees/*`. Leave a branch,
   worktree, cache, or run directory you did not create alone;
   `git worktree list` shows them.
+- Reuse one cache. Point every run at the shared `runs/cache` with
+  `--cache-dir runs/cache` instead of giving a run a cache of its own: entries
+  are keyed by unit identity, so a second cache duplicates the same parts and
+  costs disk without buying a hit. A run that must be cold on purpose, such as a
+  cache-effect control, keeps its own cache directory and records why in its
+  `command.sh`
+  ([`run-contract.md#8-cache`](docs/dataset/implementation/run-contract.md#8-cache)).
 - Commit after each completed, self-contained step. Commit locally; do not push,
   open a pull request, or run CI unless the owner asks in that conversation.
 - Do not rebase. Sync by merging `origin/main` into the branch and keep the
