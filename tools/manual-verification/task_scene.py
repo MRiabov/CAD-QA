@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
@@ -48,7 +49,7 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation, payload shape, or highlight rules change, so a
 #: stale cache is not reused.
-SCENE_VERSION = 13
+SCENE_VERSION = 15
 #: The label of a pair answer's reference end: the entity the question names,
 #: which the answer is measured against.
 QUESTION_REF = "Q-ref"
@@ -138,6 +139,24 @@ class Highlight:
     center: Point | None = None
 
 
+REFERENCE_SET_TOKEN = re.compile(r"^R([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
+
+
+def _is_reference_set(token: str) -> bool:
+    """Whether a label token names a reference set or one of its members."""
+
+    return REFERENCE_SET_TOKEN.fullmatch(token) is not None
+
+
+def _reference_set_order(token: str) -> tuple[int, int]:
+    """The set and member numbers a reference-set token carries."""
+
+    match = REFERENCE_SET_TOKEN.fullmatch(token)
+    if match is None:
+        return (0, 0)
+    return (int(match.group(1)), int(match.group(2) or 0))
+
+
 def _label_order(token: str) -> tuple[int, int]:
     """Sort the target, then a possible target, then the question reference."""
 
@@ -147,6 +166,9 @@ def _label_order(token: str) -> tuple[int, int]:
         return (0, 1)
     if token == QUESTION_REF:
         return (1, 0)
+    if _is_reference_set(token):
+        set_number, member_number = _reference_set_order(token)
+        return (1, 1 + set_number * 1000 + member_number)
     if token.endswith(REF_SUFFIX):
         return (3, int(token.removesuffix(REF_SUFFIX)))
     return (2, int(token))
@@ -170,17 +192,25 @@ def _binding_detail(tokens: list[str]) -> str:
         parts.append("a possible target")
     if QUESTION_REF in tokens:
         parts.append("the reference the question names")
+    named_sets = [token for token in tokens if _is_reference_set(token)]
     sets = [
         token
         for token in tokens
         if token not in {"T", POSSIBLE_TARGET, QUESTION_REF}
         and not token.endswith(REF_SUFFIX)
+        and not _is_reference_set(token)
     ]
     references = [
         token.removesuffix(REF_SUFFIX)
         for token in tokens
         if token.endswith(REF_SUFFIX) and token != QUESTION_REF
     ]
+    if named_sets:
+        parts.append(
+            f"reference set {named_sets[0]}"
+            if len(named_sets) == 1
+            else f"reference sets {', '.join(named_sets)}"
+        )
     if sets:
         parts.append(_clue_text("the set after", "the sets after", sets))
     if references:
@@ -201,6 +231,10 @@ def _token_colour_priority(token: str) -> tuple[int, int]:
         return (0, 1)
     if token == QUESTION_REF:
         return (1, 0)
+    if _is_reference_set(token):
+        # A named set is not a clue step, so any clue role it shares an entity
+        # with keeps its own colour.
+        return (3, 0)
     order = int(token.removesuffix(REF_SUFFIX))
     return (2, -order)
 

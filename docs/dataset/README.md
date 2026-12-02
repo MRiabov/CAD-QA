@@ -48,6 +48,7 @@ and how the three content layers project onto each other — is
 | [`requirements/views/prompt-examples.md`](requirements/views/prompt-examples.md) | Derived view: eight complete prompts as `04` renders them, for reading the text end to end. |
 | [`requirements/views/capability-coverage.md`](requirements/views/capability-coverage.md) | Derived view: what each P0 capability can be asked about, and which capabilities no task reads yet. |
 | [`requirements/views/p0-task-vocabulary.md`](requirements/views/p0-task-vocabulary.md) | Derived view: every P0 value of the five task dimensions and the P0 task vocabulary evidence for each. |
+| [`requirements/views/p1-task-vocabulary.md`](requirements/views/p1-task-vocabulary.md) | Derived view: every P1 value of the five task dimensions, its gold task or recorded gap, and the P1 step-count and graph-input evidence. |
 | [`requirements/views/shortcut-resistance.md`](requirements/views/shortcut-resistance.md) | Derived view: worked examples of the shortcut-resistance verdicts. |
 | [`requirements/graph-content.md`](requirements/graph-content.md) | The graph elements the tasks rely on: graph entities, relations, measurements, states, CAD graph evidence, and P0/P1/P2 implementation order. |
 | [`requirements/terminology.md`](requirements/terminology.md) | Proposed terms, replacements for old terms, and naming decisions that still need owner approval. |

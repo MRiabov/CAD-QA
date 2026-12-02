@@ -30,6 +30,7 @@ The supporting documents are not a fourth layer.
 | [`views/prompt-examples.md`](views/prompt-examples.md) | Eight complete prompts with their answers, for reading the rendered text end to end. It owns no rule and no open question. |
 | [`views/capability-coverage.md`](views/capability-coverage.md) | A derived view of what each P0 capability can be asked about and which capabilities no task reads yet. It owns no rule and no open question. |
 | [`views/p0-task-vocabulary.md`](views/p0-task-vocabulary.md) | The P0 task vocabulary matrix: every P0 value of the five task dimensions and the P0 task vocabulary evidence for each. It owns no rule and no open question. |
+| [`views/p1-task-vocabulary.md`](views/p1-task-vocabulary.md) | The P1 task vocabulary matrix: every P1 value of the five task dimensions, its gold task or recorded gap, and the P1 step-count and graph-input evidence. It owns no rule and no open question. |
 | [`views/shortcut-resistance.md`](views/shortcut-resistance.md) | A derived view of the shortcut-resistance check with worked examples. It owns no rule and no open question. |
 
 The views are split by release scope: P0 first, then P1, then P2 where they have
@@ -68,9 +69,9 @@ The layers are not equal when they disagree.
    `shortcut-resistance.md` are the requirements. They record what the dataset
    must be.
 2. The views under `views/` — `clue-list.md`, `reference-forms.md`,
-   `prompt-examples.md`, `capability-coverage.md`, `p0-task-vocabulary.md`, and
-   `shortcut-resistance.md` — are derived from them. If one of them disagrees
-   with a requirement, the requirement is right.
+   `prompt-examples.md`, `capability-coverage.md`, `p0-task-vocabulary.md`,
+   `p1-task-vocabulary.md`, and `shortcut-resistance.md` — are derived from
+   them. If one of them disagrees with a requirement, the requirement is right.
 3. `implementation/` describes how the generator satisfies the requirements. An
    implementation doc that disagrees with a requirement is a defect to record,
    not newer truth to copy.

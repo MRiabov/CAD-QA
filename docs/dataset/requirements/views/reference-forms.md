@@ -48,7 +48,7 @@ solid-state target is `the final solid state` (`task-structure.md` section 2.1,
 | CadQuery profile | the target CadQuery profile | What is the area of the circular CadQuery profile? |
 | CadQuery workplane | the target CadQuery workplane | Which CadQuery workplane satisfies these conditions? |
 | Region | the target added material / the target removed material | What is the volume of the target removed material? |
-| Feature | the target feature | Which feature satisfies these conditions? |
+| Feature | the target feature | What volume of material did the target feature remove? |
 
 A seam edge, and a vertex on one, is a kernel representation artifact of a
 periodic surface and is not a task edge or vertex. The edge and vertex prompts
@@ -58,13 +58,15 @@ candidate set.
 A target is identified by its category and scope, not by a condition. A task
 with no clue keeps the shell; the prompt's frame convention fixes the state
 scope, and `03b` construction emits a 0-clue task only when that scope holds one
-candidate. A category with several candidates needs a task clue. The final solid
+candidate. A category with several candidates needs a task clue. A feature
+target's volume answer is the volume of the region it adds or removes
+(`DS-REQ-48`); the question says added or removed material. The final solid
 state is the one target phrase that names its scope itself: `the final solid
 state`.
 
-Vertex, CadQuery profile, and Region are P0; the region record is constructed
-but proposed pending owner verification, and the vertex and CadQuery profile
-records have no verified task yet.
+Vertex, CadQuery profile, and Region are P0; the vertex record is verified, and
+the CadQuery profile and region records are rejected because their answers are
+computable from the program text, so both are gaps.
 [`capability-coverage.md`](capability-coverage.md) records those gaps. A Feature
 target is P1
 ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
@@ -81,8 +83,10 @@ as the target, and no P0 task uses a scalar target (`task-structure.md` section
 2.1).
 
 A CadQuery workplane target can be answered by identity at P1. Its other answer,
-the `CadQuery workplane state`, is the frame — origin, x direction, and normal —
-and is P1 with no question template yet.
+the `CadQuery workplane state`, is the frame — origin, local x direction, and
+normal, all in the program frame — and is P1 with no question template yet. The
+local x direction fixes the rotation about the normal; it is not the program
+frame's `+x` by default.
 
 ### A face
 
@@ -234,21 +238,25 @@ section 3.2 follow:
 
 ### A named reference set
 
-A multi-step reference declares one or more named reference sets before the
-clues (`task-structure.md` §2.2). A named set is not the target: it is narrowed
-by its own clues and read by later ones, and no question asks for it.
+A multi-step reference declares one or more named reference sets in a preamble
+sentence and presents one clue chain per subject (`task-structure.md` §2.2,
+`prompt-content.md` §4.3). A named set is not the target: it is narrowed by its
+own clues and read by later ones, and no question asks for it.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Declaration | `<Category> <label> is a <category> whose <condition>` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14 | the task binds the set |
+| Preamble | `<set list> is/are not the target <category> but you need it/them to solve the task:` | Face R1 is not the target face, but you need it to solve the task: | the task binds the sets |
+| Declaration | `<Category> <label> is a <category> whose <condition>` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14 | the task binds the set; it opens the set's chain |
 | Direct reference | `<category> <label>` | face R1 | a clue or the answer reads the set |
-| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 | the set was narrowed by at least one clue |
+| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 3 | the set was narrowed by at least one clue |
 
-The label is `R1`, `R2`, ... in declaration order. The declaration states the
-reference's one defining condition and one reference condition step; each set
-clue adds another condition and one task clue step. A named set is read, not
-traversed: no phrase derives another
-set from it.
+Each named set is one clue chain: the declaration defines it and opens the
+chain, and each set clue narrows it. The label is `R1`, `R2`, ... in declaration
+order. The declaration states the reference's one defining condition and one
+reference condition step; each set clue adds another condition and one task
+clue step. Numbering is continuous across the set and target chains, so a
+versioned reference cites the presented item number. A named set is read, not
+traversed: no phrase derives another set from it.
 
 ### The task target
 

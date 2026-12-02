@@ -85,6 +85,41 @@ def vertex_fingerprint(vertex: Any) -> str:
     return fingerprint_sha256("vertex", {"point": _vector(vertex.Center())})
 
 
+def seam_entity_fingerprints(shape: Any) -> tuple[set[str], set[str]]:
+    """The seam-edge and seam-endpoint fingerprints of one shape.
+
+    A seam edge is an edge with one adjacent face: the kernel stores the seam
+    of a periodic surface as one edge rather than two. A seam endpoint is a
+    vertex on such an edge. ``task-structure.md`` section 2.1 excludes both
+    from a candidate set, a reference set, and a narrowing count, so the scene
+    must exclude them too; otherwise a reviewer sees a representation artifact
+    the task cannot use.
+    """
+
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE  # pyrefly: ignore[missing-module-attribute]
+    from OCP.TopExp import TopExp  # pyrefly: ignore[missing-module-attribute]
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape  # pyrefly: ignore[missing-module-attribute]
+
+    edge_faces = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(
+        shape.wrapped, TopAbs_EDGE, TopAbs_FACE, edge_faces
+    )
+    seam_edges: set[str] = set()
+    seam_vertices: set[str] = set()
+    for edge in shape.Edges():
+        faces = list(edge_faces.FindFromIndex(edge_faces.FindIndex(edge.wrapped)))
+        if len(faces) == 2 and not faces[0].IsSame(faces[1]):
+            continue
+        seam_edges.add(edge_fingerprint(edge))
+        for endpoint in (edge.startPoint(), edge.endPoint()):
+            seam_vertices.add(
+                fingerprint_sha256(
+                    "vertex", {"point": point(endpoint.x, endpoint.y, endpoint.z)}
+                )
+            )
+    return seam_edges, seam_vertices
+
+
 def face_center(face: Any) -> Point:
     """The face centroid, used to place a clue label."""
 

@@ -427,19 +427,25 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
+	conventionNote, err := renderConventionNote(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
 	shell, ok := dataset.Templates["dataset.prompt_shell"]
 	if !ok {
 		return iocontracts.ReleaseRow{}, fmt.Errorf("prompts.yaml has no dataset.prompt_shell template")
 	}
 	prompt, err := renderTemplate(shell, "dataset.prompt_shell", seed, map[string]placeholderValue{
-		"state_scope": textValue(stateScope),
+		"state_scope":     textValue(stateScope),
+		"convention_note": textValue(conventionNote),
 		// The program text ends with one newline by contract; the shell supplies
 		// the line break before the closing fence.
-		"program_text": codeValue(strings.TrimSuffix(programText, "\n")),
-		"question":     textValue(question),
-		"target_note":  textValue(targetNote),
-		"clue_list":    numberedListValue(clueList),
-		"choices":      listValue(choiceLines),
+		"program_text":           codeValue(strings.TrimSuffix(programText, "\n")),
+		"question":               textValue(question),
+		"reference_set_preamble": textValue(""),
+		"target_note":            textValue(targetNote),
+		"clue_block":             textValue(numberedItems(clueList)),
+		"choices":                listValue(choiceLines),
 	})
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err

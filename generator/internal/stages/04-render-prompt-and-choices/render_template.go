@@ -54,8 +54,15 @@ func listValue(items []string) placeholderValue {
 	return placeholderValue{form: iocontracts.PlaceholderList, items: items}
 }
 
-func numberedListValue(items []string) placeholderValue {
-	return placeholderValue{form: iocontracts.PlaceholderNumberedList, items: items}
+// numberedItems renders one item per line, prefixed 1., 2., and so on. The
+// clue block is a text placeholder because a named reference set inserts group
+// headers between the numbered runs (prompt-content.md section 4.3).
+func numberedItems(items []string) string {
+	lines := make([]string, 0, len(items))
+	for index, item := range items {
+		lines = append(lines, fmt.Sprintf("%d. %s", index+1, item))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // satisfies reports whether the placeholder value fits one declared form.
@@ -74,11 +81,7 @@ func (value placeholderValue) render() (string, error) {
 	case iocontracts.PlaceholderList:
 		return strings.Join(value.items, "\n"), nil
 	case iocontracts.PlaceholderNumberedList:
-		lines := make([]string, 0, len(value.items))
-		for index, item := range value.items {
-			lines = append(lines, fmt.Sprintf("%d. %s", index+1, item))
-		}
-		return strings.Join(lines, "\n"), nil
+		return numberedItems(value.items), nil
 	default:
 		return value.text, nil
 	}

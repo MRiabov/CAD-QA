@@ -1,6 +1,7 @@
 # Shortcut resistance
 
-**Status:** proposed, 2026-11-25. P1 requirement spec for R-5.
+**Status:** proposed, 2026-11-25; the gold-task review was added 2026-12-02.
+P1 requirement spec for R-5.
 
 ## Purpose
 
@@ -17,6 +18,16 @@ persisted task. The examples are in
   not a `05` check.
 - The LLM-model consequence — that an LLM model cannot answer by shortcut — is
   the Phase 2 baseline, not this check.
+- The P1 design gold set under
+  [`implementation/pipeline/testing/oracles/task-construction/p1/`](../implementation/pipeline/testing/oracles/task-construction/p1/README.md)
+  is held to this floor. A current record carries its verdict under
+  `shortcut_resistance`, and a shape-required record whose verdict is not `pass`
+  is rejected even when its gold query passes. A rejected or stale record keeps
+  its verdict as review history.
+- The hand-authored gold set is also reviewed under
+  [Gold-task review](#gold-task-review), which applies to P0 records as well as
+  P1. That review is a test-data criterion, not a release check; the P0 release
+  still makes no R-5 claim.
 
 ## What is checked
 
@@ -63,12 +74,49 @@ A release built without the quality gate (the P0 release) can be measured
 afterwards by the same function as a report; that report is a view, not a
 pipeline stage, and does not change the release.
 
+## Gold-task review
+
+The R-5 gate above is structural: it measures dependency depth and does not
+inspect the program text. A hand-authored gold record is also reviewed for the
+shortcuts the floor cannot see, because a gold record is evidence that a
+vocabulary cell can carry a fair task. The review applies to the P0 and P1 gold
+sets; it is a test-data criterion, not a release check, and the P0 release still
+makes no R-5 claim.
+
+A record is rejected under this review when any of these holds:
+
+- **Literal-answer shortcut.** The answer is a closed form of the program's
+  literal arguments, so it is readable from the program text without the built
+  shape. A topology change does not rescue it: the blind cut
+  `box(10, 20, 5).faces(">Z").workplane().circle(2).cutBlind(-2)` removes
+  `pi * 2^2 * 2 = 25.13`, and the chain has two operations and a topology
+  change, yet the removed volume is still a literal product.
+- **Program-construction shortcut.** The subject exists only as program
+  construction, not as a shape measurement: a CadQuery profile's area, a path
+  segment's length, or a CadQuery workplane's frame. The answer is the
+  construction's own argument, so the task is rejected even when several
+  operations surround it.
+
+A target that CADEvolve would prune is not a shortcut case; it is rejected by
+the target-eligibility rule in
+[`task-structure.md`](task-structure.md#a-target-survives-program-normalization).
+
+The review does not re-open an already accepted record by itself; the owner
+opens a record for review, and a rejected record stays as review history
+(see Rejection). The P0 baseline `box-volume` and
+`box-with-hole-material-change` records remain the P0 Volume and Material change
+evidence; a new record with a literal answer is rejected under this review.
+
 ## What is not checked
 
 - Whether an LLM model can answer the task. That is the Phase 2 shortcut
   baseline.
-- Whether a text-only formula exists for the answer. The check does not build a
-  symbolic CAD engine; it measures dependency depth.
+- Whether a text-only formula exists for the answer, beyond the gold-task
+  review. The structural quality gate does not build a symbolic CAD engine; it
+  measures dependency depth, so a multi-operation closed form can pass the
+  quality gate. The
+  gold-task review above catches the listed literal-answer and
+  program-construction cases by hand; `03b` does not.
 - Every possible shortcut. The check is a conservative floor: a multi-operation
   closed form can pass. The P1 report says so; it does not claim a proof.
 - The correctness of the graph provenance. That is graph completeness
@@ -91,6 +139,11 @@ pipeline stage, and does not change the release.
 - The check adds one small validity detail per definition: the dependency
   operation count, the topology flag, the verdict, and a short reason. The chain
   and operation ids are never stored.
+- A hand-authored gold record carries the same four fields under
+  `shortcut_resistance`
+  ([`testing/oracles/task-construction/README.md`](../implementation/pipeline/testing/oracles/task-construction/README.md#11-the-p1-gold-set)),
+  so the set's floor is reviewable before `03b` runs. The fields are an
+  expectation, not a pipeline artifact.
 - `03b` already reads the `CadGraph`, so the check adds one graph walk per
   candidate definition, linear in the subject's state chain. It does not
   execute CadQuery.
@@ -109,7 +162,13 @@ The check is accepted when:
 - the validity detail records the count, the topology flag, the verdict, and the
   reason, and no dependency chain;
 - the same definition, graph identity, and check version produce the same
-  verdict.
+  verdict;
+- a non-rejected P1 gold record carries a `shortcut_resistance` verdict, a
+  shape-required record's verdict is `pass` and is consistent with the floor
+  (at least `dependency_operation_min` operations or a topology dependency), and
+  a non-shape record's verdict is `not_applicable`;
+- a gold record rejected under the gold-task review names that reason in its
+  rejection and is not vocabulary evidence.
 
 ## Open questions
 

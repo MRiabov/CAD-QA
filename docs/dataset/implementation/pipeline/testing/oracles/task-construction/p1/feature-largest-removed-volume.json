@@ -1,0 +1,134 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "feature-largest-removed-volume",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Rejected on 2026-12-02; the rejection reason is in the rejection block and the replacement is `feature-clipped-largest-removed-volume`.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "-192",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": {
+      "reason": "The question states the aggregation condition, so the clue is not necessary (DS-REQ-34). The target is a feature but the answer is the operation's volume_change; the graph stores volume_change on the operation, and the feature has no volume measurement. The answer 8*8*3 = 192 is a literal product, computable without the built shape, and the question says 'most material' while the clue selects the smallest signed change. Superseded by feature-clipped-largest-removed-volume.",
+      "rejected_by": "MRiabov",
+      "rejected_at": "2026-12-02"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:7d4894b21cd1279fc1f087ea00ccb28f88a4c32ad3b7ad656d5c8acc2a75fc45",
+    "program_sha256": "7d4894b21cd1279fc1f087ea00ccb28f88a4c32ad3b7ad656d5c8acc2a75fc45",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 20, 10)\ntop = box.faces(\">Z\")\nw1 = top.workplane(centerOption=\"CenterOfBoundBox\")\np1 = w1.center(-5, -5)\nc1 = p1.circle(2)\nafter_small = c1.cutBlind(-2)\ntop2 = after_small.faces(\">Z\")\nw2 = top2.workplane(centerOption=\"CenterOfBoundBox\")\np2 = w2.center(5, 5)\nc2 = p2.rect(8, 8)\nresult = c2.cutBlind(-3)\n"
+  },
+  "task": {
+    "target_category": "feature",
+    "question": "What volume did the feature that removed the most material remove?",
+    "state_scope": "final",
+    "possible_answer_count": 2,
+    "task_reasoning_step_count": 2,
+    "answer_meaning": "material_change",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The two features with a volume change are the two cuts. The aggregation keeps the smaller (more negative) change, the 8 by 8 cut of depth 3. The answer is -192."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "aggregation",
+      "clue_reduction_form": null,
+      "statement": "Among the remaining features, choose the one with the smallest volume change.",
+      "check": {
+        "predicate_kind": "aggregation",
+        "scope": "remaining",
+        "aggregation_kind": "extreme",
+        "measurement": "volume_change",
+        "extreme": "min",
+        "rank": null
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "-192",
+    "unit": "cubic_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "volume_change",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "feature",
+          "filters": {
+            "feature_kind": "remove_material",
+            "volume_change": "-192"
+          }
+        },
+        "object": null,
+        "measurement": "volume_change"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "feature",
+          "filters": {
+            "feature_kind": "remove_material",
+            "volume_change": "-192"
+          }
+        },
+        "value": "-192"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(canon(-(after_small.val().Volume() - result.val().Volume())))",
+    "expected_stdout": "-192",
+    "sha256": "71df67c96a2040477b7bdeba1c4ece04c86f18ebb7b3819a9317e3630c427b9c"
+  },
+  "covers": {
+    "target_category": "feature",
+    "clue_types": [
+      "aggregation"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "material_change",
+    "answer_format": "number",
+    "task_reasoning_step_count": 2
+  },
+  "excluded": [],
+  "notes": [
+    "The two features with a volume change are the circular cut (-25.13) and the 8 by 8 cut (-192); the box is the first operation and has no before state, so it carries no effect delta.",
+    "The aggregation reads the feature effect delta from graph-construction.md: volume_change, bounding_box_change, and topology_change are the CAD feature solid state effect deltas.",
+    "Step count: one clue step and one answer step.",
+    "Superseded by `feature-clipped-largest-removed-volume`."
+  ],
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The feature's chain is the box, the cutBlind, and the cutThruAll; the cuts change topology, so the floor passes it."
+  }
+}

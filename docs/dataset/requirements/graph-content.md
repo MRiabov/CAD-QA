@@ -50,9 +50,11 @@ The graph contains these entity categories.
 | Point probe | A classified point near a solid state. | The solid state and a stable probe index. | P0 |
 | CadQuery selector result | The entities a CadQuery selector actually selected. | The CadQuery selector expression and the solid state it ran on. | P1 |
 
-A CadQuery workplane is a frame, not a shape: an origin, an x direction, and a
-normal. The shape an operation produces is a solid state. The two are separate
-entities even when one operation creates both.
+A CadQuery workplane is a frame, not a shape: an origin, a local x direction,
+and a normal, all expressed in the program frame. The origin and normal define
+the plane; the x direction fixes the frame's rotation about the normal. The
+shape an operation produces is a solid state. The two are separate entities
+even when one operation creates both.
 
 A CadQuery profile is a wire set, not one call. A sketch is the run of calls
 that add wires to one CadQuery workplane context; it ends when a solid operation
@@ -241,7 +243,7 @@ must support at least these.
 
 | Measurement | Applies to | Notes | Priority |
 |---|---|---|---|
-| Volume | Solid state, region | Positive for a shape; signed for an effect. | P0 |
+| Volume | Solid state, region (including a feature's material-change region) | Positive for a shape; signed for an effect. | P0 |
 | Area | Face, CadQuery profile, region | Face area and CadQuery profile area are different scopes. | P0 |
 | Perimeter | CadQuery profile | The length of the closed boundary. It describes a CadQuery profile of any outline, including one whose outline has no noun. | P1 |
 | Length | Edge, path segment | Straight or curve length. | P0 |
@@ -258,7 +260,21 @@ must support at least these.
 | Volume change | Operation | Signed volume added or removed. | P0 |
 | Bounding-box change | Operation | Change caused by the operation. | P1 |
 | Topology change | Operation | Signed change in face, edge, or vertex counts; the task declares the category. | P0 |
-| CadQuery workplane frame | CadQuery workplane | Origin, x direction, and normal. | P1 |
+| CadQuery workplane frame | CadQuery workplane | Origin, local x direction, and normal, all in the program frame. | P1 |
+
+A feature has no stored volume measurement. Its material-change volume is the
+`Volume` of the region it `adds_material` or `removes_material`; the task
+resolver reads the relation. The operation's `Volume change` is the signed
+effect, not the feature's volume (`DS-REQ-48`).
+
+`CadQuery workplane frame` is the CadQuery workplane's frame, not only its
+plane. The origin and normal leave the rotation about the normal free, so the x
+direction is part of the measurement: it is the CadQuery workplane's local x
+axis expressed in the program frame. For `cq.Workplane("XY")` that axis is
+program `+x`; for `"YZ"` it is program `+y`; a face-derived frame can carry
+another axis. The program frame's `+x`/`+y`/`+z` convention says how those
+vectors are read; it does not make every CadQuery workplane's local x axis equal
+to program `+x`.
 
 A pair angle between two faces or two straight edges is the
 **derived predicate** a pair-angle clue or an angle answer reads (`DS-REQ-39`).

@@ -84,6 +84,70 @@ func TestStateScopePhraseNamesTheTaskScope(t *testing.T) {
 	}
 }
 
+func cadQueryWorkplaneStateDefinition() iocontracts.TaskDefinition {
+	definition := volumeDefinition()
+	structured := `{"origin":{"x":"1","y":"2","z":"3"},"x_direction":{"x":"1","y":"0","z":"0"},"normal":{"x":"0","y":"0","z":"1"}}`
+	definition.TaskID = "cadqatask:workplane"
+	definition.TargetCategory = iocontracts.TargetCadQueryWorkplane
+	definition.AnswerMeaning = iocontracts.AnswerWorkplaneState
+	definition.AnswerFormat = iocontracts.FormatStructured
+	definition.NativeAnswerFormat = iocontracts.FormatStructured
+	definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "structured", Structured: &structured}
+	definition.Tolerance = nil
+	definition.ScoringRule = iocontracts.ScoringStructuredExact
+	definition.TaskClues = nil
+	definition.ClueReductionFormProfile = nil
+	definition.TaskReasoningStepCount = 1
+	definition.TaskClueStepCount = 0
+	definition.PossibleAnswerCount = 1
+	definition.GeometryRequired = false
+	definition.AnswerEvidence = iocontracts.AnswerEvidence{
+		EvidenceKind: iocontracts.EvidenceMeasured,
+		EvidenceRule: "workplane_frame",
+		AnswerEquivalentSet: []iocontracts.AnswerEquivalentEntry{{
+			Subject: "workplane",
+			Answer:  iocontracts.AnswerValue{ValueKind: "structured", Structured: &structured},
+		}},
+	}
+	return definition
+}
+
+// TestProjectRendersTheCadQueryWorkplaneConventionInTheFrameBlock pins that a
+// CadQuery workplane-state prompt defines the local x direction before the program, and
+// that no other answer gains the sentence.
+func TestProjectRendersTheCadQueryWorkplaneConventionInTheFrameBlock(t *testing.T) {
+	dataset := testDataset(t)
+	definition := cadQueryWorkplaneStateDefinition()
+
+	row, err := project(definition, Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project: %v", err)
+	}
+
+	want := "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n" +
+		"A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.\n"
+	if !strings.HasPrefix(row.Prompt, want) {
+		t.Fatalf("workplane prompt does not open with the frame block:\n%s", row.Prompt)
+	}
+	if !strings.Contains(row.Prompt, "What are the origin, x direction, and normal of the target CadQuery workplane?") {
+		t.Fatalf("workplane prompt does not ask for the frame components:\n%s", row.Prompt)
+	}
+
+	volume, err := project(volumeDefinition(), Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{volumeDefinition().ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project volume: %v", err)
+	}
+	if strings.Contains(volume.Prompt, "A CadQuery workplane's x direction") {
+		t.Fatalf("a non-workplane prompt gained the workplane convention:\n%s", volume.Prompt)
+	}
+}
+
 // TestProjectRendersThePromptLayout pins the frame line, the fenced program,
 // the question, the numbered clues in canonical order, the answer-free prompt,
 // the recomputed hash, and the copied answer columns.

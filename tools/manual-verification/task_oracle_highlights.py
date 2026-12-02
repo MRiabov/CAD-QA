@@ -17,6 +17,16 @@ answer-equivalent set satisfies every clue too, so it is drawn in the target
 colour under the ``T?`` label: it could also be the target, but only one entity
 is the one the answer is read from.
 
+A declared named reference set is resolved the same way: its declaration
+condition and each of its set clues are applied to the final solid, and the
+members left after the last set clue are drawn as ``R1-1``, ``R1-2``, and so
+on. A later clue that reads the set by label resolves to those members. A set clue
+narrows only its own set, never the target candidates. A face-adjacency
+relation narrows the target candidates by shared edges, so later clue sets stay
+visible; other relation types show only their reference. When a condition or
+the member count is not reproducible on the final solid, the set is left
+uncoloured rather than drawn with the wrong members.
+
 This is a manual-verification devtool. The generator never imports it.
 """
 
@@ -32,19 +42,25 @@ from task_geometry import (
     edge_fingerprint,
     face_center,
     face_fingerprint,
+    seam_entity_fingerprints,
     vertex_fingerprint,
 )
 from task_oracle_schema import (
     AngleRelationCheck,
     AnswerMeaning,
+    CategoricalFeature,
     Clue,
+    ClueReductionForm,
     Comparator,
     ComparisonCheck,
     EntityCategory,
     EntityDescriptor,
     MembershipPointParameter,
     NamedRelationCheck,
+    PropertyFeatureCheck,
     PropertyMeasurementCheck,
+    ReferenceSet,
+    RelationType,
     TaskOracle,
 )
 from task_release import canonical_number
@@ -92,13 +108,28 @@ class SolidIndex:
 
     @classmethod
     def of(cls, shape: Any) -> SolidIndex:
-        """Read one CadQuery shape's entities and bounding box."""
+        """Read one CadQuery shape's entities and bounding box.
+
+        Seam edges and seam endpoints are not candidates, references, or part
+        of a narrowing count (``task-structure.md`` section 2.1), so the index
+        excludes them. The drawn geometry still comes from the shape itself;
+        only the highlight set is filtered.
+        """
 
         box = shape.BoundingBox()
+        seam_edges, seam_vertices = seam_entity_fingerprints(shape)
         return cls(
             faces=tuple(shape.Faces()),
-            edges=tuple(shape.Edges()),
-            vertices=tuple(shape.Vertices()),
+            edges=tuple(
+                edge
+                for edge in shape.Edges()
+                if edge_fingerprint(edge) not in seam_edges
+            ),
+            vertices=tuple(
+                vertex
+                for vertex in shape.Vertices()
+                if vertex_fingerprint(vertex) not in seam_vertices
+            ),
             box_min=(float(box.xmin), float(box.ymin), float(box.zmin)),
             box_max=(float(box.xmax), float(box.ymax), float(box.zmax)),
         )
@@ -267,21 +298,90 @@ def _resolve(
     index: SolidIndex,
     descriptor: EntityDescriptor,
     earlier: dict[str, list[Any]],
+    named_sets: dict[str, tuple[EntityCategory, list[Any]]] | None = None,
 ) -> tuple[EntityCategory, list[Any]]:
-    """Resolve one descriptor, or the set an earlier clue left."""
+    """Resolve one descriptor, a named reference set, or an earlier clue set."""
 
     category = descriptor.category
     if category not in GEOMETRIC_CATEGORIES:
         return category, []
+    label = descriptor.filters.get("reference_set_label")
+    if label is not None:
+        if named_sets is None:
+            return category, []
+        return named_sets.get(label, (category, []))
     clue_id = descriptor.filters.get("clue_id")
     if clue_id is not None:
-        return category, earlier.get(clue_id, [])
+        entities = list(earlier.get(clue_id, []))
+        filters = {
+            name: text
+            for name, text in descriptor.filters.items()
+            if name not in {"clue_id", "aggregation", "measurement", "rank"}
+        }
+        if filters:
+            entities = [
+                entity
+                for entity in entities
+                if _matches(index, category, entity, filters)
+            ]
+        aggregation = descriptor.filters.get("aggregation")
+        if aggregation is None:
+            return category, entities
+        return category, _aggregate(
+            category,
+            entities,
+            aggregation,
+            descriptor.filters.get("measurement"),
+            descriptor.filters.get("rank"),
+        )
     entities = [
         entity
         for entity in index.entities(category)
         if _matches(index, category, entity, descriptor.filters)
     ]
     return category, entities
+
+
+def _aggregate(
+    category: EntityCategory,
+    entities: list[Any],
+    aggregation: str,
+    measurement: str | None,
+    rank_text: str | None,
+) -> list[Any]:
+    """Reduce a resolved set to the entity an aggregated reference names."""
+
+    if measurement is None:
+        return []
+    readings: list[tuple[Any, float]] = []
+    for entity in entities:
+        value = _reading(category, entity, measurement)
+        if value is None:
+            return []
+        readings.append((entity, value))
+    match aggregation:
+        case "max" | "min":
+            if not readings:
+                return []
+            extreme = (
+                max(value for _, value in readings)
+                if aggregation == "max"
+                else min(value for _, value in readings)
+            )
+            return [entity for entity, value in readings if value == extreme]
+        case "rank":
+            if rank_text is None:
+                return []
+            try:
+                rank = int(rank_text)
+            except ValueError:
+                return []
+            if rank < 1:
+                return []
+            ordered = sorted(readings, key=lambda item: item[1], reverse=True)
+            return [ordered[rank - 1][0]] if rank <= len(ordered) else []
+        case _:
+            return []
 
 
 def _fingerprint(category: EntityCategory, entity: Any) -> str:
@@ -319,6 +419,101 @@ def _holds(value: float, check: PropertyMeasurementCheck) -> bool:
     return False
 
 
+FEATURE_FILTERS: dict[CategoricalFeature, str] = {
+    CategoricalFeature.FACE_SURFACE_KIND: "surface_kind",
+    CategoricalFeature.POSITION: "position",
+}
+
+
+def _check_holds(
+    index: SolidIndex,
+    category: EntityCategory,
+    entity: Any,
+    check: Any,
+) -> bool:
+    """Whether one entity satisfies a property check on the final solid."""
+
+    match check:
+        case PropertyMeasurementCheck() as measurement:
+            value = _reading(category, entity, measurement.measurement)
+            return value is not None and _holds(value, measurement)
+        case PropertyFeatureCheck() as feature:
+            return _matches(
+                index,
+                category,
+                entity,
+                {FEATURE_FILTERS[feature.feature]: feature.value},
+            )
+        case _:
+            return False
+
+
+def _measurement_condition(filters: dict[str, str]) -> PropertyMeasurementCheck | None:
+    """The typed measured condition a reference set's declaration carries."""
+
+    measurement = filters.get("measurement")
+    comparator = filters.get("comparator")
+    if measurement is None or comparator is None:
+        return None
+    try:
+        return PropertyMeasurementCheck(
+            measurement=measurement,
+            comparator=Comparator(comparator),
+            threshold=filters.get("threshold"),
+            range_min=filters.get("range_min"),
+            range_max=filters.get("range_max"),
+        )
+    except ValueError:
+        return None
+
+
+def _reference_set_members(
+    index: SolidIndex,
+    reference_set: ReferenceSet,
+    clues: list[Clue],
+) -> list[Any]:
+    """Resolve a named set's declaration and set clues against the final solid.
+
+    The record's counts are the cross-check: a declaration or set clue the final
+    solid does not reproduce leaves the set empty, so the viewer never draws a
+    set that disagrees with its own record.
+    """
+
+    category = reference_set.category
+    if category not in GEOMETRIC_CATEGORIES:
+        return []
+    filters = reference_set.declaration.filters
+    condition = _measurement_condition(filters)
+    if condition is None:
+        members = [
+            entity
+            for entity in index.entities(category)
+            if _matches(index, category, entity, filters)
+        ]
+    else:
+        members = [
+            entity
+            for entity in index.entities(category)
+            if _check_holds(index, category, entity, condition)
+        ]
+    if len(members) != reference_set.declared_count:
+        return []
+    for clue in sorted(clues, key=lambda item: item.order):
+        if (
+            clue.subject.subject_kind != "reference_set"
+            or clue.subject.label != reference_set.label
+        ):
+            continue
+        members = [
+            entity
+            for entity in members
+            if _check_holds(index, category, entity, clue.check)
+        ]
+        if len(members) != clue.narrows.after:
+            return []
+    return members
+
+
 def _comparison_holds(
     value: float,
     comparator: Comparator,
@@ -345,19 +540,70 @@ def _comparison_holds(
     return False
 
 
+def _adjacent_faces(faces: list[Any], references: list[Any]) -> list[Any]:
+    """The faces that share an edge with a different reference face."""
+
+    reference_edges = {
+        face_fingerprint(face): {edge_fingerprint(edge) for edge in face.Edges()}
+        for face in references
+    }
+    adjacent: list[Any] = []
+    for face in faces:
+        own = face_fingerprint(face)
+        edges = {edge_fingerprint(edge) for edge in face.Edges()}
+        if any(
+            other != own and bool(edges & other_edges)
+            for other, other_edges in reference_edges.items()
+        ):
+            adjacent.append(face)
+    return adjacent
+
+
+def _relation_targets(
+    index: SolidIndex,
+    category: EntityCategory,
+    candidates: list[Any],
+    check: NamedRelationCheck,
+    form: ClueReductionForm | None,
+    earlier: dict[str, list[Any]],
+    named_sets: dict[str, tuple[EntityCategory, list[Any]]] | None,
+) -> list[Any] | None:
+    """Narrow target candidates by a relation the final solid can evaluate."""
+
+    if check.relation_type != RelationType.ADJACENT_TO:
+        return None
+    if category != EntityCategory.FACE:
+        return None
+    reference_category, references = _resolve(index, check.object, earlier, named_sets)
+    if reference_category != EntityCategory.FACE or not references:
+        return None
+    if form in {
+        ClueReductionForm.NAMED_REFERENCE_SET,
+        ClueReductionForm.AGGREGATED,
+    }:
+        reference_keys = {face_fingerprint(face) for face in references}
+        candidates = [
+            face for face in candidates if face_fingerprint(face) not in reference_keys
+        ]
+    return _adjacent_faces(candidates, references)
+
+
 def _candidate_set(
     index: SolidIndex,
     oracle: TaskOracle,
     order: int,
     earlier: dict[str, list[Any]],
+    named_sets: dict[str, tuple[EntityCategory, list[Any]]] | None = None,
 ) -> list[Any] | None:
     """The target candidates left after a clue, or none when not reconstructible.
 
     A property narrows the target by a reading the final solid still carries. A
     comparison narrows it the same way when its reference resolves to a face,
     edge, or vertex on the final solid, so the reference readings are available.
-    A relation, provenance, or unresolvable comparison is left uncoloured rather
-    than guessing which earlier set the clue meant.
+    A face-adjacency relation narrows it when both sides resolve; any other
+    relation, provenance, or unresolvable comparison is left uncoloured rather
+    than guessing which earlier set the clue meant. A clue whose subject is a
+    named reference set narrows that set, not the target.
     """
 
     category = EntityCategory(oracle.task.target_category)
@@ -367,6 +613,8 @@ def _candidate_set(
     for clue in oracle.clues:
         if clue.order > order:
             break
+        if clue.subject.subject_kind != "target":
+            continue
         match clue.check:
             case PropertyMeasurementCheck() as check:
                 kept: list[Any] = []
@@ -381,7 +629,7 @@ def _candidate_set(
                 if check.comparator == Comparator.BETWEEN:
                     return None
                 reference_category, references = _resolve(
-                    index, check.reference, earlier
+                    index, check.reference, earlier, named_sets
                 )
                 if reference_category not in GEOMETRIC_CATEGORIES or not references:
                     return None
@@ -399,6 +647,19 @@ def _candidate_set(
                     if _comparison_holds(value, check.comparator, reference_values):
                         kept.append(entity)
                 candidates = kept
+            case NamedRelationCheck() as check:
+                narrowed = _relation_targets(
+                    index,
+                    category,
+                    candidates,
+                    check,
+                    clue.clue_reduction_form,
+                    earlier,
+                    named_sets,
+                )
+                if narrowed is None:
+                    return None
+                candidates = narrowed
             case _:
                 return None
     return candidates
@@ -440,18 +701,27 @@ def oracle_highlights(
 
     index = SolidIndex.of(shape)
     highlights: dict[tuple[str, str], Highlight] = {}
+    named_sets: dict[str, tuple[EntityCategory, list[Any]]] = {
+        reference_set.label: (
+            reference_set.category,
+            _reference_set_members(index, reference_set, oracle.clues),
+        )
+        for reference_set in oracle.reference_sets
+    }
     earlier: dict[str, list[Any]] = {}
     for clue in oracle.clues:
-        candidates = _candidate_set(index, oracle, clue.order, earlier)
+        if clue.subject.subject_kind != "target":
+            continue
+        candidates = _candidate_set(index, oracle, clue.order, earlier, named_sets)
         earlier[f"clue-{clue.order}"] = candidates or []
     for clue in sorted(oracle.clues, key=lambda item: item.order):
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]
-        # A property or comparison chain narrows the target set by readings the
-        # final solid still carries, so the set each reconstructible step leaves
-        # is available and the reviewer can see every step. A relation,
-        # provenance, or unresolvable comparison step is left to its reference
-        # rather than guessing the set it meant.
-        for entity in earlier[f"clue-{clue.order}"]:
+        # A property, comparison, or evaluable face-adjacency chain narrows the
+        # target set, so the set each reconstructible step leaves is available
+        # and the reviewer can see every step. A provenance or unresolvable
+        # relation or comparison step is left to its reference rather than
+        # guessing the set it meant.
+        for entity in earlier.get(f"clue-{clue.order}", []):
             _add(
                 highlights,
                 EntityCategory(oracle.task.target_category),
@@ -465,7 +735,12 @@ def oracle_highlights(
                 ),
             )
         for descriptor in _clue_descriptors(clue):
-            category, entities = _resolve(index, descriptor, earlier)
+            # A clue that reads a named set names it by label, and the set is
+            # already drawn under that label; a second <order>-ref binding would
+            # only add noise to the same entities.
+            if "reference_set_label" in descriptor.filters:
+                continue
+            category, entities = _resolve(index, descriptor, earlier, named_sets)
             if not entities:
                 continue
             for entity in entities:
@@ -481,6 +756,30 @@ def oracle_highlights(
                         rank=clue.order + 1,
                     ),
                 )
+    for reference_set in oracle.reference_sets:
+        category, entities = named_sets[reference_set.label]
+        if not entities:
+            continue
+        last_order = max(reference_set.clue_orders)
+        ordered = sorted(entities, key=lambda entity: _fingerprint(category, entity))
+        for member_number, entity in enumerate(ordered, start=1):
+            label = f"{reference_set.label}-{member_number}"
+            _add(
+                highlights,
+                category,
+                entity,
+                Highlight(
+                    key=f"set-{reference_set.label}-{member_number}",
+                    label=label,
+                    detail=(
+                        f"member {member_number} of reference set "
+                        f"{reference_set.label} after set clues "
+                        f"{', '.join(str(order) for order in reference_set.clue_orders)}"
+                    ),
+                    color=CLUE_COLORS[(last_order - 1) % len(CLUE_COLORS)],
+                    rank=last_order + 1,
+                ),
+            )
     # The first evidence reference is the unique entity the answer is read from.
     target_highlight = Highlight(
         key="target",
@@ -492,7 +791,7 @@ def oracle_highlights(
     target_keys: set[tuple[str, str]] = set()
     descriptor = oracle.answer.evidence_refs[0].subject
     if descriptor is not None:
-        category, entities = _resolve(index, descriptor, earlier)
+        category, entities = _resolve(index, descriptor, earlier, named_sets)
         for entity in entities:
             _add(highlights, category, entity, target_highlight)
             target_keys.add((category.value, _fingerprint(category, entity)))
@@ -507,7 +806,7 @@ def oracle_highlights(
         rank=1,
     )
     for entry in oracle.answer.answer_equivalent_set:
-        category, entities = _resolve(index, entry.subject, earlier)
+        category, entities = _resolve(index, entry.subject, earlier, named_sets)
         for entity in entities:
             key = (category.value, _fingerprint(category, entity))
             if key in target_keys:
@@ -526,7 +825,7 @@ def oracle_highlights(
     ):
         descriptor = oracle.answer.evidence_refs[1].subject
         if descriptor is not None:
-            category, entities = _resolve(index, descriptor, earlier)
+            category, entities = _resolve(index, descriptor, earlier, named_sets)
             for entity in entities:
                 _add(
                     highlights,

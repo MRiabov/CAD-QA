@@ -49,8 +49,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 7
-version: cadqa_prompt_v23
+schema_version: 9
+version: cadqa_prompt_v26
 
 namespaces:
   dataset:
@@ -249,6 +249,13 @@ set-size pair. The forms are listed above and pinned by the `04` render test. A
 wording change to one of them edits `04`, not `prompts.yaml`; the label tables
 still supply the noun, axis, position, metric, comparator, and threshold words.
 
+A named reference set is named in the reference-set preamble by its capitalized
+category and label, such as `Face R1`; several sets are joined with a comma and
+a space, and the list's first letter is capitalized once (`Face R1, edge R2`).
+The preamble sentence is `dataset.reference_set.preamble.one` or `.many`,
+selected by the number of sets, and the clue chain header is
+`dataset.clue.group` with the subject phrase as its placeholder.
+
 The target phrase is the other composed phrase. It is `the final solid state`
 for a solid-state target; a region target is `the target added material` or
 `the target removed material` from its sign; every other category is `the target
@@ -272,11 +279,12 @@ key is the graph, task, or display value the renderer uses to choose the label;
 the string is the copy the LLM model reads. The table is data in `prompts.yaml`,
 not a Go or Python map.
 
-The P0 label tables are:
+The label tables are:
 
 | Table | Key examples | Used by |
 |---|---|---|
 | `target_category` | `face`, `edge`, `solid_state`, `operation`, `region_added`, `region_removed` | `label.target_category` |
+| `category_plural` | `face`, `edge`, `vertex`, `region_added`, `region_removed` | `label.category_plural` |
 | `metric` | `volume`, `face_area`, `distance`, `face_count`, `centroid_x`, `centroid_x_region` | `label.metric` |
 | `region_material` | `added`, `removed` | `label.region_material` |
 | `centroid_point` | `face`, `edge`, `vertex`, `region`, `solid_state` | `label.centroid_point` |
@@ -290,6 +298,9 @@ The P0 label tables are:
 | `frame_position` | `min_x`…`max_z` | `label.frame_position` |
 | `cadquery_profile_kind` | `rectangle`, `circle`, `ellipse`, `polygon`, `slot` | `label.cadquery_profile_kind` |
 | `choice_label` | `A`, `B`, `C` | `label.choice_label` |
+
+`category_plural` is added with the P1 reference-set preamble; the other tables
+are P0.
 
 The `metric` table carries one centroid row per category and axis, keyed
 `centroid_<axis>_<category>`. It is consulted whenever a clue or a choice fact
@@ -317,17 +328,26 @@ render-time task defect. `03b` therefore emits no clue, choice, or reference set
 for those values
 ([`03b.../a-construction.md`](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#task-clue-predicate-schema)).
 
-A new table is a schema change: bump `schema_version` and `version`, and add
-the renderer support. Schema version 4 removed the `unit`
-table: CadQuery is unitless, the release has no unit column, and no template
-renders a unit. Schema version 5 added `cadquery_profile_kind`, so a provenance
-clue can name the CadQuery profile it reads. Schema version 6 added the
-`region_material` and `centroid_point` tables and the category-specific
-`centroid_<axis>_<category>` rows, so a region reference names its material and
-a centroid names its measure (`DS-REQ-47`). Schema version 7 added the
-`dataset.target_note.edge` and `dataset.target_note.vertex` templates and the
-`target_note` placeholder in `dataset.prompt_shell`, so an edge or vertex prompt
-states that a curved surface's seam is not a target.
+A new table is a schema change: bump `schema_version` and `version`, and add the
+renderer support. Schema version 4 removed the `unit` table: CadQuery is
+unitless, the release has no unit column, and no template renders a unit. Schema
+version 5 added `cadquery_profile_kind`, so a provenance clue can name the
+CadQuery profile it reads. Schema version 6 added the `region_material` and
+`centroid_point` tables and the category-specific `centroid_<axis>_<category>`
+rows, so a region reference names its material and a centroid names its measure
+(`DS-REQ-47`). Schema version 7 added the `dataset.target_note.edge` and
+`dataset.target_note.vertex` templates and the `target_note` placeholder in
+`dataset.prompt_shell`, so an edge or vertex prompt states that a curved
+surface's seam is not a target. Schema version 8 added the `convention_note`
+placeholder in `dataset.prompt_shell` and the
+`dataset.prompt_shell.workplane_convention` template, so a
+`CadQuery workplane state` prompt defines the CadQuery workplane's local x
+direction in the frame block. Schema version 9 added the `category_plural`
+table, the `reference_set_preamble` and `clue_block` placeholders in
+`dataset.prompt_shell`, and the `dataset.reference_set.preamble.one`,
+`dataset.reference_set.preamble.many`, and `dataset.clue.group` templates, so a
+multi-step reference presents one clue chain per subject (`prompt-content.md`
+§4.3).
 
 ## 6. Templates and selection
 
@@ -337,6 +357,10 @@ field. The selection is deterministic; it does not use an LLM.
 | Rendered part | Template ID | Selection rule |
 |---|---|---|
 | Prompt layout | `dataset.prompt_shell` | Always. |
+| Frame convention note | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty for every other answer. |
+| Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
+| Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
+| Clue chain header | `dataset.clue.group` | A named set's chain or the target's chain; `subject` is the chain's phrase without its determiner, capitalized. |
 | Target note | `dataset.target_note.<target_category>` | The target category has a note template; `edge` and `vertex` ship one. The note is rendered directly after the question, so a category with no note leaves no extra line. |
 | Question | `dataset.question.<answer_meaning>` | `answer_meaning` from the definition. |
 | Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`. |
@@ -391,13 +415,21 @@ answer meaning, not a clue, while `task-structure.md` section 8 leaves that
 question open; it gets a clue template only if the question resolves in its
 favour. The schema does not change; only the template set and `version` do.
 
-The prompt shell is the only template that contains `code`, `list`, and
-`numbered_list` placeholders for the whole prompt. It places the frame
-convention, the program text, the question, the numbered clue list, and the
-choice list in that order. The frame convention is the first line and matches
-`prompt-content.md` section 1.1. Its `state_scope` placeholder is filled from
-`TaskDefinition.state_scope`; P0 fills `the final solid state`. The shell has
-one variant in P0; a layout change is a version change, not a seed-selected
+The prompt shell is the only template that contains `code` and `list`
+placeholders for the whole prompt. It places the frame convention, the program
+text, the question and reference-set preamble, the target note, the clue block,
+and the choice list in that order. The frame convention is the first line and
+matches `prompt-content.md` section 1.1. Its `state_scope` placeholder is filled
+from `TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
+`convention_note` placeholder is empty except for a `CadQuery workplane state`
+answer, where `04` inserts the CadQuery workplane sentence on the next line of
+the same block. Its `reference_set_preamble` placeholder is empty when the task
+binds no named set and starts with a space otherwise, so the preamble continues
+the question's paragraph. The clue block is a `text` placeholder that `04`
+composes: one numbered item per condition when the task binds no named set, and
+the subject clue chains of `prompt-content.md` section 4.3 when it does. The
+shell has one variant in P0; a layout change is a version change, not a
+seed-selected
 wording variant.
 
 The `target_label` value is the prompt-safe description of the bound subject.

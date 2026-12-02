@@ -1,0 +1,148 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "face-second-largest-area",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "79.5",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "program_sha256": "9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 10, 5)\ntop_front = box.edges(\">Z and >Y\")\nchamfer1 = top_front.chamfer(1)\ntop_right = chamfer1.edges(\">Z and >X\")\nresult = top_right.chamfer(2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "What is the area of the target face?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 3,
+    "answer_meaning": "area",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The eight face areas are 200, 162, 98, 79.5, 49.5, 30, 27.577, and 26.163. Clue 1 keeps the six below 100; clue 2 keeps the second largest of those, 79.5."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is less than 100.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "100",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 6
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "aggregation",
+      "clue_reduction_form": null,
+      "statement": "Among the remaining faces, choose the one with the second largest area.",
+      "check": {
+        "predicate_kind": "aggregation",
+        "scope": "remaining",
+        "aggregation_kind": "rank",
+        "measurement": "area",
+        "extreme": null,
+        "rank": 2
+      },
+      "narrows": {
+        "before": 6,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "79.5",
+    "unit": "square_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "area",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "79.5"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "79.5"
+          }
+        },
+        "value": "79.5"
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The target face's chain is the box and the two chamfers; a chamfer is topology-changing, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "faces = [f for f in result.faces().vals() if f.Area() < 100]\nfaces.sort(key=lambda f: f.Area(), reverse=True)\nprint(canon(faces[1].Area()))",
+    "expected_stdout": "79.5",
+    "sha256": "05c55e25b70416b90feda0d060de8abadb40fff16aeea69bec9ae2cc09be3507"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property",
+      "aggregation"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "area",
+    "answer_format": "number",
+    "task_reasoning_step_count": 3
+  },
+  "excluded": [],
+  "notes": [
+    "The rank clue uses ordinal 2 from the declared direction, as task-structure.md section 2.2 requires.",
+    "The ranked set holds six faces after clue 1, inside the 2-10 entity bound.",
+    "Step count: two clue steps and one answer step."
+  ]
+}

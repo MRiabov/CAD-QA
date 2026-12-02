@@ -5,8 +5,15 @@
 **Status:** draft, 2026-11-22; rebuilt 2026-11-25, 2026-11-27, 2026-11-28,
 2026-11-29, and 2026-11-30. Defines the hand-authored gold task format, the
 gold records that
-carry the P0 task vocabulary matrix, and the coverage table. The gold queries
-pass. Every record validates against `schema_version` 3. The owner reviewed and
+carry the P0 task vocabulary matrix, and the coverage table. The P1 design gold
+set is under [`p1/`](p1/) and carries the
+[P1 task vocabulary matrix](../../../../../requirements/views/p1-task-vocabulary.md);
+the owner reviewed it through 2026-12-02, eleven records are verified, ten are
+rejected, and one is stale, and each record's `verification` block is its
+current verdict. The
+P1 constructor is unbuilt (`P1-W6` and `P1-W7`), so a verified P1 record is
+design evidence until construction reproduces it. The gold queries pass. Every
+record validates against `schema_version` 3. The owner reviewed and
 accepted the first thirteen records on 2026-11-25 and 2026-11-27; the
 2026-11-28 `P0-W4b` revision added nine records (two identity records, a
 provenance record, vertex position at step counts 4 and 5, region volume,
@@ -19,8 +26,8 @@ answered a question about a program line, had no shape-dependent step, and a
 fair feature question needs a feature measurement and an aggregation. `Feature`
 and `Provenance` moved to P1
 ([`DS-REQ-43`](../../../../../requirements/decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
-and the record was removed. The records whose task content is new or changed
-are under owner review; each record's `verification` block is the current
+and the record was removed. The records whose task content was new or changed
+went to owner review; each record's `verification` block is the current
 verdict, and the owner accepted `box-chamfer-slant-angle`,
 `box-membership-outside`, and `box-vertex-position` on 2026-11-29 while
 reviewing the browser. The owner rejected `box-identity-top-face` on 2026-11-29
@@ -38,7 +45,15 @@ review history. The owner rejected `box-with-hole-profile-area` on 2026-11-30:
 its answer is `12.57 = pi * 2^2` from `plane.circle(2)`, computable from the
 program text without the built shape, so the task fails shortcut resistance.
 The 2026-11-29 wording fix makes the target explicit but does not make the task
-valid; the rejected record stays checked in as review history.
+valid; the rejected record stays checked in as review history. On 2026-12-02 the
+owner accepted `stacked-vertex-position-step-8` and rejected
+`box-with-hole-region-volume`: its removed volume, `25.13 = pi * 2^2 * 2` from
+`plane.circle(2)` and the `cutBlind` depth, is computable from the program text
+without the built shape, so it is a classic shortcut under the
+[gold-task review](../../../../../requirements/shortcut-resistance.md#gold-task-review).
+The region cell is a gap
+until a clue-bearing or otherwise shape-derived region task exists; the rejected
+record stays checked in as review history.
 
 The identity record is not reviewable as multiple choice in gold mode. The
 task-construction oracle is pre-construction and carries no choice pool: the
@@ -139,6 +154,23 @@ before it can be accepted; only an `accept` clears it. The browser's `accept`
 and `reject` controls and the `--accept`/`--reject` verbs write the same block.
 A `verified` record has no rejection.
 
+A rejection is resolved in one of two ways:
+
+- **Correct in place** when the defect is copy, a note, a rationale, or a
+  clarification and the program, target, clue chain, and answer do not change.
+  Edit the record, re-run the gold query if geometry changed, and ask the owner
+  to re-review; the owner's accept clears the rejection.
+- **Supersede** when the owner declines the record or the task content changes —
+  the program, target, clue chain, answer, or a shape the record cannot carry.
+  Keep the rejected record as review history, add a new record with a new slug
+  for the corrected task, and name the replacement in the rejected record's
+  notes and in the coverage matrix.
+
+Never delete a rejected record, never reuse its slug for a different task, and
+never clear a rejection except through the owner's accept. The rejected
+`cadquery-workplane-state` and its replacement `cadquery-workplane-frame`, also
+rejected, are the worked example in the P1 set.
+
 The `gold_query` block is the machine check. The test re-runs the query and
 compares its output with `expected_stdout`; a passing block with a different
 recorded stdout is a defect.
@@ -176,6 +208,7 @@ the same namespace and uses the final solid bound to `result`.
 | `target_category` | The task target category. |
 | `question` | The hand-authored question the reviewer answers. Not the rendered prompt; `04` owns the prompt wording. |
 | `state_scope` | `final` in P0. |
+| `convention_note` | The task-specific sentence a prompt appends to the fixed frame block. It is required for a `CadQuery workplane state` answer, where it defines the CadQuery workplane's local +x axis, and null for every other answer. The review pane renders it after the fixed frame line, so a gold record carries the conditional preamble rather than the frontend inventing it. |
 | `possible_answer_count` | The size of the initial possible-answer set. |
 | `task_reasoning_step_count` | Clue steps, reference condition steps, and the answer step, if any. |
 | `answer_meaning` | What the answer is about. |
@@ -184,11 +217,14 @@ the same namespace and uses the final solid bound to `result`.
 | `geometry_required` | Whether at least one task reasoning step (a clue step, a reference condition step, or the answer step) depends on the built shape. |
 | `uniqueness` | The rule that makes the target and the answer unique. |
 
-`possible_answer_count` is the full target-category set in the state scope when
-a clue narrows the target. A task whose question identifies the target directly
-has no clue, and its `possible_answer_count` is 1: the question already names
-the one candidate. This is the rule the rebuilt records use. `03b` must adopt
-the same rule, or the two disagree about the first clue's `before` count.
+`possible_answer_count` is the possible-answer set: the entities of the target
+category in the state scope that can carry the answer meaning, when a clue
+narrows the target. An entity with no value for the meaning's measurement is not
+a possible answer. A task whose question identifies the target directly has no
+clue, and its `possible_answer_count` is 1: the question already names the one
+candidate. This is the rule the rebuilt records use, and `03b`'s
+`answerCandidates` applies the same rule, so the first clue's `before` count is
+the same.
 
 ### 3.5 `clues`
 
@@ -313,7 +349,7 @@ records use these filters:
 | `position` | The face's `position` set contains the named extreme. |
 | `curve_kind` | `edge_curve_kind` |
 | `centroid_x`, `centroid_y`, `centroid_z` | Components of the `centroid` measurement. |
-| `length`, `area` | The `length` and `area` measurements. |
+| `length`, `area`, `volume` | The `length`, `area`, and `volume` measurements. |
 | `method` | The operation's method. |
 | `is_final` | Whether the solid state is the final state. |
 
@@ -398,9 +434,14 @@ unit = 1 mm, areas mm², volumes mm³, angles degrees. Display spellings such as
    records that pass, and rewrites only the files whose bytes change. It never
    changes the answer; a query that prints something else is a failure.
 6. Read the record as a reviewer: is the task unambiguous, is the clue chain
-   true, is the answer the one a careful human would give? For a vertex target,
-   the answer must be a real three-edge corner of the solid, not a seam or split
-   endpoint that exists only in the B-rep topology. The
+   true, is the answer the one a careful human would give? Apply the
+   [gold review][review] to the record: a literal-answer or program-construction
+   shortcut is rejected even when the P1 structural floor passes. A target
+   CADEvolve would prune is rejected by the
+   [target rule](../../../../../requirements/task-structure.md#21-task-target)
+   in `task-structure.md` §2.1. For a vertex target, the answer must be a real
+   three-edge corner of the solid, not a seam or split endpoint that exists only
+   in the B-rep topology. The
    [dataset browser](../../../../devtools/dataset-browser.md#gold-oracles) opens
    every record with its program render, answer, clue chain, gold query,
    coverage, and exclusions. The render colours the target and each clue
@@ -478,7 +519,7 @@ review history.
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |
 | [`box-with-hole-hole-floor-area`](box-with-hole-hole-floor-area.json) | What is the area of the target face? | `12.57` |
 | [`box-with-hole-profile-area`](box-with-hole-profile-area.json) | What is the area of the circular CadQuery profile? | `12.57` (rejected) <!-- dont-say: allow --> |
-| [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target removed material? | `25.13` |
+| [`box-with-hole-region-volume`](box-with-hole-region-volume.json) | What is the volume of the target removed material? | `25.13` (rejected) |
 | [`box-top-bottom-distance`](box-top-bottom-distance.json) | What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box? | `5` |
 | [`box-chamfer-slant-angle`](box-chamfer-slant-angle.json) | What is the angle between the target face and the face touching the back of the axis-aligned bounding box? | `45` |
 | [`box-bottom-face-area-by-angle`](box-bottom-face-area-by-angle.json) | What is the area of the target face? | `200` |
@@ -502,7 +543,7 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 | Answer meaning | Native format | Record | Status |
 |---|---|---|---|
 | Identity | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
-| Volume | Number | `box-volume` | Covered; the `box-with-hole-region-volume` record is constructed and proposed pending owner verification; its target is the removed material (`DS-REQ-47`) |
+| Volume | Number | `box-volume` | Covered by the verified `box-volume` record; the `box-with-hole-region-volume` record is rejected because its removed volume is computable from the program text (shortcut resistance), so the region cell is a gap |
 | Area | Number | `box-with-hole-top-face-area`, `box-with-hole-hole-floor-area`, `box-with-hole-face-area-earlier-clue` | Covered by the three face-area records; the `box-with-hole-profile-area` record is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
 | Length | Number | `box-with-hole-edge-length` | Covered |
 | Distance | Number | `box-top-bottom-distance` | Covered |
@@ -524,11 +565,11 @@ Target categories:
 | Solid state | volume, face count, membership (both labels), extent | Covered |
 | Face | area (measured value, range, and categorical feature), position, distance, angle, earlier-clue adjacency | Covered |
 | Edge | length | Covered |
-| Vertex | position at step counts 4 and 5 | Covered at step count 4; step 5 is constructed and proposed pending owner verification (`DS-REQ-47`) |
+| Vertex | position at step count 4 | Covered by the verified `box-vertex-position` record; `stacked-vertex-position-step-8` is P1 tail evidence and is also verified |
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
 | CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
-| Region | volume | Constructed and proposed pending owner verification; the target is the removed material and the question names it (`DS-REQ-47`) |
+| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected because its removed volume is computable from the program text (shortcut resistance) |
 | CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:
@@ -557,7 +598,7 @@ Answer formats:
 | Number | volume, area, length, distance, angle, material change | Covered |
 | Integer | count, topology change | Covered |
 | Yes or no | membership (both labels) | Covered |
-| 3D coordinate | face centroid, vertex position at step counts 4 and 5 | Covered |
+| 3D coordinate | face centroid, vertex position at step count 4 | Covered |
 | Bounding box | extent | Covered |
 | Multiple choice | — | Carried by the constructed golden record at `P0-W6a`; the `box-identity-top-face` oracle is rejected (`DS-REQ-42`) |
 | Structured object | — | P1 |
@@ -570,7 +611,7 @@ Task reasoning step count:
 | 2 | top-face area, top-face centroid, distance, bottom-face area | Covered |
 | 3 | edge length, chamfer angle, hole-floor area | Covered |
 | 4 | vertex position, earlier-clue face area | Covered |
-| 5 | stacked vertex position | Constructed and proposed pending owner verification (`DS-REQ-47`) |
+| 5 | chamfer slant angle | Covered by the verified `box-chamfer-slant-angle` record |
 | 6–10 | — | P1, gated by the dataset PRD section 6.1 |
 
 ## 10. What this set does not do
@@ -583,3 +624,106 @@ Task reasoning step count:
   constructor can reproduce the cases a human wrote down.
 - It does not replace the extraction-graph oracles. Those calibrate the graph;
   these calibrate the task and the answer.
+
+## 11. The P1 gold set
+
+The P1 design gold tasks are under [`p1/`](p1/). They carry the
+[P1 task vocabulary matrix](../../../../../requirements/views/p1-task-vocabulary.md)
+and are the review artifact for the P1 vocabulary before `P1-W6` and `P1-W7`
+implement it. They are not constructor oracles yet: the P1 constructor is
+unbuilt, so the parent-directory set and its `03b` construction check stay P0.
+When a P1 record's vocabulary lands, it moves to the parent directory and the
+constructor must reproduce it.
+
+The records use `schema_version` 3 with these P1 extensions, all optional so a
+P0 record is unchanged:
+
+| Field | Meaning |
+|---|---|
+| `reference_sets` | One entry per declared named reference set: `label`, `category`, `state_scope`, `statement`, `declaration`, `declared_count`, and `clue_orders`. |
+| `clues[].subject` | `{"subject_kind": "target"}` (the default) or `{"subject_kind": "reference_set", "label": "R1"}`. A set clue's `narrows` counts the set's members, not the target candidates. |
+| `task.state_scope` | `final` (the default) or `intermediate`; an intermediate task also carries `task.state_operation`. |
+| `task.convention_note` | The fixed sentence the prompt appends to the frame block, required when `answer_meaning` is `CadQuery workplane state` and absent otherwise. |
+| `answer.parameter.parameter_kind` | Adds `rank`, carrying the ordering `measurement` and `direction`. |
+| Aggregation check | `scope` is `remaining` for the target's remaining set; `aggregation_kind` is `extreme` or `rank`; a rank clue uses an ordinal of at least 2. |
+| Provenance check | Exactly one of `operation` or `cadquery_profile`; the clue has no reduction form and binds no reference set. |
+| `shortcut_resistance` | The hand-authored R-5 verdict: `dependency_operation_count`, `topology_dependency`, `verdict` (`pass`, `fail`, `not_applicable`, or `unknown`), and `reason`. A shape-required current record must be `pass`; a non-shape record is `not_applicable`. |
+
+A record's `narrows` chain is split: target-subject clues form the
+`possible_answer_count` chain, and each reference set's `clue_orders` form its
+own chain from `declared_count`. The step count adds one reference condition
+step per declaration and one per inline reference; a named set read adds none
+beyond the set's conditions.
+
+A current P1 record must pass the R-5 floor
+([`shortcut-resistance.md`](../../../../../requirements/shortcut-resistance.md)):
+a shape-required task's answer dependency chain holds at least
+`dependency_operation_min` operations or a topology dependency. Each record
+carries the verdict under `shortcut_resistance`, and the test enforces the floor
+arithmetic. A shortcut record is rejected, not accepted with a note: an answer
+read from the program text is not P1 vocabulary evidence.
+
+The set:
+
+| Slug | Task | Answer |
+|---|---|---|
+| [`feature-largest-removed-volume`](p1/feature-largest-removed-volume.json) | What volume did the feature that removed the most material remove? | `-192` (rejected) |
+| [`feature-cutblind-provenance`](p1/feature-cutblind-provenance.json) | What volume did the feature created by the `cutBlind` operation remove? | `-25.13` (rejected) |
+| [`feature-circular-cadquery-profile-provenance`](p1/feature-circular-cadquery-profile-provenance.json) | What volume did the feature that uses a circular CadQuery profile remove? | `-25.13` (rejected) |
+| [`feature-clipped-largest-removed-volume`](p1/feature-clipped-largest-removed-volume.json) | What volume did the feature that removed the most material remove? | `242.7` |
+| [`feature-clipped-cutblind-provenance`](p1/feature-clipped-cutblind-provenance.json) | What volume did the feature created by the `cutBlind` operation remove? | `60` |
+| [`feature-clipped-circle-cadquery-profile-provenance`](p1/feature-clipped-circle-cadquery-profile-provenance.json) | What volume did the feature that uses a circular CadQuery profile remove? | `242.7` |
+| [`face-second-largest-area`](p1/face-second-largest-area.json) | What is the area of the target face? | `79.5` |
+| [`face-rank-by-area`](p1/face-rank-by-area.json) | What is the rank of the target face ordered by area from largest to smallest? | `3` |
+| [`face-adjacent-to-largest`](p1/face-adjacent-to-largest.json) | What is the area of the target face? | `49.5` |
+| [`face-named-set-nearest-step-6`](p1/face-named-set-nearest-step-6.json) | What is the area of the target face? | `49.5` |
+| [`face-named-set-nearest-step-7`](p1/face-named-set-nearest-step-7.json) | What is the area of the target face? | `162` (rejected) |
+| [`stacked-vertex-position-step-7`](p1/stacked-vertex-position-step-7.json) | What is the position of the target vertex? | `(10, -9, 5)` |
+| [`stacked-vertex-position-step-9`](p1/stacked-vertex-position-step-9.json) | What is the position of the target vertex? | `(10, -9, 5)` (rejected) |
+| [`cadquery-workplane-frame`](p1/cadquery-workplane-frame.json) | What are the origin, x direction, and normal of the target CadQuery workplane? | origin `(1, 2, 3)`, x `+x`, normal `+z` (rejected) |
+| [`intermediate-state-volume`](p1/intermediate-state-volume.json) | What is the volume of the solid state after the box operation? | `1000` (rejected) |
+| [`intermediate-state-volume-after-cut`](p1/intermediate-state-volume-after-cut.json) | What is the volume of the solid state after the cutBlind operation? | `3940` |
+| [`cadquery-selector-result-count`](p1/cadquery-selector-result-count.json) | How many entities did the target CadQuery selector select? | `1` (stale) |
+| [`cadquery-selector-result-count-pocketed-box`](p1/cadquery-selector-result-count-pocketed-box.json) | How many selected entities are in the target CadQuery selector result? | `11` (rejected) |
+| [`cadquery-selector-result-chained-count`](p1/cadquery-selector-result-chained-count.json) | How many entities did the target CadQuery selector select? | `2` |
+| [`path-segment-length`](p1/path-segment-length.json) | What is the length of the target path segment? | `10` (rejected) |
+
+`cadquery-workplane-state` and its replacement `cadquery-workplane-frame` are
+rejected; the CadQuery workplane cell is a gap. `cadquery-workplane-frame` was
+rejected on 2026-12-02 as a construction-only shortcut: the program states the
+frame, so the answer is read from the program text with zero clues. The three
+operation-effect feature records are superseded by the three `feature-clipped-*`
+records. `intermediate-state-volume` is superseded by
+`intermediate-state-volume-after-cut`.
+`cadquery-selector-result-count-pocketed-box` is rejected as unrealistic: its
+`faces()` CadQuery selector feeds nothing, so a realistic
+program prunes it, and the 0-clue CadQuery selector count cell is a gap. The
+stale `cadquery-selector-result-count` is therefore superseded by
+`cadquery-selector-result-chained-count`, which keeps the CadQuery selector
+result target and the selected-count graph input.
+`face-named-set-nearest-step-7` has no
+replacement; the named-set form is covered at step 6.
+`stacked-vertex-position-step-9` has no nine-step replacement, and
+`stacked-vertex-position-step-7` is a new seven-step task. Rejected and stale
+records stay as review history.
+
+Each record's `verification` block is its current verdict: ten records under
+`p1/` are verified, ten are rejected, and one is stale, and
+`stacked-vertex-position-step-8` in the parent directory is the eleventh
+verified P1 record. The gold queries pass:
+
+```bash
+(cd tools/manual-verification/dataset-browser && pnpm install && pnpm build)
+uv run python tools/manual-verification/dataset_browser.py \
+  --oracles docs/dataset/implementation/pipeline/testing/oracles/task-construction \
+  --oracles-recursive
+```
+
+The gold-query verifier and the browser's accept and reject verbs take
+`--directory` and `--oracles` respectively, so the P1 set is checked and
+reviewed without moving the P0 records. A verified record the constructor cannot
+yet produce is design evidence, not release evidence, and does not block a
+release; the P1 constructor is `P1-W6` (vocabulary) and `P1-W7` (multi-step
+reference).
+
+[review]: ../../../../../requirements/shortcut-resistance.md#gold-task-review

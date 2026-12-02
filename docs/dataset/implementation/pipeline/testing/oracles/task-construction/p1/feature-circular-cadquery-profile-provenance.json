@@ -1,0 +1,136 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "feature-circular-cadquery-profile-provenance",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Rejected on 2026-12-02; the rejection reason is in the rejection block and the replacement is `feature-clipped-circle-cadquery-profile-provenance`.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "-25.13",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": {
+      "reason": "The question states the CadQuery profile condition, so the clue is not necessary (DS-REQ-34). The target is a feature but the answer is the operation's volume_change; the graph stores volume_change on the operation, and the feature has no volume measurement. The answer pi*2^2*2 = 25.13 (signed -25.13) is a literal product, computable without the built shape, and the question asks for the volume removed while the answer is a signed change. Superseded by feature-clipped-circle-cadquery-profile-provenance.",
+      "rejected_by": "MRiabov",
+      "rejected_at": "2026-12-02"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:b0b7674ef3ab93defbb61213fe9b4dae25e82effda41af41ce77668afbddd5ac",
+    "program_sha256": "b0b7674ef3ab93defbb61213fe9b4dae25e82effda41af41ce77668afbddd5ac",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 20, 10)\ntop = box.faces(\">Z\")\nw1 = top.workplane(centerOption=\"CenterOfBoundBox\")\np1 = w1.center(-5, -5)\nc1 = p1.circle(2)\nafter_cut = c1.cutBlind(-2)\ntop2 = after_cut.faces(\">Z\")\nw2 = top2.workplane(centerOption=\"CenterOfBoundBox\")\np2 = w2.center(5, 5)\nc2 = p2.rect(4, 4)\nresult = c2.cutThruAll()\n"
+  },
+  "task": {
+    "target_category": "feature",
+    "question": "What volume did the feature that uses a circular CadQuery profile remove?",
+    "state_scope": "final",
+    "possible_answer_count": 2,
+    "task_reasoning_step_count": 2,
+    "answer_meaning": "material_change",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The two features with a volume change are the cutBlind cut and the cutThruAll cut. The cutBlind feature uses the circular profile; the cutThruAll feature uses the rectangular profile. The clue leaves one feature."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "provenance",
+      "clue_reduction_form": null,
+      "statement": "The target feature uses a circular CadQuery profile.",
+      "check": {
+        "predicate_kind": "provenance",
+        "operation": null,
+        "cadquery_profile": {
+          "category": "cadquery_profile",
+          "filters": {
+            "profile_kind": "circle"
+          }
+        }
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "-25.13",
+    "unit": "cubic_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "volume_change",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "feature",
+          "filters": {
+            "feature_kind": "remove_material",
+            "profile_kind": "circle"
+          }
+        },
+        "object": null,
+        "measurement": "volume_change"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "feature",
+          "filters": {
+            "feature_kind": "remove_material",
+            "profile_kind": "circle"
+          }
+        },
+        "value": "-25.13"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(canon(-(box.val().Volume() - after_cut.val().Volume())))",
+    "expected_stdout": "-25.13",
+    "sha256": "f5735c53af87c9bc34eb6b4b2b805e5c151d927fd69bb4ef7e1f0f9a2eeff62b"
+  },
+  "covers": {
+    "target_category": "feature",
+    "clue_types": [
+      "provenance"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "material_change",
+    "answer_format": "number",
+    "task_reasoning_step_count": 2
+  },
+  "excluded": [],
+  "notes": [
+    "The circular profile is `circle(2)` on the top workplane; the feature removes pi * 2^2 * 2 = 25.13.",
+    "A provenance clue names exactly one operation or one CadQuery profile and binds no reference set.",
+    "Step count: one clue step and one answer step.",
+    "Superseded by `feature-clipped-circle-cadquery-profile-provenance`."
+  ],
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The feature's chain is the box, the cutBlind, and the cutThruAll; the cuts change topology, so the floor passes it."
+  }
+}

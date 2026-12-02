@@ -16,12 +16,17 @@ up to six parts, in this order:
 1. **Program text**: the complete CadQuery program, unchanged except for
    normalization.
 2. **Question**: the interrogative sentence that asks what to answer.
-3. **Reference sets**: the declarations of the task's named reference sets, only
-   when the task binds one; each is a label and a category, not a condition.
+3. **Reference-set preamble**: one sentence naming the task's named reference
+   sets, only when the task binds one. It follows the question in the same
+   paragraph and states that the sets are not the task target but are needed to
+   solve the task (section 4.3).
 4. **Target note**: a definition of the target category, only when the category
    name alone is ambiguous. An edge and a vertex target carry one (section 1.2).
-5. **Task clues**: a numbered list of conditions the answer must satisfy, in
-   reasoning order.
+5. **Task clues**: the conditions the answer must satisfy, in reasoning order.
+   A task with no named reference set presents them as one numbered list. A task
+   with named sets presents one clue chain per subject: one chain per set in
+   declaration order, then one chain for the target, with numbering continuous
+   across the chains (section 4.3).
 6. **Choices**: a short list of multiple-choice options, only when the answer
    format is multiple choice.
 
@@ -55,6 +60,18 @@ rendered from `TaskDefinition.state_scope`: P0 binds the final state, so the
 sentence says `the final solid state`. A later scope fills its own state phrase
 and changes the definition, not the prompt layout. The question then does not
 have to restate the scope.
+
+A CadQuery workplane-state task adds one sentence to the same convention block,
+after the state sentence:
+
+> A CadQuery workplane's x direction is its local +x axis; its origin, x
+> direction, and normal are in the program frame.
+
+The sentence is rendered only when the task target is a CadQuery workplane (or
+the answer meaning is `CadQuery workplane state`), so every other prompt keeps
+the block above unchanged. It defines the local x direction; the program
+frame's `+x` is not assumed. The question then names the three components
+without restating the definition.
 
 | Frame name | Word |
 |---|---|
@@ -112,7 +129,10 @@ Examples of a question:
 
 - "What is the volume of the final solid state?"
 - "What is the signed change in volume caused by the target operation?"
+- "What volume of material did the target feature remove?"
 - "Which CadQuery workplane satisfies these conditions?"
+- "What are the origin, x direction, and normal of the target CadQuery
+  workplane?"
 - "What is the shortest distance between the task target and the face touching
   the bottom of the axis-aligned bounding box?"
 
@@ -122,9 +142,23 @@ when they are ordered by area from largest to smallest?" The set, the ordering
 measurement, and the direction are stated; the ordinal is the answer and is
 1-based (`task-structure.md` section 2.2).
 
+A `CadQuery workplane state` question names all three frame components: origin,
+local x direction, and normal. The convention block defines what the x direction
+is; the question does not repeat the definition. The question is used only when
+the program states the frame — a named workplane such as `XY` or `YZ`, or an
+explicit `cq.Plane` with `xDir` and `normal` — so the answer is read from the
+program, not from a CadQuery workplane convention on a face. The answer fields
+`origin`, `x_direction`, and `normal` are dataset field names; they are not
+CadQuery API attributes.
+
 A region target is asked as "the target added material" or "the target removed
 material", chosen from the region's sign. The prompt never uses the graph noun
 "region" (`DS-REQ-47`).
+
+A feature target is asked as "the target feature". Its volume answer says
+"added" or "removed" material, because the feature's answer is the volume of
+the region it adds or removes; the prompt never uses the graph noun "region"
+(`DS-REQ-47`, `DS-REQ-48`).
 
 The question is not a task clue. It tells the LLM model what task target
 category the answer is about and what to answer.
@@ -146,7 +180,10 @@ reference is not rendered.
 A task clue is one condition the answer must satisfy. Every task clue
 corresponds to one task clue step. A reference a task clue names states further
 conditions, and each is a reference condition step (`task-structure.md` §2.5).
-Task clues are numbered list items, not prose paragraphs.
+Task clues are numbered list items, not prose paragraphs. When a task binds
+named reference sets, the numbered items form one clue chain per subject. A
+chain defines its subject before it narrows it: a named set's chain starts with
+its declaration condition, while the target is already defined by the question.
 
 ### 4.1 Task clue rules
 
@@ -154,11 +191,12 @@ Task clues are numbered list items, not prose paragraphs.
    split it into two task clues. A condition the clue's reference states is a
    reference condition step; it is not restated as a second task clue.
 2. Task clues are ordered from broad to narrow. The order is the intended
-   reasoning order. They are presented as a numbered list (`DS-REQ-06`); the
-   number is presentation, not a task reasoning step count. Every clue must also
-   be necessary, so a later clue may not make an earlier one redundant
-   (`task-structure.md` §2.2). A set clue appears before any clue that reads its
-   set.
+   reasoning order. They are presented as numbered items (`DS-REQ-06`), in one
+   list when the task binds no named set and in the subject chains of section
+   4.3 when it does; the number is presentation, not a task reasoning step
+   count. Every clue must also be necessary, so a later clue may not make an
+   earlier one redundant (`task-structure.md` §2.2). A set clue appears before
+   any clue that reads its set.
 3. Each task clue must be checkable against the program and the shape it
    builds.
 4. Each task clue must be understandable without internal terms.
@@ -305,21 +343,60 @@ and it is a P1 task target (`DS-REQ-42`).
 
 ### 4.3 Reference sets (P1)
 
-A multi-step reference declares its named reference sets before the clues. A
-declaration names the label, the category over the bound solid state, and one
-defining condition:
+A multi-step reference declares its named reference sets in a preamble sentence
+and then presents one clue chain per subject. The preamble follows the question
+in the same paragraph. It names each set by its capitalized category and label
+and states that the sets are not the task target but are needed to solve the
+task. One set reads singular; several read plural:
 
 ```text
-Reference sets:
-Face R1 is a face whose area centroid Y coordinate is greater than 49.14.
-Face R2 is a cylindrical face.
+What is the area of the target face? Face R1 is not the target face, but you need it to solve the task:
 ```
 
-The declaration is not a task clue, but its condition is one reference condition
-step. It states the reference's
-one defining condition, exactly like a filtered reference; each set clue after
-it is one task clue step and narrows the set further. A set with no set clues is
-a filtered reference under a label. A set with `c` conditions therefore
+```text
+What is the distance between the target face and face R2? Face R1, edge R2 are not target faces, but you need them to solve the task:
+```
+
+The predicate noun is the category of the first named set, singular for one set
+and plural for several, so a face set reads `the target face` or `target faces`.
+The target is not in the set list: only the named reference sets are named
+there.
+
+The clue list is one clue chain per subject. A task with named sets has one
+chain per set in declaration order, then one chain for the target. A chain
+starts with a header naming its subject: the set's reference phrase without its
+determiner, capitalized, followed by a colon (`Face R1:`); the target chain uses
+the target phrase without its determiner (`Target face:`, `Final solid state:`).
+The chain's numbered items are the conditions that define and narrow that
+subject, in reasoning order. A named set is not defined until its declaration
+condition runs, so that condition is the chain's first item; each set clue
+follows it in canonical order. The target is already defined by the question and
+the frame convention, so its chain begins with its first target clue. A target
+chain with no target clue is omitted.
+
+Numbering is continuous across the chains, in presentation order. A clue that
+cites an earlier condition uses the presented number: in the example below the
+second set clue is item 3, so a reader says `the face R1 from clue 3`, not
+`from clue 2`. When the task binds no named set, the prompt keeps one flat
+numbered list with no headers.
+
+```text
+Face R1:
+1. Face R1 is a face whose area is greater than 30.
+2. Face R1 has an area less than 150.
+3. Face R1 has an area greater than 60.
+
+Target face:
+4. The target face is adjacent to face R1 from clue 3.
+5. The area of the target face is greater than 100.
+6. The area of the target face is less than 180.
+```
+
+The declaration is not a task clue, but it defines the set and is one reference
+condition step. It states the reference's one defining condition, exactly like a
+filtered reference; each set clue is one task clue step and narrows the set
+further. A set with no set clues is a filtered reference under a label; its
+chain holds only the defining condition. A set with `c` conditions therefore
 contributes `c` task reasoning steps. Labels are `R1`, `R2`, and so on, in
 declaration order. The sets are independent: a set clue does not read another
 named set.
@@ -333,9 +410,9 @@ target":
 
 A later clue or the answer step names the set by its label: `face R1`. When it
 must name a version, it cites the last set clue that narrowed it: `the face R1
-from clue 2`. The label takes no article; the sentence supplies `the` when it
-cites the set. A named set is never the target, so the question still names the
-target category.
+from clue <n>`, where the number is the presented item number. The label takes
+no article; the sentence supplies `the` when it cites the set. A named set is
+never the target, so the question still names the target category.
 
 ## 5. Multiple-choice choices
 
@@ -436,6 +513,9 @@ Before a prompt is accepted:
 - every task clue is one condition;
 - every task clue has a matching task clue step, and every reference condition
   has a matching reference condition step;
+- a task with named reference sets presents one clue chain per subject, numbers
+  the chains continuously, and opens each set's chain with its defining
+  condition;
 - the task clue order is the intended reasoning order;
 - the prompt contains no answer instruction or submission syntax;
 - the prompt does not leak the answer;

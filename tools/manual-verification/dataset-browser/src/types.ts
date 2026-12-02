@@ -95,8 +95,19 @@ export interface OracleClue {
   order: number;
   clue_type: string;
   clue_reduction_form: string | null;
+  subject?: { subject_kind: string; label: string | null };
   statement: string;
   narrows: { before: number; after: number };
+}
+
+export interface OracleReferenceSet {
+  label: string;
+  category: string;
+  state_scope: string;
+  statement: string;
+  declaration: { category: string; filters: Record<string, string> };
+  declared_count: number;
+  clue_orders: number[];
 }
 
 export interface OracleRecord {
@@ -124,6 +135,8 @@ export interface OracleRecord {
     target_category: string;
     question: string;
     state_scope: string;
+    state_operation?: { category: string; filters: Record<string, string> } | null;
+    convention_note?: string | null;
     possible_answer_count: number;
     task_reasoning_step_count: number;
     answer_meaning: string;
@@ -132,13 +145,15 @@ export interface OracleRecord {
     geometry_required: boolean;
     uniqueness: string;
   };
+  reference_sets: OracleReferenceSet[];
   clues: OracleClue[];
   answer: {
     value_kind: string;
     value: unknown;
-    unit: string;
+    unit: string | null;
     tolerance: { tolerance_kind: string; value_text: string } | null;
     scoring_rule: string;
+    parameter?: unknown;
     evidence_kind: string;
     evidence_rule: string;
     answer_equivalent_set: { subject: unknown; value: unknown }[];

@@ -75,20 +75,28 @@ aggregation, which is P1.
 
 ### Reference sets
 
-A multi-step reference declares its named reference sets before the clues
-(`task-structure.md` §2.2). A declaration names a label and a category; a set
-clue is the target clue string with the set in place of the target:
+A multi-step reference declares its named reference sets in a preamble sentence
+and presents one clue chain per subject (`task-structure.md` §2.2,
+`prompt-content.md` §4.3). The preamble follows the question and names the sets;
+one chain per set follows in declaration order, then the target chain. A
+declaration names a label and a category; a set clue is the target clue string
+with the set in place of the target:
 
 | Line | String | Example |
 |---|---|---|
-| Declaration | `<Category> <label> is a <category> whose <condition>.` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14. |
-| Set clue | the target clue string with the label in place of `<target>` | Face R1 has an area greater than 10. |
+| Preamble | `<set list> is/are not the target <category> but you need it/them to solve the task:` | What is the area of the target face? Face R1 is not the target face, but you need it to solve the task: |
+| Group header | `<Category> <label>:` | Face R1: |
+| Declaration item | `<Category> <label> is a <category> whose <condition>.` | 1. Face R1 is a face whose area centroid Y coordinate is greater than 49.14. |
+| Set clue | the target clue string with the label in place of `<target>` | 2. Face R1 has an area greater than 10. |
 | Direct reference | `<category> <label>` | face R1 |
-| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 |
+| Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue `<n>` |
 
-The declaration is not a clue; its condition is the reference's defining
-condition and one reference condition step. Each set clue is one task clue step,
-so a set with `c` conditions contributes `c` steps.
+Each subject is one clue chain: the chain header names the set and its numbered
+items define and narrow it. The declaration is not a clue; its condition defines
+the set and opens the chain, and it is one reference condition step. Each set
+clue is one task clue step, so a set with `c` conditions contributes `c` steps.
+Numbering is continuous across the chains, and a versioned reference cites the
+presented item number.
 
 ### Phrases for a second entity
 

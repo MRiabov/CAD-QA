@@ -1,0 +1,114 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "intermediate-state-volume-after-cut",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The named state is the solid after the clipped cutBlind pocket, so its volume depends on the built shape: the 6 by 6 pocket is clipped by the wall at x = 10 and removes 5 by 6 by 2. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "3940",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:3f1ba99e260e5305a94e8fede973119116d060d9ca886fc18252659d4506519e",
+    "program_sha256": "3f1ba99e260e5305a94e8fede973119116d060d9ca886fc18252659d4506519e",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 20, 10)\ntop = box.faces(\">Z\")\nw1 = top.workplane(centerOption=\"CenterOfBoundBox\")\np1 = w1.center(8, 0)\nc1 = p1.rect(6, 6)\nafter_cut = c1.cutBlind(-2)\ntop2 = after_cut.faces(\">Z\")\nw2 = top2.workplane(centerOption=\"CenterOfBoundBox\")\np2 = w2.center(6, 0)\nc2 = p2.circle(3)\nresult = c2.cutThruAll()\n"
+  },
+  "task": {
+    "target_category": "solid_state",
+    "question": "What is the volume of the solid state after the cutBlind operation?",
+    "state_scope": "intermediate",
+    "state_operation": {
+      "category": "operation",
+      "filters": {
+        "method": "cutBlind"
+      }
+    },
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "volume",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The program has one cutBlind operation, so the solid state after it is unique; the later cutThruAll produces the final state."
+  },
+  "reference_sets": [],
+  "clues": [],
+  "answer": {
+    "value_kind": "number",
+    "value": "3940",
+    "unit": "cubic_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "volume",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "solid_state",
+          "filters": {
+            "is_final": "false",
+            "method": "cutBlind"
+          }
+        },
+        "object": null,
+        "measurement": "volume"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "solid_state",
+          "filters": {
+            "is_final": "false",
+            "method": "cutBlind"
+          }
+        },
+        "value": "3940"
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 2,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The named state's chain is the box and the cutBlind pocket; the cut changes topology, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(canon(after_cut.val().Volume()))",
+    "expected_stdout": "3940",
+    "sha256": "3ffd00a490f451f7a9ee0954ac11ed7eb99e69d06c07a6e87b6d2e6f5f123692"
+  },
+  "covers": {
+    "target_category": "solid_state",
+    "clue_types": [],
+    "clue_reduction_forms": [],
+    "answer_meaning": "volume",
+    "answer_format": "number",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "The 6 by 6 pocket at x = 8 is clipped by the wall at x = 10: it removes 5 by 6 by 2 = 60, so the state after cutBlind is 4000 - 60 = 3940, not 4000 - 6 * 6 * 2 = 3928.",
+    "The final state is after the cutThruAll, so the named state is genuinely intermediate (DS-REQ-08).",
+    "Supersedes `intermediate-state-volume`, which asked for the volume of the unmodified box and failed the P1 shortcut floor."
+  ]
+}

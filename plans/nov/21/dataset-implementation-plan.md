@@ -1198,8 +1198,13 @@ target category, `operation` among them, until the mix is spread.
 the typed clue contract exists in
 `generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
 refuses to render it. `P1-W7`'s contract is written (`task-structure.md` §9
-Q10); its constructor is unbuilt. The remaining evidence is one 7-step task on
-the dev sample recorded in the support table
+Q10); its constructor is unbuilt. The P1 design gold set is
+[`task-construction/p1/`](../../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/p1/):
+fourteen `proposed`, gold-query-checked records carrying the
+[P1 task vocabulary matrix](../../../docs/dataset/requirements/views/p1-task-vocabulary.md).
+The owner review is open; the records are design evidence, not constructor
+oracles, until `P1-W6` and `P1-W7` land. The remaining evidence is one 7-step
+task on the dev sample recorded in the support table
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 The step measure is the condition count
 ([`condition-count-step-measure.md`](../../dec/01/condition-count-step-measure.md));

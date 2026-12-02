@@ -19,6 +19,12 @@ var labelSequence = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 // cannot name a curved surface's seam as a target (prompt-content.md 1.2).
 const seamDefinitionPhrase = "A seam that a curved surface uses to close on itself"
 
+// cadQueryWorkplaneFrameDefinitionPhrase is the opening of the conditional CadQuery workplane
+// convention in the prompt preamble. A CadQuery workplane-state prompt without it is
+// refused, so the answer's local x direction is never left undefined
+// (prompt-content.md section 1.1).
+const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x direction is its local +x axis"
+
 // validateTable enforces the release-table rules the skeleton mode keeps.
 func validateTable(table iocontracts.ReleaseTable, completeness []iocontracts.GraphCompletenessReport) error {
 	if len(table) == 0 {
@@ -53,6 +59,10 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if (row.TargetCategory == iocontracts.TargetEdge || row.TargetCategory == iocontracts.TargetVertex) &&
 		!strings.Contains(row.Prompt, seamDefinitionPhrase) {
 		return fmt.Errorf("%s prompt has no seam definition", row.TargetCategory)
+	}
+	if row.AnswerMeaning == iocontracts.AnswerWorkplaneState &&
+		!strings.Contains(row.Prompt, cadQueryWorkplaneFrameDefinitionPhrase) {
+		return fmt.Errorf("CadQuery workplane state prompt has no frame definition")
 	}
 	if answerAppearsInPrompt(row) {
 		return fmt.Errorf("prompt contains the gold answer")

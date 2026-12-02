@@ -1,0 +1,129 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "feature-clipped-largest-removed-volume",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The answer is the volume of the region the target feature removes, read through the feature's removes_material relation; the clipped or overlapping cut makes the answer depend on the built shape. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "242.7",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:3f1ba99e260e5305a94e8fede973119116d060d9ca886fc18252659d4506519e",
+    "program_sha256": "3f1ba99e260e5305a94e8fede973119116d060d9ca886fc18252659d4506519e",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 20, 10)\ntop = box.faces(\">Z\")\nw1 = top.workplane(centerOption=\"CenterOfBoundBox\")\np1 = w1.center(8, 0)\nc1 = p1.rect(6, 6)\nafter_cut = c1.cutBlind(-2)\ntop2 = after_cut.faces(\">Z\")\nw2 = top2.workplane(centerOption=\"CenterOfBoundBox\")\np2 = w2.center(6, 0)\nc2 = p2.circle(3)\nresult = c2.cutThruAll()\n"
+  },
+  "task": {
+    "target_category": "feature",
+    "question": "What volume of material did the target feature remove?",
+    "state_scope": "final",
+    "possible_answer_count": 2,
+    "task_reasoning_step_count": 2,
+    "answer_meaning": "volume",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The two removing features are the clipped rectangular pocket (60) and the overlapping circular through hole (242.7). The box is an add_material feature and has no removed region. The aggregation keeps the larger removed-material volume."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "aggregation",
+      "clue_reduction_form": null,
+      "statement": "Among the remaining features, choose the one that removed the most material.",
+      "check": {
+        "predicate_kind": "aggregation",
+        "scope": "remaining",
+        "aggregation_kind": "extreme",
+        "measurement": "volume",
+        "extreme": "max",
+        "rank": null
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "242.7",
+    "unit": "cubic_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "volume",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "region",
+          "filters": {
+            "region_sign": "removed",
+            "volume": "242.7"
+          }
+        },
+        "object": null,
+        "measurement": "volume"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "feature",
+          "filters": {
+            "feature_kind": "remove_material",
+            "profile_kind": "circle"
+          }
+        },
+        "value": "242.7"
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The removed region's chain is the box, the clipped cutBlind pocket, and the cutThruAll through hole; both cuts change topology, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(canon(after_cut.val().Volume() - result.val().Volume()))",
+    "expected_stdout": "242.7",
+    "sha256": "7fff3a71447ce8f432970b6262f54ae7354c845425b934a134bf70b0d5373290"
+  },
+  "covers": {
+    "target_category": "feature",
+    "clue_types": [
+      "aggregation"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "volume",
+    "answer_format": "number",
+    "task_reasoning_step_count": 2
+  },
+  "excluded": [],
+  "notes": [
+    "The clipped pocket removes 60 and the overlapping through hole removes 242.7; the values are not the literal products 72 and 282.7.",
+    "The aggregation keeps the larger removed-material volume.",
+    "Supersedes `feature-largest-removed-volume`."
+  ]
+}

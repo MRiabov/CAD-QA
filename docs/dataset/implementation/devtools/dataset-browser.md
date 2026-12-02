@@ -89,6 +89,12 @@ uv run python tools/manual-verification/dataset_browser.py \
   --oracles docs/dataset/implementation/pipeline/testing/oracles/task-construction
 ```
 
+The P1 design set is a subdirectory of that directory. Add
+`--oracles-recursive` to review the accepted P0 batch and the P1 design records
+in one queue; point `--oracles` at `.../task-construction/p1` to review the P1
+set alone. The default stays non-recursive so the `03b` constructor gate reads
+only the parent directory.
+
 Open the Vite URL (default `http://localhost:5173`). Vite proxies `/api` to
 `http://127.0.0.1:8765`.
 
@@ -153,9 +159,12 @@ The scene has four toggles, all on by default. **x-ray** draws the target and
 clue-bound entities through the solid, so an occluded target edge or a face
 inside a cavity is visible. The visible part stays opaque; only the occluded
 part is a translucent ghost, so x-ray never makes the entity itself look
-transparent. **smooth** shades tessellated curved faces with a 30-degree crease
-threshold instead of flat triangles, so a cylindrical face reads as curved while
-a sharp edge stays sharp. **solution** draws the solution colour highlight: with
+transparent. The ghost is unlit, so it keeps the highlight colour instead of
+shading almost black on a face turned away from the light, and it sits just in
+front of its own face so it never tints that face. **smooth** shades
+tessellated curved faces with a 30-degree crease threshold instead of flat
+triangles, so a cylindrical face reads as curved while a sharp edge stays
+sharp. **solution** draws the solution colour highlight: with
 it off, every entity uses the neutral body and edge colour, the target and clue
 labels disappear, and the markers that stand in for a vertex or a membership
 probe are hidden, so the scene is the plain final solid state and reveals
@@ -290,13 +299,18 @@ seeds the run's ledger before the browser opens: it copies the earlier rows and
 reports how many match the current release keys. The browser itself never
 carries; every row it appends is a verdict on a task it served.
 
-It caches one tessellation per program, `TaskDefinition`, and CAD graph identity
-under
-`runs/manual_verification/dataset_browser/cache/<program_sha256>-<definition_sha256>-<graph_identity_sha256>-v<scene_version>.json`,
-so tasks that share a program and definition share a scene while two tasks that
-colour different entities on the same program do not. A gold record has no
-`definition_sha256`, and a scene without a graph has no graph identity, so those
-parts of the name are `gold` and `neutral`. It writes no PNG and no per-task
+It caches one tessellation per program, `TaskDefinition` or gold record scene
+inputs, and CAD graph identity under
+`runs/manual_verification/dataset_browser/cache/`, named
+`<program_sha256>-<definition_or_record_key>-<graph_key>-v<scene_version>.json`.
+`definition_or_record_key` is the task definition hash or the gold record's
+scene-input SHA-256, and `graph_key` is the CAD graph identity. Tasks that share
+a program and definition share a scene, while two tasks that colour different
+entities on the same program do not. A gold record has no `definition_sha256`,
+so its key is a SHA-256 over the record fields that determine the scene
+(`program`, `task`, `reference_sets`, `clues`, and `answer`); editing a record's
+target or clues therefore invalidates its scene. A scene without a graph has no
+graph identity, so that part is `neutral`. It writes no PNG and no per-task
 card. `node_modules/` and `dist/` are ignored; the frontend code and
 `pnpm-lock.yaml` are checked in.
 
@@ -333,8 +347,9 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/residual-ledger?offset=&limit=` | Rows from the dataset release geometry residual ledger. Read-only. |
 
 `limit` is capped at 200. The scene is cached by `program_sha256`, the task
-`definition_sha256` (or `gold`), and `scene_version`, so a change to the
-tessellation or to the clue bindings invalidates it.
+`definition_sha256` (or the gold record's scene-input SHA-256), and
+`scene_version`, so a change to the tessellation, the clue bindings, or a gold
+record's target invalidates it.
 
 ## Frontend
 
@@ -365,8 +380,12 @@ clue chain, so the reviewer reads what narrows the target before seeing the
 answer. Panel open state lives in the detail pane, so a panel the reviewer
 opened stays open when they switch tasks. The `Full prompt` panel is the release
 prompt for a release row; a gold record has no `04` render, so it assembles the
-record as one Markdown block: the frame convention line, the program in a Python
-fence, the question, and the clue statements. The panel shows that block as
+record as one Markdown block: the frame convention block, the program in a
+Python fence, the question, and the clue statements. The convention block is
+the fixed frame and state sentences plus the record's `convention_note`, whose
+only form is the CadQuery workplane local-x definition; the note is record data,
+so the pane never derives a prompt sentence from the answer meaning. The panel
+shows that block as
 monospace text: Markdown markers are coloured, and the program inside the
 fence uses the same `python` grammar and theme the `Program` panel uses. It does
 not render the Markdown, so the fence and list markers stay visible. A release
@@ -380,7 +399,10 @@ read-only. It copies one Markdown message to the clipboard and writes
 nothing: the task identity and hashes, the input path, the `Diagnostics` rows,
 the answer, the current verdict or gold-record state, the served scene's
 triangle and segment counts or the scene error, and the `Full prompt` block as
-monospace text. The message is the reviewer's hand-off to an agent when a task
+monospace text. The reviewer's own note is a separate `## Review` section and a
+four-backtick `markdown` fence, after the diagnostics, so a multi-line note or a
+fence inside it never reads as another diagnostics row. The message is the
+reviewer's hand-off to an agent when a task
 needs investigation instead of a `pass`, `pending`, `defect`, `accept`, or
 `reject`; it names the task and the release or gold input an agent needs to
 reproduce the view. The copied text is data only — it carries no question or
@@ -389,8 +411,10 @@ The program, the gold query, and the fenced program inside the
 `Full prompt` are highlighted as `python` with `prism-react-renderer` on the VS
 Code Light theme; the prompt's Markdown markers use that theme extended with the
 Markdown tokens Prism emits. The 3D view uses
-three.js `OrbitControls` with `Z` up, so the view matches the program frame, and
-a corner `ViewHelper` shows the axes; the `axes` toggle adds the floor grid
+three.js `OrbitControls` with `Z` up, so the view matches the program frame.
+Four fixed directional lights around the part and a hemisphere fill keep every
+visible face lit and the shading soft as the reviewer orbits, and a corner
+`ViewHelper` shows the axes; the `axes` toggle adds the floor grid
 with its graduated edges as described under [Inputs](#inputs). The unique target
 is drawn in the target colour and labelled `T`. Every other entity that
 satisfies every clue is also a possible target, so it shares the target colour
@@ -463,21 +487,28 @@ not pass.
 
 The gold set has no rendered prompt. Each record carries a hand-authored
 `question`, which is the list preview and the first block of the `Task` group.
+The `Full prompt` panel composes the frame line, the program, the question, the
+reference-set preamble, and the clue chains the way `04` renders a named-set
+task (`prompt-content.md` §4.3), so a reviewer sees the layout the LLM model
+would receive.
 A multiple-choice record has no choice block in gold mode: the pool is a `03b`
 construction output and only a constructed golden record carries it, so the
 reviewer checks the target entity and the clue chain but not the lettered
 options.
 The detail panel then shows these groups when the row is a gold record:
 
-- `Task`: the `Full prompt`, the question, the program, and the `Clue chain`,
-  each clue's order, clue type, reduction form, statement, and narrowing counts;
+- `Task`: the `Full prompt`, the question, the program, the `Clue chain`,
+  each clue's order, clue type, reduction form, statement, and narrowing counts,
+  and a `Reference sets` panel when the record declares a named reference set
+  (each declaration's label, category, state scope, condition, declared count,
+  and set clues);
 - `Solution`: the answer, then `Verification` (the record status, who verified
   it and when, the rationale, and the recorded gold-query status, stdout, and
   date), then `Gold query` (the code, its expected stdout, and its hash);
-- `Other`: `Task description` (target category, possible-answer count, reasoning
-  steps, answer meaning and format, geometry requirement, and the uniqueness
-  rule), `Coverage` (the vocabulary cell the record pins), `Excluded` (each
-  expected absence and its reason), `Notes`, and `Environment`.
+- `Other`: `Task description` (target category, state scope, possible-answer
+  count, reasoning steps, answer meaning and format, geometry requirement, and
+  the uniqueness rule), `Coverage` (the vocabulary cell the record pins),
+  `Excluded` (each expected absence and its reason), `Notes`, and `Environment`.
 
 Every panel is a disclosure. The question starts closed because the selected
 task's question is already visible in the task list. `Verification` is the one
@@ -490,26 +521,37 @@ record's entity references against the executed final solid with the filters in
 [`golden/README.md` §4](../pipeline/testing/golden/README.md#4-entity-references):
 `surface_kind`, `curve_kind`, `position`, `centroid_x`, `centroid_y`,
 `centroid_z`, `length`, and `area`, plus the record extensions `axis` (the
-face's outward normal) and `clue_id` (the set an earlier clue left).
-The first evidence reference is orange and labelled `T`. Every other member of
-the record's `answer_equivalent_set` also satisfies every clue, so it is drawn
-in the same orange and labelled `T?`: it could also be the target, while the
-first evidence reference stays the unique target. A pair answer's second
-evidence reference is the reference the question names, so it is labelled
-`Q-ref` and drawn in the same orange: the reviewer sees both ends of the pair.
-Each clue reference takes its clue colour and is labelled `<order>-ref`, so a
-reference never reads as the set the clue leaves. A property or comparison
-clue's narrowed set takes the same clue colour and the bare order, because the
-final solid still carries the reading that narrowed it, so the reviewer sees
-every reconstructible step rather than only the last. A comparison step is
-reconstructed only when its reference resolves to a face, edge, or vertex on
-the final solid; a reference to a region, solid state, feature, CadQuery
-profile, operation, or an unreconstructible earlier set leaves that step
-uncoloured. A relation or provenance step is not reconstructed and shows only
-its reference. An entity that carries several roles is drawn
-once: an answer role beats every clue role, the latest clue step sets the clue
-colour, and the label names every role it carries, such as `Q-ref,1-ref,2-ref`
-or `T,1,2,3-ref`; a membership probe point is a magenta cross labelled `P`, with
+face's outward normal) and `clue_id` (the set an earlier clue left). The first
+evidence reference is orange and labelled `T`. Every other member of the
+record's `answer_equivalent_set` also satisfies every clue, so it is drawn in
+the same orange and labelled `T?`: it could also be the target, while the first
+evidence reference stays the unique target. A pair answer's second evidence
+reference is the reference the question names, so it is labelled `Q-ref` and
+drawn in the same orange: the reviewer sees both ends of the pair. Each clue
+reference takes its clue colour and is labelled `<order>-ref`, so a reference
+never reads as the set the clue leaves. A property or comparison clue's narrowed
+set takes the same clue colour and the bare order, because the final solid still
+carries the reading that narrowed it, so the reviewer sees every reconstructible
+step rather than only the last. A comparison step is reconstructed only when its
+reference resolves to a face, edge, or vertex on the final solid; a reference to
+a region, solid state, feature, CadQuery profile, operation, or an
+unreconstructible earlier set leaves that step uncoloured. A face-adjacency
+relation is reconstructed when both sides resolve, so its narrowed set also
+takes the bare order; any other relation type and every provenance step show
+only their reference. A record that declares a named reference set also draws
+the set: the browser resolves the declaration condition and then each set clue
+against the final solid, and draws every member left after the last set clue in
+that clue's colour. Each member gets its own label: `R1-1`, `R1-2`, and so on,
+so two members never read as two different sets. A later clue that reads the set
+(`reference_set_label`) resolves to the same members and names the set by that
+label, so the set is drawn once per member rather than again as `<order>-ref`. A
+set clue narrows only its own set, never the target candidates. When the
+declaration, a set clue, or the resolved member count is not something the final
+solid reproduces, the set stays uncoloured rather than being drawn with the
+wrong members. An entity that carries several roles is drawn once: an answer
+role beats every clue role, the latest clue step sets the clue colour, and the
+label names every role it carries, such as `Q-ref,1-ref,2-ref` or
+`T,R1-2,3-ref`; a membership probe point is a magenta cross labelled `P`, with
 the label lifted clear of the solid on a leader line so a point inside the shape
 stays visible. Labels keep one screen size as the camera zooms, so a label does
 not cover the shape the reviewer is looking at, and a long merged label shrinks

@@ -1,7 +1,8 @@
 # Shortcut resistance view
 
 **Status:** derived view, 2026-11-25; reviewed by the owner 2026-11-25. The
-conservative passes and the threshold examples are accepted.
+conservative passes and the threshold examples are accepted. The gold-task
+review examples were added 2026-12-02.
 
 A worked table of what the `03b` shortcut-resistance check accepts and rejects.
 Every rule here comes from
@@ -59,6 +60,27 @@ answer. The Phase 2 baseline measures that.
 - Non-shape tasks are out of scope, not failures.
 - An unresolved chain rejects. The check never treats missing provenance as
   evidence of shortcut resistance.
+
+## Gold-task review examples
+
+The structural gate does not inspect the program text, so these records are
+rejected by the gold-task review in the requirement
+([`../shortcut-resistance.md`](../shortcut-resistance.md#gold-task-review)), not
+by a failing verdict in the table above. The floor can pass them, especially
+when a topology change is present.
+
+| Record | Program (abbreviated) | Answer | Why it is rejected |
+|---|---|---|---|
+| `box-with-hole-region-volume` | `box(10, 20, 5)`; `circle(2).cutBlind(-2)` | removed volume `25.13` | Literal `pi * 2^2 * 2`. The chain is `box` and `cutBlind` (2 operations, topology change), so the floor passes, but the built shape is not needed. |
+| `box-with-hole-profile-area` | `circle(2)` | area `12.57` | The CadQuery profile is a 2D sketch; `pi * 2^2` is the literal from the radius. |
+| `path-segment-length` | a line sweep path | length `10` | A path segment is program construction; the length is the `lineTo` literal. |
+| `cadquery-workplane-frame` | `cq.Workplane("XY", origin=(1, 2, 3))` | origin, x direction, normal | The program states the frame; the answer is a text lookup with zero clues. |
+
+`cadquery-selector-result-count-pocketed-box` is not a shortcut case: it is
+rejected by the target-eligibility rule in
+[`../task-structure.md`](../task-structure.md#a-target-survives-program-normalization),
+because the unused `faces()` CadQuery selector does not survive program
+normalization.
 
 ## What this view does not decide
 

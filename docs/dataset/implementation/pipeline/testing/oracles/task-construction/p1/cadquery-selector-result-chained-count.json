@@ -1,0 +1,143 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "cadquery-selector-result-chained-count",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The chained CadQuery selectors feed the chamfer that builds the final shape, so the target CadQuery selector result belongs to the named intermediate state after the box operation; the selected_by relation clue then leaves one of two selector results. The P1 constructor and the selected_by prompt form are unbuilt (P1-W6), so the owner accepted it as design evidence and it waits for construction.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "2",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:702afe8e8eaf632ed624d873e66c2c3e46726d839c1f9a959df3fedc9cefebf8",
+    "program_sha256": "702afe8e8eaf632ed624d873e66c2c3e46726d839c1f9a959df3fedc9cefebf8",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\ntop_edges = top.edges(\"|X\")\nresult = top_edges.chamfer(1)\n"
+  },
+  "task": {
+    "target_category": "cadquery_selector_result",
+    "question": "How many entities did the target CadQuery selector select?",
+    "state_scope": "intermediate",
+    "state_operation": {
+      "category": "operation",
+      "filters": {
+        "method": "box"
+      }
+    },
+    "possible_answer_count": 2,
+    "task_reasoning_step_count": 3,
+    "answer_meaning": "count",
+    "native_answer_format": "integer",
+    "answer_format": "integer",
+    "geometry_required": true,
+    "uniqueness": "The selector chain runs on the solid state after the box operation, and that state has two CadQuery selector results. The target selects the top face and then its two top edges parallel to X; the later chamfer consumes those edges, so the selector result belongs to the named intermediate state. The clue holds only for the edge selector result."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "relation",
+      "clue_reduction_form": "filtered",
+      "statement": "The target CadQuery selector selected an edge whose length is equal to 10.",
+      "check": {
+        "predicate_kind": "relation",
+        "relation_shape": "named",
+        "relation_type": "selected_by",
+        "direction": "object_to_subject",
+        "object": {
+          "category": "edge",
+          "filters": {
+            "measurement": "length",
+            "comparator": "eq",
+            "threshold": "10"
+          }
+        }
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "integer",
+    "value": 2,
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "selected_count",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {
+            "selector_expression": "|X"
+          }
+        },
+        "object": null,
+        "measurement": "selected_count"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {
+            "selector_expression": "|X"
+          }
+        },
+        "value": 2
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 2,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The selected edges are consumed by the chamfer that builds the final shape; the box and the chamfer form a two-operation chain, and the chamfer changes topology, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(len(top_edges.vals()))",
+    "expected_stdout": "2",
+    "sha256": "38299dddf59fe27bbc558db484182ecca87c62bbe9285d932afaaedfdde7fe5a"
+  },
+  "covers": {
+    "target_category": "cadquery_selector_result",
+    "clue_types": [
+      "relation"
+    ],
+    "clue_reduction_forms": [
+      "filtered"
+    ],
+    "answer_meaning": "count",
+    "answer_format": "integer",
+    "task_reasoning_step_count": 3
+  },
+  "excluded": [],
+  "notes": [
+    "The program is a 10 by 20 by 5 box whose two top edges parallel to X are chamfered 1 mm, so the final state is not a plain box.",
+    "`top = box.faces(\">Z\")` and `top_edges = top.edges(\"|X\")` are two top-level assignments, not one chained call: P0 and P1 reject a chained call (`02a-extract-cadquery-ast.md`). The CadQuery selector chain is the two calls in program order, and `top_edges` feeds the chamfer.",
+    "The selector results run on the solid state after the box operation, and the chamfer produces the final state. The target CadQuery selector result therefore belongs to the named intermediate state, not the final one (DS-REQ-08).",
+    "The intermediate state has two CadQuery selector results: the top face and the two top edges parallel to X. The clue reads `selected_by` backwards from the target CadQuery selector result to an edge whose length is 10; the face CadQuery selector result has no selected edge, so it fails.",
+    "The selected_count of the second CadQuery selector result is 2.",
+    "Step count: one relation clue step, one `an edge whose length is equal to 10` reference condition step, and one answer step.",
+    "The `selected_by` relation has no prompt label in `generator/config/prompts.yaml` and the constructor has no CadQuery selector result projection yet, so this is design evidence for P1-W6.",
+    "The question does not restate the state. The fixed frame convention names the task state scope from `state_scope` and `state_operation` (`prompt-content.md` section 1.1), so the appendix would duplicate it; the P1 frame phrase for a CadQuery selector result target is part of the `P1-W6` prompt work."
+  ]
+}

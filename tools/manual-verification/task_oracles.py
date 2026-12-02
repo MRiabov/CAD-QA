@@ -10,6 +10,8 @@ record's verification block through the same helpers the CLI uses, and
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import json
 import threading
 from enum import StrEnum
 from pathlib import Path
@@ -36,6 +38,19 @@ from task_release import DiagnosticEntry, TaskRow
 GOLD_SPLIT = "gold"
 GOLD_SUBSET = "oracle"
 
+#: The record fields the dataset browser draws a gold scene from. A verdict
+#: changes `verification`, which is not here, so accepting a record does not
+#: invalidate the scene the reviewer just approved.
+GOLD_SCENE_FIELDS = frozenset({"program", "task", "reference_sets", "clues", "answer"})
+
+
+def oracle_scene_sha256(oracle: TaskOracle) -> str:
+    """The cache identity of the record fields that determine its scene."""
+
+    payload = oracle.model_dump(mode="json", include=set(GOLD_SCENE_FIELDS))
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
 
 class GoldVerdict(StrEnum):
     """The two verdicts gold mode records on a record."""
@@ -57,11 +72,16 @@ class GoldVerdictRequest(BaseModel):
 class GoldStore:
     """Write accept and reject verdicts into the checked-in record JSON."""
 
-    def __init__(self, directory: Path, reviewer: str) -> None:
+    def __init__(
+        self, directory: Path, reviewer: str, *, recursive: bool = False
+    ) -> None:
         self.directory = directory
         self.reviewer = reviewer
         self._lock = threading.Lock()
-        self._paths = {oracle.slug: path for path, oracle in load_oracles(directory)}
+        self._paths = {
+            oracle.slug: path
+            for path, oracle in load_oracles(directory, recursive=recursive)
+        }
         self._environment: Environment | None = None
 
     def verdict(
@@ -193,12 +213,14 @@ def oracle_row(oracle: TaskOracle) -> TaskRow:
     )
 
 
-def load_oracle_rows(directory: Path) -> list[TaskRow]:
+def load_oracle_rows(directory: Path, *, recursive: bool = False) -> list[TaskRow]:
     """Read every ``*.json`` record in the gold-oracle directory."""
 
     if not directory.is_dir():
         raise SystemExit(f"oracle directory does not exist: {directory}")
-    rows = [oracle_row(oracle) for _, oracle in load_oracles(directory)]
+    rows = [
+        oracle_row(oracle) for _, oracle in load_oracles(directory, recursive=recursive)
+    ]
     if not rows:
         raise SystemExit(f"{directory} has no oracle records")
     return rows

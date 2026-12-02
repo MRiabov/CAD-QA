@@ -25,9 +25,10 @@ TRANSFORM:
   non-empty string variant; every placeholder used, declared, and typed; every
   `label.<table>` table present; every required P0 dataset ID present
 - the first line of `dataset.prompt_shell` is the frame convention from the
-  prompt-content sub-document and is the same for every task; it fixes the
-  direction frame and the task's state scope from `TaskDefinition.state_scope`
-  (P0: final, `DS-REQ-08`)
+  prompt-content sub-document; it fixes the direction frame and the task's
+  state scope from `TaskDefinition.state_scope` (P0: final, `DS-REQ-08`), and a
+  `CadQuery workplane state` answer appends the conditional workplane sentence
+  before the program text
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any
@@ -47,6 +48,9 @@ TRANSFORM:
 - `variant_index = hash(template_id, task_render_seed) mod len(variants)`
 - select templates by part and definition field:
   - prompt layout: `dataset.prompt_shell`
+  - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
+    when `answer_meaning=cadquery_workplane_state`; fill `convention_note` with
+    a leading line break, or empty for every other answer
   - target note: `dataset.target_note.<target_category>` when the category has
     one (`edge`, `vertex`); render it directly after the question, before the
     blank line that starts the clue list
@@ -101,13 +105,21 @@ TRANSFORM:
   exponent (`DS-REQ-14`); a threshold, bound, coordinate, and choice candidate
   keep the recorded canonical text, and a probe point keeps its recorded digits
   without re-rounding
-- render the question, the numbered clue list, and the choice list first; fill
-  `dataset.prompt_shell` in this order: frame line, program text, question, clue
-  list, choice list
+- render the question, the reference-set preamble, the clue block, and the
+  choice list first; fill `dataset.prompt_shell` in this order: frame block,
+  program text, question and preamble, target note, clue block, choice list
 - render clues in canonical order in P0; P1 applies a seeded permutation that
   respects reference dependencies, and clue wording uses presentation positions
-- the frame line is the fixed first line of `dataset.prompt_shell`; it is not a
-  per-task variant
+- when the task binds named reference sets, render the preamble with
+  `dataset.reference_set.preamble.one` or `.many`, then present one clue chain
+  per subject: open each set's chain with its defining condition and then its
+  set clues in canonical order, then the target's chain; prefix each chain with
+  `dataset.clue.group`; omit an empty target chain; number continuously across
+  the chains, and cite a versioned set by the presented item number
+- a task with no named reference set keeps one flat numbered clue list with no
+  chain header
+- the frame block is the fixed first block of `dataset.prompt_shell`; it is not
+  a per-task variant
 - multiple choice: render `choice_pool` in its recorded order with its recorded
   labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
   answer

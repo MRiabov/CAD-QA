@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parse(argv)
     records = [
         record
-        for record in load_oracles(args.directory)
+        for record in load_oracles(args.directory, recursive=args.recursive)
         if args.record is None or record[1].slug == args.record
     ]
     if args.record is not None and not records:
@@ -169,6 +169,14 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         type=Path,
         default=DEFAULT_DIR,
         help="task-construction oracle directory",
+    )
+    parser.add_argument(
+        "--recursive",
+        action="store_true",
+        help=(
+            "also read records in subdirectories, so the P0 parent and the P1 "
+            "design set are checked in one pass"
+        ),
     )
     parser.add_argument("--record", help="check one slug")
     parser.add_argument(

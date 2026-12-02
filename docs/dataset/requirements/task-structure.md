@@ -79,6 +79,18 @@ The rule is deliberately conservative, because a tip cannot be told from a
 smooth pole such as a sphere's pole without a local-geometry measurement the
 graph does not carry.
 
+#### A target survives program normalization
+
+CADEvolve prunes an operation or a CadQuery selector with no dataflow consumer,
+so the program pool never keeps an unused CadQuery selector or a dead
+operation. A target, the operation that produced it, and the CadQuery selector
+that selected it are candidates only when they are on the dataflow that produces
+the final shape or a measurement the task reads. A task about a construct the
+pool prunes is unrealistic: it describes a program the dataset cannot contain,
+so the target is not a candidate. This is why the
+`cadquery-selector-result-count-pocketed-box` record is rejected:
+`selected = result.faces()` feeds nothing.
+
 A task has exactly one task target category. If the answer is a measurement
 taken from an entity, the entity is the task target and the measurement is the
 answer. The task target category is not the answer format.
@@ -94,6 +106,19 @@ A state that an earlier operation produced is not a candidate. The candidate set
 is the entities of the target category in the bound state scope, and `DS-REQ-08`
 fixes that scope: the final state in P0, one named intermediate state in P1, the
 pair in P2. A task never chooses among the states the program passed through.
+
+A candidate must be able to carry the answer meaning. An entity with no value
+for the meaning's measurement is not a possible answer, so the possible-answer
+set is the entities of the target category in the scope that can carry the
+answer, not every entity of the category. This is the set `03b`'s
+`answerCandidates` builds and the set `possible_answer_count` counts.
+
+A feature target's `Volume` answer is the volume of the region the feature
+`adds_material` or `removes_material`. The region carries the volume; the
+operation's `Volume change` is the operation's `Material change` answer and
+is not a feature measurement. A feature question names `the target feature`
+and says added or removed material; the feature kind and its region make the
+answer unique (`DS-REQ-48`).
 
 A target is identified, not narrowed. The question names the target category and
 the state scope; a P0 shape entity is an entity of the final solid state
@@ -182,13 +207,15 @@ independent of the candidate set; that is a lookup, not a reasoning step. A
 computed selection, such as the third from the left or the largest, may leave
 one entity because the one is derived from the set.
 
-A rank is a computed selection with a declared order. It orders the candidate
-set by one **ordering measurement** and one **direction**. The ordering
-measurement is a single per-entity scalar of the target category: `area` on a
-face, `length` on an edge, or a `centroid` X, Y, or Z coordinate on a face, an
-edge, or a vertex. A count, a pair measurement, a tuple such as topology change,
-a volume change, and orientation do not order a rank. The direction is
-`largest` or `smallest`, and the ordinal is 1-based.
+An extreme aggregation measures the target's remaining set by one per-entity
+scalar the target category carries: a feature's material-change volume, a
+face's area, or an edge's length. A rank is a computed selection with a
+declared order. It orders the candidate set by one **ordering measurement** and
+one **direction**. The ordering measurement is a single per-entity scalar of
+the target category: `area` on a face, `length` on an edge, or a `centroid` X,
+Y, or Z coordinate on a face, an edge, or a vertex. A count, a pair measurement,
+a tuple such as topology change, a volume change, and orientation do not order a
+rank. The direction is `largest` or `smallest`, and the ordinal is 1-based.
 
 The ordering measurement and direction are declared in the clue or the
 question, so every input is stated. A set has no order of its own: program
@@ -283,6 +310,9 @@ category, and one condition, so it is a named `filtered` reference: its base set
 is the entities of that category in the state scope that satisfy the condition.
 The declaration is not a task clue, but its condition is a reference condition
 and one task reasoning step, like the one condition a filtered reference states.
+In the prompt, a named set is one clue chain. The chain opens with the
+declaration condition because the set is undefined before it; each set clue then
+narrows it (`prompt-content.md` §4.3).
 Labels are `R1`, `R2`, and so on, in declaration order.
 
 A **set clue** is a task clue whose subject is a named reference set rather than
@@ -304,7 +334,8 @@ reference until that contract lands.
 
 A later clue or the answer step names a set by its label: `face R1`. When it
 must say which version of the set it reads, it also cites the last set clue that
-narrowed it: `the face R1 from clue 2`. The reference form is
+narrowed it: `the face R1 from clue <n>`, where the number is the presented item
+number (`prompt-content.md` §4.3). The reference form is
 `named_reference_set`, and the set is read existentially, like any reference.
 
 A named reference set is read, not traversed. A reference resolves or measures a
@@ -398,7 +429,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Answer meaning | What it describes | Priority |
 |---|---|---|
 | Identity | Which entity is the answer. | P0 |
-| Volume | The volume of a shape. | P0 |
+| Volume | The volume of a shape, or of the region a feature adds or removes (P1 for a feature target). | P0 |
 | Area | An area. | P0 |
 | Length | A length. | P0 |
 | Distance | A distance between two entities or a point and an entity. A vertex or straight-edge pair is derived; a pair with a face or a curved edge is measured by the kernel (`DS-REQ-41`). | P0 |
@@ -408,7 +439,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
 | Position | A point location in space, declared by the question: a face centroid, an edge length centroid, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
 | Extent | A minimum and maximum corner. | P0 |
-| CadQuery workplane state | The frame of a CadQuery workplane. | P1 |
+| CadQuery workplane state | The frame of a CadQuery workplane: origin, local x direction, and normal, all in the program frame. | P1 |
 | Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P0 |
 | Topology change | A change in face, edge, or vertex counts. The question declares the category; the answer is the signed delta for that category. | P0 |
 | Validity | Whether a shape is valid. | P2 |
@@ -438,7 +469,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Answer meaning | Graph element | Declared parameter |
 |---|---|---|
 | Identity | The task target binding. | none |
-| Volume | `Volume` of a solid state or region. | none |
+| Volume | `Volume` of a solid state or region, or of the region a feature adds or removes (`DS-REQ-48`). | none |
 | Area | `Area` of a face, CadQuery profile, or region. | none |
 | Length | `Length` of an edge or path segment. | none |
 | Distance | `Distance` between the bound target and a clue's bound reference set, measured or derived (`DS-REQ-41`). | none |
@@ -448,7 +479,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Membership | The `is_inside` predicate on a solid state. | the point or point probe |
 | Position | `Centroid` of the task target entity or solid state. | face centroid, edge length centroid, vertex point, added/removed material center of mass, or solid state centroid |
 | Extent | `Bounding box`. | none |
-| CadQuery workplane state | `CadQuery workplane frame`. | none |
+| CadQuery workplane state | `CadQuery workplane frame`: origin, local x direction, and normal. | none |
 | Material change | `Volume change`. | none; the sign carries add or remove |
 | Topology change | `Topology change`. | face, edge, or vertex |
 | Validity | `Validity`. | none |
@@ -739,12 +770,17 @@ None.
   in almost every case, so naming it selects everything. The fair answers are
   about the frame — where its origin lies, how its normal is oriented, and how
   far it sits from another frame — and none is expressible today.
-  `CadQuery workplane state` carries the origin and the normal but has no
-  question template. `Position` has no CadQuery workplane origin parameter, and
+  `CadQuery workplane state` carries the origin, local x direction, and normal,
+  and the P1 question template names all three components. A CadQuery
+  workplane-state task uses a CadQuery workplane whose frame the program
+  states — a named workplane such as `XY` or `YZ`, or an explicit `cq.Plane`
+  with `xDir` and `normal`. A face-derived workplane's local x direction is a
+  CadQuery construction choice rather than a program fact, so it is not used for
+  this answer. `Position` has no CadQuery workplane origin parameter, and
   `Angle` covers two faces, two edges, a path tangent, or a planar face and a
-  program axis, with no CadQuery workplane scope. The row therefore leaves P0
-  until an answer meaning reads the frame and a question template names it
-  (`DS-REQ-42`).
+  program axis, with no CadQuery workplane scope. The row therefore leaves P0;
+  P1 carries it with the `CadQuery workplane state` answer and its question
+  template (`DS-REQ-42`).
 
 - **Q5.** *Is a count a clue?* *Resolved 2026-11-29: no.* A count can narrow,
   so the question is not whether it can remove a candidate but whether it earns
@@ -844,5 +880,6 @@ None.
   final solid state, and a solid-state target is `the final solid state`.
   `UF-1` is withdrawn; `UF-2` is implemented.
   A 0-clue CAD feature-added region target is rejected as a construction-only
-  shortcut; a CAD feature-removed region and a clue-bearing region task are
-  unaffected.
+  shortcut; a CAD feature-removed region is not rejected by the condition rule,
+  but it still must not be a literal-answer shortcut, and the 0-clue
+  removed-material volume record was rejected for that reason.

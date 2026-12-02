@@ -3,15 +3,16 @@
   "oracle_kind": "task-construction",
   "slug": "stacked-vertex-position-step-8",
   "verification": {
-    "status": "proposed",
-    "verified_by": null,
-    "verified_at": null,
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
     "rationale": "Hand-authored vertex position task that measures eight reasoning steps. The program places four distinct cuts on one box with CenterOfBoundBox workplanes, so the final solid has twenty-two B-rep vertices, sixteen of them not seam endpoints, and the target is a real three-edge corner of the rectangular pocket. The clue chain compares the vertex with a filtered +x face and two filtered removed-material sets, narrows 16 to 8 to 4 to 2 to 1, and the answer is the surviving vertex point. The region references were rewritten to the removed-material form (DS-REQ-47).",
     "gold_query": {
       "status": "passed",
       "stdout": "{\"x\": \"10\", \"y\": \"-9\", \"z\": \"5\"}",
       "checked_at": "2026-11-29"
-    }
+    },
+    "rejection": null
   },
   "environment": {
     "cadquery_version": "2.8.0",

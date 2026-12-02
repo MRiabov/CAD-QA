@@ -265,8 +265,8 @@ From the CadQuery program runtime extraction result:
 - CadQuery selector result (P1): `selected_count`;
 - point probe: `probe_point`, `distance_to_face_surface`;
 - CadQuery workplane: `workplane_frame`;
-- CAD feature solid state effect delta: `volume_change`, `bounding_box_change`,
-  `topology_change`.
+- Solid state effect delta on the operation: `volume_change`,
+  `bounding_box_change`, `topology_change`.
 
 From the CadQuery program AST extraction result, create only exact derived
 measurements for operation counts or literal facts that the catalog allows. Do
@@ -298,7 +298,11 @@ consumes no runtime CadQuery selector result (`DS-REQ-40`).
 - A runtime frame without a CadQuery workplane in the AST extraction result
   rejects the graph.
 
-## CAD feature solid state effect deltas
+## Operation solid state effect deltas
+
+The effect is measured on the operation that produces the state, not on the
+feature it creates. A feature's material-change volume is the `volume` of its
+region (`DS-REQ-48`).
 
 - Create one effect measurement set for every solid state producing operation
   with a captured effect.

@@ -469,6 +469,34 @@ def test_gold_scene_colours_the_record_target(tmp_path: Path) -> None:
     assert "T,1" in {label.text for label in scene.labels}
 
 
+def test_gold_scene_cache_follows_a_record_edit(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    directory = tmp_path / "oracles"
+    shutil.copytree(ORACLES, directory)
+    rows = load_oracle_rows(directory, recursive=True)
+    index = TaskIndex(rows, tmp_path / "cache", "gold")
+    task_id = "face-named-set-nearest-step-6"
+
+    first = index.scene(task_id)
+    first_target = next(
+        label.position for label in first.labels if "T" in label.text.split(",")
+    )
+    assert first_target[0] == pytest.approx(-10.0)
+
+    row = index.by_id[task_id]
+    assert row.oracle is not None
+    descriptor = row.oracle.answer.evidence_refs[0].subject
+    assert descriptor is not None
+    descriptor.filters["area"] = "162"
+
+    second = index.scene(task_id)
+    second_target = next(
+        label.position for label in second.labels if "T" in label.text.split(",")
+    )
+    assert second_target[2] == pytest.approx(2.5)
+    assert len(list((tmp_path / "cache").glob("*.json"))) == 2
+
+
 def test_gold_scene_labels_every_member_of_a_reference_set(tmp_path: Path) -> None:
     pytest.importorskip("cadquery")
     index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")

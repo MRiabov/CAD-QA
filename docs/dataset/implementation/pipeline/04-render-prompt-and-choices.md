@@ -13,7 +13,9 @@ and, for multiple choice, the rendered choice set.
   1.1. It is fixed, not a per-task variant. It names the direction frame and
   the task's state scope from `TaskDefinition.state_scope`; P0 fills the final
   solid state for the faces, edges, and vertices the task refers to
-  (`DS-REQ-08`).
+  (`DS-REQ-08`). A `CadQuery workplane state` answer appends the conditional
+  workplane sentence to the same block, so the local x direction is defined
+  before the question; every other answer leaves the block unchanged.
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -76,26 +78,54 @@ Rendering may not invent a value. A projection that needs a field the definition
 does not carry is a `03b` construct task definitions defect, not a rendering
 decision.
 
-## Rendering the reference-set part
+## Rendering the reference-set preamble and clue chains
 
-When `reference_sets` is non-empty, `04` renders one line per set before the
-clue list:
+When `reference_sets` is non-empty, `04` renders a preamble sentence after the
+question, in the same paragraph, and presents the clue list as one clue chain
+per subject:
 
 ```text
-Face R1 is a face whose area centroid Y coordinate is greater than 49.14.
+What is the area of the target face? Face R1 is not the target face, but you need it to solve the task:
+
+Face R1:
+1. Face R1 is a face whose area is greater than 30.
+2. Face R1 has an area less than 150.
+3. Face R1 has an area greater than 60.
+
+Target face:
+4. The target face is adjacent to face R1 from clue 3.
+5. The area of the target face is greater than 100.
+6. The area of the target face is less than 180.
 ```
 
-The label, category, and declaration condition come from the typed binding. The
-declaration is one condition; it is not a numbered clue. A named set is never a
-task target, so no question asks for it. The part is absent when the task binds
-no named set.
+The preamble selects `dataset.reference_set.preamble.one` for one set and
+`.many` for several. Its set list is each set's capitalized category and label,
+joined with a comma and a space; the predicate noun is the first set's
+`label.target_category` row, or its `label.category_plural` row when there are
+several sets. The clue list is one clue chain per subject. A chain starts with
+`dataset.clue.group`: the set's reference phrase or the target phrase without
+its determiner, capitalized, then a colon. The chain's items are the conditions
+that define and narrow its subject, in reasoning order. A named set is undefined
+until its declaration condition runs, so that condition opens the set's chain;
+each set clue follows in canonical order. The target is already defined by the
+question and the frame convention, so its chain begins with its first target
+clue; a target chain with no target clue is omitted. Chains follow set
+declaration order, then the target. Numbering is continuous across the chains,
+and a `from clue N` citation uses the presented number, not the canonical clue
+order. The label, category, and declaration condition come from the typed
+binding. The declaration is a reference condition, not a task clue; as the set's
+defining condition it opens the set's chain. A named set is never a task target,
+so no question asks for it. The preamble and the chains are absent when the task
+binds no named set; the clue list is then one flat numbered list.
 
 ## Rendering the clue list and the choice block
 
-- The clue list is one numbered item per `TaskClue`, in the definition's
-  canonical order. The template is selected by the clue's typed check shape
-  (the selection table in [`../prompt-templates.md`](../prompt-templates.md)
-  section 6), and every placeholder is filled from typed definition fields.
+- The clue list is one clue chain per subject. A task with named sets presents
+  each set's chain (its defining condition, then its set clues) and then the
+  target's chain; the numbering is continuous across the chains. The template is
+  selected by the clue's typed check shape (the selection table in
+  [`../prompt-templates.md`](../prompt-templates.md) section 6), and every
+  placeholder is filled from typed definition fields.
 - A clue subject is the task target, rendered as `the target <category>`. A
   set clue's subject is its named reference set, rendered as `face R1`; it is
   not `the target <category>`. A region target is the exception: its
@@ -105,7 +135,8 @@ no named set.
 - A reference clue's `reference` is a noun phrase built from its `BindingRef`
   and clue reduction form. A `named_reference_set` reference renders as
   `face R1`, or `the face R1 from clue <n>` when the definition names the
-  version; it is not a filtered noun phrase. `04` has no graph: the reference
+  version, where `n` is the presented item number; it is not a filtered noun
+  phrase. `04` has no graph: the reference
   set's size is the number of entity references the clue result carries, one
   per bound member, and the determiner follows it: `the` for one member, the
   indefinite article (`a` or `an`, by the first sound of the phrase) for
@@ -147,10 +178,10 @@ no named set.
   `04` never renders a small or large magnitude as `1e-09` or `2.238e+04`. A
   probe point keeps its recorded digits and is not re-rounded, but it is still
   written in full.
-- The prompt shell is filled last, in the order frame line, program text,
-  question, clue list, choice list. The program text's single trailing newline
-  is removed so the closing fence follows it; everything else is inserted
-  unchanged.
+- The prompt shell is filled last, in the order frame block, program text,
+  question and reference-set preamble, target note, clue block, choice list.
+  The program text's single trailing newline is removed so the closing fence
+  follows it; everything else is inserted unchanged.
 
 ## Rendering inputs
 
@@ -202,7 +233,10 @@ placeholder forms, label tables, and validation rules are in
   rather than the task target.
 - The prompt shell's `state_scope` is filled from `TaskDefinition.state_scope`.
   P0 has one value, `final`; a later scope needs its own phrase and stops the
-  render until it has one.
+  render until it has one. `convention_note` is filled from
+  `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
+  answer and is empty otherwise; the empty value leaves the frame block
+  byte-identical for every other task.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -213,8 +247,10 @@ placeholder forms, label tables, and validation rules are in
 - The YAML is answer-free. It must not contain gold answers, hidden identifiers,
   or generated answer data.
 - P2 near-miss choice copy uses the same template mechanism.
-- The frame convention is the first line of `dataset.prompt_shell` and matches
-  `prompt-content.md` section 1.1. It is fixed, not a per-task variant.
+- The frame convention is the first block of `dataset.prompt_shell` and matches
+  `prompt-content.md` section 1.1. It is fixed, not a per-task variant; the
+  CadQuery workplane sentence is the one conditional part, selected by answer
+  meaning.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.
 

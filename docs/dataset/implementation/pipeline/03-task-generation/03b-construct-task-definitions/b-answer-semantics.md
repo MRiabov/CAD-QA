@@ -173,7 +173,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Answer meaning | Answer value | Evidence |
 |---|---|---|
 | Identity | The entity the whole answer-equivalent set shares. | The set and the binding. |
-| Volume | The volume of the bound solid state. | Kernel volume. |
+| Volume | The volume of the bound solid state, or of the region the bound feature adds or removes. | Kernel volume of the solid state or region. |
 | Area | The area of the bound face or CadQuery profile. | Kernel area. |
 | Length | The length of the bound edge or path segment. | Kernel length. |
 | Distance | The smallest `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. It is the measured residue row or the derived vertex/straight-edge predicate (`DS-REQ-41`). | The `distance` measurement row for that pair, or the derived rule and its primitive references. |

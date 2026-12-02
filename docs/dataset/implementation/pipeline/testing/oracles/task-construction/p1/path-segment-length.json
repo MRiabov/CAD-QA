@@ -1,0 +1,108 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "path-segment-length",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the record is gold-query-checked; its rejection and the matrix name the work that must land before it can be accepted and constructed.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "10",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": {
+      "reason": "bloody which? there are multiple!",
+      "rejected_by": "maksym",
+      "rejected_at": "2026-12-02"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:a504d18d0ede8a7a92ae4b58df9e8a9b8eb6e3ad9126da6ccd50ef7992d5b7ae",
+    "program_sha256": "a504d18d0ede8a7a92ae4b58df9e8a9b8eb6e3ad9126da6ccd50ef7992d5b7ae",
+    "text": "import cadquery as cq\n\npath_plane = cq.Workplane(\"XY\")\npath = path_plane.lineTo(10, 0)\nprofile_plane = cq.Workplane(\"YZ\")\nprofile = profile_plane.circle(1)\nresult = profile.sweep(path)\n"
+  },
+  "task": {
+    "target_category": "path_segment",
+    "question": "What is the length of the target path segment?",
+    "state_scope": "final",
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "length",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "The path is one straight line from (0, 0) to (10, 0), so it has one path segment and the question identifies it."
+  },
+  "reference_sets": [],
+  "clues": [],
+  "answer": {
+    "value_kind": "number",
+    "value": "10",
+    "unit": "millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "length",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "cadquery_path_segment",
+          "filters": {}
+        },
+        "object": null,
+        "measurement": "length"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "cadquery_path_segment",
+          "filters": {}
+        },
+        "value": "10"
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(canon(path.val().Length()))",
+    "expected_stdout": "10",
+    "sha256": "b53db739e0fb32bdefce3753d783b80e6c13a649fa2d0b08b412106d6e16e83e"
+  },
+  "covers": {
+    "target_category": "path_segment",
+    "clue_types": [],
+    "clue_reduction_forms": [],
+    "answer_meaning": "length",
+    "answer_format": "number",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "The path is the sweep path; its single line segment has length 10.",
+    "The reference form for a path is still missing; this record uses the target phrase, not a reference phrase (reference-forms.md P1).",
+    "Step count: one answer step; a 0-clue task is valid because the category has one candidate.",
+    "Also a construction-only shortcut: a path segment is program construction, so its length is readable from the lineTo literal. It is not replaced; the P1 vocabulary matrix records the path-segment row as a gap until a shape-derived path measurement exists.",
+    "The owner's ambiguity is the circular profile: the program also builds it, and a circle is a wire/path, so \"the target path segment\" did not say the segment belongs to the sweep path. The graph keeps a CadQuery profile apart from a path, but the prompt phrase did not."
+  ],
+  "shortcut_resistance": {
+    "dependency_operation_count": 1,
+    "topology_dependency": false,
+    "verdict": "fail",
+    "reason": "The path segment is program construction; its length is the lineTo literal, one operation with no topology change."
+  }
+}

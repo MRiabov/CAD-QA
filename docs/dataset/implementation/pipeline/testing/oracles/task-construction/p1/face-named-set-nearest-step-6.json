@@ -1,0 +1,221 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "face-named-set-nearest-step-6",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "49.5",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "program_sha256": "9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 10, 5)\ntop_front = box.edges(\">Z and >Y\")\nchamfer1 = top_front.chamfer(1)\ntop_right = chamfer1.edges(\">Z and >X\")\nresult = top_right.chamfer(2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "What is the area of the target face?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 6,
+    "answer_meaning": "area",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "Face R1 is declared with area above 90, leaving 200, 162, and 98. Set clue 1 (area below 181) keeps 162 and 98. The target face is adjacent to face R1, which leaves 26.16, 27.58, 49.5, 30, and 200; area above 35 leaves 49.5 and 200, and area below 95 keeps 49.5. Without the set clue the un-narrowed set leaves 49.5 and 79.5, without the reader the two target clues also leave 49.5 and 79.5, and without either target clue the chain leaves more than one face, so every clue is necessary."
+  },
+  "reference_sets": [
+    {
+      "label": "R1",
+      "category": "face",
+      "state_scope": "final",
+      "statement": "Face R1 is a face whose area is greater than 90.",
+      "declaration": {
+        "category": "face",
+        "filters": {
+          "measurement": "area",
+          "comparator": "gt",
+          "threshold": "90"
+        }
+      },
+      "declared_count": 3,
+      "clue_orders": [
+        1
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "subject": {
+        "subject_kind": "reference_set",
+        "label": "R1"
+      },
+      "statement": "Face R1 has an area less than 181.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "181",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 3,
+        "after": 2
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "relation",
+      "clue_reduction_form": "named_reference_set",
+      "statement": "The target face is adjacent to face R1.",
+      "check": {
+        "predicate_kind": "relation",
+        "relation_shape": "named",
+        "relation_type": "adjacent_to",
+        "direction": "subject_to_object",
+        "object": {
+          "category": "face",
+          "filters": {
+            "reference_set_label": "R1"
+          }
+        }
+      },
+      "narrows": {
+        "before": 8,
+        "after": 5
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is greater than 35.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "gt",
+        "axis": null,
+        "threshold": "35",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 5,
+        "after": 2
+      }
+    },
+    {
+      "order": 4,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is less than 95.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "95",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "49.5",
+    "unit": "square_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "area",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "value": "49.5"
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The target face's chain is the box and the two chamfers; a chamfer is topology-changing, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "def edge_key(edge):\n    center = edge.Center()\n    return (canon(center.x), canon(center.y), canon(center.z), canon(edge.Length()))\n\ndef adjacent(left, right):\n    return bool({edge_key(e) for e in left.Edges()} & {edge_key(e) for e in right.Edges()})\n\nfaces = result.faces().vals()\nr1 = [i for i, f in enumerate(faces) if 90 < f.Area() < 181]\ntargets = [i for i, f in enumerate(faces) if i not in r1 and any(adjacent(f, faces[j]) for j in r1)]\ntargets = [i for i in targets if faces[i].Area() > 35]\ntargets = [i for i in targets if faces[i].Area() < 95]\nprint(canon(faces[targets[0]].Area()))",
+    "expected_stdout": "49.5",
+    "sha256": "bb8a5f9608cdae0b041e61864e2e8dcc303bbf10cc8be548569eb2d9c77d13e4"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property",
+      "relation",
+      "property",
+      "property"
+    ],
+    "clue_reduction_forms": [
+      "named_reference_set"
+    ],
+    "answer_meaning": "area",
+    "answer_format": "number",
+    "task_reasoning_step_count": 6
+  },
+  "excluded": [],
+  "notes": [
+    "The declaration is one reference condition step; the set clue is one clue step; the reader and two target clues are three clue steps; the answer is one step.",
+    "Face R1 is not the target; the task never asks for it (task-structure.md section 2.2 and Q10).",
+    "Step count: four clue steps, one declaration step, and one answer step.",
+    "Every clue is necessary and none is vacuous. Without the set clue the un-narrowed R1 leaves 49.5 and 79.5; without the reader the two target clues also leave 49.5 and 79.5; without area above 35 the chain leaves four faces; without area below 95 it leaves 49.5 and 200.",
+    "Every threshold sits between adjacent candidate areas: 90 between 79.5 and 98, 181 between 162 and 200, 35 between 30 and 49.5, and 95 between 79.5 and 98."
+  ]
+}

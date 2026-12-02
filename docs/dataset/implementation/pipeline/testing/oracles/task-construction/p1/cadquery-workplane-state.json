@@ -1,0 +1,137 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "cadquery-workplane-state",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the record is gold-query-checked; its rejection and the matrix name the work that must land before it can be accepted and constructed.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "{\"normal\":{\"x\":\"0\",\"y\":\"0\",\"z\":\"1\"},\"origin\":{\"x\":\"1\",\"y\":\"2\",\"z\":\"3\"},\"x_direction\":{\"x\":\"1\",\"y\":\"0\",\"z\":\"0\"}}",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": {
+      "reason": "Also, would I add:\n{\"normal\":{\"x\":\"0\",\"y\":\"0\",\"z\":\"1\"},\"origin\":{\"x\":\"1\",\"y\":\"2\",\"z\":\"3\"},\"x_direction\":{\"x\":\"1\",\"y\":\"0\",\"z\":\"0\"}}",
+      "rejected_by": "maksym",
+      "rejected_at": "2026-12-02"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:eebb5e5d34334abed56e3f2f7ca3808d42fa6b3a8d9a32cdca9b87f0e0415cd9",
+    "program_sha256": "eebb5e5d34334abed56e3f2f7ca3808d42fa6b3a8d9a32cdca9b87f0e0415cd9",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\", origin=(1, 2, 3))\nresult = wp.box(10, 10, 10)\n"
+  },
+  "task": {
+    "target_category": "cadquery_workplane",
+    "question": "What is the state of the target CadQuery workplane?",
+    "convention_note": "A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.",
+    "state_scope": "final",
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "cadquery_workplane_state",
+    "native_answer_format": "structured",
+    "answer_format": "structured",
+    "geometry_required": false,
+    "uniqueness": "The program names one CadQuery workplane, so the question identifies it without a clue."
+  },
+  "reference_sets": [],
+  "clues": [],
+  "answer": {
+    "value_kind": "structured",
+    "value": {
+      "origin": {
+        "x": "1",
+        "y": "2",
+        "z": "3"
+      },
+      "x_direction": {
+        "x": "1",
+        "y": "0",
+        "z": "0"
+      },
+      "normal": {
+        "x": "0",
+        "y": "0",
+        "z": "1"
+      }
+    },
+    "unit": null,
+    "tolerance": null,
+    "scoring_rule": "structured_exact",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "workplane_frame",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "cadquery_workplane",
+          "filters": {}
+        },
+        "object": null,
+        "measurement": "workplane_frame"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "cadquery_workplane",
+          "filters": {}
+        },
+        "value": {
+          "origin": {
+            "x": "1",
+            "y": "2",
+            "z": "3"
+          },
+          "x_direction": {
+            "x": "1",
+            "y": "0",
+            "z": "0"
+          },
+          "normal": {
+            "x": "0",
+            "y": "0",
+            "z": "1"
+          }
+        }
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "origin = wp.plane.origin\nxdir = wp.plane.xDir\nnormal = wp.plane.zDir\nprint(json.dumps({\"origin\": {\"x\": canon(origin.x), \"y\": canon(origin.y), \"z\": canon(origin.z)}, \"x_direction\": {\"x\": canon(xdir.x), \"y\": canon(xdir.y), \"z\": canon(xdir.z)}, \"normal\": {\"x\": canon(normal.x), \"y\": canon(normal.y), \"z\": canon(normal.z)}}, sort_keys=True, separators=(\",\", \":\")))",
+    "expected_stdout": "{\"normal\":{\"x\":\"0\",\"y\":\"0\",\"z\":\"1\"},\"origin\":{\"x\":\"1\",\"y\":\"2\",\"z\":\"3\"},\"x_direction\":{\"x\":\"1\",\"y\":\"0\",\"z\":\"0\"}}",
+    "sha256": "562f361b2a467969ef9db728d1a2e7493fcae46b5d3139f3ccaa5c1f607179e1"
+  },
+  "covers": {
+    "target_category": "cadquery_workplane",
+    "clue_types": [],
+    "clue_reduction_forms": [],
+    "answer_meaning": "cadquery_workplane_state",
+    "answer_format": "structured",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "Superseded by cadquery-workplane-frame after the owner rejected the original question; this record is review history.",
+    "The frame is the program's stated XY frame at origin (1, 2, 3): origin, x direction, and normal.",
+    "A CadQuery workplane state answer is the frame the program states, so geometry_required is false (a-contruction.md, geometry requirement).",
+    "Step count: one answer step; a 0-clue task is valid because the category has one candidate."
+  ],
+  "shortcut_resistance": {
+    "dependency_operation_count": 0,
+    "topology_dependency": false,
+    "verdict": "not_applicable",
+    "reason": "geometry_required is false: the answer is the frame the program states, so R-5 does not apply."
+  }
+}

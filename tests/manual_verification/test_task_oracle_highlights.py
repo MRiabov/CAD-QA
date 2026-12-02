@@ -10,7 +10,12 @@ import pytest
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
 sys.path.insert(0, str(TOOLS))
 
-from task_geometry import face_center, vertex_is_real_corner
+from task_geometry import (
+    face_center,
+    face_fingerprint,
+    seam_entity_fingerprints,
+    vertex_is_real_corner,
+)
 from task_oracle_highlights import (
     PROBE_COLOR,
     SolidIndex,
@@ -38,7 +43,7 @@ ORACLES = (
 @pytest.fixture(scope="module")
 def oracles() -> dict[str, TaskOracle]:
     pytest.importorskip("cadquery")
-    return {oracle.slug: oracle for _, oracle in load_oracles(ORACLES)}
+    return {oracle.slug: oracle for _, oracle in load_oracles(ORACLES, recursive=True)}
 
 
 def highlights(
@@ -62,6 +67,18 @@ def _token(
 
     return {
         key: value for key, value in scene.items() if token in value.label.split(",")
+    }
+
+
+def _set_members(
+    scene: dict[tuple[str, str], Highlight], label: str
+) -> dict[tuple[str, str], Highlight]:
+    """The entities carrying one member label of a named reference set."""
+
+    return {
+        key: value
+        for key, value in scene.items()
+        if any(token.startswith(f"{label}-") for token in value.label.split(","))
     }
 
 
@@ -97,26 +114,78 @@ def test_pair_answer_colours_the_target_and_the_question_reference(
     assert len(_labelled(scene, "Q-ref,1-ref")) == 1
 
 
-def test_earlier_clue_reference_colours_the_earlier_set(
+def test_earlier_clue_reference_and_relation_set_are_both_drawn(
     oracles: dict[str, TaskOracle],
 ) -> None:
     scene = highlights(oracles, "box-with-hole-face-area-earlier-clue")
 
-    # Clue 1 is a property, so its four survivors are reconstructed. Clue 2 is
-    # a relation against that set: its reference is labelled 2-ref and the
-    # relation's own result is left uncoloured because the final solid has no
-    # reconstructed set for a relation step.
+    # Clue 1 is a property, so its four survivors are reconstructed. Clue 2
+    # reads that set as its reference, so the reference is labelled 2-ref on
+    # all four. The relation itself is face adjacency, which the final solid
+    # can evaluate: only the cylinder and the hole floor share an edge, so the
+    # relation set is labelled 2 on those two. Clue 3 then keeps the cylinder.
     assert len(_token(scene, "1")) == 4
     assert len(_token(scene, "2-ref")) == 4
-    assert _token(scene, "2") == {}
-    assert _token(scene, "3") == {}
-    target = _labelled(scene, "T,1,2-ref")
+    assert len(_token(scene, "2")) == 2
+    assert len(_token(scene, "3")) == 1
+    target = _labelled(scene, "T,1,2,3,2-ref")
     assert len(target) == 1
     assert next(iter(target))[0] == "face"
     assert next(iter(target.values())).color == TARGET_COLOR
-    # The non-target members of the clue-1 set carry the earlier set and the
-    # clue-2 reference.
-    assert len(_labelled(scene, "1,2-ref")) == 3
+    # The two side faces survive clue 1 and are references, but neither is in
+    # the adjacency set; the floor carries both the relation set and reference.
+    assert len(_labelled(scene, "1,2-ref")) == 2
+    assert len(_labelled(scene, "1,2,2-ref")) == 1
+
+
+def test_aggregated_reference_selects_only_the_extreme_member(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "face-adjacent-to-largest")
+    oracle = oracles["face-adjacent-to-largest"]
+    shape = execute_program(oracle.program.text)
+    areas = {face_fingerprint(face): face.Area() for face in shape.Faces()}
+
+    # Clue 1 leaves six faces. Clue 2's reference is the largest of them, the
+    # 98 face, not the whole set.
+    assert len(_token(scene, "1")) == 6
+    references = _token(scene, "2-ref")
+    assert len(references) == 1
+    assert round(areas[next(iter(references))[1]], 4) == 98.0
+
+    # Face adjacency then leaves the three faces touching that anchor, and
+    # clue 3 keeps the target. Each step narrows.
+    assert sorted(round(areas[key[1]], 3) for key in _token(scene, "2")) == [
+        27.577,
+        30.0,
+        49.5,
+    ]
+    assert len(_token(scene, "3")) == 1
+    assert len(_labelled(scene, "T,1,2,3")) == 1
+
+
+def test_named_set_relation_reconstructs_later_target_sets(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "face-named-set-nearest-step-6")
+    oracle = oracles["face-named-set-nearest-step-6"]
+    shape = execute_program(oracle.program.text)
+    areas = {face_fingerprint(face): face.Area() for face in shape.Faces()}
+
+    # R1 is a set, not a unique entity: each member carries its own label.
+    members = _set_members(scene, "R1")
+    assert sorted(round(areas[key[1]], 4) for key in members) == [98.0, 162.0]
+    assert {value.label for value in members.values()} == {"R1-1", "R1-2"}
+
+    # The adjacency clue is evaluated, so the later property clues are drawn:
+    # five faces touch R1, three survive the >35 step, and one survives <95.
+    assert len(_token(scene, "2")) == 5
+    assert sorted(round(areas[key[1]], 3) for key in _token(scene, "3")) == [
+        49.5,
+        200.0,
+    ]
+    assert len(_token(scene, "4")) == 1
+    assert len(_labelled(scene, "T,2,3,4")) == 1
 
 
 def test_membership_probe_is_a_point_marker(oracles: dict[str, TaskOracle]) -> None:
@@ -146,12 +215,21 @@ def test_vertex_target_and_filtered_face_references(
     # Clue 1 compares the vertex X with a +X face, and clue 2 is a property, so
     # both sets are reconstructed. Clues 3 and 4 reference regions, which the
     # final solid does not carry, so those steps stay uncoloured.
-    assert len(_token(scene, "1")) == 10
+    assert len(_token(scene, "1")) == 8
     assert len(_token(scene, "2")) == 4
     assert _token(scene, "3") == {}
     assert _token(scene, "4") == {}
     references = _labelled(scene, "1-ref")
     assert {key[0] for key in references} == {"face"}
+
+    # A seam endpoint is a representation artifact, not a candidate, so the
+    # scene must not label one (task-structure.md section 2.1).
+    shape = execute_program(oracles["stacked-vertex-position-step-8"].program.text)
+    _, seam_vertices = seam_entity_fingerprints(shape)
+    labelled = {key[1] for key in _token(scene, "1")} | {
+        key[1] for key in _token(scene, "2")
+    }
+    assert not labelled & seam_vertices
 
 
 def test_every_plus_x_reference_face_carries_the_label(
@@ -201,6 +279,66 @@ def test_two_clues_naming_one_entity_keep_both_labels(
     assert _labelled(scene, "1-ref") == {}
     assert _labelled(scene, "2-ref") == {}
     assert len(_labelled(scene, "T")) == 1
+
+
+def test_named_reference_set_is_drawn_after_its_set_clues(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    scene = highlights(oracles, "face-named-set-nearest-step-7")
+    oracle = oracles["face-named-set-nearest-step-7"]
+    shape = execute_program(oracle.program.text)
+    areas = {face_fingerprint(face): face.Area() for face in shape.Faces()}
+
+    members = _set_members(scene, "R1")
+    assert {key[0] for key in members} == {"face"}
+    # The declaration keeps the faces above 30, clue 1 drops the 162 and 49.5
+    # faces, and clue 2 drops the 49.5 face, so the set ends at 98 and 79.5.
+    assert sorted(round(areas[key[1]], 4) for key in members) == [79.5, 98.0]
+    # Clue 3 reads the set by label; the set is drawn once, per member.
+    assert {value.label for value in members.values()} == {"R1-1", "R1-2"}
+    assert {value.color for value in members.values()} == {CLUE_COLORS[1]}
+    # A set clue narrows only its own set, never the target candidates.
+    assert _token(scene, "1") == {}
+    assert _token(scene, "2") == {}
+    assert len(_token(scene, "T")) == 1
+
+
+def test_named_reference_set_that_skips_a_clue_is_not_drawn(
+    oracles: dict[str, TaskOracle],
+) -> None:
+    oracle = oracles["face-named-set-nearest-step-7"]
+    # A record whose declared count disagrees with the final solid is not drawn
+    # rather than drawn with a different set, so the reviewer sees the defect.
+    oracle.reference_sets[0].declared_count = 4
+    try:
+        scene = highlights(oracles, "face-named-set-nearest-step-7")
+    finally:
+        oracle.reference_sets[0].declared_count = 5
+
+    assert _set_members(scene, "R1") == {}
+
+
+def test_a_reference_set_label_merges_with_a_clue_role() -> None:
+    merged = merge_highlight(
+        Highlight(
+            key="set-R1-2",
+            label="R1-2",
+            detail="member 2 of reference set R1",
+            color=CLUE_COLORS[1],
+            rank=3,
+        ),
+        Highlight(
+            key="clue-3",
+            label="3-ref",
+            detail="the target face is adjacent to face R1 from clue 2.",
+            color=CLUE_COLORS[2],
+            rank=4,
+        ),
+    )
+
+    assert merged.label == "R1-2,3-ref"
+    assert merged.detail == "reference set R1-2 and the reference of clue 3"
+    assert merged.color == CLUE_COLORS[2]
 
 
 def test_a_target_that_is_also_a_reference_keeps_both_labels() -> None:

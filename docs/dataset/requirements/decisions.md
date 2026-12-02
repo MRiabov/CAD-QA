@@ -1152,3 +1152,33 @@ numbers are the citation keys and never change meaning.
   mirrors, `prompts.yaml`, `03b`, `04`, the graph region attribute, and the
   region oracles carry the rule. `MC-113` closes. A region target whose sign is
   missing is a construction defect, not a prompt that falls back to "region".
+
+---
+
+## DS-REQ-48 — A feature target's volume is its material-change region
+
+- **Status:** accepted (2026-12-02).
+- **Context:** The 2026-12-02 P1 review rejected three feature gold tasks:
+  `feature-largest-removed-volume`, `feature-cutblind-provenance`, and
+  `feature-circular-cadquery-profile-provenance`. Each asked a feature
+  question, stated the clue condition in the question, and answered with the
+  operation's `volume_change`. `graph-content.md` §4 stores `Volume change` on
+  the operation, not the feature, and no feature measurement carried the
+  answer, so the records were not constructible from the graph. The questions
+  also asked for a positive "volume removed" while the answer was the signed
+  operation `Volume change`, and the answers were literal products of the
+  program arguments.
+- **Decision:** A feature target's `Volume` answer is the volume of the region
+  the feature `adds_material` or `removes_material`. The graph stores the
+  volume on the region; the answer resolver reads it through the relation. The
+  operation's `Volume change` remains the operation's `Material change` answer
+  and is not a feature measurement. A feature question names `the target
+  feature` and says added or removed material; it does not state the clue
+  condition. A feature's possible-answer set is the features in the state scope
+  whose material-change region can carry the answer.
+- **Consequences:** `task-structure.md` §2.1 and §2.4.1, `graph-content.md` §4,
+  `views/capability-coverage.md`, `b-answer-semantics.md`, `prompt-content.md`
+  §3, `views/reference-forms.md`, the P1 `03b` resolver, and the P1 gold set
+  carry the rule. The three operation-effect feature records are rejected and
+  superseded by clipped or overlapping feature records. `DS-REQ-43`'s "feature
+  measurement" is this region volume.

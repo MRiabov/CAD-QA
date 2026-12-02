@@ -39,6 +39,40 @@ func stateScopePhrase(scope iocontracts.StateScope) (string, error) {
 	}
 }
 
+// cadQueryWorkplaneConventionTemplateID is the conditional sentence added to the fixed
+// frame convention for a CadQuery workplane state answer. It defines the
+// CadQuery workplane's local x direction, which origin and normal do not determine
+// (prompt-content.md section 1.1).
+const cadQueryWorkplaneConventionTemplateID = "dataset.prompt_shell.workplane_convention"
+
+// renderConventionNote returns the CadQuery workplane sentence prefixed with the line
+// break that places it in the frame block, or the empty string for every other
+// answer. The CadQuery workplane state is the only answer that reports a CadQuery workplane
+// frame, so every other prompt keeps the fixed block unchanged.
+func renderConventionNote(
+	dataset iocontracts.PromptNamespace,
+	definition iocontracts.TaskDefinition,
+	seed uint64,
+) (string, error) {
+	if definition.AnswerMeaning != iocontracts.AnswerWorkplaneState {
+		return "", nil
+	}
+	template, ok := dataset.Templates[cadQueryWorkplaneConventionTemplateID]
+	if !ok {
+		return "", fmt.Errorf("prompts.yaml has no %s template", cadQueryWorkplaneConventionTemplateID)
+	}
+	note, err := renderTemplate(
+		template,
+		cadQueryWorkplaneConventionTemplateID,
+		seed,
+		map[string]placeholderValue{},
+	)
+	if err != nil {
+		return "", err
+	}
+	return "\n" + note, nil
+}
+
 // targetCategoryLabel selects the prompt label for a target category. A region
 // target uses its sign: added material or removed material. A region target
 // without a sign is a construction defect, never a "region" fallback.

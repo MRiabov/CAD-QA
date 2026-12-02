@@ -74,6 +74,16 @@ clue-render tests pin the closed connector vocabulary of `DS-ADR-26`: a change
 to `facing`, the touching form, `whose`, or the earlier-clue plural is a
 renderer change and shows up there, not in a `prompts.yaml` template.
 
+`test_04_reference_set_chains` — a definition with one named reference set
+renders the preamble after the question in the same paragraph, then one clue
+chain per subject. The set header is `Face R1:`; its chain opens with the
+declaration condition, the set clues follow in canonical order, and the target
+chain follows. Every item carries one continuous number across the chains, and a
+versioned set reference cites the presented number, not the canonical clue
+order. A definition with two sets renders the plural preamble and one chain per
+set in declaration order. A definition with no named set renders no preamble and
+no header.
+
 `test_04_plain_decimal_text` — a threshold of `1e-09` renders `0.000000001` and
 a threshold of `22384` renders `22380`, both outside the program fence; a
 coordinate rendered from a tiny value has no exponent in any component; and a

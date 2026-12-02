@@ -113,6 +113,10 @@ function TaskDescriptionContent({ oracle }: { oracle: OracleRecord }) {
     answer.tolerance === null
       ? "exact"
       : `${answer.tolerance.tolerance_kind} ${answer.tolerance.value_text}`;
+  const state =
+    task.state_scope === "intermediate" && task.state_operation
+      ? `intermediate (after ${task.state_operation.filters.method ?? "the named operation"})`
+      : task.state_scope;
 
   return (
     <>
@@ -120,6 +124,10 @@ function TaskDescriptionContent({ oracle }: { oracle: OracleRecord }) {
         <div>
           <dt>target category</dt>
           <dd>{task.target_category}</dd>
+        </div>
+        <div>
+          <dt>state scope</dt>
+          <dd>{state}</dd>
         </div>
         <div>
           <dt>possible answers</dt>
@@ -152,6 +160,25 @@ function TaskDescriptionContent({ oracle }: { oracle: OracleRecord }) {
   );
 }
 
+function ReferenceSetsContent({ oracle }: { oracle: OracleRecord }) {
+  if (oracle.reference_sets.length === 0) {
+    return <p>The task binds no named reference set.</p>;
+  }
+  return (
+    <ul className="clues">
+      {oracle.reference_sets.map((set) => (
+        <li key={set.label}>
+          <span className="clue-statement">{set.statement}</span>
+          <span className="clue-meta">
+            {set.label} · {set.category} · {set.state_scope} · {set.declared_count} members after
+            the declaration · set clues {set.clue_orders.join(", ")}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ClueChainContent({ oracle }: { oracle: OracleRecord }) {
   if (oracle.clues.length === 0) {
     return <p>The question names the target directly; there is no clue.</p>;
@@ -162,7 +189,10 @@ function ClueChainContent({ oracle }: { oracle: OracleRecord }) {
         <li key={clue.order}>
           <span className="clue-statement">{clue.statement}</span>
           <span className="clue-meta">
-            {clue.clue_type}
+            {clue.subject?.subject_kind === "reference_set"
+              ? `set ${clue.subject.label ?? "?"}`
+              : "target"}{" "}
+            · {clue.clue_type}
             {clue.clue_reduction_form === null ? "" : ` · ${clue.clue_reduction_form}`}
             {` · narrows ${clue.narrows.before} → ${clue.narrows.after}`}
           </span>
@@ -448,6 +478,9 @@ export function TaskDetail({
         {oracle === null
           ? null
           : panel("clues", "Clue chain", <ClueChainContent oracle={oracle} />)}
+        {oracle === null || oracle.reference_sets.length === 0
+          ? null
+          : panel("reference-sets", "Reference sets", <ReferenceSetsContent oracle={oracle} />)}
       </Group>
 
       <Group title="Solution">

@@ -1,0 +1,104 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "cadquery-selector-result-count-pocketed-box",
+  "verification": {
+    "status": "proposed",
+    "verified_by": null,
+    "verified_at": null,
+    "rationale": "Hand-authored P1 design gold task. The selector runs over a pocketed box, so the selected count depends on the built shape: the blind pocket adds four walls and a floor to the six box faces. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the record is gold-query-checked; its rejection and the matrix name the work that must land before it can be accepted and constructed.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "11",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": {
+      "reason": "rejected because it's an unrealistic task: cadevolve prunes unnecessary operations, in this case `faces()` is unnecessary.",
+      "rejected_by": "maksym",
+      "rejected_at": "2026-12-02"
+    }
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:55f4ccb7f0e1446f6bff00b9e3d848c95874c90aff8d51ca294872803eda79e9",
+    "program_sha256": "55f4ccb7f0e1446f6bff00b9e3d848c95874c90aff8d51ca294872803eda79e9",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\nplane = cq.Workplane(\"XY\", origin=(0, 0, 2.5))\nprofile = plane.rect(4, 4)\ncutter = profile.extrude(-2)\nresult = box.cut(cutter)\nselected = result.faces()\n"
+  },
+  "task": {
+    "target_category": "cadquery_selector_result",
+    "question": "How many selected entities are in the target CadQuery selector result?",
+    "state_scope": "final",
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "count",
+    "native_answer_format": "integer",
+    "answer_format": "integer",
+    "geometry_required": true,
+    "uniqueness": "The program runs one CadQuery selector, `faces()`, on the final solid, so the question identifies the one selector result."
+  },
+  "reference_sets": [],
+  "clues": [],
+  "answer": {
+    "value_kind": "integer",
+    "value": 11,
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "selected_count",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {}
+        },
+        "object": null,
+        "measurement": "selected_count"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {}
+        },
+        "value": 11
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 2,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The selector result is over the final solid produced by the box and the pocket cut; the cut changes topology, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(len(selected.vals()))",
+    "expected_stdout": "11",
+    "sha256": "509cc059af3b20963d8cf923a1ed0c77908843615c5d0a2805951e9441ef3f0d"
+  },
+  "covers": {
+    "target_category": "cadquery_selector_result",
+    "clue_types": [],
+    "clue_reduction_forms": [],
+    "answer_meaning": "count",
+    "answer_format": "integer",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "The 4 by 4 blind pocket is 2 deep, so the final solid is the box, the top face with the pocket opening, four pocket walls, and the pocket floor: 11 faces.",
+    "The selected count is the P1 graph measurement on a CadQuery selector result (graph-construction.md, Measurement construction).",
+    "Supersedes `cadquery-selector-result-count`, whose selector ran on the single unmodified box and returned the literal 1.",
+    "Rejected on 2026-12-02: `selected = result.faces()` feeds nothing, so a realistic program prunes the selector rather than keep an unused one (task-structure.md section 2.1, a target survives program normalization). The task therefore asks about a selector an actual program would not contain. The 0-clue CadQuery selector count is a P1 gap; `cadquery-selector-result-chained-count` keeps the CadQuery selector result target cell, and this record stays as review history."
+  ]
+}

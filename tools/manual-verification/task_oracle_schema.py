@@ -7,6 +7,7 @@ validator both import this module so there is one definition of the format.
 
 from __future__ import annotations
 
+import itertools
 import json
 from enum import StrEnum
 from typing import Annotated, Any, Literal
@@ -101,6 +102,7 @@ class ClueType(StrEnum):
 class ClueReductionForm(StrEnum):
     FILTERED = "filtered"
     SELECTED_IN_EARLIER_CLUE = "selected_in_earlier_clue"
+    NAMED_REFERENCE_SET = "named_reference_set"
     AGGREGATED = "aggregated"
     CROSS_STATE = "cross_state"
 
@@ -302,7 +304,14 @@ class Program(_OracleModel):
 class TaskDescription(_OracleModel):
     target_category: TargetCategory
     question: str = Field(min_length=1, max_length=300)
-    state_scope: Literal["final"] = "final"
+    state_scope: Literal["final", "intermediate"] = "final"
+    # The operation that produced the one named intermediate state. It is null
+    # for the final state and required for an intermediate one (DS-REQ-08).
+    state_operation: EntityDescriptor | None = None
+    # The task-specific sentence a prompt appends to the fixed frame block.
+    # P1's only form is the CadQuery workplane local-x definition
+    # (prompt-content.md section 1.1).
+    convention_note: str | None = Field(default=None, min_length=1, max_length=500)
     possible_answer_count: int = Field(ge=1)
     task_reasoning_step_count: int = Field(ge=1)
     answer_meaning: AnswerMeaning
@@ -310,6 +319,26 @@ class TaskDescription(_OracleModel):
     answer_format: AnswerFormat
     geometry_required: bool
     uniqueness: str = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def _state_scope_has_operation(self) -> TaskDescription:
+        if self.state_scope == "intermediate":
+            if self.state_operation is None:
+                raise ValueError("an intermediate state names its operation")
+            if self.state_operation.category != EntityCategory.OPERATION:
+                raise ValueError("a state operation is an operation descriptor")
+        elif self.state_operation is not None:
+            raise ValueError("only an intermediate state names an operation")
+        if self.answer_meaning == AnswerMeaning.CADQUERY_WORKPLANE_STATE:
+            if self.convention_note is None:
+                raise ValueError(
+                    "a CadQuery workplane state task needs its convention note"
+                )
+        elif self.convention_note is not None:
+            raise ValueError(
+                "only a CadQuery workplane state task carries a convention note"
+            )
+        return self
 
 
 class PropertyMeasurementCheck(_OracleModel):
@@ -403,6 +432,23 @@ class AggregationCheck(_OracleModel):
     extreme: Literal["min", "max"] | None = None
     rank: int | None = Field(default=None, ge=1)
 
+    @model_validator(mode="after")
+    def _aggregation_shape(self) -> AggregationCheck:
+        match self.aggregation_kind:
+            case "extreme":
+                if self.extreme is None or self.rank is not None:
+                    raise ValueError("an extreme aggregation names min or max only")
+            case "rank":
+                if self.rank is None or self.rank < 2 or self.extreme is not None:
+                    raise ValueError(
+                        "a rank aggregation names an ordinal of at least 2 and "
+                        "no extreme"
+                    )
+            case "count":
+                if self.extreme is not None or self.rank is not None:
+                    raise ValueError("a count aggregation names no extreme or rank")
+        return self
+
 
 class ProvenanceCheck(_OracleModel):
     predicate_kind: Literal["provenance"] = "provenance"
@@ -436,10 +482,59 @@ class Narrows(_OracleModel):
     after: int = Field(ge=1)
 
 
+class ClueSubject(_OracleModel):
+    """What a clue narrows: the target, or a declared named reference set.
+
+    The default is the target, so a P0 record omits the field. A set clue names
+    its label; its ``narrows`` counts the set's members, not the target
+    candidates (task-structure.md section 2.2).
+    """
+
+    subject_kind: Literal["target", "reference_set"] = "target"
+    label: str | None = Field(default=None, pattern=r"^R[1-9][0-9]*$")
+
+    @model_validator(mode="after")
+    def _label_matches_kind(self) -> ClueSubject:
+        if self.subject_kind == "reference_set" and self.label is None:
+            raise ValueError("a reference_set subject needs a label")
+        if self.subject_kind == "target" and self.label is not None:
+            raise ValueError("a target subject carries no label")
+        return self
+
+
+class ReferenceSet(_OracleModel):
+    """One declared named reference set a multi-step reference binds.
+
+    The declaration is one condition and one reference condition step; each set
+    clue is one task clue step. ``declared_count`` is the member count after the
+    declaration, before the set clues, so the set-clue chain is checkable from
+    the record alone.
+    """
+
+    label: str = Field(pattern=r"^R[1-9][0-9]*$")
+    category: EntityCategory
+    state_scope: Literal["final", "intermediate"] = "final"
+    statement: str = Field(min_length=1, max_length=500)
+    declaration: EntityDescriptor
+    declared_count: int = Field(ge=2)
+    clue_orders: list[int] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _declaration_matches_category(self) -> ReferenceSet:
+        if self.declaration.category != self.category:
+            raise ValueError("the declaration category does not match the set")
+        if self.clue_orders != sorted(self.clue_orders):
+            raise ValueError("set clue orders are not ascending")
+        if len(set(self.clue_orders)) != len(self.clue_orders):
+            raise ValueError("a set clue order repeats")
+        return self
+
+
 class Clue(_OracleModel):
     order: int = Field(ge=1)
     clue_type: ClueType
     clue_reduction_form: ClueReductionForm | None = None
+    subject: ClueSubject = Field(default_factory=ClueSubject)
     statement: str = Field(min_length=1, max_length=500)
     check: ClueCheck
     narrows: Narrows
@@ -451,12 +546,26 @@ class Clue(_OracleModel):
                 f"clue_type {self.clue_type.value!r} does not match "
                 f"predicate_kind {self.check.predicate_kind!r}"
             )
-        if self.clue_type == ClueType.PROPERTY and self.clue_reduction_form is not None:
-            raise ValueError("a property clue has no clue reduction form")
-        if self.clue_type != ClueType.PROPERTY and self.clue_reduction_form is None:
+        if self.clue_type in {ClueType.PROPERTY, ClueType.PROVENANCE}:
+            if self.clue_reduction_form is not None:
+                raise ValueError(
+                    f"a {self.clue_type.value} clue has no clue reduction form"
+                )
+        elif self.clue_type == ClueType.AGGREGATION:
+            # An aggregation clue on the target's remaining set has no
+            # reference and therefore no form; it may also read an earlier set
+            # (selected_in_earlier_clue) or a named set.
+            if self.clue_reduction_form == ClueReductionForm.CROSS_STATE:
+                raise ValueError("cross_state is P2 and not an aggregation form")
+        elif self.clue_reduction_form is None:
             raise ValueError(
                 f"a {self.clue_type.value} clue needs a clue reduction form"
             )
+        if (
+            self.clue_reduction_form == ClueReductionForm.NAMED_REFERENCE_SET
+            and self.subject.subject_kind != "target"
+        ):
+            raise ValueError("a named_reference_set clue reads the set from the target")
         return self
 
 
@@ -520,8 +629,24 @@ class TopologyCategoryParameter(_OracleModel):
     category: TopologyCategory
 
 
+class RankParameter(_OracleModel):
+    """The declared order a Rank answer is read against.
+
+    The answer is the target's 1-based position in the reference set when it is
+    ordered by one per-entity scalar. The ordinal is the answer, so it is not a
+    parameter (task-structure.md section 2.2).
+    """
+
+    parameter_kind: Literal["rank"] = "rank"
+    measurement: str = Field(min_length=1, max_length=100)
+    direction: Literal["largest", "smallest"]
+
+
 AnswerParameter = Annotated[
-    MembershipPointParameter | PositionPointParameter | TopologyCategoryParameter,
+    MembershipPointParameter
+    | PositionPointParameter
+    | TopologyCategoryParameter
+    | RankParameter,
     Field(discriminator="parameter_kind"),
 ]
 
@@ -603,6 +728,29 @@ class Exclusion(_OracleModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class ShortcutVerdict(StrEnum):
+    PASS = "pass"
+    FAIL = "fail"
+    NOT_APPLICABLE = "not_applicable"
+    UNKNOWN = "unknown"
+
+
+class ShortcutResistance(_OracleModel):
+    """The R-5 answer-dependency verdict a P1 gold record pins.
+
+    The fields mirror the ``03b`` validity detail in ``shortcut-resistance.md``:
+    the dependency operation count, the topology flag, the verdict, and a short
+    reason. The gold set is hand-authored, so the verdict is read from the
+    record's program and answer evidence, not from the unbuilt P1 check. A
+    rejected record may carry the failing verdict that explains the rejection.
+    """
+
+    dependency_operation_count: int = Field(ge=0)
+    topology_dependency: bool
+    verdict: ShortcutVerdict
+    reason: str = Field(min_length=1, max_length=500)
+
+
 NATIVE_FORMAT: dict[AnswerMeaning, set[AnswerFormat]] = {
     AnswerMeaning.IDENTITY: {AnswerFormat.MULTIPLE_CHOICE},
     AnswerMeaning.VOLUME: {AnswerFormat.NUMBER},
@@ -638,6 +786,16 @@ def _clue_binds_reference(check: ClueCheck) -> bool:
     return isinstance(check, (NamedRelationCheck, AngleRelationCheck, ComparisonCheck))
 
 
+def _clue_reference(check: ClueCheck) -> EntityDescriptor | None:
+    """The reference a clue names, or None for a property/aggregation clue."""
+
+    if isinstance(check, (NamedRelationCheck, AngleRelationCheck)):
+        return check.object
+    if isinstance(check, ComparisonCheck):
+        return check.reference
+    return None
+
+
 class TaskOracle(_OracleModel):
     schema_version: int = Field(ge=1)
     oracle_kind: OracleKind
@@ -646,8 +804,10 @@ class TaskOracle(_OracleModel):
     environment: Environment
     program: Program
     task: TaskDescription
+    reference_sets: list[ReferenceSet] = Field(default_factory=list)
     clues: list[Clue]
     answer: Answer
+    shortcut_resistance: ShortcutResistance | None = None
     gold_query: GoldQuery
     covers: Covers
     excluded: list[Exclusion]
@@ -683,7 +843,7 @@ class TaskOracle(_OracleModel):
             )
 
         answer_step = 0 if self.task.answer_meaning == AnswerMeaning.IDENTITY else 1
-        expected_steps = len(self.clues) + answer_step
+        expected_steps = len(self.clues) + answer_step + len(self.reference_sets)
         for clue in self.clues:
             check = clue.check
             reference = (
@@ -694,45 +854,107 @@ class TaskOracle(_OracleModel):
                 else None
             )
             # An earlier-clue reference adds no condition step: that clue
-            # already counted the condition.
-            if reference is not None and "clue_id" not in reference.filters:
-                expected_steps += 1
+            # already counted the condition. A named set's conditions are
+            # counted by its declaration and its set clues. An aggregated
+            # reference reads an earlier set but the aggregation itself is one
+            # condition, so it adds a step.
+            if reference is not None and "reference_set_label" not in reference.filters:
+                earlier = "clue_id" in reference.filters
+                aggregated = "aggregation" in reference.filters
+                if not earlier or aggregated:
+                    expected_steps += 1
         if self.task.task_reasoning_step_count != expected_steps:
             raise ValueError(
                 f"task_reasoning_step_count is "
                 f"{self.task.task_reasoning_step_count}, expected {expected_steps} "
-                "(clue steps, reference condition steps, and the answer step)"
+                "(clue steps, reference condition steps, named set declarations, "
+                "and the answer step)"
             )
+
+        labels = [reference_set.label for reference_set in self.reference_sets]
+        if len(set(labels)) != len(labels):
+            raise ValueError("a named reference set label repeats")
 
         if self.clues:
             orders = [clue.order for clue in self.clues]
             if orders != list(range(1, len(self.clues) + 1)):
                 raise ValueError(f"clue orders {orders} are not 1..{len(self.clues)}")
-            if self.clues[0].narrows.before != self.task.possible_answer_count:
+
+        set_clue_orders: set[int] = set()
+        for reference_set in self.reference_sets:
+            set_clue_orders.update(reference_set.clue_orders)
+            previous = reference_set.declared_count
+            for order in reference_set.clue_orders:
+                clue = self.clues[order - 1]
+                if clue.subject.subject_kind != "reference_set":
+                    raise ValueError(
+                        f"clue {order} is a set clue of {reference_set.label} but "
+                        "its subject is not a reference set"
+                    )
+                if clue.subject.label != reference_set.label:
+                    raise ValueError(
+                        f"clue {order} names set {clue.subject.label}, not "
+                        f"{reference_set.label}"
+                    )
+                if clue.narrows.before != previous:
+                    raise ValueError(
+                        f"set clue {order} starts at {clue.narrows.before}, "
+                        f"want {previous} after the previous condition"
+                    )
+                if clue.narrows.after >= clue.narrows.before:
+                    raise ValueError(f"set clue {order} does not shrink its set")
+                previous = clue.narrows.after
+            for clue in self.clues:
+                if clue.subject.subject_kind != "target":
+                    continue
+                reference = _clue_reference(clue.check)
+                if (
+                    reference is not None
+                    and reference.filters.get("reference_set_label")
+                    == reference_set.label
+                    and clue.order <= max(reference_set.clue_orders)
+                ):
+                    raise ValueError(
+                        f"clue {clue.order} reads {reference_set.label} before its "
+                        "last set clue"
+                    )
+
+        for clue in self.clues:
+            if (
+                clue.subject.subject_kind == "reference_set"
+                and clue.order not in set_clue_orders
+            ):
                 raise ValueError(
-                    "the first clue does not start from possible_answer_count"
+                    f"clue {clue.order} names set {clue.subject.label} but no "
+                    "declaration lists it"
                 )
-            for earlier, later in zip(self.clues, self.clues[1:]):
+
+        target_clues = [
+            clue for clue in self.clues if clue.subject.subject_kind == "target"
+        ]
+        if target_clues:
+            if target_clues[0].narrows.before != self.task.possible_answer_count:
+                raise ValueError(
+                    "the first target clue does not start from possible_answer_count"
+                )
+            for earlier, later in itertools.pairwise(target_clues):
                 if earlier.narrows.after != later.narrows.before:
                     raise ValueError(
-                        f"clue {earlier.order} does not end where clue "
-                        f"{later.order} starts"
+                        f"target clue {earlier.order} does not end where target "
+                        f"clue {later.order} starts"
                     )
-            for clue in self.clues:
+            for clue in target_clues:
                 if clue.narrows.after >= clue.narrows.before:
-                    raise ValueError(f"clue {clue.order} does not narrow")
+                    raise ValueError(f"target clue {clue.order} does not narrow")
+            if target_clues[-1].narrows.after != len(self.answer.answer_equivalent_set):
+                raise ValueError(
+                    "the last target clue's after count does not match the "
+                    "answer-equivalent set size"
+                )
         elif self.task.possible_answer_count != 1:
             raise ValueError(
-                "a task with no clue identifies its target directly, so "
+                "a task with no target clue identifies its target directly, so "
                 "possible_answer_count must be 1"
-            )
-
-        if self.clues and self.clues[-1].narrows.after != len(
-            self.answer.answer_equivalent_set
-        ):
-            raise ValueError(
-                "the last clue's after count does not match the "
-                "answer-equivalent set size"
             )
 
         for entry in self.answer.answer_equivalent_set:
@@ -767,6 +989,16 @@ class TaskOracle(_OracleModel):
             self.answer.parameter, TopologyCategoryParameter
         ):
             raise ValueError("a topology change answer needs a category")
+        if self.task.answer_meaning == AnswerMeaning.RANK and not isinstance(
+            self.answer.parameter, RankParameter
+        ):
+            raise ValueError(
+                "a rank answer needs the ordering measurement and direction"
+            )
+        if self.task.answer_meaning == AnswerMeaning.CADQUERY_WORKPLANE_STATE and (
+            self.answer.parameter is not None
+        ):
+            raise ValueError("a CadQuery workplane state answer has no parameter")
 
         expected_covers = Covers(
             target_category=self.task.target_category,

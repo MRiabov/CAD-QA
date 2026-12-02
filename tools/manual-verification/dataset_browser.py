@@ -5,8 +5,8 @@ serves the built app when ``dataset-browser/dist`` exists. It reads a fresh
 run's ``04`` rendered parts, an exported ``release.parquet``, or the checked-in
 task-construction oracles, maps all three into one ``TaskRow``, paginates the
 task list, orders the coverage-gap review queue, and tessellates a task's final
-solid state on demand. One scene is cached per program and task definition, so
-tasks that share both share a scene.
+solid state on demand. One scene is cached per program and task definition, or
+per gold record's scene inputs, so tasks that share both share a scene.
 
 Run the API and the Vite dev server separately while developing::
 
@@ -79,6 +79,7 @@ from task_oracles import (
     GoldVerdictRequest,
     load_oracle_rows,
     oracle_diagnostics,
+    oracle_scene_sha256,
 )
 from task_release import (
     Facets,
@@ -481,7 +482,7 @@ class TaskIndex:
             self.graph.identity(row.program_id) if self.graph is not None else None
         )
         identity = (
-            f"gold-{row.task_id}"
+            f"gold-{oracle_scene_sha256(row.oracle)}"
             if row.oracle is not None
             else row.definition_sha256 or "neutral"
         )
@@ -795,6 +796,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="directory of task-construction gold records",
     )
+    parser.add_argument(
+        "--oracles-recursive",
+        action="store_true",
+        help=(
+            "also load gold records in subdirectories, so the P0 parent and "
+            "the P1 design set share one review queue"
+        ),
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
@@ -963,9 +972,13 @@ def main(argv: list[str] | None = None) -> int:
     gold_store: GoldStore | None = None
     ledger_store = LedgerStore(None, None)
     graph: GraphIndex | None = None
+    if args.oracles_recursive and args.oracles is None:
+        raise SystemExit("--oracles-recursive needs --oracles")
     if args.oracles is not None:
-        rows = load_oracle_rows(args.oracles)
-        gold_store = GoldStore(args.oracles, args.reviewer)
+        rows = load_oracle_rows(args.oracles, recursive=args.oracles_recursive)
+        gold_store = GoldStore(
+            args.oracles, args.reviewer, recursive=args.oracles_recursive
+        )
         index = TaskIndex(
             rows,
             args.cache_dir,

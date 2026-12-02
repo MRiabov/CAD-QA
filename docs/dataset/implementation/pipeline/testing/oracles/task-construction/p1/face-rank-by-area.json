@@ -1,0 +1,130 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "face-rank-by-area",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "3",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "program_sha256": "9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 10, 5)\ntop_front = box.edges(\">Z and >Y\")\nchamfer1 = top_front.chamfer(1)\ntop_right = chamfer1.edges(\">Z and >X\")\nresult = top_right.chamfer(2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "What is the rank of the target face among the faces of the final solid state when they are ordered by area from largest to smallest?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 2,
+    "answer_meaning": "rank",
+    "native_answer_format": "integer",
+    "answer_format": "integer",
+    "geometry_required": true,
+    "uniqueness": "The area 98 belongs to exactly one face, so clue 1 identifies the target. The ordered areas are 200, 162, 98, 79.5, 49.5, 30, 27.577, and 26.163, so the target is rank 3."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is between 90 and 100.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "between",
+        "axis": null,
+        "threshold": null,
+        "range_min": "90",
+        "range_max": "100"
+      },
+      "narrows": {
+        "before": 8,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "integer",
+    "value": 3,
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": {
+      "parameter_kind": "rank",
+      "measurement": "area",
+      "direction": "largest"
+    },
+    "point_probe": null,
+    "evidence_kind": "derived",
+    "evidence_rule": "rank",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "98"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "98"
+          }
+        },
+        "value": 3
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The target face's chain is the box and the two chamfers; a chamfer is topology-changing, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "faces = sorted(result.faces().vals(), key=lambda f: f.Area(), reverse=True)\ntarget = [f for f in faces if 90 < f.Area() < 100][0]\nprint(faces.index(target) + 1)",
+    "expected_stdout": "3",
+    "sha256": "8c1be90ad1f7fcb9e550ab6af72fb838edf59adeb8a2c82fcf2e1541b840390e"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "rank",
+    "answer_format": "integer",
+    "task_reasoning_step_count": 2
+  },
+  "excluded": [],
+  "notes": [
+    "A rank answer names the reference set and the declared order in the question; the ordinal is the answer (prompt-content.md section 3).",
+    "The ordering measurement is area and the direction is largest, so the largest face is rank 1.",
+    "Step count: one clue step and one answer step."
+  ]
+}

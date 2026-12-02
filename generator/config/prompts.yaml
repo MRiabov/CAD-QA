@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 7
-version: cadqa_prompt_v23
+schema_version: 9
+version: cadqa_prompt_v26
 
 namespaces:
   dataset:
@@ -45,6 +45,28 @@ namespaces:
         path_point: "path point"
         path_segment: "path segment"
         cadquery_selector_result: "CadQuery selector result"
+
+      # Display copy for the plural of a named reference set's category. The
+      # reference-set preamble names the set's category, not the task target's
+      # (prompt-content.md section 4.3).
+      category_plural:
+        operation: "operations"
+        feature: "features"
+        solid_state: "solid states"
+        face: "faces"
+        edge: "edges"
+        vertex: "vertices"
+        cadquery_profile: "CadQuery profiles"
+        cadquery_workplane: "CadQuery workplanes"
+        region_added: "added material"
+        region_removed: "removed material"
+        scalar_value: "measured values"
+        cadquery_program: "CadQuery programs"
+        edge_endpoint: "edge endpoints"
+        path: "paths"
+        path_point: "path points"
+        path_segment: "path segments"
+        cadquery_selector_result: "CadQuery selector results"
 
       # Display copy for a region reference. The prompt names the material, not
       # the graph noun (DS-REQ-47).
@@ -194,25 +216,52 @@ namespaces:
       dataset.prompt_shell:
         variants:
           - |
-            Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of {{state_scope}}.
+            Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of {{state_scope}}.{{convention_note}}
 
             ```python
             {{program_text}}
             ```
 
-            {{question}}
+            {{question}}{{reference_set_preamble}}
             {{target_note}}
 
-            {{clue_list}}
+            {{clue_block}}
 
             {{choices}}
         placeholders:
           state_scope: text
+          convention_note: text
           program_text: code
           question: text
+          reference_set_preamble: text
           target_note: text
-          clue_list: numbered_list
+          clue_block: text
           choices: list
+
+      dataset.reference_set.preamble.one:
+        variants:
+          - "{{reference_set}} is not the target {{category_label}}, but you need it to solve the task:"
+        placeholders:
+          reference_set: text
+          category_label: label.target_category
+
+      dataset.reference_set.preamble.many:
+        variants:
+          - "{{reference_sets}} are not target {{category_label_plural}}, but you need them to solve the task:"
+        placeholders:
+          reference_sets: text
+          category_label_plural: label.category_plural
+
+      dataset.clue.group:
+        variants:
+          - "{{subject}}:"
+        placeholders:
+          subject: text
+
+      dataset.prompt_shell.workplane_convention:
+        variants:
+          - "A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame."
+        placeholders: {}
 
       dataset.target_note.edge:
         variants:
@@ -313,6 +362,13 @@ namespaces:
           - "What signed change does {{target_phrase}} make to the number of {{category_label_plural}}?"
         placeholders:
           category_label_plural: label.counted_entity
+          target_phrase: text
+
+      dataset.question.cadquery_workplane_state:
+        variants:
+          - "What are the origin, x direction, and normal of {{target_phrase}}?"
+          - "Give the origin, x direction, and normal of {{target_phrase}}."
+        placeholders:
           target_phrase: text
 
       dataset.clue.property.threshold:

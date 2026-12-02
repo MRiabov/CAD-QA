@@ -1,0 +1,177 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "face-adjacent-to-largest",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction when the vocabulary lands.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "49.5",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "program_sha256": "9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 10, 5)\ntop_front = box.edges(\">Z and >Y\")\nchamfer1 = top_front.chamfer(1)\ntop_right = chamfer1.edges(\">Z and >X\")\nresult = top_right.chamfer(2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "What is the area of the target face?",
+    "state_scope": "final",
+    "possible_answer_count": 8,
+    "task_reasoning_step_count": 5,
+    "answer_meaning": "area",
+    "native_answer_format": "number",
+    "answer_format": "number",
+    "geometry_required": true,
+    "uniqueness": "Clue 1 keeps the six faces below area 100. Clue 2 keeps the three of those adjacent to the largest face from clue 1 (area 98): areas 27.577, 49.5, and 30. Clue 3 keeps the one above 40, area 49.5."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is less than 100.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "100",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 6
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "relation",
+      "clue_reduction_form": "aggregated",
+      "statement": "The target face is adjacent to the largest of the faces from clue 1.",
+      "check": {
+        "predicate_kind": "relation",
+        "relation_shape": "named",
+        "relation_type": "adjacent_to",
+        "direction": "subject_to_object",
+        "object": {
+          "category": "face",
+          "filters": {
+            "clue_id": "clue-1",
+            "aggregation": "max",
+            "measurement": "area"
+          }
+        }
+      },
+      "narrows": {
+        "before": 6,
+        "after": 3
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is greater than 40.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "gt",
+        "axis": null,
+        "threshold": "40",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 3,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "number",
+    "value": "49.5",
+    "unit": "square_millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.005"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "area",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "value": "49.5"
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The target face's chain is the box and the two chamfers; a chamfer is topology-changing, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "def edge_key(edge):\n    center = edge.Center()\n    return (canon(center.x), canon(center.y), canon(center.z), canon(edge.Length()))\n\ndef adjacent(left, right):\n    return bool({edge_key(e) for e in left.Edges()} & {edge_key(e) for e in right.Edges()})\n\nfaces = result.faces().vals()\nclue1 = [f for f in faces if f.Area() < 100]\nanchor = max(clue1, key=lambda f: f.Area())\nclue2 = [f for f in clue1 if f is not anchor and adjacent(f, anchor)]\ntarget = [f for f in clue2 if f.Area() > 40]\nprint(canon(target[0].Area()))",
+    "expected_stdout": "49.5",
+    "sha256": "9541dfde0b749ce3cad54f771e49001ecb05f4acb8cb75329f3585234ee49804"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property",
+      "relation",
+      "property"
+    ],
+    "clue_reduction_forms": [
+      "aggregated"
+    ],
+    "answer_meaning": "area",
+    "answer_format": "number",
+    "task_reasoning_step_count": 5
+  },
+  "excluded": [],
+  "notes": [
+    "The aggregated reference is the largest of the faces clue 1 left; it adds one reference condition step and no earlier-set step.",
+    "The target faces adjacent to the anchor are 27.577, 49.5, and 30; the last clue keeps 49.5.",
+    "Step count: three clue steps, one reference condition step, and one answer step."
+  ]
+}

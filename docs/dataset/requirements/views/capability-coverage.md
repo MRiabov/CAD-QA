@@ -37,7 +37,7 @@ the graph has it.
 | Answer meaning | Reads | Categories |
 |---|---|---|
 | Identity | The task target binding. | every target category |
-| Volume | `volume` | solid state, region |
+| Volume | `volume` | solid state, region, feature (its material-change region, P1) |
 | Area | `area` | face, CadQuery profile, region |
 | Length | `length` | edge |
 | Distance | `distance`, or the derived distance predicate | the bound target and the nearest member of a clue's reference set |
@@ -113,7 +113,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | `has_edge`, `has_vertex` | containment clue |
 | `adjacent_to` | relation clue: is adjacent to |
 | `has_point_probe` | no clue: it supplies the membership point |
-| `adds_material`, `removes_material` | no clue: Material change reads the operation's volume change |
+| `adds_material`, `removes_material` | read by `Volume` on the feature's material-change region (P1); Material change reads the operation's volume change |
 | `part_of` | no reader |
 
 ## P0 categories
@@ -128,7 +128,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | CadQuery profile | yes | yes, except `other` | yes, by CadQuery profile kind and area |
 | CadQuery workplane | P1 (`DS-REQ-42`) | none | no |
 | Region | yes | yes, added or removed material | yes, by a property clue on the target |
-| Feature | yes | none | no |
+| Feature | yes | none | yes, by provenance or aggregation (P1) |
 | CadQuery program | no | none | no |
 | Point probe | no: it supplies the membership point | none | no |
 
@@ -136,21 +136,24 @@ The region row's "reached by a property clue" is the only P0 form for added
 material: `03b` rejects a 0-clue CAD feature-added region target as a
 construction-only shortcut. `run0002` has 22 such rows, and every one is a
 construction-only added region (`DS-REQ-47` names them); they do not recur. The
-0-clue removed-material volume record is not an added-material target and stays.
+0-clue removed-material volume record is not an added-material target, but it
+was rejected on 2026-12-02 because its volume is computable from the program
+text; the region cell is a gap until a clue-bearing or otherwise shape-derived
+region task exists.
 
 ## Gaps recorded here
 
 - A region reference names added or removed material, never the graph noun
   (`DS-REQ-47`). A region target carries a property clue; a vertex is reached by
   containment or by its own centroid. No reference phrase names a feature or the
-  operation that created a face or edge.
-- Vertex, CadQuery profile, and region are P0; the vertex and CadQuery profile
-  records have no verified task yet, and the region record is constructed but
-  proposed pending owner verification. The target questions are written, the
-  construction is `03b` work, and the
+  operation that created a face or edge. A feature is reached by a provenance or
+  aggregation clue, not by a reference phrase.
+- Vertex, CadQuery profile, and region are P0; the vertex record is verified,
+  and the CadQuery profile and region records are rejected because their answers
+  are computable from the program text (shortcut resistance), so both are gaps.
+  The target questions are written, the construction is `03b` work, and the
   [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record.
-  The CadQuery profile record is rejected because its answer is a 2D sketch area
-  computable from the program text (shortcut resistance). The 2026-11-30 audit
+  The 2026-11-30 audit
   measured the 22 0-clue CAD feature-added region rows in `run0002`; `03b` now
   rejects a 0-clue CAD feature-added region target as a construction-only
   shortcut, so an CAD feature-added region target carries a clue. A feature

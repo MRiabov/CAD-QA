@@ -61,9 +61,12 @@ selects the first primitive's added material, and its center of mass or volume
 is readable from the program text, so the task is a construction-only shortcut.
 The rejection reason is `no_cover`, and its detail says the region target needs
 a clue. A CAD feature-removed region is not rejected by this rule: it is the
-material an operation removes, and the P0 task vocabulary carries a 0-clue
-removed-material volume record (`box-with-hole-region-volume`). A clue-bearing
-region task is not affected either.
+material an operation removes, not the first primitive. It still has to pass
+shortcut resistance; the 0-clue removed-material volume oracle
+(`box-with-hole-region-volume`) was rejected on 2026-12-02 because its volume is
+computable from the program text, so a shape-derived removed-material region
+task is still a P0 gap. A clue-bearing region task is not affected by this rule
+either.
 
 ## Task clue predicate schema
 

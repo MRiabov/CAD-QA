@@ -1,0 +1,220 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "stacked-vertex-position-step-7",
+  "verification": {
+    "status": "verified",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Hand-authored P1 design gold task. A planar X window and two removed-material comparisons leave one vertex; the chain has four clue steps, two reference condition steps, and one answer step, and removing any clue leaves at least two vertices. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the owner accepted it as design evidence and it waits for construction.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "{\"x\": \"10\", \"y\": \"-9\", \"z\": \"5\"}",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:1de5a0abdf25734c1665a1bef6a32dc27530a776fa21f6dabc222ba0f37c5805",
+    "program_sha256": "1de5a0abdf25734c1665a1bef6a32dc27530a776fa21f6dabc222ba0f37c5805",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(30, 30, 10)\nt1 = box.faces(\">Z\")\nw1 = t1.workplane(centerOption=\"CenterOfBoundBox\")\np1 = w1.center(-8, -8)\nc1 = p1.circle(1)\nr1 = c1.cutBlind(-2)\nt2 = r1.faces(\">Z\")\nw2 = t2.workplane(centerOption=\"CenterOfBoundBox\")\np2 = w2.center(-8, 8)\nc2 = p2.circle(1)\nr2 = c2.cutBlind(-4)\nt3 = r2.faces(\">Z\")\nw3 = t3.workplane(centerOption=\"CenterOfBoundBox\")\np3 = w3.center(8, -8)\nc3 = p3.rect(4, 2)\nr3 = c3.cutBlind(-3)\nt4 = r3.faces(\">Z\")\nw4 = t4.workplane(centerOption=\"CenterOfBoundBox\")\np4 = w4.center(8, 8)\nc4 = p4.circle(3)\nr4 = c4.cutBlind(-5)\nresult = r4\n"
+  },
+  "task": {
+    "target_category": "vertex",
+    "question": "What is the position of the target vertex?",
+    "state_scope": "final",
+    "possible_answer_count": 16,
+    "task_reasoning_step_count": 7,
+    "answer_meaning": "position",
+    "native_answer_format": "coordinate",
+    "answer_format": "coordinate",
+    "geometry_required": true,
+    "uniqueness": "The four clues leave one vertex. The X property keeps the eight vertices above X 8; X below 10.5 keeps the four rectangular-pocket vertices; the removed-material Z comparison keeps the two top vertices; the removed-material Y comparison keeps (10, -9, 5). Removing any clue leaves at least two vertices or changes the answer."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The X coordinate of the target vertex is greater than 8.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "centroid_x",
+        "comparator": "gt",
+        "axis": null,
+        "threshold": "8",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 16,
+        "after": 8
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The X coordinate of the target vertex is less than 10.5.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "centroid_x",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "10.5",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 4
+      }
+    },
+    {
+      "order": 3,
+      "clue_type": "comparison",
+      "clue_reduction_form": "filtered",
+      "statement": "The Z coordinate of the target vertex is greater than the center of mass Z coordinate of the material a CadQuery operation removes whose center of mass Z coordinate is greater than 2.911.",
+      "check": {
+        "predicate_kind": "comparison",
+        "measurement": "centroid_z",
+        "comparator": "gt",
+        "reference": {
+          "category": "region",
+          "filters": {
+            "region_sign": "removed",
+            "measurement": "centroid_z",
+            "comparator": "gt",
+            "threshold": "2.911"
+          }
+        }
+      },
+      "narrows": {
+        "before": 4,
+        "after": 2
+      }
+    },
+    {
+      "order": 4,
+      "clue_type": "comparison",
+      "clue_reduction_form": "filtered",
+      "statement": "The Y coordinate of the target vertex is less than the center of mass Y coordinate of the material a CadQuery operation removes whose center of mass Y coordinate is less than -4.",
+      "check": {
+        "predicate_kind": "comparison",
+        "measurement": "centroid_y",
+        "comparator": "lt",
+        "reference": {
+          "category": "region",
+          "filters": {
+            "region_sign": "removed",
+            "measurement": "centroid_y",
+            "comparator": "lt",
+            "threshold": "-4"
+          }
+        }
+      },
+      "narrows": {
+        "before": 2,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "point",
+    "value": {
+      "x": "10",
+      "y": "-9",
+      "z": "5"
+    },
+    "unit": "millimetre",
+    "tolerance": {
+      "tolerance_kind": "absolute",
+      "value_text": "0.05"
+    },
+    "scoring_rule": "numeric_tolerance",
+    "parameter": {
+      "parameter_kind": "position_point",
+      "point_kind": "vertex_point"
+    },
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "centroid",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "vertex",
+          "filters": {
+            "centroid_x": "10",
+            "centroid_y": "-9",
+            "centroid_z": "5"
+          }
+        },
+        "object": null,
+        "measurement": "centroid"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "vertex",
+          "filters": {
+            "centroid_x": "10",
+            "centroid_y": "-9",
+            "centroid_z": "5"
+          }
+        },
+        "value": {
+          "x": "10",
+          "y": "-9",
+          "z": "5"
+        }
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 5,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The vertex belongs to the final state produced by the box and four cuts; the chain has five operations and the cuts change topology."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "vertex = [v for v in result.vertices().vals() if canon(v.Center().x) == \"10\" and canon(v.Center().y) == \"-9\" and canon(v.Center().z) == \"5\"][0]\nprint(json.dumps({\"x\": canon(vertex.Center().x), \"y\": canon(vertex.Center().y), \"z\": canon(vertex.Center().z)}, sort_keys=True))",
+    "expected_stdout": "{\"x\": \"10\", \"y\": \"-9\", \"z\": \"5\"}",
+    "sha256": "85ce5a9762a9343ad56b88fed539c8365b636934ec64fb0c6ee81c99dbb8f411"
+  },
+  "covers": {
+    "target_category": "vertex",
+    "clue_types": [
+      "property",
+      "property",
+      "comparison",
+      "comparison"
+    ],
+    "clue_reduction_forms": [
+      "filtered",
+      "filtered"
+    ],
+    "answer_meaning": "position",
+    "answer_format": "coordinate",
+    "task_reasoning_step_count": 7
+  },
+  "excluded": [],
+  "notes": [
+    "The target is a real corner of the rectangular pocket, not a seam endpoint; the candidate set excludes the six seam endpoints of the three circular cuts (task-structure.md section 2.1).",
+    "The X window 8 to 10.5 keeps the rectangular-pocket vertices; the two removed-material comparisons then use the material the circular cuts remove.",
+    "Step count: four clue steps, two reference condition steps, and one answer step.",
+    "The rejected `stacked-vertex-position-step-9` had a fifth clue, `Y < 0`, that the later `Y < CoM Y` comparison already implied; this record drops it rather than repeat a bound.",
+    "Clue 1 is a plain X threshold rather than the `+x` face comparison of `stacked-vertex-position-step-8`: that comparison names a face whose centroid the shape carries twice, while the threshold is decided between the 6 and 10 vertex columns."
+  ]
+}

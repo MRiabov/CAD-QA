@@ -11,6 +11,16 @@ const CREASE_ANGLE = Math.PI / 6;
 const FALLBACK_BODY: Color = [0.68, 0.73, 0.8];
 const FALLBACK_EDGE: Color = [0.12, 0.14, 0.18];
 
+//: Four fixed directional lights around the part: one key from the front
+//: right, and softer fills from the other three quadrants, so no face depends
+//: on a single light direction. The hemisphere light adds the top/bottom fill.
+const PART_LIGHTS: ReadonlyArray<{ direction: [number, number, number]; intensity: number }> = [
+  { direction: [1.0, 1.0, 1.2], intensity: 1.1 },
+  { direction: [-1.0, 0.8, 0.9], intensity: 0.75 },
+  { direction: [-0.6, -1.0, 0.8], intensity: 0.7 },
+  { direction: [0.8, -0.8, 0.7], intensity: 0.6 },
+];
+
 //: The axes aid is a CAD-style floor grid: a grid on the XY plane under the
 //: part, the X and Y axes through the origin on that floor, and the Z axis
 //: rising from it. The grid step is a round number chosen so about this many
@@ -252,15 +262,22 @@ function newGhostPart(
   materials: THREE.Material[],
 ): THREE.Mesh | THREE.LineSegments {
   if (triangles) {
-    const material = new THREE.MeshStandardMaterial({
+    // The ghost is an x-ray cue, not a surface: an unlit material keeps the
+    // highlight colour on a face whose normal points away from the lights,
+    // where a shaded material renders almost black. The negative polygon
+    // offset pulls the ghost just in front of its own coplanar face, so the
+    // GreaterDepth test never draws the ghost over the entity itself; it still
+    // passes where the face is occluded by the solid.
+    const material = new THREE.MeshBasicMaterial({
       color,
       side: THREE.DoubleSide,
-      metalness: 0.0,
-      roughness: 0.65,
       transparent: true,
       opacity: 0.3,
       depthWrite: false,
       depthFunc: THREE.GreaterDepth,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     materials.push(material);
     const ghost = new THREE.Mesh(geometry, material);
@@ -342,10 +359,21 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     camera.updateProjectionMatrix();
     controls.update();
 
-    world.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.5));
-    const key = new THREE.DirectionalLight(0xffffff, 2.0);
-    key.position.copy(camera.position);
-    world.add(key);
+    world.add(new THREE.HemisphereLight(0xffffff, 0x778899, 1.2));
+    // Four fixed lights around the part, not one headlight: every outward
+    // normal sees at least one of them, and the overlapping soft fill keeps the
+    // shading even when the reviewer orbits to the far side.
+    const lightTarget = new THREE.Object3D();
+    lightTarget.position.copy(center);
+    world.add(lightTarget);
+    for (const { direction, intensity } of PART_LIGHTS) {
+      const light = new THREE.DirectionalLight(0xffffff, intensity);
+      light.position
+        .copy(center)
+        .add(new THREE.Vector3(...direction).normalize().multiplyScalar(extent * 2));
+      light.target = lightTarget;
+      world.add(light);
+    }
 
     // The legend always carries the body and edge rows, so the neutral scene
     // colour the solution toggle restores comes from the served payload rather

@@ -223,6 +223,41 @@ func textPointer(text string) *string {
 	return &text
 }
 
+func TestWorkplaneStatePromptsRequireTheFrameDefinition(t *testing.T) {
+	structured := `{"origin":{"x":"1","y":"2","z":"3"},"x_direction":{"x":"1","y":"0","z":"0"},"normal":{"x":"0","y":"0","z":"1"}}`
+	row := fullExportRow()
+	row.TargetCategory = iocontracts.TargetCadQueryWorkplane
+	row.AnswerMeaning = iocontracts.AnswerWorkplaneState
+	row.AnswerFormat = iocontracts.FormatStructured
+	row.GoldAnswer = iocontracts.AnswerValue{ValueKind: "structured", Structured: &structured}
+	tolerance := iocontracts.AnswerTolerance{
+		ValueKind: iocontracts.ToleranceAbsolute,
+		ValueText: textPointer("0.005"),
+	}
+	row.Tolerance = &tolerance
+	row.ScoringRule = iocontracts.ScoringStructuredExact
+	row.ClueTypes = nil
+	row.ClueReductionFormProfile = nil
+	row.TaskReasoningStepCount = 1
+	row.AnswerEvidence.AnswerEquivalentAnswer = row.GoldAnswer
+	row.AnswerEvidence.AnswerEquivalentCount = 1
+	row.Prompt = promptWithProgram("What are the origin, x direction, and normal of the target CadQuery workplane?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+
+	if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "frame definition") {
+		t.Fatalf("workplane prompt without the frame definition error = %v", err)
+	}
+
+	row.Prompt = promptWithProgram(
+		"What are the origin, x direction, and normal of the target CadQuery workplane?\n\n" +
+			"A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.",
+	)
+	row.PromptSHA256 = sha256Text(row.Prompt)
+	if err := validateRow(row); err != nil {
+		t.Fatalf("workplane prompt with the frame definition: %v", err)
+	}
+}
+
 func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
 	for _, category := range []iocontracts.TargetCategory{
 		iocontracts.TargetEdge,

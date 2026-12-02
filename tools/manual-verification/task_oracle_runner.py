@@ -271,8 +271,18 @@ def query_sha256(oracle: TaskOracle) -> str:
     return hashlib.sha256(oracle.gold_query.code.encode("utf-8")).hexdigest()
 
 
-def load_oracles(directory: Path) -> list[tuple[Path, TaskOracle]]:
-    paths = sorted(directory.glob("*.json"))
+def load_oracles(
+    directory: Path, *, recursive: bool = False
+) -> list[tuple[Path, TaskOracle]]:
+    """Load records in one directory, optionally including subdirectories.
+
+    The default is non-recursive so the P0 constructor gate keeps reading only
+    the parent directory; ``recursive=True`` gives one review set over the P0
+    records and the P1 design records under ``p1/``.
+    """
+
+    pattern = "**/*.json" if recursive else "*.json"
+    paths = sorted(directory.glob(pattern))
     records: list[tuple[Path, TaskOracle]] = []
     for path in paths:
         text = path.read_text(encoding="utf-8")
@@ -283,9 +293,15 @@ def load_oracles(directory: Path) -> list[tuple[Path, TaskOracle]]:
 
 
 def record_text(oracle: TaskOracle) -> str:
-    """The record as it is written to disk, with its trailing newline."""
+    """The record as it is written to disk, with its trailing newline.
 
-    return oracle.model_dump_json(indent=2) + "\n"
+    ``exclude_unset`` keeps a P0 record byte-identical when the record schema gains an
+    optional P1 field: a field the file did not carry stays absent, and a field
+    the file carried stays present. The P1 set authors the fields it uses, so
+    they are written.
+    """
+
+    return oracle.model_dump_json(indent=2, exclude_unset=True) + "\n"
 
 
 def write_record(path: Path, oracle: TaskOracle) -> bool:

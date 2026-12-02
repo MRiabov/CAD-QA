@@ -1,0 +1,100 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "cadquery-selector-result-count",
+  "verification": {
+    "status": "stale",
+    "verified_by": "maksym",
+    "verified_at": "2026-12-02",
+    "rationale": "Stale: the P1 shortcut floor rejects a selector count taken from the single unmodified box, because the count is one operation with no topology dependency. Superseded by `cadquery-selector-result-chained-count` for the chained-selector cell; the 0-clue replacement `cadquery-selector-result-count-pocketed-box` was itself rejected as unrealistic on 2026-12-02, so the 0-clue cell is a gap. The verified block records the 2026-12-02 review that preceded the floor being applied.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "1",
+      "checked_at": "2026-12-02"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:0c752736d0f2e9654901640ae6b300f02a2d9d8aed05089cd48d589ddefed219",
+    "program_sha256": "0c752736d0f2e9654901640ae6b300f02a2d9d8aed05089cd48d589ddefed219",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\nresult = box\n"
+  },
+  "task": {
+    "target_category": "cadquery_selector_result",
+    "question": "How many entities did the target CadQuery selector select?",
+    "state_scope": "final",
+    "possible_answer_count": 1,
+    "task_reasoning_step_count": 1,
+    "answer_meaning": "count",
+    "native_answer_format": "integer",
+    "answer_format": "integer",
+    "geometry_required": true,
+    "uniqueness": "The program runs one CadQuery selector, `faces(\">Z\")`, on the box, so the question identifies the one selector result."
+  },
+  "reference_sets": [],
+  "clues": [],
+  "answer": {
+    "value_kind": "integer",
+    "value": 1,
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": null,
+    "point_probe": null,
+    "evidence_kind": "measured",
+    "evidence_rule": "selected_count",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {}
+        },
+        "object": null,
+        "measurement": "selected_count"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "cadquery_selector_result",
+          "filters": {}
+        },
+        "value": 1
+      }
+    ]
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "print(len(top.vals()))",
+    "expected_stdout": "1",
+    "sha256": "c211b7d28f3098b1ecd797ae845e6a7f4e70c15c52016b2b71795aa74e9f14e3"
+  },
+  "covers": {
+    "target_category": "cadquery_selector_result",
+    "clue_types": [],
+    "clue_reduction_forms": [],
+    "answer_meaning": "count",
+    "answer_format": "integer",
+    "task_reasoning_step_count": 1
+  },
+  "excluded": [],
+  "notes": [
+    "The selector `faces(\">Z\")` selects the one top face of the box.",
+    "The selected count is the P1 graph measurement on a CadQuery selector result (graph-construction.md, Measurement construction).",
+    "Step count: one answer step; a 0-clue task is valid because the category has one candidate.",
+    "Superseded by `cadquery-selector-result-chained-count`; the 0-clue replacement `cadquery-selector-result-count-pocketed-box` was rejected on 2026-12-02 as unrealistic, so the 0-clue cell is a gap."
+  ],
+  "shortcut_resistance": {
+    "dependency_operation_count": 1,
+    "topology_dependency": false,
+    "verdict": "fail",
+    "reason": "The selector runs on the single unmodified box primitive; the selected count of 1 is one operation with no topology change."
+  }
+}
