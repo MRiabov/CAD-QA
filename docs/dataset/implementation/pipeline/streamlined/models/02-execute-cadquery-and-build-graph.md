@@ -82,22 +82,6 @@ class ProfileKind(StrEnum):
     OTHER = "other"
 
 
-class PathKind(StrEnum):
-    LINE = "line"
-    POLYLINE = "polyline"
-    SPLINE = "spline"
-    ARC = "arc"
-    HELIX = "helix"
-    OTHER = "other"
-
-
-class PathSegmentKind(StrEnum):
-    LINE = "line"
-    ARC = "arc"
-    SPLINE = "spline"
-    OTHER = "other"
-
-
 class SelectorKind(StrEnum):
     STRING = "string"
     CALL = "call"
@@ -201,19 +185,6 @@ class FilterPredicate(BaseModel):
     threshold: float
 
 
-class PathSegment(BaseModel):
-    segment_kind: PathSegmentKind
-    start: Point2D | Point3D | None = None
-    end: Point2D | Point3D | None = None
-    control_points: list[Point2D | Point3D] = []
-    center: Point2D | Point3D | None = None
-    radius: float | None = None
-    start_angle: float | None = None
-    end_angle: float | None = None
-    normal: Vector3D | None = None
-    is_closed: bool
-
-
 class AstOperation(BaseModel):
     operation_id: str = Field(pattern=r"^op:\d{6}$")
     order: int = Field(ge=0)
@@ -271,17 +242,6 @@ class AstProfile(BaseModel):
     source_span: SourceSpan
 
 
-class AstPath(BaseModel):
-    path_id: str
-    operation_id: str
-    path_kind: PathKind
-    points: list[Point3D] | None = None
-    segments: list[PathSegment] = []
-    is_closed: bool
-    workplane_id: str | None = None
-    source_span: SourceSpan
-
-
 class AstSelector(BaseModel):
     selector_id: str = Field(pattern=r"^sel:")
     operation_id: str
@@ -306,7 +266,6 @@ class CadQueryAstDocument(BaseModel):
     aliases: list[AstAlias] = []
     workplanes: list[AstWorkplane] = []
     profiles: list[AstProfile] = []
-    paths: list[AstPath] = []
     selectors: list[AstSelector] = []
 
 

@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 9
-version: cadqa_prompt_v26
+version: cadqa_prompt_v27
 
 namespaces:
   dataset:
@@ -347,7 +347,12 @@ table, the `reference_set_preamble` and `clue_block` placeholders in
 `dataset.prompt_shell`, and the `dataset.reference_set.preamble.one`,
 `dataset.reference_set.preamble.many`, and `dataset.clue.group` templates, so a
 multi-step reference presents one clue chain per subject (`prompt-content.md`
-§4.3).
+§4.3). The CadQuery workplane-state template is retained for a face-derived
+workplane task; the program-stated frame form is rejected as a construction-only
+shortcut (`DS-REQ-49`). The material-volume sign note adds the
+`material_sign_note` placeholder and the
+`dataset.prompt_shell.material_volume_sign` template. That is a schema change,
+not a wording variant; the implementation is `UF-9`.
 
 ## 6. Templates and selection
 
@@ -358,6 +363,7 @@ field. The selection is deterministic; it does not use an LLM.
 |---|---|---|
 | Prompt layout | `dataset.prompt_shell` | Always. |
 | Frame convention note | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty for every other answer. |
+| Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
 | Clue chain header | `dataset.clue.group` | A named set's chain or the target's chain; `subject` is the chain's phrase without its determiner, capitalized. |
@@ -423,7 +429,10 @@ matches `prompt-content.md` section 1.1. Its `state_scope` placeholder is filled
 from `TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
 `convention_note` placeholder is empty except for a `CadQuery workplane state`
 answer, where `04` inserts the CadQuery workplane sentence on the next line of
-the same block. Its `reference_set_preamble` placeholder is empty when the task
+the same block. Its `material_sign_note` placeholder is empty except for a
+`Volume` answer over added or removed material, where `04` inserts the
+material-volume sign sentence on the next line of the same block. Its
+`reference_set_preamble` placeholder is empty when the task
 binds no named set and starts with a space otherwise, so the preamble continues
 the question's paragraph. The clue block is a `text` placeholder that `04`
 composes: one numbered item per condition when the task binds no named set, and

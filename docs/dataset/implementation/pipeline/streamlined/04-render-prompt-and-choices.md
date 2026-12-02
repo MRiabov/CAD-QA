@@ -26,9 +26,10 @@ TRANSFORM:
   `label.<table>` table present; every required P0 dataset ID present
 - the first line of `dataset.prompt_shell` is the frame convention from the
   prompt-content sub-document; it fixes the direction frame and the task's
-  state scope from `TaskDefinition.state_scope` (P0: final, `DS-REQ-08`), and a
+  state scope from `TaskDefinition.state_scope` (P0: final, `DS-REQ-08`). A
   `CadQuery workplane state` answer appends the conditional workplane sentence
-  before the program text
+  before the program text. A `Volume` answer over added or removed material
+  appends the conditional material-volume sign sentence there.
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any
@@ -51,6 +52,10 @@ TRANSFORM:
   - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
     when `answer_meaning=cadquery_workplane_state`; fill `convention_note` with
     a leading line break, or empty for every other answer
+  - material-volume sign: `dataset.prompt_shell.material_volume_sign` when
+    `answer_meaning=volume` and the target is a feature or region with a
+    material sign; fill `material_sign_note` with a leading line break, or empty
+    otherwise
   - target note: `dataset.target_note.<target_category>` when the category has
     one (`edge`, `vertex`); render it directly after the question, before the
     blank line that starts the clue list

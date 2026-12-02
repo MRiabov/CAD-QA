@@ -55,7 +55,6 @@ evaluating them.
 `AstWorkplane` records its origin, x direction, and normal.
 `AstProfile` records one sketch's CadQuery profile kind and the closing call's
 dimensions or points.
-`AstPath` records its CadQuery path kind, points, or curve expression.
 `AstSelector` records the CadQuery selector expression and the variable it
 selects from.
 
@@ -83,7 +82,7 @@ extraction columns and the document encoding are in
 - [`extraction/ast/features/operations.md`](extraction/ast/features/operations.md);
 - [`extraction/ast/features/expressions.md`](extraction/ast/features/expressions.md);
 - [`extraction/ast/features/workplanes.md`](extraction/ast/features/workplanes.md);
-- [`extraction/ast/features/profiles-paths.md`](extraction/ast/features/profiles-paths.md);
+- [`extraction/ast/features/profiles.md`](extraction/ast/features/profiles.md);
 - [`extraction/ast/algorithm/shape-derivation.md`](extraction/ast/algorithm/shape-derivation.md);
 - [`extraction/ast/features/selectors.md`](extraction/ast/features/selectors.md);
 - [`extraction/ast/features/instrumentation.md`](extraction/ast/features/instrumentation.md).

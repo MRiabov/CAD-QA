@@ -82,3 +82,52 @@ solid-producing operations then reports `operation + material_change` and
 `operation + topology_change` in its census; `03b` constructs at least one task
 for each; the target ledger’s `capability_deficit` rows for the two meanings
 disappear.
+
+### UF-8 — A clue-bearing CadQuery profile task is still constructible
+
+**Owner docs:**
+[`task-structure.md` §2.4.1](../requirements/task-structure.md#241-answer-meaning-and-the-graph),
+[`shortcut-resistance.md`](../requirements/shortcut-resistance.md#gold-task-review),
+and
+[`DS-REQ-49`](../requirements/decisions.md#ds-req-49--a-construction-only-subject-is-not-a-task-target).
+**Status:** open.
+
+`DS-REQ-49` makes a CadQuery profile target ineligible: its only answer meanings
+are area or perimeter, read from the sketch, so a clue does not rescue it. `03b`
+rejects only a 0-clue profile task
+(`Test03bZeroClueProfileTargetIsRejected`); a clue-bearing profile target still
+reaches construction and can write a `TargetCadQueryProfile` definition.
+
+**Observed.** The 0-clue test passes, but the projection and construction path
+do not reject `TargetCadQueryProfile` when the definition carries a clue. The P0
+gold record is rejected, yet the constructor would accept the same cell with a
+clue.
+
+**Verification.** A construction attempt for `TargetCadQueryProfile` +
+`AnswerArea` with at least one clue is rejected as `no_cover` (or the cell is
+not requested), a new test pins it, and the CadQuery profile cell stays a P0
+gap until a shape-derived reading lands.
+
+### UF-9 — The material-volume sign sentence is not rendered or validated
+
+**Owner docs:**
+[`prompt-content.md` §1.1 and §6](../requirements/prompt-content.md#11-frame-conventions),
+[`prompt-templates.md`](prompt-templates.md#6-templates-and-selection),
+the `04` step doc, and the `05` step doc.
+**Status:** open.
+
+`prompt-content.md` now requires a preamble sentence when the answer is `Volume`
+over added or removed material: the volume is a positive magnitude, and only a
+material change is signed. `prompts.yaml` has no `material_volume_sign` template
+or `material_sign_note` placeholder, `04` never fills it, and `05` never refuses
+a feature or region volume prompt that omits it. An LLM model can therefore
+answer a removed-material volume with the operation's negative material change.
+
+**Observed.** The prompt example and dataset card state the convention, but the
+rendered prompt and the release validator do not.
+
+**Verification.** `prompts.yaml` gains the template and placeholder under a
+schema-version bump; `04` fills `material_sign_note` for a `Volume` answer over
+added or removed material and leaves it empty otherwise; `05` refuses a row that
+omits the fixed sentence; a render test pins both the sentence and its absence
+for a solid-state volume.

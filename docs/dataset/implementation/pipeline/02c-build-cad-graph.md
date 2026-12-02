@@ -160,5 +160,6 @@ None.
 - **Q1.** *Resolved 2026-11-28.* `angle` is a derived predicate, not a pair row
   (`DS-REQ-39`). The two straight-edge form is derived from the endpoint
   vertices' `centroid` rows reached through `has_vertex`; a curved-edge angle
-  and the path tangent are P1 and need a stored direction or tangent primitive.
-  `02c` emits no `angle` row, so no edge reference class is needed.
+  is P1 and needs a stored direction primitive. The path-tangent form was
+  withdrawn with the path categories (`DS-REQ-50`). `02c` emits no `angle` row,
+  so no edge reference class is needed.

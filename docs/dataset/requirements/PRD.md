@@ -29,7 +29,7 @@ Training on the dataset should make an LLM model better at:
 
 - reading a CadQuery program and predicting what shape it builds;
 - finding the feature, face, edge, vertex, CadQuery profile, CadQuery workplane,
-  path, or region a task asks about;
+  or region a task asks about;
 - answering quantitative questions about volume, area, length, distance,
   angle, bounding box, centroid, and counts;
 - reasoning about relationships such as adjacent, contained, parallel,

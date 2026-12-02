@@ -15,7 +15,7 @@ TRANSFORM:
 - run the algorithm passes in order
 - resolve names to earlier assignments in program order
 - preserve assignment order and program line numbers
-- record operations, aliases, workplanes, profiles, paths, and selectors with
+- record operations, aliases, workplanes, profiles, and selectors with
   canonical IDs in one AST document
 - enforce the accepted subset: module-level `import cadquery as cq`;
   module-level assignments; literals, names, attributes, subscripts, and calls;
@@ -59,7 +59,7 @@ WRITE:
 - `CadQueryAstExtractionResult` `(program_sha256, extractor version)` →
   `program_id, program_sha256, normalization_version, import_alias, ast_status, ast_extraction_result_sha256, failure, document`
 - the `document` is `CadQueryAstDocument`: `operations`, `aliases`,
-  `workplanes`, `profiles`, `paths`, `selectors`, with expression trees inline
+  `workplanes`, `profiles`, `selectors`, with expression trees inline
 - unit identity/resume:
   `(program_sha256, ast_extractor version, ast_schema_version, canonicalization version)`;
   the `01d` shard hash is not an input, and resume is keyed by `program_sha256`

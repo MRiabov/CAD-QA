@@ -42,10 +42,10 @@ that `task-structure.md` forbids.
 | CadQuery program | — | Gap: no fair answer meaning or graph measurement for a whole program; a count over operations is not a graph measurement. `P1-W6` |
 | Feature | [`feature-clipped-largest-removed-volume`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-largest-removed-volume.json), [`feature-clipped-cutblind-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-cutblind-provenance.json), [`feature-clipped-circle-cadquery-profile-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-circle-cadquery-profile-provenance.json) | Verified: a `Volume` answer over the feature's removed region, with aggregation extreme, provenance operation, and provenance CadQuery profile |
 | Edge endpoint | — | Gap: the target phrase exists, but no answer meaning names an edge endpoint's point; `PositionPointKind` has no edge-endpoint point kind. `P1-W6` |
-| CadQuery workplane | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut — the program states the frame, so origin, x direction, and normal are read from the program text with zero clues. A shape-derived workplane frame is missing. `P1-W6` |
-| Path | — | Gap: no reference phrase (`reference-forms.md` P1) and no answer meaning for a whole path; `Length` applies to a path segment. `P1-W6` |
-| Path point | — | Gap: no reference phrase and no point kind for a path point. `P1-W6` |
-| Path segment | — | Gap: `path-segment-length` was rejected because the question did not identify the path: the program builds a line sweep path and a circular profile, and a circle is also a wire, so "the target path segment" could name either. It is also a construction-only shortcut — a path is program construction, so a segment's length is readable from the program text. No shape-derived path-segment measurement exists yet. `P1-W6` |
+| CadQuery workplane | — | Gap: the only record is `cadquery-workplane-frame`, rejected on 2026-12-02 as a construction-only shortcut — the program states the frame, so origin, x direction, and normal are read from the program text with zero clues (`DS-REQ-49`). The accepted form is a face-derived workplane, a face proxy whose frame is measured from the built face; a gold record for that form is missing. The record still has to pass R-5: a CadQuery workplane on a single-primitive face is a one-operation task. `P1-W6` |
+| Path | — | Withdrawn: a path is the curve an operation consumes as its path argument, so it exists in the program, not in the built shape (`DS-REQ-50`). |
+| Path point | — | Withdrawn with the path category; a point on a path is program construction (`DS-REQ-50`). |
+| Path segment | — | Withdrawn with the path category; `path-segment-length` is rejected review history, and no replacement record is owed (`DS-REQ-50`). |
 | CadQuery selector result | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a 3-step chained CadQuery selector target on the named intermediate state after the box operation, whose `selected_by` relation clue leaves one of two CadQuery selector results. `cadquery-selector-result-count-pocketed-box` was rejected on 2026-12-02 as unrealistic — `selected = result.faces()` feeds nothing, so a realistic program prunes the CadQuery selector — so the 0-clue CadQuery selector count cell is a gap ([target eligibility](../task-structure.md#a-target-survives-program-normalization)). `cadquery-selector-result-count` is stale because its count came from the single box primitive. The question does not restate the state; the fixed frame convention names it. The frame state sentence for a CadQuery selector result and the reference phrase for naming one are `P1-W6` gaps |
 | Scalar value | — | Gap: the record format and question template for a measurement-instance target are not settled; the P1 scalar answer resolver is unbuilt. `P1-W6` |
 
@@ -69,22 +69,22 @@ that `task-structure.md` forbids.
 
 | Format | Evidence | Status |
 |---|---|---|
-| Structured object | — | Gap: the only structured-answer record, `cadquery-workplane-frame`, was rejected on 2026-12-02 as a construction-only shortcut; no accepted structured-answer task exists. `P1-W6` |
+| Structured object | — | Gap: the only structured-answer record, `cadquery-workplane-frame`, was rejected on 2026-12-02 as a construction-only shortcut; no accepted structured-answer record exists. The face-derived workplane frame is the defined form, and its gold record is missing. `P1-W6` |
 
 ## Answer meanings — P1
 
 | Answer meaning | Evidence | Status |
 |---|---|---|
 | Rank | [`face-rank-by-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area.json) | Verified: the target face's 1-based position when the faces are ordered by area from largest to smallest |
-| CadQuery workplane state | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the stated frame is read from the program text. A shape-derived frame answer is missing. `P1-W6` |
-| Angle, curved-edge pair or path tangent | — | Gap: the path-tangent form needs a stored tangent primitive, and no record exercises a curved-edge pair. `P1-W6` |
+| CadQuery workplane state | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the stated frame is read from the program text (`DS-REQ-49`). The accepted answer is the frame of a face-derived workplane, measured from the built face; a gold record is missing. `P1-W6` |
+| Angle, curved-edge pair | — | Gap: no record exercises a curved-edge pair. `P1-W6` |
 
 ## Task reasoning step counts — P1
 
 | Step count | Evidence | Status |
 |---|---|---|
 | 6 | [`face-named-set-nearest-step-6`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-named-set-nearest-step-6.json) | Verified: one named set with one declaration and one set clue |
-| 7 | [`stacked-vertex-position-step-7`](../../implementation/pipeline/testing/oracles/task-construction/p1/stacked-vertex-position-step-7.json) | Verified: a seven-step vertex task with four necessary clues and two removed-material reference conditions. The rejected `face-named-set-nearest-step-7` has no replacement: the named-set form is covered at step 6, and a second necessary set clue on this shape would need a reader the shape cannot carry. |
+| 7 | [`stacked-vertex-position-step-7`](../../implementation/pipeline/testing/oracles/task-construction/p1/stacked-vertex-position-step-7.json) | Verified: a seven-step vertex task with four necessary clues and two removed-material reference conditions. The rejected `face-named-set-nearest-step-7` has no replacement: its flat-reference defect is fixed by the grouped presentation in `prompt-content.md` §4.3, the named-set form is covered at step 6, and a second necessary set clue on this shape would need a reader the shape cannot carry. |
 | 8 | [`stacked-vertex-position-step-8`](../../implementation/pipeline/testing/oracles/task-construction/stacked-vertex-position-step-8.json) | Verified: the P0 vocabulary record measures eight steps under the condition-count measure and is P1 tail evidence |
 | 9 | — | Gap: `stacked-vertex-position-step-9` was rejected on 2026-12-02. The reviewer's seam report was a scene defect — the gold scene now filters seam edges and seam endpoints like `03b` — and the ninth clue, `Y < 0`, was implied by the later `Y < CoM Y` comparison, so the chain had eight necessary steps. A nine-step chain with five necessary clues is still missing (`P1-W6`). |
 | 10 | — | `unknown_budget` at the 20,000-expansion cap; `P1-W7` or a larger cap is the owner call |
@@ -92,7 +92,7 @@ that `task-structure.md` forbids.
 Steps 1–5 are P0 and are recorded in the
 [P0 task vocabulary matrix](p0-task-vocabulary.md). The P1 records at steps 1–3
 above exercise P1 vocabulary that is not a step-count tier: the feature,
-CadQuery workplane, CadQuery selector result, path segment, rank, and
+CadQuery workplane, CadQuery selector result, rank, and
 provenance cells.
 
 ## P1 graph inputs
@@ -101,12 +101,11 @@ provenance cells.
 |---|---|---|
 | `coplanar_with` | — | Gap: the relation is P1 and emitted, but no gold task exercises it. `P1-W6` |
 | `coaxial_with` | — | Gap: the relation is P1 and emitted, but no gold task exercises it. `P1-W6` |
-| Perimeter | — | Gap: no gold task exercises the CadQuery profile perimeter. `P1-W6` |
-| CadQuery workplane frame | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; no shape-derived frame measurement is exercised. `P1-W6` |
+| Perimeter | — | Gap: a CadQuery profile's perimeter is a program-construction reading, like its area, so no fair task exists until a shape-derived profile reading lands (`DS-REQ-49`). `P1-W6` |
+| CadQuery workplane frame | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the program-stated frame is read from the program text. A face-derived workplane frame is measured from the built face and is the accepted reader; a gold record is missing (`DS-REQ-49`). `P1-W6` |
 | CadQuery selector count | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: the selected entity count over a chained CadQuery selector on the named intermediate state after the box operation. `cadquery-selector-result-count` is stale because its count came from the single box primitive, and `cadquery-selector-result-count-pocketed-box` is rejected as unrealistic because an unused `faces()` CadQuery selector is pruned, so the 0-clue cell is a gap |
 | Selected entity (`selected_by`) | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a relation clue reads the edge the target CadQuery selector result selected; the `selected_by` prompt label is a `P1-W6` gap |
 | Bounding-box change | — | Gap: no gold task exercises the operation's bounding-box change. `P1-W6` |
-| Path-tangent angle | — | Gap: needs the path tangent primitive and the P1 angle form. `P1-W6` |
 
 ## Structural limits
 
@@ -114,6 +113,8 @@ The limits are requirements, not this view's rules; the authoritative list is
 [`task-structure.md`](../task-structure.md) section 2.2.
 
 - `cross_state` is P2, so no P1 record uses it.
+- A target category whose only answer reading is program construction is a gap;
+  a clue does not rescue it (`DS-REQ-49`).
 - A provenance clue is single-valued and binds no reference set; a set-derived
   provenance is not a reference form (`Q7`).
 - An aggregation clue on the target's remaining set has no clue reduction form;
@@ -130,8 +131,10 @@ The set holds twenty-two hand-authored records counted as P1 evidence: eleven
 verified records (ten under `p1/` and `stacked-vertex-position-step-8` in the
 parent), ten rejected records, and one stale record. `cadquery-workplane-state`
 was rejected and its replacement `cadquery-workplane-frame` was rejected on
-2026-12-02 as a construction-only shortcut, so the CadQuery workplane cell is a
-gap. The three operation-effect feature records —
+2026-12-02 as a construction-only shortcut, so the program-stated workplane form
+has no record. The accepted face-derived workplane form has no gold record yet,
+so the CadQuery workplane cell is a gap (`DS-REQ-49`). The three
+operation-effect feature records —
 `feature-largest-removed-volume`, `feature-cutblind-provenance`, and
 `feature-circular-cadquery-profile-provenance` — are superseded by the three
 verified `feature-clipped-*` records. `intermediate-state-volume` is superseded
@@ -145,7 +148,8 @@ the final shape. `face-named-set-nearest-step-7` has no
 replacement; the named-set form is covered at step 6.
 `stacked-vertex-position-step-9` has no nine-step replacement; its row is a gap,
 and `stacked-vertex-position-step-7` is a seven-step task.
-`path-segment-length` has no replacement; its row is a gap. A rejected or stale
+`path-segment-length` has no replacement; its categories are withdrawn
+(`DS-REQ-50`). A rejected or stale
 record stays as review history. Every gold query passes and every record
 validates against the task-construction oracle schema. The owner reviewed the
 set, so each record's `verification` block is its current verdict; re-read them

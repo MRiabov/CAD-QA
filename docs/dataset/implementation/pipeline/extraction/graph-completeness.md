@@ -39,7 +39,7 @@ of them. The origins split by when they run:
 | Expectation origin | Declares | Used for | Runs |
 |---|---|---|---|
 | `contract_rule` | the row the graph must contain for an entity kind | every CAD graph entity, relation, and measurement | every program |
-| `upstream_record` | AST and runtime extraction rows | operations, features, states, profiles, paths, workplanes, selectors, effects | every program |
+| `upstream_record` | AST and runtime extraction rows | operations, features, states, profiles, workplanes, selectors, effects | every program |
 | `emission_rule` | pair rows from the entity tables and the reference classes | pair relations and pair measurements | every program |
 | `derived_predicate` | the primitive rows a derived-predicate rule reads | derived-predicate availability | every program |
 | `kernel_oracle` | geometry and incidence measured by plain CadQuery and OCP, without instrumentation | calibration of the rule table, and the dataset release geometry residual-defect sample in the [dataset release geometry residual ledger](../../../requirements/release-dataset-contract.md#dataset-release-geometry-residual-ledger) | development and sampled runs only |
@@ -79,7 +79,6 @@ must state that; the report does not claim capture completeness.
 | `face`, `edge`, `vertex` | runtime entity table | one per row, per state |
 | `edge_endpoint` | runtime edge | one start and one end per edge |
 | `cadquery_profile` | AST profile record | one per record |
-| `cadquery_path`, `cadquery_path_point`, `cadquery_path_segment` | AST path record | one per record |
 | `cadquery_workplane` | AST workplane record | one per record |
 | `cadquery_selector_result` (P1) | runtime selector result | one per result |
 | `region` | feature kind and captured state | `added` for `add_material` or `construction`, `removed` for `remove_material`, none for `modify` |
@@ -102,16 +101,13 @@ the data or oracle that supplies the endpoints.
 | `uses` | feature | cadquery_profile | one per profile the operation reads | `graph-construction.md` §Program and provenance | AST record |
 | `uses` | feature | cadquery_workplane | one per workplane the operation reads | `graph-construction.md` §Program and provenance | AST record |
 | `derived_from` | cadquery_profile | cadquery_workplane | one | `graph-construction.md` §Program and provenance | AST record |
-| `derived_from` | cadquery_path_point | cadquery_path | one | `graph-construction.md` §Program and provenance | AST record |
-| `derived_from` | cadquery_path_segment | cadquery_path | one | `graph-construction.md` §Program and provenance | AST record |
-| `derived_from` | cadquery_path | cadquery_workplane | one when the path has a CadQuery workplane | `graph-construction.md` §Program and provenance | AST record |
 | `has_face` | solid_state | face | one per entity table row | `graph-construction.md` §Topology | runtime entity table |
 | `has_edge` | face | edge | one per `face_has_edge` topology record | `graph-construction.md` §Topology | runtime topology record |
 | `has_vertex` | edge | vertex | one per `edge_has_vertex` topology record | `graph-construction.md` §Topology | runtime topology record |
 | `adjacent_to` | face | face | one per `face_adjacent_to_face` topology record | `graph-construction.md` §Topology | runtime topology record |
 | `has_point_probe` | solid_state | point_probe | one per runtime point probe of a bindable state | `graph-construction.md` §Point probes | runtime point probe |
 | `coplanar_with` (P1) | face | face | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
-| `coaxial_with` (P1) | edge, cadquery_path_segment | same category | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
+| `coaxial_with` (P1) | edge | edge | one per emitted pair | `graph-content.md` §3.3 | derived geometry |
 | `endpoint_of` | edge_endpoint | edge | one per endpoint | `graph-construction.md` §Topology | runtime edge endpoint |
 | `selected_from` (P1) | cadquery_selector_result | solid_state | one | `graph-construction.md` §Selection | runtime selector result |
 | `selected_by` (P1) | face, edge, vertex | cadquery_selector_result | one per selected entity id | `graph-construction.md` §Selection | runtime selector result |

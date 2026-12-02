@@ -856,9 +856,9 @@ numbers are the citation keys and never change meaning.
 
 - **Status:** accepted (2026-11-28). Closes `MC-87`.
 - **Context:** `graph-content.md` §4 declares `Angle` P0 for two planar faces,
-  two edges, a path tangent, and a planar face and a program axis. The storage
-  catalog could carry none of the face–axis form: a program axis is not a graph
-  entity, a null object is reserved for the path tangent, and `measurement_id`
+  two edges, and a planar face and a program axis. The storage catalog could
+  carry none of the face–axis form: a program axis is not a graph entity, a null
+  object is reserved for a form with no object endpoint, and `measurement_id`
   is `(program, subject, object or "", measurement_type)`, so every face–axis
   angle for one face collides on one id. The two-edge form had the reverse gap:
   the dense `angle` pair is emitted from a face reference class, so no edge–edge
@@ -876,9 +876,10 @@ numbers are the citation keys and never change meaning.
   - two straight edges (curve kind `line`), from the two endpoint vertices'
     `centroid` values reached through `has_vertex`, 0–90°.
 
-  "Two edges" in P0 means two straight edges. A curved-edge angle and the path
-  tangent are P1; each needs a stored direction or tangent primitive, because
-  only the kernel computes it exactly. `Angle` leaves the dense pair kinds and
+  The path-tangent form was withdrawn with the path categories
+  (`DS-REQ-50`). "Two edges" in P0 means two straight edges. A curved-edge
+  angle is P1; it needs a stored direction primitive, because only the kernel
+  computes it exactly. `Angle` leaves the dense pair kinds and
   the stored measurement catalog. The rule version is part of the `03b`
   constructor identity, so a rule change makes a new task, not a
   reinterpretation of an accepted one.
@@ -1175,10 +1176,102 @@ numbers are the citation keys and never change meaning.
   and is not a feature measurement. A feature question names `the target
   feature` and says added or removed material; it does not state the clue
   condition. A feature's possible-answer set is the features in the state scope
-  whose material-change region can carry the answer.
-- **Consequences:** `task-structure.md` §2.1 and §2.4.1, `graph-content.md` §4,
-  `views/capability-coverage.md`, `b-answer-semantics.md`, `prompt-content.md`
-  §3, `views/reference-forms.md`, the P1 `03b` resolver, and the P1 gold set
-  carry the rule. The three operation-effect feature records are rejected and
-  superseded by clipped or overlapping feature records. `DS-REQ-43`'s "feature
-  measurement" is this region volume.
+  whose material-change region can carry the answer. The removed or added
+  material volume is a magnitude; the sign belongs only to the operation's
+  `Material change`. An aggregation over features orders by that region volume,
+  never by the signed `Volume change`.
+- **Consequences:** `task-structure.md` §2.1, §2.2, and §2.4.1,
+  `graph-content.md` §4, `views/capability-coverage.md`,
+  `b-answer-semantics.md`, `prompt-content.md` §3, `views/reference-forms.md`,
+  the P1 `03b` resolver, and the P1 gold set carry the rule. The three
+  operation-effect feature records are rejected and superseded by clipped or
+  overlapping feature records. `DS-REQ-43`'s "feature measurement" is this
+  region volume. `prompt-content.md` §1.1 adds the material-volume sign sentence
+  to the preamble when the answer is `Volume` over added or removed material;
+  the question and clues do not restate it. That sentence is what keeps a
+  feature's positive removed volume from being answered as the operation's
+  negative material change.
+
+---
+
+## DS-REQ-49 — A construction-only subject is not a task target
+
+- **Status:** accepted (2026-12-02).
+- **Context:** The 2026-12-02 P1 review and the earlier P0 reviews rejected a
+  **program-stated** CadQuery workplane frame, a path segment length, and a
+  CadQuery profile area. Each answer is a value the program states: the
+  `cq.Workplane("XY", origin=(1, 2, 3))` frame, the `lineTo` or `circle`
+  argument, and the sketch radius. The owner's 2026-12-02 clarification keeps
+  the CadQuery workplane category: a CadQuery workplane derived from a face is
+  the intended P1 form, a face proxy whose frame is measured from the built
+  face. A topology change or a clue-bearing chain does not rescue a
+  construction-only subject, so the structural R-5 floor can pass while the task
+  is still a text lookup. The review's literal-answer rule is separate: it
+  rejects a gold record whose answer is a closed form of the program arguments,
+  while the P0 baseline `box-volume` and `box-with-hole-material-change` stay P0
+  evidence because P0 makes no R-5 claim.
+- **Decision:** A target whose only available answer reading is its own program
+  construction is not constructible, even when shape-changing operations
+  surround it. A CadQuery profile's `Area` or `Perimeter` and a path segment's
+  `Length` are construction-only readings. A **program-stated** CadQuery
+  workplane's frame is also construction-only. A **face-derived** CadQuery
+  workplane frame is not: it is measured from the built face, with the measured
+  CadQuery workplane origin, the measured local x axis, and the face normal. A
+  face-derived CadQuery workplane is created directly on a face
+  (`faces(...).workplane()`), including a `centerOption` that chooses the face's
+  origin; an `origin` or `offset` argument that moves the frame is program
+  construction, not this form. The face is identified by the same clues as a
+  face target, and the CadQuery workplane is its proxy; this is the accepted P1
+  CadQuery workplane form. A target category with no other accepted reading is a
+  gap until a shape-derived reading exists; a clue does not rescue it. The
+  gold-task review rejects a construction-only record, and the P0 and P1
+  matrices record its cell as a gap. A shape-derived reading is a new
+  capability: it must read the built shape, not a program literal or a
+  program-stated frame.
+- **Consequences:** `task-structure.md` §2.4.1, `shortcut-resistance.md`,
+  `views/reference-forms.md`, `views/capability-coverage.md`, the P0 and P1
+  matrices, and the `03b` construction and answer-semantics docs carry the rule.
+  `P1-W6` constructs the face-derived workplane form; the program-stated frame
+  stays rejected. A face-derived workplane still passes the structural shortcut
+  floor: its answer dependency chain is the chain of the face it is derived
+  from, so a single-primitive face is still a one-operation task and fails.
+  Face-derived is a shape dependency, not extra depth. The path categories are
+  withdrawn (`DS-REQ-50`); the CadQuery profile cell stays a gap until a
+  shape-derived reading lands. A future shape-derived reading reopens a gap cell
+  rather than reusing the rejected form.
+
+---
+
+## DS-REQ-50 — The path target categories are withdrawn
+
+- **Status:** accepted (2026-12-02).
+- **Context:** `DS-REQ-49` established that a subject whose only reading is its
+  own program construction is not a task target, and kept the CadQuery profile
+  and path cells as gaps pending a shape-derived reading. The path case has no
+  such reading. A path is the curve an operation consumes as its path argument;
+  `sweep` is its only consumer, so a path exists in the program, not in the
+  built shape. A segment's length is the `lineTo`, `threePointArc`, or `spline`
+  argument; a clue can identify the path but cannot move the answer into the
+  built shape. The only shape-derived analogue is a swept solid's spine or
+  centerline, which is not the path entity: it is not unique for a general
+  profile, needs the section geometry from the program even for a constant
+  circular section, is not exposed by OCP, and degenerates to the existing
+  face-distance reading for a straight path. Building it would be a new
+  measurement for the rarest operation, and it would still not answer about the
+  path.
+- **Decision:** The `Path`, `Path point`, and `Path segment` task target
+  categories are withdrawn. `02a` emits no path record, and `02c` emits no path,
+  path-point, or path-segment entity, relation, or measurement. The path-tangent
+  `Angle` form and the path-segment `coaxial_with` endpoint are withdrawn with
+  the category. A `sweep` operation remains a program operation and a `sweep`
+  program remains in the corpus; its result is a solid state with faces, edges,
+  vertices, volume, and material change, which are the task subjects. The
+  CadQuery profile category is not withdrawn: a sketch becomes a face in the
+  built shape, so a face-proxy reading is plausible and the cell stays a gap
+  (`Q11`).
+- **Consequences:** `task-structure.md` §2.1, §2.4, §2.4.1, and `Q11`,
+  `graph-content.md` §2–§4, `views/reference-forms.md`,
+  `views/capability-coverage.md`, the P1 matrix, the `02a`, `02c`, and
+  extraction docs, `03b`, the prompt label table, and the plan's `P1-W6` scope
+  carry the withdrawal. The `path-segment-length` gold record stays rejected
+  review history. No replacement record is owed.

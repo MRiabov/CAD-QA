@@ -27,7 +27,7 @@ No table carries timestamps, hostnames, process IDs, or kernel handles.
 
 The AST extraction result is one `ast_json` document on the `ast_program` row
 (`EX-27`), not nested Parquet structs and not a JSONL export. The document
-members are `operations`, `aliases`, `workplanes`, `profiles`, `paths`, and
+members are `operations`, `aliases`, `workplanes`, `profiles`, and
 `selectors`; their field meanings are in the `ast/` documents, and the exact
 columns and document encoding are in [`ast-schema.md`](ast-schema.md).
 

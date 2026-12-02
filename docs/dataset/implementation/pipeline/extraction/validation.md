@@ -20,7 +20,7 @@ program.
 | Expressions | Every expression node is in the accepted subset. |
 | IDs | All IDs are unique and match their documented format. |
 | Order | `order` equals the zero-based assignment index. |
-| References | Profiles, paths, selectors, and workplanes reference existing operations and records. |
+| References | Profiles, selectors, and workplanes reference existing operations and records. |
 | Classification | Every solid state producing method has `feature_kind` and `solid_kind`; every method that produces no solid state has neither. |
 | Selectors | Every CadQuery selector has a face, edge, or vertex category. |
 | Workplanes | Every CadQuery workplane reference resolves; frame status is explicit, derived, or unknown. |
@@ -58,7 +58,7 @@ intends at the declared scope. The last three reject the extractor's own output
 or behavior. A known CadQuery method excluded by scope is `unsupported_call`,
 not `unknown_method`.
 
-An AST rejection emits no operations, aliases, workplanes, profiles, paths,
+An AST rejection emits no operations, aliases, workplanes, profiles,
 selectors, or diagnostics that consumers could mistake for a CadQuery program
 AST extraction result.
 

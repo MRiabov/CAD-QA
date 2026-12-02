@@ -268,7 +268,7 @@ is planar.
 ### 9. Volume of the target removed material
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state. The volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative.
 
 ```python
 import cadquery as cq
@@ -287,8 +287,9 @@ What is the volume of the target removed material?
 
 **Answer:** `25.13` mm^3, the cylinder the cut removes. **Counts:** 1 possible
 answer, no clues. The graph has one eligible removed region; the prompt names it
-by its material, not by the graph noun "region", and the volume is positive
-while the operation's material change is negative (`DS-REQ-47`).
+by its material, not by the graph noun "region". The preamble states the volume
+is positive while the operation's material change is negative (`DS-REQ-47`,
+`DS-REQ-48`).
 
 ### What the P0 examples do not show
 

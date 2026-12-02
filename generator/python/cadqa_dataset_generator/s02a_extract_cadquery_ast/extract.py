@@ -41,7 +41,6 @@ from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
     CADQUERY_SELECTOR_CATEGORIES,
     MODULE_ALIAS,
     NAMED_PLANES,
-    PATH_KINDS,
     SCOPE_EXCLUDED_METHODS,
     SIGNATURE_BY_CALL,
     Binding,
@@ -50,8 +49,8 @@ from cadqa_dataset_generator.s02a_extract_cadquery_ast.signatures import (
 )
 
 PIPELINE_STAGE = "02a_extract_cadquery_ast"
-AST_SCHEMA_VERSION = "cadqa-ast-v2"
-EXTRACTOR_VERSION = "4"
+AST_SCHEMA_VERSION = "cadqa-ast-v3"
+EXTRACTOR_VERSION = "5"
 # Calls that consume the pending wire set: `_extrude`, `_revolve`, `_sweep`,
 # `cutThruAll`, and `loft` pop it in CadQuery 2.8. A primitive such as `box`
 # does not.
@@ -127,7 +126,6 @@ class ProgramAst:
     aliases: list[dict[str, Any]] = field(default_factory=list)
     workplanes: list[dict[str, Any]] = field(default_factory=list)
     profiles: list[dict[str, Any]] = field(default_factory=list)
-    paths: list[dict[str, Any]] = field(default_factory=list)
     selectors: list[dict[str, Any]] = field(default_factory=list)
     failure: dict[str, Any] | None = None
 
@@ -135,7 +133,7 @@ class ProgramAst:
         """Return the program's document members without the row identity.
 
         Expression fields are present with empty values until the expression
-        projection lands; the document shape is the `cadqa-ast-v2` contract.
+        projection lands; the document shape is the `cadqa-ast-v3` contract.
         """
 
         def clean(
@@ -162,7 +160,6 @@ class ProgramAst:
             "aliases": clean(self.aliases, {"target_expression": None}),
             "workplanes": clean(self.workplanes, {"args": list}),
             "profiles": clean(self.profiles, {"dimensions": dict}),
-            "paths": clean(self.paths, {"points": None, "segments": list}),
             "selectors": clean(self.selectors, {"filter_predicate": None}),
         }
 
@@ -659,24 +656,6 @@ class Extractor:
             )
         if ctx_id is not None and signature.method in SKETCH_CONSUMING_METHODS:
             self._finish_sketch_run(ctx_id)
-        if signature.method in PATH_KINDS:
-            path_kind, is_closed = PATH_KINDS[signature.method]
-            self.ast.paths.append(
-                {
-                    "program_id": self.program_id,
-                    "program_sha256": self.program_sha256,
-                    "path_id": f"{operation_id}:0",
-                    "operation_id": operation_id,
-                    "path_kind": path_kind,
-                    "is_closed": is_closed,
-                    "workplane_id": (
-                        receiver_binding.cadquery_workplane_id
-                        if receiver_binding
-                        else None
-                    ),
-                    "source_span": span(call),
-                }
-            )
         if signature.method == "filter":
             if receiver_binding is None or receiver_binding.selected_category is None:
                 self.reject(

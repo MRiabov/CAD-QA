@@ -29,9 +29,6 @@ const (
 	NodeEdgeEndpoint          GraphNodeType = "edge_endpoint"
 	NodeCadQueryProfile       GraphNodeType = "cadquery_profile"
 	NodeCadQueryWorkplane     GraphNodeType = "cadquery_workplane"
-	NodeCadQueryPath          GraphNodeType = "cadquery_path"
-	NodeCadQueryPathPoint     GraphNodeType = "cadquery_path_point"
-	NodeCadQueryPathSegment   GraphNodeType = "cadquery_path_segment"
 	NodeRegion                GraphNodeType = "region"
 	NodeCadQuerySelectorResult GraphNodeType = "cadquery_selector_result"
 )
@@ -206,26 +203,6 @@ const (
 	NamedPlaneXZ NamedPlane = "xz"
 )
 
-type PathKind string
-
-const (
-	PathLine     PathKind = "line"
-	PathPolyline PathKind = "polyline"
-	PathSpline   PathKind = "spline"
-	PathArc      PathKind = "arc"
-	PathHelix    PathKind = "helix"
-	PathOther    PathKind = "other"
-)
-
-type PathSegmentKind string
-
-const (
-	SegmentLine   PathSegmentKind = "line"
-	SegmentArc    PathSegmentKind = "arc"
-	SegmentSpline PathSegmentKind = "spline"
-	SegmentOther  PathSegmentKind = "other"
-)
-
 type RegionSign string
 
 const (
@@ -268,9 +245,6 @@ type NodeAttributes struct { // exactly one group is non-null, matching NodeType
 	EdgeEndpoint           *EdgeEndpointAttributes           `parquet:"edge_endpoint"`
 	CadQueryProfile        *CadQueryProfileAttributes        `parquet:"cadquery_profile"`
 	CadQueryWorkplane      *CadQueryWorkplaneAttributes      `parquet:"cadquery_workplane"`
-	CadQueryPath           *CadQueryPathAttributes           `parquet:"cadquery_path"`
-	CadQueryPathPoint      *CadQueryPathPointAttributes      `parquet:"cadquery_path_point"`
-	CadQueryPathSegment    *CadQueryPathSegmentAttributes    `parquet:"cadquery_path_segment"`
 	Region                 *RegionAttributes                 `parquet:"region"`
 	CadQuerySelectorResult *CadQuerySelectorResultAttributes `parquet:"cadquery_selector_result"`
 }
@@ -338,20 +312,6 @@ type CadQueryProfileAttributes struct {
 type CadQueryWorkplaneAttributes struct {
 	WorkplaneKind WorkplaneKind `parquet:"workplane_kind"`
 	NamedPlane    *NamedPlane   `parquet:"named_plane"`
-}
-
-type CadQueryPathAttributes struct {
-	PathKind PathKind `parquet:"path_kind"`
-	IsClosed bool   `parquet:"is_closed"`
-}
-
-type CadQueryPathPointAttributes struct {
-	Index int `parquet:"index"`
-}
-
-type CadQueryPathSegmentAttributes struct {
-	Index       int    `parquet:"index"`
-	SegmentKind PathSegmentKind `parquet:"segment_kind"`
 }
 
 type RegionAttributes struct {

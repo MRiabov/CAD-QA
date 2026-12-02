@@ -78,8 +78,10 @@ TRANSFORM:
 - identity → the entity shared by the whole answer-equivalent set; evidence =
   the set and the binding
 - volume → kernel volume of the bound solid state; area → kernel area of the
-  bound face or CadQuery profile; length → kernel length of the bound edge or
-  path segment; distance → the smallest measured or derived `distance` between
+  bound face or CadQuery profile; length → kernel length of the bound edge; a
+  CadQuery profile area or perimeter is a program-construction reading and is
+  not constructible (`DS-REQ-49`);
+  distance → the smallest measured or derived `distance` between
   the bound target and any member of `reference_set`, taking the single member
   when the set holds one; evidence = the target, the reference member, and the
   measurement row or the derived rule and its primitive references

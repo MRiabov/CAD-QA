@@ -35,14 +35,14 @@ program; there is no best-effort fallback.
 | `tag` | `AstOperation` | modifier | Attach a named tag; no geometry change. |
 | `toPending` | `AstOperation` | modifier | Move selected entities to pending state. |
 
-## Sketch, CadQuery profile, and path
+## Sketch and CadQuery profile
 
 | Method or constructor | AST mapping | Operation kind | Effect |
 |---|---|---|---|
-| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `AstPath`; a finalized `wire` or `close` also completes the run's `AstProfile` | path | Build or finalize a 2D path or sketch boundary. |
+| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `AstOperation`; a finalized `wire` or `close` also completes the run's `AstProfile` | path | Build or finalize a 2D sketch boundary; no path record. |
 | `circle`, `rect`, `ellipse`, `polygon`, `slot2D`, `offset2D` | `AstProfile` when the call closes a sketch run | sketch | Build a 2D CadQuery profile. |
 | `pushPoints` | pending-point record; not a CadQuery profile | sketch | Position the reference points a later draw uses. |
-| `cq.Edge.makeLine`, `cq.Edge.makeSpline`, `cq.Edge.makeCircle`, `cq.Wire.makePolygon`, `cq.Wire.assembleEdges` | `AstPath` | path | Build a path object for a sweep or other path operation. |
+| `cq.Edge.makeLine`, `cq.Edge.makeSpline`, `cq.Edge.makeCircle`, `cq.Wire.makePolygon`, `cq.Wire.assembleEdges` | `AstOperation` | path | Build a wire or edge object; no path record. |
 
 ## Solid features
 

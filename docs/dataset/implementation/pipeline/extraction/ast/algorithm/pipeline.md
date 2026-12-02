@@ -134,8 +134,8 @@ Nested constructor and accessor calls are allowed only in the forms in
 | `workplane` | `cq.Workplane`, CadQuery workplane methods, `first`, sketch/path/solid/boolean/assembly/modifier/transform methods, CadQuery selectors. | Receiver of later operations. |
 | `shape` | `val`, `findSolid`, `cq.Solid.makeSphere`. | Shape accessors. |
 | `shape_list` | `vals`, `Edges`, `Solids`. | `list(...)` and shape accessors. |
-| `edge` | `cq.Edge.*`. | Path construction. |
-| `wire` | `cq.Wire.*`. | Path construction. |
+| `edge` | `cq.Edge.*`. | Wire or edge construction. |
+| `wire` | `cq.Wire.*`. | Wire or edge construction. |
 | `scalar` | `Length`. | Measurements and filter predicates. |
 | `list` | `list(vals())`. | Accessor results. |
 | `workplane_list` | `all`. | CadQuery workplane list. |
@@ -215,13 +215,13 @@ row group below.
 | `workplaneFromTagged` | `workplane` | `workplane` | no | Frame resolved at runtime. |
 | `transformed` | `workplane` | `workplane` | no | Frame resolved at runtime. |
 
-### Sketch, CadQuery profile, and path
+### Sketch and CadQuery profile
 
 | Method | `operation_kind` | `result_kind` | Solid state producing | Notes |
 |---|---|---|---|---|
 | `center`, `circle`, `rect`, `ellipse`, `polygon`, `slot2D`, `offset2D`, `pushPoints` | `sketch` | `workplane` | no | CadQuery profile or sketch record. |
-| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `path` | `workplane` | no | Path record; `wire` finalizes the pending path. |
-| `makeLine`, `makeSpline`, `makeCircle`, `makePolygon`, `assembleEdges` | `path` | `edge` or `wire` | no | Constructor path record. |
+| `moveTo`, `lineTo`, `hLine`, `vLine`, `threePointArc`, `polyline`, `close`, `line`, `spline`, `splineApprox`, `wire` | `path` | `workplane` | no | Sketch boundary; `wire` finalizes the pending run. No path record. |
+| `makeLine`, `makeSpline`, `makeCircle`, `makePolygon`, `assembleEdges` | `path` | `edge` or `wire` | no | Constructor call; no path record. |
 
 `makeLine`, `makeSpline`, `makeCircle`, `makePolygon`, and `assembleEdges` are
 qualified constructors: `cq.Edge.makeLine`, `cq.Edge.makeSpline`,
@@ -333,27 +333,6 @@ Dimensions are `AstExpression` trees. `points` is present only when every point
 is a literal or nested `cq.Vector`/tuple of literals. The CadQuery workplane is
 the receiver binding's current `workplane_id`.
 
-### Paths
-
-| Method | `path_kind` | Points/segments |
-|---|---|---|
-| `moveTo`, `lineTo` | `line` | endpoint |
-| `hLine`, `vLine` | `line` | endpoint parameter |
-| `threePointArc` | `arc` | three points |
-| `polyline` | `polyline` | point list |
-| `close` | `line` | closing segment |
-| `line` | `line` | endpoint |
-| `spline`, `splineApprox` | `spline` | control or sample points |
-| `cq.Edge.makeLine` | `line` | endpoints |
-| `cq.Edge.makeSpline` | `spline` | control points |
-| `cq.Edge.makeCircle` | `arc` | center/radius or points |
-| `cq.Wire.makePolygon` | `polyline` | point list |
-| `cq.Wire.assembleEdges` | `other` | edge list |
-
-The path CadQuery workplane is the receiver binding's current `workplane_id`
-when the receiver is a CadQuery workplane; otherwise null for a standalone
-constructor path.
-
 ### Selectors
 
 `faces`, `edges`, and `vertices` create one `AstSelector`:
@@ -388,7 +367,7 @@ After derivation:
 - every ID is unique and follows the format in the parent README;
 - every operation and alias `order` is the assignment index;
 - every receiver and input variable resolves to an earlier binding;
-- every CadQuery profile, path, and CadQuery selector references an existing
+- every CadQuery profile and CadQuery selector references an existing
   operation;
 - every CadQuery workplane reference resolves within the program;
 - every solid state producing method has `feature_kind` and `solid_kind`, and

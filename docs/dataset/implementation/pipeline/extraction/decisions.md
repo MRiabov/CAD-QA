@@ -28,7 +28,7 @@ artifact placement.
 ## EX-2 — Keep extraction IDs as strings; use UUIDv5 only in graph storage
 
 **Decision:** `operation_id`, `state_id`, `entity_id`, `selector_id`,
-`selector_result_id`, `workplane_id`, `profile_id`, `path_id`, and `alias_id`
+`selector_result_id`, `workplane_id`, `profile_id`, and `alias_id`
 remain program-scoped strings. `02c` derives graph UUIDs.
 
 **Why:** The strings are readable in failures, review, and evidence, and they
@@ -65,7 +65,7 @@ downstream stages cannot tell which fields are missing by design and which are
 missing by accident.
 
 **Consequence:** A failure emits no operations, aliases, CadQuery workplanes,
-CadQuery profiles, paths, CadQuery selectors, states, or entities that a
+CadQuery profiles, CadQuery selectors, states, or entities that a
 consumer could mistake for a CadQuery program AST extraction result.
 
 ## EX-5 — Reject `combineSolids`
@@ -84,7 +84,8 @@ programs.
 
 **Decision:** P0/P1 accept `faces`, `edges`, and `vertices` CadQuery selectors
 only. `wires` and `solids` are rejected. `wire`, `Edges`, and `Solids` are
-accessor/path forms governed by the method-signature contract, not selectors.
+accessor/sketch forms governed by the method-signature contract, not
+selectors.
 
 **Why:** `02c` has no wire or solid entity category. Recording a selected count
 without stable membership would be a partial CadQuery selector result and would
@@ -451,7 +452,7 @@ change bumps `runtime_schema_version`.
   program: the identity, version, status, import alias, result-hash, and failure
   columns, plus `ast_json`, a column with the Parquet JSON logical annotation
   holding the canonical document. The document carries `operations`, `aliases`,
-  `workplanes`, `profiles`, `paths`, and `selectors`, with expression trees
+  `workplanes`, `profiles`, and `selectors`, with expression trees
   inline. `ast_schema_version` is `cadqa-ast-v2`. A rejection is a row with
   `ast_status = failure`, no `ast_json`, and the failure columns; the shared
   `FailureRecord` partition remains the reconciliation input. There is no

@@ -117,7 +117,7 @@ effect.
 | `workplane` | `Workplane`, `workplane`, `workplaneFromTagged`, `transformed` | `Workplane` | CadQuery workplane frame; no shape snapshot. |
 | `selector` | `faces`, `edges`, `vertices`, `filter` | `Workplane` | CadQuery selector result; no shape snapshot. |
 | `value` | `val`, `vals`, `all`, `first`, `findSolid`, `Length`, `list(vals())` | Any allowed value | Recorded result kind; no state. |
-| `none` | sketch, path, `tag`, `toPending` | `Workplane` or path constructor | Binding propagation only. |
+| `none` | sketch, path, `tag`, `toPending` | `Workplane` or wire constructor | Binding propagation only. |
 
 A solid state producing operation that returns no solid is a `non_solid_result`
 failure. A failed kernel classification call is a `geometry_capture` failure. A

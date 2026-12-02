@@ -31,7 +31,7 @@ reader `03b` construct task definitions uses.
 - `has_face`, `has_edge`, and `has_vertex` derived from the topology records,
   and `adjacent_to` derived from shared topology;
 - per-entity measurements total over their scope: every face has an area, every
-  edge a length, every path segment a length, every vertex a centroid (a vertex
+  edge a length, every vertex a centroid (a vertex
   has no bounding box), every closed CadQuery profile an area, every region a
   volume,
   an area, a bounding box, and a centroid, and every solid state a volume and a
@@ -107,12 +107,6 @@ declared cell reports `actual_count > 0` for it, and a realized cell outside the
 declared set is reported with its own identity rather than folded into another
 row. A row kind the set cannot name is a contract gap, so the test fails rather
 than recording an unclassified row.
-
-`TestAddEntityAllowsAProfileAndAPathToShareAnOperationLocalID` — a CadQuery
-profile and a CadQuery path that name the same operation share a local ID, but
-they are distinct entity types with distinct entity keys and typed indexes
-(`profiles-paths.md`). A repeated entity type at one local ID is still a
-duplicate.
 
 **TDD pin:** pins the seam edge as a graph entity, the pair emission rule as a
 set equality, and the state-size rejection before `02c` exists.

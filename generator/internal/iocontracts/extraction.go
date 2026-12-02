@@ -12,7 +12,7 @@ import (
 // tree projection belongs to the 02a depth work (P0-W3).
 
 // ASTSchemaVersion is the 02a schema version.
-const ASTSchemaVersion = "cadqa-ast-v2"
+const ASTSchemaVersion = "cadqa-ast-v3"
 
 // RuntimeSchemaVersion is the 02b schema version.
 const RuntimeSchemaVersion = "cadqa-runtime-v3"
@@ -67,7 +67,6 @@ type ASTDocument struct {
 	Aliases    []ASTAliasRow     `json:"aliases"`
 	Workplanes []ASTWorkplaneRow `json:"workplanes"`
 	Profiles   []ASTProfileRow   `json:"profiles"`
-	Paths      []ASTPathRow      `json:"paths"`
 	Selectors  []ASTSelectorRow  `json:"selectors"`
 }
 
@@ -201,16 +200,6 @@ func (vector *Vector3D) UnmarshalJSON(data []byte) error {
 	}
 	vector.X, vector.Y, vector.Z = float64(decoded.X), float64(decoded.Y), float64(decoded.Z)
 	return nil
-}
-
-// ASTPathRow is one document CadQuery path member.
-type ASTPathRow struct {
-	PathID              string   `json:"path_id"`
-	OperationID         string   `json:"operation_id"`
-	PathKind            PathKind `json:"path_kind"`
-	IsClosed            bool     `json:"is_closed"`
-	CadQueryWorkplaneID *string  `json:"workplane_id"`
-	TextSpan            TextSpan `json:"source_span"`
 }
 
 // ASTSelectorRow is one document CadQuery selector member.

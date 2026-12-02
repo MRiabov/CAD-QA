@@ -27,7 +27,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 	stateID := "state-final"
 	state := iocontracts.CADGraphEntity{
 		ProgramID:          programID,
-		GraphSchemaVersion: "cadqa-graph-v3",
+		GraphSchemaVersion: "cadqa-graph-v4",
 		EntityKey:          uuid.New(),
 		EntityType:         iocontracts.CADGraphEntitySolidState,
 		LocalID:            stateID,
@@ -44,7 +44,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		programSHA256: "synthetic-program",
 		identity:      "synthetic-graph",
 		runtimeHash:   "synthetic-runtime",
-		schemaVersion: "cadqa-graph-v3",
+		schemaVersion: "cadqa-graph-v4",
 		finalState:    state,
 		nodes:         map[uuid.UUID]iocontracts.CADGraphEntity{state.EntityKey: state},
 		byEntityType:  map[iocontracts.CADGraphEntityType][]uuid.UUID{iocontracts.CADGraphEntitySolidState: {state.EntityKey}},
@@ -58,7 +58,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		key := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s|face|%d|%+v", programID, index, face)))
 		entity := iocontracts.CADGraphEntity{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v3",
+			GraphSchemaVersion: "cadqa-graph-v4",
 			EntityKey:          key,
 			EntityType:         iocontracts.CADGraphEntityFace,
 			LocalID:            key.String(),

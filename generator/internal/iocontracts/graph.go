@@ -60,9 +60,6 @@ const (
 	CADGraphEntityEdgeEndpoint           CADGraphEntityType = "edge_endpoint"
 	CADGraphEntityCadQueryProfile        CADGraphEntityType = "cadquery_profile"
 	CADGraphEntityCadQueryWorkplane      CADGraphEntityType = "cadquery_workplane"
-	CADGraphEntityCadQueryPath           CADGraphEntityType = "cadquery_path"
-	CADGraphEntityCadQueryPathPoint      CADGraphEntityType = "cadquery_path_point"
-	CADGraphEntityCadQueryPathSegment    CADGraphEntityType = "cadquery_path_segment"
 	CADGraphEntityRegion                 CADGraphEntityType = "region"
 	CADGraphEntityCadQuerySelectorResult CADGraphEntityType = "cadquery_selector_result"
 )
@@ -293,28 +290,6 @@ const (
 	NamedPlaneXZ NamedPlane = "xz"
 )
 
-// PathKind is a CadQuery path category.
-type PathKind string
-
-const (
-	PathLine     PathKind = "line"
-	PathPolyline PathKind = "polyline"
-	PathSpline   PathKind = "spline"
-	PathArc      PathKind = "arc"
-	PathHelix    PathKind = "helix"
-	PathOther    PathKind = "other"
-)
-
-// PathSegmentKind is one path segment category.
-type PathSegmentKind string
-
-const (
-	SegmentLine   PathSegmentKind = "line"
-	SegmentArc    PathSegmentKind = "arc"
-	SegmentSpline PathSegmentKind = "spline"
-	SegmentOther  PathSegmentKind = "other"
-)
-
 // RegionSign is an added or removed region.
 type RegionSign string
 
@@ -353,9 +328,6 @@ type CADGraphEntityAttributes struct {
 	EdgeEndpoint           *EdgeEndpointAttributes           `parquet:"edge_endpoint,optional"`
 	CadQueryProfile        *CadQueryProfileAttributes        `parquet:"cadquery_profile,optional"`
 	CadQueryWorkplane      *CadQueryWorkplaneAttributes      `parquet:"cadquery_workplane,optional"`
-	CadQueryPath           *CadQueryPathAttributes           `parquet:"cadquery_path,optional"`
-	CadQueryPathPoint      *CadQueryPathPointAttributes      `parquet:"cadquery_path_point,optional"`
-	CadQueryPathSegment    *CadQueryPathSegmentAttributes    `parquet:"cadquery_path_segment,optional"`
 	Region                 *RegionAttributes                 `parquet:"region,optional"`
 	CadQuerySelectorResult *CadQuerySelectorResultAttributes `parquet:"cadquery_selector_result,optional"`
 }
@@ -434,23 +406,6 @@ type CadQueryProfileAttributes struct {
 type CadQueryWorkplaneAttributes struct {
 	CadQueryWorkplaneKind CadQueryWorkplaneKind `parquet:"workplane_kind"`
 	NamedPlane            *NamedPlane           `parquet:"named_plane,optional"`
-}
-
-// CadQueryPathAttributes are the path graphEntity attributes.
-type CadQueryPathAttributes struct {
-	PathKind PathKind `parquet:"path_kind"`
-	IsClosed bool     `parquet:"is_closed"`
-}
-
-// CadQueryPathPointAttributes are the path-point graphEntity attributes.
-type CadQueryPathPointAttributes struct {
-	Index int64 `parquet:"index"`
-}
-
-// CadQueryPathSegmentAttributes are the path-segment graphEntity attributes.
-type CadQueryPathSegmentAttributes struct {
-	Index       int64           `parquet:"index"`
-	SegmentKind PathSegmentKind `parquet:"segment_kind"`
 }
 
 // RegionAttributes are the region graphEntity attributes.

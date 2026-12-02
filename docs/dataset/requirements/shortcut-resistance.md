@@ -92,10 +92,29 @@ A record is rejected under this review when any of these holds:
   `pi * 2^2 * 2 = 25.13`, and the chain has two operations and a topology
   change, yet the removed volume is still a literal product.
 - **Program-construction shortcut.** The subject exists only as program
-  construction, not as a shape measurement: a CadQuery profile's area, a path
-  segment's length, or a CadQuery workplane's frame. The answer is the
-  construction's own argument, so the task is rejected even when several
-  operations surround it.
+  construction, not as a shape measurement: a CadQuery profile's area or
+  perimeter or a **program-stated** CadQuery workplane's frame. The answer is
+  the construction's own argument, so the task is rejected even when several
+  operations surround it. A face-derived workplane is shape-derived, not
+  construction-only: its frame is measured from the built face (`DS-REQ-49`).
+  The path categories are withdrawn with the shortcut (`DS-REQ-50`).
+
+When a target category's only available answer reading is the
+program-construction case, the category has no accepted form and is not
+constructible. The P0 and P1 matrices record its cells as gaps, and neither
+`03b` nor `P1-W6` substitutes a clue-bearing version of the rejected form
+(`DS-REQ-49`). A shape-derived reading is a new capability, not a rescue by a
+clue. The CadQuery workplane category is the example: its program-stated frame
+is construction-only, while its face-derived frame is shape-derived and
+eligible. A face-derived workplane is not exempt from the structural floor: its
+answer dependency chain is the chain that produces the face it is derived from
+and its state, so a CadQuery workplane on a single-primitive face is still a
+one-operation task and fails.
+Face-derived is a shape dependency, not extra depth. The literal-answer case is
+different: a new gold record with a literal
+answer is rejected, but the P0 baseline `box-volume` and
+`box-with-hole-material-change` remain P0 evidence because P0 makes no R-5
+claim.
 
 A target that CADEvolve would prune is not a shortcut case; it is rejected by
 the target-eligibility rule in
@@ -172,13 +191,21 @@ The check is accepted when:
 
 ## Open questions
 
-- Is `dependency_operation_min = 3` the right threshold, or should it be set
-  from the Phase 2 baseline?
-- Which CadQuery methods belong to the closed topology-changing list?
-- Does the P1 release report use the rejection count as a release gate, or only
-  report it?
-- Does a rejected definition feed back into `03b`'s cover search, or only into
-  the target ledger? The first changes the accepted set; the second does not.
+- **Q1.** Is `dependency_operation_min = 3` the right threshold, or should it be
+  set from the Phase 2 baseline?
+- **Q2.** Which CadQuery methods belong to the closed topology-changing list?
+- **Q3.** Does the P1 release report use the rejection count as a release gate,
+  or only report it?
+- **Q4.** Does a rejected definition feed back into `03b`'s cover search, or
+  only into the target ledger? The first changes the accepted set; the second
+  does not.
+- **Q5.** Does the gold-task review's construction-only prohibition become a
+  `03b` eligibility rule, or stay a manual test-data criterion? The two
+  literal-answer and program-construction cases are currently rejected by hand
+  and `03b` does not see them; a target category with no shape-derived reading
+  is recorded as a gap instead. `P1-W6` needs the answer before it can decide
+  whether a constructor attempt on such a cell is a failure row or simply not a
+  request.
 
 ## Decisions
 

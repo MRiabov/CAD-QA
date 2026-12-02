@@ -6,7 +6,7 @@
     "status": "proposed",
     "verified_by": null,
     "verified_at": null,
-    "rationale": "Hand-authored P1 design gold task. The P1 constructor is unbuilt (P1-W6 and P1-W7), so the record is gold-query-checked; its rejection and the matrix name the work that must land before it can be accepted and constructed.",
+    "rationale": "Hand-authored P1 design gold task. The owner rejected it on 2026-12-02, and the path-segment category is withdrawn (DS-REQ-50), so it stays review history and is not constructed.",
     "gold_query": {
       "status": "passed",
       "stdout": "10",
@@ -94,10 +94,10 @@
   "excluded": [],
   "notes": [
     "The path is the sweep path; its single line segment has length 10.",
-    "The reference form for a path is still missing; this record uses the target phrase, not a reference phrase (reference-forms.md P1).",
+    "The reference form for a path was never defined; this record uses the target phrase.",
     "Step count: one answer step; a 0-clue task is valid because the category has one candidate.",
-    "Also a construction-only shortcut: a path segment is program construction, so its length is readable from the lineTo literal. It is not replaced; the P1 vocabulary matrix records the path-segment row as a gap until a shape-derived path measurement exists.",
-    "The owner's ambiguity is the circular profile: the program also builds it, and a circle is a wire/path, so \"the target path segment\" did not say the segment belongs to the sweep path. The graph keeps a CadQuery profile apart from a path, but the prompt phrase did not."
+    "Also a construction-only shortcut: a path segment is program construction, so its length is readable from the lineTo literal. It is not replaced; the path, path point, and path segment categories are withdrawn (DS-REQ-50).",
+    "The owner's ambiguity is the circular profile: the program also builds it, and a circle is a wire, so \"the target path segment\" did not say the segment belongs to the sweep path. The category is withdrawn, so no reference phrase is owed."
   ],
   "shortcut_resistance": {
     "dependency_operation_count": 1,

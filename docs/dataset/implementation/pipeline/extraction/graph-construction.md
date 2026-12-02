@@ -33,9 +33,6 @@ rules in [`graph-persistence.md`](graph-persistence.md).
 | `edge_endpoint` | `<edge_local_id>:start` or `:end` | Edge endpoints. |
 | `cadquery_profile` | `profile_id` | CadQuery profile in the AST extraction result. |
 | `cadquery_workplane` | `workplane_id` | CadQuery workplane in the AST extraction result and measured. |
-| `cadquery_path` | `path_id` | CadQuery path in the AST extraction result. |
-| `cadquery_path_point` | `<path_local_id>:<ordinal>` | Path point in the AST extraction result. |
-| `cadquery_path_segment` | `<path_local_id>:<ordinal>` | Path segment in the AST extraction result. |
 | `region` | `<feature_local_id>:added` or `:removed` | Feature effect region. |
 | `cadquery_selector_result` (P1) | `selector_result_id` | CadQuery selector result from the runtime extraction result. |
 | `point_probe` | `probe_id` | Runtime point probe. |
@@ -57,10 +54,9 @@ binding.
    `is_final` on the last Shape snapshot in operation order.
 5. Create face, edge, vertex, and edge-endpoint CAD graph entities from every
    state entity table.
-6. Create CadQuery profile, CadQuery workplane, path, path-point, and
-   path-segment CAD graph entities from the AST and runtime records. In P1, also
-   create a CadQuery selector-result CAD graph entity for each runtime selector
-   result.
+6. Create CadQuery profile and CadQuery workplane CAD graph entities from the
+   AST and runtime records. In P1, also create a CadQuery selector-result CAD
+   graph entity for each runtime selector result.
 7. Create `region` CAD graph entities for solid state producing operations that
    have a state:
    - `added` for an operation whose `feature_kind` is `add_material` or
@@ -92,8 +88,6 @@ Create relations in this order; all endpoints must exist.
 - `uses` from a feature to every CadQuery profile and CadQuery workplane used by
   its operation.
 - `derived_from` from a CadQuery profile to its CadQuery workplane.
-- `derived_from` from every path point and path segment to its path.
-- `derived_from` from a path to its CadQuery workplane, when present.
 
 ### Topology
 
@@ -314,10 +308,7 @@ region (`DS-REQ-48`).
 - CAD graph entities, relations, and measurements are sorted by their graph keys
   before writing.
 - Duplicate `node_id`, `relation_id`, or `measurement_id` is a graph error, not
-  a merge. A CadQuery profile and a CadQuery path may share a local ID because
-  both records may name the same operation
-  ([`profiles-paths.md`](ast/features/profiles-paths.md)); the graph key
-  includes the entity type, so the two are distinct nodes.
+  a merge.
 - A duplicate extraction row is rejected; it is not resolved by last-write-wins.
 
 ## Validation

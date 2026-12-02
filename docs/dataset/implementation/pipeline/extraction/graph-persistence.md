@@ -120,7 +120,7 @@ rejects the graph.
 |---|---|---|---|---|
 | `volume` | `scalar` | `cubic_millimetre` | `solid_state`, `region` | null |
 | `area` | `scalar` | `square_millimetre` | `face`, `cadquery_profile`, `region` | null |
-| `length` | `scalar` | `millimetre` | `edge`, `cadquery_path_segment` | null |
+| `length` | `scalar` | `millimetre` | `edge` | null |
 | `distance` | `scalar` | `millimetre` | `face`, `edge` | `face`, `edge` |
 | `bounding_box` | `bounding_box` | `millimetre` | `solid_state` | null |
 | `centroid` | `point` | `millimetre` | `solid_state`, `face`, `edge`, `vertex`, `region` | null |
@@ -138,11 +138,10 @@ rejects the graph.
 
 The catalog is the stored measurement vocabulary. `angle` is not in it: it is a
 derived predicate evaluated at read time from the attributes and measurements
-already listed (`DS-REQ-39`). A curved-edge angle and the path tangent are P1
-and need a stored direction or tangent primitive; that is P1 schema work, not a
-P0 row. Removing `angle` predates the first artifact that could carry the
-measurement type and changes no column or value group, so it does not change
-`graph_schema_version`.
+already listed (`DS-REQ-39`). A curved-edge angle is P1 and needs a stored
+direction primitive; that is P1 schema work, not a P0 row. Removing `angle`
+predates the first artifact that could carry the measurement type and changes no
+column or value group, so it does not change `graph_schema_version`.
 
 `distance` is in the catalog only for the measured residue: a pair with a face
 or a curved edge. A vertex–vertex, vertex–straight-edge, or
@@ -211,9 +210,6 @@ NodeAttributes = STRUCT<
   edge_endpoint: EdgeEndpointAttributes | NULL,
   cadquery_profile: CadQueryProfileAttributes | NULL,
   cadquery_workplane: CadQueryWorkplaneAttributes | NULL,
-  cadquery_path: CadQueryPathAttributes | NULL,
-  cadquery_path_point: CadQueryPathPointAttributes | NULL,
-  cadquery_path_segment: CadQueryPathSegmentAttributes | NULL,
   region: RegionAttributes | NULL,
   cadquery_selector_result: CadQuerySelectorResultAttributes | NULL
 >
@@ -392,9 +388,6 @@ one-based.
 | `edge_endpoint` | `{edge_local_id}:{start\|end}` | state of the edge | producing operation of that state |
 | `cadquery_profile` | `{operation_id}:{ordinal}` | null | creating operation |
 | `cadquery_workplane` | `{operation_id}:{ordinal}` | null | creating or using operation |
-| `cadquery_path` | `{operation_id}:{ordinal}` | null | creating operation |
-| `cadquery_path_point` | `{path_local_id}:{ordinal}` | null | creating operation of the path |
-| `cadquery_path_segment` | `{path_local_id}:{ordinal}` | null | creating operation of the path |
 | `region` | `{feature_local_id}:{added\|removed}` | state after the feature | creating operation of the feature |
 | `cadquery_selector_result` | `selector_result_id` from `02b` | selected state | evaluated operation |
 | `point_probe` | `probe_id` from `02b` | probed solid state | producing operation of that state |
@@ -420,9 +413,6 @@ count is a non-negative 64-bit integer.
 | `edge_endpoint` | `EdgeEndpointAttributes` | `end: EdgeEnd` |
 | `cadquery_profile` | `CadQueryProfileAttributes` | `profile_kind: ProfileKind`, `is_closed: bool` |
 | `cadquery_workplane` | `CadQueryWorkplaneAttributes` | `workplane_kind: WorkplaneKind`, `named_plane: NamedPlane \| None` |
-| `cadquery_path` | `CadQueryPathAttributes` | `path_kind: PathKind`, `is_closed: bool` |
-| `cadquery_path_point` | `CadQueryPathPointAttributes` | `index: int` |
-| `cadquery_path_segment` | `CadQueryPathSegmentAttributes` | `index: int`, `segment_kind: PathSegmentKind` |
 | `region` | `RegionAttributes` | `region_sign: RegionSign`, `in_final_chain: bool` |
 | `cadquery_selector_result` | `CadQuerySelectorResultAttributes` | `selector_id: str`, `selector_expression: str \| None`, `selector_kind: SelectorKind`, `source_line: int` |
 
@@ -440,8 +430,6 @@ count is a non-negative 64-bit integer.
 | `ProfileKind` | `rectangle`, `circle`, `ellipse`, `polygon`, `slot`, `other` |
 | `WorkplaneKind` | `named`, `custom`, `face` |
 | `NamedPlane` | `xy`, `yz`, `xz` |
-| `PathKind` | `line`, `polyline`, `spline`, `arc`, `helix`, `other` |
-| `PathSegmentKind` | `line`, `arc`, `spline`, `other` |
 | `RegionSign` | `added`, `removed` |
 | `SelectorKind` | `string`, `call`, `filter`, `implicit` |
 

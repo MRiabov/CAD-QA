@@ -89,7 +89,6 @@ Extraction IDs are program-scoped strings, not global IDs (`EX-2`):
 - `selector_result_id = sres:<operation_id>:<ordinal>`;
 - `workplane_id = <operation_id>:<ordinal>`;
 - `profile_id = <operation_id>:<ordinal>`;
-- `path_id = <operation_id>:<ordinal>`;
 - `entity_id = ent:<sha256>`;
 - `alias_id = alias:<order:06d>`.
 
@@ -110,7 +109,7 @@ Class and table names mirror the extraction terms (see
 [`TERM-2`](../../../requirements/terminology.md#4-naming-decisions)):
 
 - `CadQueryAstExtractionResult`, `CadQueryAstDocument`, `AstOperation`,
-  `AstWorkplane`, `AstProfile`, `AstPath`, `AstSelector`, `AstAlias`,
+  `AstWorkplane`, `AstProfile`, `AstSelector`, `AstAlias`,
   `AstExpression`;
 - `CadQueryRuntimeExtractionResult`, `CadQueryRuntimeExtractionSuccess`,
   `FailureTombstone`, `CadFeatureSolidStateEffectDelta`,
@@ -206,8 +205,8 @@ decision explains why the contract has that shape.
 | [`ast/features/operations.md`](ast/features/operations.md) | AST operation and alias fields. |
 | [`ast/features/expressions.md`](ast/features/expressions.md) | Typed expression trees and literals. |
 | [`ast/features/workplanes.md`](ast/features/workplanes.md) | CadQuery workplane records in the AST extraction result and frame derivation. |
-| [`ast/features/profiles-paths.md`](ast/features/profiles-paths.md) | CadQuery profile and path records. |
-| [`ast/algorithm/shape-derivation.md`](ast/algorithm/shape-derivation.md) | Point, segment, CadQuery shape, and path derivation rules. |
+| [`ast/features/profiles.md`](ast/features/profiles.md) | CadQuery profile records. |
+| [`ast/algorithm/shape-derivation.md`](ast/algorithm/shape-derivation.md) | Point and CadQuery profile derivation rules. |
 | [`ast/features/selectors.md`](ast/features/selectors.md) | CadQuery selector records in the AST extraction result and filter predicates. |
 | [`ast/features/solids.md`](ast/features/solids.md) | AST feature classification. |
 | [`ast/features/instrumentation.md`](ast/features/instrumentation.md) | Exact AST rewrite and recorder ABI. |

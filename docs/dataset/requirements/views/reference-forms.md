@@ -45,8 +45,8 @@ solid-state target is `the final solid state` (`task-structure.md` section 2.1,
 | Vertex | the target vertex | What is the position of the target vertex? |
 | Solid state | the final solid state | What is the volume of the final solid state? |
 | Operation | the target operation | Which operation satisfies these conditions? |
-| CadQuery profile | the target CadQuery profile | What is the area of the circular CadQuery profile? |
-| CadQuery workplane | the target CadQuery workplane | Which CadQuery workplane satisfies these conditions? |
+| CadQuery profile | the target CadQuery profile | Which CadQuery profile satisfies these conditions? |
+| CadQuery workplane | the target CadQuery workplane | What are the origin, x direction, and normal of the target CadQuery workplane? |
 | Region | the target added material / the target removed material | What is the volume of the target removed material? |
 | Feature | the target feature | What volume of material did the target feature remove? |
 
@@ -66,15 +66,21 @@ state`.
 
 Vertex, CadQuery profile, and Region are P0; the vertex record is verified, and
 the CadQuery profile and region records are rejected because their answers are
-computable from the program text, so both are gaps.
-[`capability-coverage.md`](capability-coverage.md) records those gaps. A Feature
-target is P1
-([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
-and a CadQuery workplane is a P1 target (`DS-REQ-42`).
+computable from the program text, so both are gaps. A CadQuery profile's only P0
+answer meaning is its area, a program-construction shortcut, so no CadQuery
+profile task is constructible until a shape-derived reading exists
+(`DS-REQ-49`). [`capability-coverage.md`](capability-coverage.md) records those
+gaps. A Feature target is P1
+([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)).
+A CadQuery workplane is a P1 target (`DS-REQ-42`). The accepted form is a
+face-derived workplane: the frame is measured from the built face, and the usual
+face clues identify the face. The program-stated frame is a construction-only
+shortcut (`DS-REQ-49`). A gold record for the face-derived form is missing.
 
 An identity answer is a multiple-choice label, so an operation target is
-answered by choosing a label; a CadQuery workplane target, when it ships at P1,
-is too. The LLM model never writes a variable name.
+answered by choosing a label; a CadQuery workplane target would be too if a
+fair geometric clue existed, but none does. The LLM model never writes a
+variable name.
 
 A scalar target is a measurement instance, not a phrase. The question still
 names the subject's category ("What is the area of the target face?"), never
@@ -82,11 +88,15 @@ names the subject's category ("What is the area of the target face?"), never
 as the target, and no P0 task uses a scalar target (`task-structure.md` section
 2.1).
 
-A CadQuery workplane target can be answered by identity at P1. Its other answer,
-the `CadQuery workplane state`, is the frame — origin, local x direction, and
-normal, all in the program frame — and is P1 with no question template yet. The
-local x direction fixes the rotation about the normal; it is not the program
-frame's `+x` by default.
+A CadQuery workplane target is fair as a face-derived CadQuery workplane. Its
+identity answer is not: a CadQuery workplane has no centroid description, so the
+choice pool rejects it. The accepted answer is `CadQuery workplane state` on a
+face-derived CadQuery workplane: the frame is measured from the built face, the
+face is identified by the usual face clues, and the CadQuery workplane is a face
+proxy.
+The target phrase and the answer meaning apply to this form. The program-stated
+frame is rejected (`DS-REQ-49`). The local x direction fixes the rotation about
+the normal; it is not the program frame's `+x` by default.
 
 ### A face
 
@@ -150,13 +160,16 @@ No reference form names a CadQuery workplane (`DS-REQ-32`). A program builds on
 one named CadQuery workplane in almost every case, so "the XY CadQuery
 workplane" selects the whole program rather than a set of candidates; a
 face-derived or custom frame has no phrase at all. A CadQuery workplane is still
-a graph entity, is named by the `uses` and `derived_from` relations, and carries
-the `CadQuery workplane state` answer at P1.
+a graph entity and is named by the `uses` and `derived_from` relations.
 
-Whether a CadQuery workplane ships as a task target in the first release is open
-in [`task-structure.md`](../task-structure.md) section 8. It is a task target
-category in section 2.1; if it ships, its target phrase is
-"the target CadQuery workplane" and it carries no clue.
+A CadQuery workplane is a P1 target category (`DS-REQ-42`). The accepted form is
+a face-derived CadQuery workplane: the target phrase
+`the target CadQuery workplane` names the CadQuery workplane, and the usual face
+clues identify the face it is derived from. The CadQuery workplane is a face
+proxy, and its frame is measured from the built face. It is created directly on
+the face; an explicit `origin` or `offset` argument is program construction, not
+this form. No separate workplane reference phrase is needed. The program-stated
+frame is rejected (`DS-REQ-49`).
 
 ### A CadQuery profile
 
@@ -266,10 +279,11 @@ The P1 target categories have a question phrase but no task yet.
 |---|---|---|
 | CadQuery program | the target CadQuery program | Which CadQuery program satisfies these conditions? |
 | Edge endpoint | the target edge endpoint | Which edge endpoint satisfies these conditions? |
-| Path | the target path | Which path satisfies these conditions? |
-| Path point | the target path point | Which path point satisfies these conditions? |
-| Path segment | the target path segment | Which path segment satisfies these conditions? |
 | CadQuery selector result | the target CadQuery selector result | Which CadQuery selector result satisfies these conditions? |
+
+The Path, Path point, and Path segment categories are withdrawn; their phrases
+are not part of the release (`DS-REQ-50`). A CadQuery selector result phrase is
+still a P1 gap.
 
 ### A face
 
@@ -294,11 +308,10 @@ is nameable only when that operation is. Two `cutBlind` calls make "the solid
 state after the cutBlind operation" ambiguous; the description needs an argument
 ("with depth 3") or the place in the program.
 
-### A path and a CadQuery selector result
+### A CadQuery selector result
 
 | Thing | Phrase | Example | Usable when |
 |---|---|---|---|
-| Path | — | — | `missing`: P1 scope, no reference phrase |
 | CadQuery selector result | — | — | `missing`: P1 scope, no reference phrase |
 
 ## P2

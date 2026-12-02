@@ -4,8 +4,9 @@
 task-structure Q6 closed 2026-11-30; three submission-scope questions and the
 03a package-boundary questions opened 2026-12-01; task-structure Q7, Q8, and Q9,
 03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the PRD rationale question closed
-2026-12-01; the multi-step-reference contract resolved 2026-12-01; 03d Q1
-opened 2026-12-02.
+2026-12-01; the multi-step-reference contract resolved 2026-12-01; 03d Q1 and
+the construction-only target-cell and gold-review enforcement questions opened
+2026-12-02.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -34,6 +35,9 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
 | [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
 | [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q11 | P1 | `P1-W6`, and the P0 CadQuery profile row | Which shape-derived reading, if any, closes the CadQuery profile cell now that its construction-only form is rejected? The path categories are withdrawn (`DS-REQ-50`). |
+| [`shortcut-resistance.md`](../requirements/shortcut-resistance.md#open-questions) | Q5 | P1 | `P1-W6` failure semantics and the release shortcut guarantee | Does the gold-task review become a `03b` eligibility rule, or stay a manual test-data criterion? |
+| [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p0-work-list) | — | P0 | The `P0-W4b` closure claim and `P0-W7` sign-off | Does `P0-W4b` reopen while the CadQuery profile and region rows are uncovered, or does the owner accept them as gaps? |
 
 ## P1
 
@@ -236,6 +240,120 @@ contract or the sample before the entry closes.
 
 **To close it.** Construct the task on the dev sample and record it in the
 support table, then delete this entry. `P1-W7` is the work item.
+
+### task-structure Q11 — The construction-only CadQuery profile cell
+
+**Owner:**
+[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
+**Priority:** P1 · **Blocks:** `P1-W6`, and the P0 CadQuery profile row.
+
+**Question.** The 2026-12-02 review rejected the CadQuery profile area as a
+program-construction shortcut (`DS-REQ-49`). The CadQuery workplane category
+keeps an accepted face-derived form; the CadQuery profile category does not have
+an accepted reading yet. Which shape-derived reading, if any, closes the
+CadQuery profile cell, and does the category stay in P0/P1 as a gap or leave the
+release?
+
+**What is settled.**
+
+- `DS-REQ-49` makes a target whose only answer reading is program construction
+  ineligible. A clue does not rescue it; a shape-derived reading is a new
+  capability.
+- `DS-REQ-50` withdraws the path, path point, and path segment categories. A
+  path is the program argument an operation consumes, and nothing in the built
+  shape proxies it.
+- The [P1 matrix](../requirements/views/p1-task-vocabulary.md) records the
+  CadQuery workplane cell as a gap, but its accepted face-derived form is
+  defined; only its gold record is missing.
+- The [P0 matrix](../requirements/views/p0-task-vocabulary.md) records the
+  CadQuery profile row as uncovered.
+
+**Why it is open.** The owner rejected the form, not the category. A CadQuery
+profile's only answer meaning is its area or perimeter, so a replacement must
+read the built shape, which is a capability decision, not a rename. A sketch
+becomes a face in the built shape, so a face-proxy reading is plausible; whether
+it is enough is the decision.
+
+**What a resolution must settle.** Whether the CadQuery profile category is
+withdrawn from the release or kept as a gap; if kept, the shape-derived
+measurement, its answer meaning, and the graph input it reads.
+
+**To close it.** Record the disposition in `task-structure.md` and the P0 and P1
+matrices, add the missing capability if the answer is to keep the cell, update
+`P1-W6`, and delete this entry.
+
+### shortcut-resistance Q5 — Gold-task review enforcement
+
+**Owner:**
+[`shortcut-resistance.md` §Open questions](../requirements/shortcut-resistance.md#open-questions)
+· **Priority:** P1 · **Blocks:** `P1-W6` failure semantics and the release
+shortcut guarantee.
+
+**Question.** Does the gold-task review's literal-answer and
+program-construction prohibition become a `03b` eligibility rule, or stay a
+manual test-data criterion?
+
+**What is settled.**
+
+- The structural R-5 floor passes known false positives: a single blind cut's
+  literal volume, a hole's circular edge length, and a multi-operation closed
+  form all pass while still being text-readable.
+- The gold-task review rejects those by hand; `03b` sees only dependency depth
+  and topology (`shortcut-resistance.md#what-is-not-checked`).
+- `DS-REQ-49` makes a construction-only target category a gap, and that part is
+  a closed list rather than a symbolic-geometry problem.
+- Every accepted P1 gold record passes the structural floor.
+
+**Why it is open.** A static literal-answer detector needs symbolic geometry,
+but the construction-only list does not: a target/answer pair can be declared
+ineligible without one. If `03b` does not enforce the list, a P1 release can
+contain a task the owner would reject as a gold record. If it does, an attempt
+on a gap cell becomes a failure row rather than a request, which changes the
+deficit ledger and the `P1-W6` work.
+
+**What a resolution must settle.** Whether `03b`/`P1-W6` reject the
+construction-only list as `no_cover` or `shortcut_resistance`; whether the
+literal-answer cases stay manual; how the rejection is recorded in the ledger
+and the P1 report.
+
+**To close it.** Record the rule in `shortcut-resistance.md` and the `03b`
+construction doc, add the matching row or test, and delete this entry.
+
+### P0-W4b closure with uncovered rows
+
+**Owner:**
+[`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p0-work-list)
+· **Priority:** P0 · **Blocks:** the `P0-W4b` closure claim and `P0-W7`
+sign-off.
+
+**Question.** The plan marks `P0-W4b` Closed 2026-12-01, but the P0 matrix now
+has uncovered CadQuery profile and region rows after the 2026-12-02 rejections,
+and the pass condition fails on an uncovered row. Does `P0-W4b` reopen, or
+does the owner accept the two rows as recorded gaps or deferrals?
+
+**What is settled.**
+
+- The P0 matrix requires every row to carry a verified oracle, the constructed
+  golden record, or a recorded deferral; an uncovered row is a missing P0
+  capability, not a release `known_miss`.
+- `box-with-hole-profile-area` was rejected on 2026-11-30 and
+  `box-with-hole-region-volume` on 2026-12-02. Identity and edge length have a
+  constructed record and a replacement; CadQuery profile and region do not.
+- `DS-REQ-49` leaves the CadQuery profile without an accepted reading until a
+  shape-derived one lands.
+
+**Why it is open.** The closure date predates the region rejection, and the
+CadQuery profile row was already uncovered. The owner may accept the two rows as
+gaps for the safety-net release or require replacements. Reopening changes the
+plan state and `P0-W7`; accepting them changes a gap into a deferral, which
+needs a named release.
+
+**What a resolution must settle.** Whether the two rows are work items or
+deferrals, whether `P0-W4b` is open, and whether `P0-W7` can sign off without
+them.
+
+**To close it.** Update the plan state and the P0 matrix rows, then delete this
+entry.
 
 ## P2
 

@@ -134,6 +134,7 @@
     "The frame is the program's stated XY frame at origin (1, 2, 3): origin, x direction, and normal.",
     "x_direction is the plane's local x axis in the program frame, not the global x axis. It fixes the rotation about the normal; the XY plane's local x axis is (1, 0, 0). Origin and normal alone cannot distinguish a plane from the same plane rotated about its normal, so the state carries all three components.",
     "A CadQuery workplane state answer is the frame the program states, so geometry_required is false (a-contruction.md, geometry requirement).",
-    "Step count: one answer step; a 0-clue task is valid because the category has one candidate."
+    "Step count: one answer step; a 0-clue task is valid because the category has one candidate.",
+    "The owner's 2026-12-02 clarification: a face-derived workplane is the accepted form; this record's program-stated frame remains rejected."
   ]
 }

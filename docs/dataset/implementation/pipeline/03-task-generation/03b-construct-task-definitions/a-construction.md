@@ -50,23 +50,36 @@ candidate, a reference member, or part of a narrowing count
 The filter is applied once, where the candidate set is built, so a clue and an
 answer read the same set.
 
-A CadQuery profile target is always bound by a clue. A 0-clue CadQuery profile
-task is not constructed: the CadQuery profile is a construction-only entity and
-its area is a 2D sketch property, so the task is a shortcut. The rejection
-reason is `no_cover`, and its detail says the CadQuery profile target needs a
-clue. A clue-bearing CadQuery profile task is not affected by this rule.
+A CadQuery profile target is not constructed in P0 or P1 until a shape-derived
+reading lands (`DS-REQ-49`). Its only answer meaning is its area: a 2D sketch
+property read from the program text, so the task is a program-construction
+shortcut and a clue does not rescue it. The rejection reason is `no_cover`, and
+its detail says the CadQuery profile target needs a shape-derived reading.
 
 A 0-clue CAD feature-added region target is not constructed: the direct binding
 selects the first primitive's added material, and its center of mass or volume
 is readable from the program text, so the task is a construction-only shortcut.
 The rejection reason is `no_cover`, and its detail says the region target needs
-a clue. A CAD feature-removed region is not rejected by this rule: it is the
-material an operation removes, not the first primitive. It still has to pass
+a clue. A CAD feature-removed region is not rejected by the 0-clue rule: it is
+the material an operation removes, not the first primitive. It still has to pass
 shortcut resistance; the 0-clue removed-material volume oracle
 (`box-with-hole-region-volume`) was rejected on 2026-12-02 because its volume is
 computable from the program text, so a shape-derived removed-material region
-task is still a P0 gap. A clue-bearing region task is not affected by this rule
-either.
+task is still a P0 gap. A clue-bearing region task is not affected by the 0-clue
+rule, but a clue alone does not make a literal volume shape-derived; the
+gold-task review rejects it if the answer is still a closed form of the program
+arguments
+([`shortcut-resistance.md`](../../../../requirements/shortcut-resistance.md#gold-task-review)).
+
+A CadQuery workplane target is a face-derived CadQuery workplane. The candidate
+set is the face-derived CadQuery workplanes in the state scope, one per
+candidate face; the usual face clues identify the face it is derived from, and
+the CadQuery workplane frame is measured from the built face
+(`workplane_kind = face`). The frame is a face proxy, with the measured CadQuery
+workplane origin, the measured local x axis, and the face normal. A named or
+custom CadQuery workplane whose frame the program states is not a candidate, and
+neither is a face-derived CadQuery workplane whose `origin` or `offset` argument
+moves the frame (`DS-REQ-49`).
 
 ## Task clue predicate schema
 
@@ -376,9 +389,16 @@ built shape rather than a value the program states. The constructor computes it
 from the solution sequence; it is not authored.
 
 - An answer step depends on the built shape for every answer meaning except
-  `Identity` and `CadQuery workplane state`. An identity answer is the entity
-  the answer-equivalent set shares, and a CadQuery workplane state is the frame
-  the program states; neither reads the built shape.
+  `Identity`. An identity answer is the entity the answer-equivalent set shares,
+  so it reads no built shape of its own.
+- A `CadQuery workplane state` answer reads the built shape when the CadQuery
+  workplane is derived from a face: the frame is measured from the built face,
+  and the face clues identify the face. The program-stated frame form does not
+  read the built shape and is rejected as a construction-only shortcut
+  (`DS-REQ-49`), so the constructor uses the face-derived form only. A
+  face-derived CadQuery workplane still carries the dependency chain of the face
+  it is derived from in `shortcut_resistance`; a single-primitive face is a
+  one-operation task and fails the P1 floor.
 - A clue step depends on the built shape for every clue type except
   `provenance`. A provenance clue names an operation or CadQuery profile in
   the program.

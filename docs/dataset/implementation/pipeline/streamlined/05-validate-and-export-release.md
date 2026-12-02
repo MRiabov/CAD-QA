@@ -69,6 +69,9 @@ TRANSFORM:
 - an edge or vertex row's prompt states that a curved surface's seam is not a
   target; the check is a fixed phrase, and a prompt without it is refused
   ([`prompt-content.md` §1.2](../../../requirements/prompt-content.md#12-target-note))
+- a `Volume` row over added or removed material states the material-volume sign
+  sentence; the check is a fixed phrase, and a prompt without it is refused
+  ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-frame-conventions))
 - `task_id` is unique; exactly one answer set per row
 - recompute `prompt_sha256` from the `prompt` bytes
 - `clue_types` has one entry per `clue_reduction_form_profile` entry, same order

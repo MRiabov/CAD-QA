@@ -25,7 +25,7 @@ const GraphRuleSetVersion = "cadqa-graph-rules-w10"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).
-const GraphSchemaVersion = "cadqa-graph-v3"
+const GraphSchemaVersion = "cadqa-graph-v4"
 
 // Input is one 02c pass for one program.
 type Input struct {
@@ -103,7 +103,6 @@ type extraction struct {
 	Ops                  []iocontracts.ASTOperationRow
 	CadQueryWorkplanes   []iocontracts.ASTWorkplaneRow
 	Profiles             []iocontracts.ASTProfileRow
-	Paths                []iocontracts.ASTPathRow
 	Selectors            []iocontracts.ASTSelectorRow
 	States               []iocontracts.RuntimeStateRow
 	Entities             []iocontracts.RuntimeEntityRow
@@ -198,7 +197,6 @@ func readExtraction(input Input) (extraction, error) {
 	records.Ops = document.Operations
 	records.CadQueryWorkplanes = document.Workplanes
 	records.Profiles = document.Profiles
-	records.Paths = document.Paths
 	records.Selectors = document.Selectors
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_states.parquet"), input.ProgramID, func(row iocontracts.RuntimeStateRow) string { return row.ProgramID }, &records.States); err != nil {
 		return extraction{}, err

@@ -63,7 +63,7 @@ describe the user-visible outcome.
 | **Forced task** | Internal | A task produced by an exploration request above a program's measured maximum task reasoning step count, flagged for review. An ordinary demand-led request is not forced (`TG-20`). |
 | **Failure tombstone** | Internal | A recorded failed program or operation, with the error and cache key, used for debugging and cache hits. It is not a graph entity and never supports an answer. |
 | **Failure record** | Internal | One row per distinct rejection of a program or task, with its pipeline stage, subject, reason, disposition, and occurrence count. `05` merges the per-pipeline-stage partitions into `failures.parquet`. `In code:` `FailureRecord`. |
-| **CadQuery program AST extraction result** | Internal | The result of extracting a CadQuery program without running it: operations, aliases, CadQuery workplanes, CadQuery profiles, CadQuery paths, CadQuery selectors, and their relationships in the CadQuery program. |
+| **CadQuery program AST extraction result** | Internal | The result of extracting a CadQuery program without running it: operations, aliases, CadQuery workplanes, CadQuery profiles, CadQuery selectors, and their relationships in the CadQuery program. |
 | **CadQuery program runtime extraction result** | Internal | The result of executing a CadQuery program and extracting Shape snapshots, CAD feature solid state effect deltas, CadQuery selector results, and evidence. |
 | **solid state producing operation** | Internal | A CadQuery program operation that can produce a solid state. |
 | **CAD feature solid state effect delta** | Domain | The measured before/after volume, bounding box, and topology change caused by a CAD feature. Distinct from the Measurement scope `feature_application_effect`. |
@@ -314,7 +314,6 @@ metaphor for a software concept.
 | `depth` | cut depth, hole depth | task reasoning step count |
 | `edge` | CAD edge | CAD graph relation |
 | `feature` | CAD feature | software feature |
-| `path` | CadQuery path | file path |
 | `profile` | CadQuery profile | performance profile |
 | `vertex` | CAD vertex | graph vertex |
 

@@ -372,9 +372,6 @@ func (w *artifactHashWriter) entityAttributes(value iocontracts.CADGraphEntityAt
 	w.optionalEndpointAttributes(value.EdgeEndpoint)
 	w.optionalCadQueryProfileAttributes(value.CadQueryProfile)
 	w.optionalCadQueryWorkplaneAttributes(value.CadQueryWorkplane)
-	w.optionalCadQueryPathAttributes(value.CadQueryPath)
-	w.optionalCadQueryPathPointAttributes(value.CadQueryPathPoint)
-	w.optionalCadQueryPathSegmentAttributes(value.CadQueryPathSegment)
 	w.optionalRegionAttributes(value.Region)
 	w.optionalCadQuerySelectorResultAttributes(value.CadQuerySelectorResult)
 }
@@ -549,47 +546,6 @@ func (w *artifactHashWriter) optionalCadQueryWorkplaneAttributes(value *iocontra
 	}
 	w.u8(1)
 	w.cadQueryWorkplaneAttributes(*value)
-}
-
-func (w *artifactHashWriter) cadQueryPathAttributes(value iocontracts.CadQueryPathAttributes) {
-	w.stringValue(string(value.PathKind))
-	w.boolean(value.IsClosed)
-}
-
-func (w *artifactHashWriter) optionalCadQueryPathAttributes(value *iocontracts.CadQueryPathAttributes) {
-	if value == nil {
-		w.u8(0)
-		return
-	}
-	w.u8(1)
-	w.cadQueryPathAttributes(*value)
-}
-
-func (w *artifactHashWriter) cadQueryPathPointAttributes(value iocontracts.CadQueryPathPointAttributes) {
-	w.int64Value(value.Index)
-}
-
-func (w *artifactHashWriter) optionalCadQueryPathPointAttributes(value *iocontracts.CadQueryPathPointAttributes) {
-	if value == nil {
-		w.u8(0)
-		return
-	}
-	w.u8(1)
-	w.cadQueryPathPointAttributes(*value)
-}
-
-func (w *artifactHashWriter) cadQueryPathSegmentAttributes(value iocontracts.CadQueryPathSegmentAttributes) {
-	w.int64Value(value.Index)
-	w.stringValue(string(value.SegmentKind))
-}
-
-func (w *artifactHashWriter) optionalCadQueryPathSegmentAttributes(value *iocontracts.CadQueryPathSegmentAttributes) {
-	if value == nil {
-		w.u8(0)
-		return
-	}
-	w.u8(1)
-	w.cadQueryPathSegmentAttributes(*value)
 }
 
 func (w *artifactHashWriter) regionAttributes(value iocontracts.RegionAttributes) {

@@ -248,9 +248,12 @@ placeholder forms, label tables, and validation rules are in
   or generated answer data.
 - P2 near-miss choice copy uses the same template mechanism.
 - The frame convention is the first block of `dataset.prompt_shell` and matches
-  `prompt-content.md` section 1.1. It is fixed, not a per-task variant; the
-  CadQuery workplane sentence is the one conditional part, selected by answer
-  meaning.
+  `prompt-content.md` section 1.1. It is fixed, not a per-task variant. The
+  CadQuery workplane sentence is one conditional part, selected by answer
+  meaning. The material-volume sign sentence is the other, selected when the
+  answer is `Volume` over added or removed material; it fills
+  `material_sign_note` and is empty otherwise. Neither sentence restates a
+  question or adds a task clue.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.
 

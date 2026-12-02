@@ -53,9 +53,6 @@ The task target is the entity or value the task asks about.
 | Edge endpoint | One end of an edge. | P1 |
 | CadQuery profile | The two-dimensional shape a sketch draws. | P0 |
 | CadQuery workplane | The frame a sketch or feature is built on. | P1 |
-| Path | A curve used by a sweep or a path operation. | P1 |
-| Path point | A point on a path. | P1 |
-| Path segment | A segment of a path. | P1 |
 | Region | The material a feature adds, or the material it removes. The prompt calls an added region **added material** and a removed region **removed material**; it never uses the graph noun (`DS-REQ-47`). | P0 |
 | CadQuery selector result | The entities a CadQuery selector actually selected. | P1 |
 | Scalar value | A measurement instance whose value is the answer. The subject need not be unique. | P1 |
@@ -208,8 +205,10 @@ computed selection, such as the third from the left or the largest, may leave
 one entity because the one is derived from the set.
 
 An extreme aggregation measures the target's remaining set by one per-entity
-scalar the target category carries: a feature's material-change volume, a
-face's area, or an edge's length. A rank is a computed selection with a
+scalar the target category carries: a feature's added- or removed-material
+volume (`DS-REQ-48`), a face's area, or an edge's length. The feature metric is
+the volume of the region the feature adds or removes, not the operation's
+signed `Volume change`. A rank is a computed selection with a
 declared order. It orders the candidate set by one **ordering measurement** and
 one **direction**. The ordering measurement is a single per-entity scalar of
 the target category: `area` on a face, `length` on an edge, or a `centroid` X,
@@ -433,7 +432,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Area | An area. | P0 |
 | Length | A length. | P0 |
 | Distance | A distance between two entities or a point and an entity. A vertex or straight-edge pair is derived; a pair with a face or a curved edge is measured by the kernel (`DS-REQ-41`). | P0 |
-| Angle | A derived angle between two faces, two straight edges, or a planar face and a directed program axis; P1: a curved edge and a path tangent. Two faces use outward normals, two straight edges the acute angle between the lines. It is a derived predicate, not a stored measurement row (`DS-REQ-39`). | P0 |
+| Angle | A derived angle between two faces, two straight edges, or a planar face and a directed program axis; P1: a curved edge. Two faces use outward normals, two straight edges the acute angle between the lines. It is a derived predicate, not a stored measurement row (`DS-REQ-39`). | P0 |
 | Count | A number of entities. | P0 |
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
@@ -471,7 +470,7 @@ vocabularies cannot drift. The measurement definitions are in
 | Identity | The task target binding. | none |
 | Volume | `Volume` of a solid state or region, or of the region a feature adds or removes (`DS-REQ-48`). | none |
 | Area | `Area` of a face, CadQuery profile, or region. | none |
-| Length | `Length` of an edge or path segment. | none |
+| Length | `Length` of an edge. | none |
 | Distance | `Distance` between the bound target and a clue's bound reference set, measured or derived (`DS-REQ-41`). | none |
 | Angle | `Angle`, a derived predicate (`DS-REQ-39`). | the directed axis for the face–axis form; none for a pair |
 | Count | `Count`, or a stored count such as `face_count`. | the counted entity kind |
@@ -490,6 +489,17 @@ construction avoids a tie. `Position` on an edge reads the edge centroid, which
 is the length centroid and coincides with the midpoint only for a straight edge.
 A curved edge's Position answer is that length centroid, and the question names
 it as one.
+
+An answer meaning is a graph reading, not a construction lookup. A subject whose
+only available reading is its own program construction is not a task target: a
+CadQuery profile's `Area` or `Perimeter` and a
+program-stated CadQuery workplane's frame are program-construction shortcuts. A
+target category with no other accepted reading is a gap until a shape-derived
+reading exists; a clue does not rescue it (`DS-REQ-49`,
+`shortcut-resistance.md`).
+A feature's added or removed material volume is a magnitude; the operation's
+`Material change` is the signed effect, and the two are never interchanged
+(`DS-REQ-48`).
 
 ### 2.5 Task reasoning step count
 
@@ -714,7 +724,16 @@ together.
 
 ## 8. Open questions
 
-None.
+- **Q11.**
+  *Which shape-derived reading closes the CadQuery profile cell?* The 2026-12-02
+  review rejected the CadQuery profile area as a program-construction shortcut
+  (`DS-REQ-49`). The path half is settled: the `Path`, `Path point`, and
+  `Path segment` categories are withdrawn because a path is the program argument
+  an operation consumes and nothing in the built shape proxies it (`DS-REQ-50`).
+  A CadQuery profile still has a possible shape-derived form: the face the
+  sketch becomes in the built shape. Whether that form is enough, or the
+  category is withdrawn too, is the owner's call. The P0 and P1 matrices and the
+  plan follow the answer.
 
 ## 9. Resolved questions
 
@@ -771,16 +790,37 @@ None.
   about the frame — where its origin lies, how its normal is oriented, and how
   far it sits from another frame — and none is expressible today.
   `CadQuery workplane state` carries the origin, local x direction, and normal,
-  and the P1 question template names all three components. A CadQuery
-  workplane-state task uses a CadQuery workplane whose frame the program
-  states — a named workplane such as `XY` or `YZ`, or an explicit `cq.Plane`
-  with `xDir` and `normal`. A face-derived workplane's local x direction is a
-  CadQuery construction choice rather than a program fact, so it is not used for
-  this answer. `Position` has no CadQuery workplane origin parameter, and
-  `Angle` covers two faces, two edges, a path tangent, or a planar face and a
-  program axis, with no CadQuery workplane scope. The row therefore leaves P0;
-  P1 carries it with the `CadQuery workplane state` answer and its question
-  template (`DS-REQ-42`).
+  and the P1 question template names all three components. The 2026-11-28
+  reading used a CadQuery workplane whose frame the program states — a named
+  workplane such as `XY` or `YZ`, or an explicit `cq.Plane` with `xDir` and
+  `normal` — because a face-derived workplane's local x direction is a CadQuery
+  construction choice rather than a program fact. *Amended 2026-12-02:* the
+  program-stated frame is rejected as a construction-only shortcut. The frame is
+  stated by the program text, so its origin, x direction, and normal are read
+  with zero geometry and zero clues (`shortcut-resistance.md` gold review,
+  `DS-REQ-49`). *The accepted P1 form is a face-derived CadQuery workplane.* A
+  `workplane()` call on a face — `top.workplane()`, or the same call with a
+  `centerOption` — is a face proxy: its frame is measured from the built face,
+  with the CadQuery workplane's measured origin, its measured local x axis, and
+  the face normal. The face is identified by the usual face clues, so the
+  CadQuery workplane inherits the face candidate set and step machinery. A
+  face-derived CadQuery workplane is created directly on a face
+  (`faces(...).workplane()`), including a `centerOption` that chooses the face's
+  origin; a CadQuery workplane whose `origin` or `offset` argument moves the
+  frame is program construction, not this form. The frame is shape-derived
+  because it is measured from the built face, and the local x direction is the
+  measured CadQuery workplane axis, not a program literal. The task still has to
+  pass the structural shortcut floor: the CadQuery workplane's dependency chain
+  is the chain of the face it is derived from, so a face-derived CadQuery
+  workplane on a single primitive is still a one-operation task. Face-derived is
+  a shape dependency, not extra depth. The target phrase and the
+  `CadQuery workplane state` answer apply to this form; `P1-W6` constructs it,
+  and the missing artifact is a face-derived gold record. The program-stated
+  form stays rejected. `Position` has no CadQuery workplane origin parameter,
+  and `Angle` covers two faces, two edges, or a planar face and
+  a program axis, with no CadQuery workplane scope. The row therefore leaves P0;
+  P1 carries the face-derived form with the `CadQuery workplane state` answer
+  and its question template (`DS-REQ-42`, `DS-REQ-49`).
 
 - **Q5.** *Is a count a clue?* *Resolved 2026-11-29: no.* A count can narrow,
   so the question is not whether it can remove a candidate but whether it earns

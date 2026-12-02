@@ -97,6 +97,6 @@
   "excluded": [],
   "notes": [
     "The region is the removed material; its volume is positive 25.13, while the operation material change is -25.13. The prompt names it as the target removed material (DS-REQ-47).",
-    "Rejected on 2026-12-02: the removed volume is pi * 2^2 * 2 from plane.circle(2) and the cutBlind depth, so it is readable from the program text without the built shape. The record has no replacement; the region cell is a P0 gap until a clue-bearing or otherwise shape-derived region task exists. The rejected record stays as review history."
+    "Rejected on 2026-12-02: the removed volume is pi * 2^2 * 2 from plane.circle(2) and the cutBlind depth, so it is readable from the program text without the built shape. The record has no replacement; the region cell is a P0 gap until a shape-derived region task exists, and a clue alone does not rescue a literal volume (shortcut-resistance.md gold-task review). The rejected record stays as review history."
   ]
 }

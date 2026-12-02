@@ -43,9 +43,6 @@ The graph contains these entity categories.
 | Edge endpoint | One end of an edge. | The edge and the end. | P1 |
 | CadQuery profile | The two-dimensional shape a sketch's pending wires enclose. | The sketch's last call that adds a wire. | P0 |
 | CadQuery workplane | The frame a sketch or feature is built on. | The operation that creates or uses it. | P0 |
-| Path | A curve used by a sweep or path operation. | The operation that creates it. | P1 |
-| Path point | A point on a path. | The path and a stable point identity. | P1 |
-| Path segment | A segment of a path. | The path and a stable segment identity. | P1 |
 | Region | Material a feature adds or removes. | The feature and the sign of the change. | P0 |
 | Point probe | A classified point near a solid state. | The solid state and a stable probe index. | P0 |
 | CadQuery selector result | The entities a CadQuery selector actually selected. | The CadQuery selector expression and the solid state it ran on. | P1 |
@@ -175,7 +172,6 @@ relation categories.
 | uses | Feature | CadQuery profile | The feature uses the CadQuery profile. | P0 |
 | uses | Feature | CadQuery workplane | The feature is built on the CadQuery workplane. | P0 |
 | derived_from | CadQuery profile | CadQuery workplane | The CadQuery profile is drawn on the CadQuery workplane. | P0 |
-| derived_from | Path point or segment | Path | The point or segment belongs to the path. | P1 |
 
 These relations are read from the program text and the construction record, not
 from the shape: the face a `cutBlind` call created is known from the operation,
@@ -199,7 +195,7 @@ program; it does not need the geometry.
 | Relation | From | To | Meaning | Priority |
 |---|---|---|---|---|
 | coplanar_with | Face | Face | The two faces lie in the same plane within tolerance. | P1 |
-| coaxial_with | Edge or path segment | Edge or path segment | The two share an axis within tolerance. | P1 |
+| coaxial_with | Edge | Edge | The two share an axis within tolerance. | P1 |
 
 Parallelism and perpendicularity are not relations (`DS-REQ-36`). The graph
 stores the `Angle` measurement: parallel is 0 degrees, or 180 degrees for two
@@ -246,9 +242,9 @@ must support at least these.
 | Volume | Solid state, region (including a feature's material-change region) | Positive for a shape; signed for an effect. | P0 |
 | Area | Face, CadQuery profile, region | Face area and CadQuery profile area are different scopes. | P0 |
 | Perimeter | CadQuery profile | The length of the closed boundary. It describes a CadQuery profile of any outline, including one whose outline has no noun. | P1 |
-| Length | Edge, path segment | Straight or curve length. | P0 |
+| Length | Edge | Straight or curve length. | P0 |
 | Distance | Two entities of the declared endpoint kinds, or one endpoint entity and a point | The shortest distance between the two entities' geometry, which is the distance between their closest points, or from the point to the nearest point of the entity. 0 when they touch or intersect. Not the distance between centroids. It is a derived predicate for two vertices or two straight edges, and a kernel measurement when a face or a curved edge is an endpoint (`DS-REQ-41`). The endpoint kinds are declared in section 4.1. | P0 |
-| Angle | Two planar faces, two straight edges, or a planar face and a directed program axis; P1: a curved-edge pair, a path tangent | A derived predicate, not a stored measurement row. Two faces: between outward normals, 0–180°. Two straight edges: acute angle between the lines, 0–90°. A face and an axis: between the outward normal and the directed axis, 0–180°, because +z and -z are different labels. A curved-edge pair and a path tangent are P1 and need a stored direction or tangent primitive. Degrees. | P0 |
+| Angle | Two planar faces, two straight edges, or a planar face and a directed program axis; P1: a curved-edge pair | A derived predicate, not a stored measurement row. Two faces: between outward normals, 0–180°. Two straight edges: acute angle between the lines, 0–90°. A face and an axis: between the outward normal and the directed axis, 0–180°, because +z and -z are different labels. A curved-edge pair is P1 and need a stored direction or tangent primitive. Degrees. | P0 |
 | Outward normal | Planar face | The unit direction that points out of the solid, in the program frame. A direction, not a category and not a number. It is an **attribute read** of `FaceAttributes.outward_normal`, not a stored measurement row; no completeness row and no coverage cell. | P0 |
 | Bounding box | Solid state | The axis-aligned minimum and maximum corners in the program frame. Only a solid state has an extent to report; a face, edge, region, or vertex has none (`DS-ADR-24`). | P0 |
 | Centroid | Solid state, face, edge, vertex, region | The measure-weighted center of the entity: the volume centroid of a solid state or region, which is its center of mass under uniform density; the area centroid of a face; the length centroid of an edge; and the point itself for a vertex. Not the center of the bounding box. | P0 |
@@ -315,7 +311,7 @@ A measurement kind is declared for a scope, not for every member of that scope.
 Two rules decide what is emitted.
 
 **Per-entity measurements are total over their scope.** Every face has an area,
-every edge has a length, every path segment has a length, every solid state has
+every edge has a length, every solid state has
 a volume and a bounding box. A missing row for a per-entity measurement is a
 graph defect, not a data condition.
 
@@ -372,7 +368,7 @@ need no pair row.
 
 The other endpoint must be of an **endpoint entity kind** that the relation or
 measurement declares in section 3 or section 4. `coplanar_with` declares faces,
-and `coaxial_with` declares edges and path segments. An endpoint entity kind is
+and `coaxial_with` declares edges. An endpoint entity kind is
 a per-relation declaration, not the global entity category. `angle` declares no
 stored endpoint kind because it is a derived predicate.
 

@@ -2546,7 +2546,7 @@
     },
     {
       "local_id": null,
-      "reason": "profiles, paths, workplanes and selector results are outside schema_version 1 incidence scope",
+      "reason": "profiles, workplanes and selector results are outside schema_version 1 incidence scope",
       "exclusion_kind": "node"
     },
     {

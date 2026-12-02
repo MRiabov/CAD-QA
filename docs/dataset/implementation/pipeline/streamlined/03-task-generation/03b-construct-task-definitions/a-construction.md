@@ -103,17 +103,22 @@ TRANSFORM:
 
 - bind the target directly when the category has exactly one instance, otherwise
   by the ordered clues; the binding resolves to exactly one entity
-- never bind a CadQuery profile target directly: a 0-clue CadQuery profile task
-  is rejected as `no_cover` with detail "a CadQuery profile target needs a
-  clue", because the CadQuery profile is a construction-only entity and its
-  area is a 2D sketch property (a shortcut); a clue-bearing CadQuery profile
-  task is unaffected
+- never bind a CadQuery profile target: its only answer meaning is its area or
+  perimeter, a 2D sketch property read from the program text, so the task is a
+  program-construction shortcut and a clue does not rescue it; reject as
+  `no_cover` with detail "a CadQuery profile target needs a shape-derived
+  reading" until one lands (`DS-REQ-49`)
 - never bind an CAD feature-added region target directly: a 0-clue
   added-material region task is rejected as `no_cover` with detail "a region
   target needs a clue", because the direct binding selects the first primitive's
   material and its answer is readable from the program text (a construction-only
-  shortcut); a CAD feature-removed region may bind directly, and a clue-bearing
-  region task is unaffected
+  shortcut); a CAD feature-removed region may bind directly, but a clue-bearing
+  region task is not automatically shape-derived: a literal removed volume is
+  still rejected by the gold review (`DS-REQ-49`)
+- bind a CadQuery workplane target as a face-derived CadQuery workplane:
+  identify the face it is derived from with the face clues, measure the frame
+  from the built face (`workplane_kind = face`), and reject a named or custom
+  CadQuery workplane whose frame the program states (`DS-REQ-49`)
 - a value answer binds the entity the clues end on; the answer-equivalent set
   may hold several equal-answer entities, and the kept definition binds the
   first witness in stable candidate order (`DS-REQ-15`, `DS-REQ-35`); a scalar
@@ -186,10 +191,13 @@ TRANSFORM:
   P1 adds `shortcut_resistance`; P2 adds `near_miss_valid`
 - `geometry_required` is computed from the solution sequence and stored as its
   own field, not a checks entry: true when at least one clue step, reference
-  condition step, or the answer
-  step reads the built shape; an answer step reads it for every meaning except
-  `Identity` and `CadQuery workplane state`, and a clue step reads it for every
-  clue type except `provenance`
+  condition step, or the answer step reads the built shape; an answer step reads
+  it for every meaning except `Identity`; a `CadQuery workplane state` reads it
+  when the CadQuery workplane is face-derived, because the program-stated frame
+  is a construction-only shortcut (`DS-REQ-49`), and its dependency chain
+  follows the face it is derived from, so a single-primitive face still fails
+  the P1 floor; a
+  clue step reads it for every clue type except `provenance`
 - P1: `shortcut_resistance` calls
   `evaluate_shortcut_resistance(definition, graph, policy)` in
   `shortcut_resistance.go`; it resolves the answer dependency chain from the

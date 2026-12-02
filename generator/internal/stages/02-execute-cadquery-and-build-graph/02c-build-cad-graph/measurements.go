@@ -255,7 +255,6 @@ func allEntityTypes() []iocontracts.CADGraphEntityType {
 		iocontracts.CADGraphEntityEdgeEndpoint,
 		iocontracts.CADGraphEntityCadQueryProfile,
 		iocontracts.CADGraphEntityCadQueryWorkplane,
-		iocontracts.CADGraphEntityCadQueryPath,
 		iocontracts.CADGraphEntityRegion,
 		iocontracts.CADGraphEntityCadQuerySelectorResult,
 		iocontracts.CADGraphEntityPointProbe,

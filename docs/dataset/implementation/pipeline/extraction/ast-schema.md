@@ -47,7 +47,6 @@ following the same rule as the UUID logical type in `DS-ADR-05`.
 - `workplanes`: `AstWorkplane` records in creating-operation order, then
   ordinal;
 - `profiles`: `AstProfile` records in the same order;
-- `paths`: `AstPath` records in the same order;
 - `selectors`: `AstSelector` records in the same order.
 
 No member repeats `program_id`, `program_sha256`, a version, `ast_status`, the

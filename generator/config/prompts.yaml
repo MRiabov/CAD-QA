@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 9
-version: cadqa_prompt_v26
+version: cadqa_prompt_v27
 
 namespaces:
   dataset:
@@ -41,9 +41,6 @@ namespaces:
         # p1
         cadquery_program: "CadQuery program"
         edge_endpoint: "edge endpoint"
-        path: "path"
-        path_point: "path point"
-        path_segment: "path segment"
         cadquery_selector_result: "CadQuery selector result"
 
       # Display copy for the plural of a named reference set's category. The
@@ -63,9 +60,6 @@ namespaces:
         scalar_value: "measured values"
         cadquery_program: "CadQuery programs"
         edge_endpoint: "edge endpoints"
-        path: "paths"
-        path_point: "path points"
-        path_segment: "path segments"
         cadquery_selector_result: "CadQuery selector results"
 
       # Display copy for a region reference. The prompt names the material, not

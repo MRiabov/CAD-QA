@@ -71,7 +71,22 @@ The sentence is rendered only when the task target is a CadQuery workplane (or
 the answer meaning is `CadQuery workplane state`), so every other prompt keeps
 the block above unchanged. It defines the local x direction; the program
 frame's `+x` is not assumed. The question then names the three components
-without restating the definition.
+without restating the definition. The sentence is retained for the face-derived
+workplane form; the program-stated form is rejected (`DS-REQ-49`).
+
+**Material-volume sign.** A `Volume` answer over added or removed material adds
+one sentence to the same convention block:
+
+> The volume of added or removed material is a positive magnitude. Only a
+> material change is signed: added material is positive and removed material is
+> negative.
+
+The sentence is rendered only when the answer meaning is `Volume` and the target
+is a feature or a region with a material sign. It resolves the one ambiguous
+sign case: a feature that removes material answers with a positive volume, while
+the operation's `Material change` is negative (`DS-REQ-48`). Every other answer
+meaning has no such ambiguity; a `Material change` or `Topology change` question
+already says `signed change`.
 
 | Frame name | Word |
 |---|---|
@@ -130,7 +145,6 @@ Examples of a question:
 - "What is the volume of the final solid state?"
 - "What is the signed change in volume caused by the target operation?"
 - "What volume of material did the target feature remove?"
-- "Which CadQuery workplane satisfies these conditions?"
 - "What are the origin, x direction, and normal of the target CadQuery
   workplane?"
 - "What is the shortest distance between the task target and the face touching
@@ -144,12 +158,18 @@ measurement, and the direction are stated; the ordinal is the answer and is
 
 A `CadQuery workplane state` question names all three frame components: origin,
 local x direction, and normal. The convention block defines what the x direction
-is; the question does not repeat the definition. The question is used only when
-the program states the frame — a named workplane such as `XY` or `YZ`, or an
-explicit `cq.Plane` with `xDir` and `normal` — so the answer is read from the
-program, not from a CadQuery workplane convention on a face. The answer fields
-`origin`, `x_direction`, and `normal` are dataset field names; they are not
-CadQuery API attributes.
+is; the question does not repeat the definition. The question is used for a
+face-derived CadQuery workplane: a `workplane()` call on a face, whose frame is
+measured from the built face. The frame is a face proxy — the measured CadQuery
+workplane origin, the measured local x axis, and the face normal. The face is
+identified by the usual face clues, so the CadQuery workplane target inherits
+the face candidate set and step machinery. The program-stated frame form — a
+named CadQuery workplane such as `XY`
+or `YZ`, or an explicit `cq.Plane` with `xDir` and `normal` — was rejected on
+2026-12-02 as a construction-only shortcut, because its origin, x direction, and
+normal are read from the program text with zero geometry (`DS-REQ-49`,
+`shortcut-resistance.md`). The answer fields `origin`, `x_direction`, and
+`normal` are dataset field names; they are not CadQuery API attributes.
 
 A region target is asked as "the target added material" or "the target removed
 material", chosen from the region's sign. The prompt never uses the graph noun
@@ -338,8 +358,10 @@ perimeter in P1.
 A prompt does not describe a CadQuery workplane (`DS-REQ-32`). A program builds
 on one named CadQuery workplane in almost every case, so a phrase that names it
 selects the whole program and narrows nothing; a face-derived or custom frame
-has no phrase at all. A CadQuery workplane stays a graph entity and a P1 answer,
-and it is a P1 task target (`DS-REQ-42`).
+has no phrase at all. A CadQuery workplane stays a graph entity, and the
+`CadQuery workplane state` answer is defined for a face-derived workplane task;
+the program-stated form is rejected (`DS-REQ-49`), and it is a P1 task target
+(`DS-REQ-42`).
 
 ### 4.3 Reference sets (P1)
 
@@ -450,9 +472,11 @@ plausible distractors, the task is not generated.
 The dataset prompt does not state the answer format, an example of its syntax,
 or how to submit an answer. Those are harness policy (`DS-REQ-24`): a harness
 builds its answer instruction and submit tool from the row's `answer_format` and
-`answer_meaning`. The release dataset card states the conventions a consumer
-needs — units, precision, the angle and distance conventions, and the signed
-material change
+`answer_meaning`. The prompt does state the content conventions a solver needs
+to read the task unambiguously: the frame and state convention, the CadQuery
+workplane x direction, the seam rule for an edge or vertex target, and the
+material-volume sign. The release dataset card repeats those conventions for a
+consumer and adds units, precision, and the scoring rule
 ([`release-dataset-contract.md`](release-dataset-contract.md#8-dataset-card)).
 The `answer_format` and `answer_meaning` columns are the machine-readable form;
 CadQuery is unitless, so there is no per-row unit column.

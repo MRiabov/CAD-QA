@@ -16,7 +16,9 @@ task gets a new slug and the rejected record stays as review history; the
 rejection and the replacement's notes name each other.
 `cadquery-workplane-state` was rejected and is superseded by
 `cadquery-workplane-frame`; the replacement was itself rejected on 2026-12-02 as
-a construction-only shortcut, so the CadQuery workplane cell is a gap. The three
+a construction-only shortcut. The accepted form is a face-derived workplane,
+whose frame is measured from the built face; the cell is a gap until a
+face-derived gold record lands. The three
 operation-effect feature records — `feature-largest-removed-volume`,
 `feature-cutblind-provenance`, and
 `feature-circular-cadquery-profile-provenance` — were rejected on 2026-12-02
@@ -48,17 +50,21 @@ accepted replacement is
 the chamfer that builds the final shape; the CadQuery selector is on the
 program's dataflow, so the answer depends on the built shape.
 `path-segment-length` was rejected because the question did not identify the
-path: the program builds a line sweep path and a circular profile, and a circle
-is also a wire, so "the target path segment" could name either. It is also a
+path: the program builds a line sweep path and a circular profile, and "the
+target path segment" named neither. A CadQuery profile is not a path, even when
+CadQuery represents both as a wire (`graph-content.md` §2). It is also a
 construction-only shortcut; a path segment is program construction, so its
-length is readable from the program text. It has no replacement: the matrix
-records the path-segment row as a gap until a shape-derived path measurement
-exists.
+length is readable from the program text (`DS-REQ-49`). It has no replacement:
+the path, path point, and path segment categories are withdrawn
+(`DS-REQ-50`).
 `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only
 shortcut: the program states the frame, so origin, x direction, and normal are
-read from the program text with zero clues. It has no replacement: the matrix
-records the CadQuery workplane rows as a gap until a shape-derived frame task
-exists.
+read from the program text with zero clues (`DS-REQ-49`). The accepted form is a
+face-derived CadQuery workplane: the frame is measured from the built face, and
+the face clues identify the face. The matrix records the CadQuery workplane row
+as a gap until a face-derived gold record lands. That record still has to pass
+R-5: the CadQuery workplane's dependency chain is the chain of the face it is
+derived from, so a single-primitive face is still a one-operation task.
 
 The 2026-12-02 audit re-derived every current record against the construction
 rules and the built geometry. It found three defects:
@@ -71,11 +77,12 @@ rules and the built geometry. It found three defects:
   reader leaves five faces, and the target clues are above 35 and below 95. The
   answer is now 49.5, and removing any clue leaves two or more answers, so no
   clue is redundant or necessary only by emptying the chain.
-- `face-named-set-nearest-step-7` stays rejected for the flat reference
-  presentation and has no replacement. The grouped presentation is in the
-  viewer, and the named-set form is covered at step 6; a second necessary set
-  clue on this shape would need a reader the shape cannot carry, so the step-7
-  tier is covered by `stacked-vertex-position-step-7` instead.
+- `face-named-set-nearest-step-7` stays rejected as review history. The flat
+  reference presentation that caused the rejection is fixed by the grouped
+  presentation in `prompt-content.md` §4.3 and the viewer. The record has no
+  replacement because the named-set form is covered at step 6, and a second
+  necessary set clue on this shape would need a reader the shape cannot carry;
+  the step-7 tier is covered by `stacked-vertex-position-step-7` instead.
 - `stacked-vertex-position-step-9` stays rejected. Its fifth clue, `Y < 0`, was
   implied by the later `Y < CoM Y` comparison, so the chain had eight necessary
   steps. The reviewer's seam report was a scene defect, not a record defect: the

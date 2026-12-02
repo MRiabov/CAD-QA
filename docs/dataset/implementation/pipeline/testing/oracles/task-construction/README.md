@@ -51,9 +51,10 @@ owner accepted `stacked-vertex-position-step-8` and rejected
 `plane.circle(2)` and the `cutBlind` depth, is computable from the program text
 without the built shape, so it is a classic shortcut under the
 [gold-task review](../../../../../requirements/shortcut-resistance.md#gold-task-review).
-The region cell is a gap
-until a clue-bearing or otherwise shape-derived region task exists; the rejected
-record stays checked in as review history.
+The region cell is a gap until a shape-derived region task exists, and a clue
+alone does not rescue a literal volume
+([gold-task review](../../../../../requirements/shortcut-resistance.md#gold-task-review));
+the rejected record stays checked in as review history.
 
 The identity record is not reviewable as multiple choice in gold mode. The
 task-construction oracle is pre-construction and carries no choice pool: the
@@ -568,9 +569,9 @@ Target categories:
 | Vertex | position at step count 4 | Covered by the verified `box-vertex-position` record; `stacked-vertex-position-step-8` is P1 tail evidence and is also verified |
 | Operation | material change, topology change | Covered |
 | Feature | — | P1 (`DS-REQ-43`) |
-| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance) |
-| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected because its removed volume is computable from the program text (shortcut resistance) |
-| CadQuery program, edge endpoint, path, path point, path segment, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
+| CadQuery profile | area | Uncovered: `box-with-hole-profile-area` is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance); the CadQuery profile has no other accepted reading (`DS-REQ-49`) |
+| Region | volume | Uncovered: `box-with-hole-region-volume` is rejected because its removed volume is computable from the program text (shortcut resistance); a clue alone does not rescue it (`DS-REQ-49`) |
+| CadQuery program, edge endpoint, CadQuery selector result, CadQuery workplane, scalar value | — | P1 |
 
 Clue types:
 
@@ -689,23 +690,26 @@ The set:
 | [`path-segment-length`](p1/path-segment-length.json) | What is the length of the target path segment? | `10` (rejected) |
 
 `cadquery-workplane-state` and its replacement `cadquery-workplane-frame` are
-rejected; the CadQuery workplane cell is a gap. `cadquery-workplane-frame` was
-rejected on 2026-12-02 as a construction-only shortcut: the program states the
-frame, so the answer is read from the program text with zero clues. The three
-operation-effect feature records are superseded by the three `feature-clipped-*`
-records. `intermediate-state-volume` is superseded by
+rejected as program-stated forms, so the CadQuery workplane cell is a gap until
+a face-derived gold record lands. `cadquery-workplane-frame` was rejected on
+2026-12-02 as a construction-only shortcut: the program states the frame, so the
+answer is read from the program text with zero clues (`DS-REQ-49`). The accepted
+form is a face-derived workplane, whose frame is measured from the built face;
+it still has to pass R-5 on the chain of the face it is derived from, so a
+single-primitive face is a one-operation task. The three operation-effect
+feature records are superseded by the three `feature-clipped-*` records.
+`intermediate-state-volume` is superseded by
 `intermediate-state-volume-after-cut`.
 `cadquery-selector-result-count-pocketed-box` is rejected as unrealistic: its
-`faces()` CadQuery selector feeds nothing, so a realistic
-program prunes it, and the 0-clue CadQuery selector count cell is a gap. The
-stale `cadquery-selector-result-count` is therefore superseded by
+`faces()` CadQuery selector feeds nothing, so a realistic program prunes it, and
+the 0-clue CadQuery selector count cell is a gap. The stale
+`cadquery-selector-result-count` is therefore superseded by
 `cadquery-selector-result-chained-count`, which keeps the CadQuery selector
 result target and the selected-count graph input.
-`face-named-set-nearest-step-7` has no
-replacement; the named-set form is covered at step 6.
-`stacked-vertex-position-step-9` has no nine-step replacement, and
-`stacked-vertex-position-step-7` is a new seven-step task. Rejected and stale
-records stay as review history.
+`face-named-set-nearest-step-7` has no replacement; the named-set form is
+covered at step 6. `stacked-vertex-position-step-9` has no nine-step
+replacement, and `stacked-vertex-position-step-7` is a new seven-step task.
+Rejected and stale records stay as review history.
 
 Each record's `verification` block is its current verdict: ten records under
 `p1/` are verified, ten are rejected, and one is stale, and

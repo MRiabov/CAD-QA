@@ -32,7 +32,7 @@ a capability. An oracle is a program whose expected output a human has checked.
 - the state and entity measurements for the final state. Effect measurements,
   pair rows, selectors, and point probes are not in version 1 (section 10).
 
-Intermediate states, selectors, profiles, paths, and workplanes are in the
+Intermediate states, selectors, profiles, and workplanes are in the
 schema but may be absent from a record. An absent group is named in `excluded`
 with a reason. It is not a silent gap.
 

@@ -168,15 +168,10 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 			cadQueryWorkplaneUses++
 		}
 	}
-	cadQueryProfileWorkplane, pathWorkplane := int64(0), int64(0)
+	cadQueryProfileWorkplane := int64(0)
 	for _, cadQueryProfile := range records.Profiles {
 		if cadQueryProfile.CadQueryWorkplaneID != nil {
 			cadQueryProfileWorkplane++
-		}
-	}
-	for _, path := range records.Paths {
-		if path.CadQueryWorkplaneID != nil {
-			pathWorkplane++
 		}
 	}
 	nodes[iocontracts.CADGraphEntityCadQueryScript] = 1
@@ -189,7 +184,6 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	nodes[iocontracts.CADGraphEntityEdgeEndpoint] = 2 * edges
 	nodes[iocontracts.CADGraphEntityCadQueryProfile] = int64(len(records.Profiles))
 	nodes[iocontracts.CADGraphEntityCadQueryWorkplane] = int64(len(records.CadQueryWorkplanes))
-	nodes[iocontracts.CADGraphEntityCadQueryPath] = int64(len(records.Paths))
 	nodes[iocontracts.CADGraphEntityRegion] = adds + removes
 	// CadQuery selector results are P1, so a P0 graph carries none (DS-REQ-40).
 	nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] = 0
@@ -206,7 +200,6 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	addRelation(iocontracts.RelUses, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityCadQueryProfile, cadQueryProfileUses)
 	addRelation(iocontracts.RelUses, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityCadQueryWorkplane, cadQueryWorkplaneUses)
 	addRelation(iocontracts.RelDerivedFrom, iocontracts.CADGraphEntityCadQueryProfile, iocontracts.CADGraphEntityCadQueryWorkplane, cadQueryProfileWorkplane)
-	addRelation(iocontracts.RelDerivedFrom, iocontracts.CADGraphEntityCadQueryPath, iocontracts.CADGraphEntityCadQueryWorkplane, pathWorkplane)
 	addRelation(iocontracts.RelHasFace, iocontracts.CADGraphEntitySolidState, iocontracts.CADGraphEntityFace, faces)
 	addRelation(iocontracts.RelEndpointOf, iocontracts.CADGraphEntityEdgeEndpoint, iocontracts.CADGraphEntityEdge, 2*edges)
 	addRelation(iocontracts.RelAddsMaterial, iocontracts.CADGraphEntityFeature, iocontracts.CADGraphEntityRegion, adds)
@@ -413,7 +406,7 @@ func edgeMeasurementKinds() []iocontracts.MeasurementType {
 // declaredRelationIdentities is the P0 relation cell table the builder enforces:
 // every relation graph-completeness.md §4 declares at P0 whose endpoint kinds the
 // P0 graph carries. The 15 must-extract relation cells are a subset; endpoint_of
-// and the CadQuery path provenance relation are declared but not must-extract.
+// is declared but not must-extract.
 func declaredRelationIdentities() []relationIdentity {
 	operation := iocontracts.CADGraphEntityOperation
 	feature := iocontracts.CADGraphEntityFeature
@@ -425,7 +418,6 @@ func declaredRelationIdentities() []relationIdentity {
 		{RelationKind: iocontracts.RelUses, Subject: feature, Object: iocontracts.CADGraphEntityCadQueryProfile},
 		{RelationKind: iocontracts.RelUses, Subject: feature, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
 		{RelationKind: iocontracts.RelDerivedFrom, Subject: iocontracts.CADGraphEntityCadQueryProfile, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
-		{RelationKind: iocontracts.RelDerivedFrom, Subject: iocontracts.CADGraphEntityCadQueryPath, Object: iocontracts.CADGraphEntityCadQueryWorkplane},
 		{RelationKind: iocontracts.RelHasFace, Subject: iocontracts.CADGraphEntitySolidState, Object: iocontracts.CADGraphEntityFace},
 		{RelationKind: iocontracts.RelHasEdge, Subject: iocontracts.CADGraphEntityFace, Object: iocontracts.CADGraphEntityEdge},
 		{RelationKind: iocontracts.RelHasVertex, Subject: iocontracts.CADGraphEntityEdge, Object: iocontracts.CADGraphEntityVertex},

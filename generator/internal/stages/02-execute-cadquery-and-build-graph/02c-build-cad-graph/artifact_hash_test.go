@@ -75,7 +75,7 @@ func TestArtifactSHA256IsPinned(t *testing.T) {
 		},
 	}}
 
-	if got, want := ArtifactSHA256(nodes, relations, measurements), iocontracts.Sha256("b6370cacd5a5a2991719d56d371fd75fe45ee249728f4b3325dd2d3d3dd19597"); got != want {
+	if got, want := ArtifactSHA256(nodes, relations, measurements), iocontracts.Sha256("3445dce11d855b116d84c984b56d0c6285fc2f2dd40a7d0dd870cd6e38cfc362"); got != want {
 		t.Fatalf("graph artifact hash = %s, want %s", got, want)
 	}
 }

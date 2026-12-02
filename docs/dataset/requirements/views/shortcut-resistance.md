@@ -76,6 +76,13 @@ when a topology change is present.
 | `path-segment-length` | a line sweep path | length `10` | A path segment is program construction; the length is the `lineTo` literal. |
 | `cadquery-workplane-frame` | `cq.Workplane("XY", origin=(1, 2, 3))` | origin, x direction, normal | The program states the frame; the answer is a text lookup with zero clues. |
 
+A target category whose only reading is one of these constructions is not a
+task target; a clue does not rescue it (`DS-REQ-49`). The path categories are
+withdrawn (`DS-REQ-50`). A category that may still gain a shape-derived reading
+stays a gap.
+A face-derived workplane frame is shape-derived, not construction-only: its
+frame is measured from the built face. It is still subject to the structural
+floor, and a single-primitive face is a one-operation task.
 `cadquery-selector-result-count-pocketed-box` is not a shortcut case: it is
 rejected by the target-eligibility rule in
 [`../task-structure.md`](../task-structure.md#a-target-survives-program-normalization),

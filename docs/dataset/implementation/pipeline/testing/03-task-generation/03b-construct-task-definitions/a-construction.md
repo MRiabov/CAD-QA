@@ -203,12 +203,14 @@ construction defect rather than rendered as "region" (`DS-REQ-47`).
   rejected as `target_binding_unambiguous`.
 - `test_03b_zero_clue_profile_target` — a 0-clue CadQuery profile area task is
   rejected as `no_cover`, names the CadQuery profile and the missing clue in the
-  detail, and writes no definition; a clue-bearing CadQuery profile task is
-  unaffected.
+  detail, and writes no definition. A clue-bearing CadQuery profile task is also
+  ineligible under `DS-REQ-49`; the 0-clue test is the current pin, and the
+  clue-bearing rejection is `UF-8`.
 - `test_03b_zero_clue_region_target` — a 0-clue CAD feature-added region task is
   rejected as `no_cover`, names the region target and the missing clue in the
   detail, and writes no definition; a CAD feature-removed region may bind
-  directly, and a clue-bearing region task is unaffected.
+  directly, but a clue-bearing region task is not automatically shape-derived,
+  and the literal-volume review is still manual (`shortcut-resistance.md`).
 - `test_03b_search_budget_stop` — a search that hits `max_cover_expansions`
   records `search_budget`, writes no failure row, and does not retry inside the
   same request.

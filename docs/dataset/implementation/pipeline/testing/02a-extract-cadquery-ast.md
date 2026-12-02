@@ -22,8 +22,8 @@ classification in
 
 `test_02a_extract_happy_path_adversarial` — extracts the golden program in
 [`golden/box-with-hole.json`](golden/box-with-hole.json), reads the one
-`ast_program` row, decodes `ast_json` into its six document members, and asserts
-the result that the `02c` build CAD graph reader uses.
+`ast_program` row, decodes `ast_json` into its five document members, and
+asserts the result that the `02c` build CAD graph reader uses.
 
 **Given** the golden program's normalized text, which is one CadQuery call per
 assignment.

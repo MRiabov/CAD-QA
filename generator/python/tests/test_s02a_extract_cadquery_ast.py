@@ -109,7 +109,7 @@ def test_02a_extract_happy_path_adversarial(tmp_path: Path) -> None:
     assert program_row["normalization_version"] == "01d-v1"
     assert program_row["import_alias"] == "cq"
     assert program_row["ast_status"] == "success"
-    assert program_row["ast_schema_version"] == "cadqa-ast-v2"
+    assert program_row["ast_schema_version"] == "cadqa-ast-v3"
     assert program_row["ast_extraction_result_sha256"]
 
     assert [row["order"] for row in operations] == [0, 1, 2, 3, 4, 5]
@@ -203,10 +203,9 @@ def test_02a_ast_document(tmp_path: Path) -> None:
         "aliases",
         "workplanes",
         "profiles",
-        "paths",
         "selectors",
     }
-    for member in ("operations", "aliases", "workplanes", "profiles", "paths"):
+    for member in ("operations", "aliases", "workplanes", "profiles"):
         assert all("program_id" not in row for row in document[member])
         assert all("program_sha256" not in row for row in document[member])
     fields = {

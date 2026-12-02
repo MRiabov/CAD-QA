@@ -175,7 +175,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Identity | The entity the whole answer-equivalent set shares. | The set and the binding. |
 | Volume | The volume of the bound solid state, or of the region the bound feature adds or removes. | Kernel volume of the solid state or region. |
 | Area | The area of the bound face or CadQuery profile. | Kernel area. |
-| Length | The length of the bound edge or path segment. | Kernel length. |
+| Length | The length of the bound edge. | Kernel length. |
 | Distance | The smallest `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. It is the measured residue row or the derived vertex/straight-edge predicate (`DS-REQ-41`). | The `distance` measurement row for that pair, or the derived rule and its primitive references. |
 | Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
 | Count | The number of entities in the bound set. | Set size. |
@@ -184,6 +184,13 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Extent | The minimum and maximum corner of the bounding box in the program frame. | Graph bounding box. |
 | Material change | The signed volume or count the bound operation adds or removes. | Signed volume change or feature count. |
 | Topology change | The signed change in the declared category. | Topology change. |
+
+The `Area` row keeps a CadQuery profile because the resolver supports the
+measurement, but it is not a constructible target reading: a CadQuery profile's
+area is a program-construction shortcut (`DS-REQ-49`). The same applies to a
+program-stated `CadQuery workplane state`. The path categories are withdrawn
+(`DS-REQ-50`). A target category with no other accepted reading is a gap until
+a shape-derived subject exists.
 
 When the task is multiple choice, `gold_answer` is the pool label whose
 `candidate` equals this answer value, not the answer value itself. The answer

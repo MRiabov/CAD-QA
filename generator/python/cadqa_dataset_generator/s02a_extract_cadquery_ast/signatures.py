@@ -64,25 +64,6 @@ CADQUERY_PROFILE_KINDS = {
     "pushPoints": ("other", False),
 }
 
-# CadQuery path kind and closed flag per path method.
-PATH_KINDS = {
-    "moveTo": ("line", False),
-    "lineTo": ("line", False),
-    "hLine": ("line", False),
-    "vLine": ("line", False),
-    "threePointArc": ("arc", False),
-    "polyline": ("polyline", False),
-    "close": ("line", True),
-    "line": ("line", False),
-    "spline": ("spline", False),
-    "splineApprox": ("spline", False),
-    "wire": ("other", False),
-    "makeLine": ("line", False),
-    "makeSpline": ("spline", False),
-    "makeCircle": ("arc", False),
-    "makePolygon": ("polyline", False),
-    "assembleEdges": ("other", False),
-}
 
 # CadQuery selector method to selected entity category.
 CADQUERY_SELECTOR_CATEGORIES = {"faces": "face", "edges": "edge", "vertices": "vertex"}

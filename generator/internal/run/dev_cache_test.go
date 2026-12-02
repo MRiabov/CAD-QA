@@ -129,7 +129,9 @@ func TestRuntimeDevKeyNamesOnlyTheStructuralInputs(t *testing.T) {
 }
 
 // TestLegacyRuntimeUnitIdentityMatchesPreO3b pins the one bounded bridge that
-// lets a dev run reuse the O3b cache. The literal is the pre-O3b composition.
+// lets a dev run reuse the O3b cache. The literal is the pre-O3b composition,
+// refreshed when the AST schema and extractor versions changed with the path
+// withdrawal (DS-REQ-50).
 func TestLegacyRuntimeUnitIdentityMatchesPreO3b(t *testing.T) {
 	environment := identityFixtureEnvironment(t)
 	// The legacy namespace was written under the 30-second execution
@@ -141,7 +143,7 @@ func TestLegacyRuntimeUnitIdentityMatchesPreO3b(t *testing.T) {
 	if err != nil {
 		t.Fatalf("legacy key: %v", err)
 	}
-	const want = "1dcc44424dd98ae9ef37d789cd03fb3c8df1673b969e3e493bb256a369b8019e"
+	const want = "3bd38303e93bbca33b2ade8395626714eaf58c6644003d1b45f32096c30b31ad"
 	if got != want {
 		t.Fatalf("legacy key = %s, want %s", got, want)
 	}
