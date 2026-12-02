@@ -84,15 +84,16 @@ checks:
     disposition: enforced
 
   # A policy that dropped a step count from the mix would otherwise leave no row
-  # to fail. The P0 range is enforced; the P1 6-10 range is reported, because a
-  # fallback release stops at 5 when the 6-10 gate has not passed.
+  # to fail. Both step ranges are reporting labels: the plan's declared step set
+  # is the enforced shape, and P0/P1 are batches that landed values, not release
+  # boundaries (TG-33).
   - id: step_count_range_p0
     requirement: [R-9]
     arithmetic: set_equal
     scope: release
     dimension: task_reasoning_step_count
     values: [1, 2, 3, 4, 5]
-    disposition: enforced
+    disposition: reported
 
   - id: step_count_range_p1
     requirement: [R-9]

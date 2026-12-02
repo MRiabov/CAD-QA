@@ -92,7 +92,7 @@ func newState(input Input) (*state, error) {
 		identityCount:   map[string]int{},
 		programsInSet:   map[string]struct{}{},
 	}
-	policy := releaseScopeValues()
+	policy := releaseVocabulary()
 	for _, definition := range input.Candidates {
 		if !inReleaseScope(definition, policy) {
 			continue
@@ -221,21 +221,17 @@ func inReleaseScope(definition iocontracts.TaskDefinition, policy scopeValues) b
 	return true
 }
 
-// scopeValues is the P0 vocabulary indexed by dimension and value.
+// scopeValues is the implemented vocabulary indexed by dimension and value.
 type scopeValues struct {
 	values map[string]map[string]bool
 }
 
-// releaseScopeValues returns the P0 value set. P0 is the only declared
-// vocabulary, and a release selection keeps P0 values whatever the requested
-// scope (03d-select-release-tasks.md#candidate-and-release-levels).
-func releaseScopeValues() scopeValues {
+// releaseVocabulary returns every value the constructor implements. The
+// selection does not filter by implementation_scope: a P0 or P1 label records
+// the batch that landed a value, not whether a release may keep it (TG-33).
+func releaseVocabulary() scopeValues {
 	values := map[string]map[string]bool{}
-	vocabulary, err := iocontracts.SupportVocabulary(iocontracts.ScopeP0)
-	if err != nil {
-		return scopeValues{values: values}
-	}
-	for _, entry := range vocabulary {
+	for _, entry := range iocontracts.ImplementedSupportVocabulary() {
 		if values[string(entry.Dimension)] == nil {
 			values[string(entry.Dimension)] = map[string]bool{}
 		}

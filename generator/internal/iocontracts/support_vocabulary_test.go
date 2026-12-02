@@ -1,0 +1,47 @@
+package iocontracts
+
+import (
+	"reflect"
+	"testing"
+)
+
+// TestSupportVocabularyIsOneImplementedSet pins TG-33: P0, P1, and P2 observe
+// the same values, and a value the constructor implements is present whatever
+// release label it carries.
+func TestSupportVocabularyIsOneImplementedSet(t *testing.T) {
+	p0, err := SupportVocabulary(ScopeP0)
+	if err != nil {
+		t.Fatalf("p0 vocabulary: %v", err)
+	}
+	p1, err := SupportVocabulary(ScopeP1)
+	if err != nil {
+		t.Fatalf("p1 vocabulary: %v", err)
+	}
+	p2, err := SupportVocabulary(ScopeP2)
+	if err != nil {
+		t.Fatalf("p2 vocabulary: %v", err)
+	}
+	if !reflect.DeepEqual(p0, p1) || !reflect.DeepEqual(p1, p2) {
+		t.Fatalf("the vocabulary still depends on the release label")
+	}
+	if !reflect.DeepEqual(p0, ImplementedSupportVocabulary()) {
+		t.Fatalf("SupportVocabulary disagrees with ImplementedSupportVocabulary")
+	}
+	has := func(dimension SupportDimension, value string) bool {
+		for _, entry := range p0 {
+			if entry.Dimension == dimension && entry.Value == value {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(SupportClueType, string(ClueProvenance)) {
+		t.Fatalf("the implemented provenance clue has no row")
+	}
+	if has(SupportClueType, string(ClueAggregation)) {
+		t.Fatalf("aggregation is in the vocabulary but the constructor never emits it")
+	}
+	if !has(SupportAnswerMeaning, string(AnswerMaterialChange)) {
+		t.Fatalf("the implemented material-change meaning has no row")
+	}
+}

@@ -83,6 +83,13 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			input.memo = memo
 		}
 	}
+	// A settled ruling is scoped to the supply it was made under. Recompute the
+	// identity before the first batch, so a program the plan promoted since the
+	// ruling reopens its construction and capacity rows (TG-31). A resume with
+	// unchanged supply keeps them.
+	supply := SupplyIdentity(input.Plan, capabilityProfileRows(profiles))
+	invalidateSettledRulings(&ledger, supply)
+	ledger.SupplyIdentity = supply
 	censuses := planCensuses(input.Plan)
 	input.programAttempts = ledger.ProgramAttempts
 	writer := newPassWriter(ctx, input)

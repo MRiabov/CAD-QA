@@ -53,13 +53,26 @@ its class: `coverage_infeasible`, `answer_meaning_infeasible`,
 and `program_floor_short` to `capacity_deficit`; `quota_target_unassigned` to
 `capability_deficit` or `capacity_deficit` depending on the measured capability
 profiles; and `attempt_gate`, `search_budget`, `answer_candidates_exhausted`,
-and `no_cover` to `construction_deficit`.
+and `no_cover` to `construction_deficit`. `quota_target_unassigned` is always
+`capability_deficit`: the plan marks it from the joint support and the pool
+census, so a measured profile cannot turn it into a capacity row.
 
-`test_03c_capability_lookup` — the same detail maps to two different classes:
-with one measured capability profile carrying the capability the class is
-`capacity_deficit`, and with none carrying it the class is `capability_deficit`.
-The request names the capability and the plan version, and the lookup reads the
-family roll-up and the measured capability profile, not the graphs.
+`test_03c_capability_fallback_is_three_valued` — a cell that passed plan-time
+support and census maps to `Positive`, `Negative`, or `Unknown`. A capability
+profile with `accepted_count > 0` is `Positive` and the row is
+`capacity_deficit`; every eligible program attempted and ending in terminal
+`no_cover` is `Negative` and the row is `capability_deficit`; a budget cut,
+attempt gate, validity rejection, missing attempt, or stale capability profile
+is `Unknown` and stays a construction retry, never a capability stop. A
+capability profile row with 0 accepted is not positive. The lookup reads the
+measured capability profile, not the graphs.
+
+`test_03c_supply_identity_invalidates_settled_rulings` — a ledger with settled
+`no_request` and `accepted_miss` rows and an unchanged remaining count is
+re-resolved when a promoted program changes the supply identity; the
+construction and capacity rulings drop and `03b` is re-entered. A
+`plan_conflict` ruling survives. A resume with the same supply identity still
+returns without re-entering `03b`.
 
 `test_03c_census_is_a_filter_not_an_oracle` — a family capability profile
 reports `area` and construction still yields zero accepted definitions with stop
@@ -108,7 +121,8 @@ exhausted reserve records an `AcceptedMiss`.
 `test_03c_target_request_names_families` — a `ProgramRequest` names the
 metadata-visible family constraints of its row: every family in the split for a
 `split_capacity_short` row, and the families whose roll-up reports the
-capability for a capability or unassigned-target row. A request with a
+capability for a capacity row. A capability row names the missing capability
+and asks for a program that has it. A request with a
 constraint uses `mode = target`; a request with no metadata-visible constraint
 uses `mode = extend`.
 

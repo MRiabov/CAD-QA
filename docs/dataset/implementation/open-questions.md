@@ -4,7 +4,8 @@
 task-structure Q6 closed 2026-11-30; three submission-scope questions and the
 03a package-boundary questions opened 2026-12-01; task-structure Q7, Q8, and Q9,
 03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the PRD rationale question closed
-2026-12-01; the multi-step-reference contract resolved 2026-12-01.
+2026-12-01; the multi-step-reference contract resolved 2026-12-01; 03d Q1
+opened 2026-12-02.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -31,6 +32,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
+| [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
 | [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 
 ## P1
@@ -168,6 +170,34 @@ recorded limitation.
 
 **To close it.** Set the disposition in `release-checks.md` and
 `generator/config/release-checks.yaml`, then delete this entry.
+
+### 03d Q1 — P0 safety-net release after the vocabulary change
+
+**Owner:**
+[`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions)
+· **Priority:** P1 · **Blocks:** the P0 release gate and `release-checks.yaml`'s
+step rows.
+
+**Question.** Does P0 remain a safety-net release now that P1 is active and the
+selection keeps every implemented value?
+
+**What is settled.**
+
+- `TG-33` removes the scope filter; `implementation_scope` is metadata for the
+  batch that landed a value, not a selection predicate.
+- If P0 remains, it is a smaller task floor over the same implemented
+  vocabulary, and `step_count_range_p0` becomes a reporting label instead of an
+  enforced `set_equal` over `{1..5}`.
+- If P0 is retired, the P0 release rows disappear and the P1 release is the only
+  release gate.
+
+**What a resolution must settle.** Whether a P0 release row set exists at all,
+and whether a P0 run is still balance evidence. The selection contract is the
+same either way.
+
+**To close it.** Record the owner's decision in
+[`03d`](pipeline/03-task-generation/03d-select-release-tasks.md) and update
+`release-checks.yaml`, then delete this entry.
 
 ### task-structure Q10 — Multi-step reference contract
 

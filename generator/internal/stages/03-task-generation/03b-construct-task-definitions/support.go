@@ -34,6 +34,7 @@ type SupportInput struct {
 // SupportOutput is the derived table and the metadata 03a writes beside it.
 type SupportOutput struct {
 	Rows               []iocontracts.TaskReasoningStepSupportRow
+	JointRows          []iocontracts.JointSupportRow
 	VocabularyVersion  string
 	DerivationVersion  string
 	ConstructorVersion string
@@ -50,6 +51,22 @@ type supportKey struct {
 // supportObservation is the smallest fixture hash that produced a cell.
 type supportObservation struct {
 	witness string
+}
+
+// jointKey names one category-and-meaning cell at one step count.
+type jointKey struct {
+	category iocontracts.TargetCategory
+	meaning  iocontracts.AnswerMeaning
+	step     int
+}
+
+// jointObservation is the witness definition's observed clue shape. Its clue
+// constructors and reduction forms are evidence that the pair is constructible with
+// the implemented vocabulary, not a planned demand tuple.
+type jointObservation struct {
+	witness    string
+	clueTypes  []iocontracts.ClueType
+	reductions []iocontracts.ClueReductionForm
 }
 
 // DeriveSupportTable observes what the constructor produces over the coverage
@@ -81,6 +98,8 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 		return ordered[left].FixtureID < ordered[right].FixtureID
 	})
 	observed := map[supportKey]supportObservation{}
+	joint := map[jointKey]jointObservation{}
+	implemented := implementedVocabularySet(values)
 	unresolved := newSupportUnresolved()
 	censuses := make([]iocontracts.ProgramCapabilityCensus, 0, len(ordered))
 	for _, fixture := range ordered {
@@ -118,7 +137,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 				return SupportOutput{}, fmt.Errorf("support fixture %s step %d: %w", fixture.FixtureID, step, err)
 			}
 			for _, definition := range outcome.definitions {
-				observeDefinition(observed, fixture.ProgramSHA256, definition)
+				observeDefinition(observed, joint, implemented, fixture.ProgramSHA256, definition)
 			}
 			observeUnresolved(unresolved, outcome.counts, step)
 		}
@@ -127,8 +146,13 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 	if err != nil {
 		return SupportOutput{}, err
 	}
+	jointRows, err := jointSupportRows(values, steps, observed, joint, censuses)
+	if err != nil {
+		return SupportOutput{}, err
+	}
 	return SupportOutput{
 		Rows:               rows,
+		JointRows:          jointRows,
 		VocabularyVersion:  iocontracts.SupportVocabularyVersion,
 		DerivationVersion:  iocontracts.SupportDerivationVersion,
 		ConstructorVersion: ConstructorVersion,
@@ -173,9 +197,40 @@ func probeRequests(census iocontracts.ProgramCapabilityCensus, values []iocontra
 	return requests
 }
 
+// implementedVocabulary is the closed set of clue types and reduction forms the
+// constructor can emit. A witness outside it does not support a cell (TG-32).
+type implementedVocabulary struct {
+	clueTypes  map[iocontracts.ClueType]bool
+	reductions map[iocontracts.ClueReductionForm]bool
+}
+
+func implementedVocabularySet(values []iocontracts.SupportValue) implementedVocabulary {
+	set := implementedVocabulary{
+		clueTypes:  map[iocontracts.ClueType]bool{},
+		reductions: map[iocontracts.ClueReductionForm]bool{},
+	}
+	for _, value := range values {
+		switch value.Dimension {
+		case iocontracts.SupportClueType:
+			set.clueTypes[iocontracts.ClueType(value.Value)] = true
+		case iocontracts.SupportClueReductionForm:
+			set.reductions[iocontracts.ClueReductionForm(value.Value)] = true
+		}
+	}
+	return set
+}
+
 // observeDefinition records every cell the definition carries. The witness is
 // the lexicographically smallest fixture hash, so a rerun writes the same row.
-func observeDefinition(observed map[supportKey]supportObservation, programSHA256 string, definition iocontracts.TaskDefinition) {
+// A definition whose clue shape is outside the implemented vocabulary supports
+// neither a marginal clue row nor a joint row.
+func observeDefinition(
+	observed map[supportKey]supportObservation,
+	joint map[jointKey]jointObservation,
+	implemented implementedVocabulary,
+	programSHA256 string,
+	definition iocontracts.TaskDefinition,
+) {
 	step := definition.TaskReasoningStepCount
 	add := func(dimension iocontracts.SupportDimension, value string) {
 		if value == "" {
@@ -187,15 +242,108 @@ func observeDefinition(observed map[supportKey]supportObservation, programSHA256
 			observed[key] = supportObservation{witness: programSHA256}
 		}
 	}
+	clueTypes := make([]iocontracts.ClueType, 0, len(definition.TaskClues))
+	reductions := []iocontracts.ClueReductionForm{}
+	for _, clue := range definition.TaskClues {
+		if !implemented.clueTypes[clue.ClueType] {
+			return
+		}
+		clueTypes = append(clueTypes, clue.ClueType)
+		if clue.Result.ClueReductionForm != nil {
+			if !implemented.reductions[*clue.Result.ClueReductionForm] {
+				return
+			}
+			reductions = append(reductions, *clue.Result.ClueReductionForm)
+		}
+	}
 	add(iocontracts.SupportTargetCategory, string(definition.TargetCategory))
 	add(iocontracts.SupportAnswerMeaning, string(definition.AnswerMeaning))
 	add(iocontracts.SupportAnswerFormat, string(definition.NativeAnswerFormat))
-	for _, clue := range definition.TaskClues {
-		add(iocontracts.SupportClueType, string(clue.ClueType))
-		if clue.Result.ClueReductionForm != nil {
-			add(iocontracts.SupportClueReductionForm, string(*clue.Result.ClueReductionForm))
+	for _, clueType := range clueTypes {
+		add(iocontracts.SupportClueType, string(clueType))
+	}
+	for _, reduction := range reductions {
+		add(iocontracts.SupportClueReductionForm, string(reduction))
+	}
+	key := jointKey{category: definition.TargetCategory, meaning: definition.AnswerMeaning, step: step}
+	existing, ok := joint[key]
+	if !ok || programSHA256 < existing.witness {
+		joint[key] = jointObservation{
+			witness:    programSHA256,
+			clueTypes:  clueTypes,
+			reductions: reductions,
 		}
 	}
+}
+
+// jointSupportRows writes one row per category, meaning, and step in
+// vocabulary order. A pair is supported only when one witness definition
+// carried both values; two supported marginal rows do not add up to a cell.
+func jointSupportRows(
+	values []iocontracts.SupportValue,
+	steps []int,
+	observed map[supportKey]supportObservation,
+	joint map[jointKey]jointObservation,
+	censuses []iocontracts.ProgramCapabilityCensus,
+) ([]iocontracts.JointSupportRow, error) {
+	categories := []iocontracts.TargetCategory{}
+	meanings := []iocontracts.AnswerMeaning{}
+	for _, value := range values {
+		switch value.Dimension {
+		case iocontracts.SupportTargetCategory:
+			categories = append(categories, iocontracts.TargetCategory(value.Value))
+		case iocontracts.SupportAnswerMeaning:
+			meanings = append(meanings, iocontracts.AnswerMeaning(value.Value))
+		}
+	}
+	rows := make([]iocontracts.JointSupportRow, 0, len(categories)*len(meanings)*len(steps))
+	for _, category := range categories {
+		for _, meaning := range meanings {
+			for _, step := range steps {
+				row := iocontracts.JointSupportRow{
+					TaskReasoningStepCount: int16(step),
+					TargetCategory:         category,
+					AnswerMeaning:          meaning,
+				}
+				if observation, ok := joint[jointKey{category: category, meaning: meaning, step: step}]; ok {
+					witness := observation.witness
+					row.Supported = true
+					row.WitnessProgramSHA256 = &witness
+					row.WitnessClueTypes = append([]iocontracts.ClueType(nil), observation.clueTypes...)
+					row.WitnessReductionForms = append([]iocontracts.ClueReductionForm(nil), observation.reductions...)
+					rows = append(rows, row)
+					continue
+				}
+				reason, err := jointReasonFor(category, meaning, step, observed, censuses)
+				if err != nil {
+					return nil, err
+				}
+				row.ReasonCode = &reason
+				rows = append(rows, row)
+			}
+		}
+	}
+	return rows, nil
+}
+
+// jointReasonFor explains an unsupported pair. A missing marginal value carries
+// its own reason; a pair of two supported values with no joint witness is
+// `no_valid_construction`, because each half exists but the constructor never
+// produced them together.
+func jointReasonFor(
+	category iocontracts.TargetCategory,
+	meaning iocontracts.AnswerMeaning,
+	step int,
+	observed map[supportKey]supportObservation,
+	censuses []iocontracts.ProgramCapabilityCensus,
+) (iocontracts.SupportReason, error) {
+	if _, ok := observed[supportKey{dimension: iocontracts.SupportTargetCategory, value: string(category), step: step}]; !ok {
+		return supportReasonFor(iocontracts.SupportValue{Dimension: iocontracts.SupportTargetCategory, Value: string(category)}, step, iocontracts.ScopeP0, censuses)
+	}
+	if _, ok := observed[supportKey{dimension: iocontracts.SupportAnswerMeaning, value: string(meaning), step: step}]; !ok {
+		return supportReasonFor(iocontracts.SupportValue{Dimension: iocontracts.SupportAnswerMeaning, Value: string(meaning)}, step, iocontracts.ScopeP0, censuses)
+	}
+	return iocontracts.SupportReasonNoValidConstruction, nil
 }
 
 // supportRows writes one row per in-scope value and step count, in vocabulary

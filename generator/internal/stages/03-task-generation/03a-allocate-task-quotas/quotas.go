@@ -35,6 +35,70 @@ type planSupport struct {
 	formatsByStep        map[int][]iocontracts.AnswerFormat
 	clueTypesByStep      map[int][]iocontracts.ClueType
 	reductionFormsByStep map[int][]iocontracts.ClueReductionForm
+	// jointByStep is the support derivation's joint rows: one constructible
+	// category-and-meaning pair per step. A pair absent here is not a cell the
+	// plan may demand (TG-32).
+	jointByStep map[int][]jointCell
+	// censusBySplit is each split's program census. A joint pair is planned
+	// only when one program in the split has a bound at the step.
+	censusBySplit map[iocontracts.Split][]iocontracts.ProgramCapabilityCensus
+}
+
+// jointCell is one constructible target category and answer meaning at a step.
+type jointCell struct {
+	category iocontracts.TargetCategory
+	meaning  iocontracts.AnswerMeaning
+}
+
+// censusBySplit groups the program census by the split each program is assigned
+// to. It is the pool half of the joint admission test.
+func censusBySplit(
+	entries map[string]iocontracts.ProgramCensusEntry,
+	programs []ProgramGraph,
+	assignment map[string]iocontracts.Split,
+) map[iocontracts.Split][]iocontracts.ProgramCapabilityCensus {
+	bySplit := map[iocontracts.Split][]iocontracts.ProgramCapabilityCensus{}
+	for _, program := range programs {
+		entry, ok := entries[program.ProgramSHA256]
+		if !ok {
+			continue
+		}
+		split := assignment[program.CadevolveProgramFamilyID]
+		bySplit[split] = append(bySplit[split], entry.Census)
+	}
+	return bySplit
+}
+
+// plannedCells returns the joint cells a split may plan at one step: a pair is
+// admitted only when the support derivation witnessed it and at least one
+// program in the split has a census bound at that step. When the caller supplies
+// no census (a hand-built package test), only the support half applies.
+func plannedCells(support planSupport, split iocontracts.Split, step int) []jointCell {
+	cells := make([]jointCell, 0, len(support.jointByStep[step]))
+	for _, cell := range support.jointByStep[step] {
+		if censuses, ok := support.censusBySplit[split]; ok && len(censuses) > 0 && !censusHasCell(censuses, cell, step) {
+			continue
+		}
+		cells = append(cells, cell)
+	}
+	sort.Slice(cells, func(left, right int) bool {
+		if cells[left].category != cells[right].category {
+			return cells[left].category < cells[right].category
+		}
+		return cells[left].meaning < cells[right].meaning
+	})
+	return cells
+}
+
+func censusHasCell(censuses []iocontracts.ProgramCapabilityCensus, cell jointCell, step int) bool {
+	for _, census := range censuses {
+		for _, bound := range census.MaxTaskReasoningStepCount {
+			if bound.TargetCategory == cell.category && bound.AnswerMeaning == cell.meaning && bound.MaxSteps >= step {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // stepShares filters the one task reasoning step mapping to the release scope

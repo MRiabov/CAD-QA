@@ -86,6 +86,11 @@ func Test03cEmptyDeltaMissesPerRow(t *testing.T) {
 			},
 		},
 	}
+	// 03c stamps every decision with the supply it was resolved under before
+	// the controller converts a capacity or capability row into a miss.
+	for index := range ledger.Decisions {
+		ledger.Decisions[index].SupplyIdentity = "supply-x"
+	}
 	environment := &environment{runDir: t.TempDir()}
 	if err := environment.recordUnmetRequest(ledger, request); err != nil {
 		t.Fatalf("record unmet request: %v", err)
@@ -101,6 +106,12 @@ func Test03cEmptyDeltaMissesPerRow(t *testing.T) {
 
 	assertMiss(t, byTarget[capability], iocontracts.MissReasonNoEligibleProgram)
 	assertMiss(t, byTarget[capacity], iocontracts.MissReasonNoSpareCapacity)
+	for _, target := range []iocontracts.QuotaTargetRef{capability, capacity} {
+		decision := byTarget[target]
+		if decision.Miss.SupplyIdentity != "supply-x" {
+			t.Fatalf("%s miss supply identity = %q, want the decision's supply-x", decision.QuotaTarget.DimensionValue, decision.Miss.SupplyIdentity)
+		}
+	}
 	if note := byTarget[capability].Note; note != "the round's program request added no program" {
 		t.Fatalf("requesting row note = %q, want the round's empty-delta fact", note)
 	}

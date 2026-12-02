@@ -40,9 +40,10 @@ in `generator/internal/shared` is tested for row order, chunking, and error
 propagation (`TestStreamParquet*`).
 
 `test_03a_support_values_come_from_the_derivation` — the plan uses the
-`supported_values` the support-table derivation returns for the implementation
-scope, not a scope file or a second grammar typed model. A value above the
-release scope has no quota target.
+`supported_values` the support-table derivation returns, not a scope file or a
+second grammar typed model. A value the constructor does not implement has no
+row; a value it implements has a row whatever `implementation_scope` label it
+carries (`TG-33`).
 
 `test_03a_support_unknown_is_not_absent` — a derivation whose search cap admits
 no definition records `unknown_budget`, not `no_valid_construction`; a cell
@@ -55,17 +56,31 @@ quota plan part, the plan records its SHA-256, and a plan or table whose hash
 differs from the other is rejected. A fixture program with no accepted graph
 fails `03a` and names the fixture rather than marking its cells unsupported.
 
-`test_03a_scope_outlives_the_corpus` — an in-scope value whose capability no
-accepted graph realizes keeps its supported row and its quota target. The census
-and `family_profiles` record the capability as absent, and the missing cell is
-the `05` `extraction_capability_coverage` miss, not a `03a` decision. The test
-pins that `03a` does not narrow the scope to what the graphs happen to offer.
+`test_03a_support_outlives_the_corpus` — an implemented value whose capability
+no accepted graph realizes keeps its supported marginal row. The census and
+`family_profiles` record the capability as absent, and the missing cell is the
+`05` `extraction_capability_coverage` miss, not a `03a` decision. The test pins
+that `03a` does not narrow the implemented vocabulary to what the run's graphs
+happen to offer.
+
+`test_03a_joint_support_and_pool_census` — a category and a meaning that are
+each supported at step 3 but never by one witness produce no joint row; two
+marginal rows do not add up to a cell. A joint row whose witness uses a clue
+type the constructor does not implement is unsupported. A supported joint cell
+with no program in the split at that step is recorded as a plan-time
+`capability_deficit` with `remaining = 0` and is not written as a `03b` request.
+A P1-clue witness marks the same joint table, not a separate P0 table.
+
+`test_03a_joint_support_adds_no_decode` — the joint derivation runs against the
+census the plan already carries: a plan with and without the joint row decodes
+the same `02c` parts and performs no CadQuery execution, and the joint work does
+not grow with the dimension product.
 
 `test_03a_p1_step_rows` — a policy whose step set reaches 10 writes rows
 through step 10; a 1–5 policy table has no row above step 5. A plan that
 declares 7–9 needs a policy whose step set includes them and plans those
-quotas; a declared step with no supported row in the scoped table is an input
-error. The step set is policy, not a scope constant
+quotas; a declared step with no supported row in the implemented table is an
+input error. The step set is policy, not a scope constant
 ([`DS-ADR-28`](../../../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
 
 **Blocked by [`03a Q1`](../../../../open-questions.md#p1):**

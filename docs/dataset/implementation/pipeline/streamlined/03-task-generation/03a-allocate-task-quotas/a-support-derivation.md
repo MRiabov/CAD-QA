@@ -17,7 +17,8 @@ READ:
   `path_family`, `source_feature_tags`
 - `ProgramSelection` from `01b` → `rows[].tier`,
   `rows[].cadevolve_program_family_id`, `SelectionPolicy`
-- `implementation_scope` → the release scope the support derivation filters by
+- `implementation_scope` → metadata for the batch that landed a value; it is
+  not a filter
 - the fixture program list from
   [`pipeline/testing/fixtures/`](../../../testing/fixtures/) → the
   `program_sha256` values that define "supported"; `01b` pins their `source_id`
@@ -46,21 +47,37 @@ TRANSFORM:
   constructor version, and the cell's measurement inputs.
 - `03c` reads the family roll-up for a first capability check and the measured
   capability profile for the program-level answer
-- `supported_values(s, d)` is the support-table derivation's output, filtered by
-  `implementation_scope`; `03a` derives it in-process and writes the table, and
+- `supported_values(s, d)` is the support-table derivation's output over the one
+  implemented vocabulary; `03a` derives it in-process and writes the table, and
   does not read the table as a planning input
-- a value above the release scope has no supported row; the step rows are the
-  policy's declared step set, so a 1–5 policy table stops at 5 and a policy
-  that enables 6–10 carries those step rows
+- the derivation also writes `joint-support.parquet`, one row per
+  `(task_reasoning_step_count, target_category, answer_meaning)`, with the
+  witness program and the witness's clue types and clue reduction forms; the
+  row is split-independent and supported only when the witness uses an
+  implemented clue type and reduction form (`TG-32`)
+- admit a planned cell only when at least one program in the split has a census
+  bound at that step; a supported cell with no eligible program is a plan-time
+  `capability_deficit`, not a `03b` request
+- a category or meaning in no admitted cell gets a zero target with
+  `quota_target_unassigned`, so the coverage check names the missing value and
+  the fill cannot request the impossible pair
+- the joint row reuses the support derivation's observed definition set and the
+  plan's `program_census`; it adds no graph decode and no CadQuery execution.
+  Union the per-program census cells once, then intersect; never walk the
+  dimension product
+- a value the constructor implements keeps its row whatever
+  `implementation_scope` label it carries (`TG-33`); the step rows are the
+  policy's declared step set, so a 1–5 policy table stops at 5 and a policy that
+  enables 6–10 carries those step rows
 - a plan that declares 7–9 needs a policy whose step set includes them; a
-  declared step with no supported row in the scoped table is an input error
+  declared step with no supported row in the implemented table is an input error
 - a cell that produced no definition with at least one candidate unresolved on
   the cover-search cap is `unknown_budget`; `no_valid_construction` requires
   every attempted candidate to be resolved
 - a fixture program with no accepted graph fails `03a` and names the fixture
 - the plan records `support_schema_version` and `support_table_sha256`, and `05`
   must read the same pair
-- an in-scope value keeps its row even when no accepted graph realizes its
+- an implemented value keeps its row even when no accepted graph realizes its
   capability; the census and `family_profiles` record what the graphs offer and
   are not the release gate for the missing capability
 - a capability is present only when the graph asserts the relation or
@@ -72,6 +89,9 @@ TRANSFORM:
 
 WRITE:
 
-- `support/support.parquet` — one row per in-scope dimension value and each
+- `support/support.parquet` — one row per implemented dimension value and each
   step in the policy's declared step set
+- `support/joint-support.parquet` — one split-independent row per
+  `(step, target_category, answer_meaning)` with its witness and observed clue
+  types and reduction forms
 - the census and capability profiles are fields of `TaskQuotaPlan`

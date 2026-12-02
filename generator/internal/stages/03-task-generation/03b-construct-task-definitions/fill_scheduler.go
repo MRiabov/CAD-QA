@@ -64,6 +64,13 @@ type fillScheduler struct {
 	preferred       map[fillCellKey][]iocontracts.ClueType
 	splitAccepted   map[iocontracts.Split]int
 	splitTaskTarget map[iocontracts.Split]int
+	// stepAccepted and stepReserved are the accepted and in-batch candidate
+	// counts per split and step. The task reasoning step quota is a fill dimension:
+	// an easy
+	// high step cannot crowd out an underfilled lower step (TG-34).
+	stepAccepted map[iocontracts.Split]map[int]int
+	stepReserved map[iocontracts.Split]map[int]int
+	stepTarget   map[iocontracts.Split]map[int]int
 }
 
 // scheduleFillBatch returns the batch's requests grouped by program hash. It
@@ -114,6 +121,9 @@ func newFillScheduler(
 		preferred:       map[fillCellKey][]iocontracts.ClueType{},
 		splitAccepted:   map[iocontracts.Split]int{},
 		splitTaskTarget: map[iocontracts.Split]int{},
+		stepAccepted:    map[iocontracts.Split]map[int]int{},
+		stepReserved:    map[iocontracts.Split]map[int]int{},
+		stepTarget:      map[iocontracts.Split]map[int]int{},
 	}
 	totalAccepted := 0
 	for _, program := range scheduler.programs {
@@ -121,13 +131,7 @@ func newFillScheduler(
 		scheduler.splitAccepted[program.Split] += accepted
 		totalAccepted += accepted
 	}
-	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
-		for step, quota := range plan.CandidateStepQuotas[split] {
-			if step > 0 {
-				scheduler.splitTaskTarget[split] += quota
-			}
-		}
-	}
+	scheduler.initStepQuotas(plan, *ledger)
 	scheduler.averageAccepted = float64(totalAccepted) / float64(maxIntValue(1, len(scheduler.programs)))
 	for ref, row := range scheduler.rows {
 		scheduler.workingAccepted[ref] = row.AcceptedCount
@@ -169,6 +173,10 @@ func (s *fillScheduler) buildDeficits() {
 		if !decisionSettles(decision) {
 			continue
 		}
+		if decision.SupplyIdentity != s.ledger.SupplyIdentity {
+			// A ruling under another supply does not decide this pass.
+			continue
+		}
 		// A settled ruling covers the remaining count it was made at. A row
 		// that gained demand (a plan revision or a top-up) is scheduled again.
 		if previous, ok := settled[decision.QuotaTarget]; !ok || decisionRemaining(decision) > previous {
@@ -180,6 +188,9 @@ func (s *fillScheduler) buildDeficits() {
 			continue
 		}
 		if recorded, done := settled[ref]; done && row.RemainingCount <= recorded {
+			continue
+		}
+		if s.stepTargetMet(ref.Split, ref.TaskReasoningStepCount) {
 			continue
 		}
 		key := fillCellKey{split: ref.Split, step: ref.TaskReasoningStepCount, category: iocontracts.TargetCategory(ref.DimensionValue)}
@@ -647,6 +658,9 @@ func (s *fillScheduler) admissible(candidate *scheduledCandidate, desired int) i
 			DimensionValue:         string(format),
 		})
 	}
+	if room := s.stepRoom(candidate.cell.split, candidate.cell.step); room < desired {
+		desired = room
+	}
 	for _, ref := range refs {
 		target, ok := s.targets[ref]
 		if !ok || target.CandidateMaximum <= 0 {
@@ -687,6 +701,10 @@ func (s *fillScheduler) reserveRows(request constructionRequest) {
 		s.reserved[ref] += request.quota
 		s.workingAccepted[ref] += request.quota
 	}
+	if s.stepReserved[request.split] == nil {
+		s.stepReserved[request.split] = map[int]int{}
+	}
+	s.stepReserved[request.split][request.steps] += request.quota
 }
 
 // refsForRequest names the ledger rows a request would fill before

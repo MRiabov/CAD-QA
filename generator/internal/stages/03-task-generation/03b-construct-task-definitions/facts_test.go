@@ -1,6 +1,7 @@
 package construct_task_definitions
 
 import (
+	"fmt"
 	"sort"
 	"testing"
 
@@ -53,8 +54,8 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		series:        map[seriesKey]*float64{},
 	}
 	keys := make([]uuid.UUID, 0, len(faces))
-	for _, face := range faces {
-		key := uuid.New()
+	for index, face := range faces {
+		key := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s|face|%d|%+v", programID, index, face)))
 		entity := iocontracts.CADGraphEntity{
 			ProgramID:          programID,
 			GraphSchemaVersion: "cadqa-graph-v3",
@@ -73,7 +74,7 @@ func syntheticGraph(t *testing.T, faces []syntheticFace) (*graphView, []uuid.UUI
 		value := face.area
 		graph.measurements[measurementKey{subject: key, measurementKind: iocontracts.MeasureArea}] = iocontracts.GraphMeasurement{
 			ProgramID:        programID,
-			MeasurementID:    uuid.New(),
+			MeasurementID:    uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("%s|measure|%d", programID, index))),
 			SubjectEntityKey: key,
 			MeasurementType:  iocontracts.MeasureArea,
 			Value:            iocontracts.MeasurementValue{ValueKind: iocontracts.MeasurementValueScalar, Scalar: &value},

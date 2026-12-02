@@ -30,12 +30,23 @@ TRANSFORM:
   repeatedly taking the best request and reserving it:
   - score one candidate per `(program, cell, step)` carrying the plan rows it
     would fill with a positive candidate deficit; a row with a settled ruling
-    (`accepted_miss` or `no_request`) at the same or a higher remaining count is
-    not scheduled again
+    (`accepted_miss` or `no_request`) at the same or a higher remaining count
+    under the same supply identity is not scheduled again. The supply identity
+    is the program SHA set, the graph identities, the measured capability
+    evidence (maximum, probe status, completion status), the constructor
+    version, and the support-table hash, never the accepted or attempt counts;
+    a changed identity drops the settled construction and capacity rulings,
+    while demand-side rulings stay (`TG-31`)
+  - a construction underfill with no retryable stop detail is `unknown`, not a
+    settled `no_request`, and is scored in the next round
+  - skip a cell whose split step target is met; the scheduler tracks
+    `candidate_step_remaining[split][step]`, not only the split total (`TG-34`)
   - skip a step more than `fill.exploration_budget` above the measured maximum
-    when a capability profile row exists; a cell with no measured profile this
-    round uses its census bound, and the prior `probe_success_rate = 0.5` and
-    `expected_attempts = 1`
+    only when the capability profile row's completion status is a complete
+    `no_cover`; a `search_budget` or `attempt_gate` cell is `unknown` and stays
+    eligible for a larger per-request budget (`TG-36`); a cell with no measured
+    profile this round uses its census bound, and the prior
+    `probe_success_rate = 0.5` and `expected_attempts = 1`
   - skip a program at its 1% task cap or a split at its target
   - rank with the shared deficit-fill core
     (`../../../03-task-generation/algorithm/deficit-fill.md`): tier, then
@@ -106,8 +117,10 @@ TRANSFORM:
   - group the batch by `02c` part; decode one part at a time
 - on an accepted definition:
   - decrement `remaining` on every target it fills
+  - decrement the split's `candidate_step_remaining` for the accepted step
   - update the program capability profile: measured maximum step, attempt count,
-    accepted count, probe success rate, expected attempts
+    accepted count, probe success rate, expected attempts, and the cell's
+    completion status and last stop
 - on a rejection: increment attempt and rejection counts; do not decrement a
   target
 - stop on candidate target satisfied, the run total (persisted across
@@ -140,6 +153,13 @@ WRITE:
   scheduled. The contract test asserts steps 6–10 and 20, not a release; 7–9
   are release- and evaluation-critical once the support table and gate carry
   those tiers, and step 10 is optional.
+- A settled ruling is scoped to a supply identity, not to a remaining count
+  alone; a promoted program or a new support table is a reason to score the row
+  again (`TG-31`).
+- The task reasoning step quota is a fill dimension beside the split total; the
+  two are not interchangeable (`TG-34`).
+- A measured maximum is a hard ceiling only after a complete `no_cover`; a
+  budget cut is `unknown` and does not remove the cell (`TG-36`).
 - A warm run continues from the remaining ledger; it does not replay the cold
   batches.
 - The scheduler fills candidate targets; `03d` selects the release.

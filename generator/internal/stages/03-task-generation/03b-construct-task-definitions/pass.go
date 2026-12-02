@@ -143,9 +143,15 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			}
 			counter.attempts++
 			counter.probeStatus = status
-			if status == iocontracts.ProbeMeasured {
+			switch status {
+			case iocontracts.ProbeMeasured:
 				counter.maxSteps = request.steps
+				counter.completion = iocontracts.CompletionMeasured
 				outcome.probes++
+			case iocontracts.ProbeUnknownBudget:
+				counter.completion = iocontracts.CompletionSearchBudget
+			default:
+				counter.completion = iocontracts.CompletionNoCover
 			}
 			continue
 		}
@@ -379,6 +385,21 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			stopRow := stopFor(request, accepted, rejections, attempts, request.quota-accepted, stop)
 			stopRow.requestedFamily = request.family
 			outcome.stops = append(outcome.stops, stopRow)
+			switch stop {
+			case stopAttemptGate:
+				counter.completion = iocontracts.CompletionAttemptGate
+			case stopSearchBudget:
+				counter.completion = iocontracts.CompletionSearchBudget
+			case stopAnswerCandidatesExhausted:
+				counter.completion = iocontracts.CompletionRejected
+			case stopNoCover:
+				counter.completion = iocontracts.CompletionNoCover
+			}
+			if stopRow.detail != "" {
+				counter.lastStop = stopRow.detail
+			}
+		} else {
+			counter.completion = iocontracts.CompletionMeasured
 		}
 		outcome.failures = append(outcome.failures, rejectionRows(program, rejections)...)
 	}

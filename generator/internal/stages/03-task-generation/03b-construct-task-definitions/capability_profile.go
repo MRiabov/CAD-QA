@@ -52,6 +52,9 @@ func loadCapabilityProfiles(path string) (map[capabilityProfileKey]iocontracts.P
 		if row.ProbeStatus == "" {
 			row.ProbeStatus = iocontracts.ProbeNotRun
 		}
+		if row.CompletionStatus == "" {
+			row.CompletionStatus = completionStatusForProbe(row.ProbeStatus)
+		}
 		profiles[capabilityProfileKeyOf(row.ProgramSHA256, row.GraphIdentitySHA256, row.TargetCategory, row.AnswerMeaning)] = row
 	}
 	return profiles, nil
@@ -87,6 +90,21 @@ func saveCapabilityProfiles(path string, profiles map[capabilityProfileKey]iocon
 		GeneratorVersion:       generatorVersion,
 		Complete:               true,
 	})
+}
+
+// completionStatusForProbe maps a table written before CompletionStatus
+// existed. A budget cut stays retryable, not a proof (TG-36).
+func completionStatusForProbe(status iocontracts.ProbeStatus) iocontracts.CapabilityCompletion {
+	switch status {
+	case iocontracts.ProbeMeasured:
+		return iocontracts.CompletionMeasured
+	case iocontracts.ProbeNone:
+		return iocontracts.CompletionNoCover
+	case iocontracts.ProbeUnknownBudget:
+		return iocontracts.CompletionSearchBudget
+	default:
+		return iocontracts.CompletionNotAttempted
+	}
 }
 
 // probeSuccessRate is the smoothed acceptance rate (accepted + 1) /
@@ -141,6 +159,16 @@ func updateCapabilityProfiles(
 		if count.probeStatus != "" {
 			row.ProbeStatus = count.probeStatus
 		}
+		if count.completion != "" {
+			row.CompletionStatus = count.completion
+			if count.completion == iocontracts.CompletionMeasured {
+				row.LastStop = nil
+			}
+		}
+		if count.lastStop != "" {
+			stop := count.lastStop
+			row.LastStop = &stop
+		}
 		row.ProbeSuccessRate = probeSuccessRate(row.AttemptCount, row.AcceptedCount)
 		row.ExpectedAttempts = expectedAttempts(row.AttemptCount, row.AcceptedCount)
 		profiles[key] = row
@@ -179,8 +207,19 @@ func capabilityProfileUpperBound(
 		if measured < 0 {
 			measured = 0
 		}
-		if measured < limit {
-			return measured
+		switch capabilityProfile.CompletionStatus {
+		case iocontracts.CompletionMeasured, iocontracts.CompletionNoCover, "":
+			// An empty status is a hand-built or pre-TG-36 row; the load path
+			// maps it, and the measured maximum keeps its old cap semantics.
+			// A measured maximum is a lower bound; a complete no_cover is the
+			// one hard cap. A step above is reached by the bounded probe.
+			if measured < limit {
+				return measured
+			}
+		default:
+			// search_budget, attempt_gate, rejected, and not_attempted are
+			// unknown: the cell stays eligible at the demanded step (TG-36).
+			return limit
 		}
 	}
 	return limit

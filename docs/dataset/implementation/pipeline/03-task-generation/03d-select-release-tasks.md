@@ -93,16 +93,18 @@ The selection enforces the release check set, not only the global caps:
 - per-split coverage and step mix;
 - the clue-type and clue-reduction-form shares;
 - the 80% three-or-more-step floor;
-- the exact P0 step set, including step 5;
+- the plan's declared step set, including its highest step;
 - the 10,000 task floor;
 - the 1,000-program floor (`distinct_cad_model_count`);
 - one definition per prompt identity.
 
-A dev custom policy may request P1 values, but a release selection keeps only
-P0 values until `P1-W6` lands the P1 vocabulary; the selection then follows the
-requested scope. The P0-only filter is
-[`UF-6`](../../unimplemented-fixes.md#uf-6--the-release-gates-treat-the-p0p1-split-as-a-release-boundary).
-The dev output is marked `dev_sample` and is never exported as a release.
+The selection keeps every value the one implemented vocabulary supports; it does
+not filter by `implementation_scope` (`TG-33`). `implementation_scope` is
+metadata for the batch that landed a value, not a predicate over the release.
+The former P0-only filter is gone. A P0 safety-net release, if the owner keeps
+one, is a smaller task floor over the same vocabulary, not a filtered
+vocabulary. The dev output is marked `dev_sample` and is never exported as a
+release.
 
 ## Bounds, infeasible, and known misses
 
@@ -152,6 +154,21 @@ it as `target_ledger_sha256`
 ([`run-contract.md#912-scheduler-inputs`](../../run-contract.md#912-scheduler-inputs)).
 They are not all definition identity: the definition is content, the selection
 is a work list (`DS-ADR-07`).
+
+## Open questions
+
+### Q1 — Does P0 remain a safety-net release?
+
+**Owner:** dataset owner · **Priority:** P1 · **Blocks:** the P0 release gate
+and `release-checks.yaml`'s step rows.
+
+`TG-33` removes the scope filter: the selection keeps every implemented value.
+The owner still decides whether a P0 safety-net release remains. If it remains,
+it is a smaller task floor over the same implemented vocabulary, and
+`step_count_range_p0` becomes a reporting label rather than an enforced
+`set_equal`. If it is retired, the P0 release rows disappear and the P1 release
+is the only release gate. The question does not change the selection contract;
+it changes which release rows exist.
 
 ## Not here
 

@@ -42,6 +42,11 @@ type Input struct {
 	ReserveAvailable int
 	// Owner is the accepted-miss owner. Empty uses DefaultMissOwner.
 	Owner string
+	// SupplyIdentity is the supply the pass is resolving under. Every decision
+	// is stamped with it, so a later pass can tell a settled ruling made under
+	// the current program set and constructor from a stale one (TG-31). Empty
+	// keeps the ledger's identity for a direct package test.
+	SupplyIdentity string
 }
 
 // Output is the controller's decision for one ledger.
@@ -66,6 +71,10 @@ func Resolve(ctx context.Context, input Input) (Output, error) {
 	if input.Ledger.Reassignments == nil {
 		input.Ledger.Reassignments = map[string]int{}
 	}
+	supply := input.SupplyIdentity
+	if supply == "" {
+		supply = input.Ledger.SupplyIdentity
+	}
 	rows := remainingRows(input.Ledger.Rows)
 	decisions := make([]iocontracts.DeficitDecision, 0, len(rows))
 	programRequestBudget := 1
@@ -75,9 +84,14 @@ func Resolve(ctx context.Context, input Input) (Output, error) {
 			return Output{}, err
 		}
 		decision := decide(row, class, input, &programRequestBudget)
+		decision.SupplyIdentity = supply
+		if decision.Miss != nil {
+			decision.Miss.SupplyIdentity = supply
+		}
 		decisions = append(decisions, decision)
 	}
 	ledger := input.Ledger
+	ledger.SupplyIdentity = supply
 	ledger.Decisions = decisions
 	ledger.UpdateSequence++
 	ledger.ExpansionRound = input.Round

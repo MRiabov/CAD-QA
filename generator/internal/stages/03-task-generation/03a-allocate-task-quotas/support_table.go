@@ -3,6 +3,7 @@ package allocate_task_quotas
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"sort"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -64,11 +65,39 @@ func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph)
 	if err := writeSupportTable(input, derived); err != nil {
 		return planSupport{}, "", "", err
 	}
+	if err := writeJointSupportTable(input, derived); err != nil {
+		return planSupport{}, "", "", err
+	}
 	hash, err := shared.SHA256File(input.SupportPath)
 	if err != nil {
 		return planSupport{}, "", "", fmt.Errorf("hash support table: %w", err)
 	}
-	return planSupportFromRows(derived.Rows), iocontracts.SupportSchemaVersion, string(hash), nil
+	return planSupportFromRows(derived.Rows, derived.JointRows), iocontracts.SupportSchemaVersion, string(hash), nil
+}
+
+// JointSupportFileName is the split-independent joint table the derivation
+// writes beside the marginal table.
+const JointSupportFileName = "joint-support.parquet"
+
+// writeJointSupportTable writes the joint table. It is a plan input, not a
+// release artifact; 05 reads only the marginal table.
+func writeJointSupportTable(input Input, derived construct_task_definitions.SupportOutput) error {
+	path := filepath.Join(filepath.Dir(input.SupportPath), JointSupportFileName)
+	return shared.WriteParquetPart(path, derived.JointRows, shared.PartMetadata{
+		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
+		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
+		SchemaVersion:          iocontracts.SupportSchemaVersion,
+		GeneratorVersion:       input.GeneratorVersion,
+		Complete:               true,
+		Extra: map[string]string{
+			iocontracts.SupportMetadataSchemaVersion:       iocontracts.SupportSchemaVersion,
+			iocontracts.SupportMetadataVocabularyVersion:   derived.VocabularyVersion,
+			iocontracts.SupportMetadataConstructorVersion:  derived.ConstructorVersion,
+			iocontracts.SupportMetadataDerivationVersion:   derived.DerivationVersion,
+			iocontracts.SupportMetadataImplementationScope: string(input.ImplementationScope),
+			iocontracts.SupportMetadataFixtureSetSHA256:    derived.FixtureSetSHA256,
+		},
+	})
 }
 
 // fixtureName is the stable name a failure message uses.
@@ -99,16 +128,36 @@ func writeSupportTable(input Input, derived construct_task_definitions.SupportOu
 	})
 }
 
-// planSupportFromRows projects the table's supported rows into the plan's
-// conditional-share denominator. A value above the scope has no row, so it is
-// neither planned nor accepted.
-func planSupportFromRows(rows []iocontracts.TaskReasoningStepSupportRow) planSupport {
+// planSupportFromRows projects the supported rows and the joint rows into the
+// plan's conditional-share denominator and its joint admission gate. A value
+// the constructor does not implement has no row, so it is neither planned nor
+// accepted.
+func planSupportFromRows(rows []iocontracts.TaskReasoningStepSupportRow, jointRows []iocontracts.JointSupportRow) planSupport {
 	support := planSupport{
 		categoriesByStep:     map[int][]iocontracts.TargetCategory{},
 		meaningsByStep:       map[int][]iocontracts.AnswerMeaning{},
 		formatsByStep:        map[int][]iocontracts.AnswerFormat{},
 		clueTypesByStep:      map[int][]iocontracts.ClueType{},
 		reductionFormsByStep: map[int][]iocontracts.ClueReductionForm{},
+		jointByStep:          map[int][]jointCell{},
+	}
+	for _, row := range jointRows {
+		if !row.Supported {
+			continue
+		}
+		step := int(row.TaskReasoningStepCount)
+		cells := support.jointByStep[step]
+		cell := jointCell{category: row.TargetCategory, meaning: row.AnswerMeaning}
+		seen := false
+		for _, existing := range cells {
+			if existing == cell {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			support.jointByStep[step] = append(cells, cell)
+		}
 	}
 	stepSet := map[int]struct{}{}
 	for _, row := range rows {

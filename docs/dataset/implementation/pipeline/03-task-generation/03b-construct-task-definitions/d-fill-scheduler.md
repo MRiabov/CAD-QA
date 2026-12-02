@@ -59,18 +59,32 @@ for fill_round in 1..fill.max_rounds:
         break
 ```
 
-`score` produces one candidate per program, cell, and task reasoning step
-count, carrying the plan target rows the request would fill. A row the
-controller already settled with an accepted miss or a no-request ruling is not
-scored while its remaining count is at or below the count the ruling recorded:
-a resume or a plan revision that keeps the same target must not retry a settled
-deficit. A row whose remaining count grew — a top-up, a revised target, or a
-deleted definition part — is scored again, and the status doc drops the stale
-ruling (`03c-resolve-deficits.md#stop-rule`). A program with no
-measured capability profile for a cell uses its census bound and the prior
-values `probe_success_rate = 0.5` and `expected_attempts = 1` for that round.
-The pass writes the program capability profile after construction, so the next
-round uses the measured values.
+`score` produces one candidate per program, cell, and task reasoning step count,
+carrying the plan target rows the request would fill. A row is not scored only
+while its remaining count is at or below a ruling recorded for the same
+**supply identity**. The supply identity is the program SHA set, the graph
+identities, the measured capability evidence (maximum, probe status, completion
+status), the constructor version, and the support-table hash. It does not
+include the accepted or attempt counts: construction yield is not supply, or a
+pass that only builds more tasks would reopen every settled ruling. A resume or
+a plan revision that keeps the same target and the same supply must not retry a
+settled deficit. A row whose remaining count grew — a top-up, a revised target,
+or a deleted definition part — is scored again. When the supply identity
+changes, every settled `no_request` and `accepted_miss` ruling for a
+construction or capacity row is dropped; demand-side `plan_conflict` and
+structural rulings stay. A construction underfill with no retryable stop detail
+is `unknown`, not a settled `no_request`, and is scored in the next round
+(`TG-31`). A program with no measured capability profile for a cell uses its
+census bound and the prior values `probe_success_rate = 0.5` and
+`expected_attempts = 1` for that round. The pass writes the program capability
+profile after construction, so the next round uses the measured values.
+
+The split task reasoning step quota is a fill dimension, not only a split total.
+The scheduler tracks `candidate_step_remaining[split][step]` from
+`candidate_step_quotas`, decrements it on acceptance, and does not score a cell
+whose split step target is met. An easy high step therefore cannot crowd out an
+underfilled lower step before selection (`TG-34`). The split total is the sum of
+its step rows.
 
 `fill.exploration_budget` authorizes a probe, not a target above the measured
 maximum. The scheduler probes `probe_step = measured_max + 1` up to the budget,
@@ -308,13 +322,17 @@ target.
 
 The per-program capability profile records
 `measured_max_task_reasoning_step_count`, `probe_status`, `attempt_count`,
-`accepted_count`, `probe_success_rate`, and `expected_attempts`. It is the home
-of the per-program accepted counts `share_penalty` reads; the target ledger
-stays one row per quota target. The capability profile identity is the row's
-key columns:
-`program_sha256`, `graph_identity_sha256`, `constructor_version`,
-`target_category`, and `answer_meaning`. Policy, seed, target, split, and family
-are not identity (`DS-ADR-07`).
+`accepted_count`, `probe_success_rate`, `expected_attempts`, and the cell's
+**completion status and last stop** (`measured`, `no_cover`, `search_budget`,
+`attempt_gate`, `rejected_<check>`, or `not_attempted`). It is the home of the
+per-program accepted counts `share_penalty` reads; the target ledger stays one
+row per quota target. A measured maximum is a hard ceiling only after a complete
+`no_cover` at the requested step; a budget-cut cell is `unknown` and remains
+eligible for a larger per-request budget (`TG-36`). The capability profile
+identity is the row's key columns: `program_sha256`,
+`graph_identity_sha256`, `constructor_version`, `target_category`, and
+`answer_meaning`. Policy, seed, target, split, and family are not identity
+(`DS-ADR-07`).
 
 ## Part residency
 

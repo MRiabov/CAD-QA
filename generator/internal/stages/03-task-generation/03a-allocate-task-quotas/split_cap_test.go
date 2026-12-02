@@ -122,14 +122,9 @@ func TestSplitCapIsOneBudgetPerSplit(t *testing.T) {
 
 	for _, split := range splitOrder() {
 		cap := splits[split] / 4
-		for _, dimension := range []iocontracts.QuotaDimension{
-			iocontracts.DimensionTargetCategory,
-			iocontracts.DimensionAnswerFormat,
-		} {
-			for value, total := range splitTotals(allocation, split, dimension) {
-				if total > cap {
-					t.Fatalf("%s %s %s totals %d, over the split cap %d", split, dimension, value, total, cap)
-				}
+		for value, total := range splitTotals(allocation, split, iocontracts.DimensionTargetCategory) {
+			if total > cap {
+				t.Fatalf("%s category %s totals %d, over the split cap %d", split, value, total, cap)
 			}
 		}
 	}
@@ -138,9 +133,33 @@ func TestSplitCapIsOneBudgetPerSplit(t *testing.T) {
 	if train[string(iocontracts.TargetEdge)] != 87 {
 		t.Fatalf("edge total = %d, want the 25%% cap 87: %v", train[string(iocontracts.TargetEdge)], train)
 	}
+	// Format is derived from meaning (TG-35), so its split total is the
+	// meaning projection, not an independently budgeted count. A format over
+	// its cap is a recorded conflict, not a moved unit.
+	wantFormats := map[string]int{}
+	for meaning, count := range splitTotals(allocation, iocontracts.SplitTrain, iocontracts.DimensionAnswerMeaning) {
+		format, ok := nativeAnswerFormat(iocontracts.AnswerMeaning(meaning))
+		if !ok {
+			t.Fatalf("meaning %s has no native format", meaning)
+		}
+		wantFormats[string(format)] += count
+	}
 	trainFormats := splitTotals(allocation, iocontracts.SplitTrain, iocontracts.DimensionAnswerFormat)
-	if trainFormats[string(iocontracts.FormatCoordinate)] > 87 {
-		t.Fatalf("coordinate total = %d, want at most the 25%% cap 87", trainFormats[string(iocontracts.FormatCoordinate)])
+	for format, want := range wantFormats {
+		if trainFormats[format] != want {
+			t.Fatalf("format %s = %d, want the meaning projection %d", format, trainFormats[format], want)
+		}
+	}
+	if trainFormats[string(iocontracts.FormatNumber)] > 87 {
+		found := false
+		for _, detail := range allocation.details {
+			if detail.detail == iocontracts.DetailCapConflict && detail.quotaTarget.DimensionValue == string(iocontracts.FormatNumber) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("number is over its split cap with no cap_conflict")
+		}
 	}
 
 	// Every train step still fills its task quota: the cap moves units, it does

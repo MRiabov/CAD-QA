@@ -16,8 +16,9 @@ READ:
   `rows[].cadevolve_program_family_id`, `SelectionPolicy`
 - `balance.yaml` → the release policy, `candidate_oversampling`, and the step
   mix
-- the support-table derivation → `supported_values`; `03a` writes the single
-  table to `support/support.parquet`
+- the support-table derivation → `supported_values` and the joint support rows;
+  `03a` writes them to `support/support.parquet` and
+  `support/joint-support.parquet`
 - `TargetLedger`; empty on the first pass
 - measured per-program capability profiles from a previous pass
 - `ProgramReassignmentRequest` from `03c`, or a top-up target from the
@@ -34,6 +35,8 @@ WRITE:
   `remaining = target`
 - `support/support.parquet` → the task reasoning step support table;
   `TaskQuotaPlan.support_table_sha256` records its hash
+- `support/joint-support.parquet` → the split-independent joint support rows;
+  the plan intersects them with each split's census to form planned cells
 - allocation details → the target ledger's `allocation_detail` with an
   `AllocationDetail` value (`coverage_infeasible`, `answer_meaning_infeasible`,
   `clue_coverage_infeasible`, `identity_quota_infeasible`, `cap_conflict`,

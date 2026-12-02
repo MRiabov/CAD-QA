@@ -767,11 +767,12 @@ closed in the 2026-11-25 benchmark-program-set pass.
 - `MC-09` — canonical JSON, three hash inputs, and the provenance block are
   written in `03b`, with `TG-3` recording why assignment is excluded from
   `definition_sha256`.
-- `MC-16` — dissolved. The implementation-scope filter is the support-table
-  derivation: it takes `implementation_scope` from the requirement marks, so a
-  value above the release scope has no row and is neither planned nor accepted.
-  `03a` calls the same derivation, and `05` reads the persisted tables. No
-  separate scope file or filter exists.
+- `MC-16` — dissolved. The support-table derivation is the one vocabulary
+  input: it takes the implemented values and records `implementation_scope` as
+  metadata, so a value the constructor does not implement has no row and is
+  neither planned nor accepted. `TG-33` removes the scope filter that this
+  entry once described. `03a` calls the same derivation, and `05` reads the
+  persisted tables. No separate scope file or filter exists.
 - `MC-48` — resolved in favour of the derivation. `03a` does not read the
   tables as data; it calls the derivation that writes them, and `TG-4` now says
   so. The plan and the QA projection cannot disagree.

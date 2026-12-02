@@ -39,7 +39,8 @@ support every value the fixture marks.
   two clue steps per answer task and three per identity task, and the minimum is
   what the budget guarantees); each split's occurrences are recomputed from its
   task reasoning step quota;
-- the two answer formats share the step-3 tasks equally within each split;
+- the answer-format rows are the native formats of the meaning rows, so they
+  cannot disagree with the meaning counts (`TG-35`);
 - the three clue types share the split's clue occurrences, and the split is the
   one the test recomputes with its own `largest_remainder`, not one read back
   from the plan;
@@ -66,6 +67,20 @@ support every value the fixture marks.
 The test carries its own `largest_remainder`. A plan that agrees with itself
 through a shared helper proves nothing about the equation.
 
+`test_03a_joint_cell_is_the_allocation` — two cells whose marginal category and
+meaning rows are each supported at a step, but which no single witness supports,
+are not planned. The task reasoning step quota is allocated over the surviving
+joint cells, and
+the category and meaning rows are their sums, not an independent allocation. A
+supported joint cell with no program in the split records `capability_deficit`
+with `remaining = 0` and writes no `03b` request.
+
+`test_03a_format_is_derived_from_meaning` — the answer-format rows equal the
+native format of the meaning rows; a fixture whose meaning and format shares
+would disagree cannot produce a format row that contradicts its meaning. A
+meaning with a multiple-choice answer produces a multiple-choice format row with
+the same count.
+
 `test_03a_candidate_level` — a candidate target of 2,000 with the same shares
 produces candidate targets that sum to 2,000, and each candidate maximum is at
 least its candidate target.
@@ -79,12 +94,11 @@ the release size unreachable.
 `test_03a_deterministic` — the same seed and policy produce a byte-identical
 plan and ledger; a changed seed changes the tie-breaks and therefore the plan.
 
-`test_03a_step_six_to_ten` — a P1 support projection that carries steps 6–10
-produces targets at every one of those steps and sets
-`max_task_reasoning_step_count` to the highest targeted step, so the allocator
-does not stop at the P0 maximum and does not normalize the tail away. The test
-supplies the P1 projection directly; the P0 support vocabulary has no row above
-5, so a P0 plan cannot declare those steps.
+`test_03a_step_six_to_ten` — a support table that carries steps 6–10 produces
+targets at every one of those steps and sets `max_task_reasoning_step_count` to
+the highest targeted step, so the allocator does not stop at the 1–5 set and
+does not normalize the tail away. The test supplies the wider table directly; a
+policy whose declared step set stops at 5 cannot declare those steps.
 
 **TDD pin:** pins the release and candidate task reasoning step quotas, the
 identity adjustment and its clue occurrences, the coverage floor of one, the

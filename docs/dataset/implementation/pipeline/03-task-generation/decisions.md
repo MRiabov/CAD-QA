@@ -760,6 +760,137 @@ that owns them.
   probe is not a measured maximum, so it cannot promote a target the
   constructor has not demonstrated.
 
+## TG-31 — A settled deficit is keyed by supply identity, not by its remaining count alone
+
+- **Status:** accepted (2026-12-02); code does not implement it.
+- **Context:** `run0003` grew the plan census from 82 to 130 programs over three
+  expansion rounds, but the 48 promoted programs never appear in a `03b`
+  definition or capability profile. The ledger's earlier `no_request` and
+  `accepted_miss` rulings survived because the remaining count did not grow;
+  `03b` skipped every settled row, found zero requests, and set
+  `fill_complete`.
+- **Decision:** the target ledger records a **supply identity** with every
+  settled ruling: the program SHA set, graph identities, capability profile
+  hash, constructor version, and support-table hash. A row is not scored only
+  while its remaining count is at or below the recorded count **and** the supply
+  identity matches. The capability part of the identity is the measured
+  capability evidence (measured maximum, probe status, completion status), not
+  the accepted or attempt counts: construction yield is not supply, or every
+  pass would reopen every settled ruling. When the supply identity changes,
+  every settled `no_request` and `accepted_miss` ruling for a construction or
+  capacity row is dropped; demand-side `plan_conflict` and structural rulings
+  stay. A
+  construction underfill with no retryable stop detail is `unknown`, not a
+  settled `no_request`, and the next round scores it again. `03c`'s early
+  return compares the supply identity before it treats the ledger as settled.
+- **Consequences:** a promoted program is scheduled on the next pass; a resume
+  with unchanged supply still does not retry a settled deficit; a demand-side
+  impossibility is not retried by merely adding programs.
+
+## TG-32 — Support is a joint cell, and the plan intersects it with the pool census
+
+- **Status:** accepted (2026-12-02); code does not implement it.
+- **Context:** `03a` planned independent marginals. A task needs one value from
+  every dimension, so operation and material change could each be “supported”
+  while the pair was not. The support table is fixture-based and marginal, so it
+  cannot answer whether a joint cell exists.
+- **Decision:** the support table gains one split-independent joint row per
+  `(task_reasoning_step_count, target_category, answer_meaning)` whose witness
+  uses an implemented clue type and reduction form. The plan keeps a planned
+  cell `(split, step, category, meaning)` only when the witness is valid and at
+  least one program in the split has a census bound at that step. A supported
+  cell with no eligible program is a plan-time `capability_deficit`, not a `03b`
+  request. A category or answer meaning in no admitted cell gets a zero target
+  with `quota_target_unassigned`; the marginal allocation sizes only admitted
+  values, so it cannot demand a pair the joint set did not admit. This is not
+  the five-way cross-product: answer format is derived and clue type stays
+  observed.
+- **Consequences:** the plan cannot ask for an unconstructible joint cell; a
+  hard cell stays first when it has a program; the scheduler no longer discovers
+  joint impossibility at runtime.
+
+## TG-33 — The plan uses one implemented vocabulary, not a P0/P1 release boundary
+
+- **Status:** accepted and implemented (2026-12-02). The former release-filter
+  defect is fixed by this decision.
+- **Context:** `SupportVocabulary` returned the same value set for P0, P1, and
+  P2; `03d::releaseScopeValues` hardcoded P0; the P0 support table was witnessed
+  by P1 clues. Making the vocabulary scope-specific would duplicate it and
+  codify the split.
+- **Decision:** one implemented vocabulary is shared by every release.
+  `implementation_scope` is metadata for the batch that landed a value, not a
+  filter. `03d` selects every implemented value. The P0/P1 release rows become
+  reporting labels or disappear. A P0 safety-net release may be smaller, but it
+  is not a filtered vocabulary.
+- **Consequences:** P1 values land once; there is no second support table; the
+  operation/provenance contradiction disappears because the support table and
+  the selection read the same implemented vocabulary.
+
+## TG-34 — The split task reasoning step quota is a fill dimension
+
+- **Status:** accepted and implemented (2026-12-02).
+- **Context:** `03b` read the step quotas only as a split total. Train step 3
+  ended at 63 of 123 while steps 4 and 5 were close to plan; the candidate pool
+  had the wrong shape before selection.
+- **Decision:** the scheduler tracks the candidate step remaining per split. A
+  cell request is skipped when its split's step target is met, even when the
+  split total is not. The step target is
+  `candidate_step_quotas[split][step]`; the split total is their sum. The
+  selection keeps its synthetic step rows, so the fill and the selection use the
+  same limit.
+- **Consequences:** an easy high step cannot crowd out an underfilled lower
+  step; a dev sample with oversampling 1 still has a planned step shape.
+
+## TG-35 — Answer format is derived and clue type is observed
+
+- **Status:** accepted and implemented (2026-12-02).
+- **Context:** every answer meaning has one native answer format, so the format
+  rows are a projection of the meaning rows. Allocating both independently
+  created plans that no task set can satisfy. Clue type is a consequence of the
+  clue chain and cannot be steered by a quota.
+- **Decision:** `answer_format` is removed as an independent planning
+  dimension; its target and check are projected from the meaning plan. Clue
+  type and clue reduction form are observed outputs; the selection may keep them
+  as soft scores and the bounded repair, but the fill does not treat them as
+  demand. The plan still publishes the rows for reporting and the `05` checks.
+- **Consequences:** the plan and the release check cannot disagree about a
+  format; the clue rows stop producing `plan_conflict` deficits.
+
+## TG-36 — A measured maximum is a hard ceiling only after a complete search
+
+- **Status:** accepted (2026-12-02); code does not implement it.
+- **Context:** `capabilityProfileUpperBound` caps a cell at the measured
+  maximum, but a request cut by `search_budget` or `attempt_gate` can leave
+  `measured_max = 0` and remove the cell from later rounds. “No cover” and “ran
+  out of budget” are different measurements.
+- **Decision:** the capability profile records a completion status and last stop
+  per cell: `measured`, `no_cover`, `search_budget`, `attempt_gate`,
+  `rejected_<check>`, or `not_attempted`. Only a complete `no_cover` at the
+  requested step may set a hard measured maximum. A budget cut is `unknown` and
+  leaves the cell eligible for a retry with a larger per-request budget. A probe
+  may ask the demanded step when the recorded maximum came from a budget cut.
+- **Consequences:** a failed search no longer ratchets a cell off after one
+  budget cut; retries distinguish “not allowed to try” from “proved no chain.”
+
+## TG-37 — A runtime capability fallback is a three-valued proof
+
+- **Status:** accepted (2026-12-02) as a fallback only; code does not implement
+  it.
+- **Context:** `03c::anyProgramHasCapability` treats any capability profile row
+  as capability, even with 0 accepted, so operation is classified capacity and
+  expansion rounds are wasted. A cell-level classifier could still stop a
+  constructible cell if it treated a budget cut as a negative.
+- **Decision:** the fallback is used only for a cell that passed plan-time joint
+  support and pool census. It returns `Positive` (a capability profile with
+  `accepted_count > 0`, or a measured step at the requested step), `Negative`
+  (every eligible program attempted at the requested step and ended in terminal
+  `no_cover`), or `Unknown` (no attempt, budget cut, attempt gate, validity
+  rejection, or stale profile). Only `Negative` is `capability_deficit`;
+  `Unknown` stays a construction retry or probe. The row's own
+  `AllocationDetail` wins. The family roll-up is not a capability proof.
+- **Consequences:** a new program or a budget-cut cell is never declared
+  impossible; operation is fixed at plan time, not by the fallback.
+
 ## Pending
 
 Requirements-level decisions live in

@@ -30,12 +30,14 @@ type DevUnit struct {
 
 // DevCapabilityCount is one measured cell of a dev unit.
 type DevCapabilityCount struct {
-	TargetCategory string `json:"target_category"`
-	AnswerMeaning  string `json:"answer_meaning"`
-	Attempts       int    `json:"attempts"`
-	Accepted       int    `json:"accepted"`
-	MaxSteps       int    `json:"max_steps"`
-	ProbeStatus    string `json:"probe_status,omitempty"`
+	TargetCategory   string `json:"target_category"`
+	AnswerMeaning    string `json:"answer_meaning"`
+	Attempts         int    `json:"attempts"`
+	Accepted         int    `json:"accepted"`
+	MaxSteps         int    `json:"max_steps"`
+	ProbeStatus      string `json:"probe_status,omitempty"`
+	CompletionStatus string `json:"completion_status,omitempty"`
+	LastStop         string `json:"last_stop,omitempty"`
 }
 
 // DevStop is the cacheable form of one underfilled request's stop detail.
@@ -228,12 +230,14 @@ func devUnitOf(outcome programOutcome) DevUnit {
 	counts := make([]DevCapabilityCount, 0, len(outcome.counts))
 	for cell, count := range outcome.counts {
 		counts = append(counts, DevCapabilityCount{
-			TargetCategory: string(cell.category),
-			AnswerMeaning:  string(cell.meaning),
-			Attempts:       count.attempts,
-			Accepted:       count.accepted,
-			MaxSteps:       count.maxSteps,
-			ProbeStatus:    string(count.probeStatus),
+			TargetCategory:   string(cell.category),
+			AnswerMeaning:    string(cell.meaning),
+			Attempts:         count.attempts,
+			Accepted:         count.accepted,
+			MaxSteps:         count.maxSteps,
+			ProbeStatus:      string(count.probeStatus),
+			CompletionStatus: string(count.completion),
+			LastStop:         string(count.lastStop),
 		})
 	}
 	slices.SortFunc(counts, func(left, right DevCapabilityCount) int {
@@ -267,6 +271,8 @@ func capabilityCountsOf(unit DevUnit) map[capabilityCell]*capabilityCount {
 			accepted:    count.Accepted,
 			maxSteps:    count.MaxSteps,
 			probeStatus: iocontracts.ProbeStatus(count.ProbeStatus),
+			completion:  iocontracts.CapabilityCompletion(count.CompletionStatus),
+			lastStop:    iocontracts.AllocationDetail(count.LastStop),
 		}
 	}
 	return counts

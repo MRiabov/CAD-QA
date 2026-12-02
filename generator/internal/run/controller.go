@@ -55,9 +55,15 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 	if err != nil {
 		return err
 	}
-	if !forced && ledger.ExpansionRound > 0 && ledger.PlanVersion == latest.PlanVersion && noPendingRequest(ledger) {
+	measured, err := e.measuredCapabilityProfiles()
+	if err != nil {
+		return err
+	}
+	supply := construct_task_definitions.SupplyIdentity(latest, measured)
+	if !forced && ledger.ExpansionRound > 0 && ledger.PlanVersion == latest.PlanVersion && noPendingRequest(ledger) && ledger.SupplyIdentity == supply {
 		// The previous controller pass already stopped on accepted misses for this
-		// plan; re-resolving would repeat stages whose result cannot change.
+		// plan and this supply. A new program, graph, constructor, or support
+		// table is a reason to resolve again (TG-31).
 		return nil
 	}
 	// A reassignment raises one row's request budget and re-enters 03b, so a
@@ -87,6 +93,7 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 		if err != nil {
 			return err
 		}
+		supply := construct_task_definitions.SupplyIdentity(plan, measured)
 		output, err := resolve_deficits.Resolve(ctx, resolve_deficits.Input{
 			Ledger:           ledger,
 			Plan:             plan,
@@ -96,6 +103,7 @@ func (e *environment) resolveDeficits(ctx context.Context, forced bool) error {
 			Round:            ledger.ExpansionRound,
 			RetryBudget:      retryBudget,
 			ReserveAvailable: len(selection.ReserveIDs),
+			SupplyIdentity:   supply,
 		})
 		if err != nil {
 			return err
@@ -428,6 +436,10 @@ func setMissDecision(ledger *iocontracts.TargetLedger, index int, reason iocontr
 		Reason:         reason,
 		Owner:          resolve_deficits.DefaultMissOwner,
 		PlanVersion:    ledger.PlanVersion,
+		// The miss keeps the supply 03c stamped on the row: TG-31 says every
+		// settled ruling names the supply it was accepted under, and the miss is
+		// the durable record a later pass reads.
+		SupplyIdentity: decision.SupplyIdentity,
 	}
 }
 

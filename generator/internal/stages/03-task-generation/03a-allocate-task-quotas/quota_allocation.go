@@ -49,16 +49,11 @@ func allocateQuotaTargets(
 	for _, split := range splitOrder() {
 		releaseTarget := splitRelease[split]
 		categorySupport, categoryValues := supportedByStep(support.steps, support.categoriesByStep)
-		formatSupport, formatValues := supportedByStep(support.steps, support.formatsByStep)
 		meaningSupport, meaningValues := supportedByStep(support.steps, support.meaningsByStep)
 		categoryRelease := newSplitShareBudget(policy, iocontracts.DimensionTargetCategory,
 			categoryValues, support.steps, releaseSteps[split], categorySupport, releaseTarget, 1)
 		categoryCandidate := newSplitShareBudget(policy, iocontracts.DimensionTargetCategory,
 			categoryValues, support.steps, candidateSteps[split], categorySupport, releaseTarget, oversampling)
-		formatRelease := newSplitShareBudget(policy, iocontracts.DimensionAnswerFormat,
-			formatValues, support.steps, releaseSteps[split], formatSupport, releaseTarget, 1)
-		formatCandidate := newSplitShareBudget(policy, iocontracts.DimensionAnswerFormat,
-			formatValues, support.steps, candidateSteps[split], formatSupport, releaseTarget, oversampling)
 		meaningRelease := newSplitShareBudget(policy, iocontracts.DimensionAnswerMeaning,
 			meaningValues, support.steps, releaseSteps[split], meaningSupport, releaseTarget, 1)
 		meaningCandidate := newSplitShareBudget(policy, iocontracts.DimensionAnswerMeaning,
@@ -71,7 +66,29 @@ func allocateQuotaTargets(
 			step := support.steps[index]
 			releaseTotal := releaseSteps[split][step]
 			candidateTotal := candidateSteps[split][step]
+			categories := support.categoriesByStep[step]
 			meanings := support.meaningsByStep[step]
+			droppedCategories := []iocontracts.TargetCategory{}
+			droppedMeanings := []iocontracts.AnswerMeaning{}
+			if len(support.jointByStep) > 0 {
+				var droppedCategoryDetails, droppedMeaningDetails []allocationDetail
+				categories, droppedCategories = admittedCategories(support, split, step)
+				meanings, droppedMeanings = admittedMeanings(support, split, step)
+				for _, category := range droppedCategories {
+					droppedCategoryDetails = append(droppedCategoryDetails, allocationDetail{
+						quotaTarget: quotaRef(split, step, iocontracts.DimensionTargetCategory, string(category)),
+						detail:      iocontracts.DetailQuotaTargetUnassigned,
+					})
+				}
+				for _, meaning := range droppedMeanings {
+					droppedMeaningDetails = append(droppedMeaningDetails, allocationDetail{
+						quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerMeaning, string(meaning)),
+						detail:      iocontracts.DetailQuotaTargetUnassigned,
+					})
+				}
+				allocation.details = append(allocation.details, droppedCategoryDetails...)
+				allocation.details = append(allocation.details, droppedMeaningDetails...)
+			}
 			clueTypes := support.clueTypesByStep[step]
 			forms := support.reductionFormsByStep[step]
 			releaseOcc, candidateOcc, meaningTargets, details := allocateMeaningTargets(
@@ -86,18 +103,17 @@ func allocateQuotaTargets(
 
 			allocation.targets = append(allocation.targets, allocation.shareTargets(
 				policy, split, step, iocontracts.DimensionTargetCategory,
-				targetCategoryStrings(support.categoriesByStep[step]),
+				targetCategoryStrings(categories),
 				releaseTotal, candidateTotal, releaseTarget, releaseTarget,
 				releaseTarget, seed, oversampling,
 				categoryRelease, categoryCandidate,
 			)...)
-			allocation.targets = append(allocation.targets, allocation.shareTargets(
-				policy, split, step, iocontracts.DimensionAnswerFormat,
-				answerFormatStrings(support.formatsByStep[step]),
-				releaseTotal, candidateTotal, releaseTarget, releaseTarget,
-				releaseTarget, seed, oversampling,
-				formatRelease, formatCandidate,
-			)...)
+			formatTargets, formatDetails := derivedFormatTargets(
+				policy, split, step, answerFormatStrings(support.formatsByStep[step]),
+				meaningTargets, releaseTarget, releaseTarget, oversampling,
+			)
+			allocation.targets = append(allocation.targets, formatTargets...)
+			allocation.details = append(allocation.details, formatDetails...)
 			if releaseOcc > 0 {
 				allocation.targets = append(allocation.targets, allocation.shareTargets(
 					policy, split, step, iocontracts.DimensionClueType,
@@ -116,10 +132,185 @@ func allocateQuotaTargets(
 					split, step, forms, releaseOcc, candidateOcc,
 				)...)
 			}
+			allocation.targets = append(allocation.targets, capabilityMissTargets(split, step, droppedCategories, droppedMeanings)...)
 		}
+		allocation.details = append(allocation.details, formatCapConflicts(policy, allocation.targets, split, releaseTarget)...)
 	}
 	allocation.clueQuotas = clueQuotaRows(allocation.targets)
 	return allocation
+}
+
+// formatCapConflicts records a split-wide cap violation for a derived format
+// row. A format's count is the meaning projection, so the plan cannot move
+// units between formats; it reports the conflict and keeps the derived counts
+// (TG-35).
+func formatCapConflicts(
+	policy shared.BalancePolicy,
+	targets []iocontracts.QuotaTarget,
+	split iocontracts.Split,
+	splitReleaseTarget int,
+) []allocationDetail {
+	maxShare := policy.Dimensions[string(iocontracts.DimensionAnswerFormat)].Max
+	if maxShare == nil {
+		return nil
+	}
+	cap := shared.FloorShare(*maxShare, splitReleaseTarget)
+	totals := map[string]int{}
+	lowest := map[string]iocontracts.QuotaTarget{}
+	for _, target := range targets {
+		if target.Split != split || target.QuotaDimension != iocontracts.DimensionAnswerFormat {
+			continue
+		}
+		totals[target.DimensionValue] += target.ReleaseTargetCount
+		if existing, ok := lowest[target.DimensionValue]; !ok || target.TaskReasoningStepCount < existing.TaskReasoningStepCount {
+			lowest[target.DimensionValue] = target
+		}
+	}
+	details := []allocationDetail{}
+	for value, total := range totals {
+		if total <= cap {
+			continue
+		}
+		target := lowest[value]
+		details = append(details, allocationDetail{
+			quotaTarget: quotaRef(split, target.TaskReasoningStepCount, iocontracts.DimensionAnswerFormat, value),
+			detail:      iocontracts.DetailCapConflict,
+		})
+	}
+	return details
+}
+
+// admittedCategories filters a step's supported categories to those that appear
+// in a planned joint cell for the split. A category with no constructible
+// partner is not a task target; it keeps a zero target so the plan and the
+// coverage check name it instead of silently dropping it.
+func admittedCategories(support planSupport, split iocontracts.Split, step int) ([]iocontracts.TargetCategory, []iocontracts.TargetCategory) {
+	cells := plannedCells(support, split, step)
+	admitted := map[iocontracts.TargetCategory]bool{}
+	for _, cell := range cells {
+		admitted[cell.category] = true
+	}
+	kept := []iocontracts.TargetCategory{}
+	dropped := []iocontracts.TargetCategory{}
+	for _, category := range support.categoriesByStep[step] {
+		if admitted[category] {
+			kept = append(kept, category)
+			continue
+		}
+		dropped = append(dropped, category)
+	}
+	return kept, dropped
+}
+
+// admittedMeanings is the answer-meaning half of admittedCategories.
+func admittedMeanings(support planSupport, split iocontracts.Split, step int) ([]iocontracts.AnswerMeaning, []iocontracts.AnswerMeaning) {
+	cells := plannedCells(support, split, step)
+	admitted := map[iocontracts.AnswerMeaning]bool{}
+	for _, cell := range cells {
+		admitted[cell.meaning] = true
+	}
+	kept := []iocontracts.AnswerMeaning{}
+	dropped := []iocontracts.AnswerMeaning{}
+	for _, meaning := range support.meaningsByStep[step] {
+		if admitted[meaning] {
+			kept = append(kept, meaning)
+			continue
+		}
+		dropped = append(dropped, meaning)
+	}
+	return kept, dropped
+}
+
+// capabilityMissTargets writes a zero target for a value the joint support did
+// not admit at this step. The row exists so the coverage check reports the
+// missing value and 03c classifies it as a plan-time capability miss.
+func capabilityMissTargets(
+	split iocontracts.Split,
+	step int,
+	categories []iocontracts.TargetCategory,
+	meanings []iocontracts.AnswerMeaning,
+) []iocontracts.QuotaTarget {
+	targets := make([]iocontracts.QuotaTarget, 0, len(categories)+len(meanings))
+	for _, category := range categories {
+		targets = append(targets, iocontracts.QuotaTarget{
+			Split:                  split,
+			TaskReasoningStepCount: step,
+			QuotaDimension:         iocontracts.DimensionTargetCategory,
+			DimensionValue:         string(category),
+			Priority:               iocontracts.PriorityCoverage,
+		})
+	}
+	for _, meaning := range meanings {
+		targets = append(targets, iocontracts.QuotaTarget{
+			Split:                  split,
+			TaskReasoningStepCount: step,
+			QuotaDimension:         iocontracts.DimensionAnswerMeaning,
+			DimensionValue:         string(meaning),
+			Priority:               iocontracts.PriorityCoverage,
+		})
+	}
+	return targets
+}
+
+// derivedFormatTargets publishes the answer-format rows as a projection of the
+// meaning targets: every answer meaning has one native format, so a format is
+// not an independent degree of freedom (TG-35). The row keeps its split cap for
+// reporting and the release check, but its count comes from the meanings.
+func derivedFormatTargets(
+	policy shared.BalancePolicy,
+	split iocontracts.Split,
+	step int,
+	formats []string,
+	meaningTargets []iocontracts.QuotaTarget,
+	releaseDenominator, splitReleaseTarget int,
+	oversampling float64,
+) ([]iocontracts.QuotaTarget, []allocationDetail) {
+	if len(formats) == 0 || len(meaningTargets) == 0 {
+		return nil, nil
+	}
+	releaseCounts := map[iocontracts.AnswerFormat]int{}
+	candidateCounts := map[iocontracts.AnswerFormat]int{}
+	for _, target := range meaningTargets {
+		format, ok := nativeAnswerFormat(iocontracts.AnswerMeaning(target.DimensionValue))
+		if !ok {
+			continue
+		}
+		releaseCounts[format] += target.ReleaseTargetCount
+		candidateCounts[format] += target.CandidateTargetCount
+	}
+	sorted := append([]string(nil), formats...)
+	sort.Strings(sorted)
+	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
+	details := []allocationDetail{}
+	for _, value := range sorted {
+		format := iocontracts.AnswerFormat(value)
+		releaseCount := releaseCounts[format]
+		_, releaseMaximum, candidateMaximum := dimensionBounds(
+			policy, iocontracts.DimensionAnswerFormat, value, releaseCount,
+			releaseDenominator, splitReleaseTarget, oversampling,
+		)
+		if releaseCount > releaseMaximum {
+			details = append(details, allocationDetail{
+				quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerFormat, value),
+				detail:      iocontracts.DetailCapConflict,
+			})
+		}
+		// A format row is derived, not demanded: its minimum is zero and its
+		// maximum stays the policy cap for the release check.
+		targets = append(targets, iocontracts.QuotaTarget{
+			Split:                  split,
+			TaskReasoningStepCount: step,
+			QuotaDimension:         iocontracts.DimensionAnswerFormat,
+			DimensionValue:         value,
+			Minimum:                0,
+			ReleaseTargetCount:     releaseCount,
+			ReleaseMaximum:         releaseMaximum,
+			CandidateTargetCount:   candidateCounts[format],
+			CandidateMaximum:       candidateMaximum,
+			Priority:               iocontracts.PriorityBalance,
+		})
+	}
+	return targets, details
 }
 
 // shareTargets allocates one share-bearing dimension at both levels. The release
@@ -172,6 +363,12 @@ func (a *planAllocation) shareTargets(
 		minimums[value] = minimum
 		releaseMaxima[value] = releaseMaximum
 		candidateMaxima[value] = candidateMaximum
+	}
+	if clampMinimums(minimums, releaseTotal) {
+		a.details = append(a.details, allocationDetail{
+			quotaTarget: quotaRef(split, step, dimension, sorted[0]),
+			detail:      iocontracts.DetailCoverageInfeasible,
+		})
 	}
 	targets := make([]iocontracts.QuotaTarget, 0, len(sorted))
 	for _, value := range sorted {
@@ -422,6 +619,12 @@ func allocateMeaningTargets(
 		releaseMaxima[value] = releaseMaximum
 		candidateMaxima[value] = candidateMaximum
 	}
+	if clampMinimums(minimums, releaseTotal) {
+		details = append(details, allocationDetail{
+			quotaTarget: quotaRef(split, step, iocontracts.DimensionAnswerMeaning, values[0]),
+			detail:      iocontracts.DetailCoverageInfeasible,
+		})
+	}
 	targets := make([]iocontracts.QuotaTarget, 0, len(values))
 	for _, value := range values {
 		targets = append(targets, iocontracts.QuotaTarget{
@@ -438,6 +641,25 @@ func allocateMeaningTargets(
 		})
 	}
 	return releaseOccurrences, candidateOccurrences, targets, details
+}
+
+// clampMinimums keeps a step's coverage minima inside its task reasoning step
+// quota. When the
+// policy floors sum above the quota, no task set can meet them; the caller
+// records coverage_infeasible and the rows carry no false hard floor (TG-32,
+// c-quota-allocation.md#quota-target-counts).
+func clampMinimums(minimums map[string]int, releaseTotal int) bool {
+	total := 0
+	for _, minimum := range minimums {
+		total += minimum
+	}
+	if total <= releaseTotal {
+		return false
+	}
+	for value := range minimums {
+		minimums[value] = 0
+	}
+	return true
 }
 
 func quotaRef(split iocontracts.Split, step int, dimension iocontracts.QuotaDimension, value string) iocontracts.QuotaTargetRef {

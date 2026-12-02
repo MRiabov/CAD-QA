@@ -188,10 +188,11 @@ func buildProgramStepSupply(census iocontracts.ProgramCapabilityCensus, step int
 func isTaskCountDimension(dimension iocontracts.QuotaDimension) bool {
 	switch dimension {
 	case iocontracts.DimensionTargetCategory,
-		iocontracts.DimensionAnswerMeaning,
-		iocontracts.DimensionAnswerFormat:
+		iocontracts.DimensionAnswerMeaning:
 		return true
 	default:
+		// Answer format is the meaning's native format (TG-35), so its count is
+		// already bounded by the meaning supply; it is not a second demand.
 		return false
 	}
 }

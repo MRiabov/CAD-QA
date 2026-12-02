@@ -78,8 +78,46 @@ defined in [`../../../task-step-support.md`](../../../task-step-support.md).
   allocates quotas, writes the table, and records its schema version and hash in
   `TaskQuotaPlan`; `05` validate and export release reads the written table and
   verifies both. There is one derivation, not a scope file plus a grammar model.
-  The derivation takes `implementation_scope` from the requirement marks, so a
-  value above the release scope has no row.
+  The derivation uses the **one implemented vocabulary**; `implementation_scope`
+  is metadata for the batch that landed a value, not a filter (`TG-33`). A value
+  the constructor implements has a row whatever scope label it carries.
+
+### Joint support row
+
+The marginal rows answer “is this value constructible somewhere.” They are not
+enough to plan a task: a task needs a category and an answer meaning at the same
+step. The derivation also writes one **joint support row** per
+`(task_reasoning_step_count, target_category, answer_meaning)` to
+`support/joint-support.parquet` (schema in
+[`task-step-support.md`](../../../task-step-support.md#the-produced-joint-table)),
+carrying the witness program and the witness’s clue types and clue reduction
+forms. The row is split-independent; the split enters only when `03a`
+intersects it with the split's census. A
+joint row is supported only when its witness uses an implemented clue type and
+reduction form (`TG-32`). A witness with a clue type that is not implemented
+does not support the row, and must not be recorded as a marginal witness either.
+
+`03a` then admits a **planned cell** `(split, step, category, meaning)` only
+when at least one program in the split has a census bound at that step. A
+category or answer meaning that appears in no admitted cell at a step is not a
+task target at that step: the plan writes a zero target with
+`quota_target_unassigned`, and the coverage check names the missing value. The
+marginal allocation then sizes the admitted values; it cannot demand a pair the
+joint table did not admit. This is how a P0/P1-clue mismatch or a pool with no
+program for the cell becomes an explicit plan-time miss instead of a
+construction deficit.
+
+**Cost.** The joint row adds no graph decode and no CadQuery execution. It is
+the support table's existing observed definition set re-indexed by
+`(step, category, meaning)`; the derivation walks that set once. The census
+intersection is a lookup in the `program_census` the plan already carries, not a
+re-derivation. Build the split's eligible-cell set by walking the census entries
+once and unioning each program's `(category, meaning, step)` bounds, then
+intersect that set with the supported cells; the work is proportional to the
+census rows, not to `cells × programs`, and it performs no I/O. The
+implementation must iterate the supported values per step, never the full
+dimension product, or the joint row becomes the cross-product this contract
+forbids.
 
 ## Producer and artifact
 
@@ -96,9 +134,10 @@ value and task reasoning step count, with the row schema in
   positive `task_reasoning_step_share` key at or below
   `max_task_reasoning_step_count`
   ([`DS-ADR-28`](../../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
-  The dimension values are filtered to the run's `implementation_scope`; a
-  value above the scope has no row. A declared step with no supported row in
-  the scoped table is an input error, not a silent shortfall.
+  The dimension values are the one implemented vocabulary;
+  `implementation_scope` records the batch, not the row’s admission (`TG-33`). A
+  declared step with no supported row in the implemented table is an input
+  error, not a silent shortfall.
 - `03a` writes the table and records `support_schema_version` and
   `support_table_sha256` in `TaskQuotaPlan`.
 - The table is not copied into the release. It is a run input to the coverage
@@ -145,10 +184,12 @@ The census is a necessary bound, not an existence proof. The plan's supply check
 sums it over eligible programs; a target above that sum is a declared miss, not
 a construction deficit.
 
-That loss is not this derivation's to catch. `implementation_scope` comes from
-the requirement marks, not from the graphs, so a value inside the scope stays in
-the derivation even when the corpus never produces it. The release gate is
-`extraction_capability_coverage`
+That loss is not this derivation's to catch. The implemented vocabulary comes
+from the requirement marks and the constructor, not from the run’s graphs, so an
+implemented value stays in the derivation even when the corpus never produces
+it. `implementation_scope` is metadata for the batch that landed the implemented
+value. The
+release gate is `extraction_capability_coverage`
 ([`release-checks.md`](../../05-validate-and-export-release/release-checks.md#extraction-capability-coverage)),
 which compares the contract's declared capability cells with the cells the
 accepted graphs realize. `no_valid_construction` does not distinguish a grammar

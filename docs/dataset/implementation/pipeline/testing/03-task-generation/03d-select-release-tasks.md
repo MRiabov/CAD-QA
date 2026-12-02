@@ -43,9 +43,16 @@ recorded as a proposed `known_miss`, and the selection never accepts it without
 the owner.
 
 `test_03d_release_check_set` — the selected release satisfies the per-step
-answer-format mix, the per-split coverage and step mix, the 80% floor, the exact
-P0 step set, the clue-type and clue-reduction-form shares, the 10,000 floor, and
-the 1,000-program floor.
+answer-format mix, the per-split coverage and step mix, the 80% floor, the
+plan's declared step set, the clue-type and clue-reduction-form shares, the
+10,000 floor, and the 1,000-program floor.
+
+`test_03d_selection_keeps_implemented_values` — a candidate pool whose tasks use
+provenance and aggregation clues and a meaning the P0 label does not name keeps
+those tasks: the selection applies no `implementation_scope` filter (`TG-33`). A
+run whose only provenance tasks are the six definitions `03d` used to drop
+selects them. The manifest records `implementation_scope` as metadata, and the
+release check reads the plan's declared step set rather than a hardcoded 1–5.
 
 `test_03d_clue_repair` — after the passes, a selected candidate and an
 unselected candidate in the same split differ in their clue rows; the swap does

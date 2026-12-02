@@ -29,12 +29,14 @@ The table is derived from the constructor, using the rules in
 [`pipeline/03-task-generation/03b-construct-task-definitions/README.md`](pipeline/03-task-generation/03b-construct-task-definitions/README.md).
 It is not hand-authored, and `03b` does not read it to decide what to attempt.
 
-The derivation takes its supported dimension values from `implementation_scope`
-in the requirement priority marks and the step set from the balance policy. A
-dimension value above the release scope has no row, and a step outside the
-policy's step set has no row, so it is neither planned nor accepted. `03a`
-allocates task quotas from the same derivation, so the plan and these rows
-cannot disagree.
+The derivation takes its supported dimension values from the one implemented
+vocabulary and the step set from the balance policy
+([`TG-33`](pipeline/03-task-generation/decisions.md#tg-33--the-plan-uses-one-implemented-vocabulary-not-a-p0p1-release-boundary)).
+`implementation_scope` is metadata for the batch that landed a value, not a
+filter: a value the constructor implements has a row at every release. A value
+the constructor does not implement has no row, and a step outside the policy's
+step set has no row, so it is neither planned nor accepted. `03a` allocates task
+quotas from the same derivation, so the plan and these rows cannot disagree.
 
 Steps 6–10 are the P1 tail: the P0 policy stops at 5, and the P1 policy enables
 the tail. The step set is not a scope constant; adding 15 or 20 is a share-map
@@ -131,9 +133,13 @@ There are two artifacts, and they are different things:
   that a value became possible or impossible, and the reviewer asks which
   fixture or rule changed.
 - **Produced table.** `<run>/03a-allocate-task-quotas/support/support.parquet`,
-  written by `03a` from the same derivation and filtered to the run's
-  implementation scope. `05` reads this table; the release directory does not
-  contain it.
+  written by `03a` from the same derivation, carrying every implemented value.
+  `05` reads this table; the release directory does not contain it.
+- **Produced joint table.**
+  `<run>/03a-allocate-task-quotas/support/joint-support.parquet`, written by the
+  same derivation pass: one row per `(step, target_category, answer_meaning)`.
+  `03a` reads it for the plan and intersects it with each split's census; `05`
+  does not need it.
 
 The expected table is not re-derived on every run. A table that follows the
 current pool would change whenever a program was added or removed, which would
@@ -173,6 +179,46 @@ the witness is the lexicographically smallest `program_sha256`, so a rerun
 writes the same row. It is a reference, not a count: a supported cell means "at
 least one", not "enough for a quota". Capacity is the program capability census
 and the target ledger, not this table.
+
+The marginal row does not answer whether one task can carry both a category and
+a meaning at the same step. That is the joint table below.
+
+## The produced joint table
+
+The marginal table is a set of independent values. A task needs a category and
+an answer meaning at the same step, so the same derivation also writes
+`joint-support.parquet`:
+
+```go
+type JointSupportRow struct {
+	TaskReasoningStepCount int16            `parquet:"task_reasoning_step_count"`
+	TargetCategory         TargetCategory   `parquet:"target_category"`
+	AnswerMeaning          AnswerMeaning    `parquet:"answer_meaning"`
+	Supported              bool             `parquet:"supported"`
+	ReasonCode             *SupportReason   `parquet:"reason_code,optional"`
+	WitnessProgramSHA256   *string          `parquet:"witness_program_sha256,optional"`
+	WitnessClueTypes       []ClueType       `parquet:"witness_clue_types,list"`
+	WitnessReductionForms  []ReductionForm  `parquet:"witness_reduction_forms,list"`
+}
+```
+
+A row is supported only when the witness definition uses an implemented clue
+type and reduction form (`TG-32`). A witness that relies on a clue type the
+constructor does not implement supports neither the joint row nor its marginal
+rows. `WitnessClueTypes` and `WitnessReductionForms` are the observed values the
+witness carried; they are not a demand tuple and are not planned.
+
+The support row is split-independent: the fixtures do not belong to a release
+split. The **planned cell** adds the split after `03a` intersects this table
+with `program_census`, so the split is a plan column, not a support-table
+column. Writing one row per split here would duplicate every support row by the
+number of splits for no information
+([`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#joint-support-row)).
+
+The joint table carries the same metadata and schema version as the marginal
+table, plus the same `reason_code` enum. Its rows are a subset of the marginal
+cells: a joint row cannot be supported when either marginal value is
+unsupported at that step.
 
 The table carries no target share, quota, or task count. Balance numbers stay in
 `balance.yaml`, and actual counts are the release checks; a copy here would be a

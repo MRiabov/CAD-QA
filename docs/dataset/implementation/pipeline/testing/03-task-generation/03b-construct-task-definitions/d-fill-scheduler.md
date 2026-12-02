@@ -112,10 +112,10 @@ separate bounded probe.
 
 `test_03b_bounded_probe` — a program with measured maximum 5 and census bound 7
 probes at 6 with one witness. A cover at 6 sets the measured maximum to 6 and
-`probe_status = measured`; an exhausted search sets `probe_status = none` and
-leaves the measured maximum at 5; a cap-stopped search sets
-`probe_status = unknown_budget` and leaves it at 5. The probe spends one
-attempt and writes no definition.
+`probe_status = measured`; a complete search that finds no cover sets
+`probe_status = no_cover` and leaves the measured maximum at 5; a cap-stopped
+search sets `probe_status = search_budget` and leaves it at 5, and the cell
+stays eligible (`TG-36`). The probe spends one attempt and writes no definition.
 
 `test_03b_determinism_and_warm` — the same initial state and seed produce the
 same batches; a warm run starts from the final ledger and capability profiles
@@ -135,6 +135,28 @@ not a release: a P0 policy's support table has no row above step 5, and a plan
 that declares 7–9 needs a policy whose declared step set includes them and a
 support table with supported rows there. Steps 7–9 are release- and
 evaluation-critical; step 10 is optional.
+
+`test_03b_promoted_program_is_scheduled` — a plan revision adds a program and
+leaves every settled row's remaining count unchanged. The settled `no_request`
+and `accepted_miss` rulings for construction and capacity rows drop because the
+supply identity changed, and the next pass scores the new program. A resume with
+the same supply identity still does not retry a settled row. A demand-side
+`plan_conflict` ruling survives the supply change.
+
+`test_03b_step_quota_is_a_fill_dimension` — a split at its step-3 target is not
+scored at step 3 while step 2 is underfilled and the split total is short. The
+scheduler tracks `candidate_step_remaining[split][step]` and decrements it on
+acceptance; the split total is the sum of its step rows, not a substitute for
+them.
+
+`test_03b_budget_cut_does_not_cap_the_cell` — a cell whose last search stopped
+at `search_budget` or `attempt_gate` keeps its prior measured maximum and
+remains eligible; a later pass retries it with a larger per-request budget. Only
+a complete `no_cover` after all candidates were searched sets the hard maximum.
+
+`test_03b_unknown_construction_is_not_settled` — a construction underfill with
+no retryable stop detail records `unknown` and is scored in the next round; it
+is not recorded as a settled `no_request`.
 
 ## Implementation map
 
@@ -162,6 +184,10 @@ evaluation-critical; step 10 is optional.
 | `test_03b_determinism_and_warm` | `TestRowResumeAppendsARevisionAndSupersedes` and `TestPipelineEndToEndDevCacheReuses03bUnits` cover the row and dev-unit resume; `TestSchedulerColdRunIsDeterministic` and `TestSchedulerWarmRunContinuesFromTheAcceptedSet` cover the two determinism claims. |
 | `test_03b_plan_content_idempotence` | `TestSchedulerWarmRunContinuesFromTheAcceptedSet` covers the same-content no-op; `TestPipelineEndToEnd`'s replan subtest covers a version-only replan at the end-to-end level. |
 | `test_03b_scheduler_and_ledger_at_6_10` | `TestSchedulerAndLedgerAtStepsSixToTen` and `TestSchedulerRefusesStepsAboveThePlanMaximum`. |
+| `test_03b_promoted_program_is_scheduled` | `Test03bPromotedProgramIsScheduled` (scheduler) and `Test03bRunUsesAPromotedProgramAfterSupplyChange` (pass boundary). |
+| `test_03b_step_quota_is_a_fill_dimension` | `Test03bStepQuotaIsAFillDimension`. |
+| `test_03b_budget_cut_does_not_cap_the_cell` | `TestUpperBoundHonorsCompletionStatus` covers the completion status; the probe's demanded-step path is pinned by the same rule. |
+| `test_03b_unknown_construction_is_not_settled` | missing; the construction stop now records a completion status, but the ledger-side `unknown` ruling is still TG-31's follow-up. |
 
 ## What this does not prove
 

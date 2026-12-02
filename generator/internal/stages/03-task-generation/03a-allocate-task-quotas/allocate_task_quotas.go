@@ -178,10 +178,6 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		releaseStepQuotas[split] = stepQuotas(releaseSplits[split], shares, input.PlanSeed)
 		candidateStepQuotas[split] = stepQuotas(candidateSplits[split], shares, input.PlanSeed)
 	}
-	allocation := allocateQuotaTargets(
-		input.Balance, support, releaseStepQuotas, candidateStepQuotas,
-		releaseSplits, input.PlanSeed, oversampling,
-	)
 	acceptedByProgram := map[string]int{}
 	for _, task := range input.AcceptedTasks {
 		acceptedByProgram[task.ProgramSHA256]++
@@ -198,7 +194,14 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			break
 		}
 	}
+	// The split must be known before allocation: a joint cell is planned only
+	// when a program assigned to that split has a census bound for it (TG-32).
 	assignment := assignFamilySplits(familyIDs, capacities, releaseSplits, input.PlanSeed, pinnedFamilies)
+	support.censusBySplit = censusBySplit(entriesByProgram, programs, assignment)
+	allocation := allocateQuotaTargets(
+		input.Balance, support, releaseStepQuotas, candidateStepQuotas,
+		releaseSplits, input.PlanSeed, oversampling,
+	)
 
 	entityCounts := map[iocontracts.TargetCategory]int{}
 	familyAssignments := map[string]iocontracts.FamilyAssignment{}

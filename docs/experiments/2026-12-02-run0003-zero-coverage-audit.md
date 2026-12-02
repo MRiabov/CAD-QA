@@ -25,6 +25,22 @@ A value is a **zero** when the support table supports it at some P0 step and the
 release has no row for it. “Supported” below is the support-table row, not the
 requirement mark.
 
+This is a **P0 dev sample**. P1 is now active, and its vocabulary has five clue
+types and more answer meanings. The fix is not a second P1 support table:
+`TG-33` makes `implementation_scope` metadata over one implemented vocabulary,
+and `03d` no longer filters by scope. The constructor implements provenance but
+not aggregation yet, so aggregation has no support row until it is built.
+
+The P0 support table is also scope-leaky. It marks `operation` at steps 1–3, but
+operation at step ≥ 2 has no P0 clue; the witness must use provenance, which is
+P1. `supportRows` drops the out-of-scope clue row and keeps the operation target
+row, so a P1-clue definition witnesses a P0 cell. That is why the P0 table’s
+operation rows cannot be read as a P0 constructibility claim.
+
+The six provenance-clue definitions that `03d` dropped are a P0 scope-filter
+result; a run that keeps every implemented value should keep them. The operation
+value-answer census gap in `UF-7` and `MC-116` remains separate.
+
 ## Zeros
 
 | Dimension | Value | Support table | Release | Owner |
@@ -87,7 +103,10 @@ The plan’s quota targets are per dimension and necessary, not jointly
 sufficient; `c-quota-allocation.md` states that a set of rows that pass
 individually can still be jointly short. The target ledger records the result as
 capacity and construction deficits. This is the limitation `KI-DS-REQ-13`
-names, not a new contract gap.
+names, not a new contract gap. The plan-side response to that limitation is
+[`balance-joint-demand.md`](../../plans/dec/02/balance-joint-demand.md#d2--keep-hard-cell-first-add-a-joint-feasibility-check),
+which adds a plan-time feasibility check while keeping the hard-cell-first
+ranking.
 
 ## distance and angle are declared but unsupported
 
@@ -107,7 +126,9 @@ cannot carry either meaning regardless of the vocabulary view.
   warmups.
 - **`provenance`** is P1 (`DS-REQ-43`). `03b` constructed six provenance-clue
   definitions and all six passed validity; `03d` dropped them under the P0 scope
-  filter. The release zero is the scope decision, not a construction failure.
+  filter. For this P0 run the zero is the scope decision, not a construction
+  failure. A P1 run must keep them, and `03d::releaseScopeValues` must stop
+  hardcoding P0.
 - **`selected_in_earlier_clue`** is unsupported at every P0 step in the current
   support table, so its zero is an input state, not a release miss.
 
@@ -122,6 +143,13 @@ under `checks`. The clue-type 25% cap is `infeasible` at P0 because three clue
 types cannot sum above 75%; that arithmetic is recorded in
 [`task-balancing-work-list.md`](../../plans/nov/30/task-balancing-work-list.md),
 not here.
+
+This audit records the values and the release-level misses; it does not explain
+the non-zero skew. Three plan-design and fill-loop causes are separate: the plan
+leaves 58 construction rows with a terminal `no_request`, the 48 programs added
+by expansion rounds 6, 8, and 9 never produce a definition or a capability
+profile, and the fill has no per-step target. They are diagnosed in
+[`balance-joint-demand.md`](../../plans/dec/02/balance-joint-demand.md).
 
 ## Evidence
 

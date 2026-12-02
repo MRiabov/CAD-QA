@@ -95,6 +95,22 @@ type TaskReasoningStepSupportRow struct {
 	WitnessProgramSHA256   *string             `json:"witness_program_sha256"   parquet:"witness_program_sha256,optional"`
 }
 
+// JointSupportRow is one target category and answer meaning at one task
+// reasoning step count. A marginal row says a value is constructible
+// somewhere; this row says one task can carry both values at that step (TG-32).
+// It is split-independent: the split enters only when 03a intersects it with
+// the split's census.
+type JointSupportRow struct {
+	TaskReasoningStepCount int16               `json:"task_reasoning_step_count" parquet:"task_reasoning_step_count"`
+	TargetCategory         TargetCategory      `json:"target_category"          parquet:"target_category"`
+	AnswerMeaning          AnswerMeaning       `json:"answer_meaning"           parquet:"answer_meaning"`
+	Supported              bool                `json:"supported"                parquet:"supported"`
+	ReasonCode             *SupportReason      `json:"reason_code"              parquet:"reason_code,optional"`
+	WitnessProgramSHA256   *string             `json:"witness_program_sha256"   parquet:"witness_program_sha256,optional"`
+	WitnessClueTypes       []ClueType          `json:"witness_clue_types"       parquet:"witness_clue_types,list"`
+	WitnessReductionForms  []ClueReductionForm `json:"witness_reduction_forms"  parquet:"witness_reduction_forms,list"`
+}
+
 // SupportStepCounts returns the validated, ordered task reasoning step set the
 // support derivation observes. The set comes from the balance policy, not a
 // scope constant, so a new tier is a policy edit.
@@ -122,15 +138,22 @@ type SupportValue struct {
 	Value     string
 }
 
-// SupportVocabulary is the in-scope value set the derivation observes. P0, P1,
-// and P2 share the declared value set for now; a scope-specific value set is a
-// future addition, not a step-count constant.
+// SupportVocabulary is the implemented value set the derivation observes. It
+// is one vocabulary, shared by every release: implementation_scope is metadata
+// for the batch that landed a value, not a filter (TG-33).
 func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
 	switch scope {
 	case ScopeP0, ScopeP1, ScopeP2:
 	default:
 		return nil, &unsupportedScopeError{scope: scope}
 	}
+	return ImplementedSupportVocabulary(), nil
+}
+
+// ImplementedSupportVocabulary is the one vocabulary the constructor can emit,
+// independent of any release label. A value is added here when the constructor
+// implements it, not when a release wants it.
+func ImplementedSupportVocabulary() []SupportValue {
 	values := []SupportValue{}
 	for _, value := range []TargetCategory{
 		TargetOperation,
@@ -143,7 +166,7 @@ func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
 	} {
 		values = append(values, SupportValue{Dimension: SupportTargetCategory, Value: string(value)})
 	}
-	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison} {
+	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison, ClueProvenance} {
 		values = append(values, SupportValue{Dimension: SupportClueType, Value: string(value)})
 	}
 	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue} {
@@ -176,7 +199,7 @@ func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
 		values = append(values, SupportValue{Dimension: SupportAnswerFormat, Value: string(value)})
 	}
 	sortSupportValues(values)
-	return values, nil
+	return values
 }
 
 // SupportValuesFor returns the in-scope values of one dimension.

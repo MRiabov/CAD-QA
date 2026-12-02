@@ -64,30 +64,35 @@ and the fast loop uses only the graphs of active programs.
 
 An expansion round adds at most 20% of the current program pool. After three
 rounds, stop: every unfilled row of a class the slow loop serves records an
-`AcceptedMiss`, and every other class keeps the `no_request` ruling it already
-carries. The round's program count is
-`max(1, floor(pool_size * expansion_growth_share_per_round))`, so a 120-program
-pool asks for 24, a 144-program pool for 28, and a 172-program pool for 34. A
-round that would ask for more programs than the pool can still add records the
-shortfall as part of the same request.
+`AcceptedMiss`, and every other class keeps its ruling. The round's program
+count is `max(1, floor(pool_size * expansion_growth_share_per_round))`, so a
+120-program pool asks for 24, a 144-program pool for 28, and a 172-program pool
+for 34. A round that would ask for more programs than the pool can still add
+records the shortfall as part of the same request.
 
 `AcceptedMiss` records the target, the remaining count, the `MissReason`, the
-owner, and the plan version. The controller records `owner` as `dataset owner`
-when the stop rule ends the loop; an explicit owner acceptance replaces it.
+owner, the plan version, and the **supply identity** under which it was made.
+The supply identity is the program SHA set, the graph identities, the
+capability profile hash, the constructor version, and the support-table hash. A
+construction underfill with no retryable stop detail is `unknown`, not a
+terminal `no_request`; it stays schedulable (`TG-31`).
 
-Every decision also records the row's remaining count, so `03b` can tell a
-settled ruling from one whose demand has since grown: a row at or below the
-recorded count is not scheduled again, and a row whose count grew (a top-up, a
-revised target, or a deleted definition part) is. The round
-count and the growth cap are plan fields, not constants in `03c`: `03a`
-allocate task quotas stamps `expansion_rounds` and
+Every decision records the row's remaining count and supply identity, so `03b`
+can tell a settled ruling from one whose demand or supply has since changed: a
+row at or below the recorded count under the same supply is not scheduled
+again; a row whose count grew (a top-up, a revised target, or a deleted
+definition part) or whose supply changed is. When the supply identity changes,
+every settled `no_request` and `accepted_miss` ruling for a construction or
+capacity row is dropped; demand-side `plan_conflict` and structural rulings
+stay. The round count and the growth cap are plan fields, not constants in
+`03c`: `03a` stamps `expansion_rounds` and
 `expansion_growth_share_per_round` from `expansion` in `balance.yaml`.
 
 The controller does not re-resolve a settled ledger. When the ledger holds at
-least one decision and none of them is a pending program request or
-reassignment, a non-forced pass returns without re-entering `03b`: every row is
-already on a no-request ruling or an accepted miss, and re-resolving would
-repeat stages whose result cannot change. A forced pass bypasses the guard.
+least one decision, none of them is a pending program request or reassignment,
+and the supply identity is unchanged, a non-forced pass returns without
+re-entering `03b`. A new program pool, a new constructor, or a new support table
+is a reason to resolve again. A forced pass bypasses the guard.
 
 ## Deficit classes
 
@@ -96,13 +101,34 @@ here: `03b` records a class directly, and `03c` classifies what `03a` reports.
 
 | Class | Meaning | Response |
 |---|---|---|
-| `capability_deficit` | No program capability profile has the capability the target needs. | Read the measured program capability profiles from the program capability profile table, then `ProgramRequest` to `01b`. |
+| `capability_deficit` | No program can construct the target’s joint cell. | A plan-time support/census miss; do not request more programs unless the pool has a new capability. Read the measured capability profiles only as the `TG-37` fallback. |
 | `probe_deficit` | The bound state has no surviving point probe, so it supports no membership task. | Drop membership for that state and record the deficit. No request. |
 | `capacity_deficit` | A capable program exists, but split capacity or the per-program 1% cap leaves no room. | `ProgramReassignmentRequest` to `03a` first; `ProgramRequest` when the active pool has no unassigned family or unused capacity for the target, or when a reserve row satisfies a metadata-visible target the active pool cannot. |
 | `construction_deficit` | The request was underfilled or a search exhausted its budget. | A `raise_request_attempts` hint only when the stop detail is `attempt_gate`; `03b` applies it to that request, and the plan stores no family budget (`TG-23`). `search_budget` is a constructor-version change, not a retry; `answer_candidates_exhausted` and `no_cover` move the target or fix `03b`. |
 | `constructor_deficit` | The constructor cannot express the target at all. | Fix `03b`; neither loop helps. |
 | `plan_conflict` | A plan cap or bound blocks the target. | Reconcile the plan; expanding data will not remove the cap. |
 | `structural_deficit` | No valid task can express the target at that task reasoning step count. | Fix the plan or the task-definition rules. |
+
+### Capability is a cell, and the classifier is a fallback
+
+The plan should already remove an unconstructible joint cell: a supported cell
+with no program in the split is a plan-time `capability_deficit` (`TG-32`). The
+runtime classifier is a fallback for a cell that passed plan-time support and
+census and still failed. It reads the measured per-program capability profile as
+a three-valued proof (`TG-37`):
+
+- `Positive`: a capability profile for the same `(category, meaning, step)` with
+  `accepted_count > 0`, or a measured step at or above the requested step.
+- `Negative`: every eligible program was attempted at the requested step and
+  ended in terminal `no_cover` after all candidates were searched.
+- `Unknown`: no attempt, a budget cut, an attempt gate, a validity rejection,
+  or a stale capability profile.
+
+Only `Negative` is `capability_deficit`; `Unknown` stays a construction retry or
+probe. The row's own `AllocationDetail` is the strongest evidence. The family
+roll-up is a union, not a capability proof: it says some member can do
+something, not which member or which pairing. A capability profile row with 0
+accepted is not positive capability.
 
 ### Classifying an allocation detail
 

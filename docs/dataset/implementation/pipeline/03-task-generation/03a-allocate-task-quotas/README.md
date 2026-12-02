@@ -19,8 +19,9 @@ before task definitions are generated.
   per-program capability profiles from a previous pass,
   `ProgramReassignmentRequest` records from `03c`, and a top-up target from the
   controller (`--add-tasks N` → `release_task_count = accepted + N`).
-- Output: `TaskQuotaPlan`, the initialized `TargetLedger`, and the derived task
-  reasoning step support table at `support/support.parquet`.
+- Output: `TaskQuotaPlan`, the initialized `TargetLedger`, the derived task
+  reasoning step support table at `support/support.parquet`, and the joint
+  support table at `support/joint-support.parquet`.
 
 The plan's `seed` is the run's `plan_seed`; the run manifest records it. A plan
 revision is a new Parquet part keyed by `plan_version`, and resume reads the

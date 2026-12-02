@@ -72,32 +72,25 @@ The task is one task, counted in several quota targets. A quota target records:
 - `candidate_maximum`: candidate fill cap;
 - `priority`: coverage first, then balance, then volume.
 
-Plan five separate quota dimensions:
+Plan the **joint cell**, then project the marginal rows. The joint cell is
+`(split, task_reasoning_step_count, target_category, answer_meaning)`. It is the
+smallest unit the constructor resolves, and it is the unit the support table
+measures (`TG-32`). The task reasoning step quota is allocated over the joint
+cells. The quota rows are projections:
 
-- task target category;
-- clue type;
-- clue reduction form, as a coverage dimension in P0 and a balance dimension in
-  P1;
-- answer meaning;
-- answer format.
+- target category and answer meaning are sums over cells;
+- answer format is the meaning’s native format, not an independent input
+  (`TG-35`);
+- clue type and clue reduction form are observed outputs, not fill demand
+  (`TG-35`).
 
-Four of these carry a share and are allocated by the equations below. Clue
-reduction form is coverage-only in P0 (`DS-REQ-18`): its target count is the
-coverage floor of one clue occurrence per supported form at each step count, and
-it has no balance share, because a balance range is vacuous at a step count
-where a form cannot exist. Balance over clue reduction form is P1. This is a P0
-simplification, not a property of the release: coverage guarantees presence, not
-a useful mix, so one form can carry most clues and still pass.
+This is not the five-way cross-product. The joint cell is two-dimensional, and
+the format and clue rows are projections of it. A task contributes to one
+target category, one answer meaning, one task reasoning step count, and the
+format its meaning implies; its clues supply the observed clue rows.
 
-Do not create a full task target category × clue type × clue reduction form ×
-answer meaning × answer format cross-product. The requirements are independent:
-coverage and balance at each task reasoning step count, not every joint
-combination. A task contributes to one task target category, one answer format,
-one answer meaning, one task reasoning step count, and one or more clue
-occurrences; each task clue with a reference contributes its clue reduction
-form.
-
-Clue quotas are over clue occurrences, because one task has several task clues.
+Clue quotas are reporting rows over clue occurrences, because one task has
+several task clues. They are not a construction request.
 
 ## Allocation equations
 
@@ -140,15 +133,39 @@ independently and leave a residual. The global task reasoning step quota is
 the sum over splits, and the split task reasoning step quotas sum to the split
 task target.
 
-A step in the declared set must have a supported row in the scoped support
-table ([`a-support-derivation.md`](a-support-derivation.md)). A plan that
-declares 7–9 uses the 6–10 support vocabulary and rows through its highest
-step; a declared step above the scoped table is an input error, not a
-shortfall.
+A step in the declared set must have a supported row in the **implemented**
+support table ([`a-support-derivation.md`](a-support-derivation.md)). A plan
+that declares 7–9 uses the 6–10 support vocabulary and rows through its highest
+step; a declared step above the implemented table is an input error, not a
+shortfall. `implementation_scope` is metadata, not a filter (`TG-33`).
+
+### Joint cell allocation
+
+For each split and step, build the joint cell set from the support derivation
+(`a-support-derivation.md`) and keep a cell only when at least one program in
+the split has a census bound at that step. A cell with support but no eligible
+program is a plan-time `capability_deficit`; it is not a task target (`TG-32`).
+
+The admitted cells decide which values the step may demand: a category or answer
+meaning that appears in no admitted cell gets a zero target with
+`quota_target_unassigned` and is reported by the coverage check. The
+per-dimension allocation then sizes the admitted values by the equations below.
+It cannot demand a pair the joint set did not admit, so the run does not spend
+construction rounds on an impossible combination.
+
+The cell allocation enforces the split-wide caps on the projection, not on each
+step row independently. When the supported cells cannot meet a cap or floor,
+record that row `infeasible` with the cell set that proves it; do not write a
+per-step minimum that exceeds the task reasoning step quota or a format target
+that contradicts
+its meaning.
 
 ### Quota target counts
 
-For each split, task reasoning step count, and share-bearing quota dimension:
+The following equations project the cell plan into the marginal rows for each
+split, task reasoning step count, and share-bearing quota dimension (target
+category, answer meaning, and clue type). Answer format is not one of them: it
+is the native format of the meaning (`TG-35`):
 
 - `supported_values(s, d)` is the output of the support-table derivation; see
   [`a-support-derivation.md`](a-support-derivation.md). A value supported
@@ -169,16 +186,21 @@ the number of supported clue types. The target rows are per split; the release
 check reads the same split rows.
 
 The `+1` is the coverage minimum and is taken before the remainder allocation.
-This guarantees at least one task per supported task target category, answer
-meaning, and answer format, and at least one clue occurrence for each supported
-clue type. Clue reduction form gets the same coverage floor without a share: its
-target count is one clue occurrence per supported form at each step count where
-the task-definition rules mark it feasible.
+This guarantees at least one task per supported task target category and answer
+meaning, and at least one clue occurrence for each supported clue type. Answer
+format has no separate coverage floor: every meaning it carries already has one.
+When the policy floors sum above the step's task reasoning quota, no task set
+can meet them: the step records `coverage_infeasible` and its rows carry minimum
+0, so the next stage does not chase an impossible floor. Clue reduction form
+gets the same coverage floor without a share: its target count is one clue
+occurrence per supported form at each step count where the task-definition rules
+mark it feasible.
 
-Allocate the four share-bearing quota dimensions separately. Do not divide the
-task reasoning step quota by four and do not create a full task target category
-× clue type × clue reduction form × answer meaning × answer format
-cross-product.
+Project the three share-bearing quota dimensions from the cell plan; do not
+allocate them independently. Do not divide the task reasoning step quota by
+three and do not create a full task target category × clue type × clue reduction
+form × answer meaning × answer format cross-product. The two-dimensional joint
+cell is the allocation; the other rows are projections (`TG-32`, `TG-35`).
 
 If `supported_value_count` exceeds the available task or clue count, record
 `coverage_infeasible`; do not drop a supported value. A feasibility conflict
@@ -377,8 +399,9 @@ request. The target ledger records what construction actually accepted.
 ### Supply check
 
 A **cell** is one `QuotaTargetRef`: split, task reasoning step count, quota
-dimension, and dimension value. The supply check applies to the three
-task-count dimensions: target category, answer meaning, and answer format. A
+dimension, and dimension value. The supply check applies to the two task-count
+dimensions: target category and answer meaning. Answer format is the meaning's
+native format and is already bounded by the meaning supply (`TG-35`). A
 clue type and a clue reduction form are **occurrence** dimensions: their target
 counts clue occurrences, not tasks, and their supply is the clue list of the
 tasks that fill the parent cell. They are not construction requests and are not
@@ -445,11 +468,16 @@ with `remaining = 6`: the supply is the constructible part. A multiple-choice
 target is unassigned when every category in the split has fewer than five
 candidates.
 
-The check is per row and necessary, not sufficient. A task contributes one
-value in each dimension, and the per-program cap is shared across the rows, so
-a set of rows that pass individually can still be jointly short. The census is
-an upper bound and the measured capability profile is the lower bound; the
-target ledger records what construction accepted.
+The check is per row and necessary, not sufficient for the marginal rows. The
+authoritative check is the **joint cell**: a cell is planned only when the
+support derivation supports the `(category, meaning, step)` pair and at least
+one program in the split has a census bound at that step (`TG-32`). A cell with
+support but no eligible program is a plan-time `capability_deficit` with
+`remaining = 0`; it is not sent to `03b`. The marginal rows are projections of
+the planned cells, so a set of rows that pass individually cannot become a
+jointly short plan. The census is an upper bound and the measured capability
+profile is the lower bound; the target ledger records what construction
+accepted.
 
 `quota_target_infeasible` classifies as `capacity_deficit` in `03c`: the
 cell's programs can do the work, but the pool does not have enough remaining

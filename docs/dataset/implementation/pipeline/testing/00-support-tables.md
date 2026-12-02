@@ -61,23 +61,31 @@ unsupported, and the reviewer asks which fixture changed.
 
 The produced table is one Parquet file at
 `<run>/03a-allocate-task-quotas/support/support.parquet`, written by `03a`,
-over the scope's vocabulary and the policy's declared step set. It carries the
-same row schema as the expected table. `05` reads it and records its schema
-version and hash; the release directory does not contain a copy.
+over the one implemented vocabulary and the policy's declared step set. It
+carries the same row schema as the expected table. The same pass writes the
+split-independent joint table at
+`<run>/03a-allocate-task-quotas/support/joint-support.parquet`. `05` reads the
+marginal table and records its schema version and hash; the release directory
+does not contain a copy.
 
 ## Tier 1 — structural
 
 No fixtures, no geometry. For every row of the produced table:
 
-- every in-scope value at every step in the policy's declared step set has a
-  row, and no row is above the scope's vocabulary or outside the step set;
+- every implemented value at every step in the policy's declared step set has a
+  row, and no row is above the constructor's vocabulary or outside the step
+  set; `implementation_scope` is metadata, not the admission test (`TG-33`);
 - an unsupported cell carries a reason code from the closed set in
   `task-step-support.md`, a supported cell carries a witness fixture hash, and
   `reason_code` is null exactly when `supported` is true;
 - when several fixtures produce a cell, the witness is the smallest fixture
   `program_sha256`; when several reasons apply, the row carries the first in the
   contract's precedence order;
-- `implementation_scope` matches the requirement priority marks;
+- `implementation_scope` matches the requirement priority mark that landed the
+  quota value, and no row is filtered by it;
+- the joint table has one row per `(step, category, meaning)` at or below the
+  step set, a supported row's witness uses an implemented clue type and
+  reduction form, and the joint set is a subset of the marginal supported cells;
 - the table has one schema version and one row shape, and its metadata names the
   constructor version, the fixture set hash, and the scope; the plan records
   the balance policy whose step set produced the rows.

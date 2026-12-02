@@ -71,17 +71,20 @@ func Test03aQuotaTargetInfeasible(t *testing.T) {
 		t.Fatalf("feasible row details = %+v remaining = %d, want none/5", details, remaining[faceRef])
 	}
 
+	// An answer-format row is the meaning's native format (TG-35), so the
+	// supply check does not turn it into a second demand: the candidate counts
+	// the meanings already bound it.
 	choice := targets[:1]
 	choice[0].QuotaDimension = iocontracts.DimensionAnswerFormat
 	choice[0].DimensionValue = string(iocontracts.FormatMultipleChoice)
 	choice[0].CandidateTargetCount = 1
 	details, remaining = supplyCheck(PlanVersion, choice, programs, assignment, entries, 10, nil, nil)
 	choiceRef := quotaRef(iocontracts.SplitTrain, 3, iocontracts.DimensionAnswerFormat, string(iocontracts.FormatMultipleChoice))
-	if len(details) != 1 || details[0].detail != iocontracts.DetailQuotaTargetUnassigned {
-		t.Fatalf("multiple-choice details = %+v, want one quota_target_unassigned", details)
+	if len(details) != 0 {
+		t.Fatalf("a derived format row was supply-checked: %+v", details)
 	}
-	if remaining[choiceRef] != 0 {
-		t.Fatalf("multiple-choice remaining = %d, want 0", remaining[choiceRef])
+	if _, checked := remaining[choiceRef]; checked {
+		t.Fatalf("a derived format row got a supply remaining count")
 	}
 }
 

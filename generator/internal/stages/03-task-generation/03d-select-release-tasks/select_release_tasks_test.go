@@ -426,7 +426,7 @@ func TestDeterministicForAFixedPoolAndSeed(t *testing.T) {
 
 // TestImplementationScopeKeepsOnlyP0Values pins the scope filter: a value
 // outside the P0 vocabulary never enters a release selection.
-func TestImplementationScopeKeepsOnlyP0Values(t *testing.T) {
+func TestSelectionKeepsEveryImplementedValue(t *testing.T) {
 	plan := iocontracts.TaskQuotaPlan{
 		PlanVersion:      1,
 		ReleaseTaskCount: 1,
@@ -434,19 +434,22 @@ func TestImplementationScopeKeepsOnlyP0Values(t *testing.T) {
 			iocontracts.SplitTrain: {3: 1},
 		},
 		QuotaTargets: []iocontracts.QuotaTarget{
-			quota(iocontracts.DimensionAnswerFormat, string(iocontracts.FormatNumber), 3, 0, 1, 2),
+			quota(iocontracts.DimensionClueType, string(iocontracts.ClueProvenance), 3, 1, 1, 2),
 		},
 	}
 	pool := []iocontracts.TaskDefinition{
-		define("cadqatask:p0", spec{format: iocontracts.FormatNumber}),
-		define("cadqatask:p1", spec{format: iocontracts.FormatStructured}),
+		define("cadqatask:provenance", spec{clues: []iocontracts.ClueType{iocontracts.ClueProvenance}}),
+		define("cadqatask:unimplemented", spec{format: iocontracts.FormatStructured}),
 	}
 	output := selectionOf(t, plan, pool)
-	if contains(output.Selection.SelectedTaskIDs, "cadqatask:p1") {
-		t.Fatalf("a P1 answer format entered the release: %v", output.Selection.SelectedTaskIDs)
+	if !contains(output.Selection.SelectedTaskIDs, "cadqatask:provenance") {
+		t.Fatalf("the implemented provenance value was filtered out: %v", output.Selection.SelectedTaskIDs)
 	}
-	if !contains(output.Selection.UnselectedTaskIDs, "cadqatask:p1") {
-		t.Fatalf("the out-of-scope candidate is not recorded: %v", output.Selection.UnselectedTaskIDs)
+	if contains(output.Selection.SelectedTaskIDs, "cadqatask:unimplemented") {
+		t.Fatalf("an unimplemented answer format entered the release: %v", output.Selection.SelectedTaskIDs)
+	}
+	if !contains(output.Selection.UnselectedTaskIDs, "cadqatask:unimplemented") {
+		t.Fatalf("the unimplemented candidate is not recorded: %v", output.Selection.UnselectedTaskIDs)
 	}
 }
 

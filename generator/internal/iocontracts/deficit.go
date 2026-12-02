@@ -79,6 +79,11 @@ type TargetRow struct {
 type TargetLedger struct {
 	PlanVersion    int   `json:"plan_version"`
 	UpdateSequence int64 `json:"update_sequence"`
+	// SupplyIdentity names the program set, graphs, capability profiles,
+	// constructor, and support table the current ledger was scored against. A
+	// settled ruling is valid only under the identity it was made under; a
+	// changed identity reopens construction and capacity rulings (TG-31).
+	SupplyIdentity string `json:"supply_identity"`
 	// PlanContentSHA256 names the plan content without its version. A 03b pass
 	// with the same content is a no-op: a plan version bump alone must not
 	// construct new definitions (00-end-to-end.md#walking-skeleton).
@@ -193,6 +198,9 @@ type AcceptedMiss struct {
 	Reason         MissReason     `json:"reason"`
 	Owner          string         `json:"owner"`
 	PlanVersion    int            `json:"plan_version"`
+	// SupplyIdentity is the supply the miss was accepted under. A changed
+	// supply is a reason to resolve the row again (TG-31).
+	SupplyIdentity string `json:"supply_identity"`
 }
 
 // DeficitDecisionKind is the closed response to one ledger row.
@@ -214,7 +222,10 @@ type DeficitDecision struct {
 	// RemainingCount is the row's remaining count when the decision was made.
 	// A settled ruling (accepted miss or no request) applies only while the row
 	// has not gained demand; a larger remaining count reopens it.
-	RemainingCount int                         `json:"remaining_count"`
+	RemainingCount int `json:"remaining_count"`
+	// SupplyIdentity is the supply the ruling was made under. A settled ruling
+	// applies only while the ledger's identity still matches (TG-31).
+	SupplyIdentity string                      `json:"supply_identity"`
 	Reassignment   *ProgramReassignmentRequest `json:"reassignment,omitempty"`
 	ProgramRequest *ProgramRequest             `json:"program_request,omitempty"`
 	Miss           *AcceptedMiss               `json:"miss,omitempty"`

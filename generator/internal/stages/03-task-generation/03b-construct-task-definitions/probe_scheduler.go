@@ -33,6 +33,11 @@ func (s *fillScheduler) probeCandidates(program ProgramGraph, census iocontracts
 			continue
 		}
 		probeStep := row.MeasuredMaxTaskReasoningStepCount + 1
+		if row.CompletionStatus == iocontracts.CompletionSearchBudget || row.CompletionStatus == iocontracts.CompletionAttemptGate {
+			// The recorded maximum came from a budget cut, not a proof. Ask the
+			// demanded step with the retry's larger budget (TG-36).
+			probeStep = key.step
+		}
 		if probeStep < 1 || probeStep > key.step || probeStep > s.maxStep {
 			continue
 		}

@@ -13,7 +13,8 @@ READ:
 - `TargetLedger` → accepted counts per target
 - release policy → `release.tasks_min`, `release.splits`,
   `release.repair_swaps`, `release-checks.yaml`
-- release seed and implementation scope
+- release seed and the support-table hash; `implementation_scope` is recorded
+  metadata, not a filter
 
 TRANSFORM:
 
@@ -43,7 +44,7 @@ TRANSFORM:
 - never drop a supported value or a task to make a bound hold; the repair never
   trades a coverage minimum for a clue share
 - enforce the release check set: per-step answer-format mix, per-split coverage
-  and step mix, the 80% three-or-more-step floor, the exact P0 step set,
+  and step mix, the 80% three-or-more-step floor, the plan's declared step set,
   the 10,000 task floor, the 1,000-program floor, and one definition per prompt
   identity
 - use the shared release-check evaluator (`TG-19`), including its `infeasible`
@@ -51,8 +52,9 @@ TRANSFORM:
   `known_miss`
 - selection proposes a `known_miss` but never accepts one
 - record every candidate left out as an unselected candidate, not a failure
-- filter to the implementation scope: a dev policy may request P1 values, a
-  release keeps P0 values
+- keep every value the one implemented vocabulary supports; do not filter by
+  `implementation_scope` (`TG-33`). A P0 safety-net release is a smaller task
+  floor over the same vocabulary, not a filtered vocabulary
 
 WRITE:
 
@@ -60,8 +62,8 @@ WRITE:
   `repair_swaps`, and one outcome per target: target, release target count,
   release maximum, selected count, and a `SelectionDisposition` (`met`,
   `underfilled`, `infeasible`, `known_miss`) with a detail
-- the selection manifest inputs (release seed, policy hash, scope, candidate
-  oversampling, target-ledger hash)
+- the selection manifest inputs (release seed, policy hash, candidate
+  oversampling, target-ledger hash, support-table hash)
 
 ## Rules
 

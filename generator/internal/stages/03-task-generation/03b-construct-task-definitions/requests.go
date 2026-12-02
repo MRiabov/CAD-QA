@@ -88,6 +88,10 @@ type capabilityCount struct {
 	// answer, not an absent one (d-fill-scheduler.md#budgets-and-stop-details).
 	unresolved  int
 	probeStatus iocontracts.ProbeStatus
+	// completion and lastStop record why the cell stopped. A complete no_cover
+	// caps the cell; a budget cut or gate is unknown (TG-36).
+	completion iocontracts.CapabilityCompletion
+	lastStop   iocontracts.AllocationDetail
 }
 
 // probeDeficitTarget is the category row a membership request without a point

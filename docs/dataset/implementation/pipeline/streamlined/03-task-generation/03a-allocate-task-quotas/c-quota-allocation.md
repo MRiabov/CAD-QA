@@ -10,7 +10,9 @@ READ:
 
 - `release.tasks_min`, `candidate_oversampling` from the policy
 - `task_reasoning_step_share` and `dimensions` from the loaded policy
-- `supported_values(s, d)` and `conditional_share(s, d, v)`
+- `supported_values(s, d)`, the joint support rows from the derivation, and
+  `conditional_share(s, d, v)`
+- `program_census` → the split's eligible `(category, meaning, step)` bounds
 
 TRANSFORM:
 
@@ -24,18 +26,33 @@ TRANSFORM:
   - `release_step_quota[split][s] = largest_remainder(split_release_task_target[split], normalized_share)`
   - `candidate_step_quota[split][s] = largest_remainder(split_candidate_task_target[split], normalized_share)`
   - `subset = warmup` at step 1, `main` otherwise
-  - for each step `s` and share-bearing dimension `d`:
-    - `release_target_count = 1 + largest_remainder(release_step_quota[split][s] - supported_value_count, conditional_share)`
-    - `candidate_target_count` uses the same equation with
-      `candidate_step_quota[split][s]`
+  - build the joint cell set for the split and step from the support derivation;
+    keep a cell only when a program in the split has a census bound at that step
+  - a supported cell with no eligible program is a plan-time
+    `capability_deficit` with `remaining = 0`; it is not a task target
+  - a category or meaning in no admitted cell gets a zero target with
+    `quota_target_unassigned`; the marginal allocation sizes only admitted
+    values and cannot demand an unadmitted pair
+  - the marginal rows are sized as follows:
+    - for each step `s` and share-bearing dimension `d`:
+      - `release_target_count = 1 + largest_remainder(release_step_quota[split][s] - supported_value_count, conditional_share)`
+      - `candidate_target_count` uses the same equation with
+        `candidate_step_quota[split][s]`
+    - answer format is the meaning's native format (`TG-35`); it is not
+      allocated
+    - clue type and clue reduction form are observed outputs (`TG-35`); the
+      clue occurrence rows remain reporting rows
   - clue type uses the split's planned clue occurrence count at each level
   - clue reduction form is coverage-only in P0: one clue occurrence per
     supported form at each feasible step count
-  - identity and clue floors follow the canonical equations at both levels
+  - identity and clue floors follow the canonical equations at both levels;
+    when the policy floors sum above the task reasoning step quota, record
+    `coverage_infeasible` and carry minimum 0
   - bounds: release minimum and maximum from the policy at the split scope;
     candidate maximum is `ceil(candidate_oversampling * release_maximum)`
-  - target category, answer format, and answer meaning share one cap budget
-    per split across their step rows. Allocate the step rows high to low and cap
+  - target category and answer meaning share one cap budget per split across
+    their step rows; answer format is derived and reports a `cap_conflict`
+    instead of moving units. Allocate the step rows high to low and cap
     a row at the dimension value's remaining budget minus the coverage floor the
     earlier steps cannot avoid (one per supporting step, or the whole Task
     reasoning step quota when the dimension value is the only supported value
@@ -44,12 +61,13 @@ TRANSFORM:
     reasoning step total is kept
 - `supported_value_count > available task or clue count` →
   `coverage_infeasible`; never drop a supported value
-- a task-count target (category, meaning, or format) above the cell's supply
-  (`sum over eligible programs of min(candidate supply, remaining program
-  capacity)`) → `quota_target_infeasible` with `remaining = supply`; no eligible
-  program → `quota_target_unassigned` with `remaining = 0`; the plan target
-  stays. Clue and reduction-form rows are occurrence targets and are not
-  checked by this formula.
+- a task-count target (category or meaning) above the cell's supply
+  (`sum over eligible programs of min(candidate supply, remaining program capacity)`)
+  → `quota_target_infeasible` with `remaining = supply`; no eligible program →
+  `quota_target_unassigned` with `remaining = 0`; the plan target stays. Answer
+  format is not checked here: it is bounded by the meaning. Clue and
+  reduction-form rows are occurrence targets and are not checked by this
+  formula.
 
 WRITE:
 
@@ -95,8 +113,9 @@ TRANSFORM:
 - accept the plan only when each split's `release_step_quota` sums to its
   `split_release_task_target`, the split task targets sum to
   `release.tasks_min`, each split's `candidate_step_quota` sums to its
-  `split_candidate_task_target`, every supported value has a target of at least
-  1, every value is inside its bounds or a conflict is recorded, every family
+  `split_candidate_task_target`, every supported value has a target row (zero
+  for a value no admitted cell carries, with `quota_target_unassigned`), every
+  value is inside its bounds or a conflict is recorded, every family
   has exactly one split, every split capacity reaches its target or
   `split_capacity_short` is recorded, every target has a capable program or
   `quota_target_unassigned` is recorded, and every task-count target's new

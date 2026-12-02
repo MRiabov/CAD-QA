@@ -24,8 +24,9 @@ TRANSFORM:
     `structural_deficit`
   - `cap_conflict` → `plan_conflict`
   - `split_capacity_short`, `program_floor_short` → `capacity_deficit`
-  - `quota_target_unassigned` → `capability_deficit` when no measured capability
-    profile has the capability, otherwise `capacity_deficit`
+  - `quota_target_unassigned` → `capability_deficit`; the plan marks it from the
+    joint support and the pool census (`TG-32`), so the capability profile is a
+    fallback witness, not the plan's evidence
   - `attempt_gate`, `search_budget`, `answer_candidates_exhausted`, `no_cover` →
     `construction_deficit`
 - `DeficitClass` is closed:
@@ -33,10 +34,14 @@ TRANSFORM:
   constructor_deficit, plan_conflict, structural_deficit`
 - `MissReason` is closed: `no_eligible_program, no_spare_capacity,
   reserve_exhausted, expansion_rounds_exhausted`
-- capability lookup: read the family roll-up for a first check, then the
-  measured per-program capability profile; at least one program has the
-  capability → `capacity_deficit`; none → `capability_deficit`; a capability
-  that yields no valid task is a `construction_deficit` or `constructor_deficit`
+- capability lookup is the `TG-37` fallback for a cell that passed plan-time
+  support and census: `Positive` (a capability profile at the cell with
+  `accepted_count > 0`, or a measured step at the requested step), `Negative`
+  (every eligible program attempted at the requested step and ended in terminal
+  `no_cover`), or `Unknown` (no attempt, budget cut, attempt gate, validity
+  rejection, stale profile). Only `Negative` is `capability_deficit`; `Unknown`
+  stays a construction retry or probe. The family roll-up is a union, not a
+  proof
 - `capacity_deficit` → `ProgramReassignmentRequest` first; `ProgramRequest` when
   the active pool has no unassigned family or unused capacity for the target,
   or when a reserve row satisfies a metadata-visible target the active pool
@@ -86,11 +91,15 @@ TRANSFORM:
   stamped into the plan by `03a`
 - stop when the deficit is filled, the expansion budget is reached, the deficit
   is structurally infeasible, or the owner accepts the miss
-- every decision records the row's remaining count, so `03b` does not retry a
-  settled row at the same demand;
-- a settled ledger — at least one decision and no pending program request or
-  reassignment — returns without re-entering `03b`; a forced pass bypasses the
-  guard
+- every decision records the row's remaining count and supply identity, so
+  `03b` does not retry a settled row at the same demand and supply; a changed
+  supply drops the settled `no_request` and `accepted_miss` construction and
+  capacity rulings (`TG-31`)
+- a construction underfill with no retryable stop detail is `unknown`, not a
+  settled `no_request`
+- a settled ledger — at least one decision, no pending program request or
+  reassignment, and an unchanged supply identity — returns without re-entering
+  `03b`; a forced pass bypasses the guard
 - record every request, delta, and accepted miss with its plan version
 - write one `DeficitDecision` per ledger row, ordered by step, dimension, value,
   split, then program; replace an earlier decision set for the same plan

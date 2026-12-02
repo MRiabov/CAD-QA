@@ -202,6 +202,20 @@ const (
 // and cell. It is a Parquet table written by 03b and read by the next plan or
 // fill round; policy, seed, target, split, and family are scheduling inputs, not
 // identity (DS-ADR-07).
+// CapabilityCompletion is the closed completion status of one measured cell. It
+// separates a proved absence from a search that ran out of budget (TG-36): only
+// a complete `no_cover` may set a hard measured maximum.
+type CapabilityCompletion string
+
+const (
+	CompletionMeasured     CapabilityCompletion = "measured"
+	CompletionNoCover      CapabilityCompletion = "no_cover"
+	CompletionSearchBudget CapabilityCompletion = "search_budget"
+	CompletionAttemptGate  CapabilityCompletion = "attempt_gate"
+	CompletionRejected     CapabilityCompletion = "rejected"
+	CompletionNotAttempted CapabilityCompletion = "not_attempted"
+)
+
 type ProgramCapabilityProfile struct {
 	ProgramSHA256                     string         `parquet:"program_sha256"`
 	GraphIdentitySHA256               string         `parquet:"graph_identity_sha256"`
@@ -210,10 +224,15 @@ type ProgramCapabilityProfile struct {
 	AnswerMeaning                     AnswerMeaning  `parquet:"answer_meaning"`
 	MeasuredMaxTaskReasoningStepCount int            `parquet:"measured_max_task_reasoning_step_count"`
 	ProbeStatus                       ProbeStatus    `parquet:"probe_status"`
-	AttemptCount                      int            `parquet:"attempt_count"`
-	AcceptedCount                     int            `parquet:"accepted_count"`
-	ProbeSuccessRate                  float64        `parquet:"probe_success_rate"`
-	ExpectedAttempts                  int            `parquet:"expected_attempts"`
+	// CompletionStatus and LastStop say why the measured maximum is what it is.
+	// A `no_cover` cell is capped; a budget cut or gate is unknown and stays
+	// eligible for a larger per-request budget.
+	CompletionStatus CapabilityCompletion `parquet:"completion_status"`
+	LastStop         *AllocationDetail    `parquet:"last_stop,optional"`
+	AttemptCount     int                  `parquet:"attempt_count"`
+	AcceptedCount    int                  `parquet:"accepted_count"`
+	ProbeSuccessRate float64              `parquet:"probe_success_rate"`
+	ExpectedAttempts int                  `parquet:"expected_attempts"`
 }
 
 // ClueQuota is one planned clue-occurrence target.

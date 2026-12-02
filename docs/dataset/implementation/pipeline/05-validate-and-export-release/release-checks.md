@@ -219,9 +219,9 @@ distribution inside a split is a separate `share_target` check on
 step count is a miss even though the coverage union hides it.
 
 A per-split balance row counts only the tasks or clue occurrences in that split.
-The supported set is still the implementation-scope support table; it does not
-shrink with the split, because the question is whether the split realizes every
-value the implementation supports, not whether it supports a value by itself.
+The supported set is still the one implemented support table; it does not shrink
+with the split, because the question is whether the split realizes every value
+the implementation supports, not whether it supports a value by itself.
 A per-split `count_floor` counts distinct values in the split, a `set_equal`
 compares the split's observed set, and a `coverage` row compares the split's
 observed set with the same supported set. `scope: per_split` cannot measure the
@@ -239,9 +239,12 @@ table. That is how a zero is classified without shipping the matrix: a supported
 cell with zero tasks is a gap, an unsupported cell with a target is a policy
 defect, and a supported cell with a capacity shortfall is a deficit.
 
-"Supported" means supported by the release implementation scope, as the support
-tables record it. A value deferred to P1 has no row at that step count, and its
-absence is not a gap in a P0 release.
+"Supported" means supported by the one implemented vocabulary, as the support
+table records it (`TG-33`). `implementation_scope` is metadata for the batch
+that landed a value, not a filter: a value the constructor implements is
+supported at every release, and a value it does not implement has no row and is
+not a gap. A P0 safety-net release is a smaller task floor over the same
+vocabulary.
 
 A missing value makes the row a miss. A released value the support table does
 not support at that step count is also a miss: it means the release contains a
@@ -389,8 +392,10 @@ costs:
 
 `reported` exists for the rows `DS-REQ-18` makes non-blocking: the narrow clue
 reduction form mix is computed and reported in P0 so the imbalance is visible,
-and only the wide range can block. A `reported` miss is not a known miss,
-because there is nothing to accept.
+and only the wide range can block. It also carries the `step_count_range_p0`
+and `step_count_range_p1` rows: the plan's declared step set is the enforced
+shape, and the P0/P1 labels are reporting only (`TG-33`). A `reported` miss is
+not a known miss, because there is nothing to accept.
 
 Every `enforced` miss blocks until the owner accepts it. The PRD calls the step
 mix a target rather than a hard quota, and a target miss still goes to the
