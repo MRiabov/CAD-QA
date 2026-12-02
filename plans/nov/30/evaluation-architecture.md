@@ -232,7 +232,9 @@ with SandboxSession(
     skip_environment_setup=True,
     execution_timeout=15.0,
 ) as session:
-    result = session.execute_command("python -c 'import numpy; print(numpy.__version__)'")
+    result = session.execute_command(
+        "python -c 'import numpy; print(numpy.__version__)'"
+    )
 ```
 
 Verified:

@@ -61,9 +61,7 @@ class GoldStore:
         self.directory = directory
         self.reviewer = reviewer
         self._lock = threading.Lock()
-        self._paths = {
-            oracle.slug: path for path, oracle in load_oracles(directory)
-        }
+        self._paths = {oracle.slug: path for path, oracle in load_oracles(directory)}
         self._environment: Environment | None = None
 
     def verdict(

@@ -137,8 +137,9 @@ both are `2π·2 = 12.57` mm, so the clue keeps both and the answer is unique.
 
 The clue is necessary: dropping it leaves all 14 edge candidates. A second clue
 comparing the two circular edges would not narrow, because the answer group
-already holds both, so the two-step task is the longest one this target
-supports.
+already holds both, so the longest task this target supports is one clue. The
+task counts three steps: the clue's own step, one reference condition step for
+the cylindrical face the clue names, and the length answer step.
 
 ### 5. Centroid of a face, a position clue
 

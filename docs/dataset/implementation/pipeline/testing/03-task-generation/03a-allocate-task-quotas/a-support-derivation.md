@@ -69,9 +69,9 @@ error. The step set is policy, not a scope constant
 ([`DS-ADR-28`](../../../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
 
 **Blocked by [`03a Q1`](../../../../open-questions.md#p1):**
-the six fixtures support steps 1–7 and mark 8–10 `unknown_budget`, so the
-current table cannot prove the 8–9 part of this test. The test stays until the
-P1 support baseline is settled.
+the six fixtures now support steps 8 and 9 and mark step 10 `unknown_budget`, so
+the current table proves the 8–9 part of this test and cannot prove step 10. The
+test stays until the step-10 tier is settled.
 
 **TDD pin:** pins census reuse, the graph-hash key, and the single support
 derivation before `03a` exists.

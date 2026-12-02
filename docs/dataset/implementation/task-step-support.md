@@ -49,18 +49,27 @@ over plans that carry those targets, so a new tier needs no scheduler rewrite
 A task definition is a dependency chain:
 
 ```text
-graph observation -> clue step 1 -> clue step 2 -> ... -> answer step?
+graph observation -> clue step 1 -> ... -> clue step n
+                  -> reference condition steps -> answer step?
 ```
 
 The graph observation is input. It is not a task reasoning step. If the prompt
 states the observation as a numbered task clue, it becomes a clue step.
 
-Task reasoning step count is the number of task clue steps plus one if the task
-needs an answer step:
+Task reasoning step count is the number of task clue steps plus the number of
+reference condition steps plus one if the task needs an answer step. A clue's
+own condition is one clue step; an inline reference states one further condition
+and adds one step; a reference to an earlier clue's set adds none; a named
+reference set adds one step for its declaration condition and one for each set
+clue.
 
-- `observation -> A -> B -> C`, with `C` as the target identity: 3 steps.
+- `observation -> A -> B -> C`, with `C` as the target identity and no reference
+  condition: 3 steps.
 - The same chain, asking for a measurement of `C`: 4 steps.
 - `observation -> A`, asking for the identity of `A`: 1 step.
+- One relation clue whose reference is a filtered set, with a measurement
+  answer: 3 steps (one clue step, one reference condition step, one answer
+  step).
 
 A dimension value is **supported** at a task reasoning step count when the
 constructor produces at least one valid definition of exactly that many steps

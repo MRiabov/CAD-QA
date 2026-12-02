@@ -635,9 +635,7 @@ class Extractor:
                 points=literal_points(call, signature),
                 is_closed=is_closed,
                 cadquery_workplane_id=(
-                    receiver_binding.cadquery_workplane_id
-                    if receiver_binding
-                    else None
+                    receiver_binding.cadquery_workplane_id if receiver_binding else None
                 ),
                 call_span=span(call),
             )
@@ -655,9 +653,7 @@ class Extractor:
                 points=None,
                 is_closed=signature.method == "close",
                 cadquery_workplane_id=(
-                    receiver_binding.cadquery_workplane_id
-                    if receiver_binding
-                    else None
+                    receiver_binding.cadquery_workplane_id if receiver_binding else None
                 ),
                 call_span=span(call),
             )

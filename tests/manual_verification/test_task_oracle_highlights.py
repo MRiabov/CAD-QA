@@ -139,7 +139,7 @@ def test_non_geometric_target_has_no_highlight(oracles: dict[str, TaskOracle]) -
 def test_vertex_target_and_filtered_face_references(
     oracles: dict[str, TaskOracle],
 ) -> None:
-    scene = highlights(oracles, "stacked-vertex-position-step-5")
+    scene = highlights(oracles, "stacked-vertex-position-step-8")
 
     targets = _token(scene, "T")
     assert [key[0] for key in targets] == ["vertex"]
@@ -157,7 +157,7 @@ def test_vertex_target_and_filtered_face_references(
 def test_every_plus_x_reference_face_carries_the_label(
     oracles: dict[str, TaskOracle],
 ) -> None:
-    oracle = oracles["stacked-vertex-position-step-5"]
+    oracle = oracles["stacked-vertex-position-step-8"]
     shape = execute_program(oracle.program.text)
     plus_x = [face for face in shape.Faces() if _faces_axis(face, "+x")]
 

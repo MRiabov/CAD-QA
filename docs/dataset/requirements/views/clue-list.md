@@ -87,8 +87,8 @@ clue is the target clue string with the set in place of the target:
 | Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 |
 
 The declaration is not a clue; its condition is the reference's defining
-condition. Each set clue is one task clue step, so a set with `c` conditions
-adds `c - 1` steps.
+condition and one reference condition step. Each set clue is one task clue step,
+so a set with `c` conditions contributes `c` steps.
 
 ### Phrases for a second entity
 

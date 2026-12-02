@@ -16,7 +16,7 @@
     "target_category": "edge",
     "state_scope": "final",
     "possible_answer_count": 14,
-    "task_reasoning_step_count": 2,
+    "task_reasoning_step_count": 3,
     "answer_meaning": "length",
     "native_answer_format": "number",
     "answer_format": "number",

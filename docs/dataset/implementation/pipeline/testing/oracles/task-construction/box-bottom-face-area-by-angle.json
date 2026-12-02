@@ -30,7 +30,7 @@
     "question": "What is the area of the target face?",
     "state_scope": "final",
     "possible_answer_count": 6,
-    "task_reasoning_step_count": 2,
+    "task_reasoning_step_count": 3,
     "answer_meaning": "area",
     "native_answer_format": "number",
     "answer_format": "number",
@@ -116,7 +116,7 @@
     ],
     "answer_meaning": "area",
     "answer_format": "number",
-    "task_reasoning_step_count": 2
+    "task_reasoning_step_count": 3
   },
   "excluded": [],
   "notes": [

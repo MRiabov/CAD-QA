@@ -4,36 +4,40 @@ import (
 	"sort"
 )
 
-// chainSearch is one bounded search for a chain of exactly `length` facts that
-// leaves only the witness's answer group (TG-10, TG-13). "Exactly" is the
-// contract: every clue must narrow and be necessary, so a chain that covers the
-// wrong answers with fewer clues is a different, shorter task, and a longer one
-// would need a redundant clue.
+// chainSearch is one bounded search for a chain of exactly `clues` clues, of
+// which exactly `referenceClues` carry a reference condition, that leaves only
+// the witness's answer group (TG-10, TG-13). "Exactly" is the contract: every
+// clue must narrow and be necessary, so a chain that covers the wrong answers
+// with fewer clue steps is a different, shorter task, and a chain with more
+// steps would need a redundant clue.
 type chainSearch struct {
-	witness       int
-	length        int
-	possible      mask
-	projection    *projection
-	answerGroup   mask
-	expansions    int
-	maxExpansions int
-	exhausted     bool
-	answerStep    int
-	wanted        map[int]bool
-	harvests      map[int][]evaluatedClue
-	order         []evaluatedClue
-	chosen        []evaluatedClue
+	witness        int
+	clues          int
+	referenceClues int
+	references     int
+	possible       mask
+	projection     *projection
+	answerGroup    mask
+	expansions     int
+	maxExpansions  int
+	exhausted      bool
+	answerStep     int
+	wanted         map[int]bool
+	harvests       map[int][]evaluatedClue
+	order          []evaluatedClue
+	chosen         []evaluatedClue
 }
 
-// searchChain returns a chain of exactly `length` facts that excludes every row
-// outside the witness's answer group. The returned chain is in search order;
-// the caller reorders it canonically. exhausted reports that a cost constant
-// stopped the search before it proved that no chain exists. expansions is the
-// number of set intersections the search evaluated, so the cost measurement can
-// record the observed `max_cover_expansions`.
-func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions int) ([]evaluatedClue, bool, int) {
+// searchChain returns a chain whose clue and reference condition steps total
+// `clueSteps` and that excludes every row outside the witness's answer group.
+// The returned chain is in search order; the caller reorders it canonically.
+// exhausted reports that a cost constant stopped the search before it proved
+// that no chain exists. expansions is the number of set intersections the
+// search evaluated, so the cost measurement can record the observed
+// `max_cover_expansions`.
+func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, clueSteps, maxExpansions int) ([]evaluatedClue, bool, int) {
 	target, _, exhausted, expansions := searchChainWithHarvest(
-		possible, answerGroup, facts, projection, witness, length, maxExpansions, 0, nil,
+		possible, answerGroup, facts, projection, witness, clueSteps, maxExpansions, 0, nil,
 	)
 	return target, exhausted, expansions
 }
@@ -41,8 +45,15 @@ func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *
 // searchChainWithHarvest is searchChain plus demand-gated first-cover harvests.
 // A branch that covers before the target is a dead end for the target, so it
 // may fill a shorter step row without reducing the target row.
-func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, length, maxExpansions, answerStep int, wanted map[int]bool) ([]evaluatedClue, map[int][]evaluatedClue, bool, int) {
-	if length < 1 {
+//
+// The target is a number of clue and reference condition steps. The search
+// tries clue counts from the largest the bound allows down to the smallest that
+// can still reach the target with one reference condition per clue, and within
+// one clue count it requires exactly the missing number of reference-carrying
+// clues. The expansion budget is shared across the attempts.
+func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, clueSteps, maxExpansions, answerStep int, wanted map[int]bool) ([]evaluatedClue, map[int][]evaluatedClue, bool, int) {
+	maxClues, minClues, ok := clueStepBounds(projection, clueSteps)
+	if !ok {
 		return nil, nil, false, 0
 	}
 	ordered := make([]evaluatedClue, len(facts))
@@ -57,26 +68,36 @@ func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, p
 		}
 		return ordered[left].hash < ordered[right].hash
 	})
-	search := &chainSearch{
-		witness:       witness,
-		length:        length,
-		possible:      possible,
-		projection:    projection,
-		answerGroup:   answerGroup,
-		maxExpansions: maxExpansions,
-		answerStep:    answerStep,
-		wanted:        wanted,
-		harvests:      map[int][]evaluatedClue{},
-		order:         ordered,
-		chosen:        make([]evaluatedClue, 0, length),
+	harvests := map[int][]evaluatedClue{}
+	expansions := 0
+	for clues := maxClues; clues >= minClues; clues-- {
+		search := &chainSearch{
+			witness:        witness,
+			clues:          clues,
+			referenceClues: clueSteps - clues,
+			possible:       possible,
+			projection:     projection,
+			answerGroup:    answerGroup,
+			expansions:     expansions,
+			maxExpansions:  maxExpansions,
+			answerStep:     answerStep,
+			wanted:         wanted,
+			harvests:       harvests,
+			order:          ordered,
+			chosen:         make([]evaluatedClue, 0, clues),
+		}
+		used := make([]bool, len(ordered))
+		if search.descend(possible, used) {
+			result := make([]evaluatedClue, len(search.chosen))
+			copy(result, search.chosen)
+			return result, search.harvests, false, search.expansions
+		}
+		expansions = search.expansions
+		if search.exhausted {
+			return nil, harvests, true, expansions
+		}
 	}
-	used := make([]bool, len(ordered))
-	if search.descend(possible, used) {
-		result := make([]evaluatedClue, len(search.chosen))
-		copy(result, search.chosen)
-		return result, search.harvests, false, search.expansions
-	}
-	return nil, search.harvests, search.exhausted, search.expansions
+	return nil, harvests, false, expansions
 }
 
 // cluesNecessary decides the clue_necessary rule over the chosen chain: removing
@@ -112,14 +133,20 @@ func (s *chainSearch) cluesNecessary(final mask) bool {
 	return true
 }
 
+// stepCount is the task reasoning step count of the chosen chain before the
+// answer step is added for a harvest comparison.
+func (s *chainSearch) stepCount() int {
+	return len(s.chosen) + s.references + s.answerStep
+}
+
 // harvest records one first-cover chain for a shorter step only when the
 // scheduler said that row still has demand. The row is separate from the
 // target; the target search continues on other branches.
-func (s *chainSearch) harvest(current mask, depth int) {
+func (s *chainSearch) harvest(current mask) {
 	if len(s.wanted) == 0 {
 		return
 	}
-	step := depth + s.answerStep
+	step := s.stepCount()
 	if !s.wanted[step] {
 		return
 	}
@@ -141,7 +168,10 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		return false
 	}
 	depth := len(s.chosen)
-	if depth == s.length {
+	if depth == s.clues {
+		if s.references != s.referenceClues {
+			return false
+		}
 		// Candidates outside the witness's answer group must all be excluded;
 		// candidates that remain and share the answer are the answer-equivalent
 		// set (DS-REQ-15).
@@ -151,12 +181,19 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		return s.cluesNecessary(current)
 	}
 	if s.answerGroup.covers(current) {
-		s.harvest(current, depth)
+		s.harvest(current)
 		return false
 	}
-	remaining := s.length - depth
+	remaining := s.clues - depth
 	for index, fact := range s.order {
 		if used[index] {
+			continue
+		}
+		reference := referenceConditionSteps(fact.fact.reference)
+		if s.references+reference > s.referenceClues {
+			continue
+		}
+		if s.references+reference+(remaining-1) < s.referenceClues {
 			continue
 		}
 		next := current.with(fact.extension)
@@ -177,9 +214,11 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		}
 		used[index] = true
 		s.chosen = append(s.chosen, fact)
+		s.references += reference
 		if s.descend(next, used) {
 			return true
 		}
+		s.references -= reference
 		s.chosen = s.chosen[:len(s.chosen)-1]
 		used[index] = false
 	}

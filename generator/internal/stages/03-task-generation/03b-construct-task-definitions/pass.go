@@ -131,8 +131,8 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 				continue
 			}
 			pass.takeAttempt()
-			clueCount := request.steps - answerStepCount(request.meaning)
-			status, probeErr := pass.probeCover(projected, clueCount, request.searchBudget)
+			clueSteps := request.steps - answerStepCount(request.meaning)
+			status, probeErr := pass.probeCover(projected, clueSteps, request.searchBudget)
 			if probeErr != nil {
 				return outcome, probeErr
 			}
@@ -178,7 +178,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			outcome.failures = append(outcome.failures, failureRecord(program, "internal", projectionErr.Error()))
 			continue
 		}
-		clueCount := request.steps - answerStepCount(request.meaning)
+		clueSteps := request.steps - answerStepCount(request.meaning)
 		if projected.size() == 0 {
 			outcome.stops = append(outcome.stops, requestStop{
 				ref:       probeDeficitTarget(request),
@@ -188,7 +188,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			})
 			continue
 		}
-		if clueCount > 0 {
+		if clueSteps > 0 {
 			factSet, factErr := pass.evaluatedFactSet(projected)
 			if factErr != nil {
 				outcome.failures = append(outcome.failures, failureRecord(program, "internal", factErr.Error()))
@@ -214,7 +214,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 		if limit > pass.limits.Candidates {
 			limit = pass.limits.Candidates
 		}
-		maxClueSteps := maximumClueSteps(projected)
+		_, minClues, admissible := clueStepBounds(projected, clueSteps)
 		harvestedMax := 0
 		harvested := map[int]int{}
 		wanted := make(map[int]bool, len(request.harvestSteps))
@@ -270,10 +270,10 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 					continue
 				}
 			}
-			if clueCount > maxClueSteps {
+			if clueSteps > 0 && !admissible {
 				rejected := &rejection{
 					reason: "no_cover",
-					detail: fmt.Sprintf("%d clues exceed the %d-clue bound of the %d distinct answers", clueCount, maxClueSteps, projected.distinctAnswers(projected.all())),
+					detail: fmt.Sprintf("%d clue steps admit no clue count over the %d-clue bound of the %d distinct answers", clueSteps, maximumClueSteps(projected), projected.distinctAnswers(projected.all())),
 				}
 				rejections = append(rejections, *rejected)
 				pass.memo.store(key, memoEntryFor(iocontracts.TaskDefinition{}, rejected, nil, effectiveSearchCap))
@@ -283,10 +283,10 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			if factsErr != nil {
 				return outcome, factsErr
 			}
-			if len(facts) < clueCount {
+			if clueSteps > 0 && len(facts) < minClues {
 				rejected := &rejection{
 					reason: "no_cover",
-					detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount),
+					detail: fmt.Sprintf("%d candidates narrow, want at least %d clues", len(facts), minClues),
 				}
 				rejections = append(rejections, *rejected)
 				pass.memo.store(key, memoEntryFor(iocontracts.TaskDefinition{}, rejected, nil, effectiveSearchCap))
@@ -306,7 +306,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			attempted++
 			outcome.memoSearches++
 			pass.currentWanted = wanted
-			definition, rejected, constructErr := pass.constructWitness(projected, witness, clueCount, request.searchBudget)
+			definition, rejected, constructErr := pass.constructWitness(projected, witness, clueSteps, request.searchBudget)
 			pass.memo.store(key, memoEntryFor(definition, rejected, constructErr, effectiveSearchCap))
 			for _, harvestedDefinition := range pass.pendingHarvests {
 				if harvestAccepted >= request.harvestCap {

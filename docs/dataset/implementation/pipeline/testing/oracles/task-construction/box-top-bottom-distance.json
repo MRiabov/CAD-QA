@@ -30,7 +30,7 @@
     "question": "What is the shortest distance between the target face and the face touching the bottom of the axis-aligned bounding box?",
     "state_scope": "final",
     "possible_answer_count": 6,
-    "task_reasoning_step_count": 2,
+    "task_reasoning_step_count": 3,
     "answer_meaning": "distance",
     "native_answer_format": "number",
     "answer_format": "number",
@@ -127,7 +127,7 @@
     ],
     "answer_meaning": "distance",
     "answer_format": "number",
-    "task_reasoning_step_count": 2
+    "task_reasoning_step_count": 3
   },
   "excluded": [],
   "notes": [

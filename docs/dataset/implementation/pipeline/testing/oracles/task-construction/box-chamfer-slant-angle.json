@@ -30,7 +30,7 @@
     "question": "What is the angle between the target face and the face touching the back of the axis-aligned bounding box?",
     "state_scope": "final",
     "possible_answer_count": 10,
-    "task_reasoning_step_count": 3,
+    "task_reasoning_step_count": 5,
     "answer_meaning": "angle",
     "native_answer_format": "number",
     "answer_format": "number",
@@ -154,7 +154,7 @@
     ],
     "answer_meaning": "angle",
     "answer_format": "number",
-    "task_reasoning_step_count": 3
+    "task_reasoning_step_count": 5
   },
   "excluded": [],
   "notes": [

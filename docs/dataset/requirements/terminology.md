@@ -27,10 +27,11 @@ describe the user-visible outcome.
 | **Task target category** | Domain | The category of the task target. It is a coverage dimension, not a percentage-balance dimension at each task reasoning step count. |
 | **Task clue** | Domain | One numbered list item in the prompt that states a condition the answer must satisfy. |
 | **Task clue step** | Domain | The hidden graph operation that applies one task clue and reduces the set of possible answers. |
+| **Reference condition step** | Domain | The hidden operation that establishes one condition a task clue's reference states. An inline reference states one; a named reference set's declaration condition and each of its set clues are one each; a reference to an earlier clue's set states none. |
 | **Task answer step** | Domain | The hidden operation that produces the answer once the task target is identified. |
-| **Task reasoning step** | Domain | A task clue step or a task answer step. |
+| **Task reasoning step** | Domain | A task clue step, a reference condition step, or a task answer step. |
 | **Task reasoning step count** | Domain | The number of task reasoning steps a task requires. |
-| **Task solution sequence** | Domain | The ordered task clue steps and task answer step that solve the task. |
+| **Task solution sequence** | Domain | The ordered task clue steps, reference condition steps, and task answer step that solve the task. |
 | **Clue reduction form profile** | Internal | The ordered clue type and clue reduction form of every clue in one task. `In code:` `clue_reduction_form_profile`. |
 | **Answer format** | Domain | The form of the answer: multiple choice, number, integer, yes or no, 3D coordinate, bounding box, or structured object. |
 | **Multiple-choice choices** | Domain | The short list of options shown for a multiple-choice answer. |
@@ -116,9 +117,10 @@ magic word.
 | Task target category | task target + category | The category of the task target. |
 | Task clue | task + clue | A clue in a task prompt. |
 | Task clue step | task + clue + step | The hidden step that applies one task clue. |
+| Reference condition step | reference condition + step | The hidden step that establishes one condition a task clue's reference states. |
 | Task answer step | task + answer + step | The hidden step that produces the task answer. |
-| Task reasoning step | task + reasoning + step | A task clue step or a task answer step. |
-| Task solution sequence | task + solution + sequence | The ordered task clue steps and task answer step that solve the task. |
+| Task reasoning step | task + reasoning + step | A task clue step, a reference condition step, or a task answer step. |
+| Task solution sequence | task + solution + sequence | The ordered task clue steps, reference condition steps, and task answer step that solve the task. |
 | Task reasoning step count | task reasoning + step count | The number of task reasoning steps a task requires. |
 | Clue type | clue + `type` | The category of condition a task clue states. |
 | Answer meaning | answer + meaning | What the answer is about. |
@@ -206,6 +208,8 @@ Terms that were replaced because they were not composed from the domain:
 - Task text and choice descriptions use geometry or construction role, never
   variable names. The program text is the only place variable names appear.
 - The step that applies a task clue is a **task clue step**.
+- The step that establishes one condition a task clue's reference states is a
+  **reference condition step**.
 - The step that produces the answer is a **task answer step**.
 - The ordered steps that solve the task are the **task solution sequence**.
 - The form of the answer is the **answer format**.

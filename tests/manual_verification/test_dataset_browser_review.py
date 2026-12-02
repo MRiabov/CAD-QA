@@ -735,9 +735,7 @@ def test_control_records_read_and_page(tmp_path: Path) -> None:
     record = load_release_selection(selection)
     assert record is not None
     assert record.selected_count == 1 and record.unselected_count == 1
-    selection_page_value = release_selection_page(
-        selection, record, offset=0, limit=50
-    )
+    selection_page_value = release_selection_page(selection, record, offset=0, limit=50)
     assert selection_page_value.available is True
     assert selection_page_value.rows[0].disposition == "underfilled"
     assert "1 selected" in (selection_page_value.summary or "")

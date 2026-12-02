@@ -39,9 +39,9 @@ stop. A request whose candidates all stop unresolved records `search_budget`
 with the candidate count as its attempt count, not one.
 
 `test_03b_candidate_order` — candidates are ordered by their fact-set size and
-then by row order; a candidate with fewer facts than the clue count is rejected
-without a search. The order changes which task a quota reaches, not which chains
-exist.
+then by row order; a candidate with fewer facts than the smallest clue count the
+step target admits is rejected without a search. The order changes which task a
+quota reaches, not which chains exist.
 
 `test_03b_run_total_scales_with_the_target` — a zero `max_total_expansions` or
 `max_total_attempts` takes the per-candidate-task estimate times the plan's
@@ -100,10 +100,11 @@ watermark, not an independent budget.
 `test_03b_prune_infeasible_cell` — a question whose census bound is below the
 step, whose cell has no answerable candidate, or whose graph lacks the fact
 type is not sent to the constructor and spends no attempt; the row records
-`quota_target_unassigned`. A question whose graph necessary-clue bound is below
-the clue count, or whose witness has fewer true facts than the clue count,
-records `no_cover` and `rejected(no_cover)` in the memo without an attempt. A
-filtered question is not `proven_none`.
+`quota_target_unassigned`. A question whose step target admits no clue count
+inside the graph's necessary-clue bound, or whose witness has fewer true facts
+than the smallest admitted clue count, records `no_cover` and
+`rejected(no_cover)` in the memo without an attempt. A filtered question is not
+`proven_none`.
 
 `test_03b_no_ladder_in_normal_pass` — a failed request records its stop detail
 and does not run a ladder of extra searches; capability measurement is a

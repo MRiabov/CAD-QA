@@ -101,24 +101,27 @@ measurement.
 
 `test_03b_redundant_clue_rejected` — two assertions. A chain that adds a clue
 leaving the set exactly where it already was fails `clue_narrows`; the failure
-names that check, not a generic rejection. A three-step length request over the
-box with a hole yields no accepted definition, one `no_cover` failure row, and a
-deficit for the unfilled target: the one clue already leaves the two
-equal-length circular edges, so the second clue cannot narrow, and the search
-does not add a clue to reach the count.
+names that check, not a generic rejection. A length request whose clue-step
+target needs two target clues over the box with a hole yields no accepted
+definition, one `no_cover` failure row, and a deficit for the unfilled target:
+the one relation clue already leaves the two equal-length circular edges, so the
+second clue cannot narrow, and the search does not add a clue to reach the
+count. The three-step form of the same answer is the one-clue chain with one
+reference condition, which is accepted.
 
-`test_03b_first_cover_harvest` — a target four-step request whose DFS branch
-first covers the answer group after two clues emits a three-step task when the
-three-step row has remaining demand, and leaves the four-step target as a
-deficit. Extending that branch to four clues would fail `clue_necessary`, so the
-search must prune it. With the three-step row full, the same branch emits
-nothing and does not run the shorter chain's validity checks. The capacity is
+`test_03b_first_cover_harvest` — a target request whose clue-step count needs a
+third clue, and whose DFS branch first covers the answer group after two clues,
+emits a three-step task when the three-step row has remaining demand, and leaves
+the target as a deficit. Extending that branch to the target's third clue would
+fail `clue_necessary`, so the search must prune it. With the three-step row
+full, the same branch emits nothing and does not run the shorter chain's
+validity checks. The capacity is
 the smallest remaining count on the category, answer meaning, and answer format
 rows, capped by the program's remaining task capacity.
 
-`test_03b_harvest_not_target_substitution` — accepting a harvested three- or
-five-step task leaves the nine-step row's remaining count unchanged. The
-harvest fills only the row at its own step count.
+`test_03b_harvest_not_target_substitution` — accepting a harvested shorter task
+leaves the target row's remaining count unchanged. The harvest fills only the
+row at its own step count.
 
 **TDD pin:** pins the golden record, the validity record's closed set, the
 redundant-clue rejection, the demand-gated first-cover harvest, and the

@@ -473,7 +473,7 @@ func TestClueOccurrenceBudgetCoversTheSupportedClueTypes(t *testing.T) {
 				}
 				continue
 			}
-			baseline := plan.ReleaseStepQuotas[split][step] * (step - 1)
+			baseline := plan.ReleaseStepQuotas[split][step] * (step / 2)
 			if occurrences < baseline {
 				t.Fatalf("split %s step %d occurrences %d are below the answer-step baseline %d", split, step, occurrences, baseline)
 			}
@@ -624,8 +624,8 @@ func TestCensusDerivation(t *testing.T) {
 	}
 	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerVolume, 1)
 	assertBound(t, census, iocontracts.TargetSolidState, iocontracts.AnswerMembership, 1)
-	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerArea, 3)
-	assertBound(t, census, iocontracts.TargetEdge, iocontracts.AnswerLength, 3)
+	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerArea, 5)
+	assertBound(t, census, iocontracts.TargetEdge, iocontracts.AnswerLength, 5)
 	if census.StatesWithPointProbe != 1 {
 		t.Fatalf("states_with_point_probe = %d, want 1", census.StatesWithPointProbe)
 	}
@@ -651,7 +651,7 @@ func TestCensusIdentityStepsExcludeTheAnswerStep(t *testing.T) {
 	if err != nil {
 		t.Fatalf("derive census: %v", err)
 	}
-	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerIdentity, 4)
+	assertBound(t, census, iocontracts.TargetFace, iocontracts.AnswerIdentity, 8)
 }
 
 func assertBound(t *testing.T, census iocontracts.ProgramCapabilityCensus, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, want int) {

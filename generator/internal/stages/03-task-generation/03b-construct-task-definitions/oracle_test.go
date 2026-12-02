@@ -51,6 +51,27 @@ func Test03bTaskConstructionOracleRecords(t *testing.T) {
 	}
 }
 
+// recordClueSteps counts a record's clue steps plus the reference condition
+// steps its clues name. A descriptor whose filters name a clue id reads an
+// earlier clue's set and adds none; every other object or reference descriptor
+// states one inline condition.
+func recordClueSteps(clues []taskOracleClue) int {
+	steps := 0
+	for _, clue := range clues {
+		steps++
+		for _, descriptor := range []*taskOracleDescriptor{clue.Check.Object, clue.Check.Reference} {
+			if descriptor == nil {
+				continue
+			}
+			if _, earlier := descriptor.Filters["clue_id"]; earlier {
+				continue
+			}
+			steps++
+		}
+	}
+	return steps
+}
+
 func decodeTaskOracle(t *testing.T, path, slug string) taskOracleRecord {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -85,8 +106,12 @@ func decodeTaskOracle(t *testing.T, path, slug string) taskOracleRecord {
 	if iocontracts.AnswerMeaning(record.Task.AnswerMeaning) != iocontracts.AnswerIdentity {
 		answerStep = 1
 	}
-	if record.Task.TaskReasoningStepCount != len(record.Clues)+answerStep {
-		t.Fatalf("task_reasoning_step_count = %d, want %d clues plus %d", record.Task.TaskReasoningStepCount, len(record.Clues), answerStep)
+	want := recordClueSteps(record.Clues) + answerStep
+	if record.Task.TaskReasoningStepCount != want {
+		t.Fatalf("task_reasoning_step_count = %d, want %d clue steps, %d reference condition steps, and %d answer", record.Task.TaskReasoningStepCount, len(record.Clues), recordClueSteps(record.Clues)-len(record.Clues), answerStep)
+	}
+	if record.Covers.TaskReasoningStepCount != record.Task.TaskReasoningStepCount {
+		t.Fatalf("covers.task_reasoning_step_count = %d, task says %d", record.Covers.TaskReasoningStepCount, record.Task.TaskReasoningStepCount)
 	}
 	return record
 }

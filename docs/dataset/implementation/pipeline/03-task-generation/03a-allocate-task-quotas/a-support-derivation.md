@@ -157,14 +157,26 @@ the capability set, not to a support-table reason code.
 
 ## Open questions
 
-### Q1 — The P1 8–10 tail has no supported row
+### Q1 — The upper end of the P1 tail is still undecided
 
-**Question.** The coverage fixtures produce no 8-step task in any cell. Steps
-1–7 are supported (22 / 21 / 20 / 15 / 12 / 8 / 6 rows at steps 1–7), and every
-step-8 to step-10 row is `unknown_budget`: the search reached no decision there
-either way. The owner reports that 10-step tasks are readily findable. Is the
-six-fixture set the P1 support baseline, or should the derivation observe a
-broader set or a P1 clue vocabulary?
+**Question.** Under the 2026-12-01 condition-count measure, which step counts
+does the coverage fixture set support above step 5, and is the multi-step
+reference (`P1-W7`) still the route to the 8–10 tail?
+
+**Measurement (2026-12-01, P0 scope, steps 1–10).** The fixture set supports
+21 / 19 / 21 / 16 / 16 / 15 / 11 / 10 / 8 / 0 cells at steps 1–10. Steps 8 and
+9 are now supported by the existing vocabulary; step 10 is entirely
+`unknown_budget`. This re-measurement replaces the clue-count baseline (22 / 21
+/ 20 / 15 / 12 / 8 / 6 rows at steps 1–7, with every row at 8–10 undecided),
+which does not carry over.
+
+The step-8 cells are `edge` and `face` targets with `area` and `position`
+meanings, the `number` and `coordinate` formats, the `comparison`, `property`,
+and `relation` clue types, and the `filtered` form. Step 9 holds the `face`
+target with the same meanings and formats and the `comparison` and `relation`
+clues. The measurement's step counts are higher for the same clue chains because
+a reference condition now costs a step: a chain that measured 7 under the
+clue-count measure measures 8 or 9 here.
 
 **What is settled.**
 
@@ -177,68 +189,23 @@ broader set or a P1 clue vocabulary?
   ([`task-step-support.md`](../../../task-step-support.md#the-produced-table)).
 - The 6–10 release gate is separate and unchanged.
 
-**Why it is open.** Steps 8–10 are undecided, not absent: at the shipped
-20,000-expansion cap every row at those steps stopped on the cap. Two things
-decide them, and both are owner calls. Raising `max_cover_expansions` is a
-`scope-constants` and `constructor_version` change that invalidates
-definitions. The multi-step-reference contract is the other route, and it is
-`P1-W7` in the
+**Why it is still open.** Step 10 is undecided, not absent: at the shipped
+20,000-expansion cap every step-10 row stopped on the cap. Steps 8 and 9 no
+longer need `P1-W7`; the existing fact vocabulary and the condition-count
+measure produce them. Two things can decide step 10, and both are owner calls.
+Raising `max_cover_expansions` is a `scope-constants` and `constructor_version`
+change that invalidates definitions. The multi-step-reference contract remains
+the vocabulary route, and it is `P1-W7` in the
 [implementation plan](../../../../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list).
 
-The 2026-12-01 probes below ruled out the fixture set and a first, order-bound
-reading of the budget. They did not rule out the vocabulary at 8–10, and the
-step-7 row they read as absent turned out to be a search defect: the request
-ended at the first candidate whose search reached the cap, and the candidates
-were tried in row order rather than cheapest first. With both fixed, step 7 is
-supported by `edge/position` at the shipped cap.
+**What a resolution must settle.** Whether a declared step with no supported row
+is an `03a` input error, whether the release claims 8–9 now, and whether step 10
+stays `unknown_budget` or waits for `P1-W7` or a larger cap.
 
-A 2026-12-01 diagnostic raised the search budget on the richest fixture
-(`gusseted-lattice`) and its edge/position cell to 20k, 50k, 100k, 200k, 500k,
-1M, and 2M expansions, in row order from the first candidate. Steps 7–10
-produced no definition and every run consumed its whole budget. Read as a
-statement about that cell in that order, it says the first candidates are
-expensive; it does not say no chain exists, and the cheapest-first order does
-produce a 6-clue chain at the default cap.
-
-A second probe ran three cells on the dev sample's largest graph (`ce4c2291…`,
-1,665 edges and 698 faces) at steps 5–7 with 20k and 200k expansions, in row
-order. No step-6 or step-7 cell produced a definition; the only success was the
-edge-length target at step 5, from 4,008 expansions. A graph more than four
-times the size of the gusseted lattice therefore does not make the chain appear
-in row order, which is what the order fix addresses.
-
-**The cause, for 8 and above.** A clue must be necessary
-([`DS-REQ-34`](../../../../requirements/decisions.md#ds-req-34--every-task-clue-must-be-necessary)),
-and same-axis facts are nested: `centroid X > 5` followed by `centroid X > 10`
-leaves the second clue doing all the work, so the first is unnecessary and the
-task drops it. Most of the vocabulary is positional, so X, Y, and Z each
-support roughly one necessary clue, and a second clue on the same axis is
-either subsumed or turns the pair into a range. A chain grows by adding an
-independent axis — category, measurement, position, direction, relation,
-provenance. The relation axis cannot repeat either, because a clue may read the
-set an earlier clue left but not the set the clue matched: the binding never
-becomes a target
-([`task-structure.md`](../../../../requirements/task-structure.md#22-task-clue)
-section 2.2), so a relation chain stops after one hop. That bounds the axes
-somewhere near seven, which is where the table now stops; it is a hypothesis
-for 8–10, not a measurement.
-
-**Likely resolution.** The vocabulary grows through **multi-step references**:
-a clue may narrow a set that is not the target, and a later clue may refer to
-the set it left, chaining reference lookups. `task-structure.md` section 2.2
-and Q10 now define that scope as named reference sets: a declaration and a
-binding rather than a new clue type. It is `P1-W7`, the last item in P1 order,
-and it is where the 8–10 tiers come from unless an owner-approved cap increase
-decides them first.
-
-**What a resolution must settle.** The contract is settled (Q10): a task may
-bind named reference sets, each narrowed by its own clues and read by later
-ones. What remains is the tail: whether a declared step with no supported row is
-an `03a` input error, and whether the current narrowing is accepted for a dev
-sample.
-
-**To close it.** Either a step-8 task is reproduced and recorded, or the owner
-records that 8–10 stay `unknown_budget` and the release claims steps 1–7.
+**To close it.** Either a step-10 task is reproduced and recorded, or the owner
+records that step 10 stays `unknown_budget` and the release claims the highest
+contiguous supported tier. Steps 8 and 9 are supported and recorded, so the
+former "claims 1–7" fallback no longer applies.
 
 ## Resolved questions
 

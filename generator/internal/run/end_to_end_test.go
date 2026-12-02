@@ -202,8 +202,9 @@ func TestPipelineEndToEnd(t *testing.T) {
 		if definition.TaskReasoningStepCount < 1 || definition.TaskReasoningStepCount > 5 {
 			t.Fatalf("task %s has %d reasoning steps, want 1..5", row.TaskID, definition.TaskReasoningStepCount)
 		}
-		if definition.TaskReasoningStepCount != len(definition.TaskClues)+1 {
-			t.Fatalf("task %s step count does not match its clue list", row.TaskID)
+		if definition.TaskClueStepCount < len(definition.TaskClues) ||
+			definition.TaskReasoningStepCount != definition.TaskClueStepCount+1 {
+			t.Fatalf("task %s step count does not match its clue and reference condition steps", row.TaskID)
 		}
 		if row.TaskReasoningStepCount != definition.TaskReasoningStepCount || len(row.ClueTypes) != len(definition.TaskClues) {
 			t.Fatalf("task %s release step accounting differs from its definition", row.TaskID)

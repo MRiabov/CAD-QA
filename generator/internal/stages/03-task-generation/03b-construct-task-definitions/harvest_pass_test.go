@@ -8,9 +8,10 @@ import (
 )
 
 // Test03bHarvestAtPassLevel pins the pass-level harvest: a four-step request
-// whose branches first cover at three and two steps emits those shorter tasks,
-// leaves the four-step target as a deficit, and fills only the rows at the
-// harvest's own step count.
+// whose branches first cover at three and two steps emits those shorter tasks
+// at their own step counts, and the four-step target itself is filled by a
+// two-clue cover that carries one reference condition. Every accepted task
+// lands on the step row its own condition count gives it.
 func Test03bHarvestAtPassLevel(t *testing.T) {
 	faces := []syntheticFace{}
 	for index := 0; index < 8; index++ {
@@ -60,11 +61,11 @@ func Test03bHarvestAtPassLevel(t *testing.T) {
 	for _, definition := range outcome.definitions {
 		steps[definition.TaskReasoningStepCount]++
 	}
-	if steps[2] != 1 || steps[3] != 1 || steps[4] != 0 {
-		t.Fatalf("harvest steps = %v, want one each at 2 and 3 and none at 4", steps)
+	if steps[2] != 1 || steps[3] != 1 || steps[4] != 1 {
+		t.Fatalf("harvest steps = %v, want one each at 2, 3, and 4", steps)
 	}
-	if len(outcome.stops) != 1 || outcome.stops[0].detail != iocontracts.DetailNoCover || outcome.stops[0].remaining != 1 {
-		t.Fatalf("stops = %+v, want one no_cover for the four-step target", outcome.stops)
+	if len(outcome.stops) != 0 {
+		t.Fatalf("stops = %+v, want none for a filled four-step target", outcome.stops)
 	}
 
 	ledger := iocontracts.TargetLedger{}
@@ -81,9 +82,6 @@ func Test03bHarvestAtPassLevel(t *testing.T) {
 			continue
 		}
 		want := 1
-		if row.QuotaTarget.TaskReasoningStepCount == 4 {
-			want = 0
-		}
 		if row.AcceptedCount != want {
 			t.Fatalf("step-%d face accepted = %d, want %d", row.QuotaTarget.TaskReasoningStepCount, row.AcceptedCount, want)
 		}

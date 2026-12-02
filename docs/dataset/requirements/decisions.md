@@ -75,8 +75,10 @@ numbers are the citation keys and never change meaning.
   2026-11-24 revision is `DS-REQ-29`: the term is `clue reduction form`, the
   values are `filtered`, `selected_in_earlier_clue`, `aggregated`, and
   `cross_state`, and a reference is a set. The answer step is described by
-  `answer_meaning` and has no separate ladder. Task reasoning step count stays
-  the number of clues plus the answer step.
+  `answer_meaning` and has no separate ladder. Task reasoning step count is the
+  number of clue steps plus the reference condition steps plus the answer step.
+  A clue's own condition is one clue step; a condition its reference states is
+  one reference condition step (`DS-REQ-16`).
 - **Consequences:** `clue_reduction_form` belongs to the clue's reference
   binding, not to the clue, so the property clue type carries none. Coverage is
   checked per clue reduction form for clues that carry a reference; the clue
@@ -117,9 +119,11 @@ numbers are the citation keys and never change meaning.
   narrowing condition. Task clues are a numbered list in reasoning order. The
   number is presentation, not a task reasoning step count.
 - **Consequences:** The prompt renderer has one layout. A condition that removes
-  candidates is always a numbered task clue and counts as one task clue step. A
-  0-clue task is valid only when its category has one candidate in the bound
-  state scope, which `03b` construction enforces.
+  candidates is always a numbered task clue and counts as one task clue step; a
+  clue's reference conditions are counted separately (`DS-REQ-16`), so the
+  clue-to-step mapping is one way and not one-to-one. A 0-clue task is valid
+  only when its category has one candidate in the bound state scope, which `03b`
+  construction enforces.
 
 ---
 
@@ -278,8 +282,10 @@ numbers are the citation keys and never change meaning.
   the answer, compared with `same_answer` at the task's precision (`DS-REQ-15`).
   A clue that passes neither test is redundant: it is dropped and the task
   shortened, or the chain is rejected; it is never kept to reach a task
-  reasoning step count. The achievable step count of a chain is its number of
-  necessary clues plus the answer step.
+  reasoning step count. The achievable step count of a chain is its clue steps
+  plus its reference condition steps plus the answer step. Each target clue
+  consumes one distinct wrong answer, so `m` distinct answers support at most
+  `m - 1` target clues. A reference condition adds a step without consuming one.
 - **Consequences:** The validity record carries the check as `clue_necessary`
   beside `clue_narrows` (`TG-1`), and a definition that fails either is a
   failure row. A clue chain over a continuous answer needs a candidate set that
@@ -538,18 +544,26 @@ numbers are the citation keys and never change meaning.
   references.
 - **Context:** The previous step-count targets were mathematically inconsistent,
   and the earlier "difficulty level" label was ambiguous about what is counted.
-- **Decision:** A **task reasoning step** is either a task clue step or a task
-  answer step. **Task reasoning step count** is the number of task reasoning
-  steps, and it is at most 10. The target mix for steps 1 through 10 is 5%, 10%,
+- **Decision:** A **task reasoning step** is a task clue step, a reference
+  condition step, or a task answer step. **Task reasoning step count** is the
+  number of task reasoning steps, and it is at most 10. A reference condition
+  step is one condition a clue's reference states: an inline reference adds
+  one, a reference to an earlier clue's set adds none because that clue counted
+  it,
+  and a named reference set adds one for its declaration condition and one for
+  each set clue, so a set with `c` conditions adds `c` steps. A read of a named
+  set adds none. The target mix for steps 1 through 10 is 5%, 10%,
   30%, 25%, 15%, 7%, 4%, 2%, 1%, and 1%. At least 80% of the release needs three
   or more task reasoning steps. One-step tasks form the labeled warmup subset. A
-  value answer has at most 9 task clue steps; an identity answer has at most 10.
-  A task clue step narrows the answer candidates directly or through a named
-  reference set the answer depends on. A named set's defining condition is part
-  of the reference and is not a step; each extra condition is a set clue and a
-  step, so a set with `c` conditions adds `c - 1` task clue steps.
+  value answer has at most 9 non-answer steps; an identity answer has at most
+  10. A task clue step narrows the answer candidates directly or through a named
+  reference set the answer depends on. A named set's defining condition is a
+  reference condition step; each extra condition is a set clue and a step.
 - **Consequences:** A 10,000-task release contains about 500 warmup tasks and
-  8,500 tasks at three or more steps. Steps 6 through 10 are P1 and ship only
+  8,500 tasks at three or more steps. The step mix's meaning changed on
+  2026-12-01: a step counts a condition, not a clue statement, so the same task
+  statement carries more steps than under the clue-count measure. Steps 6
+  through 10 are P1 and ship only
   through the 6–10 release gate (`PRD.md` section 6.1). Product text says "task
   reasoning step count," not "difficulty level" or "reasoning depth."
 

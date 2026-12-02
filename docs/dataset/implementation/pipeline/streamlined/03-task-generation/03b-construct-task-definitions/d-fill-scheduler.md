@@ -49,7 +49,8 @@ TRANSFORM:
   - take at most `max(1, ceil(batch_size / active_programs))` requests per
     program
 - build one request's candidates in ascending order of the number of facts true
-  of them, then row order; a candidate with fewer facts than the clue count is
+  of them, then row order; a candidate with fewer facts than the smallest clue
+  count the step target admits is
   rejected without a search
 - a candidate whose search reaches `max_cover_expansions` is unresolved and the
   request continues with the next candidate inside its attempt budget; record

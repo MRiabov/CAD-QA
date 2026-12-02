@@ -278,8 +278,14 @@ func allocateMeaningTargets(
 		identityFloor = 1
 	}
 
-	releaseBaseline := releaseTotal * (step - 1)
-	candidateBaseline := candidateTotal * (step - 1)
+	// An answer-step task at step `step` has `step-1` clue and reference
+	// condition steps, so it holds at least ceil((step-1)/2) clues; an identity
+	// task has `step` such steps and at least ceil(step/2). An identity task
+	// replaces an answer-step task, so it adds the difference (0 or 1).
+	answerClues := step / 2
+	identityClues := (step + 1) / 2
+	releaseBaseline := releaseTotal * answerClues
+	candidateBaseline := candidateTotal * answerClues
 	releaseClueFloor := maxInt(0, supportedClueCount-releaseBaseline)
 	candidateClueFloor := maxInt(0, supportedClueCount-candidateBaseline)
 
@@ -311,8 +317,8 @@ func allocateMeaningTargets(
 			detail:      iocontracts.DetailClueCoverageInfeasible,
 		})
 	}
-	releaseOccurrences := releaseBaseline + releaseIdentity
-	candidateOccurrences := candidateBaseline + candidateIdentity
+	releaseOccurrences := releaseBaseline + releaseIdentity*(identityClues-answerClues)
+	candidateOccurrences := candidateBaseline + candidateIdentity*(identityClues-answerClues)
 
 	remainingRelease := releaseTotal - releaseIdentity
 	remainingCandidate := candidateTotal - candidateIdentity

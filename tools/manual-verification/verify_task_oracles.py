@@ -190,12 +190,8 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
         help="record a blocking rejection; runs no gold query",
     )
     parser.add_argument("--by", help="the person accepting or rejecting the record")
-    parser.add_argument(
-        "--at", help="the verdict date, YYYY-MM-DD; defaults to today"
-    )
-    parser.add_argument(
-        "--note", help="the rejection reason; required with --reject"
-    )
+    parser.add_argument("--at", help="the verdict date, YYYY-MM-DD; defaults to today")
+    parser.add_argument("--note", help="the rejection reason; required with --reject")
     parser.add_argument(
         "--timeout",
         type=int,

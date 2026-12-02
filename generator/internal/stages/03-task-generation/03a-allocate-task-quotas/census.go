@@ -327,7 +327,9 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 // stepBoundFor decides whether one answer meaning is supported on one category
 // and how long a chain the graph can carry. Identity uses the candidate count,
 // membership needs a surviving point probe, and a value answer uses the number
-// of distinct answers under same_answer. All cap at the release maximum.
+// of distinct answers under same_answer. Each necessary clue can carry one
+// inline reference condition, so a chain of k clues supports at most 2k clue
+// steps. All cap at the release maximum.
 func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, members []uuid.UUID) (iocontracts.TaskStepBound, bool, error) {
 	bound := iocontracts.TaskStepBound{TargetCategory: category, AnswerMeaning: meaning}
 	switch meaning {
@@ -336,8 +338,9 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 			return bound, false, nil
 		}
 		// The answer step is the choice itself, so an identity cell with n
-		// candidates carries at most n-1 clue steps (task-structure.md 2.2).
-		bound.MaxSteps = capSteps(len(members) - 1)
+		// candidates carries at most n-1 clues, each with at most one reference
+		// condition (task-structure.md 2.2 and 2.5).
+		bound.MaxSteps = capSteps(2 * (len(members) - 1))
 		return bound, true, nil
 	case iocontracts.AnswerMembership:
 		if !graph.hasPointProbe(category, members) {
@@ -358,7 +361,9 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 		}
 		distinct[text] = struct{}{}
 	}
-	bound.MaxSteps = capSteps(len(distinct))
+	// m distinct answers support m-1 clues, each with at most one reference
+	// condition, plus the answer step.
+	bound.MaxSteps = capSteps(2*(len(distinct)-1) + 1)
 	return bound, true, nil
 }
 

@@ -113,7 +113,8 @@ func mustTaskID(t *testing.T, definition iocontracts.TaskDefinition) string {
 }
 
 // Test03bNecessaryClueBound pins the m-distinct-answer bound: three distinct
-// answers support at most two clue steps, so a three-clue request is a
+// answers support at most two necessary clues, so at most four clue and
+// reference condition steps, and a request above that bound is a
 // no_cover/census exclusion and never a redundant clue.
 func Test03bNecessaryClueBound(t *testing.T) {
 	graph, _ := syntheticGraph(t, []syntheticFace{
@@ -136,12 +137,12 @@ func Test03bNecessaryClueBound(t *testing.T) {
 		Split:                    iocontracts.SplitTrain,
 	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
 	for witness := range projected.rows {
-		_, rejected, err := pass.constructWitness(projected, witness, distinct)
+		_, rejected, err := pass.constructWitness(projected, witness, maximumClueStepCount(projected)+1)
 		if err != nil {
 			t.Fatalf("construct witness %d: %v", witness, err)
 		}
 		if rejected == nil || rejected.reason != "no_cover" {
-			t.Fatalf("a %d-clue request at the bound returned %#v, want no_cover", distinct, rejected)
+			t.Fatalf("a request above the %d-step bound returned %#v, want no_cover", maximumClueStepCount(projected), rejected)
 		}
 		if !strings.Contains(rejected.detail, "bound") {
 			t.Fatalf("the no_cover detail %q does not name the necessary-clue bound", rejected.detail)
@@ -150,14 +151,19 @@ func Test03bNecessaryClueBound(t *testing.T) {
 
 	// The census excludes a step count above the bound before construction.
 	census := deriveCensus(graph)
-	if censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, distinct+1) {
-		t.Fatalf("the census supports %d steps on %d distinct answers", distinct+1, distinct)
+	if !censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, maximumTaskSteps(projected)) {
+		t.Fatalf("the census does not support its own %d-step bound", maximumTaskSteps(projected))
+	}
+	if censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, maximumTaskSteps(projected)+1) {
+		t.Fatalf("the census supports %d steps on %d distinct answers", maximumTaskSteps(projected)+1, distinct)
 	}
 
-	// A chain at the bound is accepted only when every clue is necessary.
+	// A target at the two-step bound is accepted only when every clue is
+	// necessary. Two clue steps may be one clue with a reference condition or
+	// two clues without one, so the clue count is at most the bound.
 	accepted := 0
 	for witness := range projected.rows {
-		definition, rejected, err := pass.constructWitness(projected, witness, distinct-1)
+		definition, rejected, err := pass.constructWitness(projected, witness, maximumClueSteps(projected))
 		if err != nil {
 			t.Fatalf("construct witness %d: %v", witness, err)
 		}
@@ -165,8 +171,11 @@ func Test03bNecessaryClueBound(t *testing.T) {
 			continue
 		}
 		accepted++
-		if len(definition.TaskClues) != distinct-1 {
-			t.Fatalf("a chain at the bound holds %d clues, want %d", len(definition.TaskClues), distinct-1)
+		if definition.TaskClueStepCount != maximumClueSteps(projected) {
+			t.Fatalf("a chain at the bound measures %d clue steps, want %d", definition.TaskClueStepCount, maximumClueSteps(projected))
+		}
+		if len(definition.TaskClues) > maximumClueSteps(projected) {
+			t.Fatalf("a chain at the bound holds %d clues, want at most %d", len(definition.TaskClues), maximumClueSteps(projected))
 		}
 		for index := 1; index < len(definition.TaskClues); index++ {
 			if definition.TaskClues[index].Result.AfterCount >= definition.TaskClues[index].Result.BeforeCount {

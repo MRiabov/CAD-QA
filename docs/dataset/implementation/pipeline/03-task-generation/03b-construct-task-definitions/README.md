@@ -64,8 +64,8 @@ task. It is not prompt text and not a loose task tuple. It is what `04` renders.
 | `answer_schema_version` | Version of the answer representation: the answer formats, the canonical text rules, and the answer evidence shape. Hashed by `answer_sha256`. |
 | `answer_evidence` | Typed `AnswerEvidence`: rule, references, the answer-equivalent count and shared answer, and the point probe. The full set stays in the definition; `04` copies the count and shared answer into the release column. |
 | `choice_pool` | The ordered, labeled options when multiple choice is planned: label, answer value (an entity answer for identity), the subject entity, the identity description point (the subject's centroid) or the non-identity typed distinguishing facts, and the P2 error mode. Empty otherwise. |
-| `task_clue_step_count`, `task_reasoning_step_count` | Step accounting. |
-| `geometry_required` | Whether at least one task reasoning step (a task clue step or the task answer step) depends on the built shape. Derived from the solution sequence in [`a-construction.md#geometry-requirement`](a-construction.md#geometry-requirement). |
+| `task_clue_step_count`, `task_reasoning_step_count` | Step accounting. `task_clue_step_count` counts clue steps and reference condition steps; `task_reasoning_step_count` adds the answer step when one is present. |
+| `geometry_required` | Whether at least one task reasoning step (a task clue step, a reference condition step, or the task answer step) depends on the built shape. Derived from the solution sequence in [`a-construction.md#geometry-requirement`](a-construction.md#geometry-requirement). |
 | `validity_record` | Typed check results and the answer-uniqueness result. A P1 `shortcut_resistance` entry carries the dependency operation count, the topology flag, the verdict, and the reason; no dependency chain is stored. |
 | `provenance` | Constructor version, seed, and input versions. Assignment, not content. |
 
@@ -225,8 +225,9 @@ unit recomputes.
   relation and a property is split into two task clues. A chain is not one task
   clue; it is one task clue per step. `task-structure.md` Q10 (2026-12-01)
   revises it to one target plus named reference sets, with each set clue and
-  each target clue one step and the declaration's defining condition not a step.
-  Task clues are rendered as numbered list items, not prose.
+  each target clue one step; the 2026-12-01 condition-count measure makes the
+  declaration's defining condition a reference condition step too. Task clues
+  are rendered as numbered list items, not prose.
 
 - **Q4.** *Resolved 2026-10-21.* Multiple choice is valid for every answer
   meaning; it is a presentation wrapper, not a separate answer meaning. The

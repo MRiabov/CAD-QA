@@ -24,7 +24,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
-| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
+| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The step-10 tier and any release that claims it | Steps 8 and 9 are supported; why is step 10 still `unknown_budget`, and is `P1-W7` or a cap increase the route? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
@@ -32,21 +32,20 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
-| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the 8–10 tiers | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
+| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 
 ## P1
 
-### 03a Q1 — P1 8–10 support baseline
+### 03a Q1 — the upper end of the P1 tail
 
-**Owner:** [`03a`][03a-support] · **Priority:** P1 · **Blocks:** the P1 8–10
-tail and any release that claims it.
+**Owner:** [`03a`][03a-support] · **Priority:** P1 · **Blocks:** the step-10
+tier and any release that claims it.
 
-**Question.** Steps 1–7 are supported over the six coverage fixtures (22 / 21 /
-20 / 15 / 12 / 8 / 6 rows); every step-8 to step-10 row is `unknown_budget`, so
-the search reached no decision there either way. The owner reports that
-10-step tasks are readily findable. Is the six-fixture set the P1 support
-baseline, or should the derivation observe a broader set or a P1 clue
-vocabulary?
+**Question.** Under the 2026-12-01 condition-count measure, the six coverage
+fixtures support 21 / 19 / 21 / 16 / 16 / 15 / 11 / 10 / 8 / 0 cells at steps
+1–10. Steps 8 and 9 are supported by the existing vocabulary; step 10 is
+entirely `unknown_budget`. Is `P1-W7` still the route to the tail, or should a
+cap increase decide step 10?
 
 **What is settled.** Support is an observation, not a grammar promise; the
 planned step set is policy and a declared step needs a supported row
@@ -54,19 +53,19 @@ planned step set is policy and a declared step needs a supported row
 an undecided cell is `unknown_budget`, never `no_valid_construction`
 ([`task-step-support.md`](task-step-support.md#the-produced-table)).
 
-**Why it is open.** Steps 8–10 are undecided rather than absent: every row
-there stopped on the 20,000-expansion cap. Two owner calls decide them, and
-they are different prices: raising `max_cover_expansions` is a
-`scope-constants` and `constructor_version` change that invalidates
-definitions; `P1-W7` (multi-step references) is the requirements contract that
-adds the axis instead of the budget. The reading that the vocabulary stops at 6
-was partly a search defect — the request ended at the first candidate that
-reached the cap, in row order — and step 7 is supported once that is fixed.
+**Why it is open.** Step 10 is undecided rather than absent: every step-10 row
+stopped on the 20,000-expansion cap. Steps 8 and 9 no longer wait on
+`P1-W7`; the reference condition's own step produces them from the existing
+fact vocabulary. Two owner calls decide step 10, and they are different prices:
+raising `max_cover_expansions` is a `scope-constants` and `constructor_version`
+change that invalidates definitions; `P1-W7` (multi-step references) is the
+requirements contract that adds the axis instead of the budget.
 
-**To close it.** Either reproduce a step-8 task and record it, or record that
-8–10 stay `unknown_budget` and the release claims steps 1–7. The canonical
+**To close it.** Either reproduce a step-10 task and record it, or record that
+step 10 stays `unknown_budget` and the release claims the highest contiguous
+supported tier (8 and 9 are supported). The canonical
 argument is in
-[`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-p1-810-tail-has-no-supported-row);
+[`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided);
 the verification point is `test_03a_p1_step_rows`. Then delete this entry.
 
 [03a-support]: pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions
@@ -206,8 +205,8 @@ recorded limitation.
 
 **Owner:**
 [`task-structure.md` §9](../requirements/task-structure.md#9-resolved-questions)
-· **Priority:** P1 · **Blocks:** `P1-W7`'s construction evidence and the 8–10
-tiers.
+· **Priority:** P1 · **Blocks:** `P1-W7`'s construction evidence and the step-10
+tier.
 
 **Question.** The contract is written (Q10). Can the constructor produce one
 7-step task with a named reference set on the dev sample and record it in the
@@ -220,8 +219,9 @@ support table?
   bound state, and one defining condition, narrowed by its own set clues, and
   read by later target clues (`task-structure.md` §2.2 and §9 Q10).
 - A set clue is one task clue step and must strictly shrink its set. The
-  declaration carries the set's one defining condition and is not a step, so a
-  set with `c` conditions adds `c - 1` steps. A later clue names the set as
+  declaration carries the set's one defining condition and is one reference
+  condition step, so a set with `c` conditions contributes `c` steps. A later
+  clue names the set as
   `face R1`, or `the face R1 from clue 2` when the version matters. The
   reduction form is `named_reference_set`.
 - A set clue is necessary only when removing it changes the final answer; the

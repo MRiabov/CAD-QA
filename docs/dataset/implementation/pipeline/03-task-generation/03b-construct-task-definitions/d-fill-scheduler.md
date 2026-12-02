@@ -367,13 +367,14 @@ search).
 3. **The graph has no fact type the answer meaning reads.** When the cell's
    evaluated fact set is empty, the request records `quota_target_unassigned`
    and no attempt.
-4. **The graph's necessary-clue bound is below the clue count.** When
-   `maximumClueSteps < clueCount`, the witness records `no_cover` with no
-   attempt; the bound is a structural property of the distinct answers, not a
-   search result.
-5. **The witness has fewer true facts than the clue count.** The witness
-   records `no_cover` with no attempt; the memo stores `rejected(no_cover)`, so
-   a later pass does not repeat it.
+4. **The graph's necessary-clue bound is below the smallest clue count the
+   step target admits.** The target admits clue counts from
+   `ceil(clue_steps / 2)` to `min(clue_steps, maximumClueSteps)`; when that
+   range is empty, the witness records `no_cover` with no attempt. The bound
+   is a structural property of the distinct answers, not a search result.
+5. **The witness has fewer true facts than the smallest clue count the step
+   target admits.** The witness records `no_cover` with no attempt; the memo
+   stores `rejected(no_cover)`, so a later pass does not repeat it.
 
 Filters 1–3 are request-level and record their detail once on the row. Filters
 4–5 are question-level. A `no_cover` from a filter is a structural rejection,

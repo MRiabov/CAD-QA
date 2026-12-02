@@ -178,12 +178,13 @@ func (p *constructionPass) takeAttempt() {
 
 // constructWitness searches for a chain of exactly clueCount clues and returns
 // the definition, a rejection, errSearchBudget, or errConstructionBudget.
-func (p *constructionPass) constructWitness(projected *projection, witness, clueCount int, searchBudgets ...int) (iocontracts.TaskDefinition, *rejection, error) {
+// clueSteps is the target's clue and reference condition step count.
+func (p *constructionPass) constructWitness(projected *projection, witness, clueSteps int, searchBudgets ...int) (iocontracts.TaskDefinition, *rejection, error) {
 	searchBudget := 0
 	if len(searchBudgets) > 0 {
 		searchBudget = searchBudgets[0]
 	}
-	chain, harvests, rejected, err := p.searchCover(projected, witness, clueCount, searchBudget)
+	chain, harvests, rejected, err := p.searchCover(projected, witness, clueSteps, searchBudget)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
@@ -192,7 +193,7 @@ func (p *constructionPass) constructWitness(projected *projection, witness, clue
 	if rejected != nil {
 		return iocontracts.TaskDefinition{}, rejected, nil
 	}
-	if clueCount == 0 {
+	if clueSteps == 0 {
 		return p.definitionFor(projected, witness, nil, possible)
 	}
 	definition, rejected, err := p.definitionFor(projected, witness, canonicalChain(possible, chain), possible)
@@ -227,8 +228,8 @@ func (p *constructionPass) witnessFacts(projected *projection, witness int) ([]e
 // probeCover runs the bounded cover search at one probe step and reports only
 // whether a first cover exists. It writes no definition and runs no validity
 // check: the probe measures the cell, not a task.
-func (p *constructionPass) probeCover(projected *projection, clueCount, searchBudget int) (iocontracts.ProbeStatus, error) {
-	_, _, rejected, err := p.searchCover(projected, 0, clueCount, searchBudget)
+func (p *constructionPass) probeCover(projected *projection, clueSteps, searchBudget int) (iocontracts.ProbeStatus, error) {
+	_, _, rejected, err := p.searchCover(projected, 0, clueSteps, searchBudget)
 	if errors.Is(err, errSearchBudget) {
 		return iocontracts.ProbeUnknownBudget, nil
 	}
@@ -244,13 +245,14 @@ func (p *constructionPass) probeCover(projected *projection, clueCount, searchBu
 // searchCover is the shared bounded cover search. It records one cost sample,
 // returns the chain and any shorter first covers, and reports a structural
 // rejection or errSearchBudget. A nil chain with no rejection is the direct
-// binding's zero-clue cover.
-func (p *constructionPass) searchCover(projected *projection, witness, clueCount, searchBudget int) ([]evaluatedClue, map[int][]evaluatedClue, *rejection, error) {
+// binding's zero-clue cover. clueSteps is the target's clue and reference
+// condition step count, not a clue count.
+func (p *constructionPass) searchCover(projected *projection, witness, clueSteps, searchBudget int) ([]evaluatedClue, map[int][]evaluatedClue, *rejection, error) {
 	p.pendingHarvests = nil
 	p.costs = append(p.costs, constructionCost{
 		Category:   projected.category,
 		Meaning:    projected.meaning,
-		Steps:      clueCount + answerStepCount(projected.meaning),
+		Steps:      clueSteps + answerStepCount(projected.meaning),
 		Candidates: projected.size(),
 	})
 	if projected.rows[witness].text == unmeasuredAnswerText {
@@ -258,13 +260,7 @@ func (p *constructionPass) searchCover(projected *projection, witness, clueCount
 	}
 	possible := projected.all()
 	group := projected.answerGroup(witness)
-	if clueCount > maximumClueSteps(projected) {
-		return nil, nil, &rejection{
-			reason: "no_cover",
-			detail: fmt.Sprintf("%d clues exceed the %d-clue bound of the %d distinct answers", clueCount, maximumClueSteps(projected), projected.distinctAnswers(possible)),
-		}, nil
-	}
-	if clueCount == 0 {
+	if clueSteps == 0 {
 		// The direct binding names one candidate: a category with one instance.
 		if possible.count() != 1 {
 			return nil, nil, &rejection{reason: "target_binding_unambiguous", detail: "the direct binding resolves to more than one entity"}, nil
@@ -274,20 +270,23 @@ func (p *constructionPass) searchCover(projected *projection, witness, clueCount
 		}
 		return nil, nil, nil, nil
 	}
+	if _, _, ok := clueStepBounds(projected, clueSteps); !ok {
+		return nil, nil, &rejection{
+			reason: "no_cover",
+			detail: fmt.Sprintf("%d clue steps exceed the %d-step bound of the %d distinct answers", clueSteps, maximumClueStepCount(projected), projected.distinctAnswers(possible)),
+		}, nil
+	}
 	facts, err := p.witnessFacts(projected, witness)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	p.recordCost(func(sample *constructionCost) { sample.Facts = len(facts) })
-	if len(facts) < clueCount {
-		return nil, nil, &rejection{reason: "no_cover", detail: fmt.Sprintf("%d candidates narrow, want %d clues", len(facts), clueCount)}, nil
-	}
 	maxExpansions := p.limits.Expansions
 	if searchBudget > 0 && searchBudget < maxExpansions {
 		maxExpansions = searchBudget
 	}
 	chain, harvests, exhausted, expansions := searchChainWithHarvest(
-		possible, group, facts, projected, witness, clueCount, maxExpansions,
+		possible, group, facts, projected, witness, clueSteps, maxExpansions,
 		answerStepCount(projected.meaning), p.currentWanted,
 	)
 	p.recordCost(func(sample *constructionCost) { sample.Expansions = expansions })
@@ -297,7 +296,7 @@ func (p *constructionPass) searchCover(projected *projection, witness, clueCount
 	if chain == nil {
 		return nil, harvests, &rejection{
 			reason:     "no_cover",
-			detail:     fmt.Sprintf("no %d-clue chain leaves the answer unique", clueCount),
+			detail:     fmt.Sprintf("no chain of %d clue steps leaves the answer unique", clueSteps),
 			provenNone: true,
 		}, nil
 	}
@@ -435,7 +434,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
-	steps, subset, err := p.stepAssignment(len(chain) + answerStepCount(projected.meaning))
+	steps, subset, err := p.stepAssignment(chainClueStepCount(chain) + answerStepCount(projected.meaning))
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
@@ -524,7 +523,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		ScoringRule:              scoring,
 		AnswerSchemaVersion:      AnswerSchemaVersion,
 		AnswerEvidence:           evidence,
-		TaskClueStepCount:        len(taskClues),
+		TaskClueStepCount:        chainClueStepCount(chain),
 		TaskReasoningStepCount:   steps,
 		GeometryRequired:         geometryRequired(taskClues, projected.meaning),
 		ValidityRecord:           validity.record,

@@ -208,18 +208,24 @@ require the near-miss audit.
 ## 6. Task reasoning step count
 
 Task reasoning step count is the number of task reasoning steps a task needs. It
-is a count of the task solution sequence, not a score or a label.
+is a count of the task solution sequence, not a score or a label. A task
+reasoning step is one condition the solver must establish: a task clue step, a
+reference condition step, or a task answer step
+([`DS-REQ-16`](decisions.md#ds-req-16--task-reasoning-step-count-is-the-only-measure)).
+A relation clue such as "adjacent to a face facing +z" is one clue step and one
+reference condition step, because the solver must first establish which faces
+face +z. A property clue about the target alone is one step.
 
-- **1 step**: exactly one task clue step with an identity answer, or exactly one
-  task answer step about a task target the question identifies directly (for
-  example, the final solid state). This is the warmup subset and the curriculum
-  entry point (P0).
+- **1 step**: exactly one task clue step with an identity answer and no
+  reference condition, or exactly one task answer step about a task target the
+  question identifies directly (for example, the final solid state). This is
+  the warmup subset and the curriculum entry point (P0).
 - **2 to 5 steps**: the main benchmark range (P0). The LLM model must combine
   task clues about geometry, relationships, measurements, or operations.
 - **6 to 10 steps**: the hard benchmark range (P1). These tasks use the same
-  task structure and validity rules as the main range, with a longer clue chain.
-  They enter the thesis release only when the 6–10 release gate in section 6.1
-  passes.
+  task structure and validity rules as the main range, with a longer clue chain
+  or with reference conditions. They enter the thesis release only when the 6–10
+  release gate in section 6.1 passes.
 
 There is no 0-step task. A direct lookup is a 1-step task with an answer step,
 not a task with no reasoning step.
@@ -266,7 +272,7 @@ tier that passed and does not claim the failed tier. The fallback is 1–5.
 | **R-1** | Every answer is correct. | The answer is produced by running the CadQuery program or derived by an exact rule, and recorded with answer evidence. No LLM writes or judges the answer. |
 | **R-2** | Every task has exactly one correct answer. | Ambiguous tasks and tasks with ties are rejected. |
 | **R-3** | Multiple-choice tasks are fair. | The correct answer is present; there are enough choices that guessing does not look competitive; choices are real candidates from the construction; choices do not give the answer away. |
-| **R-4** | At least 95% of benchmark tasks require reasoning about the actual shape. | At least one task reasoning step (a task clue step or the task answer step) depends on the geometry or topology the program builds, not only on the text of the program. |
+| **R-4** | At least 95% of benchmark tasks require reasoning about the actual shape. | At least one task reasoning step (a task clue step, a reference condition step, or the task answer step) depends on the geometry or topology the program builds, not only on the text of the program. |
 | **R-5** (P1) | Trivial shortcuts do not win on shape-required tasks. | For a task that requires the built shape, the gold answer does not rest on a single operation's stated value or on operation order. The P1 R-5 quality gate rejects a definition that fails this condition, and the P1 release report states the rejection count. |
 | **R-6** | Answers are not leaked. | The prompt never contains the answer or hidden identifiers. |
 

@@ -186,11 +186,14 @@ cannot be repaired by `03c`.
 
 ### Clue occurrence budget
 
-An answer-step task at task reasoning step count `s` has `s - 1` task clue
-steps. An identity answer task has `s` task clue steps. Start from the
-answer-step baseline for each split:
+An answer-step task at task reasoning step count `s` has `s - 1` clue and
+reference condition steps, so it holds at least `ceil((s - 1) / 2)` task clues:
+a clue with an inline reference contributes two steps and a clue without one
+contributes one. An identity answer task has `s` clue and reference condition
+steps and at least `ceil(s / 2)` task clues. Start from the minimum clue count
+per task for each split:
 
-`release_baseline_clue_occurrences[split][s] = release_step_quota[split][s] * (s - 1)`.
+`release_baseline_clue_occurrences[split][s] = release_step_quota[split][s] * ceil((s - 1) / 2)`.
 
 `release_identity_tasks[split][s] = max(release_target_count(split, s, answer_meaning, identity), identity_floor, clue_floor)`
 
@@ -201,7 +204,11 @@ If identity is not supported and `clue_floor` is positive, record
 `release_identity_tasks[split][s] > release_step_quota[split][s]`, record
 `identity_quota_infeasible`.
 
-`release_planned_clue_occurrences[split][s] = release_baseline_clue_occurrences[split][s] + release_identity_tasks[split][s]`.
+`release_planned_clue_occurrences[split][s] = release_baseline_clue_occurrences[split][s] + release_identity_tasks[split][s] * (ceil(s / 2) - ceil((s - 1) / 2))`.
+
+An identity task replaces an answer-step task, so it adds the difference between
+the two minimum clue counts; that difference is 0 on an even step count and 1 on
+an odd one.
 
 Adjust the identity answer-meaning release target count to
 `release_identity_tasks[split][s]`. Let

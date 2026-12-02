@@ -473,7 +473,7 @@ def test_gold_scene_labels_every_member_of_a_reference_set(tmp_path: Path) -> No
     pytest.importorskip("cadquery")
     index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
 
-    scene = index.scene("stacked-vertex-position-step-5")
+    scene = index.scene("stacked-vertex-position-step-8")
 
     # Clue 1's +x reference matches the outer right face (x=15) and the
     # rectangular pocket's far wall (x=6). Both are highlighted, so both carry
@@ -488,7 +488,7 @@ def test_gold_scene_marks_entities_that_have_no_geometry(tmp_path: Path) -> None
     pytest.importorskip("cadquery")
     index = TaskIndex(load_oracle_rows(ORACLES), tmp_path / "cache", "gold")
 
-    vertex = index.scene("stacked-vertex-position-step-5")
+    vertex = index.scene("stacked-vertex-position-step-8")
     probe = index.scene("box-membership-inside")
 
     assert any(part.marker for part in vertex.parts)

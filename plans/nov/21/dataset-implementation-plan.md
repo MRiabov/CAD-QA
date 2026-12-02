@@ -838,7 +838,7 @@ content and carry the review: `box-chamfer-slant-angle`,
 `box-vertex-position`,
 `box-with-hole-edge-length-earlier-clue`, `box-with-hole-hole-floor-area`
 (replacing the renamed `box-top-front-angle`), `box-with-hole-profile-area`,
-`box-with-hole-region-volume`, `stacked-vertex-position-step-5`, and
+`box-with-hole-region-volume`, `stacked-vertex-position-step-8`, and
 `box-membership-outside`, whose probe point moved from (1, 1, 3) to
 (1.2, -5.5, 3.1) with the answer still `false`.
 
@@ -1107,8 +1107,8 @@ What the scope change settles:
 - **The release claims the highest contiguous tier that passes PRD section
   6.1, and the target is 1–10.** A tier that fails its section 6.1 release
   gate is reported as not covered; the plan does not pre-claim a tier fallback.
-  Steps 1–7 are measured as supported today; 8–10 are either undecided on
-  the search cap or the stretch `P1-W7` exists to reach.
+  Steps 1–9 are measured as supported; step 10 is undecided on the search cap,
+  and `P1-W7` is one route to it.
 - **P0 is the safety-net deliverable.** If the P1 tiers do not clear their
   section 6.1 release gate, the P0 release (steps 1–5) is a complete
   submission on its own; `step_count_range_p0` enforces that fallback's exact
@@ -1135,7 +1135,7 @@ names the requirement it adds.
 | `P1-W4` | R-18 | License, attribution, publication, and the reproduction and review documentation (PRD section 11): `DA-9`, the public dataset card, and the tagged revision |
 | `P1-W5` | R-5 | Shortcut-resistance quality gate over the answer dependency chain: the standalone dependency-chain function, the `shortcut_resistance` validity rule, and the P1 rejection count. It may move to P2 if the graph parts are not retained or the threshold check is not worth its cost |
 | `P1-W6` | R-1, R-2, R-6–R-8, R-17, R-19 | P1 task vocabulary: the aggregation (extreme and rank) and provenance clues, their target categories, answer meanings, clue reduction forms, and answer formats; one named intermediate solid state; the P1 reference phrases, including path and CadQuery selector result and the aggregated edge and vertex form; and the P1 graph inputs the tasks read (`coplanar_with`, `coaxial_with`, perimeter, CadQuery workplane frame, CadQuery selector count, bounding-box change, and the path-tangent angle). After the 6–10 tiers are proven; it may run in parallel instead |
-| `P1-W7` | R-1, R-2, R-9, R-17, R-19 | Multi-step references: a clue narrows a set that is not the target and a later clue refers to the set it left, so a chain can exceed one relation hop. Last P1 item; the stretch that makes the 8–10 tiers constructible |
+| `P1-W7` | R-1, R-2, R-9, R-17, R-19 | Multi-step references: a clue narrows a set that is not the target and a later clue refers to the set it left, so a chain can exceed one relation hop. Last P1 item; the stretch still aimed at step 10, which the condition-count measure leaves `unknown_budget`, while steps 8 and 9 no longer need it |
 
 `P1-W1` reuses `P0-W4b`'s constructor and `P0-W6b`'s checks; it is a scope
 extension, not a rewrite. A tier that fails its release gate is reported as not
@@ -1161,27 +1161,28 @@ not as a separate item.
 
 `P1-W7` is the multi-step reference: `task-structure.md` section 2.2 defines it
 as one target plus named reference sets, and section 9 Q10 settles the step that
-narrows a set which is not the target. The support table supports
-steps 1–7 and marks every step-8 to step-10 row `unknown_budget`, so 8–10 are
+narrows a set which is not the target. The 2026-12-01 support table supported
+steps 1–7 and marked every step-8 to step-10 row `unknown_budget`, so 8–10 were
 undecided on the 20k cap rather than proven absent: the rows that read as absent
 were a search defect (the request ended at the first candidate that reached the
 cap, in row order), and fixing it moved the table from six steps to seven. The
-tail therefore has two prices, and both are owner calls: a
-`max_cover_expansions` increase is a `scope-constants` and `constructor_version`
-change that invalidates definitions, and `P1-W7` adds the axis instead. The
+condition-count measure now supports steps 8 and 9, so step 10 alone carries the
+tail's two prices, and both are owner calls: a `max_cover_expansions` increase
+is a `scope-constants` and `constructor_version` change that invalidates
+definitions, and `P1-W7` adds the axis instead. The
 cause is mainly positional: most facts fix one centroid
 coordinate, and a second threshold on the same axis is subsumed by the first
 (`DS-REQ-34`), so X, Y, and Z each buy about one necessary clue. The owner
 records the multi-step reference as P1, last in order, as the path that can
 extend the ladder to 10; it is not on the 2026-12-04 submission path.
 
-**State (2026-12-01).** `P1-W1` has the scheduler and ledger assertion at 6–10
+**State (2026-12-02).** `P1-W1` has the scheduler and ledger assertion at 6–10
 scheduled as `RB6` in
 [`task-balancing-work-list.md`](../30/task-balancing-work-list.md). The
-2026-12-01 P1 dev run measured steps 1–6 and planned nothing above 6, before the
-`03b` search fix; the derivation now supports steps 1–7 and leaves 8–10
-`unknown_budget`. The target mix stays 1–10, with `P1-W1` for the tiers and
-`P1-W7` for the chain that makes 8–10 constructible. `P1-W2` has no consumer.
+2026-12-02 condition-count derivation supports steps 1–9 and leaves step 10
+`unknown_budget` at the 20,000-expansion cap; `P1-W7` is no longer the route to
+8 and 9, and step 10 waits on it or a larger cap. The target mix stays 1–10,
+with `P1-W1` for the tiers. `P1-W2` has no consumer.
 `P1-W3`'s bounds are typed in `generator/config/release-checks.yaml`; the three
 R-12 share rows are `enforced` since 2026-12-01, and their current outcomes
 are in
@@ -1194,9 +1195,9 @@ refuses to render it. `P1-W7`'s contract is written (`task-structure.md` §9
 Q10); its constructor is unbuilt. The remaining evidence is one 7-step task on
 the dev sample recorded in the support table
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
-The step measure itself is slated to change to condition count
+The step measure is the condition count
 ([`condition-count-step-measure.md`](../../dec/01/condition-count-step-measure.md));
-the 1–7 ladder is measured under the old clue count.
+the support table and the dev mix are measured under it.
 
 ## P2 work list
 
@@ -1209,7 +1210,7 @@ the 1–7 ladder is measured under the old clue count.
 | `P2-W3` | R-22 | Kernel-assisted evaluation upper bound (`cadquery` LLM harness) |
 | `P2-W4` | R-19 | Per-cell verified extraction oracles: a `cells` list carrying the must-extract cell identity on each extraction-graph oracle, and a `verified` record for every cell. `verified` means the emission rule, the count identities, and the named witnesses were checked, not that every row was read. Promote to `P0`/`P1` when owner or agent manual review finds persistent, recurring extraction failures — the same cell wrong or absent across programs. A one-off defect is fixed as a defect and does not promote `P2-W4`. |
 | `P2-W5` | R-1, R-2 | Perturbation-robust gold queries: each task-construction oracle carries a small set of perturbed programs as hidden test data, and its gold query must print the predicted answer on every one of them. The normalized program keeps its literals (`01d` does not rename variables), so a perturbation is one numeric argument substituted in the AST and re-normalized, or a rigid transform of the built shape; the variant is a program of its own with its own `program_sha256`. The expected answer is predicted from the perturbation rather than recomputed by the query, so the check cannot agree with itself: a translation leaves volume, area, length, angle, and count unchanged and shifts position and extent; a uniform scale of `k` multiplies volume by `k³`, area by `k²`, and length by `k`, and leaves angle and count unchanged. A variant that changes a clue's truth is a different task and is rejected, not recorded. The set exists because a query that selects its target by the answer value — `[v for v in result.vertices().vals() if canon(v.Center().x) == "-5" ...]`, then printing that coordinate — prints the expected line on the base program and passes both the record check and human review, while it proves no identification at all; it fails the first translated variant. The condition lands in the task-construction oracle contract (`docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md` §3.7) as a record field for the perturbations and their predicted answers. |
-| `P2-W6` | R-1 | **Seam-artifact filter (done 2026-12-01):** the owner chose every B-rep edge and vertex except a periodic surface's seam. `03b` derives a seam edge from the graph's `has_edge` sources and filters it and its endpoints from targets, references, and narrowing counts; `04` states the rule in the edge and vertex prompt; `05` refuses a release whose edge or vertex prompt omits it. No extractor field is added: the seam is a graph-derivable property, and every B-rep entity stays in the graph. A "bogus" face has no rule and is not filtered. The worked example is `stacked-vertex-position-step-5`, which narrows 16 to 8 to 4 to 2 to 1 after the six seam endpoints leave the answer candidate set. |
+| `P2-W6` | R-1 | **Seam-artifact filter (done 2026-12-01):** the owner chose every B-rep edge and vertex except a periodic surface's seam. `03b` derives a seam edge from the graph's `has_edge` sources and filters it and its endpoints from targets, references, and narrowing counts; `04` states the rule in the edge and vertex prompt; `05` refuses a release whose edge or vertex prompt omits it. No extractor field is added: the seam is a graph-derivable property, and every B-rep entity stays in the graph. A "bogus" face has no rule and is not filtered. The worked example is `stacked-vertex-position-step-8`, which narrows 16 to 8 to 4 to 2 to 1 after the six seam endpoints leave the answer candidate set. |
 
 ## P0 requirement coverage
 

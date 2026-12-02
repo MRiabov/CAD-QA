@@ -144,13 +144,15 @@ reference is not rendered.
 ## 4. Task clues
 
 A task clue is one condition the answer must satisfy. Every task clue
-corresponds to one task clue step. Task clues are numbered list items, not
-prose paragraphs.
+corresponds to one task clue step. A reference a task clue names states further
+conditions, and each is a reference condition step (`task-structure.md` §2.5).
+Task clues are numbered list items, not prose paragraphs.
 
 ### 4.1 Task clue rules
 
 1. One task clue states one condition. If a list item contains two conditions,
-   split it into two task clues.
+   split it into two task clues. A condition the clue's reference states is a
+   reference condition step; it is not restated as a second task clue.
 2. Task clues are ordered from broad to narrow. The order is the intended
    reasoning order. They are presented as a numbered list (`DS-REQ-06`); the
    number is presentation, not a task reasoning step count. Every clue must also
@@ -210,7 +212,8 @@ a different clue: the relation is written "The task target is <relation> the
 
 A multi-step reference is a P1 task with one target and one or more named
 reference sets: each set clue and each target clue is its own numbered list item
-and one task clue step. The sequence rule and the set declaration are in
+and one task clue step, and each named set's declaration condition is one
+reference condition step. The sequence rule and the set declaration are in
 `task-structure.md` section 2.2.
 
 The placeholders are filled with real entities and measurements when a task is
@@ -312,10 +315,12 @@ Face R1 is a face whose area centroid Y coordinate is greater than 49.14.
 Face R2 is a cylindrical face.
 ```
 
-The declaration is not a task clue and adds no step. It states the reference's
+The declaration is not a task clue, but its condition is one reference condition
+step. It states the reference's
 one defining condition, exactly like a filtered reference; each set clue after
 it is one task clue step and narrows the set further. A set with no set clues is
-a filtered reference under a label. Labels are `R1`, `R2`, and so on, in
+a filtered reference under a label. A set with `c` conditions therefore
+contributes `c` task reasoning steps. Labels are `R1`, `R2`, and so on, in
 declaration order. The sets are independent: a set clue does not read another
 named set.
 
@@ -429,7 +434,8 @@ Before a prompt is accepted:
 
 - the question is the interrogative sentence, not the whole task;
 - every task clue is one condition;
-- every task clue has a matching task clue step;
+- every task clue has a matching task clue step, and every reference condition
+  has a matching reference condition step;
 - the task clue order is the intended reasoning order;
 - the prompt contains no answer instruction or submission syntax;
 - the prompt does not leak the answer;

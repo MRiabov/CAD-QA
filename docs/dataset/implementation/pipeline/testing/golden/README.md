@@ -97,7 +97,7 @@ fails.
 | `target_category` | string | The task target category. Values are the snake-case code identifiers for the approved terms in [`../../../../requirements/task-structure.md`](../../../../requirements/task-structure.md). |
 | `state_scope` | string | `final` in P0 (`DS-REQ-08`). |
 | `possible_answer_count` | integer | Size of the initial possible-answer set for the target category in the state scope. |
-| `task_reasoning_step_count` | integer | Clue steps plus the answer step, if any. |
+| `task_reasoning_step_count` | integer | Clue steps, reference condition steps, and the answer step, if any. |
 | `answer_meaning` | string | What the answer is about, from `03b`. |
 | `native_answer_format` | string | The answer meaning's native format. |
 | `answer_format` | string | The format the prompt requests. |

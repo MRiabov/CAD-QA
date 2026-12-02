@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-condition-count-steps
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v7
+  to: 03b-m3-v8
+when:
+  all: true
+reason: >-
+  a task reasoning step now counts a condition, not a clue statement: a clue's
+  inline reference adds a reference condition step, so every accepted definition
+  carries a different step count and step assignment

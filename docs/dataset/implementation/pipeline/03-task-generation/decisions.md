@@ -29,7 +29,8 @@ that owns them.
   answers are compared with `same_answer` at the stated precision. A redundant
   clue is dropped and the task shortened, or the chain is rejected.
 - **Consequences:** The achievable step count is the number of necessary clues
-  plus the answer step, so a quota target above it is a deficit. Long chains
+  plus their reference condition steps plus the answer step, so a quota target
+  above it is a deficit. Long chains
   over continuous answers need a candidate set that shrinks gradually, so
   continuous-answer tasks are shorter on average than identity tasks.
 

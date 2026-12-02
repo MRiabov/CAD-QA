@@ -364,11 +364,24 @@ replacement does not use a difficulty label or score.
 
 ---
 
+### Reference condition step
+
+One condition a task clue's reference states, established before the clue is
+applied. An inline reference states one condition and contributes one step to
+the clue that names it; a named reference set's declaration condition is one
+step and each set clue is one, so a set with `c` conditions contributes `c`
+steps and a read of it contributes none; a reference to an earlier clue's set
+contributes none, because that clue counted the condition. `Distinct from:` the
+**task clue step**, which applies the clue's own condition. `In code:`
+`task_clue_step_count` counts both clue steps and reference condition steps.
+
+---
+
 ### Task reasoning step count
 
-The number of task reasoning steps a task requires: its task clue steps plus its
-task answer step, when one is present. `Distinct from:` **Reasoning hop count**,
-the older row-level measure.
+The number of task reasoning steps a task requires: its task clue steps, its
+reference condition steps, and its task answer step when one is present.
+`Distinct from:` **Reasoning hop count**, the older row-level measure.
 
 ---
 
@@ -723,8 +736,9 @@ created face R1" is not a reference.
 
 A task clue whose subject is a named reference set rather than the task target.
 It is one task clue and one task clue step, and it must strictly shrink its set.
-A set with `c` conditions adds `c - 1` steps: the declaration's defining
-condition is part of the reference, and each set clue is a step. A provenance
+A set with `c` conditions contributes `c` steps: the declaration's defining
+condition is one reference condition step, and each set clue is one task clue
+step. A provenance
 clue is single-valued and never narrows a set.
 
 ---

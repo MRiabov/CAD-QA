@@ -77,15 +77,13 @@ func nativeFormatFor(meaning iocontracts.AnswerMeaning) iocontracts.AnswerFormat
 	return format
 }
 
-// maxStepsFor is the necessary-clue bound: a value answer with `m` distinct
-// answers supports at most `m` task reasoning steps. The plan max, not the
-// census, decides which step counts are attempted.
+// maxStepsFor is the census's upper bound: m - 1 necessary clues, each with at
+// most one inline reference condition, plus the answer step. A value answer with
+// `m` distinct answers supports at most `2(m - 1) + 1` steps; an identity answer
+// uses the candidate count and supports at most `2(n - 1)`. The plan max, not
+// the census, decides which step counts are attempted.
 func maxStepsFor(projection *projection) int {
-	distinct := projection.distinctAnswers(projection.all())
-	if distinct < 1 {
-		return 1
-	}
-	return distinct
+	return maximumTaskSteps(projection)
 }
 
 func presentMeasurements(graph *graphView, category iocontracts.TargetCategory, members []uuid.UUID) []string {

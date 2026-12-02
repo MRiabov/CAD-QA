@@ -37,3 +37,46 @@ both. Re-measure the 8–10 tail before deciding whether `P1-W7` is still needed
 
 **Acceptance.** A test pins each row of the table above, and the re-derived
 support table records the step count under the new measure.
+
+## Measurement, 2026-12-02
+
+The table's four rows are pinned by the oracle records and by the
+step-accounting test in `03b`: a 0-clue answer-step task is 1 (`box-volume`),
+one property clue is 2 (`box-with-hole-top-face-area`), one relation clue with
+a filtered reference is 3 (`box-top-bottom-distance`), and the three-clue
+predecessor record `box-with-hole-face-area-earlier-clue` is 4 because its
+earlier-clue reference adds no condition step. A record with a two-condition
+named set is P1 and waits on `P1-W7`.
+
+**Support table.** The coverage fixture set was re-derived under the new
+measure. The P0 table (steps 1–5) now supports 21 / 19 / 21 / 16 / 16 cells;
+`comparison` is no longer supported at step 1 and `relation` is no longer
+supported at step 2, because each such clue now carries a reference condition
+step. The expected table at
+[`pipeline/testing/support-table.json`](../../../docs/dataset/implementation/pipeline/testing/support-table.json)
+was regenerated in the same change.
+
+**8–10 tail.** The same fixture set measured over steps 1–10 supports 21 / 19 /
+21 / 16 / 16 / 15 / 11 / 10 / 8 / 0 cells. Steps 8 and 9 are supported by the
+existing vocabulary: edge and face targets with area and position meanings,
+number and coordinate formats, comparison/property/relation clues, and the
+filtered form. Step 10 is entirely `unknown_budget` at the 20,000-expansion
+cap. `P1-W7` is therefore no longer the route to 8 and 9; step 10 still waits
+on a cap increase or that vocabulary. The detail and the open question are in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided).
+
+**Dev step mix.** A 500-task dev sample over 100 active C programs (plan
+revision 9, three expansion rounds, 130 programs) constructed 362 definitions
+and exported 352 release rows in `run0003` (release
+`cadqarel:e5d4345f…`). The export step mix is 11 / 31 / 96 / 138 / 76 at steps
+1–5 (3.1% / 8.8% / 27.3% / 39.2% / 21.6%); 60.8% of rows sit at steps 4 and 5.
+The sample underfilled its 500-task target by 148 rows: `03b` left 146 quota
+targets underfilled and `03d` reported 227 outcomes with no repair swaps. `05`
+passed and wrote `release.parquet`, so split isolation holds under the new
+measure.
+
+An earlier measurement reused `run0002`, which still held `03b` definition parts
+from an earlier plan assignment. Selection mixed those stale definitions with
+the current ones, put three families in two splits, and `05` blocked the export.
+That block was run-directory state, not a step-accounting effect. The numbers
+above come from a clean `--new-run --no-cache` run and supersede it.

@@ -34,9 +34,11 @@ support every value the fixture marks.
   the two task target categories, 100 for identity, 250 for length, and 150 for
   area; each split's rows sum to its step-3 quota;
 - the identity count is the adjusted one: the global planned clue occurrences at
-  step count 3 are 1,100, which is 500 tasks times two clue steps plus 100
-  identity tasks; each split's occurrences are recomputed from its task
-  reasoning step quota;
+  step count 3 are 600, which is 500 tasks times one clue at the answer-step
+  minimum plus 100 identity tasks adding one clue each (step 3 admits at most
+  two clue steps per answer task and three per identity task, and the minimum is
+  what the budget guarantees); each split's occurrences are recomputed from its
+  task reasoning step quota;
 - the two answer formats share the step-3 tasks equally within each split;
 - the three clue types share the split's clue occurrences, and the split is the
   one the test recomputes with its own `largest_remainder`, not one read back

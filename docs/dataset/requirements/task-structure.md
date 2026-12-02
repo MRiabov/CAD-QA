@@ -222,12 +222,17 @@ alone.
 
 All five reduce a set; none creates one. The reference is a set, not a single
 entity. A relation or comparison is true when at least one member of the
-reference set satisfies it; a clue states "every" only when it says so. The
-reference does not add a task clue step; the clue stays one task clue. A named
-reference set's set clues are separate task clues and count as their own steps.
-A reference set of a category uses the target category's candidate definition:
-an edge or vertex reference holds no seam artifact, and a narrowing count over
-the reference counts that same set.
+reference set satisfies it; a clue states "every" only when it says so. A
+reference is not free: its conditions are task reasoning steps (section 2.5).
+An inline reference states one condition and adds one step to the clue that
+names it. A reference to an earlier clue's set adds none, because that clue
+counted the condition already. A named reference set's declaration condition
+adds one step and each set clue adds one, so a named set with `c` conditions
+adds `c` steps; a read of the set adds none, because the set's conditions are
+already counted. A named reference set's set clues are separate task clues and
+count as their own steps. A reference set of a category uses the target
+category's candidate definition: an edge or vertex reference holds no seam
+artifact, and a narrowing count over the reference counts that same set.
 
 Not every clue type can carry every reduction form. These combinations cannot
 exist, so no task uses one:
@@ -261,8 +266,9 @@ A multi-step reference is not a task clue type. It is the P1 form of a task that
 binds one or more **named reference sets** in addition to the target: sets that
 are not the task target, each narrowed by its own task clues and read by later
 task clues. Each set clue and each target clue is one task clue and one task
-clue step, so a multi-step reference can exceed the one-hop limit of a relation
-clue. It still has exactly one target and one answer.
+clue step, and a clue's reference conditions add their own steps (section 2.5),
+so a multi-step reference can exceed the one-hop limit of a relation clue. It
+still has exactly one target and one answer.
 
 **Named reference sets.** A multi-step reference task binds one or more named
 reference sets in addition to the target. A named reference set is a set of
@@ -275,9 +281,9 @@ A named reference set is declared before the target clues run, as `DS-REQ-08`
 binds the state scope before them. The declaration names the label, the
 category, and one condition, so it is a named `filtered` reference: its base set
 is the entities of that category in the state scope that satisfy the condition.
-The declaration is not a task clue and adds no task reasoning step; its
-condition is the reference's own condition, like the one condition a filtered
-reference states. Labels are `R1`, `R2`, and so on, in declaration order.
+The declaration is not a task clue, but its condition is a reference condition
+and one task reasoning step, like the one condition a filtered reference states.
+Labels are `R1`, `R2`, and so on, in declaration order.
 
 A **set clue** is a task clue whose subject is a named reference set rather than
 the target. It uses the clue types and wording of a target clue, read against
@@ -285,8 +291,10 @@ the set; a provenance clue is single-valued and never narrows a set (Q7). Each
 set clue must strictly shrink its set: a condition that leaves the same members
 is not a set clue. A set with no set clues is a filtered reference under a
 label; construction uses the plain filtered form when the reference is read
-once. A set with `c` conditions therefore adds `c - 1` task clue steps: its
-defining condition is part of the declaration, and each set clue is one step. A
+once. A set with `c` conditions therefore contributes `c` task reasoning steps:
+its defining condition, which is not a task clue, and each set clue, which is
+one. A read of the set adds no further step, because the set's conditions are
+already counted. A
 task may bind several sets, but they are independent bases: a set clue narrows
 the set it names and does not read another named set, and one clue reads one
 set. That exclusion is deliberate, not a gap: reading one set from another is
@@ -324,11 +332,15 @@ or the answer step reads is redundant.
 
 A necessary clue needs a wrong answer that survives every other clue; otherwise
 removing the clue already leaves one answer. In a task whose references are
-conditions, each target clue step therefore consumes one distinct wrong answer.
-A candidate set with `m` distinct answers supports at most `m - 1` target clue
-steps, and `m` task reasoning steps when the answer is a value. A later clue
-that refers to an earlier clue's set is the exception: removing the clue changes
-that set, and the "or change the answer" half applies.
+conditions, each target clue therefore consumes one distinct wrong answer. A
+candidate set with `m` distinct answers supports at most `m - 1` target clues. A
+reference condition does not narrow the target candidate set, so it consumes no
+wrong answer and adds a step without changing that bound. The step count of a
+chain is its target clues plus its reference condition steps plus the answer
+step when the answer is a value, so it can exceed `m` while the target's clue
+chain stays within `m - 1`. A later clue that refers to an earlier clue's set is
+the exception: removing the clue changes that set, and the "or change the
+answer" half applies.
 
 A set clue does not narrow the target candidate set, so it does not consume one
 of the target's `m - 1` steps. It is bounded by its own set: the defining
@@ -451,23 +463,36 @@ it as one.
 ### 2.5 Task reasoning step count
 
 Task reasoning step count is the number of task reasoning steps a task requires
-(`DS-REQ-16`):
+(`DS-REQ-16`). A step is one condition the solver must establish, not one clue
+statement:
 
-- **Task clue step**: applies one task clue and reduces the set of possible
-  answers, or narrows a named reference set the answer depends on.
+- **Task clue step**: applies one task clue — a target clue or a set clue — and
+  reduces the set of possible answers, or narrows a named reference set the
+  answer depends on.
+- **Reference condition step**: establishes one condition a clue's reference
+  states. An inline reference states one condition and contributes one step.
+  A named reference set's declaration condition is one step and each set clue is
+  one, so the set contributes `c` steps for `c` conditions; reading the set adds
+  none. A reference to an earlier clue's set adds none, because that clue
+  counted the condition.
 - **Task answer step**: produces the answer once the task target is identified.
-- **Task reasoning step**: either a task clue step or a task answer step.
+- **Task reasoning step**: a task clue step, a reference condition step, or a
+  task answer step.
 
-The step count is the number of task clue steps plus one if the task needs a
-task answer step. For example:
+The step count is the number of task clue steps plus the number of reference
+condition steps plus one if the task needs a task answer step. For example:
 
 - A task that names the target and asks for its volume has one task answer
   step, so step count 1.
-- A task with two task clues and a count answer has two task clue steps and one
-  task answer step, so step count 3.
-- A task with a two-condition named reference, one target clue, and a count
-  answer has one set clue step, one target clue step, and one task answer step,
-  so step count 3. The reference's defining condition is not a step.
+- A task with one property clue and a count answer has one task clue step and
+  one task answer step, so step count 2. A property clue is about the target
+  alone and has no reference, so it adds no reference condition step.
+- A task with one relation clue whose reference is a filtered set, and an area
+  answer, has one task clue step, one reference condition step, and one task
+  answer step, so step count 3.
+- A task with a two-condition named reference set, one target clue reading it,
+  and a count answer has one target clue step, two reference condition steps
+  (the declaration and the set clue), and one task answer step, so step count 4.
 
 The step count is computed from the actual task solution sequence, not from a
 label. The lowest step count in the release is 1; there are no 0-step tasks
@@ -534,12 +559,15 @@ Task clue 1: the target face is adjacent to a face facing +z.
 Task clue 2: the angle between the target face and a face facing +x is 90 degrees.
 Task clue 3: among the faces that satisfy task clues 1 and 2, the largest.
 Answer: the area of the target face, as a number.
-Task reasoning step count: 4 (three task clue steps and one task answer step).
+Task reasoning step count: 6 (three task clue steps, two reference condition
+            steps, and one task answer step). Clues 1 and 2 each name a filtered
+            reference, so each adds one reference condition step; clue 3 reads
+            the set an earlier clue left and adds none.
 Uniqueness: the three task clues leave exactly one face, and the largest area is
             achieved by exactly one of them. Otherwise the task is rejected.
-Geometry requirement: at least one task reasoning step (a task clue step or the
-                    task answer step) depends on the built shape, not only on
-                    the program text.
+Geometry requirement: at least one task reasoning step (a task clue step, a
+                    reference condition step, or the task answer step) depends on
+                    the built shape, not only on the program text.
 ```
 
 This is a task description, not an example. The directions, the face
@@ -786,9 +814,11 @@ None.
   (`R1`, `R2`, ...), a category over the bound state, and one defining
   condition, narrowed by its own set clues, and read by later target clues; it
   never becomes a target and the task never asks for it. The declaration is not
-  a step: a set clue is one task clue step, so a set with `c` conditions adds
-  `c - 1` steps. The task's step count is its set clues plus its target clues
-  plus the answer step. A later clue names the set as `face R1`, citing the last
+  a task clue but its condition is one reference condition step; a set clue is
+  one task clue step, so a set with `c` conditions contributes `c` steps. The
+  task's step count is its set clues plus its target clues plus its reference
+  condition steps plus the answer step. A later clue names the set as `face R1`,
+  citing the last
   set clue that narrowed it when the version matters. The set is read, not
   traversed: a set-derived provenance such as "the operation that created face
   R1" is not a reference form (Q7). This extends Q3: an ordinary bound reference

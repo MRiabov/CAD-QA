@@ -323,8 +323,18 @@ attempted, so the state is a `probe_deficit` in the target ledger instead.
 `task_reasoning_step_count` is:
 
 ```text
-task_clue_step_count + 1 if the task needs an answer step, otherwise task_clue_step_count
+task_clue_step_count + answerStepCount
 ```
+
+where `task_clue_step_count` is the number of task clue steps plus the number of
+reference condition steps, and `answerStepCount` is 1 unless the answer meaning
+is `identity`. A clue's own condition is one clue step. An inline reference
+states one condition and adds one reference condition step to the clue that
+names it. A reference to an earlier clue's set adds none, because that clue
+counted the condition. A named reference set adds one step for its declaration
+condition and one for each set clue; its read adds none. In the P0 vocabulary
+every reference is inline, so each clue with a reference contributes two steps
+and each clue without one contributes one.
 
 The lowest step count is 1. There are no 0-step tasks. The graph observation is
 not counted; the number of prompt sentences is not counted.
@@ -335,21 +345,25 @@ Example:
 observation -> clue A -> clue B -> clue C
 ```
 
-- If `C` is the target identity: 3 steps.
+- If `C` is the target identity and no clue names a reference: 3 steps.
 - If the task asks for a measurement of `C`: 4 steps.
+- If `B` and `C` each name a filtered reference: 5 steps for the identity
+  answer and 6 for the measurement.
 
 A clue that can be removed without losing answer uniqueness is redundant, so the
-achievable step count is the number of necessary clues plus the answer step. A
-quota target above that count is a deficit, not a reason to keep a redundant
-clue.
+achievable step count is the number of necessary clues plus their reference
+condition steps plus the answer step. A quota target above that count is a
+deficit, not a reason to keep a redundant clue.
 
 The search enforces the distinct-answer bound of
 [`task-structure.md` section 2.2](../../../../requirements/task-structure.md#22-task-clue)
 before it runs: a chain longer than `m - 1` clues over `m` distinct answers is
 `no_cover`, and the census never assigns such a step count to the program in the
-first place.
-`task_reasoning_step_count` is at most 10; a value answer has at most 9 clue
-steps, an identity answer at most 10.
+first place. A reference condition does not consume a wrong answer, so it adds a
+step without raising the clue bound; over `m` distinct answers the longest chain
+is `m - 1` clues, and in P0 at most `2(m - 1)` clue and reference condition
+steps. `task_reasoning_step_count` is at most 10; a value answer has at most 9
+non-answer steps, an identity answer at most 10.
 
 ## Geometry requirement
 
@@ -649,7 +663,7 @@ wrong = {
     other in possible_answers
     if not same_answer(answer(other), answer(witness))
 }
-chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step_count)
+chain = cover(wrong, facts(witness), target_clue_steps = task_reasoning_step_count - task_answer_step_count)
 ```
 
 - The cover target is the **wrong-answer candidates**, not every other
@@ -662,14 +676,20 @@ chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_cou
 - Applying a fact is a set intersection, so a greedy cover gives the shortest
   chain and a less greedy cover gives a longer one. Facts are ordered
   broad-to-narrow so the target-length branches stay available.
-- The target step count is a search parameter. If the plan asks for four steps,
-  the search looks for a three-clue cover plus the answer step.
+- The target is a number of **clue and reference condition steps**, not a clue
+  count. The search tries clue counts from `min(target, m - 1)` down to
+  `ceil(target / 2)`; for a clue count `k` it requires exactly `target - k`
+  reference-carrying clues, because a P0 clue with a reference contributes two
+  steps and a clue without one contributes one. If the plan asks for four steps
+  and a value answer, the target is three clue steps: a three-clue cover, or a
+  two-clue cover with one inline reference.
 - The search checks coverage at every depth, not only at the target. A branch
   that first covers before the target is a dead end for the target: extending
   it would add redundant clues and fail `clue_necessary`. The search may emit
   that chain as a task at its own step count **only when the target ledger
   still has remaining demand at that step**; otherwise it backtracks without
-  validating the shorter chain.
+  validating the shorter chain. A harvested chain's step count is its depth
+  plus its reference conditions plus the answer step.
 - A harvested shorter task is a separate row. It never reduces the target
   row's remaining count and never substitutes for the target. The target
   request keeps its reserved budget; the harvest spends only work the target
@@ -743,8 +763,8 @@ proving that no chain exists is a separate budget. A failed 7–9 question recor
 ### Bounded maximum-step probe
 
 A failed target request records its stop and does not ladder. The only extra
-search is a **probe**: one bounded cover search at `probe_step`, used to
-measure whether a program can construct above its measured maximum. The
+search is a **probe**: one bounded step-targeted cover search at `probe_step`,
+used to measure whether a program can construct above its measured maximum. The
 scheduler may ask for at most `fill.exploration_budget` probes per program per
 plan revision; a `measured` probe advances the measured maximum by one, so a
 later probe tests the next step.

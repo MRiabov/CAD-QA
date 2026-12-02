@@ -177,11 +177,11 @@ the same namespace and uses the final solid bound to `result`.
 | `question` | The hand-authored question the reviewer answers. Not the rendered prompt; `04` owns the prompt wording. |
 | `state_scope` | `final` in P0. |
 | `possible_answer_count` | The size of the initial possible-answer set. |
-| `task_reasoning_step_count` | Clue steps plus the answer step, if any. |
+| `task_reasoning_step_count` | Clue steps, reference condition steps, and the answer step, if any. |
 | `answer_meaning` | What the answer is about. |
 | `native_answer_format` | The meaning's native format. |
 | `answer_format` | The format the prompt requests. |
-| `geometry_required` | Whether at least one task reasoning step (a clue step or the answer step) depends on the built shape. |
+| `geometry_required` | Whether at least one task reasoning step (a clue step, a reference condition step, or the answer step) depends on the built shape. |
 | `uniqueness` | The rule that makes the target and the answer unique. |
 
 `possible_answer_count` is the full target-category set in the state scope when
@@ -486,7 +486,7 @@ review history.
 | [`box-with-hole-edge-length`](box-with-hole-edge-length.json) | What is the length of the target edge? | `12.57` |
 | [`box-with-hole-edge-length-earlier-clue`](box-with-hole-edge-length-earlier-clue.json) | What is the length of the target edge? | `10` (rejected) |
 | [`box-with-hole-face-area-earlier-clue`](box-with-hole-face-area-earlier-clue.json) | What is the area of the target face? | `25.13` |
-| [`stacked-vertex-position-step-5`](stacked-vertex-position-step-5.json) | What is the position of the target vertex? | `(10, -9, 5)` |
+| [`stacked-vertex-position-step-8`](stacked-vertex-position-step-8.json) | What is the position of the target vertex? | `(10, -9, 5)` |
 | [`box-with-hole-material-change`](box-with-hole-material-change.json) | What volume does the `cutBlind` operation remove? | `-25.13` |
 | [`box-with-hole-topology-change`](box-with-hole-topology-change.json) | How many faces does the `cutBlind` operation add? | `2` |
 
@@ -509,7 +509,7 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 | Angle | Number | `box-chamfer-slant-angle` | Covered |
 | Count | Integer | `box-face-count` | Covered |
 | Membership | Yes or no | `box-membership-inside`, `box-membership-outside` | Covered, both labels |
-| Position | 3D coordinate | `box-with-hole-top-face-centroid`, `box-vertex-position`, `stacked-vertex-position-step-5` | Covered |
+| Position | 3D coordinate | `box-with-hole-top-face-centroid`, `box-vertex-position`, `stacked-vertex-position-step-8` | Covered; the stacked record measures eight reasoning steps and is P1 tail evidence |
 | Extent | Bounding box | `box-extent` | Covered |
 | Material change | Number | `box-with-hole-material-change` | Covered |
 | Topology change | Integer | `box-with-hole-topology-change` | Covered |

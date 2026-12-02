@@ -151,8 +151,17 @@ func validateGoldenRecord(t *testing.T, record goldenRecord) {
 		answerStep = 0
 	}
 	steps := len(record.Clues) + answerStep
+	for _, clue := range record.Clues {
+		if clue.Check.Object == nil {
+			continue
+		}
+		if _, earlier := clue.Check.Object.Filters["clue_id"]; earlier {
+			continue
+		}
+		steps++
+	}
 	if record.Task.TaskReasoningStepCount != steps {
-		t.Fatalf("task_reasoning_step_count = %d, want %d clue steps plus %d answer", record.Task.TaskReasoningStepCount, len(record.Clues), answerStep)
+		t.Fatalf("task_reasoning_step_count = %d, want %d clue steps, their reference condition steps, and %d answer", record.Task.TaskReasoningStepCount, len(record.Clues), answerStep)
 	}
 	before := record.Task.PossibleAnswerCount
 	for index, clue := range record.Clues {

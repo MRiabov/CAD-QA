@@ -125,7 +125,7 @@ closed in the 2026-11-25 benchmark-program-set pass.
   [`prompt-content.md`](../requirements/prompt-content.md) §4,
   [`prompt-templates.md`](prompt-templates.md) §4–§6, the `03b` construction
   doc, and the graph `region.in_final_chain` attribute. The
-  `stacked-vertex-position-step-5` and `box-with-hole-region-volume` oracles
+  `stacked-vertex-position-step-8` and `box-with-hole-region-volume` oracles
   carry the new wording, and `test_03b_region_candidate_scope` plus the `04`
   render tests pin it.
 
@@ -582,7 +582,8 @@ closed in the 2026-11-25 benchmark-program-set pass.
 ## Closed in the 2026-11-25 geometry-required pass
 
 - `MC-22` — `geometry_required` is "at least one task reasoning step (a task
-  clue step or the task answer step) depends on the built shape". The clue-only
+  clue step, a reference condition step, or the task answer step) depends on the
+  built shape". The clue-only
   definition was false for a 0-clue 1-step task, contradicting the accepted
   `box-volume` and `box-membership-inside` records. `R-4` is restated the same
   way. `03b` derives the flag from `answer_meaning` and `clue_type`: an answer

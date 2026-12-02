@@ -684,10 +684,24 @@ class TaskOracle(_OracleModel):
 
         answer_step = 0 if self.task.answer_meaning == AnswerMeaning.IDENTITY else 1
         expected_steps = len(self.clues) + answer_step
+        for clue in self.clues:
+            check = clue.check
+            reference = (
+                check.object
+                if isinstance(check, (NamedRelationCheck, AngleRelationCheck))
+                else check.reference
+                if isinstance(check, ComparisonCheck)
+                else None
+            )
+            # An earlier-clue reference adds no condition step: that clue
+            # already counted the condition.
+            if reference is not None and "clue_id" not in reference.filters:
+                expected_steps += 1
         if self.task.task_reasoning_step_count != expected_steps:
             raise ValueError(
                 f"task_reasoning_step_count is "
-                f"{self.task.task_reasoning_step_count}, expected {expected_steps}"
+                f"{self.task.task_reasoning_step_count}, expected {expected_steps} "
+                "(clue steps, reference condition steps, and the answer step)"
             )
 
         if self.clues:

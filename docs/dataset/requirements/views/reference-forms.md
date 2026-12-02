@@ -118,9 +118,9 @@ point.
 | Final state | the final solid state | the final solid state | the final state only |
 
 In P0 the final solid state is the only one, so a solid state target carries no
-clue: the task is one step and the question asks for a measurement of the final
-state. A measurement threshold cannot narrow it, because there is nothing else
-to narrow it to.
+clue: the task is one answer step and the question asks for a measurement of the
+final state. A measurement threshold cannot narrow it, because there is nothing
+else to narrow it to.
 
 ### An operation
 
@@ -245,8 +245,9 @@ by its own clues and read by later ones, and no question asks for it.
 | Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 2 | the set was narrowed by at least one clue |
 
 The label is `R1`, `R2`, ... in declaration order. The declaration states the
-reference's one defining condition; each set clue adds another condition and one
-task clue step. A named set is read, not traversed: no phrase derives another
+reference's one defining condition and one reference condition step; each set
+clue adds another condition and one task clue step. A named set is read, not
+traversed: no phrase derives another
 set from it.
 
 ### The task target

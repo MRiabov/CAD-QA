@@ -55,9 +55,13 @@ TRANSFORM:
   `max_construction_facts` drops the least discriminating first (`TG-13`)
 - for each candidate as witness, `wrong` = the rows outside the witness's answer
   group;
-  `chain = cover(wrong, facts(witness), target_step_count = task_reasoning_step_count - task_answer_step)`;
-  the search returns a chain of exactly the requested length, because every clue
-  narrows and is necessary, and a bounded search never enumerates the space
+  `chain = cover(wrong, facts(witness), target_clue_steps = task_reasoning_step_count - task_answer_step)`;
+  the target is a number of clue and reference condition steps, not a clue
+  count: the search tries clue counts from `min(target, m - 1)` down to
+  `ceil(target / 2)`, and for a clue count `k` it requires exactly `target - k`
+  reference-carrying clues, because a clue with a reference contributes two
+  steps; the search returns a chain of exactly the target steps, because every
+  clue narrows and is necessary, and a bounded search never enumerates the space
 - the search checks coverage at every depth; a branch that first covers before
   the target is a dead end for the target, and is emitted at its own step count
   only when the category, answer meaning, and answer format rows at that step
@@ -155,10 +159,12 @@ TRANSFORM:
   definition
 - `possible_answer_count` = the size of `possible_answers` for the target
   category and `state_scope`, before any clue narrows it
-- `task_clue_step_count` = number of clues;
+- `task_clue_step_count` = number of clues plus their reference condition steps
+  (an inline reference adds one, an earlier-clue reference adds none, a named
+  set adds one declaration condition and one per set clue);
   `task_reasoning_step_count = task_clue_step_count + 1` when an answer step
   exists, otherwise `task_clue_step_count`; the minimum is 1 and the maximum is
-  10 (value answer: at most 9 clues; identity answer: at most 10)
+  10 (value answer: at most 9 non-answer steps; identity answer: at most 10)
 - `subset = warmup` when `task_reasoning_step_count = 1`, else `main`;
   `subset_matches_step_count` rechecks it
 
@@ -179,7 +185,8 @@ TRANSFORM:
   `single_gold_answer, target_binding_unambiguous, family_and_split_present, split_matches_assignment, subset_matches_step_count, answer_evidence_present, choice_pool_valid, geometry_required_recorded, definition_unique`;
   P1 adds `shortcut_resistance`; P2 adds `near_miss_valid`
 - `geometry_required` is computed from the solution sequence and stored as its
-  own field, not a checks entry: true when at least one clue step or the answer
+  own field, not a checks entry: true when at least one clue step, reference
+  condition step, or the answer
   step reads the built shape; an answer step reads it for every meaning except
   `Identity` and `CadQuery workplane state`, and a clue step reads it for every
   clue type except `provenance`

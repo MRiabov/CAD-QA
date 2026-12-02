@@ -115,11 +115,17 @@ func Test03bSearchMemoKeyIgnoresDemand(t *testing.T) {
 // expansion cap is unknown, and only a larger cap retries it.
 func Test03bProvenNoneVsUnknown(t *testing.T) {
 	t.Run("an exhausted search is proven none", func(t *testing.T) {
+		// Every face carries only an area, so the fact vocabulary has one nested
+		// scalar axis and no reference set. The middle answer group holds both
+		// area-20 faces, and no one-sided threshold selects exactly that group.
+		// A four-step area target needs two clues with one reference condition
+		// between them, which this fact set cannot supply, so the search
+		// exhausts every branch.
 		graph, _ := syntheticGraph(t, []syntheticFace{
-			{area: 10, faceSurfaceKind: iocontracts.FaceSurfacePlane},
-			{area: 20, faceSurfaceKind: iocontracts.FaceSurfacePlane},
-			{area: 30, faceSurfaceKind: iocontracts.FaceSurfacePlane},
-			{area: 40, faceSurfaceKind: iocontracts.FaceSurfacePlane},
+			{area: 10},
+			{area: 20},
+			{area: 20},
+			{area: 30},
 		})
 		program := ProgramGraph{
 			ProgramID:                graph.programID,

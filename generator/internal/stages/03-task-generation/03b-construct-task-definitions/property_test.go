@@ -105,11 +105,11 @@ func assertConstructionProperties(t *testing.T, graph *graphView, projected *pro
 	if definition.PossibleAnswerCount != projected.size() {
 		t.Fatalf("possible_answer_count = %d, the answer candidate set holds %d", definition.PossibleAnswerCount, projected.size())
 	}
-	if definition.TaskClueStepCount != len(definition.TaskClues) {
+	if definition.TaskClueStepCount < len(definition.TaskClues) {
 		t.Fatalf("task_clue_step_count = %d, the clue list holds %d", definition.TaskClueStepCount, len(definition.TaskClues))
 	}
-	if definition.TaskReasoningStepCount != len(definition.TaskClues)+1 {
-		t.Fatalf("task_reasoning_step_count = %d, want clues plus the answer", definition.TaskReasoningStepCount)
+	if definition.TaskReasoningStepCount != definition.TaskClueStepCount+1 {
+		t.Fatalf("task_reasoning_step_count = %d, want the clue steps %d plus the answer", definition.TaskReasoningStepCount, definition.TaskClueStepCount)
 	}
 	if !definition.GeometryRequired {
 		t.Fatalf("an area or length task does not require the built shape")
