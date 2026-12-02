@@ -27,16 +27,44 @@ func targetPhrase(dataset iocontracts.PromptNamespace, category iocontracts.Targ
 	return "the target " + label, nil
 }
 
-// stateScopePhrase names the solid state a task's shape entities belong to. P0
-// binds the final state; a later scope needs its own phrase and is a render
-// defect until it arrives (DS-REQ-08).
-func stateScopePhrase(scope iocontracts.StateScope) (string, error) {
-	switch scope {
-	case iocontracts.StateScopeFinal:
+// stateScopePhrase names the solid state a task's shape entities belong to
+// (DS-REQ-08). The final state names itself; an intermediate state is named by
+// the operation that produced it. An intermediate definition without that
+// operation is a construction defect.
+func stateScopePhrase(dataset iocontracts.PromptNamespace, definition iocontracts.TaskDefinition) (string, error) {
+	switch definition.StateScope {
+	case "", iocontracts.StateScopeFinal:
 		return "the final solid state", nil
+	case iocontracts.StateScopeIntermediate:
+		if definition.StateOperation == nil {
+			return "", errors.New("an intermediate-state task names no state operation")
+		}
+		values := map[string]placeholderValue{
+			"method": textValue(definition.StateOperation.Method),
+			"line":   integerValue(definition.StateOperation.ProgramLine),
+		}
+		template, ok := dataset.Templates["dataset.provenance.operation_label"]
+		if !ok {
+			return "", errors.New("prompts.yaml has no dataset.provenance.operation_label template")
+		}
+		operation, err := renderTemplate(template, "dataset.provenance.operation_label", 0, values)
+		if err != nil {
+			return "", err
+		}
+		return "the solid state after " + operation, nil
 	default:
-		return "", fmt.Errorf("state scope %q has no prompt phrase", scope)
+		return "", fmt.Errorf("state scope %q has no prompt phrase", definition.StateScope)
 	}
+}
+
+// targetPhraseForDefinition renders a definition's target. A solid-state target
+// is the bound state: the final state, or the state one named operation
+// produced.
+func targetPhraseForDefinition(dataset iocontracts.PromptNamespace, definition iocontracts.TaskDefinition) (string, error) {
+	if definition.TargetCategory == iocontracts.TargetSolidState {
+		return stateScopePhrase(dataset, definition)
+	}
+	return targetPhrase(dataset, definition.TargetCategory, definition.TargetBinding)
 }
 
 // cadQueryWorkplaneConventionTemplateID is the conditional sentence added to the fixed
@@ -125,7 +153,7 @@ func referencePhrase(
 	case iocontracts.ReductionNamedReferenceSet:
 		return namedReferencePhrase(dataset, binding, numbers)
 	case iocontracts.ReductionAggregated:
-		return "", errors.New("an aggregated reference is P1 and is not in the P0 renderer")
+		return aggregatedPhrase(dataset, binding, numbers)
 	case iocontracts.ReductionCrossState:
 		return "", errors.New("a cross-state reference is P2 and is not in the P0 renderer")
 	default:
@@ -309,6 +337,11 @@ func metricLabel(dataset iocontracts.PromptNamespace, category iocontracts.Targe
 // component selects the category's centroid_metric row; every other reading
 // selects the generic metric row.
 func metricTableKey(category iocontracts.TargetCategory, measurement string) (string, string, error) {
+	if category == iocontracts.TargetFeature && measurement == "volume" {
+		// A feature volume is the volume of the region it removes, so the
+		// prompt names the material rather than a bare volume (DS-REQ-48).
+		return "metric", "removed_material_volume", nil
+	}
 	switch measurement {
 	case "centroid_x", "centroid_y", "centroid_z":
 	default:
@@ -318,6 +351,87 @@ func metricTableKey(category iocontracts.TargetCategory, measurement string) (st
 		return "", "", fmt.Errorf("centroid measurement %q has no subject category", measurement)
 	}
 	return "metric", measurement + "_" + string(category), nil
+}
+
+// aggregatedPhrase renders a set reduced to one entity by an extreme or rank:
+// "the largest of the faces from clue 1" or "the second largest of the faces
+// from clue 1" (prompt-content.md section 4.2). The base set is the set an
+// earlier clue bound; an aggregated reference over a filtered base is not in
+// the prompt form.
+func aggregatedPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
+	if binding.Aggregation == nil {
+		return "", errors.New("an aggregated reference has no aggregation")
+	}
+	if binding.ClueID == nil || *binding.ClueID == "" {
+		return "", errors.New("an aggregated reference has no earlier clue")
+	}
+	if binding.Category == nil || *binding.Category == "" {
+		return "", errors.New("an aggregated reference has no category")
+	}
+	plural, err := labelPlaceholder(dataset, "category_plural", *binding.Category)
+	if err != nil {
+		return "", err
+	}
+	position, err := numbers.presented(*binding.ClueID)
+	if err != nil {
+		return "", err
+	}
+	aggregation := binding.Aggregation
+	values := map[string]placeholderValue{
+		"category_label_plural": plural,
+		"clue_number":           integerValue(int64(position)),
+	}
+	direction, err := aggregationDirectionLabel(aggregation.Extreme)
+	if err != nil {
+		return "", err
+	}
+	templateID := "dataset.reference.aggregated.extreme"
+	switch aggregation.AggregationKind {
+	case "extreme":
+		extreme, err := labelPlaceholder(dataset, "rank_extreme", direction)
+		if err != nil {
+			return "", err
+		}
+		values["extreme_label"] = extreme
+	case "rank":
+		if aggregation.Rank == nil || *aggregation.Rank < 2 {
+			return "", errors.New("a rank reference uses ordinal 2 or later")
+		}
+		ordinal, err := labelPlaceholder(dataset, "rank_ordinal", strconv.Itoa(*aggregation.Rank))
+		if err != nil {
+			return "", err
+		}
+		directionLabel, err := labelPlaceholder(dataset, "rank_direction", direction)
+		if err != nil {
+			return "", err
+		}
+		values["ordinal_label"] = ordinal
+		values["direction_label"] = directionLabel
+		templateID = "dataset.reference.aggregated.rank"
+	default:
+		return "", fmt.Errorf("aggregation kind %q is not extreme or rank", aggregation.AggregationKind)
+	}
+	template, ok := dataset.Templates[templateID]
+	if !ok {
+		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
+	}
+	return renderTemplate(template, templateID, 0, values)
+}
+
+// aggregationDirectionLabel maps an aggregation's extreme spelling to the
+// label key largest or smallest. A rank with no direction reads from largest.
+func aggregationDirectionLabel(extreme *string) (string, error) {
+	if extreme == nil {
+		return "largest", nil
+	}
+	switch *extreme {
+	case "max", "largest":
+		return "largest", nil
+	case "min", "smallest":
+		return "smallest", nil
+	default:
+		return "", fmt.Errorf("aggregation extreme %q is not largest or smallest", *extreme)
+	}
 }
 
 // namedReferencePhrase renders a declared named reference set. The label takes

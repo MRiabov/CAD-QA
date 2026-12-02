@@ -28,11 +28,77 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 	specs = append(specs, comparisonSpecs(graph, projection)...)
 	specs = append(specs, angleRelationSpecs(graph, projection)...)
 	specs = append(specs, provenanceSpecs(graph, projection)...)
+	specs = append(specs, aggregationSpecs(graph, projection)...)
 	specs = append(specs, namedReferenceSetSpecs(graph, projection)...)
 	for index := range specs {
 		specs[index].operation = iocontracts.OperationOf(specs[index].check)
 	}
 	return specs, nil
+}
+
+// aggregationSpecs builds the extreme and rank clues over the target's
+// remaining set. The extension is evaluated at the chain position, so the
+// enumeration only names the admissible (measurement, direction, ordinal)
+// triples; evaluatedFactSet attaches the dynamic evaluator.
+func aggregationSpecs(graph *graphView, projection *projection) []factSpec {
+	specs := make([]factSpec, 0, 16)
+	for _, measurement := range aggregationMeasurements(projection.category) {
+		values := make([]float64, 0, projection.size())
+		for _, row := range projection.rows {
+			value, ok := graph.orderingValue(row.entityKey, measurement)
+			if ok {
+				values = append(values, value)
+			}
+		}
+		distinct := distinctValues(values)
+		if len(distinct) < 2 || len(distinct) > 10 {
+			continue
+		}
+		for _, extreme := range []string{"max", "min"} {
+			extremeText := extreme
+			specs = append(specs, factSpec{
+				clueType: iocontracts.ClueAggregation,
+				check: iocontracts.ClueCheck{Aggregation: &iocontracts.AggregationCheck{
+					Scope:           "remaining",
+					AggregationKind: "extreme",
+					Measurement:     measurement,
+					Extreme:         &extremeText,
+				}},
+			})
+			for ordinal := 2; ordinal <= len(distinct) && ordinal <= 5; ordinal++ {
+				rank := ordinal
+				specs = append(specs, factSpec{
+					clueType: iocontracts.ClueAggregation,
+					check: iocontracts.ClueCheck{Aggregation: &iocontracts.AggregationCheck{
+						Scope:           "remaining",
+						AggregationKind: "rank",
+						Measurement:     measurement,
+						Extreme:         &extremeText,
+						Rank:            &rank,
+					}},
+				})
+			}
+		}
+	}
+	return specs
+}
+
+// aggregationMeasurements are the per-entity scalars an extreme or rank may
+// order. A feature's volume is the volume of the region it adds or removes
+// (DS-REQ-48).
+func aggregationMeasurements(category iocontracts.TargetCategory) []string {
+	switch category {
+	case iocontracts.TargetFace:
+		return []string{measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetEdge:
+		return []string{measurementLength, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetVertex:
+		return []string{measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetFeature:
+		return []string{measurementVolume}
+	default:
+		return nil
+	}
 }
 
 // directionSpecs builds the face-direction property facts: the angle between
@@ -556,6 +622,11 @@ func evaluatedFactSet(graph *graphView, projection *projection, specs []factSpec
 		}
 		extension, err := evaluateCheckFor(graph, projection, spec.check, bindings)
 		if err != nil {
+			if spec.check.Aggregation != nil {
+				// An aggregation whose readings tie inside the clear-case margin
+				// is not admissible; it is not a fact, not a constructor defect.
+				continue
+			}
 			return nil, err
 		}
 		if extension.empty() || extension.equal(possible) {
@@ -566,7 +637,18 @@ func evaluatedFactSet(graph *graphView, projection *projection, specs []factSpec
 			continue
 		}
 		seen[hash] = struct{}{}
-		facts = append(facts, evaluatedClue{fact: spec, extension: extension, hash: hash})
+		clue := evaluatedClue{fact: spec, extension: extension, hash: hash}
+		if spec.check.Aggregation != nil {
+			aggregation := *spec.check.Aggregation
+			clue.extend = func(current mask) mask {
+				selected, err := evaluateAggregation(graph, projection, aggregation, current)
+				if err != nil {
+					return newMask(projection.size())
+				}
+				return selected
+			}
+		}
+		facts = append(facts, clue)
 	}
 	return facts, nil
 }
@@ -577,7 +659,10 @@ func evaluatedFactSet(graph *graphView, projection *projection, specs []factSpec
 func factsTrueOf(factSet []evaluatedClue, witness, maxFacts int) []evaluatedClue {
 	facts := make([]evaluatedClue, 0, len(factSet))
 	for _, fact := range factSet {
-		if fact.extension.has(witness) {
+		// An aggregation whose extension depends on the chain position may
+		// select the witness after an earlier clue narrows the set, so it is
+		// always a candidate fact for every witness.
+		if fact.extend != nil || fact.extension.has(witness) {
 			facts = append(facts, fact)
 		}
 	}
@@ -598,12 +683,8 @@ func factsTrueOf(factSet []evaluatedClue, witness, maxFacts int) []evaluatedClue
 // clueReductionForm is the reduction form a fact's reference carries, if any.
 func (spec factSpec) clueReductionForm() *iocontracts.ClueReductionForm {
 	if spec.reference == nil {
-		if spec.check.Provenance != nil {
-			// A provenance clue names an operation or capabilityProfile expression, so it
-			// has a reference and a reduction form like any other reference clue.
-			form := iocontracts.ReductionFiltered
-			return &form
-		}
+		// A provenance clue is single-valued and binds no reference set, so it
+		// has no clue reduction form (task-structure.md section 2.2, Q7).
 		return nil
 	}
 	if spec.reference.ClueReductionForm != nil {

@@ -56,6 +56,12 @@ func TestMain(m *testing.M) {
 // here instead of in a stale fixture. The result is memoized per program text
 // and input version for the life of the test binary.
 func buildGraph(t *testing.T, programText string) (string, iocontracts.NormalizedProgram) {
+	return buildGraphForScope(t, programText, iocontracts.ScopeP0)
+}
+
+// buildGraphForScope runs the same stages with an explicit implementation
+// scope. P1 records need the P1 graph entities and measurements.
+func buildGraphForScope(t *testing.T, programText string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("geometry tier skipped in -short")
@@ -77,7 +83,7 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 	if err != nil {
 		t.Fatalf("load scope constants: %v", err)
 	}
-	key := graphFixtureKey(programSHA256, normalizationVersionCache.value, string(scopeSHA))
+	key := graphFixtureKey(programSHA256, normalizationVersionCache.value, string(scopeSHA), implementationScope)
 	graphFixtureCache.mu.Lock()
 	if entry, ok := graphFixtureCache.entries[key]; ok {
 		graphFixtureCache.mu.Unlock()
@@ -151,7 +157,7 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 		OutputDirectory:          runtimeDirectory,
 		TimeoutSeconds:           60,
 		MemoryLimitBytes:         1 << 30,
-		ImplementationScope:      string(iocontracts.ScopeP0),
+		ImplementationScope:      string(implementationScope),
 		MaxAnchorClassSize:       maxAnchor,
 		ProbeGridMM:              probeGrid,
 		ProbeSamplingToleranceMM: probeSampling,
@@ -177,6 +183,7 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 		ArtifactIdentitySHA256: iocontracts.Sha256(sha256Text("graph-fixture")),
 		GeneratorVersion:       "test",
 		MaxStateEntities:       500,
+		ImplementationScope:    implementationScope,
 		TolerancePolicyVersion: 1,
 		TolerancePolicySHA256:  iocontracts.Sha256(sha256Text("tolerance-fixture")),
 	}); err != nil {
@@ -191,7 +198,7 @@ func buildGraph(t *testing.T, programText string) (string, iocontracts.Normalize
 // graphFixtureKey names every input that determines a cached graph. A
 // graph-schema, rule-set, AST/runtime, normalization, or scope-constants change
 // misses the cache instead of reusing a stale graph.
-func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string) string {
+func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string, implementationScope iocontracts.ImplementationScope) string {
 	return strings.Join([]string{
 		programSHA256,
 		iocontracts.ASTSchemaVersion,
@@ -199,7 +206,7 @@ func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string) strin
 		build_cad_graph.GraphSchemaVersion,
 		build_cad_graph.GraphRuleSetVersion,
 		normalizationVersion,
-		string(iocontracts.ScopeP0),
+		string(implementationScope),
 		scopeSHA,
 	}, "|")
 }
@@ -208,14 +215,14 @@ func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string) strin
 // The compile-time schema and rule-set versions are in the key by construction;
 // the test covers the dynamic program, normalization, and scope inputs.
 func TestGraphFixtureKeyNamesEveryInput(t *testing.T) {
-	base := graphFixtureKey("program", "normalization", "scope")
-	if base == graphFixtureKey("other-program", "normalization", "scope") {
+	base := graphFixtureKey("program", "normalization", "scope", iocontracts.ScopeP0)
+	if base == graphFixtureKey("other-program", "normalization", "scope", iocontracts.ScopeP0) {
 		t.Fatal("a changed program hash did not change the graph fixture key")
 	}
-	if base == graphFixtureKey("program", "other-normalization", "scope") {
+	if base == graphFixtureKey("program", "other-normalization", "scope", iocontracts.ScopeP0) {
 		t.Fatal("a changed normalization version did not change the graph fixture key")
 	}
-	if base == graphFixtureKey("program", "normalization", "other-scope") {
+	if base == graphFixtureKey("program", "normalization", "other-scope", iocontracts.ScopeP0) {
 		t.Fatal("a changed scope-constants hash did not change the graph fixture key")
 	}
 }

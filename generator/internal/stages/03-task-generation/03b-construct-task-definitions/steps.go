@@ -11,6 +11,12 @@ func referenceConditionSteps(reference *iocontracts.BindingRef) int {
 	if reference == nil {
 		return 0
 	}
+	if reference.Aggregation != nil {
+		// The reduction is its own condition even when its base set is an
+		// earlier clue's set: "the largest of the faces from clue 1" states the
+		// extreme, and the base clue counted only the base condition.
+		return 1
+	}
 	if reference.ClueID != nil {
 		return 0
 	}

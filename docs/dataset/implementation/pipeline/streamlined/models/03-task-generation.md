@@ -160,8 +160,17 @@ const (
 type StateScope string
 
 const (
-	StateScopeFinal StateScope = "final"
+	StateScopeFinal        StateScope = "final"
+	StateScopeIntermediate StateScope = "intermediate"
 )
+
+// OperationRef names the operation that produced an intermediate state.
+type OperationRef struct {
+	OperationKind string `parquet:"operation_kind"`
+	Method        string `parquet:"method"`
+	Order         int64  `parquet:"order"`
+	ProgramLine   int64  `parquet:"source_line"`
+}
 
 type ProgramRequestMode string
 
@@ -367,6 +376,7 @@ type TaskDefinition struct { // Parquet
 	GraphSchemaVersion         string                    `parquet:"graph_schema_version"`
 	DefinitionSchemaVersion    string                    `parquet:"definition_schema_version"`
 	StateScope                 StateScope                `parquet:"state_scope"`
+	StateOperation             *OperationRef             `parquet:"state_operation,optional"` // the operation an intermediate state follows; null for final
 	PossibleAnswerCount        int                       `parquet:"possible_answer_count"`
 	TargetCategory             TargetCategory            `parquet:"target_category"`
 	TargetBinding              TargetBinding             `parquet:"target_binding"`

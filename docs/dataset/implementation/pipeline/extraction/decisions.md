@@ -668,6 +668,25 @@ change bumps `runtime_schema_version`.
   release loses two programs: `cadqaprog:25e24caf…` at the CadQuery profile gate
   and `cadqaprog:b1fe9cc7…` at the final-state gate.
 
+## EX-35 — P1 emits CadQuery selector result entities from the runtime selector table
+
+- **Status:** accepted (2026-12-02).
+- **Context:** `DS-REQ-40` keeps the CadQuery selector result and its
+  `selected_count` measurement out of a P0 graph, and `02c` read
+  `runtime_selectors.parquet` not at all, so no P1 graph could carry a CadQuery
+  selector result even though `02b` already wrote the selected membership.
+- **Decision:** At `implementation_scope` P1 or later, `02c` emits one
+  `cadquery_selector_result` CAD graph entity per runtime CadQuery selector row,
+  copies the AST CadQuery selector expression, CadQuery selector kind, and
+  program line when the CadQuery selector ID matches, links `selected_from` to
+  the receiver solid state and `selected_by` from each selected entity, and
+  writes `selected_count`. A P0 graph still emits none, and the completeness
+  expectation is derived from the same scope.
+- **Consequences:** `GraphRuleSetVersion` moves to `cadqa-graph-rules-w11` and
+  `graph_builder` to `8`, so the next `02c` pass rebuilds every graph.
+  `selected_by` becomes a relation clue constructor, and the P1
+  `cadquery-selector-result-chained-count` record is a constructor oracle.
+
 ## Superseded decisions
 
 - `EX-29` — A region with no solid is a capture failure. Superseded by `EX-31`

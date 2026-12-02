@@ -34,8 +34,16 @@ func questionFixture(t *testing.T, meaning iocontracts.AnswerMeaning, template s
 				"face": "faces",
 				"edge": "edges",
 			},
+			"category_plural": {
+				"face": "faces",
+				"edge": "edges",
+			},
 			"metric": {
 				"volume": "volume",
+				"area":   "area",
+			},
+			"rank_order": {
+				"largest": "largest to smallest",
 			},
 			"axis": {
 				"+z": "+z",
@@ -67,6 +75,8 @@ func placeholderForm(name string) iocontracts.PlaceholderForm {
 		return "label.counted_entity"
 	case "change_label", "measurement_label":
 		return "label.metric"
+	case "order_label":
+		return "label.rank_order"
 	case "axis_label":
 		return "label.axis"
 	case "surface_kind_label":
@@ -113,6 +123,25 @@ func questionText(t *testing.T, definition iocontracts.TaskDefinition, namespace
 
 // TestQuestionRendersThePositionParameter pins that a Position question names
 // the point kind and never the coordinates.
+func TestRankQuestionNamesTheOrder(t *testing.T) {
+	namespace := questionFixture(t, iocontracts.AnswerRank,
+		"What is the rank of {{target_phrase}} among the {{category_label_plural}} of the final solid state when they are ordered by {{measurement_label}} from {{order_label}}?")
+	template := namespace.Templates["dataset.question.rank"]
+	template.Placeholders["category_label_plural"] = "label.category_plural"
+	namespace.Templates["dataset.question.rank"] = template
+	measurement := "area"
+	direction := "largest"
+	definition := iocontracts.TaskDefinition{
+		TargetCategory:  iocontracts.TargetFace,
+		AnswerMeaning:   iocontracts.AnswerRank,
+		AnswerParameter: &iocontracts.AnswerParameter{ValueKind: "rank", Measurement: &measurement, Direction: &direction},
+	}
+	text := questionText(t, definition, namespace)
+	if text != "What is the rank of the target face among the faces of the final solid state when they are ordered by area from largest to smallest?" {
+		t.Fatalf("rank question = %q", text)
+	}
+}
+
 func TestQuestionRendersThePositionParameter(t *testing.T) {
 	namespace := questionFixture(t, iocontracts.AnswerPosition, "What is the {{parameter_label}} of {{target_phrase}}?")
 	pointKind := "face_centroid"

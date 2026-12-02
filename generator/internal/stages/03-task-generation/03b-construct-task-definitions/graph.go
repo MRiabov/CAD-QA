@@ -22,8 +22,11 @@ type graphView struct {
 	runtimeHash   string
 	schemaVersion string
 	finalState    iocontracts.CADGraphEntity
-	nodes         map[uuid.UUID]iocontracts.CADGraphEntity
-	byEntityType  map[iocontracts.CADGraphEntityType][]uuid.UUID
+	// state is the solid state a task binds. It is the final state unless a
+	// projection was built on one named intermediate state (DS-REQ-08).
+	state        iocontracts.CADGraphEntity
+	nodes        map[uuid.UUID]iocontracts.CADGraphEntity
+	byEntityType map[iocontracts.CADGraphEntityType][]uuid.UUID
 	// forward and reverse relation indexes, keyed by CAD graph relation type.
 	forward map[relationKey][]uuid.UUID
 	reverse map[relationKey][]uuid.UUID
@@ -106,6 +109,7 @@ func buildGraphView(programID, programSHA256 string, nodes []iocontracts.CADGrap
 	if view.finalState.EntityKey == uuid.Nil {
 		return nil, fmt.Errorf("program %s graph has no final solid state", programSHA256)
 	}
+	view.state = view.finalState
 	for _, relation := range relations {
 		if relation.ProgramID != programID {
 			continue
@@ -135,23 +139,50 @@ func buildGraphView(programID, programSHA256 string, nodes []iocontracts.CADGrap
 	return view, nil
 }
 
-// finalStateID is the state id every candidate belongs to.
+// withState returns a view bound to one solid state. The indexes are shared
+// read-only; only the bound state changes, so a projection over an intermediate
+// state costs no re-decode.
+func (g *graphView) withState(state iocontracts.CADGraphEntity) *graphView {
+	scoped := *g
+	scoped.state = state
+	return &scoped
+}
+
+// finalStateID is the state id the final state's candidates belong to.
 func (g *graphView) finalStateID() string {
-	if g.finalState.StateID != nil {
-		return *g.finalState.StateID
+	return stateIDOf(g.finalState)
+}
+
+// boundState is the state a projection reads. A view built without the explicit
+// bound state reads the final state.
+func (g *graphView) boundState() iocontracts.CADGraphEntity {
+	if g.state.EntityKey == uuid.Nil {
+		return g.finalState
 	}
-	return g.finalState.LocalID
+	return g.state
+}
+
+// stateID is the state id the bound state's candidates belong to.
+func (g *graphView) stateID() string {
+	return stateIDOf(g.boundState())
+}
+
+func stateIDOf(state iocontracts.CADGraphEntity) string {
+	if state.StateID != nil {
+		return *state.StateID
+	}
+	return state.LocalID
 }
 
 // candidates returns the entities of a target category in the final state
 // scope. The order is ascending entity key; the pass reorders by stable hash.
 func (g *graphView) candidates(category iocontracts.TargetCategory) []uuid.UUID {
 	if category == iocontracts.TargetSolidState {
-		return []uuid.UUID{g.finalState.EntityKey}
+		return []uuid.UUID{g.boundState().EntityKey}
 	}
 	entityType := iocontracts.CADGraphEntityType(category)
 	result := make([]uuid.UUID, 0, len(g.byEntityType[entityType]))
-	state := g.finalStateID()
+	state := g.stateID()
 	for _, key := range g.byEntityType[entityType] {
 		entity := g.nodes[key]
 		if entity.StateID != nil && *entity.StateID != state {
@@ -254,7 +285,7 @@ func (g *graphView) related(entity uuid.UUID, relation iocontracts.RelationType,
 // hasPointProbe reports whether the final state carries a surviving point
 // probe, so a membership answer can bind it (census, `states_with_point_probe`).
 func (g *graphView) hasPointProbe() bool {
-	return g.hasRelation(g.finalState.EntityKey, iocontracts.RelHasPointProbe)
+	return g.hasRelation(g.boundState().EntityKey, iocontracts.RelHasPointProbe)
 }
 
 // measureReadCount is the number of underlying graph reads of one measurement
@@ -319,6 +350,8 @@ func (g *graphView) readMeasurementName(entity uuid.UUID, name string) (float64,
 		return integerMeasurement(g, entity, iocontracts.MeasureEdgeCount)
 	case measurementVertexCount:
 		return integerMeasurement(g, entity, iocontracts.MeasureVertexCount)
+	case measurementSelectedCount:
+		return integerMeasurement(g, entity, iocontracts.MeasureSelectedCount)
 	default:
 		return 0, false
 	}
@@ -388,6 +421,22 @@ func (g *graphView) answerCandidates(category iocontracts.TargetCategory, suppor
 		filtered := make([]uuid.UUID, 0, len(members))
 		for _, member := range members {
 			if _, ok := g.measurement(member, iocontracts.MeasureArea); ok {
+				filtered = append(filtered, member)
+			}
+		}
+		return filtered
+	case category == iocontracts.TargetCadQuerySelectorResult && support.measurement == iocontracts.MeasureSelectedCount:
+		filtered := make([]uuid.UUID, 0, len(members))
+		for _, member := range members {
+			if _, ok := g.measurement(member, iocontracts.MeasureSelectedCount); ok {
+				filtered = append(filtered, member)
+			}
+		}
+		return filtered
+	case category == iocontracts.TargetFeature && support.measurement == iocontracts.MeasureVolume:
+		filtered := make([]uuid.UUID, 0, len(members))
+		for _, member := range members {
+			if _, ok := g.featureRegionVolume(member); ok {
 				filtered = append(filtered, member)
 			}
 		}
@@ -657,7 +706,8 @@ func (g *graphView) referenceSet(reference iocontracts.BindingRef) ([]uuid.UUID,
 }
 
 // referenceSetFor resolves a reference binding, including the set an earlier
-// task clue bound. bindings maps a clue ID to the set that clue bound.
+// task clue bound and an aggregated reduction of it. bindings maps a clue ID to
+// the set that clue bound.
 func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings map[string][]uuid.UUID) ([]uuid.UUID, error) {
 	if reference.ValueKind == "reference_set" {
 		if reference.ReferenceSetLabel == nil || *reference.ReferenceSetLabel == "" {
@@ -673,7 +723,7 @@ func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings m
 		return append([]uuid.UUID{}, members...), nil
 	}
 	if reference.ClueID != nil {
-		if reference.ValueKind != "selected_in_earlier_clue" {
+		if reference.ValueKind != "selected_in_earlier_clue" && reference.Aggregation == nil {
 			return nil, fmt.Errorf("clue_id reference kind %q is not selected_in_earlier_clue", reference.ValueKind)
 		}
 		if bindings == nil {
@@ -688,13 +738,20 @@ func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings m
 			sort.Strings(keys)
 			return nil, fmt.Errorf("clue_id reference %q names no earlier bound set (have %v)", *reference.ClueID, keys)
 		}
+		if reference.Aggregation != nil {
+			member, err := g.aggregateMembers(members, *reference.Aggregation)
+			if err != nil {
+				return nil, err
+			}
+			return []uuid.UUID{member}, nil
+		}
 		return append([]uuid.UUID{}, members...), nil
 	}
 	if reference.Category == nil {
 		return nil, fmt.Errorf("reference binding has no category")
 	}
 	if reference.MeasurementName != nil || reference.Literal != nil || reference.Provenance != nil ||
-		reference.Aggregation != nil || reference.StateScope != nil {
+		reference.StateScope != nil {
 		return nil, fmt.Errorf("reference binding %q carries an unsupported condition", *reference.Category)
 	}
 	conditions := 0
@@ -738,7 +795,69 @@ func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings m
 		}
 		result = append(result, member)
 	}
+	if reference.Aggregation != nil {
+		member, err := g.aggregateMembers(result, *reference.Aggregation)
+		if err != nil {
+			return nil, err
+		}
+		return []uuid.UUID{member}, nil
+	}
 	return result, nil
+}
+
+// aggregateMembers reduces a reference set to the one entity an extreme or rank
+// selects (aggregated clue reduction form). The set is the reference's own set,
+// not the target's remaining set, so this reads graph values directly.
+func (g *graphView) aggregateMembers(members []uuid.UUID, check iocontracts.AggregationCheck) (uuid.UUID, error) {
+	type reading struct {
+		key   uuid.UUID
+		value float64
+	}
+	readings := make([]reading, 0, len(members))
+	for _, member := range members {
+		value, ok := g.orderingValue(member, check.Measurement)
+		if !ok {
+			continue
+		}
+		readings = append(readings, reading{key: member, value: value})
+	}
+	if len(readings) < 2 {
+		return uuid.Nil, fmt.Errorf("aggregation measurement %q has fewer than two readings", check.Measurement)
+	}
+	direction := aggregationDirection(check.Extreme)
+	sort.SliceStable(readings, func(left, right int) bool {
+		if readings[left].value == readings[right].value {
+			return readings[left].key.String() < readings[right].key.String()
+		}
+		if direction == "min" {
+			return readings[left].value < readings[right].value
+		}
+		return readings[left].value > readings[right].value
+	})
+	position := 0
+	switch check.AggregationKind {
+	case "extreme":
+	case "rank":
+		if check.Rank == nil || *check.Rank < 2 {
+			return uuid.Nil, fmt.Errorf("a rank reference uses ordinal 2 or later")
+		}
+		position = *check.Rank - 1
+	default:
+		return uuid.Nil, fmt.Errorf("aggregation kind %q is not extreme or rank", check.AggregationKind)
+	}
+	if position >= len(readings) {
+		return uuid.Nil, fmt.Errorf("rank %d exceeds the %d readings", position+1, len(readings))
+	}
+	chosen := readings[position]
+	for _, neighbour := range []int{position - 1, position + 1} {
+		if neighbour < 0 || neighbour >= len(readings) {
+			continue
+		}
+		if relativeDistance(chosen.value, readings[neighbour].value) < predicateMargin {
+			return uuid.Nil, fmt.Errorf("aggregation readings do not clear the clear-case margin")
+		}
+	}
+	return chosen.key, nil
 }
 
 // measurementReading reads one task-level measurement name on an entity. An
@@ -1050,17 +1169,18 @@ func sortedKeys[T ~string](values map[T]struct{}) []T {
 // Task-clue measurement names. They are the task-level reading, not the graph
 // column name.
 const (
-	measurementArea         = iocontracts.MeasurementArea
-	measurementLength       = iocontracts.MeasurementLength
-	measurementVolume       = iocontracts.MeasurementVolume
-	measurementVolumeChange = iocontracts.MeasurementVolumeChange
-	measurementAngle        = iocontracts.MeasurementAngle
-	measurementFaceCount    = iocontracts.MeasurementFaceCount
-	measurementEdgeCount    = iocontracts.MeasurementEdgeCount
-	measurementVertexCount  = iocontracts.MeasurementVertexCount
-	measurementCentroidX    = iocontracts.MeasurementCentroidX
-	measurementCentroidY    = iocontracts.MeasurementCentroidY
-	measurementCentroidZ    = iocontracts.MeasurementCentroidZ
+	measurementArea          = iocontracts.MeasurementArea
+	measurementLength        = iocontracts.MeasurementLength
+	measurementVolume        = iocontracts.MeasurementVolume
+	measurementVolumeChange  = iocontracts.MeasurementVolumeChange
+	measurementAngle         = iocontracts.MeasurementAngle
+	measurementFaceCount     = iocontracts.MeasurementFaceCount
+	measurementEdgeCount     = iocontracts.MeasurementEdgeCount
+	measurementVertexCount   = iocontracts.MeasurementVertexCount
+	measurementSelectedCount = iocontracts.MeasurementSelectedCount
+	measurementCentroidX     = iocontracts.MeasurementCentroidX
+	measurementCentroidY     = iocontracts.MeasurementCentroidY
+	measurementCentroidZ     = iocontracts.MeasurementCentroidZ
 )
 
 // relationTypes are the named relations a P0-W4a relation fact may use. A
@@ -1069,4 +1189,5 @@ const (
 var relationTypes = []iocontracts.RelationType{
 	iocontracts.RelHasEdge,
 	iocontracts.RelAdjacentTo,
+	iocontracts.RelSelectedBy,
 }

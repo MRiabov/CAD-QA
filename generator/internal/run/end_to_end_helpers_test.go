@@ -528,6 +528,14 @@ func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow
 		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
 			t.Fatalf("task %s count answer is not an integer", row.TaskID)
 		}
+	case iocontracts.AnswerRank:
+		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
+			t.Fatalf("task %s rank answer is not an integer", row.TaskID)
+		}
+		if definition.AnswerParameter == nil || definition.AnswerParameter.Measurement == nil ||
+			definition.AnswerParameter.Direction == nil {
+			t.Fatalf("task %s rank answer has no ordering measurement and direction", row.TaskID)
+		}
 	case iocontracts.AnswerMaterialChange:
 		if row.GoldAnswer.ValueKind != "number" || row.GoldAnswer.NumberText == nil {
 			t.Fatalf("task %s material-change answer is not a number", row.TaskID)

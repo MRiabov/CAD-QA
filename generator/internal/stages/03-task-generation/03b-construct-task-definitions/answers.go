@@ -63,6 +63,10 @@ type projection struct {
 	answerMeasurement string
 	// axis is the directed program axis of a face-axis angle answer.
 	axis string
+	// rankMeasurement and rankDirection are the declared order of a rank
+	// answer. The question names both, and the answer is the 1-based position.
+	rankMeasurement string
+	rankDirection   string
 	// probePoint is the point a membership task names, when it names one.
 	probePoint *iocontracts.Point3D
 }
@@ -214,6 +218,10 @@ func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.A
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume"}, true
 	case meaning == iocontracts.AnswerVolume && category == iocontracts.TargetRegion:
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume"}, true
+	case meaning == iocontracts.AnswerVolume && category == iocontracts.TargetFeature:
+		// A feature's volume is the positive volume of the region it adds or
+		// removes, not the operation's signed material change (DS-REQ-48).
+		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume"}, true
 	case meaning == iocontracts.AnswerArea && category == iocontracts.TargetFace:
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureArea, unit: iocontracts.UnitSquareMillimetre, evidenceRule: "area"}, true
 	case meaning == iocontracts.AnswerArea && category == iocontracts.TargetCadQueryProfile:
@@ -222,6 +230,8 @@ func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.A
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureLength, unit: iocontracts.UnitMillimetre, evidenceRule: "length"}, true
 	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetSolidState:
 		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureFaceCount, unit: iocontracts.UnitUnitless, evidenceRule: "face_count"}, true
+	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetCadQuerySelectorResult:
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureSelectedCount, unit: iocontracts.UnitUnitless, evidenceRule: "selected_count"}, true
 	case meaning == iocontracts.AnswerMembership && category == iocontracts.TargetSolidState:
 		return answerSupport{valueKind: answerBoolean, unit: iocontracts.UnitUnitless, evidenceRule: "membership"}, true
 	case meaning == iocontracts.AnswerPosition && category == iocontracts.TargetSolidState:
@@ -240,6 +250,12 @@ func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.A
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureVolumeChange, unit: iocontracts.UnitCubicMillimetre, evidenceRule: "volume_change"}, true
 	case meaning == iocontracts.AnswerTopologyChange && category == iocontracts.TargetOperation:
 		return answerSupport{valueKind: answerTopology, measurement: iocontracts.MeasureTopologyChange, unit: iocontracts.UnitUnitless, evidenceRule: "topology_change"}, true
+	case meaning == iocontracts.AnswerRank && category == iocontracts.TargetFace:
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureArea, unit: iocontracts.UnitUnitless, evidenceRule: "rank"}, true
+	case meaning == iocontracts.AnswerRank && category == iocontracts.TargetEdge:
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureLength, unit: iocontracts.UnitUnitless, evidenceRule: "rank"}, true
+	case meaning == iocontracts.AnswerRank && category == iocontracts.TargetFeature:
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureVolume, unit: iocontracts.UnitUnitless, evidenceRule: "rank"}, true
 	case meaning == iocontracts.AnswerDistance && category == iocontracts.TargetFace:
 		return answerSupport{valueKind: answerPairValue, measurement: iocontracts.MeasureDistance, unit: iocontracts.UnitMillimetre, evidenceRule: "distance", pair: true}, true
 	case meaning == iocontracts.AnswerAngle && category == iocontracts.TargetFace:
@@ -261,6 +277,7 @@ func answerMeaningsFor(category iocontracts.TargetCategory) []iocontracts.Answer
 		iocontracts.AnswerDistance,
 		iocontracts.AnswerAngle,
 		iocontracts.AnswerCount,
+		iocontracts.AnswerRank,
 		iocontracts.AnswerMembership,
 		iocontracts.AnswerPosition,
 		iocontracts.AnswerExtent,
@@ -342,6 +359,9 @@ func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meani
 	if meaning == iocontracts.AnswerMembership {
 		return projectMembership(graph, category, format, nil)
 	}
+	if meaning == iocontracts.AnswerRank {
+		return projectRank(graph, category, format, support)
+	}
 	for _, member := range members {
 		row, err := graph.answerRow(member, support, projected.answerMeasurement)
 		if err != nil {
@@ -350,6 +370,79 @@ func projectAnswers(graph *graphView, category iocontracts.TargetCategory, meani
 		projected.rows = append(projected.rows, row)
 	}
 	return projected, nil
+}
+
+// projectRank resolves a rank answer: the target's 1-based position when the
+// candidates are ordered by one declared measurement and direction. The order
+// is declared in the question, so it is part of the answer parameter
+// (task-structure.md section 2.2). The default direction is largest.
+func projectRank(graph *graphView, category iocontracts.TargetCategory, format iocontracts.AnswerFormat, support answerSupport) (*projection, error) {
+	measurement := rankMeasurementFor(category)
+	if measurement == "" {
+		return nil, fmt.Errorf("target category %q has no rank ordering measurement", category)
+	}
+	members := graph.answerCandidates(category, support)
+	if len(members) < 2 {
+		return nil, fmt.Errorf("%w: target category %q has fewer than two rank candidates", errNoAnswerableCandidate, category)
+	}
+	type reading struct {
+		member uuid.UUID
+		value  float64
+	}
+	readings := make([]reading, 0, len(members))
+	for _, member := range members {
+		value, ok := graph.orderingValue(member, measurement)
+		if !ok {
+			continue
+		}
+		readings = append(readings, reading{member: member, value: value})
+	}
+	if len(readings) < 2 {
+		return nil, fmt.Errorf("%w: target category %q has fewer than two measurable rank candidates", errNoAnswerableCandidate, category)
+	}
+	sort.SliceStable(readings, func(left, right int) bool {
+		if readings[left].value == readings[right].value {
+			return readings[left].member.String() < readings[right].member.String()
+		}
+		return readings[left].value > readings[right].value
+	})
+	projected := &projection{
+		category:        category,
+		meaning:         iocontracts.AnswerRank,
+		format:          format,
+		unit:            iocontracts.UnitUnitless,
+		scoring:         iocontracts.ScoringExact,
+		evidenceRule:    "rank",
+		support:         support,
+		rankMeasurement: measurement,
+		rankDirection:   "largest",
+	}
+	for index, reading := range readings {
+		position := int64(index + 1)
+		projected.rows = append(projected.rows, candidateRow{
+			entityKey:  reading.member,
+			entityType: graph.nodes[reading.member].EntityType,
+			text:       strconv.FormatInt(position, 10),
+			answer:     iocontracts.AnswerValue{ValueKind: "integer", Integer: &position},
+			subject:    reading.member,
+		})
+	}
+	return projected, nil
+}
+
+// rankMeasurementFor is the per-entity scalar a rank answer orders for one
+// category. A feature is ordered by its removed-material volume (DS-REQ-48).
+func rankMeasurementFor(category iocontracts.TargetCategory) string {
+	switch category {
+	case iocontracts.TargetFace:
+		return measurementArea
+	case iocontracts.TargetEdge:
+		return measurementLength
+	case iocontracts.TargetFeature:
+		return measurementVolume
+	default:
+		return ""
+	}
 }
 
 // projectMembership resolves a membership answer. point selects the probe the
@@ -544,7 +637,7 @@ func (graph *graphView) answerRow(member uuid.UUID, support answerSupport, answe
 	}
 	switch support.valueKind {
 	case answerScalar:
-		value, ok := graph.measuredValue(member, string(support.measurement))
+		value, ok := graph.orderingValue(member, string(support.measurement))
 		if !ok {
 			return candidateRow{}, fmt.Errorf("entity %s has no %s measurement", member, support.measurement)
 		}
@@ -652,10 +745,34 @@ func (p *projection) answerEvidence(graph *graphView, witness int, remaining mas
 		evidence.EvidenceKind = iocontracts.EvidenceDerived
 		evidence.EvidenceRule = "angle"
 		refs = p.pairEvidenceRefs(graph, entity, refs)
+	case iocontracts.AnswerRank:
+		evidence.EvidenceKind = iocontracts.EvidenceDerived
+		evidence.EvidenceRule = "rank"
+		if row, ok := graph.measurement(entity, measureForName(p.rankMeasurement)); ok {
+			refs = append(refs, measurementEvidence(row.MeasurementID))
+		}
 	case iocontracts.AnswerTopologyChange:
 		row, ok := graph.measurement(entity, iocontracts.MeasureTopologyChange)
 		if !ok {
 			return iocontracts.AnswerEvidence{}, fmt.Errorf("operation %s has no topology change row", entity)
+		}
+		refs = append(refs, measurementEvidence(row.MeasurementID))
+	case iocontracts.AnswerVolume:
+		if p.category == iocontracts.TargetFeature {
+			region, ok := graph.featureRemovedRegion(entity)
+			if !ok {
+				return iocontracts.AnswerEvidence{}, fmt.Errorf("feature %s has no removed region", entity)
+			}
+			row, ok := graph.measurement(region, iocontracts.MeasureVolume)
+			if !ok {
+				return iocontracts.AnswerEvidence{}, fmt.Errorf("feature region %s has no volume row", region)
+			}
+			refs = append(refs, graphEntityEvidence(region), measurementEvidence(row.MeasurementID))
+			break
+		}
+		row, ok := graph.measurement(entity, p.support.measurement)
+		if !ok {
+			return iocontracts.AnswerEvidence{}, fmt.Errorf("entity %s has no %s row", entity, p.support.measurement)
 		}
 		refs = append(refs, measurementEvidence(row.MeasurementID))
 	default:

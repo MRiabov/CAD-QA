@@ -49,8 +49,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 9
-version: cadqa_prompt_v27
+schema_version: 11
+version: cadqa_prompt_v30
 
 namespaces:
   dataset:
@@ -298,9 +298,16 @@ The label tables are:
 | `frame_position` | `min_x`…`max_z` | `label.frame_position` |
 | `cadquery_profile_kind` | `rectangle`, `circle`, `ellipse`, `polygon`, `slot` | `label.cadquery_profile_kind` |
 | `choice_label` | `A`, `B`, `C` | `label.choice_label` |
+| `rank_extreme` | `largest`, `smallest` | `label.rank_extreme` |
+| `rank_direction` | `largest`, `smallest` | `label.rank_direction` |
+| `rank_order` | `largest`, `smallest` | `label.rank_order` |
+| `rank_ordinal` | `2`…`5` | `label.rank_ordinal` |
 
 `category_plural` is added with the P1 reference-set preamble; the other tables
-are P0.
+are P0. The four rank tables are added with the P1 aggregation vocabulary.
+`metric.removed_material_volume` is the feature-volume reading, so a feature
+aggregation names the material it removes rather than a bare volume
+(`DS-REQ-48`).
 
 The `metric` table carries one centroid row per category and axis, keyed
 `centroid_<axis>_<category>`. It is consulted whenever a clue or a choice fact
@@ -358,7 +365,15 @@ form is rejected as a construction-only
 shortcut (`DS-REQ-49`). The material-volume sign note adds the
 `material_sign_note` placeholder and the
 `dataset.prompt_shell.material_volume_sign` template. That is a schema change,
-not a wording variant; the implementation is `UF-9`.
+not a wording variant; the implementation is `UF-9`. Schema version 11 also
+adds the four rank label tables and the `removed_material_volume` metric row,
+the `dataset.clue.aggregation.extreme` and `dataset.clue.aggregation.rank`
+clue templates, the `dataset.reference.aggregated.extreme` and
+`dataset.reference.aggregated.rank` reference templates, the
+`dataset.question.rank` and `dataset.question.feature_volume` questions, and
+the `dataset.clue.relation.selected_by` relation template, so the P1
+aggregation, rank, feature-volume, and selector vocabulary can render. The
+prompt version is `cadqa_prompt_v30`.
 
 ## 6. Templates and selection
 
@@ -385,7 +400,12 @@ field. The selection is deterministic; it does not use an LLM.
 | Property clue, position | `dataset.clue.property.position` | `clue_type=property`, check is a categorical feature `position`. |
 | Relation clue, angle | `dataset.clue.relation.angle` | `clue_type=relation`, check is the derived `angle` predicate. |
 | Relation clue, named | `dataset.clue.relation` | `clue_type=relation`, check is a named relation. |
+| Relation clue, selected_by | `dataset.clue.relation.selected_by` | `clue_type=relation` with `selected_by`; the sentence is “the target selected <reference>”. |
 | Comparison clue | `dataset.clue.comparison` | `clue_type=comparison`. |
+| Aggregation clue, extreme | `dataset.clue.aggregation.extreme` | `clue_type=aggregation` with `aggregation_kind=extreme`; the subject is the remaining set, not the target. |
+| Aggregation clue, rank | `dataset.clue.aggregation.rank` | `clue_type=aggregation` with `aggregation_kind=rank`; the ordinal is second through fifth. |
+| Aggregated reference, extreme | `dataset.reference.aggregated.extreme` | A reference with `clue_reduction_form=aggregated` and `aggregation_kind=extreme`; the base is an earlier clue's set. |
+| Aggregated reference, rank | `dataset.reference.aggregated.rank` | The same with `aggregation_kind=rank`. |
 | Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has the typed `operation` expression. |
 | Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
 | Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
@@ -415,8 +435,10 @@ release whose prompt omits it (`prompt-content.md` section 1.2).
 
 The P0 question IDs are `identity`, `volume`, `area`, `length`, `distance`,
 `angle`, `count`, `membership`, `position`, `extent`, `material_change`, and
-`topology_change`. A later-priority answer meaning adds its question ID when its
-scope ships; it does not reuse another meaning's template.
+`topology_change`. The P1 rank answer adds `rank`; a feature volume answer
+selects `feature_volume` because the question names the removed material rather
+than a bare volume (`DS-REQ-48`). A later-priority answer meaning adds its
+question ID when its scope ships; it does not reuse another meaning's template.
 
 The three property templates above (face surface kind, direction, position) and
 the three label tables they use are schema version 2, and `prompts.yaml` ships

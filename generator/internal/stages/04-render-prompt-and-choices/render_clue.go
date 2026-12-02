@@ -3,6 +3,7 @@ package render_prompt_and_choices
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -411,11 +412,17 @@ func clueTemplateValues(
 		}
 	case check.Relation != nil:
 		condition := check.Relation
-		relation, err := labelPlaceholder(dataset, "relation", condition.RelationType)
+		reference, err := checkReferencePhrase(dataset, clue, condition.Object, numbers)
 		if err != nil {
 			return "", nil, err
 		}
-		reference, err := checkReferencePhrase(dataset, clue, condition.Object, numbers)
+		if condition.RelationType == string(iocontracts.RelSelectedBy) {
+			// A selected_by clue reads "the target selected an edge", not an
+			// adjectival relation phrase (prompt-content.md section 4.2).
+			values["reference"] = referenceValue(reference)
+			return "dataset.clue.relation.selected_by", values, nil
+		}
+		relation, err := labelPlaceholder(dataset, "relation", condition.RelationType)
 		if err != nil {
 			return "", nil, err
 		}
@@ -472,7 +479,49 @@ func clueTemplateValues(
 		values["profile_label"] = textValue(label)
 		return "dataset.clue.provenance.profile", values, nil
 	case check.Aggregation != nil:
-		return "", nil, errors.New("an aggregation clue is P1 and is not in the P0 renderer")
+		condition := check.Aggregation
+		// An aggregation clue names the remaining set, not the target phrase.
+		delete(values, "subject")
+		category, err := labelPlaceholder(dataset, "category_plural", string(targetCategory))
+		if err != nil {
+			return "", nil, err
+		}
+		measurement, err := metricPlaceholder(dataset, targetCategory, condition.Measurement)
+		if err != nil {
+			return "", nil, err
+		}
+		values["category_label_plural"] = category
+		values["measurement_label"] = measurement
+		direction, err := aggregationDirectionLabel(condition.Extreme)
+		if err != nil {
+			return "", nil, err
+		}
+		switch condition.AggregationKind {
+		case "extreme":
+			extreme, err := labelPlaceholder(dataset, "rank_extreme", direction)
+			if err != nil {
+				return "", nil, err
+			}
+			values["extreme_label"] = extreme
+			return "dataset.clue.aggregation.extreme", values, nil
+		case "rank":
+			if condition.Rank == nil || *condition.Rank < 2 {
+				return "", nil, errors.New("a rank clue uses ordinal 2 or later")
+			}
+			ordinal, err := labelPlaceholder(dataset, "rank_ordinal", strconv.Itoa(*condition.Rank))
+			if err != nil {
+				return "", nil, err
+			}
+			directionLabel, err := labelPlaceholder(dataset, "rank_direction", direction)
+			if err != nil {
+				return "", nil, err
+			}
+			values["ordinal_label"] = ordinal
+			values["direction_label"] = directionLabel
+			return "dataset.clue.aggregation.rank", values, nil
+		default:
+			return "", nil, fmt.Errorf("aggregation kind %q is not extreme or rank", condition.AggregationKind)
+		}
 	default:
 		return "", nil, errors.New("clue check has no variant")
 	}

@@ -306,8 +306,18 @@ func answerAppearsInPrompt(row iocontracts.ReleaseRow) bool {
 		// The clue list's own numbering is formatting, not content: a gold
 		// answer of 3 must not match the third clue's `3.` marker.
 		region = listMarkerPattern.ReplaceAllString(region, "")
-		for _, token := range numberTokenPattern.FindAllString(region, -1) {
-			if got, parsed := parseNumberToken(token); parsed && got == want {
+		// A clue reference is structural, like the list marker: a rank answer
+		// of 2 must not match the `2` in `from clue 2`.
+		region = clueReferencePattern.ReplaceAllString(region, "")
+		for _, match := range numberTokenPattern.FindAllStringIndex(region, -1) {
+			// A digit inside a label or identifier is not a number the prompt
+			// states: the answer 1 must not match the named set `R1` or the
+			// program variable `wp1` (a code block is excluded already, but a
+			// label is authored text).
+			if numberInsideIdentifier(region, match[0], match[1]) {
+				continue
+			}
+			if got, parsed := parseNumberToken(region[match[0]:match[1]]); parsed && got == want {
 				return true
 			}
 		}
@@ -330,10 +340,28 @@ func choiceCandidate(choices []iocontracts.ReleaseChoice, label string) string {
 // such as `1. ` or `12) `.
 var listMarkerPattern = regexp.MustCompile(`(?m)^[ \t]*[0-9]+[.)][ \t]+`)
 
+// clueReferencePattern matches a reference to an earlier clue, such as
+// `clue 2` or `Clue 10`. The number names a clue position, not a value.
+var clueReferencePattern = regexp.MustCompile(`(?i)\bclue[ \t]+[0-9]+`)
+
 // numberTokenPattern matches one number as a prompt writes it: an optional
 // sign, an integer part, an optional fraction, and an optional exponent. The
 // whole token is one number, so `-5e-08` never yields a match for `5`.
 var numberTokenPattern = regexp.MustCompile(`[-+]?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?`)
+
+// numberInsideIdentifier reports whether a number token is part of a longer
+// identifier, such as the `1` in `R1` or in `wp1`. A letter or underscore on
+// either side makes the token an identifier rather than a stated number.
+func numberInsideIdentifier(text string, start, end int) bool {
+	if start > 0 && isIdentifierByte(text[start-1]) {
+		return true
+	}
+	return end < len(text) && isIdentifierByte(text[end])
+}
+
+func isIdentifierByte(value byte) bool {
+	return value == '_' || (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z')
+}
 
 // parseNumberToken reads one number token. A gold answer that is not a number
 // never matches.

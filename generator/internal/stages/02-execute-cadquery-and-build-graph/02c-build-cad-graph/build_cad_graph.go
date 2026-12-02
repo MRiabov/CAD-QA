@@ -21,7 +21,7 @@ import (
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
 // w10 adds the degenerate-final-state rejection (EX-34).
-const GraphRuleSetVersion = "cadqa-graph-rules-w10"
+const GraphRuleSetVersion = "cadqa-graph-rules-w11"
 
 // GraphSchemaVersion is the persisted graph table schema version.
 // v2 makes selector_expression nullable (DS-REQ-40).
@@ -104,6 +104,7 @@ type extraction struct {
 	CadQueryWorkplanes   []iocontracts.ASTWorkplaneRow
 	Profiles             []iocontracts.ASTProfileRow
 	Selectors            []iocontracts.ASTSelectorRow
+	RuntimeSelectors     []iocontracts.RuntimeSelectorRow
 	States               []iocontracts.RuntimeStateRow
 	Entities             []iocontracts.RuntimeEntityRow
 	Topology             []iocontracts.RuntimeTopologyRow
@@ -208,6 +209,9 @@ func readExtraction(input Input) (extraction, error) {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_workplanes.parquet"), input.ProgramID, func(row iocontracts.RuntimeWorkplaneRow) string { return row.ProgramID }, &records.RuntimeWP); err != nil {
+		return extraction{}, err
+	}
+	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_selectors.parquet"), input.ProgramID, func(row iocontracts.RuntimeSelectorRow) string { return row.ProgramID }, &records.RuntimeSelectors); err != nil {
 		return extraction{}, err
 	}
 	if err := readFiltered(filepath.Join(input.RuntimeDirectory, "runtime_point_probes.parquet"), input.ProgramID, func(row iocontracts.RuntimePointProbeRow) string { return row.ProgramID }, &records.Probes); err != nil {

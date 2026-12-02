@@ -75,11 +75,23 @@ func volumeDefinition() iocontracts.TaskDefinition {
 // is rendered from TaskDefinition.state_scope, not hardcoded in the shell. P0
 // binds the final state; a scope with no phrase is a render defect.
 func TestStateScopePhraseNamesTheTaskScope(t *testing.T) {
-	phrase, err := stateScopePhrase(iocontracts.StateScopeFinal)
+	dataset := testDataset(t)
+	definition := iocontracts.TaskDefinition{StateScope: iocontracts.StateScopeFinal}
+	phrase, err := stateScopePhrase(dataset, definition)
 	if err != nil || phrase != "the final solid state" {
 		t.Fatalf("state scope phrase = %q, %v", phrase, err)
 	}
-	if _, err := stateScopePhrase(iocontracts.StateScope("intermediate")); err == nil {
+	definition.StateScope = iocontracts.StateScopeIntermediate
+	definition.StateOperation = &iocontracts.OperationRef{Method: "cutBlind", ProgramLine: 12}
+	phrase, err = stateScopePhrase(dataset, definition)
+	if err != nil {
+		t.Fatalf("intermediate state phrase: %v", err)
+	}
+	if phrase != "the solid state after the cutBlind operation on program line 12" {
+		t.Fatalf("intermediate state phrase = %q", phrase)
+	}
+	definition.StateScope = iocontracts.StateScope("other")
+	if _, err := stateScopePhrase(dataset, definition); err == nil {
 		t.Fatal("an unknown state scope rendered")
 	}
 }

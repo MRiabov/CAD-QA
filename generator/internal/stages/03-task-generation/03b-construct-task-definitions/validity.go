@@ -73,12 +73,15 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	if final.empty() {
 		return fail("clue_satisfied", "the chain leaves no candidate")
 	}
+	position := context.possible.clone()
 	for index, clue := range context.chain {
+		extension := clue.apply(position)
 		for _, candidate := range final.indices() {
-			if !clue.extension.has(candidate) {
+			if !extension.has(candidate) {
 				return fail("clue_satisfied", fmt.Sprintf("clue %d is not true of the surviving candidate %d", index+1, candidate))
 			}
 		}
+		position = position.with(extension)
 	}
 	checks = append(checks, pass("clue_satisfied", ""))
 
@@ -101,7 +104,7 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 		remaining := context.possible.clone()
 		for other, clue := range context.chain {
 			if other != index {
-				remaining = remaining.with(clue.extension)
+				remaining = remaining.with(clue.apply(remaining))
 			}
 		}
 		distinct := context.projection.distinctAnswers(remaining)

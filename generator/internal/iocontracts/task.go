@@ -186,8 +186,19 @@ const (
 type StateScope string
 
 const (
-	StateScopeFinal StateScope = "final"
+	StateScopeFinal        StateScope = "final"
+	StateScopeIntermediate StateScope = "intermediate"
 )
+
+// OperationRef names one operation by its typed attributes, never by a graph
+// entity key. An intermediate-state task carries it so the prompt can name the
+// solid state the operation produced (DS-REQ-08).
+type OperationRef struct {
+	OperationKind string `json:"operation_kind" parquet:"operation_kind"`
+	Method        string `json:"method"         parquet:"method"`
+	Order         int64  `json:"order"          parquet:"order"`
+	ProgramLine   int64  `json:"source_line"    parquet:"source_line"`
+}
 
 // TaskStepBound is one maximum achievable step count.
 type TaskStepBound struct {
@@ -558,11 +569,13 @@ type AnswerTolerance struct {
 // change, or a face-axis angle. A position carries the point kind, never the
 // coordinates, so the question does not render the answer.
 type AnswerParameter struct {
-	ValueKind string   `json:"kind"       parquet:"kind"`
-	Point     *Point3D `json:"point"      parquet:"point,optional"`
-	Category  *string  `json:"category"   parquet:"category,optional"`
-	PointKind *string  `json:"point_kind" parquet:"point_kind,optional"`
-	Axis      *string  `json:"axis"       parquet:"axis,optional"`
+	ValueKind   string   `json:"kind"        parquet:"kind"`
+	Point       *Point3D `json:"point"       parquet:"point,optional"`
+	Category    *string  `json:"category"    parquet:"category,optional"`
+	PointKind   *string  `json:"point_kind"  parquet:"point_kind,optional"`
+	Axis        *string  `json:"axis"        parquet:"axis,optional"`
+	Measurement *string  `json:"measurement" parquet:"measurement,optional"`
+	Direction   *string  `json:"direction"   parquet:"direction,optional"`
 }
 
 // AnswerEquivalentEntry is one remaining candidate and its answer.
@@ -664,6 +677,7 @@ type TaskDefinition struct {
 	GraphSchemaVersion       string                   `json:"graph_schema_version"          parquet:"graph_schema_version"`
 	DefinitionSchemaVersion  string                   `json:"definition_schema_version"     parquet:"definition_schema_version"`
 	StateScope               StateScope               `json:"state_scope"                   parquet:"state_scope"`
+	StateOperation           *OperationRef            `json:"state_operation"               parquet:"state_operation,optional"`
 	PossibleAnswerCount      int                      `json:"possible_answer_count"         parquet:"possible_answer_count"`
 	TargetCategory           TargetCategory           `json:"target_category"               parquet:"target_category"`
 	TargetBinding            TargetBinding            `json:"target_binding"                parquet:"target_binding"`

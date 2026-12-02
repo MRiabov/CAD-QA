@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 11
-version: cadqa_prompt_v28
+version: cadqa_prompt_v30
 
 namespaces:
   dataset:
@@ -116,6 +116,7 @@ namespaces:
         selected_count: "number of selected entities"
         volume_change: "volume change"
         # p1
+        removed_material_volume: "removed-material volume"
         bounding_box_change: "bounding-box change"
         topology_change_faces: "face count change"
         topology_change_edges: "edge count change"
@@ -126,6 +127,26 @@ namespaces:
         coordinate_y: "Y coordinate"
         coordinate_z: "Z coordinate"
         distance_to_origin: "distance to the global origin"
+
+      # P1 aggregation copy. `rank_extreme` names an extreme; `rank_ordinal`
+      # names a rank clue's ordinal and a rank answer's position.
+      rank_extreme:
+        largest: "largest"
+        smallest: "smallest"
+
+      rank_direction:
+        largest: "largest"
+        smallest: "smallest"
+
+      rank_order:
+        largest: "largest to smallest"
+        smallest: "smallest to largest"
+
+      rank_ordinal:
+        2: "second"
+        3: "third"
+        4: "fourth"
+        5: "fifth"
 
       comparator:
         gt: "greater than"
@@ -365,6 +386,23 @@ namespaces:
           category_label_plural: label.counted_entity
           target_phrase: text
 
+      dataset.question.rank:
+        variants:
+          - "What is the rank of {{target_phrase}} among the {{category_label_plural}} of the final solid state when they are ordered by {{measurement_label}} from {{order_label}}?"
+          - "When the {{category_label_plural}} of the final solid state are ordered by {{measurement_label}} from {{order_label}}, what is the rank of {{target_phrase}}?"
+        placeholders:
+          target_phrase: text
+          category_label_plural: label.category_plural
+          measurement_label: label.metric
+          order_label: label.rank_order
+
+      dataset.question.feature_volume:
+        variants:
+          - "What volume of material did {{target_phrase}} remove?"
+          - "How much material did {{target_phrase}} remove?"
+        placeholders:
+          target_phrase: text
+
       dataset.question.cadquery_workplane_state:
         variants:
           - "What are the origin, x direction, and normal of {{target_phrase}}?"
@@ -447,6 +485,14 @@ namespaces:
           relation_label: label.relation
           reference: reference
 
+      dataset.clue.relation.selected_by:
+        variants:
+          - "{{subject}} selected {{reference}}."
+          - "{{subject}} selected the entities of {{reference}}."
+        placeholders:
+          subject: reference
+          reference: reference
+
       dataset.clue.relation.angle:
         variants:
           - "The angle between {{subject}} and {{reference}} is {{comparator_label}} {{value}} degrees."
@@ -466,6 +512,42 @@ namespaces:
           comparator_label: label.comparator
           reference_measurement_label: label.metric
           reference: reference
+
+      dataset.clue.aggregation.extreme:
+        variants:
+          - "Among the remaining {{category_label_plural}}, choose the one with the {{extreme_label}} {{measurement_label}}."
+          - "Of the remaining {{category_label_plural}}, choose the one with the {{extreme_label}} {{measurement_label}}."
+        placeholders:
+          category_label_plural: label.category_plural
+          extreme_label: label.rank_extreme
+          measurement_label: label.metric
+
+      dataset.clue.aggregation.rank:
+        variants:
+          - "Among the remaining {{category_label_plural}}, choose the one with the {{ordinal_label}} {{direction_label}} {{measurement_label}}."
+          - "Of the remaining {{category_label_plural}}, choose the one with the {{ordinal_label}} {{direction_label}} {{measurement_label}}."
+        placeholders:
+          category_label_plural: label.category_plural
+          ordinal_label: label.rank_ordinal
+          direction_label: label.rank_direction
+          measurement_label: label.metric
+
+      dataset.reference.aggregated.extreme:
+        variants:
+          - "the {{extreme_label}} of the {{category_label_plural}} from clue {{clue_number}}"
+        placeholders:
+          extreme_label: label.rank_extreme
+          category_label_plural: label.category_plural
+          clue_number: integer
+
+      dataset.reference.aggregated.rank:
+        variants:
+          - "the {{ordinal_label}} {{direction_label}} of the {{category_label_plural}} from clue {{clue_number}}"
+        placeholders:
+          ordinal_label: label.rank_ordinal
+          direction_label: label.rank_direction
+          category_label_plural: label.category_plural
+          clue_number: integer
 
       dataset.clue.provenance.operation:
         variants:

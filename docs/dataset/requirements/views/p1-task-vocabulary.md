@@ -6,8 +6,11 @@ task reasoning step counts 6–10, and names the hand-authored gold task evidenc
 for each value. The evidence is the P1 gold set under
 [`oracles/task-construction/p1/`](../../implementation/pipeline/testing/oracles/task-construction/p1/).
 Each record's `verification` block is its current verdict, and the gold queries
-pass. They are design gold tasks, not constructor oracles yet; `P1-W6` and
-`P1-W7` own the constructor and the multi-step reference.
+pass. The verified face and feature records are constructor oracles: `03b`
+constructs them, and `Test03bP1TaskConstructionOracleRecords` pins them. The
+named-set records wait on `P1-W7`; the intermediate-state and CadQuery selector
+result cells are constructor oracles, and the CadQuery workplane cells still
+wait on their constructor support.
 
 This view owns no rule. [`task-structure.md`](../task-structure.md) defines each
 value and its priority,
@@ -40,21 +43,21 @@ that `task-structure.md` forbids.
 | Category | Evidence | Status |
 |---|---|---|
 | CadQuery program | — | Gap: no fair answer meaning or graph measurement for a whole program; a count over operations is not a graph measurement. `P1-W6` |
-| Feature | [`feature-clipped-largest-removed-volume`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-largest-removed-volume.json), [`feature-clipped-cutblind-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-cutblind-provenance.json), [`feature-clipped-circle-cadquery-profile-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-circle-cadquery-profile-provenance.json) | Verified: a `Volume` answer over the feature's removed region, with aggregation extreme, provenance operation, and provenance CadQuery profile |
+| Feature | [`feature-clipped-largest-removed-volume`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-largest-removed-volume.json), [`feature-clipped-cutblind-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-cutblind-provenance.json), [`feature-clipped-circle-cadquery-profile-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-circle-cadquery-profile-provenance.json) | Verified: a `Volume` answer over the feature's removed region, with aggregation extreme, provenance operation, and provenance CadQuery profile. `03b` constructs the records |
 | Edge endpoint | — | Gap: the target phrase exists, but no answer meaning names an edge endpoint's point; `PositionPointKind` has no edge-endpoint point kind. `P1-W6` |
 | CadQuery workplane | — | Gap: the only record is `cadquery-workplane-frame`, rejected on 2026-12-02 as a construction-only shortcut — the program states the frame, so origin, x direction, and normal are read from the program text with zero clues (`DS-REQ-49`). The accepted form is a face-derived workplane, a face proxy whose frame is measured from the built face; a gold record for that form is missing. The record still has to pass R-5: a CadQuery workplane on a single-primitive face is a one-operation task. `P1-W6` |
 | Path | — | Withdrawn: a path is the curve an operation consumes as its path argument, so it exists in the program, not in the built shape (`DS-REQ-50`). |
 | Path point | — | Withdrawn with the path category; a point on a path is program construction (`DS-REQ-50`). |
 | Path segment | — | Withdrawn with the path category; `path-segment-length` is rejected review history, and no replacement record is owed (`DS-REQ-50`). |
-| CadQuery selector result | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a 3-step chained CadQuery selector target on the named intermediate state after the box operation, whose `selected_by` relation clue leaves one of two CadQuery selector results. `cadquery-selector-result-count-pocketed-box` was rejected on 2026-12-02 as unrealistic — `selected = result.faces()` feeds nothing, so a realistic program prunes the CadQuery selector — so the 0-clue CadQuery selector count cell is a gap ([target eligibility](../task-structure.md#a-target-survives-program-normalization)). `cadquery-selector-result-count` is stale because its count came from the single box primitive. The question does not restate the state; the fixed frame convention names it. The frame state sentence for a CadQuery selector result and the reference phrase for naming one are `P1-W6` gaps |
+| CadQuery selector result | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a 3-step chained CadQuery selector target on the named intermediate state after the box operation, whose `selected_by` relation clue leaves one of two CadQuery selector results. `03b` constructs the record on a P1 graph, and `02c` emits the CadQuery selector result entity, `selected_by`, and `selected_count`. `cadquery-selector-result-count-pocketed-box` was rejected on 2026-12-02 as unrealistic — `selected = result.faces()` feeds nothing, so a realistic program prunes the CadQuery selector — so the 0-clue CadQuery selector count cell is a gap ([target eligibility](../task-structure.md#a-target-survives-program-normalization)). `cadquery-selector-result-count` is stale because its count came from the single box primitive. The question does not restate the state; the fixed frame convention names it. The frame state sentence and the `selected_by` prompt label are implemented; the CadQuery selector result reference phrase is still missing (`UF-13`) |
 | Scalar value | — | Gap: the record format and question template for a measurement-instance target are not settled; the P1 scalar answer resolver is unbuilt. `P1-W6` |
 
 ## Clue types — P1
 
 | Clue type | Evidence | Status |
 |---|---|---|
-| Aggregation, extreme | [`feature-clipped-largest-removed-volume`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-largest-removed-volume.json) | Verified: the largest removed-material volume among the remaining features |
-| Aggregation, rank | [`face-second-largest-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-second-largest-area.json) | Verified: the second largest area among the remaining faces |
+| Aggregation, extreme | [`feature-clipped-largest-removed-volume`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-largest-removed-volume.json) | Verified: the largest removed-material volume among the remaining features. `03b` constructs the record |
+| Aggregation, rank | [`face-second-largest-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-second-largest-area.json) | Verified: the second largest area among the remaining faces. `03b` constructs the record |
 | Provenance, operation | [`feature-clipped-cutblind-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-cutblind-provenance.json) | Verified: created by the `cutBlind` operation, with a clipped cut |
 | Provenance, CadQuery profile | [`feature-clipped-circle-cadquery-profile-provenance`](../../implementation/pipeline/testing/oracles/task-construction/p1/feature-clipped-circle-cadquery-profile-provenance.json) | Verified: uses a circular CadQuery profile, with an overlapping through cut |
 
@@ -63,7 +66,7 @@ that `task-structure.md` forbids.
 | Form | Evidence | Status |
 |---|---|---|
 | `named_reference_set` | [`face-named-set-nearest-step-6`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-named-set-nearest-step-6.json) | Verified: a declared face set `R1`, narrowed by its own set clues and read by a later target clue |
-| `aggregated` | [`face-adjacent-to-largest`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-adjacent-to-largest.json) | Verified: the largest of the faces an earlier clue left |
+| `aggregated` | [`face-adjacent-to-largest`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-adjacent-to-largest.json) | Verified: the largest of the faces an earlier clue left. `03b` constructs the record; the search path is `UF-14` |
 
 ## Answer formats — P1
 
@@ -75,7 +78,7 @@ that `task-structure.md` forbids.
 
 | Answer meaning | Evidence | Status |
 |---|---|---|
-| Rank | [`face-rank-by-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area.json) | Verified: the target face's 1-based position when the faces are ordered by area from largest to smallest |
+| Rank | [`face-rank-by-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area.json) | Verified: the target face's 1-based position when the faces are ordered by area from largest to smallest. `03b` constructs the record |
 | CadQuery workplane state | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the stated frame is read from the program text (`DS-REQ-49`). The accepted answer is the frame of a face-derived workplane, measured from the built face; a gold record is missing. `P1-W6` |
 | Angle, curved-edge pair | — | Gap: no record exercises a curved-edge pair. `P1-W6` |
 
@@ -99,12 +102,12 @@ provenance cells.
 
 | Input | Evidence | Status |
 |---|---|---|
-| `coplanar_with` | — | Gap: the relation is P1 and emitted, but no gold task exercises it. `P1-W6` |
-| `coaxial_with` | — | Gap: the relation is P1 and emitted, but no gold task exercises it. `P1-W6` |
+| `coplanar_with` | — | Gap: the relation is P1 in `graph-content.md`, but `02c` does not emit it and no gold task exercises it. `P1-W6` |
+| `coaxial_with` | — | Gap: the relation is P1 in `graph-content.md`, but `02c` does not emit it and no gold task exercises it. `P1-W6` |
 | Perimeter | — | Gap: a CadQuery profile's perimeter is a program-construction reading, like its area, so no fair task exists until a shape-derived profile reading lands (`DS-REQ-49`). `P1-W6` |
 | CadQuery workplane frame | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the program-stated frame is read from the program text. A face-derived workplane frame is measured from the built face and is the accepted reader; a gold record is missing (`DS-REQ-49`). `P1-W6` |
 | CadQuery selector count | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: the selected entity count over a chained CadQuery selector on the named intermediate state after the box operation. `cadquery-selector-result-count` is stale because its count came from the single box primitive, and `cadquery-selector-result-count-pocketed-box` is rejected as unrealistic because an unused `faces()` CadQuery selector is pruned, so the 0-clue cell is a gap |
-| Selected entity (`selected_by`) | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a relation clue reads the edge the target CadQuery selector result selected; the `selected_by` prompt label is a `P1-W6` gap |
+| Selected entity (`selected_by`) | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a relation clue reads the edge the target CadQuery selector result selected; the `selected_by` prompt label is implemented |
 | Bounding-box change | — | Gap: no gold task exercises the operation's bounding-box change. `P1-W6` |
 
 ## Structural limits

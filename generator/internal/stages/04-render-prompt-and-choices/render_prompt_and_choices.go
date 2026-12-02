@@ -429,7 +429,7 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
-	stateScope, err := stateScopePhrase(definition.StateScope)
+	stateScope, err := stateScopePhrase(dataset, definition)
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}

@@ -24,9 +24,10 @@ type graph struct {
 
 type builder struct {
 	graph
-	programID     string
-	programSHA256 string
-	records       extraction
+	programID           string
+	programSHA256       string
+	implementationScope iocontracts.ImplementationScope
+	records             extraction
 }
 
 func assemble(records extraction, input Input) (graph, error) {
@@ -42,9 +43,10 @@ func assemble(records extraction, input Input) (graph, error) {
 			stateNodeIDs:        map[string]uuid.UUID{},
 			Identity:            identity,
 		},
-		programID:     input.ProgramID,
-		programSHA256: input.ProgramSHA256,
-		records:       records,
+		programID:           input.ProgramID,
+		programSHA256:       input.ProgramSHA256,
+		implementationScope: input.ImplementationScope,
+		records:             records,
 	}
 	if err := b.programNode(); err != nil {
 		return graph{}, err
@@ -68,6 +70,9 @@ func assemble(records extraction, input Input) (graph, error) {
 		return graph{}, err
 	}
 	if err := b.probeNodes(); err != nil {
+		return graph{}, err
+	}
+	if err := b.cadQuerySelectorResultNodes(); err != nil {
 		return graph{}, err
 	}
 	if err := b.provenanceRelations(); err != nil {
@@ -98,6 +103,9 @@ func assemble(records extraction, input Input) (graph, error) {
 		return graph{}, err
 	}
 	if err := b.cadQueryProfileAreaMeasurements(); err != nil {
+		return graph{}, err
+	}
+	if err := b.cadQuerySelectorMeasurements(); err != nil {
 		return graph{}, err
 	}
 	if err := b.finalize(); err != nil {
@@ -516,6 +524,75 @@ func (b *builder) endpointNodes() error {
 				b.entityKeys[entity.EntityKey],
 				"edge_endpoint_of_edge",
 				[]iocontracts.EvidenceRef{graphEntityRef(b.entityKeys[entity.EntityKey])},
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// cadQuerySelectorResultNodes emits the P1 CadQuery selector result entities. A P0
+// graph carries none (DS-REQ-40); a P1 graph emits one result per evaluated
+// CadQuery selector result, its selected entity links, the state it was selected from, and its
+// selected count.
+func (b *builder) cadQuerySelectorResultNodes() error {
+	if b.implementationScope != iocontracts.ScopeP1 && b.implementationScope != iocontracts.ScopeP2 {
+		return nil
+	}
+	astSelectorByID := map[string]iocontracts.ASTSelectorRow{}
+	for _, cadQuerySelector := range b.records.Selectors {
+		astSelectorByID[cadQuerySelector.CadQuerySelectorID] = cadQuerySelector
+	}
+	for _, cadQuerySelector := range b.records.RuntimeSelectors {
+		stateNode, err := b.stateNode(cadQuerySelector.StateID)
+		if err != nil {
+			return err
+		}
+		attributes := iocontracts.CadQuerySelectorResultAttributes{
+			CadQuerySelectorID:   cadQuerySelector.CadQuerySelectorID,
+			CadQuerySelectorKind: iocontracts.CadQuerySelectorImplicit,
+			ProgramLine:          cadQuerySelector.TextSpan.StartLine,
+		}
+		if astSelector, ok := astSelectorByID[cadQuerySelector.CadQuerySelectorID]; ok {
+			attributes.CadQuerySelectorKind = astSelector.CadQuerySelectorKind
+			attributes.CadQuerySelectorExpression = astSelector.CadQuerySelectorExpression
+			if attributes.ProgramLine == 0 {
+				attributes.ProgramLine = astSelector.TextSpan.StartLine
+			}
+		}
+		stateID := cadQuerySelector.StateID
+		if err := b.addEntity(
+			iocontracts.CADGraphEntityCadQuerySelectorResult,
+			cadQuerySelector.CadQuerySelectorResultID,
+			cadQuerySelector.CadQuerySelectorResultID,
+			&stateID,
+			nil,
+			iocontracts.CADGraphEntityAttributes{CadQuerySelectorResult: &attributes},
+		); err != nil {
+			return err
+		}
+		cadQuerySelectorNode := b.entityKeys[cadQuerySelector.CadQuerySelectorResultID]
+		if err := b.addRelation(
+			iocontracts.RelSelectedFrom,
+			cadQuerySelectorNode,
+			stateNode,
+			"selector_result_from_state",
+			[]iocontracts.EvidenceRef{graphEntityRef(cadQuerySelectorNode)},
+		); err != nil {
+			return err
+		}
+		for _, selected := range cadQuerySelector.SelectedEntityIDs {
+			selectedNode, ok := b.entityKeys[selected]
+			if !ok {
+				return fmt.Errorf("selected entity %q has no CAD graph entity", selected)
+			}
+			if err := b.addRelation(
+				iocontracts.RelSelectedBy,
+				selectedNode,
+				cadQuerySelectorNode,
+				"entity_selected_by_selector",
+				[]iocontracts.EvidenceRef{graphEntityRef(cadQuerySelectorNode)},
 			); err != nil {
 				return err
 			}

@@ -16,7 +16,7 @@ func chainBindings(projected *projection, possible mask, chain []evaluatedClue) 
 	bindings := make(map[string][]uuid.UUID, len(chain))
 	current := possible.clone()
 	for index, clue := range chain {
-		current = current.with(clue.extension)
+		current = current.with(clue.apply(current))
 		members := make([]uuid.UUID, 0, current.count())
 		for _, row := range current.indices() {
 			members = append(members, projected.rows[row].entityKey)

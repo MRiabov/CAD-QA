@@ -147,7 +147,7 @@ func (s *chainSearch) cluesNecessary(final mask) bool {
 		remaining := s.possible.clone()
 		for index, clue := range s.chosen {
 			if index != skipped {
-				remaining = remaining.with(clue.extension)
+				remaining = remaining.with(clue.apply(remaining))
 			}
 		}
 		s.expansions++
@@ -250,7 +250,7 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		if s.references+reference+(remaining-1)*s.maxReference < s.referenceSteps {
 			continue
 		}
-		next := current.with(fact.extension)
+		next := current.with(fact.apply(current))
 		if next.equal(current) || !next.has(s.witness) {
 			continue
 		}

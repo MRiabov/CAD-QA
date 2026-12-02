@@ -228,6 +228,24 @@ func (b *builder) regionMeasurements() error {
 	return nil
 }
 
+// cadQuerySelectorMeasurements writes the selected entity count on each P1
+// CadQuery selector result.
+func (b *builder) cadQuerySelectorMeasurements() error {
+	if b.implementationScope != iocontracts.ScopeP1 && b.implementationScope != iocontracts.ScopeP2 {
+		return nil
+	}
+	for _, cadQuerySelector := range b.records.RuntimeSelectors {
+		subject, ok := b.entityKeys[cadQuerySelector.CadQuerySelectorResultID]
+		if !ok {
+			return fmt.Errorf("CadQuery selector result %q has no CAD graph entity", cadQuerySelector.CadQuerySelectorResultID)
+		}
+		if err := b.addMeasurement(subject, nil, iocontracts.MeasureSelectedCount, integerValue(cadQuerySelector.Count), iocontracts.UnitUnitless, "runtime_selector_result"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // cadQueryProfileAreaMeasurements copies the sketch face area `02b` measured
 // before the solid-producing operation consumed the CadQuery profile.
 func (b *builder) cadQueryProfileAreaMeasurements() error {

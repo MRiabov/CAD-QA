@@ -90,6 +90,36 @@ func TestAnswerMustMatchAWholeNumber(t *testing.T) {
 	}
 }
 
+func TestClueReferenceIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the rank of the target face?") +
+		"\n1. The target face is larger than the face from clue 2.\n2. The face from clue 2 is not the target.\n"
+	row := numberRow(prompt, "2")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the 2 in the clue reference was read as the answer")
+	}
+}
+
+func TestAnswerInsideALabelIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("What is the rank of the target edge?") +
+		"\nFace R1 is not the target face, but you need it to solve the task.\n"
+	row := numberRow(prompt, "1")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the 1 in the named set R1 was read as the answer")
+	}
+}
+
+func TestAnswerInsideAnIdentifierSuffixIsNotALeak(t *testing.T) {
+	prompt := promptWithProgram("Which face is the target?") +
+		"\nThe near face is labeled 1a in the figure.\n"
+	row := numberRow(prompt, "1")
+
+	if answerAppearsInPrompt(row) {
+		t.Fatal("the 1 in the label 1a was read as the answer")
+	}
+}
+
 func TestAnswerInChoiceListIsNotALeak(t *testing.T) {
 	prompt := promptWithProgram("Which volume matches every condition below?") +
 		"\nA. 100\nB. 200\nC. 300\nD. 400\nE. 500\n"

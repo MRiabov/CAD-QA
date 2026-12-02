@@ -27,6 +27,21 @@ func targetClue(check iocontracts.ClueCheck, refs int) iocontracts.TaskClue {
 	}
 }
 
+func TestSelectedByClueReadsAsAVerb(t *testing.T) {
+	dataset := testDataset(t)
+	clue := targetClue(iocontracts.ClueCheck{Relation: &iocontracts.RelationCheck{
+		RelationType: string(iocontracts.RelSelectedBy),
+		Direction:    "object_to_subject",
+		Object:       filteredReference("edge", "", ""),
+	}}, 1)
+	clue.ClueType = iocontracts.ClueRelation
+
+	rendered := renderOneClue(t, dataset, iocontracts.TargetCadQuerySelectorResult, clue)
+	if rendered != "The target CadQuery selector result selected the edge." {
+		t.Fatalf("clue = %q", rendered)
+	}
+}
+
 func TestClueRendersAMeasurementThreshold(t *testing.T) {
 	dataset := testDataset(t)
 	clue := targetClue(iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
@@ -229,17 +244,21 @@ func TestClueStopsOnAMissingReferenceEvidence(t *testing.T) {
 	}
 }
 
-func TestClueStopsOnAP1Aggregation(t *testing.T) {
+func TestClueRendersAnAggregation(t *testing.T) {
 	dataset := testDataset(t)
+	extreme := "max"
 	clue := targetClue(iocontracts.ClueCheck{Aggregation: &iocontracts.AggregationCheck{
-		Scope:           "faces",
+		Scope:           "remaining",
 		AggregationKind: "extreme",
 		Measurement:     "area",
+		Extreme:         &extreme,
 	}}, 0)
 
-	_, err := renderClue(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, clue, 0, nil)
-
-	if err == nil || !strings.Contains(err.Error(), "P1") {
-		t.Fatalf("an aggregation clue rendered: %v", err)
+	rendered, err := renderClue(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, clue, 0, nil)
+	if err != nil {
+		t.Fatalf("an aggregation clue did not render: %v", err)
+	}
+	if !strings.Contains(rendered, "largest area") || !strings.Contains(rendered, "remaining faces") {
+		t.Fatalf("an aggregation clue rendered %q", rendered)
 	}
 }

@@ -1215,22 +1215,29 @@ are in
 Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
 The same balance work unblocks `P0-W7`: the P0 release cannot sample every
 target category, `operation` among them, until the mix is spread.
-`P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
-the typed clue contract exists in
-`generator/internal/iocontracts/task.go`, `03b` does not construct the whole
-vocabulary, and `04` does not render every form; the provenance clue and the
-`material_change` answer meaning have landed, and aggregation, the named
-intermediate state, and the structured answer format have not. `P1-W7`'s
-constructor is built and its rendering is described above. The P1 design gold
-set is
+`P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is partial:
+the aggregation extreme and rank clues, the aggregated reference, the rank
+answer, and the feature removed-material volume answer are constructed and
+rendered, and their verified gold records are constructor oracles. One named
+intermediate solid state binds through `state_operation`, and its verified
+record constructs. The P1 graph emits CadQuery selector results with
+`selected_by` and `selected_count`, and the chained selector record constructs
+on that graph. The remaining P1-W6 cells are the gaps the
+[P1 matrix](../../../docs/dataset/requirements/views/p1-task-vocabulary.md)
+names: the face-derived CadQuery workplane, `coplanar_with`, `coaxial_with`,
+perimeter, bounding-box change, edge endpoint, CadQuery program, scalar value,
+the curved-edge angle pair, and the nine-step chain. The search-side gaps are
+`UF-14` and `UF-12`. `P1-W7`'s constructor is built and its rendering is
+described above. The P1 design gold set is
 [`task-construction/p1/`](../../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/p1/):
 eleven verified records (ten under `p1/` and `vertex-position-step-8` in the
 parent) carrying the
 [P1 task vocabulary matrix](../../../docs/dataset/requirements/views/p1-task-vocabulary.md),
 with ten rejected or stale records kept as review history. The records are
-design evidence, not constructor oracles, until the constructor reproduces them
-and `P1-W6` lands. The remaining evidence is one 7-step task on the dev sample
-recorded in the support table
+design evidence, not constructor oracles, until the constructor reproduces them;
+the verified face, feature, intermediate-state, and selector records already
+construct through `03b`. The remaining evidence is one 7-step task on the dev
+sample recorded in the support table
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 The step measure is the condition count

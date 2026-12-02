@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-p1-task-vocabulary
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v11
+  to: 03b-m3-v12
+when:
+  all: true
+reason: >-
+  a P1 run adds aggregation and rank clues, an aggregated reference, a selected
+  count answer, and a named intermediate solid state, so a v11 definition does
+  not carry those values over the same graph.

@@ -39,7 +39,7 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 	actualNodes := countEntities(built.Nodes)
 	actualRelations := countRelations(built.Relations, nodesByID)
 	actualMeasurements := countMeasurements(built.Measurements, nodesByID)
-	expectedNodes, expectedRelations, expectedMeasurements := expectedCounts(records)
+	expectedNodes, expectedRelations, expectedMeasurements := expectedCountsForScope(records, input.ImplementationScope)
 
 	report := iocontracts.GraphCompletenessReport{
 		ProgramID:               input.ProgramID,
@@ -67,7 +67,7 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 			ActualOrigin:   iocontracts.ExpectedGraphArtifact,
 		})
 	}
-	for _, identity := range relationReportIdentities(actualRelations) {
+	for _, identity := range relationReportIdentities(actualRelations, input.ImplementationScope) {
 		expected := expectedRelations[identity]
 		actual := actualRelations[identity]
 		missing, orphan := difference(expected, actual)
@@ -84,7 +84,7 @@ func buildReport(records extraction, built graph, input Input) iocontracts.Graph
 			ActualOrigin:   iocontracts.ExpectedGraphArtifact,
 		})
 	}
-	for _, identity := range measurementReportIdentities(actualMeasurements) {
+	for _, identity := range measurementReportIdentities(actualMeasurements, input.ImplementationScope) {
 		expected := expectedMeasurements[identity]
 		actual := actualMeasurements[identity]
 		missing, orphan := difference(expected, actual)
@@ -114,6 +114,10 @@ func difference(expected, actual int64) (int64, int64) {
 }
 
 func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int64, map[relationIdentity]int64, map[measurementIdentity]int64) {
+	return expectedCountsForScope(records, iocontracts.ScopeP0)
+}
+
+func expectedCountsForScope(records extraction, scope iocontracts.ImplementationScope) (map[iocontracts.CADGraphEntityType]int64, map[relationIdentity]int64, map[measurementIdentity]int64) {
 	nodes := map[iocontracts.CADGraphEntityType]int64{}
 	relations := map[relationIdentity]int64{}
 	measurements := map[measurementIdentity]int64{}
@@ -187,6 +191,24 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 	nodes[iocontracts.CADGraphEntityRegion] = adds + removes
 	// CadQuery selector results are P1, so a P0 graph carries none (DS-REQ-40).
 	nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] = 0
+	if scope == iocontracts.ScopeP1 || scope == iocontracts.ScopeP2 {
+		nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] = int64(len(records.RuntimeSelectors))
+		selectedByCategory := map[iocontracts.CADGraphEntityType]int64{}
+		selectedFrom := int64(0)
+		for _, cadQuerySelector := range records.RuntimeSelectors {
+			selectedByCategory[iocontracts.CADGraphEntityType(cadQuerySelector.SelectedEntityCategory)] += int64(len(cadQuerySelector.SelectedEntityIDs))
+			if cadQuerySelector.StateID != "" {
+				selectedFrom++
+			}
+		}
+		for category, count := range selectedByCategory {
+			addRelation(iocontracts.RelSelectedBy, category, iocontracts.CADGraphEntityCadQuerySelectorResult, count)
+		}
+		addRelation(iocontracts.RelSelectedFrom, iocontracts.CADGraphEntityCadQuerySelectorResult, iocontracts.CADGraphEntitySolidState, selectedFrom)
+		for range records.RuntimeSelectors {
+			addMeasurement(iocontracts.CADGraphEntityCadQuerySelectorResult, iocontracts.MeasureSelectedCount, 1)
+		}
+	}
 	nodes[iocontracts.CADGraphEntityPointProbe] = int64(len(records.Probes))
 
 	consecutive := int64(len(records.Ops) - 1)
@@ -266,10 +288,10 @@ func expectedCounts(records extraction) (map[iocontracts.CADGraphEntityType]int6
 // relationReportIdentities returns every declared relation cell plus every
 // identity the graph actually realizes, sorted. An undeclared realized identity
 // is reported with its own row so it cannot hide behind a declared kind.
-func relationReportIdentities(actual map[relationIdentity]int64) []relationIdentity {
+func relationReportIdentities(actual map[relationIdentity]int64, scope iocontracts.ImplementationScope) []relationIdentity {
 	seen := map[relationIdentity]bool{}
-	identities := make([]relationIdentity, 0, len(actual)+len(declaredRelationIdentities()))
-	for _, identity := range declaredRelationIdentities() {
+	identities := make([]relationIdentity, 0, len(actual)+len(declaredRelationIdentitiesForScope(scope)))
+	for _, identity := range declaredRelationIdentitiesForScope(scope) {
 		if seen[identity] {
 			continue
 		}
@@ -296,10 +318,10 @@ func relationReportIdentities(actual map[relationIdentity]int64) []relationIdent
 }
 
 // measurementReportIdentities is relationReportIdentities for measurement cells.
-func measurementReportIdentities(actual map[measurementIdentity]int64) []measurementIdentity {
+func measurementReportIdentities(actual map[measurementIdentity]int64, scope iocontracts.ImplementationScope) []measurementIdentity {
 	seen := map[measurementIdentity]bool{}
-	identities := make([]measurementIdentity, 0, len(actual)+len(declaredMeasurementIdentities()))
-	for _, identity := range declaredMeasurementIdentities() {
+	identities := make([]measurementIdentity, 0, len(actual)+len(declaredMeasurementIdentitiesForScope(scope)))
+	for _, identity := range declaredMeasurementIdentitiesForScope(scope) {
 		if seen[identity] {
 			continue
 		}
@@ -408,9 +430,13 @@ func edgeMeasurementKinds() []iocontracts.MeasurementType {
 // P0 graph carries. The 15 must-extract relation cells are a subset; endpoint_of
 // is declared but not must-extract.
 func declaredRelationIdentities() []relationIdentity {
+	return declaredRelationIdentitiesForScope(iocontracts.ScopeP0)
+}
+
+func declaredRelationIdentitiesForScope(scope iocontracts.ImplementationScope) []relationIdentity {
 	operation := iocontracts.CADGraphEntityOperation
 	feature := iocontracts.CADGraphEntityFeature
-	return []relationIdentity{
+	identities := []relationIdentity{
 		{RelationKind: iocontracts.RelBefore, Subject: operation, Object: operation},
 		{RelationKind: iocontracts.RelAfter, Subject: operation, Object: operation},
 		{RelationKind: iocontracts.RelCreates, Subject: operation, Object: feature},
@@ -428,11 +454,35 @@ func declaredRelationIdentities() []relationIdentity {
 		{RelationKind: iocontracts.RelRemovesMaterial, Subject: feature, Object: iocontracts.CADGraphEntityRegion},
 		{RelationKind: iocontracts.RelPartOf, Subject: iocontracts.CADGraphEntityRegion, Object: feature},
 	}
+	if scope == iocontracts.ScopeP1 || scope == iocontracts.ScopeP2 {
+		cadQuerySelector := iocontracts.CADGraphEntityCadQuerySelectorResult
+		for _, subject := range []iocontracts.CADGraphEntityType{
+			iocontracts.CADGraphEntityFace,
+			iocontracts.CADGraphEntityEdge,
+			iocontracts.CADGraphEntityVertex,
+		} {
+			identities = append(identities, relationIdentity{
+				RelationKind: iocontracts.RelSelectedBy,
+				Subject:      subject,
+				Object:       cadQuerySelector,
+			})
+		}
+		identities = append(identities, relationIdentity{
+			RelationKind: iocontracts.RelSelectedFrom,
+			Subject:      cadQuerySelector,
+			Object:       iocontracts.CADGraphEntitySolidState,
+		})
+	}
+	return identities
 }
 
 // declaredMeasurementIdentities is the P0 measurement cell table in
 // graph-completeness.md §5. It includes the stored `pair` distance residue.
 func declaredMeasurementIdentities() []measurementIdentity {
+	return declaredMeasurementIdentitiesForScope(iocontracts.ScopeP0)
+}
+
+func declaredMeasurementIdentitiesForScope(scope iocontracts.ImplementationScope) []measurementIdentity {
 	identities := []measurementIdentity{}
 	for _, valueKind := range solidStateMeasurementKinds() {
 		identities = append(identities, measurementIdentity{Subject: iocontracts.CADGraphEntitySolidState, MeasurementKind: valueKind})
@@ -456,5 +506,11 @@ func declaredMeasurementIdentities() []measurementIdentity {
 		measurementIdentity{Subject: iocontracts.CADGraphEntityCadQueryProfile, MeasurementKind: iocontracts.MeasureArea},
 		measurementIdentity{Subject: iocontracts.CADGraphEntityPair, MeasurementKind: iocontracts.MeasureDistance},
 	)
+	if scope == iocontracts.ScopeP1 || scope == iocontracts.ScopeP2 {
+		identities = append(identities, measurementIdentity{
+			Subject:         iocontracts.CADGraphEntityCadQuerySelectorResult,
+			MeasurementKind: iocontracts.MeasureSelectedCount,
+		})
+	}
 	return identities
 }

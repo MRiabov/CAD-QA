@@ -27,6 +27,7 @@ type censusGraph struct {
 	// row carries no state id.
 	finalStateScope string
 	relations       map[relationKey]struct{}
+	targets         map[relationKey][]uuid.UUID
 	measurements    map[measurementKey]censusMeasurement
 	// hasOperation records whether any graph entity carries an operation id.
 	// Provenance is a fact about the operation that created an entity; the
@@ -63,6 +64,7 @@ func newCensusGraph(program ProgramGraph) *censusGraph {
 		stateIDs:      map[uuid.UUID]string{},
 		byEntityType:  map[iocontracts.CADGraphEntityType][]uuid.UUID{},
 		relations:     map[relationKey]struct{}{},
+		targets:       map[relationKey][]uuid.UUID{},
 		measurements:  map[measurementKey]censusMeasurement{},
 	}
 }
@@ -132,6 +134,50 @@ func (g *censusGraph) measuredValue(entity uuid.UUID, name string) (float64, boo
 	}
 }
 
+// resolvedValue reads a task-level measurement, resolving a feature's volume
+// through the region it removes (DS-REQ-48).
+func (g *censusGraph) resolvedValue(entity uuid.UUID, name string) (float64, bool) {
+	if name == measurementVolume {
+		if region, ok := g.featureRemovedRegion(entity); ok {
+			return g.measuredValue(region, measurementVolume)
+		}
+	}
+	return g.measuredValue(entity, name)
+}
+
+// featureRemovedRegion returns the region a feature removes.
+func (g *censusGraph) featureRemovedRegion(feature uuid.UUID) (uuid.UUID, bool) {
+	for _, region := range g.targets[relationKey{entity: feature, relation: iocontracts.RelRemovesMaterial}] {
+		if _, ok := g.measuredValue(region, measurementVolume); ok {
+			return region, true
+		}
+	}
+	return uuid.Nil, false
+}
+
+func (g *censusGraph) featureRegionVolume(feature uuid.UUID) (float64, bool) {
+	region, ok := g.featureRemovedRegion(feature)
+	if !ok {
+		return 0, false
+	}
+	return g.measuredValue(region, measurementVolume)
+}
+
+// rankMeasurementFor is the ordering measurement a rank answer declares for one
+// category.
+func rankMeasurementFor(category iocontracts.TargetCategory) string {
+	switch category {
+	case iocontracts.TargetFace:
+		return measurementArea
+	case iocontracts.TargetEdge:
+		return measurementLength
+	case iocontracts.TargetFeature:
+		return measurementVolume
+	default:
+		return ""
+	}
+}
+
 func (g *censusGraph) measurement(subject uuid.UUID, measurementKind iocontracts.MeasurementType) (censusMeasurement, bool) {
 	row, ok := g.measurements[measurementKey{subject: subject, measurementKind: measurementKind}]
 	return row, ok
@@ -165,6 +211,7 @@ var p0TargetCategories = []iocontracts.TargetCategory{
 	iocontracts.TargetOperation,
 	iocontracts.TargetCadQueryProfile,
 	iocontracts.TargetRegion,
+	iocontracts.TargetCadQuerySelectorResult,
 }
 
 // choiceMinimum is the smallest multiple-choice pool. An identity task whose
@@ -184,15 +231,19 @@ func answerMeaningsForCategory(category iocontracts.TargetCategory) []iocontract
 	case iocontracts.TargetFace:
 		return []iocontracts.AnswerMeaning{
 			iocontracts.AnswerIdentity, iocontracts.AnswerArea, iocontracts.AnswerPosition,
+			iocontracts.AnswerRank,
 		}
 	case iocontracts.TargetEdge:
 		return []iocontracts.AnswerMeaning{
 			iocontracts.AnswerIdentity, iocontracts.AnswerLength, iocontracts.AnswerPosition,
+			iocontracts.AnswerRank,
 		}
 	case iocontracts.TargetVertex:
 		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity, iocontracts.AnswerPosition}
 	case iocontracts.TargetFeature:
-		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity}
+		return []iocontracts.AnswerMeaning{
+			iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerRank,
+		}
 	case iocontracts.TargetOperation:
 		return []iocontracts.AnswerMeaning{
 			iocontracts.AnswerIdentity, iocontracts.AnswerMaterialChange,
@@ -204,6 +255,8 @@ func answerMeaningsForCategory(category iocontracts.TargetCategory) []iocontract
 		return []iocontracts.AnswerMeaning{
 			iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerPosition,
 		}
+	case iocontracts.TargetCadQuerySelectorResult:
+		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity, iocontracts.AnswerCount}
 	default:
 		return nil
 	}
@@ -223,6 +276,9 @@ func meaningMeasurement(category iocontracts.TargetCategory, meaning iocontracts
 	case iocontracts.AnswerCount:
 		if category == iocontracts.TargetFace {
 			return iocontracts.MeasureEdgeCount, true
+		}
+		if category == iocontracts.TargetCadQuerySelectorResult {
+			return iocontracts.MeasureSelectedCount, true
 		}
 		return iocontracts.MeasureFaceCount, true
 	case iocontracts.AnswerPosition:
@@ -316,6 +372,7 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 		iocontracts.ReductionFiltered, iocontracts.ReductionNamedReferenceSet,
 	}
 	census.ClueReductionForms[iocontracts.ClueProvenance] = nil
+	census.ClueReductionForms[iocontracts.ClueAggregation] = nil
 	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
 		if graph.hasRelation(member, iocontracts.RelHasPointProbe) {
 			census.StatesWithPointProbe++
@@ -353,6 +410,39 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 			return bound, false, nil
 		}
 		bound.MaxSteps = 1
+		return bound, true, nil
+	case iocontracts.AnswerRank:
+		// Every candidate that carries the ordering measurement has its own
+		// 1-based position, so a ranked set of n supports n-1 clues.
+		measurement := rankMeasurementFor(category)
+		if measurement == "" {
+			return bound, false, nil
+		}
+		measured := 0
+		for _, member := range members {
+			if _, ok := graph.resolvedValue(member, measurement); ok {
+				measured++
+			}
+		}
+		if measured < 2 {
+			return bound, false, nil
+		}
+		bound.MaxSteps = capSteps(2*(measured-1) + 1)
+		return bound, true, nil
+	}
+	if category == iocontracts.TargetFeature {
+		distinct := map[string]struct{}{}
+		for _, member := range members {
+			value, ok := graph.featureRegionVolume(member)
+			if !ok {
+				return bound, false, nil
+			}
+			distinct[canonicalAnswerText(value)] = struct{}{}
+		}
+		if len(distinct) < 2 {
+			return bound, false, nil
+		}
+		bound.MaxSteps = capSteps(2*(len(distinct)-1) + 1)
 		return bound, true, nil
 	}
 	measurementKind, ok := meaningMeasurement(category, meaning)
@@ -490,7 +580,46 @@ func clueConstructors(graph *censusGraph, categories []iocontracts.TargetCategor
 	if graph.hasProvenanceTargets() {
 		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueProvenance})
 	}
+	if graph.hasAggregationTargets(categories) {
+		constructors = append(constructors, iocontracts.ClueConstructor{ClueType: iocontracts.ClueAggregation})
+	}
 	return constructors
+}
+
+// hasAggregationTargets reports whether one category carries a per-entity
+// scalar with at least two distinct readings, so an extreme or rank exists.
+func (g *censusGraph) hasAggregationTargets(categories []iocontracts.TargetCategory) bool {
+	for _, category := range categories {
+		for _, measurement := range aggregationMeasurementsFor(category) {
+			values := map[float64]struct{}{}
+			for _, member := range g.candidates(category) {
+				if value, ok := g.resolvedValue(member, measurement); ok {
+					values[value] = struct{}{}
+				}
+			}
+			if len(values) >= 2 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// aggregationMeasurementsFor is the per-entity scalar set an extreme or rank may
+// order.
+func aggregationMeasurementsFor(category iocontracts.TargetCategory) []string {
+	switch category {
+	case iocontracts.TargetFace:
+		return []string{measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetEdge:
+		return []string{measurementLength, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetVertex:
+		return []string{measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+	case iocontracts.TargetFeature:
+		return []string{measurementVolume}
+	default:
+		return nil
+	}
 }
 
 // hasFaceTargets reports whether the graph holds a face that can carry a
@@ -594,4 +723,5 @@ const answerSignificantFigures = 4
 var relationTypes = []iocontracts.RelationType{
 	iocontracts.RelHasEdge,
 	iocontracts.RelAdjacentTo,
+	iocontracts.RelSelectedBy,
 }

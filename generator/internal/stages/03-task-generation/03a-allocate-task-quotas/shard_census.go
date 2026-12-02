@@ -74,7 +74,8 @@ type shardMeasurementValue struct {
 // dropped rather than retained.
 func censusReadsRelation(relation iocontracts.RelationType) bool {
 	switch relation {
-	case iocontracts.RelHasEdge, iocontracts.RelAdjacentTo, iocontracts.RelHasPointProbe:
+	case iocontracts.RelHasEdge, iocontracts.RelAdjacentTo, iocontracts.RelHasPointProbe,
+		iocontracts.RelRemovesMaterial, iocontracts.RelAddsMaterial, iocontracts.RelSelectedBy:
 		return true
 	default:
 		return false
@@ -91,7 +92,8 @@ func censusReadsMeasurement(measurement iocontracts.MeasurementType) bool {
 	case iocontracts.MeasureVolume, iocontracts.MeasureArea, iocontracts.MeasureLength,
 		iocontracts.MeasureFaceCount, iocontracts.MeasureEdgeCount, iocontracts.MeasureVertexCount,
 		iocontracts.MeasureCentroid, iocontracts.MeasureBoundingBox,
-		iocontracts.MeasureVolumeChange, iocontracts.MeasureTopologyChange:
+		iocontracts.MeasureVolumeChange, iocontracts.MeasureTopologyChange,
+		iocontracts.MeasureSelectedCount:
 		return true
 	default:
 		return false
@@ -166,6 +168,8 @@ func loadShardCensusGraphs(ctx context.Context, directory string, programs []Pro
 		}
 		graph.relations[relationKey{entity: row.FromEntityKey, relation: row.RelationType}] = struct{}{}
 		graph.relations[relationKey{entity: row.ToEntityKey, relation: row.RelationType}] = struct{}{}
+		from := relationKey{entity: row.FromEntityKey, relation: row.RelationType}
+		graph.targets[from] = append(graph.targets[from], row.ToEntityKey)
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("read graph relations: %w", err)

@@ -10,12 +10,13 @@ and, for multiple choice, the rendered choice set.
 - Render the prompt from program text, question, reference sets, task clues,
   choices, and answer instruction.
 - Prefix the prompt with the frame convention from `prompt-content.md` section
-  1.1. It is fixed, not a per-task variant. It names the direction frame and
-  the task's state scope from `TaskDefinition.state_scope`; P0 fills the final
-  solid state for the faces, edges, and vertices the task refers to
-  (`DS-REQ-08`). A `CadQuery workplane state` answer appends the conditional
-  workplane sentence to the same block, so the local x direction is defined
-  before the question; every other answer leaves the block unchanged.
+  1.1. It is fixed, not a per-task variant. It names the direction frame and the
+  task's state scope from `TaskDefinition.state_scope`; a final-scope task names
+  the final solid state, and an intermediate-scope task names the state its
+  `state_operation` produced (`DS-REQ-08`). A `CadQuery workplane state` answer
+  appends the conditional workplane sentence to the same block, so the local x
+  direction is defined before the question; every other answer leaves the block
+  unchanged.
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -238,12 +239,13 @@ placeholder forms, label tables, and validation rules are in
 - A non-identity question fills `target_phrase`; an identity question and a
   choice description fill `target_label`, because a choice describes a candidate
   rather than the task target.
-- The prompt shell's `state_scope` is filled from `TaskDefinition.state_scope`.
-  P0 has one value, `final`; a later scope needs its own phrase and stops the
-  render until it has one. `convention_note` is filled from
-  `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
-  answer and is empty otherwise; the empty value leaves the frame block
-  byte-identical for every other task.
+- The prompt shell's `state_scope` is filled from `TaskDefinition.state_scope`
+  and `state_operation`. `final` is `the final solid state`; `intermediate` is
+  `the solid state after <operation>`, rendered from the typed operation
+  reference. A scope with no phrase stops the render. `convention_note` is
+  filled from `dataset.prompt_shell.workplane_convention` for a
+  `CadQuery workplane state` answer and is empty otherwise; the empty value
+  leaves the frame block byte-identical for every other task.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.

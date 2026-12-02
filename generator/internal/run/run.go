@@ -308,7 +308,7 @@ func componentVersions() iocontracts.ComponentVersions {
 		ASTExtractor:                      "2",
 		RuntimeExtractor:                  "7",
 		Canonicalization:                  iocontracts.CanonicalizationVersion,
-		GraphBuilder:                      "7",
+		GraphBuilder:                      "8",
 		Planner:                           "1",
 		Constructor:                       construct_task_definitions.ConstructorVersion,
 		SupportDerivation:                 "1",

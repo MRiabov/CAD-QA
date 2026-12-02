@@ -146,6 +146,13 @@ can still be missing a required node, relation, or measurement. The expected
 set, its sources, and the per-program completeness report are defined in
 [`extraction/graph-completeness.md`](extraction/graph-completeness.md).
 
+Emission is scope-gated where a new entity would change a P0 graph. At P1 and
+later the builder emits one `cadquery_selector_result` CAD graph entity per
+evaluated CadQuery selector, its `selected_from` state link, one `selected_by`
+link per selected entity, and its `selected_count` measurement; a P0 graph
+expects none (`DS-REQ-40`). The completeness expectation is derived from the
+same `implementation_scope`, so a P0 report cannot demand a P1 cell.
+
 ## Not here
 
 AST extraction and CadQuery execution (`02a`/`02b`), task construction (`03`),

@@ -12,6 +12,43 @@ import (
 // test_02c_report_rows_are_capability_cells: every report row carries the
 // identity the must-extract capability set uses, so a declared cell can be
 // looked up from the artifact alone.
+func TestP1SelectorResultCellsAreExpected(t *testing.T) {
+	records := extraction{RuntimeSelectors: []iocontracts.RuntimeSelectorRow{{
+		CadQuerySelectorResultID: "sres:op:1",
+		CadQuerySelectorID:       "selector",
+		SelectedEntityCategory:   "edge",
+		StateID:                  "state-1",
+		SelectedEntityIDs:        []string{"edge-a", "edge-b"},
+		Count:                    2,
+	}}}
+	p0Nodes, p0Relations, p0Measurements := expectedCountsForScope(records, iocontracts.ScopeP0)
+	if p0Nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] != 0 {
+		t.Fatalf("a P0 graph expects a CadQuery selector result")
+	}
+	if len(p0Relations) != 0 || len(p0Measurements) != 0 {
+		t.Fatalf("a P0 graph expects selector relations or measurements")
+	}
+	nodes, relations, measurements := expectedCountsForScope(records, iocontracts.ScopeP1)
+	if nodes[iocontracts.CADGraphEntityCadQuerySelectorResult] != 1 {
+		t.Fatalf("P1 selector result nodes = %d, want 1", nodes[iocontracts.CADGraphEntityCadQuerySelectorResult])
+	}
+	selectedBy := relationIdentity{
+		RelationKind: iocontracts.RelSelectedBy,
+		Subject:      iocontracts.CADGraphEntityEdge,
+		Object:       iocontracts.CADGraphEntityCadQuerySelectorResult,
+	}
+	if relations[selectedBy] != 2 {
+		t.Fatalf("selected_by rows = %d, want 2", relations[selectedBy])
+	}
+	selectedCount := measurementIdentity{
+		Subject:         iocontracts.CADGraphEntityCadQuerySelectorResult,
+		MeasurementKind: iocontracts.MeasureSelectedCount,
+	}
+	if measurements[selectedCount] != 1 {
+		t.Fatalf("selected_count rows = %d, want 1", measurements[selectedCount])
+	}
+}
+
 func TestReportRowsAreCapabilityCells(t *testing.T) {
 	report := buildReport(extraction{}, graph{}, Input{ProgramID: "cadqaprog:test"})
 

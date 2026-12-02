@@ -4,17 +4,18 @@ package iocontracts
 // not a clue dimension: a threshold, a comparison, and an aggregation can all
 // read the same measurement.
 const (
-	MeasurementArea         = "area"
-	MeasurementLength       = "length"
-	MeasurementVolume       = "volume"
-	MeasurementVolumeChange = "volume_change"
-	MeasurementAngle        = "angle"
-	MeasurementFaceCount    = "face_count"
-	MeasurementEdgeCount    = "edge_count"
-	MeasurementVertexCount  = "vertex_count"
-	MeasurementCentroidX    = "centroid_x"
-	MeasurementCentroidY    = "centroid_y"
-	MeasurementCentroidZ    = "centroid_z"
+	MeasurementArea          = "area"
+	MeasurementLength        = "length"
+	MeasurementVolume        = "volume"
+	MeasurementVolumeChange  = "volume_change"
+	MeasurementAngle         = "angle"
+	MeasurementFaceCount     = "face_count"
+	MeasurementEdgeCount     = "edge_count"
+	MeasurementVertexCount   = "vertex_count"
+	MeasurementSelectedCount = "selected_count"
+	MeasurementCentroidX     = "centroid_x"
+	MeasurementCentroidY     = "centroid_y"
+	MeasurementCentroidZ     = "centroid_z"
 )
 
 // OperationOfMeasurement collapses a measurement family to its clue operation:

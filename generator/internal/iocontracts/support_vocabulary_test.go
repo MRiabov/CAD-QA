@@ -38,8 +38,17 @@ func TestSupportVocabularyIsOneImplementedSet(t *testing.T) {
 	if !has(SupportClueType, string(ClueProvenance)) {
 		t.Fatalf("the implemented provenance clue has no row")
 	}
-	if has(SupportClueType, string(ClueAggregation)) {
-		t.Fatalf("aggregation is in the vocabulary but the constructor never emits it")
+	if !has(SupportClueType, string(ClueAggregation)) {
+		t.Fatalf("the implemented aggregation clue has no row")
+	}
+	if !has(SupportClueReductionForm, string(ReductionAggregated)) {
+		t.Fatalf("the implemented aggregated reduction has no row")
+	}
+	if !has(SupportTargetCategory, string(TargetFeature)) {
+		t.Fatalf("the implemented feature target has no row")
+	}
+	if !has(SupportAnswerMeaning, string(AnswerRank)) {
+		t.Fatalf("the implemented rank meaning has no row")
 	}
 	if !has(SupportAnswerMeaning, string(AnswerMaterialChange)) {
 		t.Fatalf("the implemented material-change meaning has no row")

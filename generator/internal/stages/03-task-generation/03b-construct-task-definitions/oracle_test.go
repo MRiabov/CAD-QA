@@ -51,6 +51,66 @@ func Test03bTaskConstructionOracleRecords(t *testing.T) {
 	}
 }
 
+// Test03bP1TaskConstructionOracleRecords constructs the verified P1 design gold
+// records whose vocabulary has landed. A record is skipped and named when its
+// cell is still a gap, so a skipped record is visible review evidence rather
+// than a silent pass.
+func Test03bP1TaskConstructionOracleRecords(t *testing.T) {
+	root := repositoryRoot(t)
+	directory := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "oracles", "task-construction", "p1")
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		t.Fatalf("read P1 oracle directory: %v", err)
+	}
+	records := 0
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		records++
+		slug := strings.TrimSuffix(entry.Name(), ".json")
+		t.Run(slug, func(t *testing.T) {
+			record := decodeTaskOracle(t, filepath.Join(directory, entry.Name()), slug)
+			if record.Verification.Rejection != nil {
+				t.Logf("skip rejected record: %s", record.Verification.Rejection.Reason)
+				return
+			}
+			if record.Verification.Status != "verified" {
+				t.Logf("skip %s record", record.Verification.Status)
+				return
+			}
+			if reason := p1VocabularyGap(record); reason != "" {
+				t.Logf("skip: %s", reason)
+				return
+			}
+			runTaskOracle(t, record)
+		})
+	}
+	if records == 0 {
+		t.Fatalf("no P1 task-construction oracle records")
+	}
+}
+
+// p1VocabularyGap names the P1 contract a record needs that the constructor
+// does not implement yet. An empty reason means 03b can construct it.
+func p1VocabularyGap(record taskOracleRecord) string {
+	if len(record.ReferenceSets) > 0 {
+		return "named reference sets are P1-W7"
+	}
+	if record.Task.StateScope != "" && record.Task.StateScope != "final" && record.Task.StateScope != "intermediate" {
+		return "state scope " + record.Task.StateScope + " is not implemented"
+	}
+	switch iocontracts.TargetCategory(record.Task.TargetCategory) {
+	case iocontracts.TargetOperation, iocontracts.TargetSolidState, iocontracts.TargetFace,
+		iocontracts.TargetEdge, iocontracts.TargetVertex, iocontracts.TargetRegion,
+		iocontracts.TargetFeature, iocontracts.TargetCadQueryProfile,
+		iocontracts.TargetCadQuerySelectorResult:
+		return ""
+	default:
+		return "target category " + record.Task.TargetCategory + " is not implemented"
+	}
+}
+
 // recordClueSteps counts a record's clue steps plus the reference condition
 // steps its clues name. A descriptor whose filters name a clue id reads an
 // earlier clue's set and adds none; every other object or reference descriptor
@@ -64,7 +124,11 @@ func recordClueSteps(clues []taskOracleClue) int {
 				continue
 			}
 			if _, earlier := descriptor.Filters["clue_id"]; earlier {
-				continue
+				// An aggregated reduction of an earlier set is its own
+				// condition; a plain read of the earlier set is not.
+				if _, aggregated := descriptor.Filters["aggregation"]; !aggregated {
+					continue
+				}
 			}
 			steps++
 		}
@@ -118,11 +182,12 @@ func decodeTaskOracle(t *testing.T, path, slug string) taskOracleRecord {
 
 func runTaskOracle(t *testing.T, record taskOracleRecord) {
 	t.Helper()
-	graphDirectory, program := buildGraph(t, record.Program.Text)
+	graphDirectory, program := buildGraphForScope(t, record.Program.Text, iocontracts.ScopeP1)
 	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)
 	if err != nil {
 		t.Fatalf("load graph: %v", err)
 	}
+	graph, scope, stateOperation := oracleStateScope(t, graph, record)
 	category := iocontracts.TargetCategory(record.Task.TargetCategory)
 	meaning := iocontracts.AnswerMeaning(record.Task.AnswerMeaning)
 	format := iocontracts.AnswerFormat(record.Task.AnswerFormat)
@@ -134,6 +199,8 @@ func runTaskOracle(t *testing.T, record taskOracleRecord) {
 		Split:                    iocontracts.SplitTrain,
 		GraphDirectory:           graphDirectory,
 	}, plan, 0, 0, testConstructionLimits)
+	pass.stateScope = scope
+	pass.stateOperation = stateOperation
 
 	clues, err := oracleClues(t, graph, record)
 	if err != nil {
@@ -152,6 +219,54 @@ func runTaskOracle(t *testing.T, record taskOracleRecord) {
 	}
 	assertOracleDefinition(t, graph, record, definition)
 	assertOracleProperties(t, graph, definition)
+}
+
+// oracleStateScope binds the record's declared solid state. A final-scope
+// record keeps the final-state view; an intermediate record resolves its
+// operation and binds the state that operation creates.
+func oracleStateScope(t *testing.T, graph *graphView, record taskOracleRecord) (*graphView, iocontracts.StateScope, *iocontracts.OperationRef) {
+	t.Helper()
+	scope := iocontracts.StateScope(record.Task.StateScope)
+	if scope == "" {
+		scope = iocontracts.StateScopeFinal
+	}
+	if scope == iocontracts.StateScopeFinal {
+		return graph, scope, nil
+	}
+	if scope != iocontracts.StateScopeIntermediate {
+		t.Fatalf("state scope %q is not defined", scope)
+	}
+	if record.Task.StateOperation == nil {
+		t.Fatalf("an intermediate-state record names no state operation")
+	}
+	members, err := resolveOracleDescriptor(graph, *record.Task.StateOperation)
+	if err != nil {
+		t.Fatalf("resolve the state operation: %v", err)
+	}
+	if len(members) != 1 {
+		t.Fatalf("the state operation resolves to %d operations, want 1", len(members))
+	}
+	operation := graph.nodes[members[0]].Attributes.Operation
+	if operation == nil {
+		t.Fatalf("the state operation has no operation attributes")
+	}
+	var state uuid.UUID
+	for _, target := range graph.targets(members[0], iocontracts.RelCreates) {
+		if graph.nodes[target].EntityType == iocontracts.CADGraphEntitySolidState {
+			state = target
+			break
+		}
+	}
+	if state == uuid.Nil {
+		t.Fatalf("the state operation creates no solid state")
+	}
+	ref := &iocontracts.OperationRef{
+		OperationKind: operation.OperationKind,
+		Method:        operation.Method,
+		Order:         operation.Order,
+		ProgramLine:   operation.ProgramLine,
+	}
+	return graph.withState(graph.nodes[state]), scope, ref
 }
 
 // assertOracleProperties is the property half of the pass condition: every
@@ -185,14 +300,16 @@ func assertOracleProperties(t *testing.T, graph *graphView, definition iocontrac
 		bindings[clue.ClueID] = append([]uuid.UUID{}, clue.Result.BoundEntities...)
 	}
 	projected := projectionForDefinition(t, graph, definition)
+	current := projected.all()
 	for index, clue := range definition.TaskClues {
 		if clue.Result.AfterCount >= clue.Result.BeforeCount {
 			t.Fatalf("clue %d does not narrow", index+1)
 		}
-		extension, err := evaluateCheckFor(graph, projected, clue.Check, bindings)
+		extension, err := evaluateCheckFor(graph, projected, clue.Check, bindings, current)
 		if err != nil {
 			t.Fatalf("clue %d does not evaluate: %v", index+1, err)
 		}
+		current = current.with(extension)
 		for _, member := range subject {
 			row := projected.indexOf(member)
 			if row < 0 || !extension.has(row) {
@@ -540,8 +657,16 @@ func oracleCheck(graph *graphView, check taskOracleCheck) (iocontracts.ClueCheck
 			return iocontracts.ClueCheck{}, err
 		}
 		return iocontracts.ClueCheck{Provenance: provenance}, nil
+	case "aggregation":
+		return iocontracts.ClueCheck{Aggregation: &iocontracts.AggregationCheck{
+			Scope:           check.Scope,
+			AggregationKind: check.AggregationKind,
+			Measurement:     check.Measurement,
+			Extreme:         check.Extreme,
+			Rank:            check.Rank,
+		}}, nil
 	default:
-		return iocontracts.ClueCheck{}, fmt.Errorf("predicate kind %q is not P0", check.PredicateKind)
+		return iocontracts.ClueCheck{}, fmt.Errorf("predicate kind %q is not supported", check.PredicateKind)
 	}
 }
 
@@ -575,13 +700,23 @@ func oracleBinding(descriptor *taskOracleDescriptor) (iocontracts.BindingRef, er
 	}
 	category := descriptor.Category
 	if clueID, ok := descriptor.Filters["clue_id"]; ok {
+		binding := iocontracts.BindingRef{
+			ValueKind: "selected_in_earlier_clue",
+			Category:  &category,
+			ClueID:    &clueID,
+		}
+		if aggregation, ok, err := oracleAggregationFilter(descriptor.Filters); err != nil {
+			return iocontracts.BindingRef{}, err
+		} else if ok {
+			binding.Aggregation = aggregation
+			binding.ValueKind = "filtered"
+			reduction := string(iocontracts.ReductionAggregated)
+			binding.ClueReductionForm = &reduction
+			return binding, nil
+		}
 		reduction := string(iocontracts.ReductionSelectedInEarlierClue)
-		return iocontracts.BindingRef{
-			ValueKind:         "selected_in_earlier_clue",
-			Category:          &category,
-			ClueID:            &clueID,
-			ClueReductionForm: &reduction,
-		}, nil
+		binding.ClueReductionForm = &reduction
+		return binding, nil
 	}
 	reduction := string(iocontracts.ReductionFiltered)
 	binding := iocontracts.BindingRef{ValueKind: "filtered", Category: &category, ClueReductionForm: &reduction}
@@ -596,9 +731,10 @@ func oracleBinding(descriptor *taskOracleDescriptor) (iocontracts.BindingRef, er
 		case "region_sign":
 			sign := iocontracts.RegionSign(value)
 			binding.RegionSign = &sign
-		case "measurement", "comparator", "threshold", "clue_id":
+		case "measurement", "comparator", "threshold", "clue_id", "aggregation":
 			// The measured-value condition is assembled below; a clue_id names
-			// the earlier clue's set and is handled above.
+			// the earlier clue's set and is handled above; aggregation is
+			// assembled by oracleAggregationFilter.
 		default:
 			return iocontracts.BindingRef{}, fmt.Errorf("filter %q is not a reference condition", key)
 		}
@@ -625,6 +761,26 @@ func oracleBinding(descriptor *taskOracleDescriptor) (iocontracts.BindingRef, er
 		}
 	}
 	return binding, nil
+}
+
+// oracleAggregationFilter builds the aggregated reduction a reference
+// descriptor declares: filters {"aggregation": "max", "measurement": "area"}.
+func oracleAggregationFilter(filters map[string]string) (*iocontracts.AggregationCheck, bool, error) {
+	extreme, ok := filters["aggregation"]
+	if !ok {
+		return nil, false, nil
+	}
+	measurement, ok := filters["measurement"]
+	if !ok {
+		return nil, false, fmt.Errorf("an aggregated reference has no measurement")
+	}
+	extremeText := extreme
+	return &iocontracts.AggregationCheck{
+		Scope:           "reference",
+		AggregationKind: "extreme",
+		Measurement:     measurement,
+		Extreme:         &extremeText,
+	}, true, nil
 }
 
 func oracleProvenanceCheck(graph *graphView, check taskOracleCheck) (*iocontracts.ProvenanceCheck, error) {
@@ -750,7 +906,7 @@ func oracleDescriptorMatches(graph *graphView, entity iocontracts.CADGraphEntity
 			if !ok || canonicalAnswerText(measured) != value {
 				return false
 			}
-		case "measurement", "comparator", "threshold":
+		case "measurement", "comparator", "threshold", "aggregation":
 			// Registered by oracleBinding; the predicate is built there.
 		default:
 			return false
@@ -777,6 +933,25 @@ func assertOracleDefinition(t *testing.T, graph *graphView, record taskOracleRec
 	}
 	if string(definition.AnswerFormat) != record.Task.AnswerFormat {
 		t.Fatalf("answer_format = %q, record says %q", definition.AnswerFormat, record.Task.AnswerFormat)
+	}
+	wantScope := record.Task.StateScope
+	if wantScope == "" {
+		wantScope = string(iocontracts.StateScopeFinal)
+	}
+	if string(definition.StateScope) != wantScope {
+		t.Fatalf("state_scope = %q, record says %q", definition.StateScope, wantScope)
+	}
+	if wantScope == string(iocontracts.StateScopeIntermediate) {
+		if definition.StateOperation == nil {
+			t.Fatalf("an intermediate-state definition names no state operation")
+		}
+		if record.Task.StateOperation != nil {
+			if method, ok := record.Task.StateOperation.Filters["method"]; ok && definition.StateOperation.Method != method {
+				t.Fatalf("state_operation method = %q, record says %q", definition.StateOperation.Method, method)
+			}
+		}
+	} else if definition.StateOperation != nil {
+		t.Fatalf("a final-state definition carries a state operation")
 	}
 	if definition.PossibleAnswerCount != record.Task.PossibleAnswerCount {
 		t.Fatalf("possible_answer_count = %d, record says %d", definition.PossibleAnswerCount, record.Task.PossibleAnswerCount)
@@ -953,159 +1128,4 @@ func oracleNumber(value any) (float64, error) {
 
 func sameBox(left, right iocontracts.BoundingBox) bool {
 	return samePoint(left.Min, right.Min) && samePoint(left.Max, right.Max)
-}
-
-// The checked-in oracle record shape (schema_version 3).
-type taskOracleRecord struct {
-	SchemaVersion int                    `json:"schema_version"`
-	OracleKind    string                 `json:"oracle_kind"`
-	Slug          string                 `json:"slug"`
-	Verification  taskOracleVerification `json:"verification"`
-	Environment   taskOracleEnvironment  `json:"environment"`
-	Program       taskOracleProgram      `json:"program"`
-	Task          taskOracleTask         `json:"task"`
-	Clues         []taskOracleClue       `json:"clues"`
-	Answer        taskOracleAnswer       `json:"answer"`
-	GoldQuery     taskOracleGoldQuery    `json:"gold_query"`
-	Covers        taskOracleCovers       `json:"covers"`
-	Excluded      []taskOracleExclusion  `json:"excluded"`
-	Notes         []string               `json:"notes"`
-}
-
-type taskOracleVerification struct {
-	Status     string `json:"status"`
-	VerifiedBy string `json:"verified_by"`
-	VerifiedAt string `json:"verified_at"`
-	Rationale  string `json:"rationale"`
-	GoldQuery  struct {
-		Status    string `json:"status"`
-		Stdout    string `json:"stdout"`
-		CheckedAt string `json:"checked_at"`
-	} `json:"gold_query"`
-	Rejection *taskOracleRejection `json:"rejection"`
-}
-
-// A refuted record stays proposed; the rejection names the blocking reason.
-type taskOracleRejection struct {
-	Reason     string `json:"reason"`
-	RejectedBy string `json:"rejected_by"`
-	RejectedAt string `json:"rejected_at"`
-}
-
-type taskOracleEnvironment struct {
-	CadQueryVersion   string `json:"cadquery_version"`
-	OCPVersion        string `json:"ocp_version"`
-	PythonVersion     string `json:"python_version"`
-	OracleToolVersion string `json:"oracle_tool_version"`
-}
-
-type taskOracleProgram struct {
-	ProgramID string `json:"program_id"`
-	SHA256    string `json:"program_sha256"`
-	Text      string `json:"text"`
-}
-
-type taskOracleTask struct {
-	TargetCategory         string `json:"target_category"`
-	Question               string `json:"question"`
-	StateScope             string `json:"state_scope"`
-	PossibleAnswerCount    int    `json:"possible_answer_count"`
-	TaskReasoningStepCount int    `json:"task_reasoning_step_count"`
-	AnswerMeaning          string `json:"answer_meaning"`
-	NativeAnswerFormat     string `json:"native_answer_format"`
-	AnswerFormat           string `json:"answer_format"`
-	GeometryRequired       bool   `json:"geometry_required"`
-	Uniqueness             string `json:"uniqueness"`
-}
-
-type taskOracleClue struct {
-	Order             int               `json:"order"`
-	ClueType          string            `json:"clue_type"`
-	ClueReductionForm *string           `json:"clue_reduction_form"`
-	Statement         string            `json:"statement"`
-	Check             taskOracleCheck   `json:"check"`
-	Narrows           taskOracleNarrows `json:"narrows"`
-}
-
-type taskOracleNarrows struct {
-	Before int `json:"before"`
-	After  int `json:"after"`
-}
-
-type taskOracleCheck struct {
-	PredicateKind   string                `json:"predicate_kind"`
-	PropertyShape   string                `json:"property_shape"`
-	Measurement     string                `json:"measurement"`
-	Comparator      string                `json:"comparator"`
-	Threshold       *string               `json:"threshold"`
-	RangeMin        *string               `json:"range_min"`
-	RangeMax        *string               `json:"range_max"`
-	Axis            *string               `json:"axis"`
-	Feature         string                `json:"feature"`
-	Value           string                `json:"value"`
-	RelationShape   string                `json:"relation_shape"`
-	RelationType    string                `json:"relation_type"`
-	Direction       string                `json:"direction"`
-	Object          *taskOracleDescriptor `json:"object"`
-	Reference       *taskOracleDescriptor `json:"reference"`
-	Operation       *taskOracleDescriptor `json:"operation"`
-	CadQueryProfile *taskOracleDescriptor `json:"cadquery_profile"`
-}
-
-type taskOracleDescriptor struct {
-	Category string            `json:"category"`
-	Filters  map[string]string `json:"filters"`
-}
-
-type taskOracleAnswer struct {
-	ValueKind           string                      `json:"value_kind"`
-	Value               any                         `json:"value"`
-	Unit                *string                     `json:"unit"`
-	Tolerance           *taskOracleTolerance        `json:"tolerance"`
-	ScoringRule         string                      `json:"scoring_rule"`
-	Parameter           map[string]any              `json:"parameter"`
-	PointProbe          map[string]any              `json:"point_probe"`
-	EvidenceKind        string                      `json:"evidence_kind"`
-	EvidenceRule        string                      `json:"evidence_rule"`
-	EvidenceRefs        []taskOracleEvidenceRef     `json:"evidence_refs"`
-	AnswerEquivalentSet []taskOracleEquivalentEntry `json:"answer_equivalent_set"`
-}
-
-type taskOracleTolerance struct {
-	ToleranceKind string `json:"tolerance_kind"`
-	ValueText     string `json:"value_text"`
-}
-
-type taskOracleEvidenceRef struct {
-	ReferenceKind string                `json:"reference_kind"`
-	Subject       taskOracleDescriptor  `json:"subject"`
-	Object        *taskOracleDescriptor `json:"object"`
-	Measurement   *string               `json:"measurement"`
-}
-
-type taskOracleEquivalentEntry struct {
-	Subject taskOracleDescriptor `json:"subject"`
-	Value   any                  `json:"value"`
-}
-
-type taskOracleGoldQuery struct {
-	Language       string `json:"language"`
-	Code           string `json:"code"`
-	ExpectedStdout string `json:"expected_stdout"`
-	SHA256         string `json:"sha256"`
-}
-
-type taskOracleCovers struct {
-	TargetCategory         string   `json:"target_category"`
-	ClueTypes              []string `json:"clue_types"`
-	ClueReductionForms     []string `json:"clue_reduction_forms"`
-	AnswerMeaning          string   `json:"answer_meaning"`
-	AnswerFormat           string   `json:"answer_format"`
-	TaskReasoningStepCount int      `json:"task_reasoning_step_count"`
-}
-
-type taskOracleExclusion struct {
-	ExclusionKind string  `json:"exclusion_kind"`
-	Reason        string  `json:"reason"`
-	LocalID       *string `json:"local_id"`
 }

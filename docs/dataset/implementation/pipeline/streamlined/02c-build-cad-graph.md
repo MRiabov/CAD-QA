@@ -64,6 +64,10 @@ TRANSFORM:
   `../extraction/validation.md#graph-assembly-failure-reasons` and is
   `extractor_gap`
 - emit one complete graph per program or reject the pair; never a partial graph
+- when `implementation_scope` is P1 or later, emit one
+  `cadquery_selector_result` CAD graph entity per evaluated CadQuery selector,
+  its `selected_from` state link, one `selected_by` link per selected entity,
+  and its `selected_count` measurement; a P0 graph carries none (`DS-REQ-40`)
 - do not construct tasks and do not render prompts
 
 WRITE:

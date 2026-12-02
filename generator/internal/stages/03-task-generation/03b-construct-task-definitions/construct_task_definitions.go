@@ -26,8 +26,10 @@ import (
 // the named-set label and declared count on the clue and set records; a v9
 // definition could carry an unlabeled reference set. Version 11 ranks facts by
 // the clue-operation preference, so a v10 definition may state a different clue
-// for the same question.
-const ConstructorVersion = "03b-m3-v11"
+// for the same question. Version 12 adds the P1 aggregation and rank clues, the
+// state operation, and the selected-count answer, so a v11 definition does not
+// carry them.
+const ConstructorVersion = "03b-m3-v12"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool

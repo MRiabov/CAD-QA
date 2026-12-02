@@ -134,30 +134,40 @@ func Test03bClueCapability(t *testing.T) {
 		assertLeavesSet(t, selected, projected.size(), "the named relation")
 	})
 
-	t.Run("computed selection is not in the P0-W4a vocabulary", func(t *testing.T) {
+	t.Run("a computed selection is an aggregation fact", func(t *testing.T) {
 		graph, _ := syntheticGraph(t, []syntheticFace{
 			{area: 50, faceSurfaceKind: iocontracts.FaceSurfacePlane},
 			{area: 100, faceSurfaceKind: iocontracts.FaceSurfacePlane},
+			{area: 200, faceSurfaceKind: iocontracts.FaceSurfacePlane},
 		})
 		projected := mustProject(t, graph, iocontracts.TargetFace, iocontracts.AnswerArea)
-		rank := 1
+		rank := 2
 		aggregation := iocontracts.ClueCheck{Aggregation: &iocontracts.AggregationCheck{
-			Scope:           "possible_answers",
+			Scope:           "remaining",
 			AggregationKind: "rank",
 			Measurement:     measurementArea,
 			Rank:            &rank,
 		}}
-		if _, err := evaluateCheck(graph, projected, aggregation); err == nil {
-			t.Fatalf("an aggregation clue was evaluated; aggregation is P1 and not a W4a fact kind")
+		selected, err := evaluateCheck(graph, projected, aggregation)
+		if err != nil {
+			t.Fatalf("a rank aggregation clue was not evaluated: %v", err)
+		}
+		if selected.count() != 1 {
+			t.Fatalf("the rank clue selected %d candidates, want 1", selected.count())
 		}
 		specs, err := factSpecs(graph, projected)
 		if err != nil {
 			t.Fatalf("fact specs: %v", err)
 		}
+		found := false
 		for _, spec := range specs {
 			if spec.check.Aggregation != nil {
-				t.Fatalf("the fact vocabulary emitted an aggregation clue")
+				found = true
+				break
 			}
+		}
+		if !found {
+			t.Fatalf("the fact vocabulary emitted no aggregation clue")
 		}
 	})
 

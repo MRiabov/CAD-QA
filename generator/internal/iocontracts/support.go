@@ -167,13 +167,15 @@ func ImplementedSupportVocabulary() []SupportValue {
 		TargetVertex,
 		TargetCadQueryProfile,
 		TargetRegion,
+		TargetFeature,
+		TargetCadQuerySelectorResult,
 	} {
 		values = append(values, SupportValue{Dimension: SupportTargetCategory, Value: string(value)})
 	}
-	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison, ClueProvenance} {
+	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison, ClueProvenance, ClueAggregation} {
 		values = append(values, SupportValue{Dimension: SupportClueType, Value: string(value)})
 	}
-	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue, ReductionNamedReferenceSet} {
+	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue, ReductionAggregated, ReductionNamedReferenceSet} {
 		values = append(values, SupportValue{Dimension: SupportClueReductionForm, Value: string(value)})
 	}
 	for _, value := range []AnswerMeaning{
@@ -184,6 +186,7 @@ func ImplementedSupportVocabulary() []SupportValue {
 		AnswerDistance,
 		AnswerAngle,
 		AnswerCount,
+		AnswerRank,
 		AnswerMembership,
 		AnswerPosition,
 		AnswerExtent,

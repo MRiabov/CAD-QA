@@ -16,7 +16,7 @@ func renderQuestion(
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	templateID := "dataset.question." + string(definition.AnswerMeaning)
+	templateID := questionTemplateID(definition)
 	template, ok := dataset.Templates[templateID]
 	if !ok {
 		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
@@ -26,6 +26,17 @@ func renderQuestion(
 		return "", err
 	}
 	return renderTemplate(template, templateID, seed, values)
+}
+
+// questionTemplateID selects the question template. A feature volume answer
+// says which material the answer is about, because the feature's volume is the
+// volume of the region it removes (DS-REQ-48). Every other answer selects by
+// its meaning.
+func questionTemplateID(definition iocontracts.TaskDefinition) string {
+	if definition.AnswerMeaning == iocontracts.AnswerVolume && definition.TargetCategory == iocontracts.TargetFeature {
+		return "dataset.question.feature_volume"
+	}
+	return "dataset.question." + string(definition.AnswerMeaning)
 }
 
 // renderTargetNote renders the definition of a target category whose name alone
@@ -69,7 +80,7 @@ func questionValues(
 		// definite target phrase.
 		values["target_label"] = target
 	} else {
-		phrase, err := targetPhrase(dataset, definition.TargetCategory, definition.TargetBinding)
+		phrase, err := targetPhraseForDefinition(dataset, definition)
 		if err != nil {
 			return nil, err
 		}
@@ -93,6 +104,11 @@ func questionValues(
 		values["point"] = coordinateValue(coordinateText(*parameter.Point))
 	case iocontracts.AnswerCount:
 		entity := strings.TrimSuffix(definition.AnswerEvidence.EvidenceRule, "_count")
+		if definition.AnswerEvidence.EvidenceRule == "selected_count" {
+			// The counted subject is the CadQuery selector result's entities, and the
+			// label table names them selected_entity.
+			entity = "selected_entity"
+		}
 		label, err := labelPlaceholder(dataset, "counted_entity", entity)
 		if err != nil {
 			return nil, err
@@ -120,6 +136,25 @@ func questionValues(
 			return nil, err
 		}
 		values["reference"] = reference
+	case iocontracts.AnswerRank:
+		if parameter == nil || parameter.Measurement == nil || parameter.Direction == nil {
+			return nil, errors.New("rank answer has no ordering measurement and direction")
+		}
+		measurement, err := metricPlaceholder(dataset, definition.TargetCategory, *parameter.Measurement)
+		if err != nil {
+			return nil, err
+		}
+		direction, err := labelPlaceholder(dataset, "rank_order", *parameter.Direction)
+		if err != nil {
+			return nil, err
+		}
+		category, err := labelPlaceholder(dataset, "category_plural", string(definition.TargetCategory))
+		if err != nil {
+			return nil, err
+		}
+		values["measurement_label"] = measurement
+		values["order_label"] = direction
+		values["category_label_plural"] = category
 	}
 	return values, nil
 }

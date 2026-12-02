@@ -30,6 +30,7 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 		iocontracts.TargetFeature,
 		iocontracts.TargetCadQueryProfile,
 		iocontracts.TargetRegion,
+		iocontracts.TargetCadQuerySelectorResult,
 	}
 	answerMeanings := map[iocontracts.AnswerMeaning]struct{}{}
 	for _, category := range categories {

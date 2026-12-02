@@ -216,7 +216,7 @@ func TestMeasurementFactsUseMarginSafeMidpoints(t *testing.T) {
 			t.Fatalf("facts are not ordered by extension size ascending")
 		}
 		previous = count
-		if !fact.extension.has(witness) {
+		if fact.extend == nil && !fact.extension.has(witness) {
 			t.Fatalf("a fact that is not true of the witness was kept")
 		}
 		if fact.extension.empty() || fact.extension.equal(projected.all()) {

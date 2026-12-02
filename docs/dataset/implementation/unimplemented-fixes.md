@@ -108,6 +108,93 @@ clue.
 not requested), a new test pins it, and the CadQuery profile cell stays a P0
 gap until a shape-derived reading lands.
 
+### UF-13 — A CadQuery selector result has no reference phrase
+
+**Owner docs:**
+[`reference-forms.md` §P1](../requirements/views/reference-forms.md#p1) and
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md).
+**Status:** open.
+
+The P1 matrix marks the CadQuery selector result reference phrase missing, and
+`04` has no phrase for it. The verified record reads the CadQuery selector
+result only as the task target, so its clue refers to the selected edge, not to
+a CadQuery selector result. A task that reads one CadQuery selector result from
+an earlier clue has no prompt form.
+
+**Observed.** A relation or comparison reference whose category is
+`cadquery_selector_result` renders no phrase.
+
+**Verification.** `reference-forms.md` defines the phrase, `prompts.yaml` and
+`04` implement it, and a record whose clue reads a CadQuery selector result set
+renders.
+
+### UF-12 — The production search never binds an intermediate state
+
+**Owner docs:**
+[`DS-REQ-08`](../requirements/decisions.md#ds-req-08--tasks-refer-to-the-final-solid-state-in-p0)
+and
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md).
+**Status:** open.
+
+`TaskDefinition.state_scope` and `state_operation` now carry an intermediate
+state, `graphView.withState` binds it, and the verified
+`intermediate-state-volume-after-cut` oracle constructs through
+`constructGiven`. No construction request names a state operation: the fill
+scheduler and support table have no state-scope dimension, so the production
+search still projects only the final state.
+
+**Observed.** A release built by the scheduler has no intermediate-state task;
+the cell is constructor evidence only.
+
+**Verification.** A construction request that carries a state operation produces
+an intermediate-state definition through the search path, and the release
+contains one.
+
+### UF-14 — The clue search does not enumerate aggregated references
+
+**Owner docs:**
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md)
+and [`task-structure.md` §2.2](../requirements/task-structure.md#22-task-clue).
+**Status:** open.
+
+`task-structure.md` makes `aggregated` a clue reduction form, and
+`prompt-content.md` §4.2 gives the phrase “the largest of the faces from clue
+1”. `03b` evaluates an aggregated reference a pinned chain names, and the P1
+`face-adjacent-to-largest` oracle constructs through `constructGiven`. The
+production search does not enumerate one: `relationSpecs` and `objectSets` build
+only filtered references, so a `constructWitness` search cannot discover a chain
+that reads an aggregated set.
+
+**Observed.** `evaluateCheckFor`/`referenceSetFor` support `Aggregation`, and
+`Test03bP1TaskConstructionOracleRecords` constructs the record, but no
+`evaluatedClue` carries a fact whose reference is an earlier clue's aggregated
+set.
+
+**Verification.** A fixture whose target is identified only by an aggregated
+reference gets a definition from the search path, and the support table records
+`aggregated` as supported.
+
+### UF-11 — A feature added-material volume answer is not resolvable
+
+**Owner docs:**
+[`DS-REQ-48`](../requirements/decisions.md#ds-req-48--a-feature-targets-volume-is-its-material-change-region)
+and
+[`task-structure.md` §2.1](../requirements/task-structure.md#21-task-target).
+**Status:** open.
+
+`DS-REQ-48` makes a feature's volume the volume of the region it adds or
+removes. `03b` resolves only `removes_material`: `featureRegionVolume`,
+`answerCandidates`, and the rank and aggregation orderings read the removed
+region, so a feature that only adds material is not an answer candidate. The
+verified P1 records are all removed-material tasks, and the question form
+`dataset.question.feature_volume` says “remove”.
+
+**Observed.** An added-material feature target plus `AnswerVolume` has no
+projection and no prompt question.
+
+**Verification.** A feature added-material volume record constructs, and the
+question selects the added-material wording from the target's region sign.
+
 ### UF-9 — The material-volume sign sentence is not rendered or validated
 
 **Owner docs:**

@@ -49,6 +49,19 @@ type evaluatedClue struct {
 	fact      factSpec
 	extension mask
 	hash      string
+	// extend re-evaluates a clue whose extension depends on the chain position.
+	// An aggregation clue reduces the target's remaining set, so its extension
+	// is not a fixed property of the graph (task-structure.md section 2.2).
+	extend func(mask) mask
+}
+
+// apply returns the clue's extension in one chain position. A fixed clue returns
+// its stored extension; an aggregation re-evaluates against the remaining set.
+func (c evaluatedClue) apply(current mask) mask {
+	if c.extend != nil {
+		return c.extend(current)
+	}
+	return c.extension
 }
 
 // factSpec is one clue the fact vocabulary can state, without its extension.
@@ -84,9 +97,15 @@ func evaluateCheck(graph *graphView, projection *projection, check iocontracts.C
 }
 
 // evaluateCheckFor resolves a check whose reference may name an earlier clue's
-// bound set. bindings maps a clue ID to the set that clue bound.
-func evaluateCheckFor(graph *graphView, projection *projection, check iocontracts.ClueCheck, bindings map[string][]uuid.UUID) (mask, error) {
+// bound set. bindings maps a clue ID to the set that clue bound. current is the
+// set an aggregation clue reduces; it defaults to every candidate when the
+// caller does not carry a chain position.
+func evaluateCheckFor(graph *graphView, projection *projection, check iocontracts.ClueCheck, bindings map[string][]uuid.UUID, currents ...mask) (mask, error) {
 	selected := newMask(projection.size())
+	current := projection.all()
+	if len(currents) > 0 {
+		current = currents[0]
+	}
 	switch {
 	case check.Categorical != nil:
 		return evaluateCategorical(graph, projection, *check.Categorical)
@@ -101,10 +120,119 @@ func evaluateCheckFor(graph *graphView, projection *projection, check iocontract
 	case check.Provenance != nil:
 		return evaluateProvenance(graph, projection, *check.Provenance)
 	case check.Aggregation != nil:
-		return selected, fmt.Errorf("clue check %s is P1 and not in the P0 fact vocabulary", predicateKind(check))
+		return evaluateAggregation(graph, projection, *check.Aggregation, current)
 	default:
 		return selected, fmt.Errorf("clue check has no variant")
 	}
+}
+
+// evaluateAggregation reduces the candidates a chain position leaves to the one
+// entity that an extreme or rank selects (task-structure.md section 2.2). The
+// set is the target's remaining set, so the clue is evaluated against the
+// chain position, not the whole projection.
+func evaluateAggregation(graph *graphView, projection *projection, check iocontracts.AggregationCheck, current mask) (mask, error) {
+	selected := newMask(projection.size())
+	if check.Scope != "remaining" {
+		return selected, fmt.Errorf("aggregation scope %q is not remaining", check.Scope)
+	}
+	direction := aggregationDirection(check.Extreme)
+	type reading struct {
+		index int
+		value float64
+	}
+	readings := make([]reading, 0, current.count())
+	for _, index := range current.indices() {
+		value, ok := graph.orderingValue(projection.rows[index].entityKey, check.Measurement)
+		if !ok {
+			continue
+		}
+		readings = append(readings, reading{index: index, value: value})
+	}
+	if len(readings) < 2 {
+		return selected, fmt.Errorf("aggregation measurement %q has fewer than two readings", check.Measurement)
+	}
+	sort.SliceStable(readings, func(left, right int) bool {
+		if readings[left].value == readings[right].value {
+			return projection.rows[readings[left].index].entityKey.String() < projection.rows[readings[right].index].entityKey.String()
+		}
+		if direction == "min" {
+			return readings[left].value < readings[right].value
+		}
+		return readings[left].value > readings[right].value
+	})
+	position := 0
+	switch check.AggregationKind {
+	case "extreme":
+	case "rank":
+		if check.Rank == nil {
+			return selected, fmt.Errorf("a rank aggregation has no ordinal")
+		}
+		position = *check.Rank - 1
+		if position < 1 {
+			return selected, fmt.Errorf("a rank clue uses ordinal 2 or later, got %d", *check.Rank)
+		}
+	default:
+		return selected, fmt.Errorf("aggregation kind %q is not extreme or rank", check.AggregationKind)
+	}
+	if position >= len(readings) {
+		return selected, fmt.Errorf("rank %d exceeds the %d readings", position+1, len(readings))
+	}
+	chosen := readings[position]
+	for _, neighbour := range []int{position - 1, position + 1} {
+		if neighbour < 0 || neighbour >= len(readings) {
+			continue
+		}
+		if relativeDistance(chosen.value, readings[neighbour].value) < predicateMargin {
+			return selected, fmt.Errorf("aggregation readings do not clear the clear-case margin")
+		}
+	}
+	selected.set(chosen.index)
+	return selected, nil
+}
+
+// aggregationDirection maps the clue's extreme spelling to max or min. A rank
+// clue without a direction reads from the largest value.
+func aggregationDirection(extreme *string) string {
+	if extreme == nil {
+		return "max"
+	}
+	switch *extreme {
+	case "min", "smallest":
+		return "min"
+	default:
+		return "max"
+	}
+}
+
+// orderingValue reads the per-entity scalar an extreme or rank orders. A
+// feature's volume is the volume of the region it adds or removes, not a
+// measurement stored on the feature node (DS-REQ-48).
+func (g *graphView) orderingValue(entity uuid.UUID, measurement string) (float64, bool) {
+	if measurement == measurementVolume && g.nodes[entity].EntityType == iocontracts.CADGraphEntityFeature {
+		return g.featureRegionVolume(entity)
+	}
+	return g.measuredValue(entity, measurement)
+}
+
+// featureRegionVolume returns the positive volume of the region a feature
+// removes. The P1 feature volume answer is the removed-material volume
+// (DS-REQ-48); a feature that only adds material carries no removed region and
+// is not an answer candidate.
+func (g *graphView) featureRegionVolume(feature uuid.UUID) (float64, bool) {
+	region, ok := g.featureRemovedRegion(feature)
+	if !ok {
+		return 0, false
+	}
+	return g.measuredValue(region, measurementVolume)
+}
+
+// featureRemovedRegion returns the region a feature removes.
+func (g *graphView) featureRemovedRegion(feature uuid.UUID) (uuid.UUID, bool) {
+	regions := g.targets(feature, iocontracts.RelRemovesMaterial)
+	if len(regions) == 0 {
+		return uuid.Nil, false
+	}
+	return regions[0], true
 }
 
 // checkOperand names the graph operand a clue check reads, so a margin detail
@@ -446,7 +574,7 @@ func applyChain(possible mask, clues []evaluatedClue) (before []int, after []int
 	after = make([]int, len(clues))
 	for index, clue := range clues {
 		before[index] = current.count()
-		current = current.with(clue.extension)
+		current = current.with(clue.apply(current))
 		after[index] = current.count()
 	}
 	return before, after, current

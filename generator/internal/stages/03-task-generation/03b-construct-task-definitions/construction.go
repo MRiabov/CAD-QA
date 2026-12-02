@@ -53,6 +53,8 @@ type constructionPass struct {
 	program         ProgramGraph
 	plan            iocontracts.TaskQuotaPlan
 	seed            int64
+	stateScope      iocontracts.StateScope
+	stateOperation  *iocontracts.OperationRef
 	projections     map[projectionKey]*projection
 	specs           map[projectionKey][]factSpec
 	factSet         map[projectionKey][]evaluatedClue
@@ -112,6 +114,7 @@ func newConstructionPass(graph *graphView, program ProgramGraph, plan iocontract
 		factSet:      map[projectionKey][]evaluatedClue{},
 		attemptLimit: attemptLimit,
 		limits:       limits,
+		stateScope:   iocontracts.StateScopeFinal,
 	}
 }
 
@@ -374,7 +377,7 @@ func (p *constructionPass) constructGiven(projected *projection, clues []iocontr
 	bindings := map[string][]uuid.UUID{}
 	bound := possible.clone()
 	for _, clue := range clues {
-		extension, err := evaluateCheckFor(p.graph, projected, clue.Check, bindings)
+		extension, err := evaluateCheckFor(p.graph, projected, clue.Check, bindings, bound)
 		if err != nil {
 			return iocontracts.TaskDefinition{}, &rejection{reason: "internal", detail: err.Error()}, nil
 		}
@@ -388,7 +391,21 @@ func (p *constructionPass) constructGiven(projected *projection, clues []iocontr
 			members = append(members, projected.rows[index].entityKey)
 		}
 		bindings[clue.ClueID] = members
-		evaluated = append(evaluated, evaluatedClue{fact: spec, extension: extension, hash: clueHash(clue.Check)})
+		item := evaluatedClue{fact: spec, extension: extension, hash: clueHash(clue.Check)}
+		if clue.Check.Aggregation != nil {
+			// A pinned chain's aggregation must be re-evaluated when the
+			// necessity recheck removes an earlier clue, so the chain position
+			// is a property of the clue and not of the pinned evaluation.
+			aggregation := *clue.Check.Aggregation
+			item.extend = func(current mask) mask {
+				selected, err := evaluateAggregation(p.graph, projected, aggregation, current)
+				if err != nil {
+					return newMask(projected.size())
+				}
+				return selected
+			}
+		}
+		evaluated = append(evaluated, item)
 	}
 	// A pinned chain is already in canonical order, and an earlier-clue
 	// reference makes the order dependency-bearing: re-sorting it would break
@@ -503,7 +520,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		if index == len(chain)-1 {
 			penultimate = current.clone()
 		}
-		current = current.with(clue.extension)
+		current = current.with(clue.apply(current))
 		bound := make([]uuid.UUID, 0, current.count())
 		for _, row := range current.indices() {
 			bound = append(bound, projected.rows[row].entityKey)
@@ -528,6 +545,10 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		return iocontracts.TaskDefinition{}, nil, err
 	}
 	native := projected.format
+	stateScope := p.stateScope
+	if stateScope == "" {
+		stateScope = iocontracts.StateScopeFinal
+	}
 	referenceClueID, referenceSetLabel := p.referenceClueID(chain, projected, bindings)
 	answerParameter := p.answerParameter(projected, witness)
 	goldAnswer := projected.answerValue(witness)
@@ -544,7 +565,8 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		Subset:                   subset,
 		GraphSchemaVersion:       p.graph.schemaVersion,
 		DefinitionSchemaVersion:  TaskDefinitionSchemaVersion,
-		StateScope:               iocontracts.StateScopeFinal,
+		StateScope:               stateScope,
+		StateOperation:           p.stateOperation,
 		PossibleAnswerCount:      possibleCount,
 		TargetCategory:           projected.category,
 		TargetBinding:            binding,
@@ -672,6 +694,13 @@ func (p *constructionPass) answerParameter(projected *projection, witness int) *
 		}
 		axis := projected.axis
 		return &iocontracts.AnswerParameter{ValueKind: "angle_axis", Axis: &axis}
+	case iocontracts.AnswerRank:
+		if projected.rankMeasurement == "" || projected.rankDirection == "" {
+			return nil
+		}
+		measurement := projected.rankMeasurement
+		direction := projected.rankDirection
+		return &iocontracts.AnswerParameter{ValueKind: "rank", Measurement: &measurement, Direction: &direction}
 	default:
 		return nil
 	}

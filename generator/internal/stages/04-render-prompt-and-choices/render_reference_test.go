@@ -33,6 +33,42 @@ func TestIndefiniteArticleFollowsTheFirstSound(t *testing.T) {
 	}
 }
 
+func TestAggregatedReferenceRendersTheReduction(t *testing.T) {
+	dataset := testDataset(t)
+	category := "face"
+	clueID := "clue-1"
+	form := string(iocontracts.ReductionAggregated)
+	extreme := "max"
+	extremeBinding := iocontracts.BindingRef{
+		ValueKind:         "filtered",
+		Category:          &category,
+		ClueID:            &clueID,
+		ClueReductionForm: &form,
+		Aggregation: &iocontracts.AggregationCheck{
+			Scope: "reference", AggregationKind: "extreme", Measurement: "area", Extreme: &extreme,
+		},
+	}
+	phrase, err := referencePhrase(dataset, extremeBinding, iocontracts.ReductionAggregated, 2, false, nil)
+	if err != nil {
+		t.Fatalf("render the extreme reference: %v", err)
+	}
+	if phrase != "the largest of the faces from clue 1" {
+		t.Fatalf("extreme reference = %q", phrase)
+	}
+	rank := 2
+	rankBinding := extremeBinding
+	rankBinding.Aggregation = &iocontracts.AggregationCheck{
+		Scope: "reference", AggregationKind: "rank", Measurement: "area", Rank: &rank,
+	}
+	phrase, err = referencePhrase(dataset, rankBinding, iocontracts.ReductionAggregated, 2, false, nil)
+	if err != nil {
+		t.Fatalf("render the rank reference: %v", err)
+	}
+	if phrase != "the second largest of the faces from clue 1" {
+		t.Fatalf("rank reference = %q", phrase)
+	}
+}
+
 func TestClueRendersAnIndefiniteVowelArticle(t *testing.T) {
 	dataset := testDataset(t)
 	clue := targetClue(iocontracts.ClueCheck{Relation: &iocontracts.RelationCheck{

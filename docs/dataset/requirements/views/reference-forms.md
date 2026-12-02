@@ -249,6 +249,21 @@ section 3.2 follow:
 
 ## P1
 
+### An aggregated reference
+
+An aggregated reference reduces an earlier clue's set to one entity. The form is
+the same for a face, an edge, and a vertex; the noun is the set's category.
+
+| Thing | Phrase | Example | Usable when |
+|---|---|---|---|
+| Extreme | the `<extreme>` of the `<categories>` from clue `<n>` | the largest of the faces from clue 1 | `clue_reduction_form=aggregated` with `aggregation_kind=extreme` |
+| Rank | the `<ordinal> <direction>` of the `<categories>` from clue `<n>` | the second largest of the edges from clue 1 | `clue_reduction_form=aggregated` with `aggregation_kind=rank` |
+
+The aggregated form is one reference, not a second condition: the base set is
+the set an earlier clue bound, and the reduction names its measurement and
+direction. The base clue's condition is counted there; the reduction adds one
+reference condition step.
+
 ### A named reference set
 
 A multi-step reference declares one or more named reference sets in a preamble
@@ -295,7 +310,7 @@ still a P1 gap.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Extreme | — | — | `missing`: no phrase for an aggregated edge or vertex reference; only the face form exists |
+| Extreme or rank | the `<extreme or rank>` of the edges or vertices from clue `<n>` | the largest of the edges from clue 1 | the aggregated reference form above; the noun is the set's category |
 
 ### A solid state
 
