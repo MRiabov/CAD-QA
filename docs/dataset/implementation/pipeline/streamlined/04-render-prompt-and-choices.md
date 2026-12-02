@@ -25,7 +25,8 @@ TRANSFORM:
   non-empty string variant; every placeholder used, declared, and typed; every
   `label.<table>` table present; every required P0 dataset ID present
 - the first line of `dataset.prompt_shell` is the frame convention from the
-  prompt-content sub-document and is the same for every task
+  prompt-content sub-document and is the same for every task; it fixes the
+  direction frame and the final-state scope (`DS-REQ-08`)
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any
@@ -61,10 +62,11 @@ TRANSFORM:
     CadQuery profile expression)
 - fill a question's placeholders from typed definition fields, never from the
   answer text:
-  - `target_label` from `target_category`; a region target uses the
-    `region_sign` on the target binding to select `region_added` or
-    `region_removed`, so the prompt says "added material" or "removed material"
-    and never "region";
+  - `target_phrase` for a non-identity question, `target_label` for an identity
+    question and a choice description; the phrase is `the final solid state` for
+    a solid-state target, and a region target uses the `region_sign` on the
+    target binding to select `region_added` or `region_removed`, so the prompt
+    says "added material" or "removed material" and never "region";
   - `parameter_label` from `answer_parameter.point_kind` through
     `label.position_parameter`;
   - `point` from `answer_parameter.point` as `(x, y, z)`, using each

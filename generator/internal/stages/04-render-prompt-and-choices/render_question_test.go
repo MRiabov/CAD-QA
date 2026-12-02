@@ -114,7 +114,7 @@ func questionText(t *testing.T, definition iocontracts.TaskDefinition, namespace
 // TestQuestionRendersThePositionParameter pins that a Position question names
 // the point kind and never the coordinates.
 func TestQuestionRendersThePositionParameter(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerPosition, "What is the {{parameter_label}} of the target {{target_label}}?")
+	namespace := questionFixture(t, iocontracts.AnswerPosition, "What is the {{parameter_label}} of {{target_phrase}}?")
 	pointKind := "face_centroid"
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:   iocontracts.AnswerPosition,
@@ -123,6 +123,35 @@ func TestQuestionRendersThePositionParameter(t *testing.T) {
 	}
 	text := questionText(t, definition, namespace)
 	if text != "What is the area centroid of the target face?" {
+		t.Fatalf("question = %q", text)
+	}
+}
+
+// TestQuestionNamesTheFinalSolidState pins the solid-state target phrase: the
+// question says "the final solid state", not "the target solid state", so the
+// reader can tell which of the program's states the answer is on
+// (task-structure.md Q9, DS-REQ-08).
+func TestQuestionNamesTheFinalSolidState(t *testing.T) {
+	namespace := testDataset(t)
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:  iocontracts.AnswerVolume,
+		TargetCategory: iocontracts.TargetSolidState,
+	}
+	if text := questionText(t, definition, namespace); text != "What is the volume of the final solid state?" {
+		t.Fatalf("question = %q", text)
+	}
+}
+
+// TestQuestionKeepsTheTargetShellForAnEntity pins that a face target keeps
+// "the target face": the frame convention names the final-state scope, and the
+// constructor emits a 0-clue face task only when the final state has one face.
+func TestQuestionKeepsTheTargetShellForAnEntity(t *testing.T) {
+	namespace := testDataset(t)
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:  iocontracts.AnswerArea,
+		TargetCategory: iocontracts.TargetFace,
+	}
+	if text := questionText(t, definition, namespace); text != "What is the area of the target face?" {
 		t.Fatalf("question = %q", text)
 	}
 }
@@ -148,7 +177,7 @@ func TestQuestionNamesAnEdgePositionAsItsLengthCentroid(t *testing.T) {
 // TestQuestionRendersTheMembershipPoint pins the membership point as the
 // recorded coordinate the probe classified.
 func TestQuestionRendersTheMembershipPoint(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerMembership, "Is the point {{point}} inside the target {{target_label}}?")
+	namespace := questionFixture(t, iocontracts.AnswerMembership, "Is the point {{point}} inside {{target_phrase}}?")
 	point := iocontracts.Point3D{X: 1, Y: -2, Z: 3.5}
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:   iocontracts.AnswerMembership,
@@ -156,7 +185,7 @@ func TestQuestionRendersTheMembershipPoint(t *testing.T) {
 		AnswerParameter: &iocontracts.AnswerParameter{ValueKind: "membership_point", Point: &point},
 	}
 	text := questionText(t, definition, namespace)
-	if text != "Is the point (1, -2, 3.5) inside the target solid state?" {
+	if text != "Is the point (1, -2, 3.5) inside the final solid state?" {
 		t.Fatalf("question = %q", text)
 	}
 }
@@ -164,17 +193,17 @@ func TestQuestionRendersTheMembershipPoint(t *testing.T) {
 // TestQuestionRendersTheCountedEntity pins the count and topology-change labels:
 // both read label.counted_entity from typed evidence or parameter.
 func TestQuestionRendersTheCountedEntity(t *testing.T) {
-	countNamespace := questionFixture(t, iocontracts.AnswerCount, "How many {{counted_label}} are in the target {{target_label}}?")
+	countNamespace := questionFixture(t, iocontracts.AnswerCount, "How many {{counted_label}} are in {{target_phrase}}?")
 	countDefinition := iocontracts.TaskDefinition{
 		AnswerMeaning:  iocontracts.AnswerCount,
 		TargetCategory: iocontracts.TargetSolidState,
 		AnswerEvidence: iocontracts.AnswerEvidence{EvidenceRule: "face_count"},
 	}
-	if text := questionText(t, countDefinition, countNamespace); text != "How many faces are in the target solid state?" {
+	if text := questionText(t, countDefinition, countNamespace); text != "How many faces are in the final solid state?" {
 		t.Fatalf("count question = %q", text)
 	}
 
-	changeNamespace := questionFixture(t, iocontracts.AnswerTopologyChange, "What is the change in the number of {{category_label_plural}} caused by the target {{target_label}}?")
+	changeNamespace := questionFixture(t, iocontracts.AnswerTopologyChange, "What is the change in the number of {{category_label_plural}} caused by {{target_phrase}}?")
 	category := "edge"
 	changeDefinition := iocontracts.TaskDefinition{
 		AnswerMeaning:   iocontracts.AnswerTopologyChange,
@@ -189,7 +218,7 @@ func TestQuestionRendersTheCountedEntity(t *testing.T) {
 // TestQuestionRendersTheMaterialChangeMetric pins the material-change label: the
 // evidence rule's measured quantity, not the operation name.
 func TestQuestionRendersTheMaterialChangeMetric(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerMaterialChange, "What is the signed change in {{change_label}} caused by the target {{target_label}}?")
+	namespace := questionFixture(t, iocontracts.AnswerMaterialChange, "What is the signed change in {{change_label}} caused by {{target_phrase}}?")
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:  iocontracts.AnswerMaterialChange,
 		TargetCategory: iocontracts.TargetOperation,
@@ -203,7 +232,7 @@ func TestQuestionRendersTheMaterialChangeMetric(t *testing.T) {
 // TestQuestionRendersThePairReference pins the pair answer's reference phrase:
 // it names the set the reference clue bound, with the set's determiner.
 func TestQuestionRendersThePairReference(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerDistance, "What is the shortest distance between the target {{target_label}} and {{reference}}?")
+	namespace := questionFixture(t, iocontracts.AnswerDistance, "What is the shortest distance between {{target_phrase}} and {{reference}}?")
 	clueID := "clue-1"
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:   iocontracts.AnswerDistance,
@@ -229,7 +258,7 @@ func TestQuestionRendersThePairReference(t *testing.T) {
 // TestQuestionRendersTheFaceAxisAngle pins the face-axis angle reference: it
 // names the program axis, not a bound set.
 func TestQuestionRendersTheFaceAxisAngle(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerAngle, "What is the angle between the target {{target_label}} and {{reference}}?")
+	namespace := questionFixture(t, iocontracts.AnswerAngle, "What is the angle between {{target_phrase}} and {{reference}}?")
 	axis := "+z"
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:   iocontracts.AnswerAngle,
@@ -244,7 +273,7 @@ func TestQuestionRendersTheFaceAxisAngle(t *testing.T) {
 // TestQuestionRejectsAMissingLabel pins the no-fallback rule: a missing label
 // table or key stops the render and names what is missing.
 func TestQuestionRejectsAMissingLabel(t *testing.T) {
-	namespace := questionFixture(t, iocontracts.AnswerCount, "How many {{counted_label}} are in the target {{target_label}}?")
+	namespace := questionFixture(t, iocontracts.AnswerCount, "How many {{counted_label}} are in {{target_phrase}}?")
 	namespace.Labels["counted_entity"] = map[string]string{}
 	definition := iocontracts.TaskDefinition{
 		AnswerMeaning:  iocontracts.AnswerCount,

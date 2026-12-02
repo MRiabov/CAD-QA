@@ -10,7 +10,9 @@ and, for multiple choice, the rendered choice set.
 - Render the prompt from program text, question, reference sets, task clues,
   choices, and answer instruction.
 - Prefix the prompt with the frame convention from `prompt-content.md` section
-  1.1. It is fixed, not a per-task variant.
+  1.1. It is fixed, not a per-task variant. It names the direction frame and,
+  unless a question names another solid state, the final solid state for the
+  faces, edges, and vertices the task refers to (`DS-REQ-08`).
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -184,13 +186,19 @@ placeholder forms, label tables, and validation rules are in
 - Templates cover the question, each clue sentence, choice descriptions and
   their typed fact phrases, and the operation and CadQuery profile provenance
   labels.
-- The reference phrase is the one composition `04` builds in Go: the
-  determiner, the condition connector, and the `from clue N` form are a closed
-  vocabulary selected by the typed `BindingRef` and the bound set size
-  (`prompt-templates.md` section 4, `DS-ADR-26`). The label tables still supply
-  the noun and every axis, position, metric, comparator, and threshold word the
-  phrase fills. The render test pins the forms, so a wording change edits `04`
-  rather than `prompts.yaml`.
+- `04` composes two phrases in Go. The **reference phrase** is the determiner,
+  the condition connector, and the `from clue N` form, a closed vocabulary
+  selected by the typed `BindingRef` and the bound set size. The **target
+  phrase** is `the final solid state` for a solid-state target, the target
+  material phrase for a region, and `the target <category>` otherwise
+  (`prompt-templates.md` section 4, `task-structure.md` §2.1, `DS-ADR-26`). The
+  label tables still supply the noun and every axis, position, metric,
+  comparator, and threshold word either phrase fills. The render test pins the
+  forms, so a wording change to either phrase edits `04` rather than
+  `prompts.yaml`.
+- A non-identity question fills `target_phrase`; an identity question and a
+  choice description fill `target_label`, because a choice describes a candidate
+  rather than the task target.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.

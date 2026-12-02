@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 7
-version: cadqa_prompt_v21
+version: cadqa_prompt_v22
 
 namespaces:
   dataset:
@@ -194,7 +194,7 @@ namespaces:
       dataset.prompt_shell:
         variants:
           - |
-            Directions use the program frame: +x is right, +y is back, +z is up.
+            Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
 
             ```python
             {{program_text}}
@@ -232,87 +232,87 @@ namespaces:
 
       dataset.question.volume:
         variants:
-          - "What is the volume of the target {{target_label}}?"
-          - "What volume does the target {{target_label}} enclose?"
+          - "What is the volume of {{target_phrase}}?"
+          - "What volume does {{target_phrase}} enclose?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.area:
         variants:
-          - "What is the area of the target {{target_label}}?"
-          - "What surface area does the target {{target_label}} have?"
+          - "What is the area of {{target_phrase}}?"
+          - "What surface area does {{target_phrase}} have?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.length:
         variants:
-          - "What is the length of the target {{target_label}}?"
-          - "How long is the target {{target_label}}?"
+          - "What is the length of {{target_phrase}}?"
+          - "How long is {{target_phrase}}?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.distance:
         variants:
-          - "What is the shortest distance between the target {{target_label}} and {{reference}}?"
-          - "What is the shortest distance from the target {{target_label}} to {{reference}}?"
+          - "What is the shortest distance between {{target_phrase}} and {{reference}}?"
+          - "What is the shortest distance from {{target_phrase}} to {{reference}}?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
           reference: reference
 
       dataset.question.angle:
         variants:
-          - "What is the angle between the target {{target_label}} and {{reference}}?"
-          - "What angle do the target {{target_label}} and {{reference}} form?"
+          - "What is the angle between {{target_phrase}} and {{reference}}?"
+          - "What angle do {{target_phrase}} and {{reference}} form?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
           reference: reference
 
       dataset.question.count:
         variants:
-          - "How many {{counted_label}} are in the target {{target_label}}?"
-          - "What is the number of {{counted_label}} in the target {{target_label}}?"
+          - "How many {{counted_label}} are in {{target_phrase}}?"
+          - "What is the number of {{counted_label}} in {{target_phrase}}?"
         placeholders:
           counted_label: label.counted_entity
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.membership:
         variants:
-          - "Is the point {{point}} inside the target {{target_label}}?"
-          - "Does the point {{point}} lie inside the target {{target_label}}?"
+          - "Is the point {{point}} inside {{target_phrase}}?"
+          - "Does the point {{point}} lie inside {{target_phrase}}?"
         placeholders:
           point: coordinate
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.position:
         variants:
-          - "What is the {{parameter_label}} of the target {{target_label}}?"
-          - "Give the {{parameter_label}} of the target {{target_label}}."
+          - "What is the {{parameter_label}} of {{target_phrase}}?"
+          - "Give the {{parameter_label}} of {{target_phrase}}."
         placeholders:
           parameter_label: label.position_parameter
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.extent:
         variants:
-          - "What is the bounding box of the target {{target_label}}?"
-          - "What are the minimum and maximum corners of the target {{target_label}}?"
+          - "What is the bounding box of {{target_phrase}}?"
+          - "What are the minimum and maximum corners of {{target_phrase}}?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.material_change:
         variants:
-          - "What is the signed change in {{change_label}} caused by the target {{target_label}}?"
-          - "What signed change in {{change_label}} does the target {{target_label}} produce?"
+          - "What is the signed change in {{change_label}} caused by {{target_phrase}}?"
+          - "What signed change in {{change_label}} does {{target_phrase}} produce?"
         placeholders:
           change_label: label.metric
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.question.topology_change:
         variants:
-          - "What is the signed change in the number of {{category_label_plural}} caused by the target {{target_label}}?"
-          - "What signed change does the target {{target_label}} make to the number of {{category_label_plural}}?"
+          - "What is the signed change in the number of {{category_label_plural}} caused by {{target_phrase}}?"
+          - "What signed change does {{target_phrase}} make to the number of {{category_label_plural}}?"
         placeholders:
           category_label_plural: label.counted_entity
-          target_label: label.target_category
+          target_phrase: text
 
       dataset.clue.property.threshold:
         variants:

@@ -10,10 +10,12 @@ evaluation harness owns its own prompts and does not read this file.
 `prompts.yaml` is the place for dataset prompt copy. It holds the prompt shell,
 question templates, clue sentence templates, choice descriptions, and label
 tables. Go and Python code select a template ID and fill typed placeholders.
-One phrase is composed rather than templated: the reference phrase
+Two phrases are composed rather than templated: the reference phrase
 (section 4), because its shape is chosen by the typed binding and the bound set
-size. `04` builds that phrase in Go from the label tables and a closed connector
-vocabulary; every other question, clue, or choice string is a template.
+size, and the target phrase, because its shape is chosen by the typed target
+(`task-structure.md` §2.1). `04` builds both phrases in Go from the label tables
+and a closed connector vocabulary; every other question, clue, or choice string
+is a template.
 
 The file has one namespace, `dataset`: read by `04` render prompt and choices
 when it renders a `TaskDefinition` into a release row. `03b` construct task
@@ -28,10 +30,10 @@ identifier, variable name, or task reasoning step count. `05` validate and
 export release checks the rendered prompt against the same rule.
 
 The file is data, not code. A wording change to a template edits this file and
-bumps its `version`; it does not edit Go or Python. The reference phrase is the
-exception: its determiners and connectors are listed in section 4 and pinned
-by the `04` render test, so a change to that phrase edits `04` and its test, not
-this file (`DS-ADR-26`).
+bumps its `version`; it does not edit Go or Python. The reference phrase and the
+target phrase are the exceptions: their determiners and connectors are listed in
+section 4 and pinned by the `04` render test, so a change to either phrase edits
+`04` and its test, not this file (`DS-ADR-26`).
 
 The relevant decisions are `DS-REQ-05` (no variable names), `TG-7` (canonical
 clue order and presentation order), and `DS-REQ-24` (the prompt is the user
@@ -48,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 7
-version: cadqa_prompt_v21
+version: cadqa_prompt_v22
 
 namespaces:
   dataset:
@@ -58,9 +60,9 @@ namespaces:
     templates:
       dataset.question.volume:
         variants:
-          - "What is the volume of the target {{target_label}}?"
+          - "What is the volume of {{target_phrase}}?"
         placeholders:
-          target_label: label.target_category
+          target_phrase: text
 ```
 
 The top-level mapping has exactly three keys:
@@ -247,6 +249,15 @@ set-size pair. The forms are listed above and pinned by the `04` render test. A
 wording change to one of them edits `04`, not `prompts.yaml`; the label tables
 still supply the noun, axis, position, metric, comparator, and threshold words.
 
+The target phrase is the other composed phrase. It is `the final solid state`
+for a solid-state target; a region target is `the target added material` or
+`the target removed material` from its sign; every other category is `the target
+<category>`. The target phrase is the `target_phrase` placeholder of a
+non-identity question and the subject of a clue about the target. An identity
+question keeps `target_label` (`Which <category> ...`), and a choice description
+uses `target_label` because it describes a candidate, not the target
+(`task-structure.md` Q9, `DS-REQ-06`).
+
 A pair-answer question follows the citation rule in
 [`prompt-content.md`](../requirements/prompt-content.md#3-question): it may use
 `<categories> from clue N` only when the clue names one set of that category.
@@ -389,7 +400,10 @@ change is a version change, not a seed-selected wording variant.
 
 The `target_label` value is the prompt-safe description of the bound subject.
 For a scalar target it is the subject's category, not the enum key
-`scalar_value`; the release `target_category` remains `scalar_value`.
+`scalar_value`; the release `target_category` remains `scalar_value`. The
+`target_phrase` value is the composed target phrase from section 4: it is used
+by every non-identity question, and `target_label` is used by an identity
+question and a choice description.
 
 ## 7. Variants
 

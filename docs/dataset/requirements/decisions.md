@@ -104,18 +104,22 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-06 — Question names the category; task clues are numbered
 
-- **Status:** accepted (2026-10-21).
+- **Status:** accepted (2026-10-21); revised 2026-12-01.
 - **Context:** Prompt-content Q1 and Q2 were open. The question and the clue
-  list need a fixed shape before prompt rendering can be specified.
+  list need a fixed shape before prompt rendering can be specified. The
+  2026-11-29 target-condition rule required a 0-clue question to state a
+  condition; that rule was withdrawn on 2026-12-01 (`task-structure.md` Q9)
+  because a condition that selects one entity is a hidden clue, not
+  identification.
 - **Decision:** The question always names the task target category and the
-  answer meaning. Task clues are a numbered list in reasoning order. The number
-  is presentation, not a task reasoning step count.
-- **Consequences:** The prompt renderer has one layout. The question does not
-  narrow candidates; every task clue still maps to one task clue step.
-- **Open (2026-11-30):** `task-structure.md` §2.1 now requires a 0-clue
-  question to state the target condition, which contradicts this decision's
-  consequence that the question does not narrow. `task-structure.md` Q9 decides
-  which stands; the renderer currently follows this decision.
+  answer meaning. It identifies the target and names its state scope; a
+  solid-state target is `the final solid state`. The question does not state a
+  narrowing condition. Task clues are a numbered list in reasoning order. The
+  number is presentation, not a task reasoning step count.
+- **Consequences:** The prompt renderer has one layout. A condition that removes
+  candidates is always a numbered task clue and counts as one task clue step. A
+  0-clue task is valid only when its category has one candidate in the bound
+  state scope, which `03b` construction enforces.
 
 ---
 
@@ -366,11 +370,14 @@ numbers are the citation keys and never change meaning.
   is bound before the clue chain starts and is named in the user prompt; a clue
   never introduces it.
 - **Consequences:** `TaskDefinition` carries `state_scope`, which is `final` in
-  P0. The possible-answer set is defined per state scope. A clue that needs
-  another state is rejected rather than resolved by convention. An effect answer
-  that reads the bound operation's recorded delta needs no second state, so
-  material-change and topology-change answers are P0. Only an answer that
-  compares two states waits for P2.
+  P0. The possible-answer set is defined per state scope. The prompt's fixed
+  frame convention names the final solid state for a face, edge, or vertex
+  (`prompt-content.md` §1.1), and a solid-state target is named `the final solid
+  state`, so the state is in the user prompt. A clue that needs another state is
+  rejected rather than resolved by convention. An effect answer that reads the
+  bound operation's recorded delta needs no second state, so material-change and
+  topology-change answers are P0. Only an answer that compares two states waits
+  for P2.
 
 ## DS-REQ-09 — Cross-state `same_as` is P2
 

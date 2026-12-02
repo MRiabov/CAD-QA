@@ -24,7 +24,7 @@ func TestClueRendersPlainDecimalText(t *testing.T) {
 
 	rendered := renderOneClue(t, dataset, iocontracts.TargetSolidState, clue)
 
-	want := "The volume of the target solid state is less than 0.000000001."
+	want := "The volume of the final solid state is less than 0.000000001."
 	if rendered != want {
 		t.Fatalf("clue = %q, want %q", rendered, want)
 	}

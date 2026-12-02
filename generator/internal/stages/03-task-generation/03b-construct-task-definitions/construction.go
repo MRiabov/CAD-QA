@@ -412,6 +412,23 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 			detail: "a CadQuery capabilityProfile target needs a clue; a 0-clue CadQuery capabilityProfile task is a shortcut",
 		}, nil
 	}
+	// A 0-clue CAD feature-added region target is the first primitive's material, so
+	// its answer is readable from the program text and the task is a
+	// construction-only shortcut. A CAD feature-removed region is not rejected here:
+	// it is the material an operation removes, and the P0 task vocabulary has a
+	// 0-clue removed-material volume record.
+	if len(chain) == 0 && projected.category == iocontracts.TargetRegion {
+		binding, err := targetBindingFor(p.graph, projected.category, projected.rows[witness].entityKey)
+		if err != nil {
+			return iocontracts.TaskDefinition{}, nil, err
+		}
+		if binding.RegionSign != nil && *binding.RegionSign == iocontracts.RegionAdded {
+			return iocontracts.TaskDefinition{}, &rejection{
+				reason: "no_cover",
+				detail: "a 0-clue CAD feature-added region target is a construction-only shortcut; a region target needs a clue",
+			}, nil
+		}
+	}
 	p.recordCost(func(sample *constructionCost) { sample.Rechecks = len(chain) })
 	before, after, final := applyChain(possible, chain)
 	evidence, err := projected.answerEvidence(p.graph, witness, final)

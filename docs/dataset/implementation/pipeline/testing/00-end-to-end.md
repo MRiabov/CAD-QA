@@ -29,10 +29,12 @@ root; it allocates `run0001`.
 
 **Then** assert:
 
-- every program in the pool either contributes at least one constructed task or
-  has one failure row naming its pipeline stage and reason; the program chain
-  reconciles from `01c` to `02c`, and the task chain reconciles from `03b`
-  through `03d` and `04` to the exported table;
+- every program in the coverage-fixture set either contributes at least one
+  constructed task or has one failure row naming its pipeline stage and reason;
+  the first pool program is the AST-rejection fixture and is not in that set, so
+  it may contribute no task. The program chain reconciles from `01c` to `02c`,
+  and the task chain reconciles from `03b` through `03d` and `04` to the
+  exported table;
 - the release selection names every exported `task_id`; an unselected candidate
   is in the candidate pool and not in the release;
 - a program request that adds no program records an accepted miss and does not

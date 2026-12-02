@@ -104,6 +104,12 @@ TRANSFORM:
   clue", because the CadQuery profile is a construction-only entity and its
   area is a 2D sketch property (a shortcut); a clue-bearing CadQuery profile
   task is unaffected
+- never bind an CAD feature-added region target directly: a 0-clue
+  added-material region task is rejected as `no_cover` with detail "a region
+  target needs a clue", because the direct binding selects the first primitive's
+  material and its answer is readable from the program text (a construction-only
+  shortcut); a CAD feature-removed region may bind directly, and a clue-bearing
+  region task is unaffected
 - a value answer binds the entity the clues end on; the answer-equivalent set
   may hold several equal-answer entities, and the kept definition binds the
   first witness in stable candidate order (`DS-REQ-15`, `DS-REQ-35`); a scalar

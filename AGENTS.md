@@ -229,13 +229,15 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   `02a` and `02b` keep the free-form dict path until their contracts land.
   Change the Python class, then regenerate; `check-worker-contracts` fails
   otherwise.
-- **Prompt text is data, except the reference phrase.** Question, clue
-  sentence, choice, and label copy lives in `generator/config/prompts.yaml`;
+- **Prompt text is data, except the reference and target phrases.** Question,
+  clue sentence, choice, and label copy lives in `generator/config/prompts.yaml`;
   code selects a template ID and fills typed placeholders. The reference phrase
   is composed by `04` from label-table words and a closed connector vocabulary,
   because its shape is chosen by typed binding data (`DS-ADR-26`), so a change
-  to that phrase edits `04` and its test. A template change bumps the prompt
-  version and hash.
+  to that phrase edits `04` and its test. The target phrase is composed for the
+  same reason: its shape is chosen by the typed target, and a solid-state target
+  is `the final solid state` (`task-structure.md` Q9). A template change bumps
+  the prompt version and hash.
 - **Failures are rows.** A rejected program or task becomes a failure record,
   not a log line and not an exception that aborts the run.
 

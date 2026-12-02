@@ -202,6 +202,10 @@ construction defect rather than rendered as "region" (`DS-REQ-47`).
   rejected as `no_cover`, names the CadQuery profile and the missing clue in the
   detail, and writes no definition; a clue-bearing CadQuery profile task is
   unaffected.
+- `test_03b_zero_clue_region_target` — a 0-clue CAD feature-added region task is
+  rejected as `no_cover`, names the region target and the missing clue in the
+  detail, and writes no definition; a CAD feature-removed region may bind
+  directly, and a clue-bearing region task is unaffected.
 - `test_03b_search_budget_stop` — a search that hits `max_cover_expansions`
   records `search_budget`, writes no failure row, and does not retry inside the
   same request.
@@ -234,6 +238,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_probe_deficit` | `Test03bProbeDeficit`. |
 | `test_03b_target_ambiguity` | `Test03bTargetAmbiguity`. |
 | `test_03b_zero_clue_profile_target` | `Test03bZeroClueProfileTargetIsRejected`. |
+| `test_03b_zero_clue_region_target` | `Test03bZeroClueRegionTargetIsRejected`. |
 | `test_03b_search_budget_stop` | `TestCoverSearchReportsBudgetExhaustion`. |
 | `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
 | `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope` and `Test03bRegionTargetCarriesSign`. |

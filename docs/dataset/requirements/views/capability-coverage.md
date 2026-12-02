@@ -132,10 +132,11 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | CadQuery program | no | none | no |
 | Point probe | no: it supplies the membership point | none | no |
 
-The region row's "reached by a property clue" is not implemented: `run0002`
-has 22 0-clue region targets, and every one is a construction-only region
-(`DS-REQ-47` names them; the missing condition is `unimplemented-fixes.md`
-UF-1).
+The region row's "reached by a property clue" is the only P0 form for added
+material: `03b` rejects a 0-clue CAD feature-added region target as a
+construction-only shortcut. `run0002` has 22 such rows, and every one is a
+construction-only added region (`DS-REQ-47` names them); they do not recur. The
+0-clue removed-material volume record is not an added-material target and stays.
 
 ## Gaps recorded here
 
@@ -149,10 +150,11 @@ UF-1).
   construction is `03b` work, and the
   [P0 task vocabulary matrix](p0-task-vocabulary.md) names each one's record.
   The CadQuery profile record is rejected because its answer is a 2D sketch area
-  computable from the program text (shortcut resistance). The region rows in
-  `run0002` are constructed without a clue; the 2026-11-30 audit measured that
-  class, whose missing condition is `UF-1` and whose answer-side shortcut is the
-  P1 floor. A feature target is P1
+  computable from the program text (shortcut resistance). The 2026-11-30 audit
+  measured the 22 0-clue CAD feature-added region rows in `run0002`; `03b` now
+  rejects a 0-clue CAD feature-added region target as a construction-only
+  shortcut, so an CAD feature-added region target carries a clue. A feature
+  target is P1
   ([`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1)),
   and a CadQuery workplane is P1 (`DS-REQ-42`).
 - `distance_to_face_surface` is evidence, not an answer: membership reads its

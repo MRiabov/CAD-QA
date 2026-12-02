@@ -37,7 +37,7 @@ func TestClueRendersAMeasurementThreshold(t *testing.T) {
 
 	rendered := renderOneClue(t, dataset, iocontracts.TargetSolidState, clue)
 
-	want := "The volume of the target solid state is less than 995."
+	want := "The volume of the final solid state is less than 995."
 	if rendered != want {
 		t.Fatalf("clue = %q, want %q", rendered, want)
 	}

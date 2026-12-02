@@ -56,6 +56,15 @@ its area is a 2D sketch property, so the task is a shortcut. The rejection
 reason is `no_cover`, and its detail says the CadQuery profile target needs a
 clue. A clue-bearing CadQuery profile task is not affected by this rule.
 
+A 0-clue CAD feature-added region target is not constructed: the direct binding
+selects the first primitive's added material, and its center of mass or volume
+is readable from the program text, so the task is a construction-only shortcut.
+The rejection reason is `no_cover`, and its detail says the region target needs
+a clue. A CAD feature-removed region is not rejected by this rule: it is the
+material an operation removes, and the P0 task vocabulary carries a 0-clue
+removed-material volume record (`box-with-hole-region-volume`). A clue-bearing
+region task is not affected either.
+
 ## Task clue predicate schema
 
 A task clue is one typed predicate. It is not a sentence template.

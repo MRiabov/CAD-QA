@@ -23,9 +23,10 @@ labels, and placeholders are all declared.
 
 **Then** assert the release row:
 
-- `prompt` starts with the frame convention line, then the program text verbatim
-  inside a fenced block, then the question, then the two clues in canonical
-  order and numbered;
+- `prompt` starts with the frame convention line, which names the direction
+  frame and the final-state scope, then the program text verbatim inside a
+  fenced block, then the question, then the two clues in canonical order and
+  numbered; a solid-state question says `the final solid state`;
 - `12.57`, the gold answer, does not appear anywhere in `prompt`;
 - `prompt_sha256` equals the SHA-256 the test recomputes over the `prompt` UTF-8
   bytes, with no trailing newline added;

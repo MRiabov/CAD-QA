@@ -1,6 +1,7 @@
 package construct_task_definitions
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -73,5 +74,59 @@ func Test03bRegionTargetCarriesSign(t *testing.T) {
 	}
 	if faceBinding.RegionSign != nil {
 		t.Fatalf("face target carries region sign %v", *faceBinding.RegionSign)
+	}
+}
+
+// Test03bZeroClueRegionTargetIsRejected pins that an CAD feature-added region
+// target needs a clue: a 0-clue CAD feature-added region task binds the first
+// primitive's material, so its answer is readable from the program text.
+// Construction stops with no_cover instead of writing the definition; a
+// CAD feature-removed region may still bind directly.
+func Test03bZeroClueRegionTargetIsRejected(t *testing.T) {
+	programText := "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n"
+	graphDirectory, program := buildGraph(t, programText)
+	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
+		Split:                    iocontracts.SplitTrain,
+		GraphDirectory:           graphDirectory,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetRegion, iocontracts.AnswerPosition, iocontracts.FormatCoordinate)
+	if err != nil {
+		t.Fatalf("project region answers: %v", err)
+	}
+	if projected.size() != 1 {
+		t.Fatalf("region candidates = %d, want 1", projected.size())
+	}
+	builds := []struct {
+		name string
+		run  func() (iocontracts.TaskDefinition, *rejection, error)
+	}{
+		{"witness", func() (iocontracts.TaskDefinition, *rejection, error) {
+			return pass.constructWitness(projected, 0, 0)
+		}},
+		{"given", func() (iocontracts.TaskDefinition, *rejection, error) {
+			return pass.constructGiven(projected, nil)
+		}},
+	}
+	for _, build := range builds {
+		definition, rejected, err := build.run()
+		if err != nil {
+			t.Fatalf("%s: construct: %v", build.name, err)
+		}
+		if rejected == nil {
+			t.Fatalf("%s: a 0-clue CAD feature-added region task was constructed as %s", build.name, definition.TaskID)
+		}
+		if rejected.reason != "no_cover" {
+			t.Fatalf("%s: rejection = %q, want no_cover", build.name, rejected.reason)
+		}
+		if !strings.Contains(rejected.detail, "region") || !strings.Contains(rejected.detail, "clue") {
+			t.Fatalf("%s: detail %q does not name the region target's missing clue", build.name, rejected.detail)
+		}
 	}
 }

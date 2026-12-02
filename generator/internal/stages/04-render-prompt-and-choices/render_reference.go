@@ -10,9 +10,16 @@ import (
 )
 
 // targetPhrase renders the task target as a noun phrase. The target is unique
-// by construction, so it always takes the definite article. A region target is
-// named by its material, not by the graph noun (DS-REQ-47).
+// by construction, so it always takes the definite article. A solid-state
+// target is the final state, which the prompt names rather than relying on the
+// frame convention's scope. A region target is named by its material, not by
+// the graph noun (DS-REQ-47). A 0-clue target keeps the category shell because
+// 03b emits one only when the category has one candidate in the scope
+// (task-structure.md section 2.1, Q9).
 func targetPhrase(dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, binding iocontracts.TargetBinding) (string, error) {
+	if category == iocontracts.TargetSolidState {
+		return "the final solid state", nil
+	}
 	label, err := targetCategoryLabel(dataset, category, binding)
 	if err != nil {
 		return "", err

@@ -1,10 +1,10 @@
 # Open questions
 
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
-task-structure Q6 closed 2026-11-30; Q9 opened 2026-11-30; three
-submission-scope questions and the 03a package-boundary questions opened
-2026-12-01; task-structure Q7 and Q8, 03b Q1, 03a Q2, and 03c Q1 closed
-2026-12-01; the multi-step-reference contract resolved 2026-12-01.
+task-structure Q6 closed 2026-11-30; three submission-scope questions and the
+03a package-boundary questions opened 2026-12-01; task-structure Q7, Q8, and Q9,
+03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the multi-step-reference contract
+resolved 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -24,7 +24,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
-| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q9 | P0 | `04` target wording and the naming validity of 1,052 0-clue rows | Must a 0-clue task name its target by a condition in the question? |
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The P1 8–10 tail and any release that claims it | Why does the six-fixture support table stop at step 7, and can 8–10 be decided? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
@@ -34,62 +33,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
 | [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the 8–10 tiers | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
-
-## P0
-
-### task-structure Q9 — Target condition in a 0-clue question
-
-**Owner:**
-[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
-**Priority:** P0 · **Blocks:** `04` target wording, the naming validity of
-1,052 0-clue rows in `run0002`, and `unimplemented-fixes.md` UF-1 and UF-2.
-
-**Question.** Must a 0-clue task name its target by a condition in the
-question, or is the target shell enough when the category resolves to one
-entity?
-
-**What is settled.**
-
-- The 2026-11-29 target-condition rule says a target carries a condition, a
-  category with one member is not a reference, and a 0-clue task carries the
-  condition in the question (`task-structure.md` §2.1).
-- `reference-forms.md` projects it: `the circular CadQuery profile`, not
-  `the target CadQuery profile`.
-- `prompt-content.md` §3 and `DS-REQ-06` still say the question does not
-  contain a condition and does not narrow. The two statements contradict.
-- The code follows the older statement: `04` renders `the target <category>`
-  for every 0-clue task. `run0002` has 1,052 0-clue rows that are not CadQuery
-  profile tasks: 1,028 solid-state count, 22 region position, one face area,
-  and one edge position
-  (`docs/experiments/2026-11-30-zero-clue-task-audit.md`).
-- The 0-clue CadQuery profile area task was rejected on 2026-11-30 for a
-  different reason: its construction-only answer is a shortcut.
-
-**Why it is still open.** The owner deferred the decision on 2026-11-30. Two
-readings:
-
-- **Keep the condition rule.** Implement it in `04` and the templates, reject a
-  0-clue task whose category has several candidates and no condition, and
-  settle the `the final solid state` wording (UF-1, UF-2). Cost: a renderer and
-  prompt-version change, and a rejection path for the 1,028 count rows until
-  the wording lands.
-- **Withdraw it.** Record the shell `the target <category>` as the contract and
-  rely on the candidate set and the state scope to make the target unique.
-  Cost: 1,052 prompts continue to say "target" without a condition; the
-  singleton face and edge rows read as unique by elimination, and the 1,028
-  solid-state rows do not say which of 2–76 states is meant.
-
-**What a resolution must settle.**
-
-- whether the question states a condition at all;
-- if yes, which categories have a condition phrase and which keep the shell;
-- how a 0-clue task whose category has several candidates is handled;
-- whether `the final solid state` replaces `the target solid state`;
-- which of `prompt-content.md` §3 or `task-structure.md` §2.1 is authoritative.
-
-**To close it.** Decide in `task-structure.md` §2.1, align `prompt-content.md`
-§3 and `DS-REQ-06`, implement or withdraw UF-1 and UF-2, regenerate the
-release, then delete this entry.
 
 ## P1
 

@@ -85,16 +85,16 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 		t.Fatalf("project: %v", err)
 	}
 
-	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up.\n") {
+	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.\n") {
 		t.Fatalf("prompt does not start with the frame line: %q", firstLine(row.Prompt))
 	}
 	programBlock := "```python\n" + strings.TrimSuffix(testProgramText, "\n") + "\n```"
 	if !strings.Contains(row.Prompt, programBlock) {
 		t.Fatalf("prompt does not carry the program in a fenced block:\n%s", row.Prompt)
 	}
-	questionIndex := strings.Index(row.Prompt, "What is the volume of the target solid state?")
-	firstClueIndex := strings.Index(row.Prompt, "1. The volume of the target solid state is less than 995.")
-	secondClueIndex := strings.Index(row.Prompt, "2. The volume of the target solid state is greater than 5.")
+	questionIndex := strings.Index(row.Prompt, "What is the volume of the final solid state?")
+	firstClueIndex := strings.Index(row.Prompt, "1. The volume of the final solid state is less than 995.")
+	secondClueIndex := strings.Index(row.Prompt, "2. The volume of the final solid state is greater than 5.")
 	if questionIndex < 0 || firstClueIndex < 0 || secondClueIndex < 0 {
 		t.Fatalf("prompt does not carry the question and both clues in order:\n%s", row.Prompt)
 	}
@@ -341,7 +341,7 @@ func TestProjectRendersTheVertexSeamNote(t *testing.T) {
 	}
 
 	withoutNote := render(volumeDefinition())
-	volumeQuestion := "What is the volume of the target solid state?"
+	volumeQuestion := "What is the volume of the final solid state?"
 	volumeQuestionEnd := strings.Index(withoutNote, volumeQuestion) + len(volumeQuestion)
 	volumeClueIndex := strings.Index(withoutNote, "1. ")
 	if withoutNote[volumeQuestionEnd:volumeClueIndex] != "\n\n" {

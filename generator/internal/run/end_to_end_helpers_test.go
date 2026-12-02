@@ -671,3 +671,30 @@ func newEndToEndSetup(t *testing.T) endToEndSetup {
 	}
 	return endToEndSetup{options: options, pool: pool, cacheRows: cacheRows, runsRoot: runsRoot, work: work}
 }
+
+// assertProgramsHaveTasksOrFailures implements testing/00-end-to-end.md: a
+// coverage-fixture program either contributes a constructed task or has one
+// failure row naming its pipeline stage and reason. A rejection is by design, but it may
+// not be silent. The first pool program is the AST-rejection fixture and is not
+// in the coverage-fixture set, so it may contribute no task.
+func assertProgramsHaveTasksOrFailures(
+	t *testing.T,
+	programs []fixtureProgram,
+	programsWithTasks map[string]struct{},
+	programIDByHash map[string]string,
+	failedPrograms map[string]struct{},
+) {
+	t.Helper()
+	for _, program := range programs {
+		if _, ok := programsWithTasks[program.ProgramSHA256]; ok {
+			continue
+		}
+		programID, ok := programIDByHash[program.ProgramSHA256]
+		if !ok {
+			t.Fatalf("program %s has no normalized program ID", program.CADEvolveID)
+		}
+		if _, failed := failedPrograms[programID]; !failed {
+			t.Fatalf("program %s (%s) has no constructed task and no failure row; failure programs: %v", program.CADEvolveID, programID, failedPrograms)
+		}
+	}
+}

@@ -63,7 +63,18 @@ func questionValues(
 	if err != nil {
 		return nil, err
 	}
-	values := map[string]placeholderValue{"target_label": target}
+	values := map[string]placeholderValue{}
+	if definition.AnswerMeaning == iocontracts.AnswerIdentity {
+		// An identity question is "Which <category> ..."; it does not use the
+		// definite target phrase.
+		values["target_label"] = target
+	} else {
+		phrase, err := targetPhrase(dataset, definition.TargetCategory, definition.TargetBinding)
+		if err != nil {
+			return nil, err
+		}
+		values["target_phrase"] = textValue(phrase)
+	}
 	parameter := definition.AnswerParameter
 	switch definition.AnswerMeaning {
 	case iocontracts.AnswerPosition:

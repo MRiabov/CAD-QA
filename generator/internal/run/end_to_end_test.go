@@ -117,6 +117,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		t.Fatalf("read normalized parts: %v", err)
 	}
 	normalizedByHash := map[string]string{}
+	programIDByHash := map[string]string{}
 	for _, part := range normalizedParts {
 		rows, err := shared.ReadParquet[iocontracts.NormalizedProgram](filepath.Join(runDir, "01d-normalize-programs", "parts", part.Name()))
 		if err != nil {
@@ -124,6 +125,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 		for _, row := range rows {
 			normalizedByHash[row.ProgramSHA256] = row.CanonicalText
+			programIDByHash[row.ProgramSHA256] = row.ProgramID
 		}
 	}
 	for _, program := range pool.Programs {
@@ -151,10 +153,12 @@ func TestPipelineEndToEnd(t *testing.T) {
 	// A failure is a row, not a broken run (DS-ADR-06). The full P0 plan asks
 	// for cells a small fixture cannot cover, so a `no_cover` rejection is
 	// by-design; an extractor gap or corpus defect is not.
+	failedPrograms := map[string]struct{}{}
 	for _, failure := range failures {
 		if failure.Disposition != shared.FailureDispositionByDesign {
 			t.Fatalf("release failure %s (%s) is %s, want by_design", failure.ReasonCode, failure.Detail, failure.Disposition)
 		}
+		failedPrograms[failure.ProgramID] = struct{}{}
 	}
 	assertExecuteCadqueryTimings(t, runDir, len(pool.Programs), "executed")
 	for _, pipelineStage := range []string{"01d-normalize-programs", "02a-extract-cadquery-ast", "02b-execute-cadquery", "02c-build-cad-graph"} {
@@ -217,11 +221,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 				row.TaskID, row.AnswerEvidence.AnswerEquivalentCount, definition.ValidityRecord.AnswerEquivalentSize)
 		}
 	}
-	for _, program := range pool.Programs {
-		if _, ok := programsWithTasks[program.ProgramSHA256]; !ok {
-			t.Fatalf("program %s has no constructed task", program.CADEvolveID)
-		}
-	}
+	assertProgramsHaveTasksOrFailures(t, pool.Programs[1:], programsWithTasks, programIDByHash, failedPrograms)
 	// The fixture pool's only non-seam edges are circular rims, so the sample
 	// covers edge position rather than edge length. Edge length stays covered by
 	// the box-with-hole golden record and the edge oracle.

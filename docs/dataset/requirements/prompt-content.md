@@ -38,15 +38,24 @@ answer conventions a consumer needs.
 
 ### 1.1 Frame conventions
 
-Every prompt states the direction convention once, before the program text:
+Every prompt states the direction and state conventions once, before the
+program text:
 
-> Directions use the program frame: +x is right, +y is back, +z is up.
+> Directions use the program frame: +x is right, +y is back, +z is up. Unless
+> the question names another solid state, faces, edges, and vertices are those
+> of the final solid state.
 
 The convention is part of the fixed prompt prefix, not a per-task variant. It is
 what makes a directional word in a task clue unambiguous: "top" is the face at
 the maximum z, "front" is the face at the minimum y, and so on. The words name
 the extremes of the axis-aligned bounding box of the solid state, never a part
 name and never a sorted-by-area rank.
+
+The state sentence names the scope the candidate set uses (`DS-REQ-08`). A
+question that does not name another solid state is about the final state, so
+`the target face` is a face of the final solid state and the question does not
+have to restate the scope. A P1 question that binds another state names it and
+overrides the sentence.
 
 | Frame name | Word |
 |---|---|
@@ -92,15 +101,16 @@ not be replaced by a simplified description.
 ## 3. Question
 
 The question is the interrogative sentence in the prompt. It always names the
-task target category and asks what to answer. It does not contain a condition
-and does not narrow the candidates (`DS-REQ-06`). [stale —
-`task-structure.md` §2.1 now requires a 0-clue question to state the target
-condition. Q9 decides which rule stands; the renderer currently follows this
-sentence.]
+task target category and asks what to answer. It identifies the target; it does
+not state a narrowing condition and adds no task clue step (`DS-REQ-06`). A
+shape entity is an entity of the final solid state because the frame convention
+says so (section 1.1); a solid-state target is named `the final solid state`.
+A 0-clue task is valid only when its category has one candidate in the scope; a
+category with several candidates needs a task clue.
 
 Examples of a question:
 
-- "What is the volume of the target solid state?"
+- "What is the volume of the final solid state?"
 - "What is the signed change in volume caused by the target operation?"
 - "Which CadQuery workplane satisfies these conditions?"
 - "What is the shortest distance between the task target and the face touching
@@ -395,13 +405,13 @@ result = cq.Workplane("XY").cylinder(2, 2)
 Prompt:
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up.
+Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
 
     import cadquery as cq
 
     result = cq.Workplane("XY").cylinder(2, 2)
 
-What is the volume of the target solid state?
+What is the volume of the final solid state?
 ````
 
 Answer: `25.13` (a cylinder of radius 2 and height 2 has volume 8π, rounded to 4

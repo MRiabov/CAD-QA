@@ -25,16 +25,18 @@ the description selects in the program: `the` for exactly one element, the
 indefinite article (`a` or `an`, by the first sound of the phrase) for a
 condition that selects several. The examples use `a` because they are forms, not
 program text. A set bound by an earlier clue is plural. The target table is the
-question shell, not a condition: a task with no clue names the condition in the
-question (see [The task target](#the-task-target)).
+question shell: it identifies the category and the state scope, not a condition
+(see [The task target](#the-task-target)).
 
 ## P0
 
 ### The task target
 
-The question names the category and the answer meaning. It states the target's
-condition when no clue carries one; a clue-bearing task leaves the condition to
-the clue (`task-structure.md` section 2.1).
+The question names the category and the answer meaning. It identifies the
+target; it does not state a narrowing condition. A P0 shape entity is an entity
+of the final solid state because the prompt's frame convention says so, and a
+solid-state target is `the final solid state` (`task-structure.md` section 2.1,
+`prompt-content.md` section 1.1).
 
 | Category | Phrase | Example |
 |---|---|---|
@@ -53,13 +55,12 @@ periodic surface and is not a task edge or vertex. The edge and vertex prompts
 state the rule (`prompt-content.md` §1.2), so the category phrase names the
 candidate set.
 
-A target is never named by its category alone. A task with no clue replaces the
-shell with a condition from the category's section below — for example
-`the circular CadQuery profile`, not `the target CadQuery profile`. A
-clue-bearing task keeps the shell; the clue is the condition. The final solid
-state is the one shell that is already a condition. [missing — the renderer
-emits `the target <category>` for every 0-clue task; see
-`unimplemented-fixes.md` UF-1 and `task-structure.md` Q9.]
+A target is identified by its category and scope, not by a condition. A task
+with no clue keeps the shell; the prompt's frame convention fixes the state
+scope, and `03b` construction emits a 0-clue task only when that scope holds one
+candidate. A category with several candidates needs a task clue. The final solid
+state is the one target phrase that names its scope itself: `the final solid
+state`.
 
 Vertex, CadQuery profile, and Region are P0; the region record is constructed
 but proposed pending owner verification, and the vertex and CadQuery profile
@@ -114,7 +115,7 @@ point.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Final state | the target solid state | the target solid state | the final state only |
+| Final state | the final solid state | the final solid state | the final state only |
 
 In P0 the final solid state is the only one, so a solid state target carries no
 clue: the task is one step and the question asks for a measurement of the final
@@ -190,7 +191,7 @@ sentence and the identity-choice option line, not only this table.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Coordinate literal | `(x, y, z)` | Is the point (0, 0, 0) inside the target solid state? | a membership question; the point is the question parameter, and membership is point-in-solid-state only |
+| Coordinate literal | `(x, y, z)` | Is the point (0, 0, 0) inside the final solid state? | a membership question; the point is the question parameter, and membership is point-in-solid-state only |
 | Point as a distance endpoint | — | — | `missing`: a point literal is not a graph entity, so no stored pair row carries one. The derived distance predicate can read a point literal as a task parameter, but the reference form that names it is missing. The stored distances are between faces and edges only (`graph-content.md` section 4.1) |
 
 ### The reference side of a pair answer

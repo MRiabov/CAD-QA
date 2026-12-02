@@ -2,7 +2,11 @@
 
 Date: 2026-11-30 · Status: completed for release `run0002` (6,803 rows). The
 audit covers every 0-clue task in that release; it does not change the
-release.
+release. **Resolved 2026-12-01:** `task-structure.md` Q9 withdrew the
+target-condition rule, so the missing condition is no longer a defect; the
+prompt now names the final-state scope and a solid-state target says `the final
+solid state`, and a 0-clue CAD feature-added region target is rejected. The
+measurements below are unchanged.
 
 **Superseded in part.** `DS-REQ-47` landed later on 2026-11-30 and closed
 `MC-113`: a region target is `the target added material` or `the target removed

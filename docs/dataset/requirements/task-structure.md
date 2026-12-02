@@ -95,20 +95,24 @@ is the entities of the target category in the bound state scope, and `DS-REQ-08`
 fixes that scope: the final state in P0, one named intermediate state in P1, the
 pair in P2. A task never chooses among the states the program passed through.
 
-A target carries a condition. The condition is a reference form in the question
-— a category noun, a provenance, a measurement, or a position — or a task clue
-that narrows the candidate set to it. A category having one member does not make
-that member the target: `the target face` is not a reference when the program
-has one face. A task with a clue carries the condition in the clue, because a
-clue always narrows (section 2.2); a task with no clue carries it in the
-question. [missing — the renderer still emits `the target <category>` for a
-0-clue task; see `unimplemented-fixes.md` UF-1. Whether this rule stands is
-Q9.]
+A target is identified, not narrowed. The question names the target category and
+the state scope; a P0 shape entity is an entity of the final solid state
+(`DS-REQ-08`), and the prompt states that scope once in its fixed frame
+convention (`prompt-content.md` §1.1). The final solid state itself is named
+`the final solid state`; every other category keeps the `the target <category>`
+shell. A 0-clue task is constructed only when the category has exactly one
+candidate in that scope, so the phrase determines the target
+([`03b` construction](../implementation/pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md)).
+A category with several candidates needs a task clue; it cannot be a 0-clue
+task.
 
-The final solid state and its bounding box are qualified by being final: the
-question says `the final solid state`, and the `the target solid state` shell is
-allowed only for that state. [missing — the renderer emits `the target solid
-state` for all 1,028 0-clue count rows; see `unimplemented-fixes.md` UF-2.]
+A condition that removes candidates is a task clue. It is numbered, counts as a
+task reasoning step, and never appears in the question. A category with one
+member is not a clue reference: a clue reference is a set reduced by the clue,
+not a set that happens to have one member (`DS-REQ-29`). The target phrase is
+different: it identifies the one entity the question is about, and that binding
+always resolves to exactly one entity. A scope that holds one candidate
+therefore identifies the target without a condition.
 
 A scalar target is a measurement instance: a subject, a measurement, and a
 value. The subject may be an entity or a solid state. The candidate set is every
@@ -651,13 +655,7 @@ together.
 
 ## 8. Open questions
 
-- **Q9.** *Does a 0-clue task have to name its target by a condition in the
-  question?* The 2026-11-29 target-condition rule above says it does. The code
-  renders `the target <category>` instead, and `prompt-content.md` §3 and
-  `DS-REQ-06` still say the question does not narrow. The owner deferred the
-  decision on 2026-11-30. The resolution decides whether UF-1 and UF-2 are
-  implemented or withdrawn, and whether the 1,052 0-clue rows in `run0002` are
-  invalid for the naming reason.
+None.
 
 ## 9. Resolved questions
 
@@ -800,3 +798,20 @@ together.
   final answer, and the `m - 1` distinct-answer bound counts target clues only,
   which is how a multi-step reference exceeds the one-hop and distinct-answer
   ceilings. Priority is P1; the constructor is `P1-W7`.
+
+- **Q9.** *Does a 0-clue task have to name its target by a condition in the
+  question?* *Resolved 2026-12-01: no; the question identifies the target and
+  names its scope.* A condition that selects one entity is a hidden task clue:
+  it narrows the candidate set without a numbered list item and without a task
+  reasoning step, so it either breaks the step count or is only an
+  identification. The constructor already refuses a 0-clue task whose category
+  has more than one candidate (`03b` `searchCover`), so uniqueness is a
+  construction invariant, not something the question must re-establish. The
+  missing information was the state scope: the prompt did not say which solid
+  state a face, edge, or vertex belongs to, and a solid-state question said
+  `the target solid state` while the program had several states. The prompt's
+  fixed frame convention now names the final solid state, and a solid-state
+  target is `the final solid state`. `UF-1` is withdrawn; `UF-2` is implemented.
+  A 0-clue CAD feature-added region target is rejected as a construction-only
+  shortcut; a CAD feature-removed region and a clue-bearing region task are
+  unaffected.
