@@ -10,6 +10,8 @@ pass. This is not the contract. Each entry names an absent or contradictory
 contract. When the contract is written into its owner doc, delete the entry.
 Open questions remain in [`open-questions.md`](open-questions.md). `MC-116`
 opened 2026-12-02: the Operation target phrase and candidate set are undefined.
+`MC-117` opened 2026-12-02: the named-set depth and step-capacity contract is
+undecided.
 
 The **Product** sections are the decisions only the owner can make: they change
 what the release claims or ships, what a task may ask, or what evidence the
@@ -58,14 +60,17 @@ row-identity pass, the first `P0-W3` implementation pass. `MC-76` closed in the
 2026-11-27 exit-code pass. The 2026-11-27 P0-W2 audit entries closed in the
 2026-11-27 W2-scope pass. `MC-68`, `MC-69`, and `MC-72` closed on 2026-11-27 in
 the P0-W2 test-contract pass. `MC-70` closed on 2026-11-27 with `DS-ADR-18`, and
-`MC-73` closed in the pair-answer oracle pass. P1 and P2 are empty. `MC-22`,
-`MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66` closed on 2026-11-25, and
+`MC-73` closed in the pair-answer oracle pass. P1 has `MC-117`; P2 is empty.
+`MC-22`, `MC-49`, `MC-50`, `MC-63`, `MC-65`, and `MC-66` closed on 2026-11-25,
+and
 `MC-64` and `MC-67` closed on 2026-11-27. The previously closed entries below
 are unchanged.
 
 ## Decisions needed from the owner
 
-None. `MC-113` closed in the 2026-11-30 region-material pass.
+`MC-117` — how deep a named reference set may be and how the step-capacity
+bound counts its conditions. `MC-113` closed in the 2026-11-30 region-material
+pass.
 
 ## P0
 
@@ -117,7 +122,46 @@ is blocked on.
 
 ### Product (P1)
 
-None.
+#### MC-117 — The named-set depth and step-capacity contract is undecided
+
+**Owner:**
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md),
+[`03a` support derivation](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md),
+and [`task-structure.md`](../requirements/task-structure.md) §2.2.
+**Priority:** P1. **Blocks:** the 7–10-step supply, the P1 tail, and the
+`named_reference_set` rows above step 5.
+
+A named reference set exists to add task steps without narrowing the target:
+its conditions narrow the set, and only the reader clue narrows the target, so
+the depth should not consume the target's distinct answers or the choice pool.
+No doc states how deep a set may be, how many sets a task may declare, or how
+the step-capacity bound counts those conditions. The code fixes the depth at
+`maxNamedSetClues = 2`, `maxNamedSetDeclarations = 2`, and one reader per set
+(`named_reference_sets.go`), while `steps.go` caps a chain at
+`2*clues + min(clues,2)*2` and caps `clues` at `distinctAnswers - 1`.
+
+A reader costs `c + 2` steps, so two readers add at most eight; a 9-step task
+needs a third target clue, and the clue bound needs at least four distinct
+answers. The choice pool needs five distinct answers in the penultimate set, so
+a target that passes the step bound can still fail `choice_pool_valid`.
+`searchChain` also walks clue counts from the largest down with one shared
+20,000-expansion budget, so the three-clue shape two 3-condition sets make
+possible is tried last.
+
+**Observed (2026-12-02 dev sample, before the P1-vocabulary commit; the caps are
+unchanged).** 234 tasks at steps 5–9: 138 / 57 / 25 / 12 / 2. 45 prompts carry
+a named-set chain, at steps 5–8 and none at 9. `03b` recorded `no_cover` 149 and
+`choice_pool_valid` 93. The support table now records `named_reference_set` at
+steps 3–5; it does not cover the tail.
+
+**Recommendation.** Decide in `03b/a-construction.md` the depth contract:
+whether `maxNamedSetClues` scales with the requested step count, whether a set
+may be read more than once with correct accounting, and whether the clue bound
+uses distinct answers or target candidates. Then update
+`maxClueStepCapacity`, the `03a` census, the support probe, and the search order
+or budget, and add a regression that a 9-step named-set task is constructible on
+a target whose penultimate set still holds five distinct answers. Until then the
+high-step supply is bounded by the target geometry, not by the set vocabulary.
 
 ### Technical (P1)
 
