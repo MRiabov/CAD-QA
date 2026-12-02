@@ -13,6 +13,8 @@ generator/generator
 
 # generated or exchanged documents
 *.docx
+# LibreOffice lock files (`.~lock.<name>#`)
+.~lock.*#
 
 # local research artifacts
 /reports/
