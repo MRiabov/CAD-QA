@@ -48,7 +48,7 @@ but not shown.
 The warmup shape: the question names the only candidate, so there is no clue.
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -65,7 +65,7 @@ What is the volume of the final solid state?
 ### 2. Membership of a point
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -83,7 +83,7 @@ probe the graph classifies, not a reference.
 ### 3. Area of a face, one measurement range
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -110,7 +110,7 @@ adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and
 ### 4. Length of an edge, one containment clue
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -144,7 +144,7 @@ the cylindrical face the clue names, and the length answer step.
 ### 5. Centroid of a face, a position clue
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -175,7 +175,7 @@ P0 gaps table).
 ### 6. Angle between two faces, a direction clue
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -201,7 +201,7 @@ directed axis.
 ### 7. Area of a face, a comparison clue
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -234,7 +234,7 @@ sequence, so construction keeps one (`DS-REQ-35`).
 ### 8. Area of a face, provenance and surface kind
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq
@@ -268,7 +268,7 @@ is planar.
 ### 9. Volume of the target removed material
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
 ```python
 import cadquery as cq

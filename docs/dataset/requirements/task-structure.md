@@ -840,8 +840,9 @@ None.
   missing information was the state scope: the prompt did not say which solid
   state a face, edge, or vertex belongs to, and a solid-state question said
   `the target solid state` while the program had several states. The prompt's
-  fixed frame convention now names the final solid state, and a solid-state
-  target is `the final solid state`. `UF-1` is withdrawn; `UF-2` is implemented.
+  fixed frame convention now names the task's state scope; in P0 that is the
+  final solid state, and a solid-state target is `the final solid state`.
+  `UF-1` is withdrawn; `UF-2` is implemented.
   A 0-clue CAD feature-added region target is rejected as a construction-only
   shortcut; a CAD feature-removed region and a clue-bearing region task are
   unaffected.

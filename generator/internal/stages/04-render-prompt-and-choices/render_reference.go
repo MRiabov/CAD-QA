@@ -27,6 +27,18 @@ func targetPhrase(dataset iocontracts.PromptNamespace, category iocontracts.Targ
 	return "the target " + label, nil
 }
 
+// stateScopePhrase names the solid state a task's shape entities belong to. P0
+// binds the final state; a later scope needs its own phrase and is a render
+// defect until it arrives (DS-REQ-08).
+func stateScopePhrase(scope iocontracts.StateScope) (string, error) {
+	switch scope {
+	case iocontracts.StateScopeFinal:
+		return "the final solid state", nil
+	default:
+		return "", fmt.Errorf("state scope %q has no prompt phrase", scope)
+	}
+}
+
 // targetCategoryLabel selects the prompt label for a target category. A region
 // target uses its sign: added material or removed material. A region target
 // without a sign is a construction defect, never a "region" fallback.

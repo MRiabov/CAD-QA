@@ -377,10 +377,11 @@ numbers are the citation keys and never change meaning.
   never introduces it.
 - **Consequences:** `TaskDefinition` carries `state_scope`, which is `final` in
   P0. The possible-answer set is defined per state scope. The prompt's fixed
-  frame convention names the final solid state for a face, edge, or vertex
-  (`prompt-content.md` §1.1), and a solid-state target is named `the final solid
-  state`, so the state is in the user prompt. A clue that needs another state is
-  rejected rather than resolved by convention. An effect answer that reads the
+  frame convention names the task's state scope from
+  `TaskDefinition.state_scope` (`prompt-content.md` §1.1); P0 is the final
+  solid state, and a solid-state target is named `the final solid state`, so the
+  state is in the user prompt. A clue that needs another state is rejected
+  rather than resolved by convention. An effect answer that reads the
   bound operation's recorded delta needs no second state, so material-change and
   topology-change answers are P0. Only an answer that compares two states waits
   for P2.

@@ -423,11 +423,16 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
+	stateScope, err := stateScopePhrase(definition.StateScope)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
 	shell, ok := dataset.Templates["dataset.prompt_shell"]
 	if !ok {
 		return iocontracts.ReleaseRow{}, fmt.Errorf("prompts.yaml has no dataset.prompt_shell template")
 	}
 	prompt, err := renderTemplate(shell, "dataset.prompt_shell", seed, map[string]placeholderValue{
+		"state_scope": textValue(stateScope),
 		// The program text ends with one newline by contract; the shell supplies
 		// the line break before the closing fence.
 		"program_text": codeValue(strings.TrimSuffix(programText, "\n")),

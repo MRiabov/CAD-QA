@@ -41,9 +41,8 @@ answer conventions a consumer needs.
 Every prompt states the direction and state conventions once, before the
 program text:
 
-> Directions use the program frame: +x is right, +y is back, +z is up. Unless
-> the question names another solid state, faces, edges, and vertices are those
-> of the final solid state.
+> Directions use the program frame: +x is right, +y is back, +z is up. Faces,
+> edges, and vertices are those of the final solid state.
 
 The convention is part of the fixed prompt prefix, not a per-task variant. It is
 what makes a directional word in a task clue unambiguous: "top" is the face at
@@ -51,11 +50,11 @@ the maximum z, "front" is the face at the minimum y, and so on. The words name
 the extremes of the axis-aligned bounding box of the solid state, never a part
 name and never a sorted-by-area rank.
 
-The state sentence names the scope the candidate set uses (`DS-REQ-08`). A
-question that does not name another solid state is about the final state, so
-`the target face` is a face of the final solid state and the question does not
-have to restate the scope. A P1 question that binds another state names it and
-overrides the sentence.
+The state sentence names the scope the candidate set uses (`DS-REQ-08`). It is
+rendered from `TaskDefinition.state_scope`: P0 binds the final state, so the
+sentence says `the final solid state`. A later scope fills its own state phrase
+and changes the definition, not the prompt layout. The question then does not
+have to restate the scope.
 
 | Frame name | Word |
 |---|---|
@@ -103,8 +102,9 @@ not be replaced by a simplified description.
 The question is the interrogative sentence in the prompt. It always names the
 task target category and asks what to answer. It identifies the target; it does
 not state a narrowing condition and adds no task clue step (`DS-REQ-06`). A
-shape entity is an entity of the final solid state because the frame convention
-says so (section 1.1); a solid-state target is named `the final solid state`.
+shape entity is an entity of the task's state scope because the frame
+convention names it (section 1.1); in P0 that scope is the final solid state,
+and a solid-state target is named `the final solid state`.
 A 0-clue task is valid only when its category has one candidate in the scope; a
 category with several candidates needs a task clue.
 
@@ -410,7 +410,7 @@ result = cq.Workplane("XY").cylinder(2, 2)
 Prompt:
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 
     import cadquery as cq
 

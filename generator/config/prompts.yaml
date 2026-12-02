@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 7
-version: cadqa_prompt_v22
+version: cadqa_prompt_v23
 
 namespaces:
   dataset:
@@ -194,7 +194,7 @@ namespaces:
       dataset.prompt_shell:
         variants:
           - |
-            Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.
+            Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of {{state_scope}}.
 
             ```python
             {{program_text}}
@@ -207,6 +207,7 @@ namespaces:
 
             {{choices}}
         placeholders:
+          state_scope: text
           program_text: code
           question: text
           target_note: text

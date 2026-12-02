@@ -30,6 +30,7 @@ func volumeDefinition() iocontracts.TaskDefinition {
 		CadevolveProgramFamilyID: "family",
 		Split:                    iocontracts.SplitTrain,
 		Subset:                   iocontracts.SubsetWarmup,
+		StateScope:               iocontracts.StateScopeFinal,
 		TargetCategory:           iocontracts.TargetSolidState,
 		AnswerMeaning:            iocontracts.AnswerVolume,
 		AnswerFormat:             iocontracts.FormatNumber,
@@ -70,6 +71,19 @@ func volumeDefinition() iocontracts.TaskDefinition {
 	}
 }
 
+// TestStateScopePhraseNamesTheTaskScope pins that the prompt's state sentence
+// is rendered from TaskDefinition.state_scope, not hardcoded in the shell. P0
+// binds the final state; a scope with no phrase is a render defect.
+func TestStateScopePhraseNamesTheTaskScope(t *testing.T) {
+	phrase, err := stateScopePhrase(iocontracts.StateScopeFinal)
+	if err != nil || phrase != "the final solid state" {
+		t.Fatalf("state scope phrase = %q, %v", phrase, err)
+	}
+	if _, err := stateScopePhrase(iocontracts.StateScope("intermediate")); err == nil {
+		t.Fatal("an unknown state scope rendered")
+	}
+}
+
 // TestProjectRendersThePromptLayout pins the frame line, the fenced program,
 // the question, the numbered clues in canonical order, the answer-free prompt,
 // the recomputed hash, and the copied answer columns.
@@ -85,7 +99,7 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 		t.Fatalf("project: %v", err)
 	}
 
-	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up. Unless the question names another solid state, faces, edges, and vertices are those of the final solid state.\n") {
+	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n") {
 		t.Fatalf("prompt does not start with the frame line: %q", firstLine(row.Prompt))
 	}
 	programBlock := "```python\n" + strings.TrimSuffix(testProgramText, "\n") + "\n```"

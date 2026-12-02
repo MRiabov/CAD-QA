@@ -143,7 +143,8 @@ func TestQuestionNamesTheFinalSolidState(t *testing.T) {
 }
 
 // TestQuestionKeepsTheTargetShellForAnEntity pins that a face target keeps
-// "the target face": the frame convention names the final-state scope, and the
+// "the target face": the frame convention names the task's state scope (P0:
+// the final solid state), and the
 // constructor emits a 0-clue face task only when the final state has one face.
 func TestQuestionKeepsTheTargetShellForAnEntity(t *testing.T) {
 	namespace := testDataset(t)

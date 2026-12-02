@@ -10,9 +10,10 @@ and, for multiple choice, the rendered choice set.
 - Render the prompt from program text, question, reference sets, task clues,
   choices, and answer instruction.
 - Prefix the prompt with the frame convention from `prompt-content.md` section
-  1.1. It is fixed, not a per-task variant. It names the direction frame and,
-  unless a question names another solid state, the final solid state for the
-  faces, edges, and vertices the task refers to (`DS-REQ-08`).
+  1.1. It is fixed, not a per-task variant. It names the direction frame and
+  the task's state scope from `TaskDefinition.state_scope`; P0 fills the final
+  solid state for the faces, edges, and vertices the task refers to
+  (`DS-REQ-08`).
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -199,6 +200,9 @@ placeholder forms, label tables, and validation rules are in
 - A non-identity question fills `target_phrase`; an identity question and a
   choice description fill `target_label`, because a choice describes a candidate
   rather than the task target.
+- The prompt shell's `state_scope` is filled from `TaskDefinition.state_scope`.
+  P0 has one value, `final`; a later scope needs its own phrase and stops the
+  render until it has one.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.

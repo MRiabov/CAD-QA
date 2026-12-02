@@ -26,7 +26,8 @@ TRANSFORM:
   `label.<table>` table present; every required P0 dataset ID present
 - the first line of `dataset.prompt_shell` is the frame convention from the
   prompt-content sub-document and is the same for every task; it fixes the
-  direction frame and the final-state scope (`DS-REQ-08`)
+  direction frame and the task's state scope from `TaskDefinition.state_scope`
+  (P0: final, `DS-REQ-08`)
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any

@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 7
-version: cadqa_prompt_v22
+version: cadqa_prompt_v23
 
 namespaces:
   dataset:
@@ -395,8 +395,10 @@ The prompt shell is the only template that contains `code`, `list`, and
 `numbered_list` placeholders for the whole prompt. It places the frame
 convention, the program text, the question, the numbered clue list, and the
 choice list in that order. The frame convention is the first line and matches
-`prompt-content.md` section 1.1. The shell has one variant in P0; a layout
-change is a version change, not a seed-selected wording variant.
+`prompt-content.md` section 1.1. Its `state_scope` placeholder is filled from
+`TaskDefinition.state_scope`; P0 fills `the final solid state`. The shell has
+one variant in P0; a layout change is a version change, not a seed-selected
+wording variant.
 
 The `target_label` value is the prompt-safe description of the bound subject.
 For a scalar target it is the subject's category, not the enum key

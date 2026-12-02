@@ -637,7 +637,9 @@ table.
 | Known misses | Every entry in `known_misses`, with its reason, or a statement that the release has none. |
 | Regenerating this release | The inputs listed under Provenance, the entry point at [`../implementation/pipeline/00-end-to-end.md`](../implementation/pipeline/00-end-to-end.md), and the step that rebuilds each artifact from them (R-18). |
 
-The frame convention is stated as: `+x` is right, `+y` is back, `+z` is up.
+The frame convention is stated as: `+x` is right, `+y` is back, `+z` is up, and
+faces, edges, and vertices are those of the task's solid state (P0: the final
+solid state).
 
 The answer conventions table is required for every answer meaning present in the
 release:
