@@ -36,6 +36,7 @@ numbers of its own.
 | `dimensions.<dimension>.min`, `.max` | The release-level plan minimum and maximum for one value. |
 | `dimensions.<dimension>.values.<value>` | A per-value override of `min`, `max`, or `target`. |
 | `dimensions.<dimension>.target` | A global share; `equal` is an equal share among the supported values. |
+| `dimensions.operation.values.<value>.target` | The operation weight, normalized over the operations supported at each step; a missing weight is 1. The row counts clue-operation occurrences, not tasks, and has no absolute cap. |
 | `dimensions.clue_reduction_form.severe` | The P0 severe-imbalance multiples. |
 
 Load rules:

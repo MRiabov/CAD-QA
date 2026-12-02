@@ -147,7 +147,7 @@ func SpendClassRetries(ledger *iocontracts.TargetLedger, plan iocontracts.TaskQu
 		ledger.Reassignments = map[string]int{}
 	}
 	for _, row := range ledger.Rows {
-		if row.RemainingCount <= 0 {
+		if row.RemainingCount <= 0 || row.QuotaTarget.QuotaDimension == iocontracts.DimensionOperation {
 			continue
 		}
 		rowClass, err := Classify(row, plan.FamilyProfiles, measured)
@@ -164,6 +164,12 @@ func SpendClassRetries(ledger *iocontracts.TargetLedger, plan iocontracts.TaskQu
 func remainingRows(rows []iocontracts.TargetRow) []iocontracts.TargetRow {
 	remaining := make([]iocontracts.TargetRow, 0, len(rows))
 	for _, row := range rows {
+		if row.QuotaTarget.QuotaDimension == iocontracts.DimensionOperation {
+			// The operation row is a steering projection, not a demand or a
+			// capability row. A miss is reported by 03b and the release, not
+			// resolved by adding programs or capacity.
+			continue
+		}
 		if row.RemainingCount > 0 {
 			remaining = append(remaining, row)
 		}

@@ -3,6 +3,7 @@ package construct_task_definitions
 import (
 	"errors"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -13,7 +14,7 @@ const (
 	// QuestionMemoFileName is the shared question memo. It is a cache, not a
 	// release artifact.
 	QuestionMemoFileName = "question-memo.parquet"
-	questionMemoSchema   = "cadqa-03b-question-memo-v2"
+	questionMemoSchema   = "cadqa-03b-question-memo-v3"
 )
 
 type memoStatus string
@@ -38,6 +39,10 @@ type questionKey struct {
 	format              string
 	steps               int
 	witness             int
+	// preferredOperations is the joined operation order that produced the
+	// answer. A different order asks a different question, because the cover
+	// search keeps the first chain it finds.
+	preferredOperations string
 }
 
 // questionKeyFor builds the key of one witness question. The request's quota
@@ -55,7 +60,28 @@ func questionKeyFor(program ProgramGraph, graphIdentity string, limits shared.Co
 		format:              string(request.format),
 		steps:               request.steps,
 		witness:             witness,
+		preferredOperations: joinOperations(request.preferredOperations),
 	}
+}
+
+// joinOperations is the stable text of one operation order.
+func joinOperations(values []iocontracts.ClueOperation) string {
+	if len(values) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, string(value))
+	}
+	return strings.Join(names, ",")
+}
+
+// optionalText stores a non-empty text as an optional Parquet value.
+func optionalText(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 type memoEntry struct {
@@ -92,6 +118,7 @@ type questionMemoRow struct {
 	Format              string                      `parquet:"answer_format"`
 	Steps               int16                       `parquet:"task_reasoning_step_count"`
 	Witness             int                         `parquet:"witness"`
+	PreferredOperations *string                     `parquet:"preferred_operations,optional"`
 	Status              string                      `parquet:"status"`
 	SearchCap           int                         `parquet:"search_cap,optional"`
 	RejectionReason     string                      `parquet:"rejection_reason,optional"`
@@ -121,12 +148,13 @@ func loadQuestionMemo(path string) (*questionMemo, error) {
 				Expansions: row.LimitExpansions,
 				Rechecks:   row.LimitRechecks,
 			},
-			constructionSeed: row.ConstructionSeed,
-			category:         row.Category,
-			meaning:          row.Meaning,
-			format:           row.Format,
-			steps:            int(row.Steps),
-			witness:          row.Witness,
+			constructionSeed:    row.ConstructionSeed,
+			category:            row.Category,
+			meaning:             row.Meaning,
+			format:              row.Format,
+			steps:               int(row.Steps),
+			witness:             row.Witness,
+			preferredOperations: derefText(row.PreferredOperations),
 		}
 		memo.entries[key] = memoEntry{
 			status:          memoStatus(row.Status),
@@ -228,6 +256,7 @@ func (m *questionMemo) flush() error {
 			Format:              key.format,
 			Steps:               int16(key.steps),
 			Witness:             key.witness,
+			PreferredOperations: optionalText(key.preferredOperations),
 			Status:              string(entry.status),
 			SearchCap:           entry.searchCap,
 			RejectionReason:     entry.rejectionReason,

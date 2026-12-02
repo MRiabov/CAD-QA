@@ -210,3 +210,44 @@ func TestConstructionCostsMergeByPlanVersion(t *testing.T) {
 	}
 	_ = shared.WriteJSONAtomic
 }
+
+// TestTargetLedgerCountsOperationOccurrences pins the balance unit: the
+// operation row counts predicate occurrences, while the clue-type row stays one
+// per definition.
+func TestTargetLedgerCountsOperationOccurrences(t *testing.T) {
+	plan := ledgerTestPlan()
+	plan.QuotaTargets = append(plan.QuotaTargets,
+		iocontracts.QuotaTarget{Split: iocontracts.SplitTrain, TaskReasoningStepCount: 2, QuotaDimension: iocontracts.DimensionOperation, DimensionValue: "centroid", Minimum: 1, ReleaseTargetCount: 3, ReleaseMaximum: 5, CandidateTargetCount: 5, CandidateMaximum: 8, Priority: iocontracts.PriorityBalance},
+		iocontracts.QuotaTarget{Split: iocontracts.SplitTrain, TaskReasoningStepCount: 2, QuotaDimension: iocontracts.DimensionOperation, DimensionValue: "area", Minimum: 1, ReleaseTargetCount: 2, ReleaseMaximum: 4, CandidateTargetCount: 3, CandidateMaximum: 6, Priority: iocontracts.PriorityBalance},
+		iocontracts.QuotaTarget{Split: iocontracts.SplitTrain, TaskReasoningStepCount: 2, QuotaDimension: iocontracts.DimensionClueType, DimensionValue: "property", Minimum: 1, ReleaseTargetCount: 2, ReleaseMaximum: 4, CandidateTargetCount: 3, CandidateMaximum: 6, Priority: iocontracts.PriorityCoverage},
+	)
+	ledger := iocontracts.TargetLedger{PlanVersion: plan.PlanVersion, Reassignments: map[string]int{}}
+	definition := ledgerTestDefinition()
+	definition.TaskClues = []iocontracts.TaskClue{
+		{ClueType: iocontracts.ClueProperty, Check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{Measurement: iocontracts.MeasurementCentroidX}}},
+		{ClueType: iocontracts.ClueProperty, Check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{Measurement: iocontracts.MeasurementCentroidY}}},
+		{ClueType: iocontracts.ClueProperty, Check: iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{Measurement: iocontracts.MeasurementArea}}},
+	}
+	definition.ClueReductionFormProfile = []iocontracts.ClueReductionFormEntry{
+		{ClueType: iocontracts.ClueProperty},
+		{ClueType: iocontracts.ClueProperty},
+		{ClueType: iocontracts.ClueProperty},
+	}
+	applyAcceptedDefinitions(&ledger, plan, []iocontracts.TaskDefinition{definition})
+	rows := map[iocontracts.QuotaTargetRef]iocontracts.TargetRow{}
+	for _, row := range ledger.Rows {
+		rows[row.QuotaTarget] = row
+	}
+	centroid := rows[quotaRefFor(plan.QuotaTargets[4])]
+	area := rows[quotaRefFor(plan.QuotaTargets[5])]
+	property := rows[quotaRefFor(plan.QuotaTargets[6])]
+	if centroid.AcceptedCount != 2 {
+		t.Fatalf("centroid accepted = %d, want 2 occurrences", centroid.AcceptedCount)
+	}
+	if area.AcceptedCount != 1 {
+		t.Fatalf("area accepted = %d, want 1 occurrence", area.AcceptedCount)
+	}
+	if property.AcceptedCount != 1 {
+		t.Fatalf("property clue type accepted = %d, want 1", property.AcceptedCount)
+	}
+}

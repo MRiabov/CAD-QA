@@ -102,6 +102,7 @@ request = {
   target_category, answer_meaning, answer_format,
   task_reasoning_step_count,
   preferred_clue_types,     // optional soft hint
+  preferred_operations,     // optional soft hint, ranked by the operation rows
   desired_count,
   attempt_budget,           // construction attempts for this request
   search_budget,            // max cover-search expansions for this request
@@ -118,6 +119,19 @@ count.
 
 `preferred_clue_types` is a soft hint, not a guarantee. Clue type and clue
 reduction form are outputs; selection balances the observed counts.
+
+`preferred_operations` is the operation soft hint. It lists the step's
+operation rows with a positive remaining count, highest normalized deficit
+first (`remaining / max(1, candidate_target)`), and omits a filled operation, so
+the cover search stops promoting it. Ties follow `fill.operation_preference`
+(the declared order), then the vocabulary order. A fact whose clue operation
+([`glossary.md`](../../../../../glossary.md#clue-operation)) appears earlier in
+the list is tried before one whose operation is later or absent; within one
+operation the broad-to-narrow extension order and the stable hash still decide.
+The request carries no target and writes no ledger row: the operation row in the
+plan is the target, and the ledger is its live remaining count. The mechanism,
+the pilot that preceded it, and the deferred rewrite are in
+[`plans/dec/02/operation-balance-final.md`](../../../../../../plans/dec/02/operation-balance-final.md).
 
 ## Meaning allocation
 

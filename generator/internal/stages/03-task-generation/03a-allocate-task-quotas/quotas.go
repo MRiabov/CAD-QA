@@ -39,6 +39,12 @@ type planSupport struct {
 	// category-and-meaning pair per step. A pair absent here is not a cell the
 	// plan may demand (TG-32).
 	jointByStep map[int][]jointCell
+	// operationsByCell is each admitted cell's witness operation set, and
+	// operationsByStep is their union at the step. The union is the support the
+	// operation target is normalized over; an operation absent from it has no
+	// target at that step.
+	operationsByCell map[int]map[jointCell][]iocontracts.ClueOperation
+	operationsByStep map[int][]iocontracts.ClueOperation
 	// censusBySplit is each split's program census. A joint pair is planned
 	// only when one program in the split has a bound at the step.
 	censusBySplit map[iocontracts.Split][]iocontracts.ProgramCapabilityCensus
@@ -243,7 +249,7 @@ func dimensionBounds(
 	case iocontracts.DimensionTargetCategory:
 		minimum = 1
 		releaseMaximum = floorShareOr(maxShare, splitReleaseTarget, denominator)
-	case iocontracts.DimensionClueType:
+	case iocontracts.DimensionClueType, iocontracts.DimensionOperation:
 		minimum = 1
 		releaseMaximum = floorShareOr(maxShare, denominator, denominator)
 	case iocontracts.DimensionClueReductionForm:
@@ -444,6 +450,14 @@ func appendUniqueValue[T comparable](values []T, value T) []T {
 		}
 	}
 	return append(values, value)
+}
+
+func operationStrings(values []iocontracts.ClueOperation) []string {
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		result = append(result, string(value))
+	}
+	return result
 }
 
 func targetCategoryStrings(values []iocontracts.TargetCategory) []string {

@@ -12,12 +12,12 @@ import (
 // docs/dataset/implementation/task-step-support.md#the-produced-table.
 
 // SupportSchemaVersion is the only task reasoning step support table schema.
-const SupportSchemaVersion = "cadqa-task-support-v1"
+const SupportSchemaVersion = "cadqa-task-support-v2"
 
 // SupportDerivationVersion identifies the derivation that produced a table. A
 // change to the probe or to the reason assignment bumps it, because a rerun
 // with the same version must produce byte-identical rows.
-const SupportDerivationVersion = "support-derivation-v1"
+const SupportDerivationVersion = "support-derivation-v2"
 
 // SupportVocabularyVersion identifies the implemented scope's value set.
 const SupportVocabularyVersion = "support-vocabulary-v1"
@@ -109,6 +109,10 @@ type JointSupportRow struct {
 	WitnessProgramSHA256   *string             `json:"witness_program_sha256"   parquet:"witness_program_sha256,optional"`
 	WitnessClueTypes       []ClueType          `json:"witness_clue_types"       parquet:"witness_clue_types,list"`
 	WitnessReductionForms  []ClueReductionForm `json:"witness_reduction_forms"  parquet:"witness_reduction_forms,list"`
+	// WitnessOperations is the set of clue operations the witness applies,
+	// including a reference binding's measured predicate. It is the support set
+	// the operation balance target is normalized over, not a demand tuple.
+	WitnessOperations []ClueOperation `json:"witness_operations" parquet:"witness_operations,list"`
 }
 
 // SupportStepCounts returns the validated, ordered task reasoning step set the

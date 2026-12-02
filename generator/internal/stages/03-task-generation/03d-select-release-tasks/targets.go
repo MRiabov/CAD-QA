@@ -124,7 +124,8 @@ func buildRows(plan iocontracts.TaskQuotaPlan, balance shared.BalancePolicy, rel
 func planRow(target iocontracts.QuotaTarget) row {
 	rule := rowHard
 	switch target.QuotaDimension {
-	case iocontracts.DimensionClueType, iocontracts.DimensionClueReductionForm:
+	case iocontracts.DimensionClueType, iocontracts.DimensionClueReductionForm,
+		iocontracts.DimensionOperation:
 		rule = rowSoft
 	}
 	return row{

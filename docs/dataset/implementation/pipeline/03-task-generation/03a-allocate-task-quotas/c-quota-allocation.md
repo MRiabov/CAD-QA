@@ -61,7 +61,9 @@ forms `filtered` and none contributes to these quota targets:
 - `(3, answer_format, number)`;
 - `(3, clue_type, relation)`;
 - `(3, clue_type, property)`;
-- `(3, clue_reduction_form, filtered)`.
+- `(3, clue_reduction_form, filtered)`;
+- `(3, operation, centroid)`;
+- `(3, operation, area)`.
 
 The task is one task, counted in several quota targets. A quota target records:
 
@@ -82,7 +84,11 @@ cells. The quota rows are projections:
 - answer format is the meaning’s native format, not an independent input
   (`TG-35`);
 - clue type and clue reduction form are observed outputs, not fill demand
-  (`TG-35`).
+  (`TG-35`);
+- operation is a balance row over clue-operation occurrences, not a task
+  dimension of the joint cell. It is the marginal over the tasks that fill a
+  cell: the target is a weighted share of the operations the step supports, and
+  one task contributes every operation its clues apply.
 
 This is not the five-way cross-product. The joint cell is two-dimensional, and
 the format and clue rows are projections of it. A task contributes to one
@@ -91,6 +97,11 @@ format its meaning implies; its clues supply the observed clue rows.
 
 Clue quotas are reporting rows over clue occurrences, because one task has
 several task clues. They are not a construction request.
+
+Operation quotas are the balance row over operation occurrences. Unlike the
+clue row, they steer the fill: the request carries the underfilled operations
+and the cover search tries their facts first. They still reserve no task; the
+task cell remains the demand unit.
 
 ## Allocation equations
 
@@ -196,11 +207,13 @@ gets the same coverage floor without a share: its target count is one clue
 occurrence per supported form at each step count where the task-definition rules
 mark it feasible.
 
-Project the three share-bearing quota dimensions from the cell plan; do not
-allocate them independently. Do not divide the task reasoning step quota by
-three and do not create a full task target category × clue type × clue reduction
-form × answer meaning × answer format cross-product. The two-dimensional joint
-cell is the allocation; the other rows are projections (`TG-32`, `TG-35`).
+Project the target-category, answer-meaning, and answer-format rows from the
+cell plan; do not allocate them independently. Allocate the operation row as a
+marginal over the planned operation volume of the tasks that fill the cells. Do
+not divide the task reasoning step quota by three and do not create a full task
+target category × clue type × clue reduction form × answer meaning × answer
+format cross-product. The two-dimensional joint cell is the allocation; the
+other rows are projections (`TG-32`, `TG-35`).
 
 If `supported_value_count` exceeds the available task or clue count, record
 `coverage_infeasible`; do not drop a supported value. A feasibility conflict
@@ -254,6 +267,25 @@ Compute the candidate clue budget with the same equations, replacing
 release counts with the candidate counts. The candidate pool may include
 identity tasks beyond the release adjustment; selection may leave them
 unselected.
+
+### Operation occurrence budget
+
+The operation volume is the number of predicate occurrences the step's tasks
+carry, not the number of clues. An answer-step task at task reasoning step
+count `s` carries `s - 1` clue and reference condition steps, and each step
+contributes one operation, so the planned volume is
+
+`release_planned_operation_occurrences[split][s] = release_step_quota[split][s] * (s - 1)`.
+
+The operation target is a share of that volume:
+`target_count(op) = largest_remainder(share(op), release_planned_operation_occurrences)`,
+where `share(op)` is the owner weight normalized over the operations the step
+supports. A reference predicate is its own operation, so the count is the
+predicate count, not the clue count.
+
+An operation is in the supported set only when an admitted joint witness at
+that step applied it. An operation with no witness has no target; the plan
+writes no row and the release reports it unproven.
 
 ### Coverage bounds and plan caps
 

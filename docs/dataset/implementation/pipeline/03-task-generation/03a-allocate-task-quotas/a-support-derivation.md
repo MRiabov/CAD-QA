@@ -90,12 +90,12 @@ step. The derivation also writes one **joint support row** per
 `(task_reasoning_step_count, target_category, answer_meaning)` to
 `support/joint-support.parquet` (schema in
 [`task-step-support.md`](../../../task-step-support.md#the-produced-joint-table)),
-carrying the witness program and the witness’s clue types and clue reduction
-forms. The row is split-independent; the split enters only when `03a`
-intersects it with the split's census. A
-joint row is supported only when its witness uses an implemented clue type and
-reduction form (`TG-32`). A witness with a clue type that is not implemented
-does not support the row, and must not be recorded as a marginal witness either.
+carrying the witness program and the witness’s clue types, clue reduction forms,
+and clue operations. The row is split-independent; the split enters only when
+`03a` intersects it with the split's census. A joint row is supported only when
+its witness uses an implemented clue type and reduction form (`TG-32`). A
+witness with a clue type that is not implemented does not support the row, and
+must not be recorded as a marginal witness either.
 
 `03a` then admits a **planned cell** `(split, step, category, meaning)` only
 when at least one program in the split has a census bound at that step. A

@@ -423,3 +423,31 @@ func Test03cDecisionsSerializeAsTheLedgerDocument(t *testing.T) {
 		t.Fatalf("round trip = %d rows, %d decisions", len(decoded.Rows), len(decoded.Decisions))
 	}
 }
+
+// TestRemainingRowsSkipsOperationRows pins the steering boundary: an
+// underfilled operation row is reported, not resolved by a program or capacity
+// request.
+func TestRemainingRowsSkipsOperationRows(t *testing.T) {
+	operation := iocontracts.TargetRow{
+		QuotaTarget: iocontracts.QuotaTargetRef{
+			Split:                  iocontracts.SplitTrain,
+			TaskReasoningStepCount: 3,
+			QuotaDimension:         iocontracts.DimensionOperation,
+			DimensionValue:         "angle",
+		},
+		RemainingCount: 4,
+	}
+	clue := iocontracts.TargetRow{
+		QuotaTarget: iocontracts.QuotaTargetRef{
+			Split:                  iocontracts.SplitTrain,
+			TaskReasoningStepCount: 3,
+			QuotaDimension:         iocontracts.DimensionClueType,
+			DimensionValue:         "property",
+		},
+		RemainingCount: 2,
+	}
+	got := remainingRows([]iocontracts.TargetRow{operation, clue})
+	if len(got) != 1 || got[0].QuotaTarget != clue.QuotaTarget {
+		t.Fatalf("remaining rows = %+v, want only the clue row", got)
+	}
+}

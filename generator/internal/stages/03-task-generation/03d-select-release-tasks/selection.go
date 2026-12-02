@@ -169,6 +169,14 @@ func (s *state) contributionsOf(definition iocontracts.TaskDefinition) []rowCont
 			Step:      definition.TaskReasoningStepCount,
 			Value:     string(clue.ClueType),
 		})
+		for _, operation := range iocontracts.OperationsOfCheck(clue.Check) {
+			add(rowKey{
+				Dimension: iocontracts.DimensionOperation,
+				Split:     definition.Split,
+				Step:      definition.TaskReasoningStepCount,
+				Value:     string(operation),
+			})
+		}
 	}
 	for _, entry := range definition.ClueReductionFormProfile {
 		if entry.ClueReductionForm == nil {

@@ -2,6 +2,8 @@ package construct_task_definitions
 
 import (
 	"sort"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
 // chainSearch is one bounded search for a chain of exactly `clues` clues, of
@@ -37,7 +39,7 @@ type chainSearch struct {
 // `max_cover_expansions`.
 func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, clueSteps, maxExpansions int) ([]evaluatedClue, bool, int) {
 	target, _, exhausted, expansions := searchChainWithHarvest(
-		possible, answerGroup, facts, projection, witness, clueSteps, maxExpansions, 0, nil,
+		possible, answerGroup, facts, projection, witness, clueSteps, maxExpansions, 0, nil, nil,
 	)
 	return target, exhausted, expansions
 }
@@ -51,16 +53,32 @@ func searchChain(possible, answerGroup mask, facts []evaluatedClue, projection *
 // can still reach the target with one reference condition per clue, and within
 // one clue count it requires exactly the missing number of reference-carrying
 // clues. The expansion budget is shared across the attempts.
-func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, clueSteps, maxExpansions, answerStep int, wanted map[int]bool) ([]evaluatedClue, map[int][]evaluatedClue, bool, int) {
+func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, projection *projection, witness, clueSteps, maxExpansions, answerStep int, wanted map[int]bool, preferredOperations []iocontracts.ClueOperation) ([]evaluatedClue, map[int][]evaluatedClue, bool, int) {
 	maxClues, minClues, ok := clueStepBounds(projection, clueSteps)
 	if !ok {
 		return nil, nil, false, 0
 	}
 	ordered := make([]evaluatedClue, len(facts))
 	copy(ordered, facts)
-	// Broad-to-narrow search order: the widest extension first, so the broadest
-	// discriminating clue is preferred and the tie-break is the stable hash.
+	// Broad-to-narrow search order, with the policy's operation preference
+	// first: a fact whose operation the policy names earlier is tried before a
+	// fact whose operation is later or unnamed. Within one operation the widest
+	// extension still comes first and the tie-break is the stable hash, so the
+	// preference reorders the vocabulary without filtering it
+	// (d-fill-scheduler.md#request-shape).
+	rank := operationRanks(preferredOperations)
+	rankOf := func(fact evaluatedClue) int {
+		if position, ok := rank[fact.fact.operation]; ok {
+			return position
+		}
+		return len(preferredOperations)
+	}
 	sort.SliceStable(ordered, func(left, right int) bool {
+		leftRank := rankOf(ordered[left])
+		rightRank := rankOf(ordered[right])
+		if leftRank != rightRank {
+			return leftRank < rightRank
+		}
 		leftCount := ordered[left].extension.count()
 		rightCount := ordered[right].extension.count()
 		if leftCount != rightCount {
@@ -98,6 +116,17 @@ func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, p
 		}
 	}
 	return nil, harvests, false, expansions
+}
+
+// operationRanks maps each preferred operation to its policy position.
+func operationRanks(preferred []iocontracts.ClueOperation) map[iocontracts.ClueOperation]int {
+	ranks := make(map[iocontracts.ClueOperation]int, len(preferred))
+	for index, operation := range preferred {
+		if _, seen := ranks[operation]; !seen {
+			ranks[operation] = index
+		}
+	}
+	return ranks
 }
 
 // cluesNecessary decides the clue_necessary rule over the chosen chain: removing

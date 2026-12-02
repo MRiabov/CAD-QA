@@ -132,6 +132,24 @@ func allocateQuotaTargets(
 					split, step, forms, releaseOcc, candidateOcc,
 				)...)
 			}
+			operations := admittedOperations(support, split, step)
+			releaseOps := releaseTotal * maxInt(step-1, 0)
+			candidateOps := candidateTotal * maxInt(step-1, 0)
+			if releaseOps > 0 && len(operations) > 0 {
+				allocation.targets = append(allocation.targets, allocation.shareTargets(
+					policy, split, step, iocontracts.DimensionOperation,
+					operationStrings(operations),
+					releaseOps, candidateOps, releaseOps, releaseOps,
+					releaseTarget, seed, oversampling,
+					nil, nil,
+				)...)
+				if releaseOps < len(operations) {
+					allocation.details = append(allocation.details, allocationDetail{
+						quotaTarget: quotaRef(split, step, iocontracts.DimensionOperation, string(operations[0])),
+						detail:      iocontracts.DetailCoverageInfeasible,
+					})
+				}
+			}
 			allocation.targets = append(allocation.targets, capabilityMissTargets(split, step, droppedCategories, droppedMeanings)...)
 		}
 		allocation.details = append(allocation.details, formatCapConflicts(policy, allocation.targets, split, releaseTarget)...)
@@ -219,6 +237,24 @@ func admittedMeanings(support planSupport, split iocontracts.Split, step int) ([
 		dropped = append(dropped, meaning)
 	}
 	return kept, dropped
+}
+
+// admittedOperations is the union of the admitted cells' witness operations at
+// one step. An operation no admitted witness carries has no target at that
+// step; it is reported unproven rather than demanded. A plan without joint rows
+// falls back to the step's union, which is the pre-joint behavior.
+func admittedOperations(support planSupport, split iocontracts.Split, step int) []iocontracts.ClueOperation {
+	cells := plannedCells(support, split, step)
+	if len(cells) == 0 {
+		return append([]iocontracts.ClueOperation(nil), support.operationsByStep[step]...)
+	}
+	operations := []iocontracts.ClueOperation{}
+	for _, cell := range cells {
+		for _, operation := range support.operationsByCell[step][cell] {
+			operations = appendUniqueValue(operations, operation)
+		}
+	}
+	return operations
 }
 
 // capabilityMissTargets writes a zero target for a value the joint support did

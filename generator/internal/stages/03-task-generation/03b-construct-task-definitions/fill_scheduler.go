@@ -30,6 +30,7 @@ type scheduledCandidate struct {
 	cell             fillCellKey
 	meanings         []iocontracts.AnswerMeaning
 	preferred        []iocontracts.ClueType
+	preferredOps     []iocontracts.ClueOperation
 	probeRate        float64
 	expectedAttempts int
 	stableHash       string
@@ -62,6 +63,7 @@ type fillScheduler struct {
 	cellRemaining   map[fillCellKey]int
 	eligible        map[fillCellKey]int
 	preferred       map[fillCellKey][]iocontracts.ClueType
+	preferredOps    map[fillCellKey][]iocontracts.ClueOperation
 	splitAccepted   map[iocontracts.Split]int
 	splitTaskTarget map[iocontracts.Split]int
 	// stepAccepted and stepReserved are the accepted and in-batch candidate
@@ -119,6 +121,7 @@ func newFillScheduler(
 		cellRemaining:   map[fillCellKey]int{},
 		eligible:        map[fillCellKey]int{},
 		preferred:       map[fillCellKey][]iocontracts.ClueType{},
+		preferredOps:    map[fillCellKey][]iocontracts.ClueOperation{},
 		splitAccepted:   map[iocontracts.Split]int{},
 		splitTaskTarget: map[iocontracts.Split]int{},
 		stepAccepted:    map[iocontracts.Split]map[int]int{},
@@ -199,6 +202,7 @@ func (s *fillScheduler) buildDeficits() {
 	for key := range s.cellRemaining {
 		s.eligible[key] = s.eligiblePrograms(key)
 		s.preferred[key] = s.preferredClueTypes(key)
+		s.preferredOps[key] = s.preferredOperations(key)
 	}
 }
 
@@ -314,6 +318,68 @@ func (s *fillScheduler) preferredClueTypes(key fillCellKey) []iocontracts.ClueTy
 		result = append(result, item.clue)
 	}
 	return result
+}
+
+// preferredOperations ranks the step's underfilled operations by their
+// normalized deficit, highest first. The ratio, not the raw remaining count,
+// keeps a large target from winning merely by being large. A filled operation
+// is omitted, so the cover search stops promoting it; when every row is filled
+// the order is empty and the standard broad-to-narrow search applies. Ties
+// follow the declared fill.operation_preference order, then the vocabulary
+// order, so the initial batch is deterministic.
+func (s *fillScheduler) preferredOperations(key fillCellKey) []iocontracts.ClueOperation {
+	type score struct {
+		operation iocontracts.ClueOperation
+		ratio     float64
+		tie       int
+	}
+	scores := []score{}
+	for ref, row := range s.rows {
+		if ref.Split != key.split || ref.TaskReasoningStepCount != key.step ||
+			ref.QuotaDimension != iocontracts.DimensionOperation || row.RemainingCount <= 0 {
+			continue
+		}
+		target, ok := planTargetFor(s.plan, ref)
+		if !ok {
+			continue
+		}
+		operation := iocontracts.ClueOperation(ref.DimensionValue)
+		scores = append(scores, score{
+			operation: operation,
+			ratio:     float64(row.RemainingCount) / float64(maxIntValue(target.CandidateTargetCount, 1)),
+			tie:       s.operationTieBreak(operation),
+		})
+	}
+	sort.Slice(scores, func(left, right int) bool {
+		if scores[left].ratio != scores[right].ratio {
+			return scores[left].ratio > scores[right].ratio
+		}
+		if scores[left].tie != scores[right].tie {
+			return scores[left].tie < scores[right].tie
+		}
+		return scores[left].operation < scores[right].operation
+	})
+	result := make([]iocontracts.ClueOperation, 0, len(scores))
+	for _, item := range scores {
+		result = append(result, item.operation)
+	}
+	return result
+}
+
+// operationTieBreak is the declared order's index, then the vocabulary order.
+func (s *fillScheduler) operationTieBreak(operation iocontracts.ClueOperation) int {
+	for index, declared := range s.fill.OperationPreference {
+		if declared == operation {
+			return index
+		}
+	}
+	offset := len(s.fill.OperationPreference)
+	for index, known := range iocontracts.ClueOperations() {
+		if known == operation {
+			return offset + index
+		}
+	}
+	return offset + len(iocontracts.ClueOperations())
 }
 
 // harvestStepsFor returns the shorter steps in the same split, target category,
@@ -463,19 +529,20 @@ func (s *fillScheduler) batch(spend runSpend) (map[string][]constructionRequest,
 			}
 			attemptBudget = admitted
 			request := constructionRequest{
-				programSHA256:      candidate.program.ProgramSHA256,
-				family:             candidate.program.CadevolveProgramFamilyID,
-				split:              candidate.program.Split,
-				category:           cellKey.category,
-				meaning:            allocation.meaning,
-				format:             allocation.format,
-				steps:              cellKey.step,
-				quota:              allocation.quota,
-				attemptBudget:      attemptBudget,
-				searchBudget:       searchBudget,
-				sequence:           requestCount,
-				preferredClueTypes: candidate.preferred,
-				harvestSteps:       s.harvestStepsFor(cellKey, allocation.meaning, allocation.format, workingCell, programRemaining-allocation.quota),
+				programSHA256:       candidate.program.ProgramSHA256,
+				family:              candidate.program.CadevolveProgramFamilyID,
+				split:               candidate.program.Split,
+				category:            cellKey.category,
+				meaning:             allocation.meaning,
+				format:              allocation.format,
+				steps:               cellKey.step,
+				quota:               allocation.quota,
+				attemptBudget:       attemptBudget,
+				searchBudget:        searchBudget,
+				sequence:            requestCount,
+				preferredClueTypes:  candidate.preferred,
+				preferredOperations: s.fill.OperationPreference,
+				harvestSteps:        s.harvestStepsFor(cellKey, allocation.meaning, allocation.format, workingCell, programRemaining-allocation.quota),
 			}
 			request.harvestCap = programRemaining - allocation.quota
 			harvestReserved[candidate.program.ProgramSHA256] += harvestCount(request.harvestSteps)

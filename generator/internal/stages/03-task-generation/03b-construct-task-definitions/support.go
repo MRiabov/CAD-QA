@@ -67,6 +67,10 @@ type jointObservation struct {
 	witness    string
 	clueTypes  []iocontracts.ClueType
 	reductions []iocontracts.ClueReductionForm
+	// operations is the ordered, deduplicated operation set the witness
+	// applies. It is derived from the same definition as the clue types, so a
+	// supported cell names the operations its witness actually used.
+	operations []iocontracts.ClueOperation
 }
 
 // DeriveSupportTable observes what the constructor produces over the coverage
@@ -244,6 +248,8 @@ func observeDefinition(
 	}
 	clueTypes := make([]iocontracts.ClueType, 0, len(definition.TaskClues))
 	reductions := []iocontracts.ClueReductionForm{}
+	operations := make([]iocontracts.ClueOperation, 0, len(definition.TaskClues))
+	seenOperations := make(map[iocontracts.ClueOperation]struct{}, len(definition.TaskClues))
 	for _, clue := range definition.TaskClues {
 		if !implemented.clueTypes[clue.ClueType] {
 			return
@@ -254,6 +260,13 @@ func observeDefinition(
 				return
 			}
 			reductions = append(reductions, *clue.Result.ClueReductionForm)
+		}
+		for _, operation := range iocontracts.OperationsOfCheck(clue.Check) {
+			if _, seen := seenOperations[operation]; seen {
+				continue
+			}
+			seenOperations[operation] = struct{}{}
+			operations = append(operations, operation)
 		}
 	}
 	add(iocontracts.SupportTargetCategory, string(definition.TargetCategory))
@@ -272,6 +285,7 @@ func observeDefinition(
 			witness:    programSHA256,
 			clueTypes:  clueTypes,
 			reductions: reductions,
+			operations: operations,
 		}
 	}
 }
@@ -311,6 +325,7 @@ func jointSupportRows(
 					row.WitnessProgramSHA256 = &witness
 					row.WitnessClueTypes = append([]iocontracts.ClueType(nil), observation.clueTypes...)
 					row.WitnessReductionForms = append([]iocontracts.ClueReductionForm(nil), observation.reductions...)
+					row.WitnessOperations = append([]iocontracts.ClueOperation(nil), observation.operations...)
 					rows = append(rows, row)
 					continue
 				}

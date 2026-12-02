@@ -393,6 +393,17 @@ workplane. It is a coverage dimension, not a balance dimension. `In code:`
 
 ---
 
+### Task target-and-answer combination
+
+The combination of a task target category and an answer meaning at one task
+reasoning step count. It is the coverage and feasibility unit: the constructor
+resolves it, and the support table witnesses it. It is not a balance row; the
+balance row is the predicate multiset. `Distinct from:` a **Quota target**,
+which is a count. Never say "joint cell": the word does not name the target or
+the answer.
+
+---
+
 ### Rank ordering
 
 The declared order a **rank** reads: one **ordering measurement** and one
@@ -669,6 +680,18 @@ aggregation, or provenance.
 
 ---
 
+### Clue operation
+
+The geometric operation a clue predicate applies, independent of the clue type
+that states it: `centroid`, `area`, `length`, `volume`, `angle`, `has_edge`,
+`adjacent_to`, `provenance`, or `categorical`. The weight, area, and length of
+the same face are three clue operations; two centroid thresholds on different
+axes are one clue operation with different parameters. The balance plan calls
+this the **operation**; the code name qualifies it because a CadQuery operation
+is a different thing. `In code:` `ClueOperation`.
+
+---
+
 ### Clue predicate
 
 The one condition a task clue states, read against the task target or a
@@ -923,6 +946,17 @@ to a step count.
 ### Clue quota
 
 A quota counted in task clue occurrences.
+
+---
+
+### Marginal
+
+The one-dimensional total of a joint distribution after summing over the other
+dimensions. The operation matrix is a marginal: it counts every operation
+across all tasks, ignoring the target category, the answer meaning, and the
+other operations the task carries. `Distinct from:` a **target-and-answer
+combination**, which is the combination before the sum. A marginal row can pass
+while the combination has no witness.
 
 ---
 

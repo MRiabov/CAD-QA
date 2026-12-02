@@ -158,6 +158,17 @@ a complete `no_cover` after all candidates were searched sets the hard maximum.
 no retryable stop detail records `unknown` and is scored in the next round; it
 is not recorded as a settled `no_request`.
 
+`test_03b_operation_preference` — every candidate fact names its clue
+operation; the three centroid axes are one centroid operation, a volume change
+is a volume operation, and an angle relation and an angle property are the same
+angle operation. The request lists the step's underfilled operation rows ranked
+by `remaining / candidate_target`; a filled row is omitted, and a tie follows
+`fill.operation_preference` then the vocabulary order. The cover search tries a
+preferred operation's facts before the broad-to-narrow order and falls back
+when no fact carries it. The dev key and the question memo key include the
+preference, so a changed order is not answered from a unit or memo built under
+another order.
+
 ## Implementation map
 
 | Contract test | Implementation |
@@ -188,6 +199,7 @@ is not recorded as a settled `no_request`.
 | `test_03b_step_quota_is_a_fill_dimension` | `Test03bStepQuotaIsAFillDimension`. |
 | `test_03b_budget_cut_does_not_cap_the_cell` | `TestUpperBoundHonorsCompletionStatus` covers the completion status; the probe's demanded-step path is pinned by the same rule. |
 | `test_03b_unknown_construction_is_not_settled` | missing; the construction stop now records a completion status, but the ledger-side `unknown` ruling is still TG-31's follow-up. |
+| `test_03b_operation_preference` | `TestOperationOfCollapsesParameters`, `TestFactVocabularyNamesAnOperation`, `TestCoverSearchPrefersTheOperationOrder`, and `TestCoverSearchFallsBackWhenThePreferenceIsImpossible`; the dev-key assertion is in `Test03bDevKeyNamesTheStructuralInputs`. |
 
 ## What this does not prove
 

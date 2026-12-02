@@ -1037,17 +1037,17 @@ func sortedKeys[T ~string](values map[T]struct{}) []T {
 // Task-clue measurement names. They are the task-level reading, not the graph
 // column name.
 const (
-	measurementArea         = "area"
-	measurementLength       = "length"
-	measurementVolume       = "volume"
-	measurementVolumeChange = "volume_change"
-	measurementAngle        = "angle"
-	measurementFaceCount    = "face_count"
-	measurementEdgeCount    = "edge_count"
-	measurementVertexCount  = "vertex_count"
-	measurementCentroidX    = "centroid_x"
-	measurementCentroidY    = "centroid_y"
-	measurementCentroidZ    = "centroid_z"
+	measurementArea         = iocontracts.MeasurementArea
+	measurementLength       = iocontracts.MeasurementLength
+	measurementVolume       = iocontracts.MeasurementVolume
+	measurementVolumeChange = iocontracts.MeasurementVolumeChange
+	measurementAngle        = iocontracts.MeasurementAngle
+	measurementFaceCount    = iocontracts.MeasurementFaceCount
+	measurementEdgeCount    = iocontracts.MeasurementEdgeCount
+	measurementVertexCount  = iocontracts.MeasurementVertexCount
+	measurementCentroidX    = iocontracts.MeasurementCentroidX
+	measurementCentroidY    = iocontracts.MeasurementCentroidY
+	measurementCentroidZ    = iocontracts.MeasurementCentroidZ
 )
 
 // relationTypes are the named relations a P0-W4a relation fact may use. A

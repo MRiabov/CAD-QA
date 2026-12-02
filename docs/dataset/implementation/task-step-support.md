@@ -199,6 +199,7 @@ type JointSupportRow struct {
 	WitnessProgramSHA256   *string          `parquet:"witness_program_sha256,optional"`
 	WitnessClueTypes       []ClueType       `parquet:"witness_clue_types,list"`
 	WitnessReductionForms  []ReductionForm  `parquet:"witness_reduction_forms,list"`
+	WitnessOperations      []ClueOperation  `parquet:"witness_operations,list"`
 }
 ```
 
@@ -207,6 +208,14 @@ type and reduction form (`TG-32`). A witness that relies on a clue type the
 constructor does not implement supports neither the joint row nor its marginal
 rows. `WitnessClueTypes` and `WitnessReductionForms` are the observed values the
 witness carried; they are not a demand tuple and are not planned.
+
+`WitnessOperations` is the ordered, deduplicated set of clue operations the
+witness applied ([`glossary.md`](../../glossary.md#clue-operation)), including a
+reference binding's measured predicate. A categorical reference filter
+(`face_surface_kind`, `position`) names an attribute and adds no operation. The
+set is the support the operation balance target is normalized over; it is not a
+count, a share, or a demand. An operation absent from every supported row at a
+step has no target at that step and is reported as unproven, not demanded.
 
 The support row is split-independent: the fixtures do not belong to a release
 split. The **planned cell** adds the split after `03a` intersects this table

@@ -151,7 +151,10 @@ meaning, and task reasoning step count. The dataset does not use task families,
 task types, or task patterns. Target category is a coverage dimension. Clue
 reduction form is a coverage dimension in P0 and gains a balance target in P1.
 Clue type, answer meaning, and answer format are coverage and balance
-dimensions. Task reasoning step count has a coverage and target-mix requirement.
+dimensions. Clue operation is a balance dimension in P1: the release balances
+the geometric operation mix at each task reasoning step count by occurrence, and
+the target-and-answer cell remains the coverage unit. Task reasoning step count
+has a coverage and target-mix requirement.
 
 Coverage and balance are checked at each task reasoning step count, not only
 over the whole release. A value that appears only at one task reasoning step

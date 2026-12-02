@@ -193,6 +193,16 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		t.Fatal("the subset did not change the dev key")
 	}
 
+	otherOperations := devTestRequests()
+	otherOperations[0].preferredOperations = []iocontracts.ClueOperation{iocontracts.OperationLength}
+	operationKey, err := devKey(devTestProgram(), "graph-identity", plan, census, otherOperations)
+	if err != nil {
+		t.Fatalf("other operations: %v", err)
+	}
+	if operationKey == base {
+		t.Fatal("the operation preference did not change the dev key")
+	}
+
 	for _, change := range []struct {
 		name   string
 		schema definitionDevKeySchemas

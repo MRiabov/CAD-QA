@@ -140,6 +140,8 @@ func planSupportFromRows(rows []iocontracts.TaskReasoningStepSupportRow, jointRo
 		clueTypesByStep:      map[int][]iocontracts.ClueType{},
 		reductionFormsByStep: map[int][]iocontracts.ClueReductionForm{},
 		jointByStep:          map[int][]jointCell{},
+		operationsByCell:     map[int]map[jointCell][]iocontracts.ClueOperation{},
+		operationsByStep:     map[int][]iocontracts.ClueOperation{},
 	}
 	for _, row := range jointRows {
 		if !row.Supported {
@@ -158,6 +160,15 @@ func planSupportFromRows(rows []iocontracts.TaskReasoningStepSupportRow, jointRo
 		if !seen {
 			support.jointByStep[step] = append(cells, cell)
 		}
+		if support.operationsByCell[step] == nil {
+			support.operationsByCell[step] = map[jointCell][]iocontracts.ClueOperation{}
+		}
+		operations := support.operationsByCell[step][cell]
+		for _, operation := range row.WitnessOperations {
+			operations = appendUniqueValue(operations, operation)
+			support.operationsByStep[step] = appendUniqueValue(support.operationsByStep[step], operation)
+		}
+		support.operationsByCell[step][cell] = operations
 	}
 	stepSet := map[int]struct{}{}
 	for _, row := range rows {

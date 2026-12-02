@@ -29,6 +29,10 @@ type constructionRequest struct {
 	// preferredClueTypes is a soft hint, not a guarantee. Clue type and clue
 	// reduction form are outputs; selection balances the observed counts (Q4).
 	preferredClueTypes []iocontracts.ClueType
+	// preferredOperations is the operation-preference pilot: a soft order for
+	// the cover search's fact list. It is empty for a probe or a support witness,
+	// which must measure the standard search.
+	preferredOperations []iocontracts.ClueOperation
 	// harvestSteps are the shorter step rows with their remaining capacity. The
 	// search may emit a first-cover chain at one of these steps; it never emits a
 	// longer chain and never reduces the target row. The pass accepts at most

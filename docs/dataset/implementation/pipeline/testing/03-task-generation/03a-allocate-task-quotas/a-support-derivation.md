@@ -76,6 +76,17 @@ census the plan already carries: a plan with and without the joint row decodes
 the same `02c` parts and performs no CadQuery execution, and the joint work does
 not grow with the dimension product.
 
+`test_03a_joint_witness_operations` — a supported joint row names the ordered,
+deduplicated clue operations its witness applied, including a comparison’s
+reference predicate; a categorical reference filter adds no operation. An
+operation that appears in no supported row at a step has no operation target at
+that step and is reported as unproven, not demanded.
+
+`test_03a_operation_quota_targets` — the operation volume is
+`release_tasks × (step - 1)`, the owner weights normalize over the admitted
+witness operations at the step, and the row carries the coverage floor. An
+operation that only an unadmitted cell carries gets no target.
+
 `test_03a_p1_step_rows` — a policy whose step set reaches 10 writes rows
 through step 10; a 1–5 policy table has no row above step 5. A plan that
 declares 7–9 needs a policy whose step set includes them and plans those

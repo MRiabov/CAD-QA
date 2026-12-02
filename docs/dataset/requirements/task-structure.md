@@ -562,6 +562,7 @@ The task's properties are recorded for different reasons:
 |---|---|
 | Task target category | Coverage and release diversity |
 | Task clue type | Coverage and balance |
+| Clue operation | Balance target mix at each task reasoning step count |
 | Clue reduction form | Coverage in P0; balance target in P1 |
 | Answer meaning | Coverage and balance |
 | Answer format | Coverage and balance |
@@ -665,10 +666,18 @@ only the values it implements.
 | Answer format | Every supported format appears. | Between half and twice its conditional release share. | Each format 5-25% of tasks. |
 | Answer meaning | Every supported meaning appears. | Between half and twice its conditional release share. | Each meaning 1-10% of tasks. |
 | Clue type | Every supported clue type appears. | Between half and twice its conditional release share. | No clue type above 25% of task clues. |
+| Clue operation | Every supported operation appears. | Between half and twice its conditional release share. | The weighted operation mix at each task reasoning step count. |
 | Clue reduction form | Every supported form appears. | Between half and twice its conditional release share. | Equal share among the supported forms. |
 
 Answer format and answer meaning shares are over tasks. Clue type shares are
-over task clues, because one task can contain several task clues.
+over task clues, because one task can contain several task clues. Clue
+operation shares are over clue-operation occurrences: one task applies every
+operation its clues carry, including a reference predicate, and the conditional
+release share is the owner weight normalized over the operations the step
+supports. The weighted share replaces the equal-share default for this row; the
+half-to-twice range still applies to that share. The release check for this row
+is deferred in the 2026-12-02 generator cut: until it lands, the mix is enforced
+in fill and selection and reported from the definitions, not by `05`.
 
 The numbers in this table are the defaults. The release instance is the root
 `balance.yaml`, which records the policy that produced a release.

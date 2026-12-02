@@ -103,7 +103,7 @@ func TestCoverSearchHarvestsFirstCoverWhenWanted(t *testing.T) {
 		syntheticFact("weak", 4, 0, 1),
 	}
 	target, harvests, exhausted, _ := searchChainWithHarvest(
-		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, map[int]bool{2: true},
+		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, map[int]bool{2: true}, nil,
 	)
 	if exhausted {
 		t.Fatalf("the short coverage exhausted the search")
@@ -116,7 +116,7 @@ func TestCoverSearchHarvestsFirstCoverWhenWanted(t *testing.T) {
 	}
 	// With no demand at that step, the same dead end is not harvested.
 	_, unwelcome, _, _ := searchChainWithHarvest(
-		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, nil,
+		possible, group, facts, testProjection(4, "0"), 0, 2, 1000, 1, nil, nil,
 	)
 	if len(unwelcome) != 0 {
 		t.Fatalf("harvested %d steps without demand", len(unwelcome))

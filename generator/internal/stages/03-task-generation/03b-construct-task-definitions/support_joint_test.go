@@ -28,6 +28,7 @@ func TestJointSupportNeedsOneWitness(t *testing.T) {
 			witness:    "face-area-witness",
 			clueTypes:  []iocontracts.ClueType{iocontracts.ClueRelation},
 			reductions: []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered},
+			operations: []iocontracts.ClueOperation{iocontracts.OperationArea, iocontracts.OperationCentroid},
 		},
 	}
 	rows, err := jointSupportRows(values, []int{3}, observed, joint, nil)
@@ -57,6 +58,11 @@ func TestJointSupportNeedsOneWitness(t *testing.T) {
 	if len(faceArea.WitnessClueTypes) != 1 || faceArea.WitnessClueTypes[0] != iocontracts.ClueRelation {
 		t.Fatalf("face/area clue types = %v", faceArea.WitnessClueTypes)
 	}
+	if len(faceArea.WitnessOperations) != 2 ||
+		faceArea.WitnessOperations[0] != iocontracts.OperationArea ||
+		faceArea.WitnessOperations[1] != iocontracts.OperationCentroid {
+		t.Fatalf("face/area witness operations = %v", faceArea.WitnessOperations)
+	}
 	if _, ok := supported[jointKey{category: iocontracts.TargetOperation, meaning: iocontracts.AnswerArea, step: 3}]; ok {
 		t.Fatalf("operation/area is supported without a joint witness")
 	}
@@ -85,5 +91,73 @@ func TestObserveDefinitionRejectsAnUnimplementedClue(t *testing.T) {
 	}
 	if len(joint) != 0 {
 		t.Fatalf("an unimplemented-clue witness wrote %d joint rows", len(joint))
+	}
+}
+
+// TestObserveDefinitionRecordsClueOperations pins OM2: a joint witness names
+// the operations it applied, including a reference binding's measured
+// predicate, and a categorical reference filter adds no operation.
+func TestObserveDefinitionRecordsClueOperations(t *testing.T) {
+	implemented := implementedVocabularySet([]iocontracts.SupportValue{
+		{Dimension: iocontracts.SupportClueType, Value: string(iocontracts.ClueComparison)},
+		{Dimension: iocontracts.SupportClueType, Value: string(iocontracts.ClueRelation)},
+		{Dimension: iocontracts.SupportClueReductionForm, Value: string(iocontracts.ReductionFiltered)},
+	})
+	reduction := iocontracts.ReductionFiltered
+	definition := iocontracts.TaskDefinition{
+		TargetCategory:         iocontracts.TargetFace,
+		AnswerMeaning:          iocontracts.AnswerArea,
+		NativeAnswerFormat:     iocontracts.FormatNumber,
+		TaskReasoningStepCount: 3,
+		TaskClues: []iocontracts.TaskClue{
+			{
+				ClueType: iocontracts.ClueComparison,
+				Check: iocontracts.ClueCheck{Comparison: &iocontracts.ComparisonCheck{
+					Measurement: iocontracts.MeasurementCentroidX,
+					Comparator:  "lt",
+					Reference: iocontracts.BindingRef{
+						ValueKind: "filtered",
+						Predicate: &iocontracts.PropertyCheck{
+							Measurement: iocontracts.MeasurementArea,
+							Comparator:  "gt",
+						},
+					},
+				}},
+				Result: iocontracts.ClueResult{ClueReductionForm: &reduction},
+			},
+			{
+				// The same reference predicate must not add a second support
+				// value; the row is a set, not a multiset.
+				ClueType: iocontracts.ClueComparison,
+				Check: iocontracts.ClueCheck{Comparison: &iocontracts.ComparisonCheck{
+					Measurement: iocontracts.MeasurementArea,
+					Comparator:  "gt",
+					Reference: iocontracts.BindingRef{
+						ValueKind: "filtered",
+						FaceSurfaceKind: func() *string {
+							attributeValue := "cylinder"
+							return &attributeValue
+						}(),
+					},
+				}},
+				Result: iocontracts.ClueResult{ClueReductionForm: &reduction},
+			},
+		},
+	}
+	observed := map[supportKey]supportObservation{}
+	joint := map[jointKey]jointObservation{}
+	observeDefinition(observed, joint, implemented, "witness", definition)
+	observation, ok := joint[jointKey{category: iocontracts.TargetFace, meaning: iocontracts.AnswerArea, step: 3}]
+	if !ok {
+		t.Fatal("the witness wrote no joint row")
+	}
+	want := []iocontracts.ClueOperation{iocontracts.OperationCentroid, iocontracts.OperationArea}
+	if len(observation.operations) != len(want) {
+		t.Fatalf("witness operations = %v, want %v", observation.operations, want)
+	}
+	for index := range want {
+		if observation.operations[index] != want[index] {
+			t.Fatalf("witness operations = %v, want %v", observation.operations, want)
+		}
 	}
 }

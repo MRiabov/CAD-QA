@@ -63,9 +63,11 @@ The selection runs three passes and one repair:
 2. **Balance.** The pass ranks by the balance score with
    `release_target_count` as the target. A candidate whose action would push a
    split, step, target category, answer meaning, or answer format row above its
-   `release_maximum` is skipped: those are hard rows. Clue type and clue
-   reduction form are soft rows; they add `soft_penalty` but never skip the
-   candidate. The pass takes the best candidate while the score is positive,
+   `release_maximum` is skipped: those are hard rows. Clue type, clue
+   reduction form, and operation are soft rows; they add `soft_penalty` but
+   never skip the candidate. The operation row counts clue-operation
+   occurrences, so a candidate that carries an under-target operation ranks
+   above one that does not. The pass takes the best candidate while the score is positive,
    until the release task target or the split task target is reached.
 3. **Volume.** The pass takes the best candidate with no hard-row violation,
    even when the balance score is zero or negative, until the release task

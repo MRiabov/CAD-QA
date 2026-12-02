@@ -30,6 +30,10 @@ const (
 	DimensionClueReductionForm QuotaDimension = "clue_reduction_form"
 	DimensionAnswerMeaning     QuotaDimension = "answer_meaning"
 	DimensionAnswerFormat      QuotaDimension = "answer_format"
+	// DimensionOperation counts clue-operation occurrences at a step. It is a
+	// balance row, not a task dimension: one task contributes every operation
+	// its clues apply.
+	DimensionOperation QuotaDimension = "operation"
 )
 
 // QuotaPriority is the allocation priority.
@@ -78,6 +82,51 @@ const (
 	ClueAggregation ClueType = "aggregation"
 	ClueProvenance  ClueType = "provenance"
 )
+
+// ClueOperation is the geometric operation a clue predicate applies,
+// independent of the clue type that states it. The balance plan calls it the
+// operation; the code name qualifies it because a CadQuery operation is a
+// different thing.
+type ClueOperation string
+
+const (
+	OperationCentroid    ClueOperation = "centroid"
+	OperationArea        ClueOperation = "area"
+	OperationLength      ClueOperation = "length"
+	OperationVolume      ClueOperation = "volume"
+	OperationAngle       ClueOperation = "angle"
+	OperationHasEdge     ClueOperation = "has_edge"
+	OperationAdjacentTo  ClueOperation = "adjacent_to"
+	OperationProvenance  ClueOperation = "provenance"
+	OperationCategorical ClueOperation = "categorical"
+)
+
+// ClueOperations returns the closed clue-operation vocabulary in declaration
+// order. The order is the order a policy may refer to when it declares no
+// preference of its own.
+func ClueOperations() []ClueOperation {
+	return []ClueOperation{
+		OperationCentroid,
+		OperationArea,
+		OperationLength,
+		OperationVolume,
+		OperationAngle,
+		OperationHasEdge,
+		OperationAdjacentTo,
+		OperationProvenance,
+		OperationCategorical,
+	}
+}
+
+// IsClueOperation reports whether a value is in the closed vocabulary.
+func IsClueOperation(value ClueOperation) bool {
+	for _, known := range ClueOperations() {
+		if value == known {
+			return true
+		}
+	}
+	return false
+}
 
 // ClueReductionForm describes how a clue's reference is reduced.
 type ClueReductionForm string

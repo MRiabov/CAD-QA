@@ -8,6 +8,8 @@ import (
 	"sort"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
 // Split is a release split name.
@@ -110,6 +112,11 @@ type FillBalancePolicy struct {
 	AttemptBudget              int `yaml:"attempt_budget"`
 	SearchBudget               int `yaml:"search_budget"`
 	ExplorationBudget          int `yaml:"exploration_budget"`
+	// OperationPreference is the ordered clue operations the cover search tries
+	// first. It is the operation-preference pilot: a soft order, not a target.
+	// An empty list leaves the broad-to-narrow fact order untouched
+	// (d-fill-scheduler.md#request-shape).
+	OperationPreference []iocontracts.ClueOperation `yaml:"operation_preference"`
 	// ProgramAttemptCeiling bounds one program's witnesses in one plan
 	// revision. Zero is unlimited; a positive value is a hard ceiling beside
 	// the per-request budget.
@@ -313,6 +320,16 @@ func (p BalancePolicy) Validate() error {
 	}
 	if p.Fill.CellAttemptShare <= 0 || p.Fill.CellAttemptShare > 1 {
 		return fmt.Errorf("fill.cell_attempt_share is %g, want a share in (0, 1]", p.Fill.CellAttemptShare)
+	}
+	seenOperations := map[iocontracts.ClueOperation]struct{}{}
+	for _, operation := range p.Fill.OperationPreference {
+		if !iocontracts.IsClueOperation(operation) {
+			return fmt.Errorf("fill.operation_preference names unknown operation %q", operation)
+		}
+		if _, seen := seenOperations[operation]; seen {
+			return fmt.Errorf("fill.operation_preference repeats operation %q", operation)
+		}
+		seenOperations[operation] = struct{}{}
 	}
 	for name, dimension := range p.Dimensions {
 		if err := dimension.validate(name); err != nil {

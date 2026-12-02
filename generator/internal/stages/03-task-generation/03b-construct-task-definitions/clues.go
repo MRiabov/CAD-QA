@@ -54,6 +54,7 @@ type evaluatedClue struct {
 // factSpec is one clue the fact vocabulary can state, without its extension.
 type factSpec struct {
 	clueType  iocontracts.ClueType
+	operation iocontracts.ClueOperation
 	check     iocontracts.ClueCheck
 	reference *iocontracts.BindingRef
 }

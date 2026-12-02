@@ -121,6 +121,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 	bookkeeping := newPromptBookkeeping()
 	harvestAccepted := 0
 	for _, request := range requests {
+		pass.preferredOperations = request.preferredOperations
 		if request.probe {
 			if request.attemptBudget < 1 || !pass.canAttempt() {
 				continue

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
 func TestLoadBalancePolicy(t *testing.T) {
@@ -121,5 +123,26 @@ func TestBalancePolicyRejectsBadShares(t *testing.T) {
 	}
 	if err := policy.Validate(); err == nil {
 		t.Fatal("split shares summing above 1 were accepted")
+	}
+}
+
+// TestOperationPreferenceIsAClosedVocabulary pins the pilot knob: the policy may
+// name only the declared clue operations, and the P1 policy names each once.
+func TestOperationPreferenceIsAClosedVocabulary(t *testing.T) {
+	root := moduleRoot(t)
+	policy, err := LoadBalancePolicy(filepath.Join(root, "config", "p1", "balance.yaml"))
+	if err != nil {
+		t.Fatalf("load p1 balance policy: %v", err)
+	}
+	if got, want := len(policy.Fill.OperationPreference), len(iocontracts.ClueOperations()); got != want {
+		t.Fatalf("operation_preference names %d operations, want the closed %d", got, want)
+	}
+	policy.Fill.OperationPreference = append(policy.Fill.OperationPreference, "centroid_x")
+	if err := policy.Validate(); err == nil {
+		t.Fatal("an unknown operation was accepted")
+	}
+	policy.Fill.OperationPreference = []iocontracts.ClueOperation{iocontracts.OperationArea, iocontracts.OperationArea}
+	if err := policy.Validate(); err == nil {
+		t.Fatal("a repeated operation was accepted")
 	}
 }

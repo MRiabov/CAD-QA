@@ -120,12 +120,12 @@ func reconcileLedgerAccepted(ledger *iocontracts.TargetLedger, plan iocontracts.
 			continue
 		}
 		seen[definition.TaskID] = struct{}{}
-		for _, ref := range refsForDefinition(definition) {
-			position, ok := index[ref]
+		for _, contribution := range contributionsForDefinition(definition) {
+			position, ok := index[contribution.ref]
 			if !ok {
 				continue
 			}
-			ledger.Rows[position].AcceptedCount++
+			ledger.Rows[position].AcceptedCount += contribution.count
 			ledger.Rows[position].PipelineStage = iocontracts.Stem03bConstructTaskDefinitions
 		}
 	}
@@ -164,12 +164,12 @@ func applyAcceptedDefinitions(ledger *iocontracts.TargetLedger, plan iocontracts
 			continue
 		}
 		seen[definition.TaskID] = struct{}{}
-		for _, ref := range refsForDefinition(definition) {
-			position, ok := index[ref]
+		for _, contribution := range contributionsForDefinition(definition) {
+			position, ok := index[contribution.ref]
 			if !ok {
 				continue
 			}
-			ledger.Rows[position].AcceptedCount++
+			ledger.Rows[position].AcceptedCount += contribution.count
 			ledger.Rows[position].PipelineStage = iocontracts.Stem03bConstructTaskDefinitions
 		}
 	}
@@ -303,15 +303,23 @@ func planTargetFor(plan iocontracts.TaskQuotaPlan, ref iocontracts.QuotaTargetRe
 	return iocontracts.QuotaTarget{}, false
 }
 
-// refsForDefinition names every ledger row one accepted definition fills: its
-// split, task reasoning step count, target category, answer meaning, answer
-// format, clue types, and clue reduction forms.
-func refsForDefinition(definition iocontracts.TaskDefinition) []iocontracts.QuotaTargetRef {
+// quotaContribution is one ledger row and how much one accepted definition
+// adds to it. A clue type and a reduction form are incidence (count one per
+// definition); an operation is an occurrence count, because a task with three
+// centroid predicates applies the centroid operation three times.
+type quotaContribution struct {
+	ref   iocontracts.QuotaTargetRef
+	count int
+}
+
+// contributionsForDefinition names every ledger row one accepted definition
+// fills and the amount it fills.
+func contributionsForDefinition(definition iocontracts.TaskDefinition) []quotaContribution {
 	base := iocontracts.QuotaTargetRef{
 		Split:                  definition.Split,
 		TaskReasoningStepCount: definition.TaskReasoningStepCount,
 	}
-	refs := map[iocontracts.QuotaTargetRef]struct{}{}
+	counts := map[iocontracts.QuotaTargetRef]int{}
 	add := func(dimension iocontracts.QuotaDimension, value string) {
 		if value == "" {
 			return
@@ -319,23 +327,39 @@ func refsForDefinition(definition iocontracts.TaskDefinition) []iocontracts.Quot
 		ref := base
 		ref.QuotaDimension = dimension
 		ref.DimensionValue = value
-		refs[ref] = struct{}{}
+		counts[ref]++
 	}
 	add(iocontracts.DimensionTargetCategory, string(definition.TargetCategory))
 	add(iocontracts.DimensionAnswerMeaning, string(definition.AnswerMeaning))
 	add(iocontracts.DimensionAnswerFormat, string(definition.AnswerFormat))
+	clueTypes := map[iocontracts.ClueType]struct{}{}
+	reductionForms := map[iocontracts.ClueReductionForm]struct{}{}
 	for _, entry := range definition.ClueReductionFormProfile {
-		add(iocontracts.DimensionClueType, string(entry.ClueType))
-		if entry.ClueReductionForm != nil {
-			add(iocontracts.DimensionClueReductionForm, string(*entry.ClueReductionForm))
+		if _, seen := clueTypes[entry.ClueType]; !seen {
+			clueTypes[entry.ClueType] = struct{}{}
+			add(iocontracts.DimensionClueType, string(entry.ClueType))
+		}
+		if entry.ClueReductionForm == nil {
+			continue
+		}
+		form := *entry.ClueReductionForm
+		if _, seen := reductionForms[form]; seen {
+			continue
+		}
+		reductionForms[form] = struct{}{}
+		add(iocontracts.DimensionClueReductionForm, string(form))
+	}
+	for _, clue := range definition.TaskClues {
+		for _, operation := range iocontracts.OperationsOfCheck(clue.Check) {
+			add(iocontracts.DimensionOperation, string(operation))
 		}
 	}
-	result := make([]iocontracts.QuotaTargetRef, 0, len(refs))
-	for ref := range refs {
-		result = append(result, ref)
+	result := make([]quotaContribution, 0, len(counts))
+	for ref, count := range counts {
+		result = append(result, quotaContribution{ref: ref, count: count})
 	}
 	sort.Slice(result, func(left, right int) bool {
-		return lessQuotaTargetRef(result[left], result[right])
+		return lessQuotaTargetRef(result[left].ref, result[right].ref)
 	})
 	return result
 }

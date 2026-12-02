@@ -27,6 +27,9 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 	specs = append(specs, comparisonSpecs(graph, projection)...)
 	specs = append(specs, angleRelationSpecs(graph, projection)...)
 	specs = append(specs, provenanceSpecs(graph, projection)...)
+	for index := range specs {
+		specs[index].operation = iocontracts.OperationOf(specs[index].check)
+	}
 	return specs, nil
 }
 

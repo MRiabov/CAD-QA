@@ -87,6 +87,21 @@ fill:
   program_attempt_ceiling: 500
   # One request's share of the per-program attempt ceiling.
   cell_attempt_share: 0.5
+  # Tie-break order for the operation preference. The fill scheduler ranks the
+  # step's operation rows by normalized deficit; this list decides a tie and
+  # the initial batch. It is not the target: the target is the operation quota
+  # row, and a filled row drops out of the preference.
+  # See plans/dec/02/operation-balance-final.md section 4.
+  operation_preference:
+    - length
+    - angle
+    - has_edge
+    - volume
+    - adjacent_to
+    - categorical
+    - area
+    - provenance
+    - centroid
 
 # A dimension may carry `values: {<value>: {min, max, target}}` to override one
 # value. Absent `min`, `max`, and `target` take the dimension meaning above.
@@ -100,6 +115,32 @@ dimensions:
   # Over clue occurrences.
   clue_type:
     max: 0.25
+
+  # Over clue-operation occurrences (a task counts every operation its clues
+  # apply, including a reference predicate). The values are weights expressed
+  # as shares in [0, 1]; the allocator normalizes them over the operations
+  # supported at each step, so only the ratios matter. A missing weight is 1.
+  # There is no absolute cap. The release range check is deferred.
+  operation:
+    values:
+      centroid:
+        target: 0.39
+      area:
+        target: 0.13
+      length:
+        target: 0.13
+      angle:
+        target: 0.13
+      volume:
+        target: 0.065
+      has_edge:
+        target: 0.039
+      adjacent_to:
+        target: 0.039
+      provenance:
+        target: 0.039
+      categorical:
+        target: 0.039
 
   # Over tasks.
   answer_format:

@@ -63,7 +63,10 @@ type constructionPass struct {
 	memo            *questionMemo
 	costs           []constructionCost
 	currentWanted   map[int]bool
-	pendingHarvests []iocontracts.TaskDefinition
+	// preferredOperations is the current request's operation-preference pilot
+	// order. An empty list keeps the standard broad-to-narrow fact order.
+	preferredOperations []iocontracts.ClueOperation
+	pendingHarvests     []iocontracts.TaskDefinition
 }
 
 // constructionCost is one attempt's observed search size, so the cost constants
@@ -287,7 +290,7 @@ func (p *constructionPass) searchCover(projected *projection, witness, clueSteps
 	}
 	chain, harvests, exhausted, expansions := searchChainWithHarvest(
 		possible, group, facts, projected, witness, clueSteps, maxExpansions,
-		answerStepCount(projected.meaning), p.currentWanted,
+		answerStepCount(projected.meaning), p.currentWanted, p.preferredOperations,
 	)
 	p.recordCost(func(sample *constructionCost) { sample.Expansions = expansions })
 	if exhausted {
@@ -370,7 +373,7 @@ func (p *constructionPass) constructGiven(projected *projection, clues []iocontr
 		if err != nil {
 			return iocontracts.TaskDefinition{}, &rejection{reason: "internal", detail: err.Error()}, nil
 		}
-		spec := factSpec{clueType: clue.ClueType, check: clue.Check}
+		spec := factSpec{clueType: clue.ClueType, check: clue.Check, operation: iocontracts.OperationOf(clue.Check)}
 		if reference, ok := referenceOfCheck(clue.Check); ok {
 			spec.reference = &reference
 		}

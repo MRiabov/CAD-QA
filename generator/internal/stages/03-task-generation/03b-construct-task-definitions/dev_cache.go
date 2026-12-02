@@ -89,16 +89,17 @@ type definitionDevKeyDocument struct {
 // budgets the scheduler assigned. The list is exactly what the pass attempts, so
 // a plan change that moves no request reuses the unit.
 type definitionRequest struct {
-	Steps             int           `json:"steps"`
-	Category          string        `json:"target_category"`
-	Meaning           string        `json:"answer_meaning"`
-	Format            string        `json:"answer_format"`
-	Quota             int           `json:"quota"`
-	AttemptBudget     int           `json:"attempt_budget"`
-	SearchBudget      int           `json:"search_budget"`
-	PreferredClueType []string      `json:"preferred_clue_types"`
-	HarvestSteps      []harvestStep `json:"harvest_steps,omitempty"`
-	HarvestCap        int           `json:"harvest_cap,omitempty"`
+	Steps              int           `json:"steps"`
+	Category           string        `json:"target_category"`
+	Meaning            string        `json:"answer_meaning"`
+	Format             string        `json:"answer_format"`
+	Quota              int           `json:"quota"`
+	AttemptBudget      int           `json:"attempt_budget"`
+	SearchBudget       int           `json:"search_budget"`
+	PreferredClueType  []string      `json:"preferred_clue_types"`
+	PreferredOperation []string      `json:"preferred_operations,omitempty"`
+	HarvestSteps       []harvestStep `json:"harvest_steps,omitempty"`
+	HarvestCap         int           `json:"harvest_cap,omitempty"`
 }
 
 // definitionStep is one task reasoning step count with its subset assignment.
@@ -148,16 +149,17 @@ func definitionDevKeyFor(program ProgramGraph, graphIdentity string, plan iocont
 	stepSet := map[int]struct{}{}
 	for _, request := range requests {
 		document.Requests = append(document.Requests, definitionRequest{
-			Steps:             request.steps,
-			Category:          string(request.category),
-			Meaning:           string(request.meaning),
-			Format:            string(request.format),
-			Quota:             request.quota,
-			AttemptBudget:     request.attemptBudget,
-			SearchBudget:      request.searchBudget,
-			PreferredClueType: clueTypeNames(request.preferredClueTypes),
-			HarvestSteps:      sortedHarvestSteps(request.harvestSteps),
-			HarvestCap:        request.harvestCap,
+			Steps:              request.steps,
+			Category:           string(request.category),
+			Meaning:            string(request.meaning),
+			Format:             string(request.format),
+			Quota:              request.quota,
+			AttemptBudget:      request.attemptBudget,
+			SearchBudget:       request.searchBudget,
+			PreferredClueType:  clueTypeNames(request.preferredClueTypes),
+			PreferredOperation: operationNames(request.preferredOperations),
+			HarvestSteps:       sortedHarvestSteps(request.harvestSteps),
+			HarvestCap:         request.harvestCap,
 		})
 		stepSet[request.steps] = struct{}{}
 		for step, count := range request.harvestSteps {
@@ -194,6 +196,14 @@ func sortedHarvestSteps(steps map[int]int) []harvestStep {
 }
 
 func clueTypeNames(values []iocontracts.ClueType) []string {
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, string(value))
+	}
+	return names
+}
+
+func operationNames(values []iocontracts.ClueOperation) []string {
 	names := make([]string, 0, len(values))
 	for _, value := range values {
 		names = append(names, string(value))
