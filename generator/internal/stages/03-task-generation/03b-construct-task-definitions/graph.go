@@ -659,6 +659,19 @@ func (g *graphView) referenceSet(reference iocontracts.BindingRef) ([]uuid.UUID,
 // referenceSetFor resolves a reference binding, including the set an earlier
 // task clue bound. bindings maps a clue ID to the set that clue bound.
 func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings map[string][]uuid.UUID) ([]uuid.UUID, error) {
+	if reference.ValueKind == "reference_set" {
+		if reference.ReferenceSetLabel == nil || *reference.ReferenceSetLabel == "" {
+			return nil, fmt.Errorf("a named reference set binding has no label")
+		}
+		if bindings == nil {
+			return nil, fmt.Errorf("named reference set %q has no resolved members", *reference.ReferenceSetLabel)
+		}
+		members, ok := bindings[*reference.ReferenceSetLabel]
+		if !ok {
+			return nil, fmt.Errorf("named reference set %q is not declared", *reference.ReferenceSetLabel)
+		}
+		return append([]uuid.UUID{}, members...), nil
+	}
 	if reference.ClueID != nil {
 		if reference.ValueKind != "selected_in_earlier_clue" {
 			return nil, fmt.Errorf("clue_id reference kind %q is not selected_in_earlier_clue", reference.ValueKind)

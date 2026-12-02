@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 9
-version: cadqa_prompt_v27
+schema_version: 11
+version: cadqa_prompt_v28
 
 namespaces:
   dataset:
@@ -246,6 +246,13 @@ namespaces:
           reference_sets: text
           category_label_plural: label.category_plural
 
+      dataset.reference_set.declaration:
+        variants:
+          - "{{subject}} is {{reference}}."
+        placeholders:
+          subject: text
+          reference: reference
+
       dataset.clue.group:
         variants:
           - "{{subject}}:"
@@ -374,6 +381,19 @@ namespaces:
           comparator_label: label.comparator
           value: number
 
+      # A named reference set's subject is a bare label phrase (`face R1`), so
+      # the possessive target sentence reads awkwardly. The set wording states
+      # the measurement the set carries instead (prompt-content.md section 4.3).
+      dataset.clue.property.threshold.set:
+        variants:
+          - "{{subject}} has {{article}} {{measurement_label}} {{comparator_label}} {{value}}."
+        placeholders:
+          subject: reference
+          article: text
+          measurement_label: label.metric
+          comparator_label: label.comparator
+          value: number
+
       dataset.clue.property.face_surface_kind:
         variants:
           - "{{subject}} is {{surface_kind_label}}."
@@ -405,6 +425,16 @@ namespaces:
           - "The {{measurement_label}} of {{subject}} lies between {{range_min}} and {{range_max}}."
         placeholders:
           subject: reference
+          measurement_label: label.metric
+          range_min: number
+          range_max: number
+
+      dataset.clue.property.range.set:
+        variants:
+          - "{{subject}} has {{article}} {{measurement_label}} between {{range_min}} and {{range_max}}."
+        placeholders:
+          subject: reference
+          article: text
           measurement_label: label.metric
           range_min: number
           range_max: number

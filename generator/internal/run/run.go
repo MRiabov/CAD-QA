@@ -16,6 +16,7 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
 	construct_task_definitions "github.com/MRiabov/CAD-QA/generator/internal/stages/03-task-generation/03b-construct-task-definitions"
+	render_prompt_and_choices "github.com/MRiabov/CAD-QA/generator/internal/stages/04-render-prompt-and-choices"
 )
 
 // ErrNotImplemented marks a pipeline stage whose thin body has not landed yet.
@@ -312,10 +313,10 @@ func componentVersions() iocontracts.ComponentVersions {
 		Constructor:                       construct_task_definitions.ConstructorVersion,
 		SupportDerivation:                 "1",
 		DeficitController:                 "1",
-		Renderer:                          "1",
+		Renderer:                          render_prompt_and_choices.RendererVersion,
 		Exporter:                          "1",
 		GraphSchema:                       build_cad_graph.GraphSchemaVersion,
-		TaskDefinitionSchema:              "cadqa-task-v3",
+		TaskDefinitionSchema:              construct_task_definitions.TaskDefinitionSchemaVersion,
 		ReleaseSchema:                     "cadqa-release-v1",
 		CadQuery:                          "2.8.0",
 		OCP:                               "7.8.0",

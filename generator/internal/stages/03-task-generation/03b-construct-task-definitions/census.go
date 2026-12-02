@@ -56,8 +56,12 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 	census.AnswerMeanings = sortedAnswerMeanings(answerMeanings)
 	census.ClueConstructors = clueConstructors(graph, categories)
 	census.ClueReductionForms[iocontracts.ClueProperty] = nil
-	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue}
-	census.ClueReductionForms[iocontracts.ClueComparison] = []iocontracts.ClueReductionForm{iocontracts.ReductionFiltered}
+	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{
+		iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue, iocontracts.ReductionNamedReferenceSet,
+	}
+	census.ClueReductionForms[iocontracts.ClueComparison] = []iocontracts.ClueReductionForm{
+		iocontracts.ReductionFiltered, iocontracts.ReductionNamedReferenceSet,
+	}
 	census.ClueReductionForms[iocontracts.ClueProvenance] = nil
 	census.StatesWithPointProbe = 0
 	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
@@ -80,8 +84,10 @@ func nativeFormatFor(meaning iocontracts.AnswerMeaning) iocontracts.AnswerFormat
 // maxStepsFor is the census's upper bound: m - 1 necessary clues, each with at
 // most one inline reference condition, plus the answer step. A value answer with
 // `m` distinct answers supports at most `2(m - 1) + 1` steps; an identity answer
-// uses the candidate count and supports at most `2(n - 1)`. The plan max, not
-// the census, decides which step counts are attempted.
+// uses the candidate count and supports at most `2(n - 1)`. A named reference
+// set replaces one inline reference with its declaration and set clues, which
+// maximumClueStepCount accounts for. The plan max, not the census, decides which
+// step counts are attempted.
 func maxStepsFor(projection *projection) int {
 	return maximumTaskSteps(projection)
 }

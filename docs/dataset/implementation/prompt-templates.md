@@ -347,8 +347,14 @@ table, the `reference_set_preamble` and `clue_block` placeholders in
 `dataset.prompt_shell`, and the `dataset.reference_set.preamble.one`,
 `dataset.reference_set.preamble.many`, and `dataset.clue.group` templates, so a
 multi-step reference presents one clue chain per subject (`prompt-content.md`
-§4.3). The CadQuery workplane-state template is retained for a face-derived
-workplane task; the program-stated frame form is rejected as a construction-only
+§4.3). Schema version 10 added the
+`dataset.reference_set.declaration` template, so a named set's defining
+condition is data like every other clue sentence. Schema version 11 added
+`dataset.clue.property.threshold.set` and `dataset.clue.property.range.set`, the
+set-subject measurement sentence, so a set clue reads `Face R1 has an area ...`
+instead of the possessive target sentence. The CadQuery workplane-state
+template is retained for a face-derived workplane task; the program-stated frame
+form is rejected as a construction-only
 shortcut (`DS-REQ-49`). The material-volume sign note adds the
 `material_sign_note` placeholder and the
 `dataset.prompt_shell.material_volume_sign` template. That is a schema change,
@@ -366,11 +372,14 @@ field. The selection is deterministic; it does not use an LLM.
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
+| Reference-set declaration | `dataset.reference_set.declaration` | A named set's declaration condition, the first item of the set's clue chain; `subject` is the set phrase without its determiner, capitalized, and `reference` is the declaration's rendered reference phrase. |
 | Clue chain header | `dataset.clue.group` | A named set's chain or the target's chain; `subject` is the chain's phrase without its determiner, capitalized. |
 | Target note | `dataset.target_note.<target_category>` | The target category has a note template; `edge` and `vertex` ship one. The note is rendered directly after the question, so a category with no note leaves no extra line. |
 | Question | `dataset.question.<answer_meaning>` | `answer_meaning` from the definition. |
-| Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`. |
-| Property clue, range | `dataset.clue.property.range` | `clue_type=property`, check has `range`. |
+| Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`, subject is the target. |
+| Property clue, range | `dataset.clue.property.range` | `clue_type=property`, check has `range`, subject is the target. |
+| Property clue, threshold, named-set subject | `dataset.clue.property.threshold.set` | `clue_type=property`, check has `threshold`, subject is a named reference set; `article` is the indefinite article for the metric. |
+| Property clue, range, named-set subject | `dataset.clue.property.range.set` | `clue_type=property`, check has `range`, subject is a named reference set; `article` is the indefinite article for the metric. |
 | Property clue, face surface kind | `dataset.clue.property.face_surface_kind` | `clue_type=property`, check is a categorical feature `face_surface_kind`. |
 | Property clue, direction | `dataset.clue.property.direction` | `clue_type=property`, check is the derived `angle` predicate against a program axis. |
 | Property clue, position | `dataset.clue.property.position` | `clue_type=property`, check is a categorical feature `position`. |

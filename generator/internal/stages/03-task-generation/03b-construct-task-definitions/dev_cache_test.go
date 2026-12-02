@@ -208,9 +208,9 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		schema definitionDevKeySchemas
 	}{
 		{"key schema", definitionDevKeySchemas{Key: "cadqa-03b-dev-v4", Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
-		{"definition schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: "cadqa-task-v4", Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
+		{"definition schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion + "-next", Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
 		{"answer schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: "cadqa-answer-v2", Vocabulary: ConstructorVocabularyVersion}},
-		{"vocabulary", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: "03b-vocabulary-v3"}},
+		{"vocabulary", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion + "-next"}},
 	} {
 		structural, err := definitionDevKeyFor(devTestProgram(), "graph-identity", plan, census, requests, change.schema)
 		if err != nil {

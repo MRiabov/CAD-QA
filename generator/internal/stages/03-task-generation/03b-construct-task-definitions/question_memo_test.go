@@ -114,16 +114,11 @@ func Test03bSearchMemoKeyIgnoresDemand(t *testing.T) {
 // exhausts the candidate space is proven_none; a search stopped by the
 // expansion cap is unknown, and only a larger cap retries it.
 func Test03bProvenNoneVsUnknown(t *testing.T) {
-	t.Run("an exhausted search is proven none", func(t *testing.T) {
+	t.Run("a request above the necessary-clue bound is proven none", func(t *testing.T) {
 		// Every face carries only an area, so the fact vocabulary is one scalar
-		// axis. The 10 and 30 faces are extremes: a single one-sided threshold
-		// keeps one of them and excludes the rest, and any second threshold on
-		// the same axis is redundant. A four-step target admits two clues with
-		// two reference conditions, three clues with one, or four plain clues;
-		// none of those can spend the extra steps on a necessary clue, so the
-		// search exhausts every branch for an extreme witness. The area-20 group
-		// is interior, and two thresholds do separate it, so its witnesses
-		// construct instead.
+		// axis. A step count above the graph's necessary-clue bound cannot be
+		// covered by any chain, so the search proves the cell absent without
+		// constructing, and the memo records proven_none rather than unknown.
 		graph, _ := syntheticGraph(t, []syntheticFace{
 			{area: 10},
 			{area: 20},
@@ -152,7 +147,7 @@ func Test03bProvenNoneVsUnknown(t *testing.T) {
 			category:      iocontracts.TargetFace,
 			meaning:       iocontracts.AnswerArea,
 			format:        iocontracts.FormatNumber,
-			steps:         4,
+			steps:         maximumClueStepCount(projected) + 1,
 			quota:         len(projected.rows),
 			attemptBudget: 20,
 			searchBudget:  testConstructionLimits.Expansions,

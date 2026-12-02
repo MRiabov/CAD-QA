@@ -26,11 +26,12 @@ func renderChoiceBlock(
 	if !ok {
 		return nil, nil, errors.New("prompts.yaml has no dataset.choice.description template")
 	}
+	numbers := presentedClueNumbers(definition)
 	lines := make([]string, 0, len(definition.ChoicePool))
 	descriptions := make([]string, 0, len(definition.ChoicePool))
 	seen := map[string]string{}
 	for _, entry := range definition.ChoicePool {
-		description, err := renderChoiceDescription(dataset, definition.TargetCategory, definition.TargetBinding, entry, seed)
+		description, err := renderChoiceDescription(dataset, definition.TargetCategory, definition.TargetBinding, entry, seed, numbers)
 		if err != nil {
 			return nil, nil, fmt.Errorf("choice %s: %w", entry.Label, err)
 		}
@@ -70,6 +71,7 @@ func renderChoiceDescription(
 	targetBinding iocontracts.TargetBinding,
 	entry iocontracts.ChoicePoolEntry,
 	seed uint64,
+	numbers clueNumbering,
 ) (string, error) {
 	if entry.DescriptionPoint != nil {
 		return renderChoiceCentroid(dataset, targetCategory, targetBinding, *entry.DescriptionPoint, seed)
@@ -79,7 +81,7 @@ func renderChoiceDescription(
 	}
 	phrases := make([]string, 0, len(entry.DistinguishingFacts))
 	for index, fact := range entry.DistinguishingFacts {
-		phrase, err := renderChoiceFact(dataset, targetCategory, targetBinding, fact, seed)
+		phrase, err := renderChoiceFact(dataset, targetCategory, targetBinding, fact, seed, numbers)
 		if err != nil {
 			return "", fmt.Errorf("fact %d: %w", index+1, err)
 		}
@@ -137,6 +139,7 @@ func renderChoiceFact(
 	targetBinding iocontracts.TargetBinding,
 	fact iocontracts.ChoiceFact,
 	seed uint64,
+	numbers clueNumbering,
 ) (string, error) {
 	targetKey, err := targetCategoryKey(targetCategory, targetBinding)
 	if err != nil {
@@ -236,7 +239,7 @@ func renderChoiceFact(
 		if err != nil {
 			return "", err
 		}
-		reference, err := factReferencePhrase(dataset, condition.Reference)
+		reference, err := factReferencePhrase(dataset, condition.Reference, numbers)
 		if err != nil {
 			return "", err
 		}
@@ -254,7 +257,7 @@ func renderChoiceFact(
 		if err != nil {
 			return "", err
 		}
-		reference, err := factReferencePhrase(dataset, condition.Object)
+		reference, err := factReferencePhrase(dataset, condition.Object, numbers)
 		if err != nil {
 			return "", err
 		}
@@ -270,7 +273,7 @@ func renderChoiceFact(
 		if err != nil {
 			return "", err
 		}
-		reference, err := factReferencePhrase(dataset, condition.Object)
+		reference, err := factReferencePhrase(dataset, condition.Object, numbers)
 		if err != nil {
 			return "", err
 		}
@@ -312,9 +315,9 @@ func renderChoiceTemplate(
 // factReferencePhrase renders a choice fact's reference. A fact is an
 // existential condition over its reference set, so the phrase is indefinite
 // whatever the set size (prompt-templates.md section 4).
-func factReferencePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef) (string, error) {
+func factReferencePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
 	reduction := referenceReduction(binding, nil)
-	return referencePhrase(dataset, binding, reduction, 0, true)
+	return referencePhrase(dataset, binding, reduction, 0, true, numbers)
 }
 
 // choiceCandidateText is the choices[].candidate text of one pool entry. An

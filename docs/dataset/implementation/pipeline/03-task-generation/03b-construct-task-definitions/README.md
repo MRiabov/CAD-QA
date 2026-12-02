@@ -52,7 +52,7 @@ task. It is not prompt text and not a loose task tuple. It is what `04` renders.
 | `possible_answer_count` | The size of the initial possible-answer set for the target category in the state scope, before any task clue narrows it. |
 | `target_category` | Task target category from `requirements/task-structure.md`. |
 | `target_binding` | The concrete graph entity the task asks about. P0 binds an entity; a scalar measurement-instance binding is deferred. |
-| `reference_sets` | The named reference sets a multi-step reference binds: label, category, state scope, one declaration condition, and the set clue ids. Empty when the task binds no named set. |
+| `reference_sets` | The named reference sets a multi-step reference binds: label, category, state scope, one declaration condition, the declared member count, and the set clue ids. Empty when the task binds no named set. |
 | `task_clues` | Ordered typed task clues, including every set clue. |
 | `clue_reduction_form_profile` | The ordered `(clue_type, clue_reduction_form)` pair for every clue. Derived from `task_clues`. |
 | `answer_meaning`, `task_answer_step` | What the answer is about and the step that produces it. |

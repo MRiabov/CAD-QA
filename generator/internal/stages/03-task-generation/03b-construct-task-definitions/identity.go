@@ -9,11 +9,13 @@ import (
 // canonical clue sequence, and answer meaning (c-definition-identity). The gold
 // answer, format, choices, and prompt wording are not part of it.
 type taskIdentity struct {
-	ProgramSHA256   string                    `json:"program_sha256"`
-	TargetBinding   iocontracts.TargetBinding `json:"target_binding"`
-	TaskClues       []iocontracts.TaskClue    `json:"task_clues"`
-	AnswerMeaning   iocontracts.AnswerMeaning `json:"answer_meaning"`
-	ReferenceClueID *string                   `json:"reference_clue_id"`
+	ProgramSHA256     string                          `json:"program_sha256"`
+	TargetBinding     iocontracts.TargetBinding       `json:"target_binding"`
+	ReferenceSets     []iocontracts.NamedReferenceSet `json:"reference_sets,omitempty"`
+	TaskClues         []iocontracts.TaskClue          `json:"task_clues"`
+	AnswerMeaning     iocontracts.AnswerMeaning       `json:"answer_meaning"`
+	ReferenceClueID   *string                         `json:"reference_clue_id"`
+	ReferenceSetLabel *string                         `json:"reference_set_label,omitempty"`
 }
 
 // taskIDOf computes `cadqatask:<sha256>` over the canonical task identity. The
@@ -22,11 +24,13 @@ type taskIdentity struct {
 // `definition_sha256` instead of minting a new task_id (DS-ADR-07).
 func taskIDOf(definition iocontracts.TaskDefinition) (string, error) {
 	hash, err := shared.SHA256Canonical(taskIdentity{
-		ProgramSHA256:   definition.ProgramSHA256,
-		TargetBinding:   definition.TargetBinding,
-		TaskClues:       normalizedClues(definition.TaskClues),
-		AnswerMeaning:   definition.AnswerMeaning,
-		ReferenceClueID: definition.ReferenceClueID,
+		ProgramSHA256:     definition.ProgramSHA256,
+		TargetBinding:     definition.TargetBinding,
+		ReferenceSets:     definition.ReferenceSets,
+		TaskClues:         normalizedClues(definition.TaskClues),
+		AnswerMeaning:     definition.AnswerMeaning,
+		ReferenceClueID:   definition.ReferenceClueID,
+		ReferenceSetLabel: definition.ReferenceSetLabel,
 	})
 	if err != nil {
 		return "", err
@@ -49,10 +53,12 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		StateScope               iocontracts.StateScope               `json:"state_scope"`
 		PossibleAnswerCount      int                                  `json:"possible_answer_count"`
 		TargetBinding            iocontracts.TargetBinding            `json:"target_binding"`
+		ReferenceSets            []iocontracts.NamedReferenceSet      `json:"reference_sets,omitempty"`
 		TaskClues                []iocontracts.TaskClue               `json:"task_clues"`
 		ClueReductionFormProfile []iocontracts.ClueReductionFormEntry `json:"clue_reduction_form_profile"`
 		AnswerMeaning            iocontracts.AnswerMeaning            `json:"answer_meaning"`
 		ReferenceClueID          *string                              `json:"reference_clue_id"`
+		ReferenceSetLabel        *string                              `json:"reference_set_label,omitempty"`
 		AnswerParameter          *iocontracts.AnswerParameter         `json:"answer_parameter"`
 		GoldAnswer               iocontracts.AnswerValue              `json:"gold_answer"`
 		Tolerance                *iocontracts.AnswerTolerance         `json:"tolerance"`
@@ -70,10 +76,12 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		StateScope:               definition.StateScope,
 		PossibleAnswerCount:      definition.PossibleAnswerCount,
 		TargetBinding:            definition.TargetBinding,
+		ReferenceSets:            definition.ReferenceSets,
 		TaskClues:                definition.TaskClues,
 		ClueReductionFormProfile: definition.ClueReductionFormProfile,
 		AnswerMeaning:            definition.AnswerMeaning,
 		ReferenceClueID:          definition.ReferenceClueID,
+		ReferenceSetLabel:        definition.ReferenceSetLabel,
 		AnswerParameter:          definition.AnswerParameter,
 		GoldAnswer:               definition.GoldAnswer,
 		Tolerance:                definition.Tolerance,
@@ -90,14 +98,16 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 // share a prompt. A region target's sign is prompt-relevant because it selects
 // added material or removed material (DS-REQ-47), so it stays in the key.
 type promptIdentity struct {
-	ProgramSHA256    string                        `json:"program_sha256"`
-	TargetCategory   iocontracts.TargetCategory    `json:"target_category"`
-	TargetRegionSign *iocontracts.RegionSign       `json:"target_region_sign,omitempty"`
-	TaskClues        []iocontracts.TaskClue        `json:"task_clues"`
-	AnswerMeaning    iocontracts.AnswerMeaning     `json:"answer_meaning"`
-	AnswerFormat     iocontracts.AnswerFormat      `json:"answer_format"`
-	ReferenceClueID  *string                       `json:"reference_clue_id"`
-	ChoicePool       []iocontracts.ChoicePoolEntry `json:"choice_pool"`
+	ProgramSHA256     string                          `json:"program_sha256"`
+	TargetCategory    iocontracts.TargetCategory      `json:"target_category"`
+	TargetRegionSign  *iocontracts.RegionSign         `json:"target_region_sign,omitempty"`
+	ReferenceSets     []iocontracts.NamedReferenceSet `json:"reference_sets,omitempty"`
+	TaskClues         []iocontracts.TaskClue          `json:"task_clues"`
+	AnswerMeaning     iocontracts.AnswerMeaning       `json:"answer_meaning"`
+	AnswerFormat      iocontracts.AnswerFormat        `json:"answer_format"`
+	ReferenceClueID   *string                         `json:"reference_clue_id"`
+	ReferenceSetLabel *string                         `json:"reference_set_label,omitempty"`
+	ChoicePool        []iocontracts.ChoicePoolEntry   `json:"choice_pool"`
 }
 
 // normalizedClues returns the typed clues with their evaluation results
@@ -115,14 +125,16 @@ func normalizedClues(clues []iocontracts.TaskClue) []iocontracts.TaskClue {
 // promptIdentityOf hashes the prompt identity of one definition.
 func promptIdentityOf(definition iocontracts.TaskDefinition) (string, error) {
 	hash, err := shared.SHA256Canonical(promptIdentity{
-		ProgramSHA256:    definition.ProgramSHA256,
-		TargetCategory:   definition.TargetCategory,
-		TargetRegionSign: definition.TargetBinding.RegionSign,
-		TaskClues:        normalizedClues(definition.TaskClues),
-		AnswerMeaning:    definition.AnswerMeaning,
-		AnswerFormat:     definition.AnswerFormat,
-		ReferenceClueID:  definition.ReferenceClueID,
-		ChoicePool:       definition.ChoicePool,
+		ProgramSHA256:     definition.ProgramSHA256,
+		TargetCategory:    definition.TargetCategory,
+		TargetRegionSign:  definition.TargetBinding.RegionSign,
+		ReferenceSets:     definition.ReferenceSets,
+		TaskClues:         normalizedClues(definition.TaskClues),
+		AnswerMeaning:     definition.AnswerMeaning,
+		AnswerFormat:      definition.AnswerFormat,
+		ReferenceClueID:   definition.ReferenceClueID,
+		ReferenceSetLabel: definition.ReferenceSetLabel,
+		ChoicePool:        definition.ChoicePool,
 	})
 	if err != nil {
 		return "", err

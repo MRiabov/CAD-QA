@@ -134,6 +134,7 @@ type ClueReductionForm string
 const (
 	ReductionFiltered              ClueReductionForm = "filtered"
 	ReductionSelectedInEarlierClue ClueReductionForm = "selected_in_earlier_clue"
+	ReductionNamedReferenceSet     ClueReductionForm = "named_reference_set"
 	ReductionAggregated            ClueReductionForm = "aggregated"
 	ReductionCrossState            ClueReductionForm = "cross_state"
 )
@@ -404,6 +405,9 @@ type BindingRef struct {
 	ClueReductionForm *string `json:"clue_reduction_form" parquet:"clue_reduction_form,optional"`
 	ClueID            *string `json:"clue_id"            parquet:"clue_id,optional"`
 	Category          *string `json:"category"           parquet:"category,optional"`
+	// ReferenceSetLabel names a declared named reference set. A clue reads the
+	// set by this label; the declaration is carried on TaskDefinition.
+	ReferenceSetLabel *string `json:"reference_set_label,omitempty" parquet:"reference_set_label,optional"`
 	// RegionSign is added or removed for a region reference. The prompt renders
 	// the material a CadQuery operation adds or removes (DS-REQ-47).
 	RegionSign      *RegionSign       `json:"region_sign,omitempty" parquet:"region_sign,optional"`
@@ -632,6 +636,21 @@ type Provenance struct {
 	BalancePolicyVersion    int    `json:"balance_policy_version"    parquet:"balance_policy_version"`
 }
 
+// NamedReferenceSet is one declared set a multi-step reference binds. It is not
+// the task target: its declaration condition and its set clues narrow the set,
+// and later clues or the answer read it by label (task-structure.md section 2.2).
+// DeclaredCount is the set's size after the declaration condition and before any
+// set clue; the renderer takes the declaration's determiner from it, because it
+// has no graph to count the members (DS-ADR-26).
+type NamedReferenceSet struct {
+	Label         string         `json:"label"          parquet:"label"`
+	Category      TargetCategory `json:"category"       parquet:"category"`
+	StateScope    StateScope     `json:"state_scope"    parquet:"state_scope"`
+	Declaration   BindingRef     `json:"declaration"    parquet:"declaration"`
+	DeclaredCount int            `json:"declared_count" parquet:"declared_count"`
+	ClueIDs       []string       `json:"clue_ids"       parquet:"clue_ids"`
+}
+
 // TaskDefinition is the persisted, answer-bearing construction record.
 type TaskDefinition struct {
 	TaskID                   string                   `json:"task_id"                       parquet:"task_id"`
@@ -648,11 +667,13 @@ type TaskDefinition struct {
 	PossibleAnswerCount      int                      `json:"possible_answer_count"         parquet:"possible_answer_count"`
 	TargetCategory           TargetCategory           `json:"target_category"               parquet:"target_category"`
 	TargetBinding            TargetBinding            `json:"target_binding"                parquet:"target_binding"`
+	ReferenceSets            []NamedReferenceSet      `json:"reference_sets"                parquet:"reference_sets"`
 	TaskClues                []TaskClue               `json:"task_clues"                    parquet:"task_clues"`
 	ClueReductionFormProfile []ClueReductionFormEntry `json:"clue_reduction_form_profile"    parquet:"clue_reduction_form_profile"`
 	AnswerMeaning            AnswerMeaning            `json:"answer_meaning"                parquet:"answer_meaning"`
 	TaskAnswerStep           int                      `json:"task_answer_step"              parquet:"task_answer_step"`
 	ReferenceClueID          *string                  `json:"reference_clue_id"             parquet:"reference_clue_id,optional"`
+	ReferenceSetLabel        *string                  `json:"reference_set_label"           parquet:"reference_set_label,optional"`
 	AnswerParameter          *AnswerParameter         `json:"answer_parameter"              parquet:"answer_parameter,optional"`
 	NativeAnswerFormat       AnswerFormat             `json:"native_answer_format"          parquet:"native_answer_format"`
 	AnswerFormat             AnswerFormat             `json:"answer_format"                 parquet:"answer_format"`

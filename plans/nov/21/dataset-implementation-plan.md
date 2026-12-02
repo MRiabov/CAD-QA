@@ -1188,6 +1188,19 @@ coordinate, and a second threshold on the same axis is subsumed by the first
 records the multi-step reference as P1, last in order, as the path that can
 extend the ladder to 10; it is not on the 2026-12-04 submission path.
 
+The constructor is now built (`named_reference_sets.go`): a pass enumerates up
+to two declared sets, each with one or two set clues, and reads a set with a
+relation, comparison, or measured angle. The persisted definition carries
+`reference_sets` with the declaration and the declared count, the set clues are
+numbered before their reader, and `04` renders the reference-set preamble, one
+clue chain per subject with continuous numbering, and the `face R1` /
+`the face R1 from clue <n>` phrases. The support derivation over the coverage
+fixture set supports the form at steps 3–4 over its steps 1–5, and a
+derivation at the 7-step tier constructs a witness from `polyline-bracket`
+(`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample cross-check is still
+open
+([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
+
 **State (2026-12-02).** `P1-W1` has the scheduler and ledger assertion at 6–10
 scheduled as `RB6` in
 [`task-balancing-work-list.md`](../30/task-balancing-work-list.md). The
@@ -1204,15 +1217,21 @@ The same balance work unblocks `P0-W7`: the P0 release cannot sample every
 target category, `operation` among them, until the mix is spread.
 `P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
 the typed clue contract exists in
-`generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
-refuses to render it. `P1-W7`'s contract is written (`task-structure.md` §9
-Q10); its constructor is unbuilt. The P1 design gold set is
+`generator/internal/iocontracts/task.go`, `03b` does not construct the whole
+vocabulary, and `04` does not render every form; the provenance clue and the
+`material_change` answer meaning have landed, and aggregation, the named
+intermediate state, and the structured answer format have not. `P1-W7`'s
+constructor is built and its rendering is described above. The P1 design gold
+set is
 [`task-construction/p1/`](../../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/p1/):
-fourteen `proposed`, gold-query-checked records carrying the
-[P1 task vocabulary matrix](../../../docs/dataset/requirements/views/p1-task-vocabulary.md).
-The owner review is open; the records are design evidence, not constructor
-oracles, until `P1-W6` and `P1-W7` land. The remaining evidence is one 7-step
-task on the dev sample recorded in the support table
+eleven verified records (ten under `p1/` and `vertex-position-step-8` in the
+parent) carrying the
+[P1 task vocabulary matrix](../../../docs/dataset/requirements/views/p1-task-vocabulary.md),
+with ten rejected or stale records kept as review history. The records are
+design evidence, not constructor oracles, until the constructor reproduces them
+and `P1-W6` lands. The remaining evidence is one 7-step task on the dev sample
+recorded in the support table
+([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 The step measure is the condition count
 ([`condition-count-step-measure.md`](../../dec/01/condition-count-step-measure.md));

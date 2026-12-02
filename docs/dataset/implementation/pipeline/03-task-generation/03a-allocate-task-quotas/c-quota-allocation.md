@@ -224,8 +224,11 @@ cannot be repaired by `03c`.
 An answer-step task at task reasoning step count `s` has `s - 1` clue and
 reference condition steps, so it holds at least `ceil((s - 1) / 2)` task clues:
 a clue with an inline reference contributes two steps and a clue without one
-contributes one. An identity answer task has `s` clue and reference condition
-steps and at least `ceil(s / 2)` task clues. Start from the minimum clue count
+contributes one. A named reference set can hold one target clue plus `c` set
+conditions, so a reading task's minimum is lower; this baseline is a safe
+over-estimate for the clue occurrences. An identity answer task has `s` clue and
+reference condition steps and at least `ceil(s / 2)` task clues. Start from the
+minimum clue count
 per task for each split:
 
 `release_baseline_clue_occurrences[split][s] = release_step_quota[split][s] * ceil((s - 1) / 2)`.

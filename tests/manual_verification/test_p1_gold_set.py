@@ -74,9 +74,7 @@ def _records():
 def test_recursive_loader_adds_the_p1_set_to_the_parent() -> None:
     parent = P1.parent
     default_slugs = {oracle.slug for _, oracle in load_oracles(parent)}
-    combined_slugs = {
-        oracle.slug for _, oracle in load_oracles(parent, recursive=True)
-    }
+    combined_slugs = {oracle.slug for _, oracle in load_oracles(parent, recursive=True)}
 
     assert EXPECTED_SLUGS.isdisjoint(default_slugs)
     assert EXPECTED_SLUGS <= combined_slugs

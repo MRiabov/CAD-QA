@@ -101,9 +101,7 @@ def seam_entity_fingerprints(shape: Any) -> tuple[set[str], set[str]]:
     from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape  # pyrefly: ignore[missing-module-attribute]
 
     edge_faces = TopTools_IndexedDataMapOfShapeListOfShape()
-    TopExp.MapShapesAndAncestors_s(
-        shape.wrapped, TopAbs_EDGE, TopAbs_FACE, edge_faces
-    )
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_EDGE, TopAbs_FACE, edge_faces)
     seam_edges: set[str] = set()
     seam_vertices: set[str] = set()
     for edge in shape.Edges():

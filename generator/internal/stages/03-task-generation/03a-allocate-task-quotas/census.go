@@ -310,10 +310,10 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 	census.ClueConstructors = clueConstructors(graph, p0TargetCategories)
 	census.ClueReductionForms[iocontracts.ClueProperty] = nil
 	census.ClueReductionForms[iocontracts.ClueRelation] = []iocontracts.ClueReductionForm{
-		iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue,
+		iocontracts.ReductionFiltered, iocontracts.ReductionSelectedInEarlierClue, iocontracts.ReductionNamedReferenceSet,
 	}
 	census.ClueReductionForms[iocontracts.ClueComparison] = []iocontracts.ClueReductionForm{
-		iocontracts.ReductionFiltered,
+		iocontracts.ReductionFiltered, iocontracts.ReductionNamedReferenceSet,
 	}
 	census.ClueReductionForms[iocontracts.ClueProvenance] = nil
 	for _, member := range graph.candidates(iocontracts.TargetSolidState) {
@@ -332,6 +332,12 @@ func deriveCensus(graph *censusGraph) (iocontracts.ProgramCapabilityCensus, erro
 // steps. All cap at the release maximum.
 func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, members []uuid.UUID) (iocontracts.TaskStepBound, bool, error) {
 	bound := iocontracts.TaskStepBound{TargetCategory: category, AnswerMeaning: meaning}
+	namedSetAllowanceFor := func(clues int) int {
+		if !namedSetTargetCategory(category) {
+			return 0
+		}
+		return namedSetStepAllowance(clues)
+	}
 	switch meaning {
 	case iocontracts.AnswerIdentity:
 		if len(members) < choiceMinimum {
@@ -340,7 +346,7 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 		// The answer step is the choice itself, so an identity cell with n
 		// candidates carries at most n-1 clues, each with at most one reference
 		// condition (task-structure.md 2.2 and 2.5).
-		bound.MaxSteps = capSteps(2 * (len(members) - 1))
+		bound.MaxSteps = capSteps(2*(len(members)-1) + namedSetAllowanceFor(len(members)-1))
 		return bound, true, nil
 	case iocontracts.AnswerMembership:
 		if !graph.hasPointProbe(category, members) {
@@ -363,8 +369,40 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 	}
 	// m distinct answers support m-1 clues, each with at most one reference
 	// condition, plus the answer step.
-	bound.MaxSteps = capSteps(2*(len(distinct)-1) + 1)
+	bound.MaxSteps = capSteps(2*(len(distinct)-1) + 1 + namedSetAllowanceFor(len(distinct)-1))
 	return bound, true, nil
+}
+
+// namedSetStepAllowance is the extra steps named reference sets add over the
+// one inline reference the base bound assumes. The constructor declares at most
+// maxNamedSetReaders sets and constructs one reader per set, so at most that
+// many clues read a set; each read contributes the set's declaration and two
+// set clues, two steps more than the inline reference it replaces.
+func namedSetStepAllowance(clues int) int {
+	readers := maxNamedSetReaders
+	if clues < readers {
+		readers = clues
+	}
+	if readers < 0 {
+		return 0
+	}
+	return readers * namedSetStepsPerReader
+}
+
+const (
+	maxNamedSetReaders     = 2
+	namedSetStepsPerReader = 2
+)
+
+// namedSetTargetCategory reports whether a target category can read a named
+// reference set in the implemented P1 vocabulary.
+func namedSetTargetCategory(category iocontracts.TargetCategory) bool {
+	switch category {
+	case iocontracts.TargetFace, iocontracts.TargetEdge, iocontracts.TargetVertex:
+		return true
+	default:
+		return false
+	}
 }
 
 // capSteps keeps a census bound positive. The plan max, not the census,

@@ -165,7 +165,9 @@ class ReleaseSelectionRow(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    split: str = Field(min_length=1)
+    # A quota target is scoped by a split, a reasoning-step count, or neither;
+    # a step-scoped target carries no split, so the field is empty, not absent.
+    split: str = ""
     task_reasoning_step_count: int = Field(ge=0)
     quota_dimension: str = Field(min_length=1)
     dimension_value: str = Field(min_length=1)

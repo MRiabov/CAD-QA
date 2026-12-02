@@ -82,7 +82,18 @@ chain follows. Every item carries one continuous number across the chains, and a
 versioned set reference cites the presented number, not the canonical clue
 order. A definition with two sets renders the plural preamble and one chain per
 set in declaration order. A definition with no named set renders no preamble and
-no header.
+no header. The declaration item renders `dataset.reference_set.declaration` and
+takes its determiner from `declared_count`; a count below two stops the render,
+because a declaration narrows a category and the constructor keeps at least two
+members. A set-subject measurement clue
+renders `Face R1 has an area less than 181.` through
+`dataset.clue.property.threshold.set` or `.range.set`, while the target keeps
+`The area of the target face is ...`. A clue whose set label is not declared
+stops the render instead of dropping the clue. The Go tests are
+`TestProjectRendersTheNamedReferencePreambleAndChains`,
+`TestProjectRendersSeveralNamedSets`,
+`TestPresentedClueNumbersCountsTheDeclaration`, and
+`TestRenderClueBlockRejectsAClueOutsideEveryChain`.
 
 `test_04_plain_decimal_text` — a threshold of `1e-09` renders `0.000000001` and
 a threshold of `22384` renders `22380`, both outside the program fence; a

@@ -128,6 +128,7 @@ A multi-step reference task declares one or more named reference sets on
 | `category` | The target category the set holds: face, edge, vertex, and so on. |
 | `state_scope` | The bound solid state. |
 | `declaration` | The one defining condition, a `BindingRef` with `value_kind = "filtered"` and exactly one predicate. |
+| `declared_count` | The set's member count after the declaration condition and before any set clue; `04` takes the declaration's determiner from it, because it has no graph. |
 | `clue_ids` | The set clues in order, derived from `task_clues` where the subject is `reference_set` for this label. |
 
 A set clue is a `TaskClue` whose `subject` is a `BindingRef` with
@@ -152,6 +153,20 @@ step-count function counts them under
 [`condition-count-step-measure.md`](../../../../../../plans/dec/01/condition-count-step-measure.md):
 a set with `c` conditions contributes `c` reference steps. The set is read, not
 traversed: no field derives a second set from it.
+
+The pass enumerates at most two declarations (`R1`, `R2`) from the graph's
+filtered sets, each narrowed by one or two set clues. A declaration set must
+leave at least two members and must not name every candidate of its category,
+and a set clue must strictly shrink the set. The implemented readers are a face
+`adjacent_to` relation, an edge `has_edge` relation, a comparison against a
+measurement every set member carries, and a face measured angle; a set clue is
+emitted only when removing it changes the reader's extension, so a shrink that
+does not change what the task reads is not a set clue. One target clue reads a
+set; the constructor does not bind two readers to the same label. The
+declaration count, the set-clue cap, and the reader vocabulary are part of
+`constructor_version`. A pair answer that reads a named set records
+`reference_set_label`; the constructor currently produces the clue read, not
+that answer form.
 
 The binding records the expression, not its members: the entity category, the
 one condition the reference phrase names, the reduction form, and the
@@ -700,12 +715,15 @@ chain = cover(wrong, facts(witness), target_clue_steps = task_reasoning_step_cou
   chain and a less greedy cover gives a longer one. Facts are ordered
   broad-to-narrow so the target-length branches stay available.
 - The target is a number of **clue and reference condition steps**, not a clue
-  count. The search tries clue counts from `min(target, m - 1)` down to
-  `ceil(target / 2)`; for a clue count `k` it requires exactly `target - k`
-  reference-carrying clues, because a P0 clue with a reference contributes two
-  steps and a clue without one contributes one. If the plan asks for four steps
-  and a value answer, the target is three clue steps: a three-clue cover, or a
-  two-clue cover with one inline reference.
+  count. The search tries clue counts from `min(target, m - 1)` down to the
+  fewest clues whose capacity can state the target: two steps per clue, plus
+  the named-set allowance for the at most two clues that read a declared set.
+  For a clue count `k` it requires exactly `target - k`
+  reference steps, because a clue with an inline reference contributes two
+  steps and a clue without one contributes one; a named set read contributes
+  its declaration and set clues, and its target clue one. If the plan asks for
+  four steps and a value answer, the target is three clue steps: a three-clue
+  cover, or a two-clue cover with one inline reference.
 - The search checks coverage at every depth, not only at the target. A branch
   that first covers before the target is a dead end for the target: extending
   it would add redundant clues and fail `clue_necessary`. The search may emit

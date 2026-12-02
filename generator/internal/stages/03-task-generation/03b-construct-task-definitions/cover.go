@@ -6,17 +6,18 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// chainSearch is one bounded search for a chain of exactly `clues` clues, of
-// which exactly `referenceClues` carry a reference condition, that leaves only
-// the witness's answer group (TG-10, TG-13). "Exactly" is the contract: every
-// clue must narrow and be necessary, so a chain that covers the wrong answers
-// with fewer clue steps is a different, shorter task, and a chain with more
-// steps would need a redundant clue.
+// chainSearch is one bounded search for a chain of exactly `clues` clues whose
+// reference conditions total `referenceSteps` and that leaves only the witness's
+// answer group (TG-10, TG-13). "Exactly" is the contract: every clue must
+// narrow and be necessary, so a chain that covers the wrong answers with fewer
+// clue steps is a different, shorter task, and a chain with more steps would
+// need a redundant clue.
 type chainSearch struct {
 	witness        int
 	clues          int
-	referenceClues int
+	referenceSteps int
 	references     int
+	maxReference   int
 	possible       mask
 	projection     *projection
 	answerGroup    mask
@@ -88,11 +89,18 @@ func searchChainWithHarvest(possible, answerGroup mask, facts []evaluatedClue, p
 	})
 	harvests := map[int][]evaluatedClue{}
 	expansions := 0
+	maxReference := 1
+	for _, fact := range ordered {
+		if steps := fact.fact.clueReferenceSteps(); steps > maxReference {
+			maxReference = steps
+		}
+	}
 	for clues := maxClues; clues >= minClues; clues-- {
 		search := &chainSearch{
 			witness:        witness,
 			clues:          clues,
-			referenceClues: clueSteps - clues,
+			referenceSteps: clueSteps - clues,
+			maxReference:   maxReference,
 			possible:       possible,
 			projection:     projection,
 			answerGroup:    answerGroup,
@@ -168,6 +176,18 @@ func (s *chainSearch) stepCount() int {
 	return len(s.chosen) + s.references + s.answerStep
 }
 
+// usesNamedSet reports whether the chosen chain already reads one set. A chain
+// may bind several independent sets; this implementation constructs one reader
+// per set.
+func (s *chainSearch) usesNamedSet(label string) bool {
+	for _, clue := range s.chosen {
+		if clue.fact.namedSet != nil && clue.fact.namedSet.label == label {
+			return true
+		}
+	}
+	return false
+}
+
 // harvest records one first-cover chain for a shorter step only when the
 // scheduler said that row still has demand. The row is separate from the
 // target; the target search continues on other branches.
@@ -198,7 +218,7 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 	}
 	depth := len(s.chosen)
 	if depth == s.clues {
-		if s.references != s.referenceClues {
+		if s.references != s.referenceSteps {
 			return false
 		}
 		// Candidates outside the witness's answer group must all be excluded;
@@ -218,11 +238,16 @@ func (s *chainSearch) descend(current mask, used []bool) bool {
 		if used[index] {
 			continue
 		}
-		reference := referenceConditionSteps(fact.fact.reference)
-		if s.references+reference > s.referenceClues {
+		if fact.fact.namedSet != nil && s.usesNamedSet(fact.fact.namedSet.label) {
+			// One reader per declared set: a second read adds no set condition
+			// and would double-count or badly account the set's steps.
 			continue
 		}
-		if s.references+reference+(remaining-1) < s.referenceClues {
+		reference := fact.fact.clueReferenceSteps()
+		if s.references+reference > s.referenceSteps {
+			continue
+		}
+		if s.references+reference+(remaining-1)*s.maxReference < s.referenceSteps {
 			continue
 		}
 		next := current.with(fact.extension)

@@ -75,7 +75,7 @@ func Test04RegionMaterialPhrase(t *testing.T) {
 		Result: iocontracts.ClueResult{EvidenceRefs: evidenceRefs(1)},
 	}
 
-	rendered, err := renderClue(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, clue, 0)
+	rendered, err := renderClue(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, clue, 0, nil)
 	if err != nil {
 		t.Fatalf("render clue: %v", err)
 	}

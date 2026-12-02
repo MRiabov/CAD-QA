@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-multi-step-reference-labels
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v9
+  to: 03b-m3-v10
+when:
+  all: true
+reason: >-
+  a named set clue persists its label and declared count, and a reader names the
+  set by label; a v9 definition could carry a reference-set clue with no label,
+  so every dev unit from v9 recomputes.

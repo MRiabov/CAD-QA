@@ -115,12 +115,15 @@ func referencePhrase(
 	reduction iocontracts.ClueReductionForm,
 	boundCount int,
 	existential bool,
+	numbers clueNumbering,
 ) (string, error) {
 	switch reduction {
 	case iocontracts.ReductionFiltered:
 		return filteredPhrase(dataset, binding, boundCount, existential)
 	case iocontracts.ReductionSelectedInEarlierClue:
-		return earlierCluePhrase(dataset, binding)
+		return earlierCluePhrase(dataset, binding, numbers)
+	case iocontracts.ReductionNamedReferenceSet:
+		return namedReferencePhrase(dataset, binding, numbers)
 	case iocontracts.ReductionAggregated:
 		return "", errors.New("an aggregated reference is P1 and is not in the P0 renderer")
 	case iocontracts.ReductionCrossState:
@@ -215,6 +218,10 @@ func indefiniteArticle(phrase string) string {
 		strings.HasPrefix(word, "usu"), strings.HasPrefix(word, "eu"),
 		strings.HasPrefix(word, "one"), strings.HasPrefix(word, "once"):
 		return "a"
+	case word == "x", strings.HasPrefix(word, "x-"):
+		// A leading `x` is a consonant letter with a vowel sound: `an X
+		// coordinate`, `an x-axis`, not `a X`.
+		return "an"
 	}
 	switch word[0] {
 	case 'a', 'e', 'i', 'o', 'u':
@@ -313,13 +320,38 @@ func metricTableKey(category iocontracts.TargetCategory, measurement string) (st
 	return "metric", measurement + "_" + string(category), nil
 }
 
+// namedReferencePhrase renders a declared named reference set. The label takes
+// no article; a versioned citation supplies `the` and the presented number of
+// the last set clue that narrowed the set (prompt-content.md section 4.3).
+func namedReferencePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
+	if binding.ReferenceSetLabel == nil || *binding.ReferenceSetLabel == "" {
+		return "", errors.New("a named reference set has no label")
+	}
+	if binding.Category == nil || *binding.Category == "" {
+		return "", errors.New("a named reference set has no category")
+	}
+	noun, err := labelValue(dataset, "target_category", *binding.Category)
+	if err != nil {
+		return "", err
+	}
+	phrase := noun + " " + *binding.ReferenceSetLabel
+	if binding.ClueID == nil || *binding.ClueID == "" {
+		return phrase, nil
+	}
+	position, err := numbers.presented(*binding.ClueID)
+	if err != nil {
+		return "", err
+	}
+	return "the " + phrase + " from clue " + strconv.Itoa(position), nil
+}
+
 // earlierCluePhrase renders a set bound by an earlier clue. Such a set is
 // plural whatever its size.
-func earlierCluePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef) (string, error) {
+func earlierCluePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
 	if binding.ClueID == nil || *binding.ClueID == "" {
 		return "", errors.New("an earlier-clue reference has no clue ID")
 	}
-	position, err := clueNumber(*binding.ClueID)
+	position, err := numbers.presented(*binding.ClueID)
 	if err != nil {
 		return "", err
 	}

@@ -99,8 +99,11 @@ Target face:
 ```
 
 The preamble selects `dataset.reference_set.preamble.one` for one set and
-`.many` for several. Its set list is each set's capitalized category and label,
-joined with a comma and a space; the predicate noun is the first set's
+`.many` for several. The declaration item selects
+`dataset.reference_set.declaration`; its reference phrase takes its determiner
+from the set's `declared_count`, because `04` has no graph to count the members.
+The set list is each set's capitalized category and label, joined with a comma
+and a space; the predicate noun is the first set's
 `label.target_category` row, or its `label.category_plural` row when there are
 several sets. The clue list is one clue chain per subject. A chain starts with
 `dataset.clue.group`: the set's reference phrase or the target phrase without
@@ -128,7 +131,11 @@ binds no named set; the clue list is then one flat numbered list.
   placeholder is filled from typed definition fields.
 - A clue subject is the task target, rendered as `the target <category>`. A
   set clue's subject is its named reference set, rendered as `face R1`; it is
-  not `the target <category>`. A region target is the exception: its
+  not `the target <category>`. A set-subject measurement sentence selects
+  `dataset.clue.property.threshold.set` or `.range.set` and reads
+  `Face R1 has an area less than 150.`; the target keeps
+  `The area of the target face is less than 180.` A region target is the
+  exception: its
   `TargetBinding.region_sign` selects **the target added material** or **the
   target removed material**, and the prompt never says "region" (`DS-REQ-47`).
   A region target with no sign stops the render; it is a `03b` defect.

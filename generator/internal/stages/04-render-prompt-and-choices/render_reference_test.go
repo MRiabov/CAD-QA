@@ -23,6 +23,8 @@ func TestIndefiniteArticleFollowsTheFirstSound(t *testing.T) {
 		{"B-spline surface", "a"},
 		{"uniform face", "a"},
 		{"hour", "a"},
+		{"X coordinate", "an"},
+		{"x-axis", "an"},
 	}
 	for _, testCase := range cases {
 		if got := indefiniteArticle(testCase.phrase); got != testCase.want {

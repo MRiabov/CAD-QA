@@ -273,6 +273,11 @@ func (p *constructionPass) searchCover(projected *projection, witness, clueSteps
 		}
 		return nil, nil, nil, nil
 	}
+	if clueSteps > 0 {
+		if _, err := p.evaluatedFactSet(projected); err != nil {
+			return nil, nil, nil, err
+		}
+	}
 	if _, _, ok := clueStepBounds(projected, clueSteps); !ok {
 		return nil, nil, &rejection{
 			reason: "no_cover",
@@ -442,6 +447,16 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		return iocontracts.TaskDefinition{}, nil, err
 	}
 	bindings := chainBindings(projected, possible, chain)
+	namedSetNecessary, err := namedSetCluesNecessaryForChain(p.graph, projected, possible, chain, witness)
+	if err != nil {
+		return iocontracts.TaskDefinition{}, nil, err
+	}
+	if !namedSetNecessary {
+		return iocontracts.TaskDefinition{}, &rejection{
+			reason: "clue_necessary",
+			detail: "a named reference set clue can be removed without losing answer uniqueness",
+		}, nil
+	}
 	validity, err := evaluateValidity(validityContext{
 		graph:          p.graph,
 		projection:     projected,
@@ -467,6 +482,21 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	validity.record.SameAnswerHolds = true
 
 	taskClues := make([]iocontracts.TaskClue, 0, len(chain))
+	setClues := make([]iocontracts.TaskClue, 0, len(chain))
+	for _, clue := range chain {
+		if clue.fact.namedSet == nil {
+			continue
+		}
+		spec := clue.fact.namedSet
+		form := iocontracts.ReductionNamedReferenceSet
+		for _, setClue := range spec.clues {
+			evidence := make([]iocontracts.EvidenceRef, 0, len(setClue.members))
+			for _, member := range setClue.members {
+				evidence = append(evidence, graphEntityEvidence(member))
+			}
+			setClues = append(setClues, namedSetClueTask(len(setClues)+1, spec.label, spec.category, setClue, evidence, &form))
+		}
+	}
 	current := possible.clone()
 	penultimate := possible.clone()
 	for index, clue := range chain {
@@ -478,8 +508,13 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		for _, row := range current.indices() {
 			bound = append(bound, projected.rows[row].entityKey)
 		}
-		taskClues = append(taskClues, taskClue(index+1, clue, before[index], after[index], bound, p.clueEvidenceWithBindings(projected, witness, clue, bindings), clue.fact.clueReductionForm()))
+		if clue.fact.namedSet != nil {
+			clue.fact.check = namedSetVersionCheck(clue.fact.check, setClues, clue.fact.namedSet.label)
+		}
+		taskClues = append(taskClues, taskClue(len(setClues)+index+1, clue, before[index], after[index], bound, p.clueEvidenceWithBindings(projected, witness, clue, bindings), clue.fact.clueReductionForm()))
 	}
+	taskClues = append(setClues, taskClues...)
+	referenceSets := namedSetDeclarations(chain, taskClues)
 	reductionProfile := make([]iocontracts.ClueReductionFormEntry, 0, len(taskClues))
 	for _, clue := range taskClues {
 		reductionProfile = append(reductionProfile, iocontracts.ClueReductionFormEntry{ClueType: clue.ClueType, ClueReductionForm: clue.Result.ClueReductionForm})
@@ -493,7 +528,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		return iocontracts.TaskDefinition{}, nil, err
 	}
 	native := projected.format
-	referenceClueID := p.referenceClueID(chain, projected, bindings)
+	referenceClueID, referenceSetLabel := p.referenceClueID(chain, projected, bindings)
 	answerParameter := p.answerParameter(projected, witness)
 	goldAnswer := projected.answerValue(witness)
 	scoring := projected.scoring
@@ -513,11 +548,13 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		PossibleAnswerCount:      possibleCount,
 		TargetCategory:           projected.category,
 		TargetBinding:            binding,
+		ReferenceSets:            referenceSets,
 		TaskClues:                taskClues,
 		ClueReductionFormProfile: reductionProfile,
 		AnswerMeaning:            projected.meaning,
 		TaskAnswerStep:           answerStepCount(projected.meaning),
 		ReferenceClueID:          referenceClueID,
+		ReferenceSetLabel:        referenceSetLabel,
 		AnswerParameter:          answerParameter,
 		NativeAnswerFormat:       native,
 		AnswerFormat:             projected.format,
@@ -604,99 +641,6 @@ func (p *constructionPass) applyAssignment(definition *iocontracts.TaskDefinitio
 	definition.CadevolveProgramFamilyID = p.program.CadevolveProgramFamilyID
 	definition.Provenance.PlanVersion = p.plan.PlanVersion
 	definition.Provenance.BalancePolicyVersion = p.plan.BalancePolicyVersion
-	return nil
-}
-
-// chainBindings records the set each clue leaves, keyed by its clue ID. The
-// set an earlier selected_in_earlier_clue reads is the set the earlier clue
-// left, which is also what bound_entities records.
-func chainBindings(projected *projection, possible mask, chain []evaluatedClue) map[string][]uuid.UUID {
-	bindings := make(map[string][]uuid.UUID, len(chain))
-	current := possible.clone()
-	for index, clue := range chain {
-		current = current.with(clue.extension)
-		members := make([]uuid.UUID, 0, current.count())
-		for _, row := range current.indices() {
-			members = append(members, projected.rows[row].entityKey)
-		}
-		bindings[fmt.Sprintf("clue-%d", index+1)] = members
-	}
-	return bindings
-}
-
-// referenceOfCheck returns the set expression a clue names, if it names one.
-func referenceOfCheck(check iocontracts.ClueCheck) (iocontracts.BindingRef, bool) {
-	switch {
-	case check.Relation != nil:
-		return check.Relation.Object, true
-	case check.Comparison != nil:
-		return check.Comparison.Reference, true
-	case check.AngleRelation != nil:
-		return check.AngleRelation.Object, true
-	default:
-		return iocontracts.BindingRef{}, false
-	}
-}
-
-// clueEvidence names the graph rows one clue read, so the definition is
-// auditable without the graph being re-read.
-func (p *constructionPass) clueEvidence(projected *projection, witness int, clue evaluatedClue) []iocontracts.EvidenceRef {
-	return p.clueEvidenceWithBindings(projected, witness, clue, nil)
-}
-
-func (p *constructionPass) clueEvidenceWithBindings(projected *projection, witness int, clue evaluatedClue, bindings map[string][]uuid.UUID) []iocontracts.EvidenceRef {
-	if reference, ok := referenceOfCheck(clue.fact.check); ok {
-		members, err := p.graph.referenceSetFor(reference, bindings)
-		if err != nil {
-			return nil
-		}
-		sort.Slice(members, func(left, right int) bool { return members[left].String() < members[right].String() })
-		refs := make([]iocontracts.EvidenceRef, 0, len(members))
-		for _, member := range members {
-			refs = append(refs, graphEntityEvidence(member))
-		}
-		return refs
-	}
-	if clue.fact.check.Property != nil {
-		if row, ok := p.graph.measurement(projected.rows[witness].entityKey, measureForName(clue.fact.check.Property.Measurement)); ok {
-			return []iocontracts.EvidenceRef{measurementEvidence(row.MeasurementID)}
-		}
-	}
-	return nil
-}
-
-// referenceClueID names the clue whose bound set a pair answer reads. The
-// definition content carries it, so the answer cannot silently change which
-// clue supplied the set.
-func (p *constructionPass) referenceClueID(chain []evaluatedClue, projected *projection, bindings map[string][]uuid.UUID) *string {
-	if len(projected.referenceMembers) == 0 {
-		return nil
-	}
-	want := map[uuid.UUID]struct{}{}
-	for _, member := range projected.referenceMembers {
-		want[member] = struct{}{}
-	}
-	for index, clue := range chain {
-		reference, ok := referenceOfCheck(clue.fact.check)
-		if !ok {
-			continue
-		}
-		members, err := p.graph.referenceSetFor(reference, bindings)
-		if err != nil || len(members) != len(want) {
-			continue
-		}
-		matches := true
-		for _, member := range members {
-			if _, ok := want[member]; !ok {
-				matches = false
-				break
-			}
-		}
-		if matches {
-			clueID := fmt.Sprintf("clue-%d", index+1)
-			return &clueID
-		}
-	}
 	return nil
 }
 

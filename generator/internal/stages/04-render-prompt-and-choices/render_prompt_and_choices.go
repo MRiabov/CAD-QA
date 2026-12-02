@@ -18,9 +18,11 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// RendererVersion is the 04 renderer version. Version 2 renders the clue list
-// and the choice descriptions; version 1 rendered the question only.
-const RendererVersion = "2"
+// RendererVersion is the 04 renderer version. Version 3 renders the
+// reference-set preamble, the per-subject clue chains, and the set-subject
+// wording; version 2 rendered a flat clue list and the choice descriptions, and
+// version 1 rendered the question only.
+const RendererVersion = "3"
 
 // Input is one 04 pass. Sequence is the revision part to write and
 // ArtifactIdentitySHA256 is that revision's stage identity, which names the
@@ -415,7 +417,11 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
-	clueList, err := renderClueList(dataset, definition, seed)
+	clueBlock, err := renderClueBlock(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
+	referenceSetPreamble, err := renderReferenceSetPreamble(dataset, definition, seed)
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
@@ -442,9 +448,9 @@ func project(
 		// the line break before the closing fence.
 		"program_text":           codeValue(strings.TrimSuffix(programText, "\n")),
 		"question":               textValue(question),
-		"reference_set_preamble": textValue(""),
+		"reference_set_preamble": textValue(referenceSetPreamble),
 		"target_note":            textValue(targetNote),
-		"clue_block":             textValue(numberedItems(clueList)),
+		"clue_block":             textValue(clueBlock),
 		"choices":                listValue(choiceLines),
 	})
 	if err != nil {

@@ -9,7 +9,7 @@ import (
 
 func renderOneClue(t *testing.T, dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, clue iocontracts.TaskClue) string {
 	t.Helper()
-	rendered, err := renderClue(dataset, category, iocontracts.TargetBinding{}, clue, 0)
+	rendered, err := renderClue(dataset, category, iocontracts.TargetBinding{}, clue, 0, nil)
 	if err != nil {
 		t.Fatalf("render clue: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestClueStopsOnAMissingReferenceEvidence(t *testing.T) {
 		Object:       filteredReference("face", "surface_kind", "cylinder"),
 	}}, 0)
 
-	_, err := renderClue(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, clue, 0)
+	_, err := renderClue(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, clue, 0, nil)
 
 	if err == nil || !strings.Contains(err.Error(), "reference evidence") {
 		t.Fatalf("a reference clue with no evidence rendered: %v", err)
@@ -237,7 +237,7 @@ func TestClueStopsOnAP1Aggregation(t *testing.T) {
 		Measurement:     "area",
 	}}, 0)
 
-	_, err := renderClue(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, clue, 0)
+	_, err := renderClue(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, clue, 0, nil)
 
 	if err == nil || !strings.Contains(err.Error(), "P1") {
 		t.Fatalf("an aggregation clue rendered: %v", err)

@@ -119,8 +119,13 @@ TRANSFORM:
   `dataset.reference_set.preamble.one` or `.many`, then present one clue chain
   per subject: open each set's chain with its defining condition and then its
   set clues in canonical order, then the target's chain; prefix each chain with
-  `dataset.clue.group`; omit an empty target chain; number continuously across
-  the chains, and cite a versioned set by the presented item number
+  `dataset.clue.group`; render the declaration condition with
+  `dataset.reference_set.declaration`, taking its determiner from the set's
+  `declared_count`; read a set-subject measurement sentence as
+  `Face R1 has an area ...` with `dataset.clue.property.threshold.set` or
+  `.range.set`; omit an empty target chain; number continuously across the
+  chains, and cite a versioned set by the presented item number; a clue whose
+  set is not declared stops the render
 - a task with no named reference set keeps one flat numbered clue list with no
   chain header
 - the frame block is the fixed first block of `dataset.prompt_shell`; it is not

@@ -11,9 +11,10 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 )
 
-// factSpecs enumerates the clue predicates the P0-W4a vocabulary can state
+// factSpecs enumerates the clue predicates the implemented vocabulary can state
 // over one projection. The list is independent of the witness: a fact is a
-// property of the graph, and the witness filter is applied per candidate.
+// property of the graph, and the witness filter is applied per candidate. The
+// vocabulary is one implemented set, not a release-scoped subset (TG-33).
 func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 	specs := make([]factSpec, 0, 64)
 	specs = append(specs, categoricalSpecs(graph, projection)...)
@@ -27,6 +28,7 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 	specs = append(specs, comparisonSpecs(graph, projection)...)
 	specs = append(specs, angleRelationSpecs(graph, projection)...)
 	specs = append(specs, provenanceSpecs(graph, projection)...)
+	specs = append(specs, namedReferenceSetSpecs(graph, projection)...)
 	for index := range specs {
 		specs[index].operation = iocontracts.OperationOf(specs[index].check)
 	}
@@ -548,7 +550,11 @@ func evaluatedFactSet(graph *graphView, projection *projection, specs []factSpec
 	facts := make([]evaluatedClue, 0, len(specs))
 	seen := map[string]struct{}{}
 	for _, spec := range specs {
-		extension, err := evaluateCheck(graph, projection, spec.check)
+		var bindings map[string][]uuid.UUID
+		if spec.namedSet != nil {
+			bindings = map[string][]uuid.UUID{spec.namedSet.label: spec.namedSet.members}
+		}
+		extension, err := evaluateCheckFor(graph, projection, spec.check, bindings)
 		if err != nil {
 			return nil, err
 		}

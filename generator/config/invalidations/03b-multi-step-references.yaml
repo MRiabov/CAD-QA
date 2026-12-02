@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-multi-step-references
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v8
+  to: 03b-m3-v9
+when:
+  all: true
+reason: >-
+  a P1 run adds named reference sets to the fact vocabulary, so a definition can
+  carry reference_sets, set clues, and the named_reference_set reduction form;
+  the constructor version changes even where a P0 definition's content does not.

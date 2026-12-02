@@ -174,7 +174,7 @@ it.
 A verified record is accepted design evidence. It becomes release evidence when
 the P1 constructor reproduces it; until then it is design evidence and does not
 block a release. The P1 constructor is `P1-W6` (vocabulary) and `P1-W7`
-(multi-step reference).
+(multi-step reference); `P1-W7`'s constructor is built and `P1-W6` is not.
 
 ## The P1 evidence rule
 

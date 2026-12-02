@@ -141,6 +141,7 @@ func questionReference(
 	if definition.ReferenceClueID == nil || *definition.ReferenceClueID == "" {
 		return placeholderValue{}, fmt.Errorf("a %s answer has no reference clue", definition.AnswerMeaning)
 	}
+	numbers := presentedClueNumbers(definition)
 	for _, clue := range definition.TaskClues {
 		if clue.ClueID != *definition.ReferenceClueID {
 			continue
@@ -153,7 +154,7 @@ func questionReference(
 			return placeholderValue{}, fmt.Errorf("reference clue %s bound no member", clue.ClueID)
 		}
 		reduction := referenceReduction(binding, clue.Result.ClueReductionForm)
-		phrase, err := referencePhrase(dataset, binding, reduction, len(clue.Result.EvidenceRefs), false)
+		phrase, err := referencePhrase(dataset, binding, reduction, len(clue.Result.EvidenceRefs), false, numbers)
 		if err != nil {
 			return placeholderValue{}, err
 		}

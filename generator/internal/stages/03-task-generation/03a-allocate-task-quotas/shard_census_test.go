@@ -58,8 +58,8 @@ func TestPlanCensusesEveryProgramInOneShard(t *testing.T) {
 	if _, ok := bySHA["shard-program-b"]; !ok {
 		t.Fatalf("program_census has no entry for shard-program-b")
 	}
-	assertBound(t, bySHA["shard-program-a"].Census, iocontracts.TargetFace, iocontracts.AnswerArea, 5)
-	assertBound(t, bySHA["shard-program-b"].Census, iocontracts.TargetFace, iocontracts.AnswerArea, 3)
+	assertBound(t, bySHA["shard-program-a"].Census, iocontracts.TargetFace, iocontracts.AnswerArea, 9)
+	assertBound(t, bySHA["shard-program-b"].Census, iocontracts.TargetFace, iocontracts.AnswerArea, 5)
 }
 
 func TestPlanDoesNotDependOnShardSchedule(t *testing.T) {

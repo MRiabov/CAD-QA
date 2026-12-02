@@ -211,6 +211,11 @@ func (context validityContext) chainReferencedFrom(index int) bool {
 		if !ok || reference.ClueID == nil {
 			continue
 		}
+		if reference.ValueKind == "reference_set" {
+			// The clue ID here is the version citation for a named set, not an
+			// earlier-clue binding; the set's necessity is decided separately.
+			continue
+		}
 		var referenced int
 		if _, err := fmt.Sscanf(*reference.ClueID, "clue-%d", &referenced); err != nil {
 			continue

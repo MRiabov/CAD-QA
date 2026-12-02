@@ -173,7 +173,7 @@ func ImplementedSupportVocabulary() []SupportValue {
 	for _, value := range []ClueType{ClueProperty, ClueRelation, ClueComparison, ClueProvenance} {
 		values = append(values, SupportValue{Dimension: SupportClueType, Value: string(value)})
 	}
-	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue} {
+	for _, value := range []ClueReductionForm{ReductionFiltered, ReductionSelectedInEarlierClue, ReductionNamedReferenceSet} {
 		values = append(values, SupportValue{Dimension: SupportClueReductionForm, Value: string(value)})
 	}
 	for _, value := range []AnswerMeaning{

@@ -2,13 +2,11 @@ package construct_task_definitions
 
 import "github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 
-// referenceConditionSteps is the number of task reasoning steps one clue
+// referenceConditionSteps is the number of task reasoning steps one inline clue
 // reference contributes. A condition a clue states is one step; a reference to
 // the set an earlier clue left states no new condition, because that clue
-// counted it. A named reference set's conditions are counted at its declaration
-// and its set clues, which are task clues, so reading the set adds none;
-// referenceConditionSteps therefore returns 0 for such a binding once the P1
-// named-set contract lands.
+// counted it. A named reference set is counted by factSpec.clueReferenceSteps,
+// because its declaration and set clues contribute c steps rather than one.
 func referenceConditionSteps(reference *iocontracts.BindingRef) int {
 	if reference == nil {
 		return 0
@@ -22,7 +20,7 @@ func referenceConditionSteps(reference *iocontracts.BindingRef) int {
 // clueStepCount is the number of task reasoning steps one clue contributes: its
 // own condition plus the conditions of the reference it names.
 func clueStepCount(clue evaluatedClue) int {
-	return 1 + referenceConditionSteps(clue.fact.reference)
+	return 1 + clue.fact.clueReferenceSteps()
 }
 
 // chainClueStepCount is the number of clue and reference condition steps a
@@ -36,10 +34,12 @@ func chainClueStepCount(chain []evaluatedClue) int {
 }
 
 // clueStepBounds returns the clue-count range a target clue-step count admits.
-// In the P0 vocabulary each clue contributes one step plus at most one inline
-// reference condition, so s clue steps need between ceil(s/2) and s clues; the
-// upper bound is also the graph's necessary-clue bound of task-structure.md
-// section 2.2. The caller handles s == 0 as the direct-binding case.
+// A clue contributes one step plus its reference conditions. In the P0
+// vocabulary an inline reference contributes one, so s clue steps need between
+// ceil(s/2) and s clues; a named reference set contributes c steps and lowers
+// the minimum. The upper bound is also the graph's necessary-clue bound of
+// task-structure.md section 2.2. The caller handles s == 0 as the direct-binding
+// case.
 func clueStepBounds(projected *projection, clueSteps int) (maxClues, minClues int, ok bool) {
 	if clueSteps < 1 {
 		return 0, 0, false
@@ -48,15 +48,45 @@ func clueStepBounds(projected *projection, clueSteps int) (maxClues, minClues in
 	if bound := maximumClueSteps(projected); maxClues > bound {
 		maxClues = bound
 	}
-	minClues = (clueSteps + 1) / 2
+	minClues = minimumCluesForSteps(projected, clueSteps)
 	return maxClues, minClues, minClues <= maxClues
 }
 
+// maxClueStepCapacity is the most clue steps k clues can state. Each clue
+// states one condition and may carry one inline reference condition; when the
+// target category can read a named set, up to maxNamedSetDeclarations clues may
+// read one instead, whose declaration and up to maxNamedSetClues set clues
+// replace that inline reference, so each reader adds maxNamedSetClues steps.
+func maxClueStepCapacity(projected *projection, clues int) int {
+	if clues < 0 {
+		return 0
+	}
+	steps := 2 * clues
+	if projected == nil || len(namedSetCategories(projected.category)) == 0 {
+		return steps
+	}
+	readers := maxNamedSetDeclarations
+	if clues < readers {
+		readers = clues
+	}
+	return steps + readers*maxNamedSetClues
+}
+
+// minimumCluesForSteps is the fewest clues that can state a given number of
+// clue and reference condition steps. The caller handles 0 steps separately.
+func minimumCluesForSteps(projected *projection, clueSteps int) int {
+	for clues := 1; clues <= clueSteps; clues++ {
+		if maxClueStepCapacity(projected, clues) >= clueSteps {
+			return clues
+		}
+	}
+	return clueSteps
+}
+
 // maximumClueStepCount is the longest clue and reference condition chain the
-// projection can support: every one of its m - 1 necessary clues may carry one
-// inline reference condition.
+// projection can support, at the implemented vocabulary's most capable form.
 func maximumClueStepCount(projected *projection) int {
-	return 2 * maximumClueSteps(projected)
+	return maxClueStepCapacity(projected, maximumClueSteps(projected))
 }
 
 // maximumTaskSteps is the census's upper bound on task reasoning step count for

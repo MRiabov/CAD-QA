@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-operation-preference
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v10
+  to: 03b-m3-v11
+when:
+  all: true
+reason: >-
+  the clue-operation balance ranks facts by their geometric operation, so a v10
+  definition may state a different clue for the same question; every dev unit
+  from v10 recomputes.

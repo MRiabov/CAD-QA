@@ -56,7 +56,24 @@ type factSpec struct {
 	clueType  iocontracts.ClueType
 	operation iocontracts.ClueOperation
 	check     iocontracts.ClueCheck
+	// reference is the set expression the check names, if any.
 	reference *iocontracts.BindingRef
+	// namedSet carries the declared set a named-reference clue reads. It is nil
+	// for every other reference.
+	namedSet *namedSetSpec
+}
+
+// clueReferenceSteps is the number of reference condition steps one clue
+// contributes: one for an inline reference, none for an earlier-clue reference,
+// and the named set's condition count c for a read of a named reference set.
+func (spec factSpec) clueReferenceSteps() int {
+	if spec.reference == nil {
+		return 0
+	}
+	if spec.namedSet != nil {
+		return 1 + len(spec.namedSet.clues)
+	}
+	return referenceConditionSteps(spec.reference)
 }
 
 // evaluateCheck resolves one typed check to the mask of candidates it selects.

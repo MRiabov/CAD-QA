@@ -136,6 +136,11 @@ func Test03bNecessaryClueBound(t *testing.T) {
 		CadevolveProgramFamilyID: "fixture-family",
 		Split:                    iocontracts.SplitTrain,
 	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
+	// The bound depends on the largest reference a fact carries, so evaluate the
+	// fact set before reading it; the search evaluates the same set.
+	if _, err := pass.evaluatedFactSet(projected); err != nil {
+		t.Fatalf("facts: %v", err)
+	}
 	for witness := range projected.rows {
 		_, rejected, err := pass.constructWitness(projected, witness, maximumClueStepCount(projected)+1)
 		if err != nil {

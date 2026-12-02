@@ -480,7 +480,8 @@ func supportReasonFor(value iocontracts.SupportValue, step int, scope iocontract
 			return iocontracts.SupportReasonStepTooLow, nil
 		}
 	case iocontracts.SupportClueReductionForm:
-		if value.Value == string(iocontracts.ReductionSelectedInEarlierClue) && step < 2 {
+		if (value.Value == string(iocontracts.ReductionSelectedInEarlierClue) ||
+			value.Value == string(iocontracts.ReductionNamedReferenceSet)) && step < 2 {
 			return iocontracts.SupportReasonPriorCandidates, nil
 		}
 	case iocontracts.SupportClueType:

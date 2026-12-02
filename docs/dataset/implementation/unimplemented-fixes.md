@@ -131,3 +131,42 @@ schema-version bump; `04` fills `material_sign_note` for a `Volume` answer over
 added or removed material and leaves it empty otherwise; `05` refuses a row that
 omits the fixed sentence; a render test pins both the sentence and its absence
 for a solid-state volume.
+
+### UF-10 — A resumed run can keep a family in two splits
+
+**Owning doc:** [`03a` allocation]
+(pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md)
+and [`05` validation](pipeline/05-validate-and-export-release.md); the rule is
+`05`'s split isolation check in
+`generator/internal/stages/05-validate-and-export-release/validate.go`
+(`validateTable`).
+
+**Doc sentence.** A family has exactly one split
+([`05`](pipeline/05-validate-and-export-release.md)), and a plan revision keeps
+a family that already has accepted tasks in its split
+(`a-support-derivation.md#replanning-after-a-deficit`).
+
+**Code.** `runAllocation` supplies `PreviousFamilyAssignment` only when
+`override != nil && override.ParentPlanVersion > 0`
+(`generator/internal/run/pipeline_stage_03a.go`). A resumed run that re-derives
+the initial plan calls `allocationVersion()` with no override, so it writes
+`allocate_task_quotas.PlanVersion` again with no pin; the larger program pool
+can change an existing family's assignment, and `03b`'s committed definitions
+keep the old split because the `03b` resume reads them as accepted.
+
+**Observed (2026-12-02, a dev sample at steps 5–10).** After the pool grew from
+100 to 111 programs and the run was resumed, `03b` held 245 definitions with 8
+families in two splits; for example
+`abc:00554275_58ada7d4df48ba0f834c7b41` had `split=train` definitions at steps
+5–7 and `split=validation` definitions at steps 6–7, while every checked-in
+`task-quota-plan-3..9.parquet` assigns that family `train`. `05` refused the
+release with `split isolation: family ... is in both train and validation`. A
+fresh run over the final 111-program pool passed `05` with 68 families and no
+multi-split family, so the defect is in the resume path, not the assignment
+rule.
+
+**Verification.** Resume a run whose program pool grows between passes, finish
+`05`, and confirm no family has two splits in the release and in
+`family-split-registry.parquet`. The fix either pins the previous assignment on
+any re-derivation that finds an existing plan or advances the plan version
+instead of rewriting one.

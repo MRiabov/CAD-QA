@@ -813,3 +813,39 @@ def test_api_rejects_the_queue_when_no_support_table_is_configured(
         with pytest.raises(urllib.error.HTTPError) as error:
             get_json(f"{origin}/api/review-queue")
         assert error.value.code == 400
+
+
+def test_step_scoped_release_outcome_carries_no_split(tmp_path: Path) -> None:
+    """A step-scoped target has no split, and reading it must not reject."""
+
+    path = tmp_path / "release-selection.json"
+    path.write_text(
+        json.dumps(
+            {
+                "selected_task_ids": [],
+                "unselected_task_ids": [],
+                "repair_swaps": 0,
+                "outcomes": [
+                    {
+                        "quota_target": {
+                            "split": "",
+                            "task_reasoning_step_count": 9,
+                            "quota_dimension": "clue_type",
+                            "dimension_value": "relation",
+                        },
+                        "release_target_count": 0,
+                        "release_maximum": 1,
+                        "selected_count": 2,
+                        "disposition": "infeasible",
+                        "detail": "the coverage floor makes the bound impossible",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    record = load_release_selection(path)
+    assert record is not None
+    assert record.outcomes[0].split == ""
+    assert record.outcomes[0].task_reasoning_step_count == 9

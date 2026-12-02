@@ -233,7 +233,12 @@ clue-count measure measures 8 or 9 here.
 **Why it is still open.** Step 10 is undecided, not absent: at the shipped
 20,000-expansion cap every step-10 row stopped on the cap. Steps 8 and 9 no
 longer need `P1-W7`; the existing fact vocabulary and the condition-count
-measure produce them. Two things can decide step 10, and both are owner calls.
+measure produce them. The multi-step reference adds the
+`named_reference_set` reduction form on the same fixture set: the checked-in
+table's steps 1–5 support it at 3–4, and a derivation at the 7-step tier
+constructs a witness from `polyline-bracket`
+(`TestNamedReferenceSetSupportAtStepSeven`). Two things can decide step 10, and
+both are owner calls.
 Raising `max_cover_expansions` is a `scope-constants` and `constructor_version`
 change that invalidates definitions. The multi-step-reference contract remains
 the vocabulary route, and it is `P1-W7` in the

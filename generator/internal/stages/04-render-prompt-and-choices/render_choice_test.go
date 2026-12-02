@@ -9,7 +9,7 @@ import (
 
 func renderOneFact(t *testing.T, dataset iocontracts.PromptNamespace, category iocontracts.TargetCategory, fact iocontracts.ChoiceFact) string {
 	t.Helper()
-	phrase, err := renderChoiceFact(dataset, category, iocontracts.TargetBinding{}, fact, 0)
+	phrase, err := renderChoiceFact(dataset, category, iocontracts.TargetBinding{}, fact, 0, nil)
 	if err != nil {
 		t.Fatalf("render choice fact: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestChoiceDescriptionJoinsItsFactsInOrder(t *testing.T) {
 		},
 	}
 
-	description, err := renderChoiceDescription(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, entry, 0)
+	description, err := renderChoiceDescription(dataset, iocontracts.TargetFace, iocontracts.TargetBinding{}, entry, 0, nil)
 	if err != nil {
 		t.Fatalf("render description: %v", err)
 	}
@@ -212,7 +212,7 @@ func TestChoiceDescriptionRendersTheCentroid(t *testing.T) {
 		DescriptionPoint: &iocontracts.Point3D{X: 0, Y: -10.000001, Z: 2.5},
 	}
 
-	description, err := renderChoiceDescription(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, entry, 0)
+	description, err := renderChoiceDescription(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, entry, 0, nil)
 	if err != nil {
 		t.Fatalf("render description: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestChoiceDescriptionNamesTheCentroidMeasure(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			description, err := renderChoiceDescription(dataset, tc.category, tc.binding, entry, 0)
+			description, err := renderChoiceDescription(dataset, tc.category, tc.binding, entry, 0, nil)
 			if err != nil {
 				t.Fatalf("render description: %v", err)
 			}
@@ -256,7 +256,7 @@ func TestChoiceDescriptionNamesTheCentroidMeasure(t *testing.T) {
 			}
 		})
 	}
-	if _, err := renderChoiceDescription(dataset, iocontracts.TargetOperation, iocontracts.TargetBinding{}, entry, 0); err == nil {
+	if _, err := renderChoiceDescription(dataset, iocontracts.TargetOperation, iocontracts.TargetBinding{}, entry, 0, nil); err == nil {
 		t.Fatal("an operation choice rendered a centroid without a measure")
 	}
 }

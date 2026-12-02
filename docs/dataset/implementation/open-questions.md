@@ -34,7 +34,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
 | [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
-| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
+| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The constructor is built; can it produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q11 | P1 | `P1-W6`, and the P0 CadQuery profile row | Which shape-derived reading, if any, closes the CadQuery profile cell now that its construction-only form is rejected? The path categories are withdrawn (`DS-REQ-50`). |
 | [`shortcut-resistance.md`](../requirements/shortcut-resistance.md#open-questions) | Q5 | P1 | `P1-W6` failure semantics and the release shortcut guarantee | Does the gold-task review become a `03b` eligibility rule, or stay a manual test-data criterion? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p0-work-list) | — | P0 | The `P0-W4b` closure claim and `P0-W7` sign-off | Does `P0-W4b` reopen while the CadQuery profile and region rows are uncovered, or does the owner accept them as gaps? |
@@ -213,6 +213,19 @@ tier.
 **Question.** The contract is written (Q10). Can the constructor produce one
 7-step task with a named reference set on the dev sample and record it in the
 support table?
+
+**State (2026-12-02).** The constructor is built: a pass enumerates up to two
+declared sets with one or two set clues each, reads them with a relation,
+comparison, or measured angle, and persists `reference_sets` with the declared
+count. `04` renders the reference-set preamble and one clue chain per subject
+with continuous numbering. A unit test pins a two-condition named set at step 4,
+and the renderer test pins the preamble, the chain headers, and the presented
+citation. The checked-in coverage-fixture support table supports
+`named_reference_set` at steps 3–4 (its steps 1–5), and a derivation at the
+7-step tier
+constructs a witness from `polyline-bracket`
+(`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample run has not been
+re-taken, so the entry stays open for that cross-check.
 
 **What is settled.**
 

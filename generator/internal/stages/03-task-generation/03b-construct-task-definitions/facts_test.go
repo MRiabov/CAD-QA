@@ -267,11 +267,11 @@ func TestCensusReportsMeasuredStepBounds(t *testing.T) {
 	if !censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, 3) {
 		t.Fatalf("three distinct face areas do not support a three-step area task")
 	}
-	if !censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, 5) {
-		t.Fatalf("three distinct face areas do not support the five-step bound: two necessary clues, each with one reference condition, plus the answer step")
+	if !censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, 9) {
+		t.Fatalf("three distinct face areas do not support the nine-step bound: two necessary clues, each reading a named set, plus the answer step")
 	}
-	if censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, 6) {
-		t.Fatalf("three distinct face areas support a six-step area task above the necessary-clue bound")
+	if censusSupports(census, iocontracts.TargetFace, iocontracts.AnswerArea, 10) {
+		t.Fatalf("three distinct face areas support a ten-step area task above the necessary-clue bound")
 	}
 	if !censusSupports(census, iocontracts.TargetSolidState, iocontracts.AnswerVolume, 1) {
 		t.Fatalf("a solid state with one volume does not support a one-step volume task")

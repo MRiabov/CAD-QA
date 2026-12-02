@@ -49,7 +49,7 @@ func Test03bPruneInfeasibleCell(t *testing.T) {
 	tooLong := noCandidate
 	tooLong.category = iocontracts.TargetFace
 	tooLong.meaning = iocontracts.AnswerArea
-	tooLong.steps = 6
+	tooLong.steps = 10
 	outcome = run(tooLong)
 	if outcome.attempts != 0 {
 		t.Fatalf("clue-bound attempts = %d, want 0", outcome.attempts)

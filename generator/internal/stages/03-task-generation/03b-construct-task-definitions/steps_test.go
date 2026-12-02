@@ -50,6 +50,24 @@ func TestTaskReasoningStepsCountConditions(t *testing.T) {
 			answer:    1,
 			wantSteps: 4,
 		},
+		{
+			name: "one target clue reading a two-condition named set and one answer step",
+			chain: []evaluatedClue{{fact: factSpec{
+				reference: filtered,
+				namedSet:  &namedSetSpec{label: "R1", clues: []namedSetClue{{}}},
+			}}},
+			answer:    1,
+			wantSteps: 4,
+		},
+		{
+			name: "one target clue reading a three-condition named set and one answer step",
+			chain: []evaluatedClue{{fact: factSpec{
+				reference: filtered,
+				namedSet:  &namedSetSpec{label: "R1", clues: []namedSetClue{{}, {}}},
+			}}},
+			answer:    1,
+			wantSteps: 5,
+		},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -78,5 +96,26 @@ func TestReferenceConditionSteps(t *testing.T) {
 				t.Fatalf("reference condition steps = %d, want %d", got, testCase.want)
 			}
 		})
+	}
+}
+
+// TestClueStepCapacityFollowsTheTargetCategory pins that the named-set step
+// allowance is only granted to a category that can read a set: a face, edge, or
+// vertex cell advertises the set capacity, while a solid state or operation cell
+// keeps the inline-reference bound.
+func TestClueStepCapacityFollowsTheTargetCategory(t *testing.T) {
+	face := &projection{category: iocontracts.TargetFace}
+	solid := &projection{category: iocontracts.TargetSolidState}
+	if got, want := maxClueStepCapacity(face, 2), 8; got != want {
+		t.Fatalf("face capacity for two clues = %d, want %d", got, want)
+	}
+	if got, want := maxClueStepCapacity(solid, 2), 4; got != want {
+		t.Fatalf("solid-state capacity for two clues = %d, want %d", got, want)
+	}
+	if got, want := minimumCluesForSteps(face, 8), 2; got != want {
+		t.Fatalf("face clues for eight steps = %d, want %d", got, want)
+	}
+	if got, want := minimumCluesForSteps(solid, 8), 4; got != want {
+		t.Fatalf("solid-state clues for eight steps = %d, want %d", got, want)
 	}
 }
