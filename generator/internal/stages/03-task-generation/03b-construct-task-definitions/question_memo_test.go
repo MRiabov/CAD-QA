@@ -115,12 +115,15 @@ func Test03bSearchMemoKeyIgnoresDemand(t *testing.T) {
 // expansion cap is unknown, and only a larger cap retries it.
 func Test03bProvenNoneVsUnknown(t *testing.T) {
 	t.Run("an exhausted search is proven none", func(t *testing.T) {
-		// Every face carries only an area, so the fact vocabulary has one nested
-		// scalar axis and no reference set. The middle answer group holds both
-		// area-20 faces, and no one-sided threshold selects exactly that group.
-		// A four-step area target needs two clues with one reference condition
-		// between them, which this fact set cannot supply, so the search
-		// exhausts every branch.
+		// Every face carries only an area, so the fact vocabulary is one scalar
+		// axis. The 10 and 30 faces are extremes: a single one-sided threshold
+		// keeps one of them and excludes the rest, and any second threshold on
+		// the same axis is redundant. A four-step target admits two clues with
+		// two reference conditions, three clues with one, or four plain clues;
+		// none of those can spend the extra steps on a necessary clue, so the
+		// search exhausts every branch for an extreme witness. The area-20 group
+		// is interior, and two thresholds do separate it, so its witnesses
+		// construct instead.
 		graph, _ := syntheticGraph(t, []syntheticFace{
 			{area: 10},
 			{area: 20},
@@ -133,9 +136,15 @@ func Test03bProvenNoneVsUnknown(t *testing.T) {
 			CadevolveProgramFamilyID: "fixture-family",
 			Split:                    iocontracts.SplitTrain,
 		}
-		// Four distinct answers admit three clue steps. A three-clue chain over
-		// one scalar measurement always contains a redundant clue, so the search
-		// exhausts the candidate space without finding one.
+		projected, err := projectAnswers(graph, iocontracts.TargetFace, iocontracts.AnswerArea, iocontracts.FormatNumber)
+		if err != nil {
+			t.Fatalf("project answers: %v", err)
+		}
+		// The candidate order is the graph's answer order, not the order the
+		// fixture lists its faces, so the test finds the smallest answer rather
+		// than assuming row 0 is an extreme. The quota covers every candidate so
+		// the pass reaches the extreme witness even when an earlier candidate
+		// constructs a definition.
 		request := constructionRequest{
 			programSHA256: program.ProgramSHA256,
 			family:        program.CadevolveProgramFamilyID,
@@ -144,9 +153,17 @@ func Test03bProvenNoneVsUnknown(t *testing.T) {
 			meaning:       iocontracts.AnswerArea,
 			format:        iocontracts.FormatNumber,
 			steps:         4,
-			quota:         1,
+			quota:         len(projected.rows),
 			attemptBudget: 20,
 			searchBudget:  testConstructionLimits.Expansions,
+		}
+		minWitness := 0
+		minArea := parseFloat(projected.rows[0].text)
+		for index, row := range projected.rows {
+			if area := parseFloat(row.text); area < minArea {
+				minArea = area
+				minWitness = index
+			}
 		}
 		path := filepath.Join(t.TempDir(), QuestionMemoFileName)
 		memo, err := loadQuestionMemo(path)
@@ -160,10 +177,10 @@ func Test03bProvenNoneVsUnknown(t *testing.T) {
 		if outcome.attempts == 0 {
 			t.Fatalf("the proven-none pass spent no attempt")
 		}
-		key := questionKeyFor(program, graph.identity, testConstructionLimits, 1, request, 0)
+		key := questionKeyFor(program, graph.identity, testConstructionLimits, 1, request, minWitness)
 		entry, ok := memo.lookup(key)
 		if !ok || entry.status != memoProvenNone {
-			t.Fatalf("exhausted-search memo entry = %#v, want proven_none", entry)
+			t.Fatalf("exhausted-search memo entry for the %v-area witness = %#v, want proven_none", minArea, entry)
 		}
 		if err := memo.flush(); err != nil {
 			t.Fatalf("flush memo: %v", err)
