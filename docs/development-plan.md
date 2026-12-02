@@ -44,6 +44,8 @@ Read the Goal above against this scope: the verified benchmark release is the
 current deliverable; the training result (H2) and the transfer (H3) are not. The
 dataset work list and its submission cut are in
 [`plans/nov/21/dataset-implementation-plan.md`](../plans/nov/21/dataset-implementation-plan.md#submission-scope--dataset-only-2026-12-01).
+The dataset requirements PRD keeps its training rationale: training and transfer
+would be a separate paper, and the dataset submission does not depend on them.
 
 ## Phase 0 — Trust audit (no GPU) [P0]
 

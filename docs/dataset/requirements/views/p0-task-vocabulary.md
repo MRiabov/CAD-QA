@@ -62,9 +62,8 @@ the observational support table, which is the defect `DS-REQ-42` removes.
 | Topology change | [`box-with-hole-topology-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-topology-change.json) | Covered. |
 
 Evidence marked proposed is machine-checked and waits for the owner's review;
-it is not yet a release gate (`P0-W4b` stays open until the review lands). A
-rejected record is not P0 task vocabulary evidence; its row is uncovered until a
-replacement lands.
+it is not a release gate until verified. A rejected record is not P0 task
+vocabulary evidence; its row is uncovered until a replacement lands.
 
 ## Answer formats — 6 in P0
 

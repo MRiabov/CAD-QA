@@ -3,8 +3,8 @@
 **Status:** ephemeral centralized inventory, 2026-10-22; expanded 2026-11-29;
 task-structure Q6 closed 2026-11-30; three submission-scope questions and the
 03a package-boundary questions opened 2026-12-01; task-structure Q7, Q8, and Q9,
-03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the multi-step-reference contract
-resolved 2026-12-01.
+03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the PRD rationale question closed
+2026-12-01; the multi-step-reference contract resolved 2026-12-01.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -30,7 +30,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
-| [`PRD.md`](../requirements/PRD.md#priorities) | — | P1 | The PRD's P0 rationale and the development plan's goal sentence | Does the PRD keep the training claim as the P0 rationale now that no LLM model is trained? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
 | [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The contract is written; can the constructor produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 
@@ -141,37 +140,6 @@ its artifact (`ExternalBenchmarkProgramSet`) is still priced or left unbuilt.
 [`PRD.md` §7.3](../requirements/PRD.md#73-splits-and-reuse) and in the
 plan's P1 work list, then delete this entry. Moving the item to `P2` is the
 reading that keeps the code reachable.
-
-### PRD rationale after the dataset-only scope change
-
-**Owner:**
-[`PRD.md`](../requirements/PRD.md#priorities) · **Priority:** P1 · **Blocks:**
-the PRD's P0 rationale and the development plan's goal sentence.
-
-**Question.** Does the PRD keep "without it, the dataset cannot support the
-primary no-kernel training and evaluation claim" as the P0 rationale now that
-no LLM model is trained?
-
-**What is settled.**
-
-- The PRD priority table gives P0 that rationale, and
-  [`development-plan.md`](../../development-plan.md#goal) still states the
-  training and transfer goals.
-- The owner recorded on 2026-12-01 that the deliverable is the dataset
-  submission and that no training or transfer evaluation happens
-  ([`development-plan.md` §Current scope](../../development-plan.md#current-scope-2026-12-01)).
-- The release requirements themselves (task correctness, coverage, review,
-  reproduction) do not depend on the training claim; only the rationale and the
-  thesis framing change.
-
-**What a resolution must settle.** Whether P0's rationale becomes "required for
-the benchmark release" with the training claim retained as future work, or
-whether the research goal is removed from the PRD and development plan
-entirely. The first keeps the documents honest about the plan; the second
-deletes the programme, which the owner has not decided.
-
-**To close it.** Edit the priority table and the goal sentence, then delete this
-entry.
 
 ### P1 balance bounds: enforced or reported
 

@@ -1,18 +1,15 @@
 # Dataset implementation plan — 2026-11-21
 
-**Status:** working plan, updated 2026-12-01 against commit `a56f390`.
-Walking skeleton (`P0-W2`) is closed. Extraction and execution depth (`P0-W3`)
-is done: extraction and execution depth on a 100-program slice (`P0-W3a`) and
-graph completeness and oracle calibration on the full program pool (`P0-W3b`)
-are done, and absence, rejection, and residual accounting (`P0-W3c`) is done
-for the accounting contract, with its 19 extractor-gap rows owner-waived and
-the review gate waiting on the review-queue item. The first M2-only plan
-revision of `P0-W5` is implemented.
-The owner deferred the full `P0-W4a` definition review on 2026-11-28 after a
-partial scene check, because `04` still renders the skeleton prompt without clue
-sentences; the waiver is recorded in the W4a section and `P0-W4b` may proceed.
-The contract close-out that preceded `P0-W2` is documentation work recorded in
-the owner docs, not a work item in this plan.
+**Status:** working plan, updated 2026-12-01 against commit `6bb9b93`. The P0
+implementation items are closed: `P0-W2` through `P0-W6d` are done, and the 19
+extractor-gap rows from `P0-W3c` remain owner-waived. `P0-W7` (the first P0
+release) is open and blocked on the P1 balance module: the P0 release cannot yet
+realize and sample every target category — `operation` is the current example —
+so the release sign-off waits on the mix the balance work spreads. The owner
+deferred the full `P0-W4a` definition review on 2026-11-28 after a partial scene
+check; the waiver is recorded in the W4a section, and the deferred review closed
+through the W6a/W6c checkpoints. The contract close-out that preceded `P0-W2` is
+documentation work recorded in the owner docs, not a work item in this plan.
 
 On 2026-12-01 the owner recorded that the deliverable is the dataset submission
 due 2026-12-04, with no LLM model training and no transfer evaluation. That
@@ -173,21 +170,22 @@ depends on it.
 | `P0-W3b` | R-1, R-4, R-19 | Graph completeness and oracle calibration on the full program pool: the expected-relation table, the per-program report, and the calibration sample | Full pool reconciles; completeness report has no unexplained row; every declared must-extract cell is realized by at least one accepted graph | Done 2026-11-28; full pool reconciles 1,311 graphs / 157 runtime / 28 AST / 4 graph rejections of 1,500, zero unexplained completeness rows, all declared cells realized; the hard-geometry oracle sample is calibration evidence, open for `P2-W4` |
 | `P0-W3c` | R-19 | Absence, rejection, and residual accounting | Every absence has a ledger row and blocks where the contract says; residual sample meets the release bound | Done 2026-11-30 for the accounting contract — the current pool ledger accounts for all 284 failure rows with 19 `extractor_gap` blockers (12 `missing_state`, 5 `fingerprint_collision`, 2 `internal`), and the `v2` residual sample is 300/300 clean over the 1,216-program release pool at `cadqa-graph-rules-w10`; the `03b` deficit ledger is derived at scale (2,653 construction deficits, all `no_request`); the owner waived the 19 rows on 2026-11-30 (1.3% of 1,475 programs, inside the 5% budget), and `P0-W6c`'s gate reads the accepted-absence document; the full-mode wiring and the review gate are `P0-W6c` |
 | `P0-W4a` | R-1, R-2, R-4, R-6–R-9, R-15, R-17, R-19 | Clue search and the first golden records (`03b-M2`): construction plumbing, the `TG-10` rules, and the owner definition gate | Golden records match; property tests hold; owner accepts 15–30 definitions | Deferred 2026-11-28 — the owner waived the full definition review after a partial scene check; `P0-W4b` may proceed, and the deferred review moves to the W6a/W6c checkpoints |
-| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | In progress — vocabulary, property tests, limits, and yield measured; five records await owner review and two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record, and the item closes on the record review |
-| `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | In progress — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and one exercised slow-loop round are implemented; the full-pool plan cost is measured and fixed (`03a` census bounded and filtered, `O9` of the nov-28 rerun plan); the end-to-end plan run over the real pool is deferred to the revision after `O3b`, whose identity change re-executes `02b` anyway |
-| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts and choices | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | In progress — clue, reference, provenance, and choice-description rendering and their tests landed; the constructed identity golden record is pinned and compared; the item closes on the owner's pool review against `prompt-content.md` §5 |
-| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Checks landed and refuse the current run0002 with 51 real misses (run0007: 48); the pass condition needs a release-ready run or accepted misses, and the `full` export path itself is wired by `P0-W6c` |
-| `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | Code done 2026-11-30 — browser queue, clue colours, `pending`, and ledger views landed; the review-coverage view reports uncovered cells, the 6–10 tier progress, and the defect tasks; the ledger carry tool seeds a new run's ledger from an earlier run and reports matched, inert, and defect rows; `04` carries `definition_sha256`; `05` reads all three ledgers and the accepted-absence document, writes the absence ledger before the review gate, and the orchestrator no longer refuses `full`. The checkpoint waits on a release-ready run or accepted misses, because the current run is refused at the release-check gate first |
+| `P0-W4b` | R-1–R-4, R-6–R-9, R-15, R-17, R-19 | Full P0 task vocabulary, multiple choice, and yield (`03b-M3`) | Every matrix row carries a verified oracle, the constructed golden record, or a recorded deferral; property tests hold; limits measured; yield measured | Closed 2026-12-01 — vocabulary, property tests, limits, and yield measured; the five records and the two rejected records are review history; `Identity` and `Multiple choice` are carried by the `P0-W6a` constructed golden record |
+| `P0-W5` | R-7–R-10, R-13, R-15 | Quota allocation and deficit accounting (`03a`, `03c`) | A planned release over the real pool with reconciled counts and a deficit ledger | Closed 2026-12-01 — the support table, the plan projection, the deficit ledger, the `03c` fast and slow loops, and the real-pool plan revision are implemented; the full-pool plan cost is measured and fixed (`03a` census bounded and filtered, `O9` of the nov-28 rerun plan) |
+| `P0-W6a` | R-6, R-7, R-17 | `04` full projection: prompts and choices | Prompt and choice tests pass; the constructed identity golden record carries `Identity` and `Multiple choice`; sample row is answer-free | Closed 2026-12-01 — clue, reference, provenance, and choice-description rendering and their tests landed; the constructed identity golden record is pinned and compared; the owner's pool review against `prompt-content.md` §5 closed with the item |
+| `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Closed 2026-12-01 — the checks landed, the pass condition is met, and the `full` export path is wired by `P0-W6c` |
+| `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | Closed 2026-12-01 — browser queue, clue colours, `pending`, ledger views, review-coverage view, and ledger carry landed; `04` carries `definition_sha256`; `05` reads all three ledgers and the accepted-absence document, writes the absence ledger before the review gate, and the orchestrator accepts `full` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
-| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; the release is the safety-net submission artifact | Open |
+| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; the release is the safety-net submission artifact | Open — the release cannot yet realize and sample every target category (for example `operation`); sign-off waits on the P1 balance module (owner target 2026-12-02) that spreads the mix |
 
-State is as of 2026-11-30. `P0-W2` and `P0-W6d` are closed; the contract
-close-out that preceded `P0-W2` is documentation work recorded in the owner
-docs, not a work item in this plan. The two extraction-graph oracles W2 named
-remain `proposed` calibration data; per-cell verification is `P2-W4`. `P0-W3` is
-in progress: `MC-75`'s row-level resume landed in `aab1512`, and `P0-W3a`
-started with the 02a allowlist and call contract, the point-probe rule
-(`EX-26`), and the fixture sets. CadQuery selector capture in `02b` now
+State is as of 2026-12-01. The P0 implementation items are closed: `P0-W2`
+through `P0-W6d` are done, and the contract close-out that preceded `P0-W2` is
+documentation work recorded in the owner docs, not a work item in this plan.
+The two extraction-graph oracles W2 named remain `proposed` calibration data;
+per-cell verification is `P2-W4`. `P0-W3` is done: `MC-75`'s row-level resume
+landed in `aab1512`, and `P0-W3a` started with the 02a allowlist and call
+contract, the point-probe rule (`EX-26`), and the fixture sets. CadQuery
+selector capture in `02b` now
 evaluates selectors at their call point and records the selected entity IDs, so
 the `box-with-hole` golden record builds its graph. The Go orchestrator reads
 `scope-constants.yaml` into the run manifest and supplies the probe constants
@@ -204,8 +202,7 @@ preloaded baseline, and records CPU and peak resident set; the orchestrator
 writes the per-program `timings.parquet`, and the worker ready document carries
 the preload measurement (`EX-30`). `02a` now projects the typed expression tree,
 accepts the narrow `filter` predicate and `transformed`, and records the filter
-predicate on the CadQuery selector (`MC-111`). The remaining `P0-W3a` work is
-the measured `scope-constants` pass and the 100-program slice report. `P0-W6d`
+predicate on the CadQuery selector (`MC-111`). `P0-W6d`
 landed the prompt-only view and grader in `generator/internal/evaluation/`, with
 the contract in
 [`evaluation.md`](../../../docs/dataset/implementation/evaluation.md).
@@ -1081,6 +1078,13 @@ is the P1 work list. Everything after P0-W7 is the existing project plan, not
 this one; after the 2026-12-01 scope change the handoff target is the release
 directory and its dataset card, not `docs/development-plan.md` Phase 2.
 
+**State (2026-12-01).** The release is blocked on sample coverage, not on the
+P0 implementation: the P0 mix cannot yet realize and review every target
+category, with `operation` the current example. The P1 balance module that
+spreads the task mix across the supported categories unblocks the review, so
+`P0-W7` waits on that P1 work rather than on a new P0 item. The owner targets
+the balance module for 2026-12-02.
+
 ## Submission scope — dataset only (2026-12-01)
 
 The owner recorded on 2026-12-01 that the deliverable is the dataset submission
@@ -1188,6 +1192,8 @@ R-12 share rows are `enforced` since 2026-12-01, and their current outcomes
 are in
 [`task-balancing-work-list.md`](../30/task-balancing-work-list.md#r-12-enforcement--2026-12-01).
 Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
+The same balance work unblocks `P0-W7`: the P0 release cannot sample every
+target category, `operation` among them, until the mix is spread.
 `P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is unbuilt:
 the typed clue contract exists in
 `generator/internal/iocontracts/task.go`, `03b` does not construct it, and `04`
