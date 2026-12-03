@@ -541,7 +541,9 @@ are unchanged.
 
 A program pass runs every construction request assigned to that program under
 the program ceiling, not one independent request budget per request. Passes are
-parallel across programs, one `02c` part at a time (`TG-16`). Extra accepted
+parallel across programs; decoded `02c` parts stay live within a memory budget
+and construct concurrently, and the `--jobs` permits are global across them
+(`TG-16`, `TG-38`). Extra accepted
 definitions are candidate-pool rows; `03d` selects the release, so they are not
 release rows yet. Track accepted and rejected counts per quota target and step
 count, and record the per-program accepted count in the capability profile

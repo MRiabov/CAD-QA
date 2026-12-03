@@ -16,9 +16,10 @@ READ:
 
 TRANSFORM:
 
-- decode each `02c` part once and build every program's view from its rows; the
-  pass holds one part at a time and constructs up to `--jobs` of its programs at
-  a time (`TG-16`)
+- decode each `02c` part once and build every program's view from its rows;
+  decoded parts stay live and construct concurrently within half of available
+  memory, charged at eight times their Parquet bytes, with `--jobs` programs in
+  total (`TG-16`, `TG-38`)
 - for one quota target, `possible_answers` = all entities of the target category
   in `state_scope`; `state_scope = final` in P0; a scalar target is deferred and
   no P0 task uses one; a region is a candidate only when its operation's after

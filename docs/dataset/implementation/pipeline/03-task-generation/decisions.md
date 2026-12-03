@@ -894,6 +894,37 @@ that owns them.
 - **Consequences:** a new program or a budget-cut cell is never declared
   impossible; operation is fixed at plan time, not by the fallback.
 
+## TG-38 — A construction part's tail overlaps the next part
+
+- **Status:** accepted (2026-12-03).
+- **Context:** `TG-16` made `03b` decode one part at a time and construct up to
+  `--jobs` programs of that part. On a small pool a part holds about six
+  programs, and a fill round can touch only one program per part, so a pass
+  constructs serially while the permits sit idle; a measured pass used about two
+  cores with `--jobs 4`. The decode-once rule is not the problem; the residency
+  rule left the permits idle between parts.
+- **Decision:** `03b` still decodes each part once per sweep, but decoded parts
+  stay live and construct concurrently within a memory budget. The budget is
+  half of available memory, or 4 GiB when the host's available memory cannot be
+  read. One live part is charged at eight times its Parquet bytes, with a 64 MiB
+  floor and a 2 GiB charge when its bytes cannot be read; the factor is the
+  measured decode-and-view inflation (`TG-16` measured a 2.0 GiB peak for a
+  226 MB part). The `--jobs` semaphore is global across the live parts, so
+  constructor concurrency is unchanged; only the between-part idle time is
+  removed. The budget is a scheduling input, not a unit identity or an
+  execution-environment field.
+- **Consequences:** a program's rows are handed to its constructor and removed
+  from the part partition when it takes a permit, so a drained part stops
+  pinning its finished programs' rows even while the part is still charged. At
+  `--jobs 1` the pass still constructs one program at a time and decodes parts
+  only as the budget allows. A 30 MB part costs a 240 MB
+  charge, so a small pool keeps most of its parts live; a 226 MB part costs
+  1.8 GB, so a 16 GB host keeps about three live. The worst-case live set is the
+  budget rather than a fixed part count. Each part is decoded once per sweep and
+  the writer sorts each part by task id, so the construction schedule does not
+  change the bytes: a `--jobs 1` pass and a `--jobs 4` pass write identical
+  parts.
+
 ## Pending
 
 Requirements-level decisions live in

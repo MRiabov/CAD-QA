@@ -3,8 +3,11 @@ package construct_task_definitions
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"sort"
+	"strings"
+	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -302,16 +305,124 @@ func constructBatch(ctx context.Context, input Input, programs []ProgramGraph, r
 	}
 	results := make(chan programBuild, 2*jobs)
 	semaphore := make(chan struct{}, jobs)
+	budget := newShardBudget()
+	var wait sync.WaitGroup
 	go func() {
 		defer close(results)
 		for decoded := range decodeShards(ctx, groupProgramsByShard(selected)) {
 			if ctx.Err() != nil {
-				return
+				break
 			}
-			constructShard(ctx, decoded, input, requests, semaphore, results)
+			// Hold the decoded part against the memory budget before launching
+			// it, so a fast decoder cannot outrun the bound. The jobs semaphore
+			// still caps the constructors across every live shard.
+			charge := shardMemoryCharge(decoded.shard)
+			budget.acquire(charge)
+			if ctx.Err() != nil {
+				budget.release(charge)
+				break
+			}
+			wait.Add(1)
+			go func(decoded decodedShard, charge int64) {
+				defer wait.Done()
+				defer budget.release(charge)
+				constructShard(ctx, decoded, input, requests, semaphore, results)
+			}(decoded, charge)
 		}
+		wait.Wait()
 	}()
 	return results
+}
+
+const (
+	// shardDecodeInflation is the measured decode-and-view inflation: a 226 MB
+	// part peaked at 2.0 GiB with its program views live (TG-16), about nine
+	// times its file bytes. Eight keeps the charge below that measurement.
+	shardDecodeInflation int64 = 8
+	// minShardCharge keeps a tiny part from making the budget meaningless.
+	minShardCharge int64 = 64 << 20
+	// defaultShardCharge is the charge when a part's bytes cannot be read.
+	defaultShardCharge int64 = 2 << 30
+	// defaultShardBudget bounds the live parts when the host's available memory
+	// cannot be read.
+	defaultShardBudget int64 = 4 << 30
+)
+
+// shardMemoryCharge is the memory one live decoded part is charged. The part's
+// Parquet bytes are the only size the pass knows before decoding, so the charge
+// is their inflated size, not the number of programs in the shard.
+func shardMemoryCharge(shard programShard) int64 {
+	var bytes int64
+	entries, err := os.ReadDir(shard.directory)
+	if err != nil {
+		return defaultShardCharge
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".parquet") {
+			continue
+		}
+		info, infoErr := entry.Info()
+		if infoErr != nil {
+			return defaultShardCharge
+		}
+		bytes += info.Size()
+	}
+	if bytes <= 0 {
+		return defaultShardCharge
+	}
+	charge := bytes * shardDecodeInflation
+	if charge < minShardCharge {
+		charge = minShardCharge
+	}
+	return charge
+}
+
+// shardBudget bounds how many decoded parts are live at once. One part's tail
+// constructs while the next parts are already decoded, so the jobs permits do
+// not idle between parts; the decoded parts themselves are the memory bound.
+type shardBudget struct {
+	mu        sync.Mutex
+	cond      *sync.Cond
+	remaining int64
+	total     int64
+}
+
+func newShardBudget() *shardBudget {
+	available := shared.AvailableMemoryBytes()
+	total := defaultShardBudget
+	if available > 0 {
+		// Half of available memory leaves room for the constructors' views and
+		// the writer, which the part charge does not include.
+		total = available / 2
+	}
+	if total < minShardCharge {
+		total = minShardCharge
+	}
+	budget := &shardBudget{remaining: total, total: total}
+	budget.cond = sync.NewCond(&budget.mu)
+	return budget
+}
+
+func (b *shardBudget) acquire(bytes int64) {
+	if bytes > b.total {
+		bytes = b.total
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for b.remaining < bytes {
+		b.cond.Wait()
+	}
+	b.remaining -= bytes
+}
+
+func (b *shardBudget) release(bytes int64) {
+	if bytes > b.total {
+		bytes = b.total
+	}
+	b.mu.Lock()
+	b.remaining += bytes
+	b.cond.Broadcast()
+	b.mu.Unlock()
 }
 
 func hasRemaining(ledger iocontracts.TargetLedger) bool {

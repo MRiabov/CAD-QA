@@ -114,7 +114,9 @@ TRANSFORM:
     largest remainder; a meaning row caps its share at its remaining count and
     `candidate_maximum`; the request uses the meaning's native format
     (`b-answer-semantics.md#answer-step-and-answer-format`)
-  - group the batch by `02c` part; decode one part at a time
+  - group the batch by `02c` part; decode each part once and keep decoded parts
+    live within half of available memory (eight times their Parquet bytes), with
+    `--jobs` programs constructing in total across them
 - on an accepted definition:
   - decrement `remaining` on every target it fills
   - decrement the split's `candidate_step_remaining` for the accepted step

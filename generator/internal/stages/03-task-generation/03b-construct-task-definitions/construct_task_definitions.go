@@ -228,15 +228,25 @@ func constructShard(ctx context.Context, decoded decodedShard, input Input, requ
 	rows := decoded.rows
 	var wait sync.WaitGroup
 	for _, item := range shard.programs {
+		// Take a permit before handing out the program's rows: a program waiting
+		// for a permit must not pin its slice of the decoded part. The take
+		// removes the slice from the partition, so a finished program's rows are
+		// collectable while the rest of the part still constructs.
+		select {
+		case semaphore <- struct{}{}:
+		case <-ctx.Done():
+			results <- programBuild{index: item.index, program: item.program, failures: []shared.FailureRecord{failureRecord(item.program, "internal", ctx.Err().Error())}}
+			continue
+		}
 		wait.Add(1)
-		go func(item indexedProgram) {
+		programRows := rows.program(item.program.ProgramID)
+		go func(item indexedProgram, programRows programGraphRows) {
 			defer wait.Done()
-			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
-			build := constructShardProgram(ctx, item, input, rows, requests[item.program.ProgramSHA256])
+			build := constructShardProgram(ctx, item, input, programRows, requests[item.program.ProgramSHA256])
 			build.program = item.program
 			results <- build
-		}(item)
+		}(item, programRows)
 	}
 	wait.Wait()
 }
@@ -246,14 +256,14 @@ func constructShard(ctx context.Context, decoded decodedShard, input Input, requ
 // costs no indexing and no construction. A unit the plan has no census for is
 // still reusable: the census follows from the view the pass builds anyway, and
 // the lookup happens once that census is known.
-func constructShardProgram(ctx context.Context, item indexedProgram, input Input, rows graphRowsByProgram, requests []constructionRequest) programBuild {
+func constructShardProgram(ctx context.Context, item indexedProgram, input Input, rows programGraphRows, requests []constructionRequest) programBuild {
 	failed := func(err error) programBuild {
 		return programBuild{index: item.index, program: item.program, failures: []shared.FailureRecord{failureRecord(item.program, "internal", err.Error())}}
 	}
 	if err := ctx.Err(); err != nil {
 		return failed(err)
 	}
-	identity, ok := rows.identityOf(item.program.ProgramID)
+	identity, ok := rows.identityOf()
 	if !ok {
 		return failed(fmt.Errorf("program %s graph has no identity", item.program.ProgramSHA256))
 	}
@@ -261,7 +271,7 @@ func constructShardProgram(ctx context.Context, item indexedProgram, input Input
 	var graph *graphView
 	var err error
 	if !fromPlan {
-		if graph, err = rows.view(item.program.ProgramID, item.program.ProgramSHA256); err != nil {
+		if graph, err = rows.view(item.program.ProgramSHA256); err != nil {
 			return failed(err)
 		}
 		census = deriveCensus(graph)
@@ -276,7 +286,7 @@ func constructShardProgram(ctx context.Context, item indexedProgram, input Input
 		}
 	}
 	if graph == nil {
-		if graph, err = rows.view(item.program.ProgramID, item.program.ProgramSHA256); err != nil {
+		if graph, err = rows.view(item.program.ProgramSHA256); err != nil {
 			return failed(err)
 		}
 	}

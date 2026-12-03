@@ -439,7 +439,7 @@ Run wall time is bounded by CadQuery execution in `02b`, not by graph work
 | `01e` write external dataset manifest | manifest | one pass (single writer) |
 | `02a`–`02c` execute CadQuery and build graph | shard | up to `min(--jobs, journal_shard_count)` passes; `02b` adds the memory cap |
 | `03a` allocate task quotas | plan revision | one pass (global allocation); census shard decodes use up to `--jobs` and the memory bound; family profiles may run per family |
-| `03b` construct task definitions | shard | one `02c` part decodes at a time; up to `--jobs` programs of that part construct |
+| `03b` construct task definitions | shard | each `02c` part decodes once; decoded parts stay live within a memory budget, `--jobs` programs in total |
 | `03c` resolve deficits | control decision | one pass (serial controller) |
 | `03d` select release tasks | release selection | one pass (deterministic reduction) |
 | `04` render prompt and choices | shard | up to `min(--jobs, journal_shard_count)` passes |
@@ -464,9 +464,16 @@ or a unit identity.
 
 For `01d` through `02c`, a pass processes one program at a time. Pipeline stage
 `02` runs `02a`, then `02b`, then `02c` for that program before it starts the
-next program in the shard (`DS-ADR-11`). `03b` runs up to `--jobs` programs of
-the decoded part at a time and emits each program's task rows. `04` processes
-one program at a time and emits the task rows of that program.
+next program in the shard (`DS-ADR-11`). `03b` decodes each part once and keeps
+decoded parts live within a memory budget, with `--jobs` programs constructing
+in total across them (`TG-38`); it emits each program's task rows. `04`
+processes one program at a time and emits the task rows of that program.
+
+The `03b` live-part budget is memory-bounded: half of available memory, or
+4 GiB when available memory cannot be read. One live part is charged at eight
+times its Parquet bytes, with a 64 MiB floor; the factor is the measured
+decode-and-view inflation of one 226 MB part (`TG-16`). The charge is a
+scheduling input, not part of an execution environment or a unit identity.
 
 A shard has one pass owner at a time. The owner produces the shard's rows, and
 the writer is the only committer. `02b` has one child in flight per active

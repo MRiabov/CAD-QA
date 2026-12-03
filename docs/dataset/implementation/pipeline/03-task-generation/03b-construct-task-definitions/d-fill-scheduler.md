@@ -351,8 +351,11 @@ identity is the row's key columns: `program_sha256`,
 ## Part residency
 
 `fill.batch_size` is a count, not wall-clock. The batch is grouped by `02c`
-part: scoring is global, construction is per part, and one part is decoded at a
-time (`TG-16`). A full sweep decodes each part once; the decode cost is
+part: scoring is global and construction is per part; each part is decoded once
+per sweep and decoded parts stay live and construct concurrently within half of
+available memory, charged at eight times their Parquet bytes (`TG-16`,
+`TG-38`). A full sweep
+decodes each part once; the decode cost is
 `parts × sweeps`, not `requests × parts`. A memo hit needs no search, but the
 batch still decodes the part once per sweep. A decode-free replay is not part
 of this contract: the census does not carry the per-cell answerable-candidate

@@ -61,16 +61,41 @@ func partitionGraphRows(tables graphTables) graphRowsByProgram {
 	return rows
 }
 
-// view builds one program's graph view from the part partition.
-func (rows graphRowsByProgram) view(programID, programSHA256 string) (*graphView, error) {
-	return buildGraphView(programID, programSHA256, rows.nodes[programID], rows.relations[programID], rows.measurements[programID])
+// programGraphRows is one program's slice of a decoded part. The partition
+// hands it out and forgets it, so a program that finished stops pinning its
+// rows even while the rest of the part still constructs.
+type programGraphRows struct {
+	programID    string
+	nodes        []iocontracts.CADGraphEntity
+	relations    []iocontracts.GraphRelation
+	measurements []iocontracts.GraphMeasurement
 }
 
-// identityOf returns one program's graph identity from the decoded part without
-// indexing its rows. A dev run forms the unit's dev key from the identity before
-// it decides whether to build the view, so a reused unit pays no indexing.
-func (rows graphRowsByProgram) identityOf(programID string) (string, bool) {
-	for _, entity := range rows.nodes[programID] {
+// program takes one program's rows out of the part partition. Only the shard's
+// scheduling goroutine calls it, so the delete needs no lock.
+func (rows graphRowsByProgram) program(programID string) programGraphRows {
+	program := programGraphRows{
+		programID:    programID,
+		nodes:        rows.nodes[programID],
+		relations:    rows.relations[programID],
+		measurements: rows.measurements[programID],
+	}
+	delete(rows.nodes, programID)
+	delete(rows.relations, programID)
+	delete(rows.measurements, programID)
+	return program
+}
+
+// view builds one program's graph view from its rows.
+func (rows programGraphRows) view(programSHA256 string) (*graphView, error) {
+	return buildGraphView(rows.programID, programSHA256, rows.nodes, rows.relations, rows.measurements)
+}
+
+// identityOf returns one program's graph identity from its rows without
+// indexing them. A dev run forms the unit's dev key from the identity before it
+// decides whether to build the view, so a reused unit pays no indexing.
+func (rows programGraphRows) identityOf() (string, bool) {
+	for _, entity := range rows.nodes {
 		if entity.EntityType != iocontracts.CADGraphEntityCadQueryScript || entity.Attributes.CadQueryScript == nil {
 			continue
 		}

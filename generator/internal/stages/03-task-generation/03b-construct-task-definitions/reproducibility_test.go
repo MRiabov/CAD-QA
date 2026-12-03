@@ -221,6 +221,67 @@ func TestSchedulerColdRunIsDeterministic(t *testing.T) {
 	}
 }
 
+// TestSchedulerShardWindowIsScheduleIndependent pins the TG-38 claim: the
+// decoded-part window changes only the schedule, not the bytes. Two programs in
+// two construction shards run with one live part and with the window open, and
+// the committed parts and task ids must be identical.
+func TestSchedulerShardWindowIsScheduleIndependent(t *testing.T) {
+	root := t.TempDir()
+	programs := []ProgramGraph{
+		writeProgramFixture(t, root, "alpha", 12.5),
+		writeProgramFixture(t, root, "beta", 7.25),
+	}
+	plan := schedulerPlan(programs, 2)
+	run := func(jobs int) (Output, map[string][]byte) {
+		t.Helper()
+		directory := t.TempDir()
+		result, err := Run(context.Background(), Input{
+			Programs:               programs,
+			Plan:                   plan,
+			OutputDirectory:        filepath.Join(directory, "parts"),
+			FailureDirectory:       filepath.Join(directory, "failures"),
+			LedgerPath:             filepath.Join(directory, "target-ledger.json"),
+			CapabilityProfilePath:  filepath.Join(directory, "profiles.parquet"),
+			CostsPath:              filepath.Join(directory, "costs.json"),
+			ShardCount:             1,
+			Jobs:                   jobs,
+			ArtifactIdentitySHA256: firstRevision,
+			GeneratorVersion:       "test",
+			ConstructionSeed:       11,
+			Limits:                 testConstructionLimits,
+		})
+		if err != nil {
+			t.Fatalf("run with jobs %d: %v", jobs, err)
+		}
+		return result, committedPartBytes(t, filepath.Join(directory, "parts"))
+	}
+	serial, serialParts := run(1)
+	concurrent, concurrentParts := run(4)
+	if len(serial.TaskIDs) == 0 || len(serial.TaskIDs) != len(concurrent.TaskIDs) {
+		t.Fatalf("task counts = %d and %d, want the same non-zero count", len(serial.TaskIDs), len(concurrent.TaskIDs))
+	}
+	if fmt.Sprint(serial.TaskIDs) != fmt.Sprint(concurrent.TaskIDs) {
+		t.Fatalf("task ids differ:\n%v\n%v", serial.TaskIDs, concurrent.TaskIDs)
+	}
+	if len(serialParts) != len(concurrentParts) {
+		t.Fatalf("part counts = %d and %d, want the same count", len(serialParts), len(concurrentParts))
+	}
+	byName := make(map[string][]byte, len(concurrentParts))
+	for path, data := range concurrentParts {
+		byName[filepath.Base(path)] = data
+	}
+	for path, data := range serialParts {
+		name := filepath.Base(path)
+		other, ok := byName[name]
+		if !ok {
+			t.Fatalf("the windowed run has no part %s", name)
+		}
+		if !bytes.Equal(data, other) {
+			t.Fatalf("part %s differs between the one-part and windowed schedules", name)
+		}
+	}
+}
+
 // TestSchedulerWarmRunContinuesFromTheAcceptedSet pins the second determinism
 // claim: a warm run starts from the committed profiles and the accepted set, so
 // it constructs only the new delta and leaves the old parts byte-identical. An

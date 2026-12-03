@@ -83,7 +83,7 @@ func devTestProgram() ProgramGraph {
 // devTestRows is one program's decoded graph rows: the CadQuery script row that
 // carries the graph identity and the final solid state the view needs. A reused
 // unit never builds the view, so the state row is only there for the miss path.
-func devTestRows(graphIdentity string) graphRowsByProgram {
+func devTestRows(graphIdentity string) programGraphRows {
 	programID := "cadqaprog:synthetic"
 	stateID := "state-final"
 	script := iocontracts.CADGraphEntity{
@@ -108,8 +108,9 @@ func devTestRows(graphIdentity string) graphRowsByProgram {
 			IsSolid: true,
 		}},
 	}
-	return graphRowsByProgram{
-		nodes: map[string][]iocontracts.CADGraphEntity{programID: {script, state}},
+	return programGraphRows{
+		programID: programID,
+		nodes:     []iocontracts.CADGraphEntity{script, state},
 	}
 }
 

@@ -63,8 +63,15 @@ decrements no target. The measured capability profile records the attempt count,
 accepted count, measured maximum step, probe success rate, and expected
 attempts.
 
-`test_03b_part_residency` — a full sweep decodes each `02c` part once and holds
-one part at a time; the batch is grouped by part, not by request.
+`test_03b_part_residency` — a full sweep decodes each `02c` part once; the batch
+is grouped by part, not by request, and live decoded parts stay within the
+memory budget. A part is charged at eight times its Parquet bytes with a 64 MiB
+floor, and a host whose available memory cannot be read falls back to the 4 GiB
+budget.
+
+`test_03b_shard_window_is_schedule_independent` — the same batch with `--jobs 1`
+and `--jobs 4` writes byte-identical definition parts, so the concurrent shard
+schedule does not change the rows or their order.
 
 `test_03b_search_memo_reuse` — the same question asked in a second fill round or
 a `03b` re-entry reads the memo and performs no second search; a changed quota

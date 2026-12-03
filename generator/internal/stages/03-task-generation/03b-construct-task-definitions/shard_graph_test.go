@@ -54,11 +54,11 @@ func TestPartitionGraphRowsGroupsOneShardByProgram(t *testing.T) {
 	if got := len(rows.nodes[programB]); got != 2 {
 		t.Fatalf("program B rows = %d, want 2", got)
 	}
-	viewA, err := rows.view(programA, strings.Repeat("a", 64))
+	viewA, err := rows.program(programA).view(strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatalf("build view A: %v", err)
 	}
-	viewB, err := rows.view(programB, strings.Repeat("b", 64))
+	viewB, err := rows.program(programB).view(strings.Repeat("b", 64))
 	if err != nil {
 		t.Fatalf("build view B: %v", err)
 	}
@@ -70,6 +70,22 @@ func TestPartitionGraphRowsGroupsOneShardByProgram(t *testing.T) {
 	}
 	if viewA.finalState.EntityKey == viewB.finalState.EntityKey {
 		t.Fatalf("two programs share a final state")
+	}
+}
+
+func TestProgramRowsAreTakenFromThePartition(t *testing.T) {
+	program := "cadqaprog:" + strings.Repeat("a", 64)
+	rows := partitionGraphRows(graphTables{nodes: shardFixtureNodes(program)})
+	programRows := rows.program(program)
+	if len(programRows.nodes) != 2 {
+		t.Fatalf("program rows = %d, want 2", len(programRows.nodes))
+	}
+	if len(rows.nodes) != 0 || len(rows.relations) != 0 || len(rows.measurements) != 0 {
+		t.Fatal("the partition still holds the program's rows after the take")
+	}
+	identity, ok := programRows.identityOf()
+	if !ok || identity != "identity-"+program {
+		t.Fatalf("taken rows identity = %q, ok = %t", identity, ok)
 	}
 }
 
@@ -120,7 +136,7 @@ func BenchmarkShardGraphViews(b *testing.B) {
 		}
 		rows := partitionGraphRows(tables)
 		for _, program := range programs {
-			if _, err := rows.view(program.ProgramID, program.ProgramSHA256); err != nil {
+			if _, err := rows.program(program.ProgramID).view(program.ProgramSHA256); err != nil {
 				b.Fatalf("build view: %v", err)
 			}
 		}
