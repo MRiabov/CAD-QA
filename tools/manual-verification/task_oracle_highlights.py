@@ -19,8 +19,12 @@ is the one the answer is read from.
 
 A declared named reference set is resolved the same way: its declaration
 condition and each of its set clues are applied to the final solid, and the
-members left after the last set clue are drawn as ``R1-1``, ``R1-2``, and so
-on. A later clue that reads the set by label resolves to those members. A set clue
+members left after the last set clue are drawn as ``R1,1,2``: the set label and
+the presented items that narrowed it. A member that also carries an answer role
+shows the bare set label (``T,R1``), because the set label implies its chain. A
+later clue that reads the set by label resolves to those members. Every scene
+label cites the presented prompt item, so a named set's declaration item is
+never skipped. A set clue
 narrows only its own set, never the target candidates. A face-adjacency
 relation narrows the target candidates by shared edges, so later clue sets stay
 visible; other relation types show only their reference. When a condition or
@@ -71,6 +75,7 @@ from task_scene import (
     REF_SUFFIX,
     TARGET_COLOR,
     Highlight,
+    LabelGroup,
     merge_highlight,
 )
 
@@ -94,6 +99,50 @@ GEOMETRIC_CATEGORIES = {
     EntityCategory.EDGE,
     EntityCategory.VERTEX,
 }
+
+
+@dataclass(frozen=True)
+class PresentedClueNumbering:
+    """The number each clue and named-set item takes in the rendered prompt."""
+
+    clue_orders: dict[int, int]
+    set_items: dict[str, tuple[int, ...]]
+
+
+def presented_clue_numbering(oracle: TaskOracle) -> PresentedClueNumbering:
+    """Map internal clue orders to the numbers the prompt presents.
+
+    The prompt opens each named set's chain with its declaration, then its set
+    clues, and then presents the target clues. The record's ``Clue.order``
+    excludes declarations, so a scene label that used it directly would be short
+    by one for every declared set.
+    """
+
+    numbers: dict[int, int] = {}
+    set_items: dict[str, tuple[int, ...]] = {}
+    clues_by_order = {clue.order: clue for clue in oracle.clues}
+    set_clue_orders = {
+        order
+        for reference_set in oracle.reference_sets
+        for order in reference_set.clue_orders
+    }
+    item = 0
+    for reference_set in oracle.reference_sets:
+        item += 1
+        items = [item]
+        for order in reference_set.clue_orders:
+            if order not in clues_by_order:
+                continue
+            item += 1
+            numbers[order] = item
+            items.append(item)
+        set_items[reference_set.label] = tuple(items)
+    for clue in oracle.clues:
+        if clue.order in set_clue_orders:
+            continue
+        item += 1
+        numbers[clue.order] = item
+    return PresentedClueNumbering(clue_orders=numbers, set_items=set_items)
 
 
 @dataclass(frozen=True)
@@ -700,6 +749,7 @@ def oracle_highlights(
     """Map a gold record's target, clue references, and probe to scene colours."""
 
     index = SolidIndex.of(shape)
+    numbering = presented_clue_numbering(oracle)
     highlights: dict[tuple[str, str], Highlight] = {}
     named_sets: dict[str, tuple[EntityCategory, list[Any]]] = {
         reference_set.label: (
@@ -715,6 +765,7 @@ def oracle_highlights(
         candidates = _candidate_set(index, oracle, clue.order, earlier, named_sets)
         earlier[f"clue-{clue.order}"] = candidates or []
     for clue in sorted(oracle.clues, key=lambda item: item.order):
+        presented = numbering.clue_orders[clue.order]
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]
         # A property, comparison, or evaluable face-adjacency chain narrows the
         # target set, so the set each reconstructible step leaves is available
@@ -728,8 +779,8 @@ def oracle_highlights(
                 entity,
                 Highlight(
                     key=f"set-{clue.order}",
-                    label=str(clue.order),
-                    detail=f"the set clue {clue.order} leaves",
+                    label=str(presented),
+                    detail=f"the target set after clue {presented}",
                     color=color,
                     rank=clue.order + 1,
                 ),
@@ -750,7 +801,7 @@ def oracle_highlights(
                     entity,
                     Highlight(
                         key=f"clue-{clue.order}",
-                        label=f"{clue.order}{REF_SUFFIX}",
+                        label=f"{presented}{REF_SUFFIX}",
                         detail=clue.statement[:120],
                         color=color,
                         rank=clue.order + 1,
@@ -761,23 +812,24 @@ def oracle_highlights(
         if not entities:
             continue
         last_order = max(reference_set.clue_orders)
+        items = numbering.set_items[reference_set.label]
+        group = LabelGroup(role=reference_set.label, orders=items)
         ordered = sorted(entities, key=lambda entity: _fingerprint(category, entity))
         for member_number, entity in enumerate(ordered, start=1):
-            label = f"{reference_set.label}-{member_number}"
             _add(
                 highlights,
                 category,
                 entity,
                 Highlight(
                     key=f"set-{reference_set.label}-{member_number}",
-                    label=label,
+                    label=group.text(),
                     detail=(
-                        f"member {member_number} of reference set "
-                        f"{reference_set.label} after set clues "
-                        f"{', '.join(str(order) for order in reference_set.clue_orders)}"
+                        f"a member of reference set {reference_set.label} "
+                        f"after items {', '.join(str(item) for item in items)}"
                     ),
                     color=CLUE_COLORS[(last_order - 1) % len(CLUE_COLORS)],
                     rank=last_order + 1,
+                    groups=(group,),
                 ),
             )
     # The first evidence reference is the unique entity the answer is read from.

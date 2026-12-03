@@ -26,7 +26,13 @@ from task_oracle_highlights import (
 from task_oracle_runner import load_oracles
 from task_oracle_schema import TargetCategory, TaskOracle
 from task_release import execute_program
-from task_scene import CLUE_COLORS, TARGET_COLOR, Highlight, merge_highlight
+from task_scene import (
+    CLUE_COLORS,
+    TARGET_COLOR,
+    Highlight,
+    LabelGroup,
+    merge_highlight,
+)
 
 ORACLES = (
     Path(__file__).resolve().parents[2]
@@ -60,14 +66,20 @@ def _labelled(
     return {key: value for key, value in scene.items() if value.label == label}
 
 
+def _roles(highlight: Highlight) -> list[str]:
+    """The role tokens a label carries, without a named set's item numbers."""
+
+    if highlight.groups is not None:
+        return [group.role for group in highlight.groups]
+    return highlight.label.split(",")
+
+
 def _token(
     scene: dict[tuple[str, str], Highlight], token: str
 ) -> dict[tuple[str, str], Highlight]:
     """The entities whose merged label carries one role token."""
 
-    return {
-        key: value for key, value in scene.items() if token in value.label.split(",")
-    }
+    return {key: value for key, value in scene.items() if token in _roles(value)}
 
 
 def _set_members(
@@ -75,11 +87,7 @@ def _set_members(
 ) -> dict[tuple[str, str], Highlight]:
     """The entities carrying one member label of a named reference set."""
 
-    return {
-        key: value
-        for key, value in scene.items()
-        if any(token.startswith(f"{label}-") for token in value.label.split(","))
-    }
+    return {key: value for key, value in scene.items() if label in _roles(value)}
 
 
 def test_target_face_is_orange_and_unique(oracles: dict[str, TaskOracle]) -> None:
@@ -172,20 +180,23 @@ def test_named_set_relation_reconstructs_later_target_sets(
     shape = execute_program(oracle.program.text)
     areas = {face_fingerprint(face): face.Area() for face in shape.Faces()}
 
-    # R1 is a set, not a unique entity: each member carries its own label.
+    # R1 is a set, not a unique entity. Its members show the set and the
+    # presented items that narrowed it: the declaration and the set clue.
     members = _set_members(scene, "R1")
     assert sorted(round(areas[key[1]], 4) for key in members) == [98.0, 162.0]
-    assert {value.label for value in members.values()} == {"R1-1", "R1-2"}
+    assert {value.label for value in members.values()} == {"R1,1,2"}
 
     # The adjacency clue is evaluated, so the later property clues are drawn:
     # five faces touch R1, three survive the >35 step, and one survives <95.
-    assert len(_token(scene, "2")) == 5
-    assert sorted(round(areas[key[1]], 3) for key in _token(scene, "3")) == [
+    # The scene cites the presented prompt items, so the target chain is 3..5
+    # even though the record's clue orders are 2..4.
+    assert len(_token(scene, "3")) == 5
+    assert sorted(round(areas[key[1]], 3) for key in _token(scene, "4")) == [
         49.5,
         200.0,
     ]
-    assert len(_token(scene, "4")) == 1
-    assert len(_labelled(scene, "T,2,3,4")) == 1
+    assert len(_token(scene, "5")) == 1
+    assert len(_labelled(scene, "T,3,4,5")) == 1
 
 
 def test_membership_probe_is_a_point_marker(oracles: dict[str, TaskOracle]) -> None:
@@ -294,12 +305,14 @@ def test_named_reference_set_is_drawn_after_its_set_clues(
     # The declaration keeps the faces above 30, clue 1 drops the 162 and 49.5
     # faces, and clue 2 drops the 49.5 face, so the set ends at 98 and 79.5.
     assert sorted(round(areas[key[1]], 4) for key in members) == [79.5, 98.0]
-    # Clue 3 reads the set by label; the set is drawn once, per member.
-    assert {value.label for value in members.values()} == {"R1-1", "R1-2"}
+    # The declaration and both set clues narrow the set, so its members cite
+    # presented items 1, 2, and 3.
+    assert {value.label for value in members.values()} == {"R1,1,2,3"}
     assert {value.color for value in members.values()} == {CLUE_COLORS[1]}
     # A set clue narrows only its own set, never the target candidates.
     assert _token(scene, "1") == {}
     assert _token(scene, "2") == {}
+    assert _token(scene, "3") == {}
     assert len(_token(scene, "T")) == 1
 
 
@@ -319,13 +332,15 @@ def test_named_reference_set_that_skips_a_clue_is_not_drawn(
 
 
 def test_a_reference_set_label_merges_with_a_clue_role() -> None:
+    set_group = LabelGroup(role="R1", orders=(1, 2))
     merged = merge_highlight(
         Highlight(
-            key="set-R1-2",
-            label="R1-2",
-            detail="member 2 of reference set R1",
+            key="set-R1",
+            label=set_group.text(),
+            detail="reference set R1 after items 1, 2",
             color=CLUE_COLORS[1],
             rank=3,
+            groups=(set_group,),
         ),
         Highlight(
             key="clue-3",
@@ -336,9 +351,60 @@ def test_a_reference_set_label_merges_with_a_clue_role() -> None:
         ),
     )
 
-    assert merged.label == "R1-2,3-ref"
-    assert merged.detail == "reference set R1-2 and the reference of clue 3"
+    assert merged.label == "R1,1,2,3-ref"
+    assert merged.detail == (
+        "reference set R1 after items 1, 2 and the reference of clue 3"
+    )
     assert merged.color == CLUE_COLORS[2]
+
+
+def test_an_answer_role_collapses_the_set_items() -> None:
+    set_group = LabelGroup(role="R1", orders=(1, 2))
+    merged = merge_highlight(
+        Highlight(
+            key="set-R1",
+            label=set_group.text(),
+            detail="reference set R1 after items 1, 2",
+            color=CLUE_COLORS[1],
+            rank=3,
+            groups=(set_group,),
+        ),
+        Highlight(
+            key="target",
+            label="T",
+            detail="the entity the answer is read from",
+            color=TARGET_COLOR,
+            rank=0,
+        ),
+    )
+
+    assert merged.label == "T,R1"
+    assert merged.detail == "the answer entity and reference set R1"
+
+
+def test_two_sets_keep_their_item_numbers_grouped() -> None:
+    first = LabelGroup(role="R1", orders=(1, 2))
+    second = LabelGroup(role="R2", orders=(3, 4))
+    merged = merge_highlight(
+        Highlight(
+            key="set-R1",
+            label=first.text(),
+            detail="reference set R1 after items 1, 2",
+            color=CLUE_COLORS[1],
+            rank=3,
+            groups=(first,),
+        ),
+        Highlight(
+            key="set-R2",
+            label=second.text(),
+            detail="reference set R2 after items 3, 4",
+            color=CLUE_COLORS[3],
+            rank=5,
+            groups=(second,),
+        ),
+    )
+
+    assert merged.label == "R1,1,2,R2,3,4"
 
 
 def test_a_target_that_is_also_a_reference_keeps_both_labels() -> None:

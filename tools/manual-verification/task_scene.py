@@ -49,7 +49,7 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation, payload shape, or highlight rules change, so a
 #: stale cache is not reused.
-SCENE_VERSION = 15
+SCENE_VERSION = 16
 #: The label of a pair answer's reference end: the entity the question names,
 #: which the answer is measured against.
 QUESTION_REF = "Q-ref"
@@ -127,6 +127,27 @@ class ScenePayload(BaseModel):
 
 
 @dataclass(frozen=True)
+class LabelGroup:
+    """One role in a scene label, keeping its numbers together.
+
+    ``role`` is the role token (``T``, ``R1``, ``3``, ``3-ref``) and ``orders``
+    are the presented clue items a named set was narrowed through. A plain role
+    carries no orders; a set role renders as ``R1,1,2`` so the viewer never
+    mistakes its items for another role's.
+    """
+
+    role: str
+    orders: tuple[int, ...] = ()
+
+    def text(self) -> str:
+        """The comma-separated text this group contributes to a label."""
+
+        if not self.orders:
+            return self.role
+        return ",".join((self.role, *(str(order) for order in self.orders)))
+
+
+@dataclass(frozen=True)
 class Highlight:
     """One target or clue-bound entity colour and label."""
 
@@ -137,6 +158,10 @@ class Highlight:
     rank: int
     #: Set for a probe point, which the shape has no entity for.
     center: Point | None = None
+    #: The label's roles. A named set keeps its clue items in one group, so a
+    #: merge cannot interleave them with another set's or a clue's numbers. When
+    #: omitted, the comma-separated label is read as one group per token.
+    groups: tuple[LabelGroup, ...] | None = None
 
 
 REFERENCE_SET_TOKEN = re.compile(r"^R([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
@@ -182,28 +207,52 @@ def _clue_text(singular: str, plural: str, orders: list[str]) -> str:
     return f"{plural} clues {', '.join(orders)}"
 
 
-def _binding_detail(tokens: list[str]) -> str:
+def _groups(highlight: Highlight) -> tuple[LabelGroup, ...]:
+    """The label groups a highlight carries.
+
+    A plain label is one group per comma-separated token, which keeps every
+    existing label unchanged. A named set is constructed with one explicit group
+    so its item numbers stay attached to its own role during a merge.
+    """
+
+    if highlight.groups is not None:
+        return highlight.groups
+    return tuple(LabelGroup(role=token) for token in highlight.label.split(","))
+
+
+def _group_detail(group: LabelGroup) -> str:
+    """Name one named-set group and the items that narrowed it."""
+
+    if not group.orders:
+        return group.role
+    return f"{group.role} after items {', '.join(str(order) for order in group.orders)}"
+
+
+def _binding_detail(groups: tuple[LabelGroup, ...]) -> str:
     """Name the bindings a shared entity carries."""
 
+    roles = [group.role for group in groups]
     parts: list[str] = []
-    if "T" in tokens:
+    if "T" in roles:
         parts.append("the answer entity")
-    if POSSIBLE_TARGET in tokens:
+    if POSSIBLE_TARGET in roles:
         parts.append("a possible target")
-    if QUESTION_REF in tokens:
+    if QUESTION_REF in roles:
         parts.append("the reference the question names")
-    named_sets = [token for token in tokens if _is_reference_set(token)]
+    named_sets = [
+        _group_detail(group) for group in groups if _is_reference_set(group.role)
+    ]
     sets = [
-        token
-        for token in tokens
-        if token not in {"T", POSSIBLE_TARGET, QUESTION_REF}
-        and not token.endswith(REF_SUFFIX)
-        and not _is_reference_set(token)
+        role
+        for role in roles
+        if role not in {"T", POSSIBLE_TARGET, QUESTION_REF}
+        and not role.endswith(REF_SUFFIX)
+        and not _is_reference_set(role)
     ]
     references = [
-        token.removesuffix(REF_SUFFIX)
-        for token in tokens
-        if token.endswith(REF_SUFFIX) and token != QUESTION_REF
+        role.removesuffix(REF_SUFFIX)
+        for role in roles
+        if role.endswith(REF_SUFFIX) and role != QUESTION_REF
     ]
     if named_sets:
         parts.append(
@@ -239,10 +288,10 @@ def _token_colour_priority(token: str) -> tuple[int, int]:
     return (2, -order)
 
 
-def _colour_priority(label: str) -> tuple[int, int]:
+def _colour_priority(groups: tuple[LabelGroup, ...]) -> tuple[int, int]:
     """The best colour role a merged label carries."""
 
-    return min(_token_colour_priority(token) for token in label.split(","))
+    return min(_token_colour_priority(group.role) for group in groups)
 
 
 def merge_highlight(existing: Highlight, incoming: Highlight) -> Highlight:
@@ -253,23 +302,44 @@ def merge_highlight(existing: Highlight, incoming: Highlight) -> Highlight:
     roles beat the clue roles and the latest clue step sets the clue colour,
     while the label names every binding, such as ``1-ref,2-ref``, ``T?,1``, or
     ``T,1``.
+
+    A named reference set keeps its presented items in one group, such as
+    ``R1,1,2``. An entity that carries the set alone shows those items; an
+    entity that also carries an answer role shows the bare set label
+    (``T,R1``), because the set label already implies its own chain.
     """
 
+    existing_groups = _groups(existing)
+    incoming_groups = _groups(incoming)
     key_binding = existing if existing.rank <= incoming.rank else incoming
     colour_binding = min(
         (existing, incoming),
-        key=lambda item: _colour_priority(item.label),
+        key=lambda item: _colour_priority(_groups(item)),
     )
-    tokens: list[str] = []
-    for binding in (existing, incoming):
-        for token in binding.label.split(","):
-            if token not in tokens:
-                tokens.append(token)
-    tokens.sort(key=_label_order)
+    merged: dict[str, LabelGroup] = {}
+    for group in (*existing_groups, *incoming_groups):
+        current = merged.get(group.role)
+        if current is None:
+            merged[group.role] = group
+        elif _is_reference_set(group.role):
+            merged[group.role] = LabelGroup(
+                role=group.role,
+                orders=tuple(sorted(set(current.orders) | set(group.orders))),
+            )
+    has_answer = any(
+        group.role in {"T", POSSIBLE_TARGET, QUESTION_REF} for group in merged.values()
+    )
+    groups = [
+        LabelGroup(role=group.role)
+        if has_answer and _is_reference_set(group.role)
+        else group
+        for group in merged.values()
+    ]
+    groups.sort(key=lambda group: _label_order(group.role))
     return Highlight(
         key=key_binding.key,
-        label=",".join(tokens),
-        detail=_binding_detail(tokens),
+        label=",".join(group.text() for group in groups),
+        detail=_binding_detail(tuple(groups)),
         color=colour_binding.color,
         rank=key_binding.rank,
         center=(
@@ -277,6 +347,7 @@ def merge_highlight(existing: Highlight, incoming: Highlight) -> Highlight:
             if key_binding.center is not None
             else colour_binding.center
         ),
+        groups=tuple(groups),
     )
 
 

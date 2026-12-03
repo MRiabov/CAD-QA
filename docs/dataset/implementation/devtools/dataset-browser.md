@@ -461,15 +461,18 @@ and is labelled `T?`; the answer-equivalent set can hold more than one entity
 even though only one of them is the target the answer is read from. Each clue
 reference and clue set is drawn in its clue colour and labelled by a sprite at
 the entity's centre: `Q-ref` for the reference a pair answer's question names,
-the bare clue number for the set a clue leaves, and `<order>-ref` for a clue
-reference. One entity can carry more than one binding — the chamfer record's two
-clues name the same back face — so a shared entity is drawn once in its earliest
-binding's colour (the target is earliest) and labelled with every binding it
-carries, such as `Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue leaves, the
-possible-target set, and a pair answer's question reference resolve to every
-member and give each one its own sprite, so a coloured entity is never left
-unlabelled. The legend has one row per distinct label, however many entities
-carry it. A task whose definition
+the bare presented item number for the set a clue leaves, and `<order>-ref` for
+a clue reference. The presented item number is the number the prompt gives the
+item: a named set's declaration opens its chain and counts as an item, so the
+sprite number matches the prompt even though the record's `order` omits the
+declaration. One entity can carry more than one binding — the chamfer record's
+two clues name the same back face — so a shared entity is drawn once in its
+earliest binding's colour (the target is earliest) and labelled with every
+binding it carries, such as `Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue
+leaves, the possible-target set, and a pair answer's question reference resolve
+to every member and give each one its own sprite, so a coloured entity is never
+left unlabelled. The legend has one row per distinct label, however many
+entities carry it. A task whose definition
 or graph is unavailable keeps the neutral single-colour scene.
 
 A release scene resolves a clue reference from the reference rows the
@@ -580,8 +583,13 @@ takes the bare order; any other relation type and every provenance step show
 only their reference. A record that declares a named reference set also draws
 the set: the browser resolves the declaration condition and then each set clue
 against the final solid, and draws every member left after the last set clue in
-that clue's colour. Each member gets its own label: `R1-1`, `R1-2`, and so on,
-so two members never read as two different sets. A later clue that reads the set
+that clue's colour. Each member is labelled with its set and the presented items
+that narrowed it, such as `R1,1,2`: the declaration and its set clues. A member
+that also carries an answer role collapses the set to its bare label, such as
+`T,R1,3,4,5`, because the set label implies its own chain; a member that carries
+only clue roles keeps the items expanded, so the reviewer can see every set step
+on the entity. Two sets stay as separate groups, `R1,1,2,R2,3,4`, so a member is
+never read as belonging to the wrong set. A later clue that reads the set
 (`reference_set_label`) resolves to the same members and names the set by that
 label, so the set is drawn once per member rather than again as `<order>-ref`. A
 set clue narrows only its own set, never the target candidates. When the
@@ -589,8 +597,8 @@ declaration, a set clue, or the resolved member count is not something the final
 solid reproduces, the set stays uncoloured rather than being drawn with the
 wrong members. An entity that carries several roles is drawn once: an answer
 role beats every clue role, the latest clue step sets the clue colour, and the
-label names every role it carries, such as `Q-ref,1-ref,2-ref` or
-`T,R1-2,3-ref`; a membership probe point is a magenta cross labelled `P`, with
+label names every role it carries, such as `Q-ref,1-ref,2-ref`, `T,R1,3-ref`, or
+`R1,1,2,3-ref`; a membership probe point is a magenta cross labelled `P`, with
 the label lifted clear of the solid on a leader line so a point inside the shape
 stays visible. Labels keep one screen size as the camera zooms, so a label does
 not cover the shape the reviewer is looking at, and a long merged label shrinks
