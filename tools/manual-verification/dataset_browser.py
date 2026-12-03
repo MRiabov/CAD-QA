@@ -72,24 +72,7 @@ from task_filters import (
     int_param,
     str_param,
 )
-from task_ledgers import (
-    AbsenceLedgerPage,
-    AbsenceLedgerRow,
-    ReleaseSelection,
-    ReleaseSelectionPage,
-    ResidualLedgerPage,
-    ResidualLedgerRow,
-    TargetLedgerPage,
-    TargetLedgerRow,
-    absence_page,
-    load_absence_ledger,
-    load_release_selection,
-    load_residual_ledger,
-    load_target_ledger,
-    release_selection_page,
-    residual_page,
-    target_ledger_page,
-)
+from task_ledger_store import LedgerStore
 from task_operations import operations_of_definition
 from task_oracle_highlights import oracle_highlights
 from task_oracles import (
@@ -124,10 +107,14 @@ from task_review_queue import (
     ReviewCoverage,
     ReviewQueue,
     ReviewQueuePage,
-    SupportTable,
-    load_support_table,
 )
 from task_scene import SCENE_VERSION, ScenePayload, scene_digest, scene_from_shape
+from task_support import (
+    SupportTable,
+    SupportTableView,
+    build_support_view,
+    load_support_table,
+)
 
 LOGGER = logging.getLogger("cadqa.dataset_browser")
 MAX_PAGE_SIZE = 200
@@ -145,97 +132,6 @@ the Vite URL. The API is under <code>/api</code>.</p>
 </body>
 </html>
 """
-
-
-class LedgerStore:
-    """The read-only control records the browser shows."""
-
-    def __init__(
-        self,
-        absence_path: Path | None,
-        residual_path: Path | None,
-        target_ledger_path: Path | None = None,
-        selection_path: Path | None = None,
-    ) -> None:
-        self.absence_path = absence_path
-        self.residual_path = residual_path
-        self.target_ledger_path = target_ledger_path
-        self.selection_path = selection_path
-        self.absence_rows: list[AbsenceLedgerRow] | None = (
-            load_absence_ledger(absence_path) if absence_path is not None else None
-        )
-        self.residual_rows: list[ResidualLedgerRow] | None = (
-            load_residual_ledger(residual_path) if residual_path is not None else None
-        )
-        self.target_ledger_rows: list[TargetLedgerRow] | None = (
-            load_target_ledger(target_ledger_path)
-            if target_ledger_path is not None
-            else None
-        )
-        self.selection: ReleaseSelection | None = (
-            load_release_selection(selection_path)
-            if selection_path is not None
-            else None
-        )
-
-    def absence(self, *, offset: int, limit: int) -> AbsenceLedgerPage:
-        if self.absence_path is None:
-            return AbsenceLedgerPage(
-                available=False,
-                path="",
-                reason="the derived ledgers are unavailable in gold mode",
-                total=0,
-                offset=offset,
-                limit=limit,
-            )
-        return absence_page(
-            self.absence_path, self.absence_rows, offset=offset, limit=limit
-        )
-
-    def residual(self, *, offset: int, limit: int) -> ResidualLedgerPage:
-        if self.residual_path is None:
-            return ResidualLedgerPage(
-                available=False,
-                path="",
-                reason="the derived ledgers are unavailable in gold mode",
-                total=0,
-                offset=offset,
-                limit=limit,
-            )
-        return residual_page(
-            self.residual_path, self.residual_rows, offset=offset, limit=limit
-        )
-
-    def target_ledger(self, *, offset: int, limit: int) -> TargetLedgerPage:
-        if self.target_ledger_path is None:
-            return TargetLedgerPage(
-                available=False,
-                path="",
-                reason="the target ledger is unavailable outside a release run",
-                total=0,
-                offset=offset,
-                limit=limit,
-            )
-        return target_ledger_page(
-            self.target_ledger_path,
-            self.target_ledger_rows,
-            offset=offset,
-            limit=limit,
-        )
-
-    def release_selection(self, *, offset: int, limit: int) -> ReleaseSelectionPage:
-        if self.selection_path is None:
-            return ReleaseSelectionPage(
-                available=False,
-                path="",
-                reason="the release selection is unavailable outside a release run",
-                total=0,
-                offset=offset,
-                limit=limit,
-            )
-        return release_selection_page(
-            self.selection_path, self.selection, offset=offset, limit=limit
-        )
 
 
 class TaskIndex:
@@ -259,6 +155,8 @@ class TaskIndex:
         gold_store: GoldStore | None = None,
         eval_traces: EvalTraceIndex | None = None,
         input_path: str = "",
+        support: SupportTable | None = None,
+        support_reason: str | None = None,
     ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
@@ -270,6 +168,8 @@ class TaskIndex:
         self.review_queue = review_queue
         self.gold_store = gold_store
         self.eval_traces = eval_traces
+        self.support = support
+        self.support_reason = support_reason
         for row in self.rows:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
@@ -515,6 +415,11 @@ class TaskIndex:
 
         return build_distribution(self.rows)
 
+    def support_table(self) -> SupportTableView:
+        """The run's whole support table, or why it is unavailable."""
+
+        return build_support_view(self.support, self.support_reason)
+
     def coverage(self) -> ReviewCoverage:
         """The whole-release coverage aggregation, or why it is unavailable."""
 
@@ -635,6 +540,8 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                 self._send_json(self.index.coverage().model_dump())
             elif path == "/api/distribution":
                 self._send_json(self.index.distribution().model_dump())
+            elif path == "/api/support-table":
+                self._send_json(self.index.support_table().model_dump())
             elif path == "/api/task-traces":
                 task_id = str_param(query, "task_id")
                 if not task_id:
@@ -1024,16 +931,11 @@ def build_review_store(
     return ReviewStore(ledger, hashes, args.reviewer)
 
 
-def build_queue(
-    args: argparse.Namespace,
-    rows: list[TaskRow],
-    review_store: ReviewStore,
-    run_dir: Path | None,
-) -> tuple[ReviewQueue | None, str | None]:
-    """Build the review queue, or name why it is unavailable."""
+def build_support(
+    args: argparse.Namespace, run_dir: Path | None
+) -> tuple[SupportTable | None, str | None]:
+    """Resolve and read the run's support table, or name why it is unavailable."""
 
-    if not review_store.enabled:
-        return None, review_store.reason
     support_path = args.support_table or run_support_table(run_dir)
     if support_path is None:
         return None, "the input is not inside a run; pass --support-table"
@@ -1041,7 +943,22 @@ def build_queue(
         if args.support_table is not None:
             raise SystemExit(f"support table does not exist: {support_path}")
         return None, f"no support table at {support_path}; pass --support-table"
-    support: SupportTable = load_support_table(support_path)
+    return load_support_table(support_path), None
+
+
+def build_queue(
+    rows: list[TaskRow],
+    review_store: ReviewStore,
+    run_dir: Path | None,
+    support: SupportTable | None,
+    support_reason: str | None,
+) -> tuple[ReviewQueue | None, str | None]:
+    """Build the review queue, or name why it is unavailable."""
+
+    if not review_store.enabled:
+        return None, review_store.reason
+    if support is None:
+        return None, support_reason
     return (
         ReviewQueue(rows, review_store, support, release_seed(run_dir)),
         None,
@@ -1077,6 +994,7 @@ def main(argv: list[str] | None = None) -> int:
             review_queue=GoldReviewQueue(rows),
             eval_traces=eval_traces,
             input_path=str(args.oracles),
+            support_reason="gold records have no support table",
         )
         input_line = f"Gold oracles: {args.oracles}"
         title = "CAD-QA gold oracle review"
@@ -1095,7 +1013,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.graph is not None:
             graph = GraphIndex(graph_entity_paths(args.graph))
         review_store = build_review_store(args, definitions, run_dir)
-        queue, queue_reason = build_queue(args, rows, review_store, run_dir)
+        support, support_reason = build_support(args, run_dir)
+        queue, queue_reason = build_queue(
+            rows, review_store, run_dir, support, support_reason
+        )
         index = TaskIndex(
             rows,
             args.cache_dir,
@@ -1107,6 +1028,8 @@ def main(argv: list[str] | None = None) -> int:
             queue_reason=queue_reason,
             eval_traces=eval_traces,
             input_path=str(table_path),
+            support=support,
+            support_reason=support_reason,
         )
         if args.run is not None:
             absence_path = args.absence_ledger or run_ledger_path(
@@ -1152,6 +1075,16 @@ def main(argv: list[str] | None = None) -> int:
     print(input_line)
     print(f"Rows: {len(index.rows)}")
     print(queue_line)
+    support_view = index.support_table()
+    if support_view.available:
+        total = support_view.supported_count + support_view.unsupported_count
+        print(
+            f"Support table: {support_view.supported_count} / {total} cells "
+            f"supported ({support_view.open_count} open, "
+            f"{support_view.structural_count} structural)"
+        )
+    else:
+        print(f"Support table: unavailable ({support_view.reason})")
     if args.oracles is not None:
         print("Clue colours: from the record's entity descriptors")
     else:

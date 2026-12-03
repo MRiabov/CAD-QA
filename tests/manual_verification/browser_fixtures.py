@@ -28,7 +28,8 @@ from task_release import (
     load_definition_hashes,
     load_release_rows,
 )
-from task_review_queue import ReviewQueue, load_support_table
+from task_review_queue import ReviewQueue
+from task_support import load_support_table
 
 PROGRAM = """import cadquery as cq
 

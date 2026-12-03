@@ -359,6 +359,45 @@ export interface TaskDistribution {
   steps: DistributionStep[];
 }
 
+export type SupportGapKind = "open" | "structural";
+
+export interface SupportCell {
+  step: number;
+  supported: boolean;
+  listed: boolean;
+  reason_code: string | null;
+}
+
+export interface SupportValue {
+  value: string;
+  cells: SupportCell[];
+}
+
+export interface SupportDimension {
+  dimension: string;
+  values: SupportValue[];
+}
+
+export interface SupportReasonCount {
+  reason_code: string | null;
+  gap_kind: SupportGapKind;
+  count: number;
+}
+
+export interface SupportTableView {
+  available: boolean;
+  reason: string | null;
+  path: string | null;
+  implementation_scope: string | null;
+  supported_count: number;
+  unsupported_count: number;
+  open_count: number;
+  structural_count: number;
+  steps: number[];
+  dimensions: SupportDimension[];
+  reasons: SupportReasonCount[];
+}
+
 export interface ReviewCell {
   clue_type: string;
   answer_meaning: string;

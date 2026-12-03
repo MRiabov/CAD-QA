@@ -56,9 +56,9 @@ from task_review_queue import (
     ReviewQueueEntry,
     ReviewQueuePage,
     ReviewQueueReason,
-    load_support_table,
 )
 from task_scene import CLUE_COLORS, TARGET_COLOR, scene_digest
+from task_support import load_support_table
 
 
 def entry(page: ReviewQueuePage, task_id: str) -> ReviewQueueEntry:

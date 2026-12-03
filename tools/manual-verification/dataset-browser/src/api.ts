@@ -9,6 +9,7 @@ import type {
   ReviewQueuePage,
   ReviewRequest,
   ScenePayload,
+  SupportTableView,
   TaskDetail,
   TaskDistribution,
   TargetLedgerRow,
@@ -117,6 +118,10 @@ export function fetchReviewCoverage(): Promise<ReviewCoverage> {
 
 export function fetchDistribution(): Promise<TaskDistribution> {
   return getJson<TaskDistribution>("/api/distribution");
+}
+
+export function fetchSupportTable(): Promise<SupportTableView> {
+  return getJson<SupportTableView>("/api/support-table");
 }
 
 export function fetchAbsenceLedger(

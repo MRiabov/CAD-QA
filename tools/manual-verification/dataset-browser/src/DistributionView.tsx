@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
 import { buildDistributionSummary, shareText } from "./distribution";
-import type { DistributionDimension, DistributionSection, Facets, TaskDistribution } from "./types";
+import { SupportCoverageCard } from "./SupportView";
+import type {
+  DistributionDimension,
+  DistributionSection,
+  Facets,
+  SupportTableView,
+  TaskDistribution,
+} from "./types";
 
 interface DistributionViewProps {
   distribution: TaskDistribution | null;
   facets: Facets | null;
+  support: SupportTableView | null;
   onOpen: (dimension: DistributionDimension, value: string, step: number | null) => void;
+  onOpenSupport: () => void;
 }
 
 function CopyDistribution({
@@ -69,30 +78,38 @@ function SectionRow({
           <span className="distribution-note">a task can carry more than one</span>
         ) : null}
       </header>
-      {section.values.map((value) => (
-        <button
-          type="button"
-          className="distribution-row"
-          key={value.value}
-          onClick={() => onOpen(section.dimension, value.value, step)}
-          title={`Open the tasks with ${section.label.toLowerCase()} ${value.value}`}
-        >
-          <span className="distribution-value">{value.value}</span>
-          <span className="distribution-bar" aria-hidden="true">
-            <span
-              className="distribution-fill"
-              style={{ width: `${(value.count / widest) * 100}%` }}
-            />
-          </span>
-          <span className="distribution-count">{value.count}</span>
-          <span className="distribution-share">{shareText(value.count, denominator)}</span>
-        </button>
-      ))}
+      <div className="distribution-values">
+        {section.values.map((value) => (
+          <button
+            type="button"
+            className="distribution-row"
+            key={value.value}
+            onClick={() => onOpen(section.dimension, value.value, step)}
+            title={`Open the tasks with ${section.label.toLowerCase()} ${value.value}`}
+          >
+            <span className="distribution-value">{value.value}</span>
+            <span className="distribution-bar" aria-hidden="true">
+              <span
+                className="distribution-fill"
+                style={{ width: `${(value.count / widest) * 100}%` }}
+              />
+            </span>
+            <span className="distribution-count">{value.count}</span>
+            <span className="distribution-share">{shareText(value.count, denominator)}</span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }
 
-export function DistributionView({ distribution, facets, onOpen }: DistributionViewProps) {
+export function DistributionView({
+  distribution,
+  facets,
+  support,
+  onOpen,
+  onOpenSupport,
+}: DistributionViewProps) {
   if (distribution === null) {
     return (
       <section className="distribution">
@@ -134,6 +151,7 @@ export function DistributionView({ distribution, facets, onOpen }: DistributionV
             onOpen={onOpen}
           />
         ))}
+        <SupportCoverageCard support={support} onOpen={onOpenSupport} />
       </div>
 
       <h2 className="distribution-subhead">Per reasoning step</h2>

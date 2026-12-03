@@ -1,9 +1,11 @@
-import type { ReviewCell, ReviewCellProgress, ReviewCoverage } from "./types";
+import type { ReviewCell, ReviewCellProgress, ReviewCoverage, SupportTableView } from "./types";
 
 interface CoverageViewProps {
   coverage: ReviewCoverage | null;
+  support: SupportTableView | null;
   onOpenCell: (cell: ReviewCell) => void;
   onOpenTask: (taskId: string) => void;
+  onOpenSupport: () => void;
 }
 
 function cellLabel(cell: ReviewCell): string {
@@ -34,7 +36,13 @@ function CellRow({ progress, onOpen }: { progress: ReviewCellProgress; onOpen: (
   );
 }
 
-export function CoverageView({ coverage, onOpenCell, onOpenTask }: CoverageViewProps) {
+export function CoverageView({
+  coverage,
+  support,
+  onOpenCell,
+  onOpenTask,
+  onOpenSupport,
+}: CoverageViewProps) {
   if (coverage === null) {
     return (
       <section className="coverage">
@@ -67,6 +75,18 @@ export function CoverageView({ coverage, onOpenCell, onOpenTask }: CoverageViewP
         <span className={`coverage-gate ${coverage.blocked ? "blocked" : "clear"}`}>
           {coverage.blocked ? "gate blocked" : "gate satisfied"}
         </span>
+        {support?.available ? (
+          <button
+            type="button"
+            className="coverage-support"
+            onClick={onOpenSupport}
+            title="Open the support table"
+          >
+            {support.unsupported_count > 0
+              ? `Support table: ${support.unsupported_count} unsupported cells`
+              : "Support table: all cells supported"}
+          </button>
+        ) : null}
       </header>
 
       {coverage.defects.length === 0 ? null : (

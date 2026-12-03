@@ -10,6 +10,7 @@ import {
   fetchReviewCoverage,
   fetchReviewQueue,
   fetchScene,
+  fetchSupportTable,
   fetchTask,
   fetchTaskTrace,
   fetchTaskTraces,
@@ -22,9 +23,11 @@ import type { TaskQuery } from "./api";
 import { CoverageView } from "./CoverageView";
 import { DistributionView } from "./DistributionView";
 import { distributionFilter } from "./distribution";
+import { unavailableSupport } from "./support";
 import { LedgerView } from "./LedgerView";
 import type { LedgerColumn } from "./LedgerView";
 import { SceneView } from "./SceneView";
+import { SupportView } from "./SupportView";
 import { TaskDetail } from "./TaskDetail";
 import { TaskList } from "./TaskList";
 import { TraceView } from "./TraceView";
@@ -41,6 +44,7 @@ import type {
   ReviewQueuePage,
   ReviewVerdict,
   ScenePayload,
+  SupportTableView,
   TaskDetail as TaskDetailType,
   TaskDistribution,
   TargetLedgerRow,
@@ -56,6 +60,7 @@ type View =
   | "tasks"
   | "distribution"
   | "coverage"
+  | "support"
   | "absence"
   | "residual"
   | "targets"
@@ -191,6 +196,7 @@ export default function App() {
   const [queue, setQueue] = useState<ReviewQueuePage | null>(null);
   const [coverage, setCoverage] = useState<ReviewCoverage | null>(null);
   const [distribution, setDistribution] = useState<TaskDistribution | null>(null);
+  const [supportTable, setSupportTable] = useState<SupportTableView | null>(null);
   const [ledgerOffset, setLedgerOffset] = useState(0);
   const [absence, setAbsence] = useState<LedgerPage<AbsenceLedgerRow> | null>(null);
   const [residual, setResidual] = useState<LedgerPage<ResidualLedgerRow> | null>(null);
@@ -332,6 +338,20 @@ export default function App() {
   }, [view]);
 
   useEffect(() => {
+    let cancelled = false;
+    fetchSupportTable()
+      .then((next) => {
+        if (!cancelled) setSupportTable(next);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setSupportTable(unavailableSupport(String(reason)));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (view !== "coverage") return;
     let cancelled = false;
     fetchReviewCoverage()
@@ -350,7 +370,9 @@ export default function App() {
   }, [view, pageVersion, queueVersion]);
 
   useEffect(() => {
-    if (view === "tasks" || view === "coverage") return;
+    if (view !== "absence" && view !== "residual" && view !== "targets" && view !== "selection") {
+      return;
+    }
     let cancelled = false;
     const loader =
       view === "absence"
@@ -649,6 +671,13 @@ export default function App() {
           >
             Review coverage
           </button>
+          <button
+            type="button"
+            className={view === "support" ? "active" : ""}
+            onClick={() => chooseView("support")}
+          >
+            Support table
+          </button>
           <select value={ledgerView} onChange={(event) => chooseView(event.target.value as View)}>
             <option value="" disabled>
               Other…
@@ -756,16 +785,24 @@ export default function App() {
           <DistributionView
             distribution={distribution}
             facets={facets}
+            support={supportTable}
             onOpen={openDistributionValue}
+            onOpenSupport={() => chooseView("support")}
           />
         </main>
       ) : view === "coverage" ? (
         <main className="coverage-layout">
           <CoverageView
             coverage={coverage}
+            support={supportTable}
             onOpenCell={openCoverageCell}
             onOpenTask={openCoverageTask}
+            onOpenSupport={() => chooseView("support")}
           />
+        </main>
+      ) : view === "support" ? (
+        <main className="support-layout">
+          <SupportView support={supportTable} />
         </main>
       ) : (
         <main className="ledger-layout">

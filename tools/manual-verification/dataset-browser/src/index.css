@@ -1607,6 +1607,7 @@ h2.group-title {
 }
 
 .distribution-section {
+  min-width: 0;
   border: 1px solid #ececf1;
   border-radius: 6px;
   padding: 10px 12px;
@@ -1643,8 +1644,11 @@ h2.group-title {
 }
 
 .distribution-value {
+  min-width: 0;
   font-size: 12px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .distribution-bar {
@@ -1699,4 +1703,253 @@ h2.group-title {
 .distribution-step-count {
   color: var(--muted);
   font-size: 12px;
+}
+
+.distribution-values {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.support-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.support {
+  max-width: 1000px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  padding: 16px 18px 20px;
+}
+
+.support-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+.support-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.support-summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.support-scope {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.support-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  background: #eef1f6;
+  overflow: hidden;
+  margin: 10px 0 6px;
+}
+
+.support-bar-supported {
+  display: block;
+  height: 100%;
+  background: #5aa06f;
+}
+
+.support-bar-open {
+  display: block;
+  height: 100%;
+  background: #d9a441;
+}
+
+.support-bar-structural {
+  display: block;
+  height: 100%;
+  background: #9aa3b2;
+}
+
+.support-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+
+.support-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.support-legend .supported::before {
+  background: #5aa06f;
+}
+
+.support-legend .open::before {
+  background: #d9a441;
+}
+
+.support-legend .structural::before {
+  background: #9aa3b2;
+}
+
+.support-legend.compact {
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.support-note {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0 0 10px;
+}
+
+.support-path {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  margin: 0 0 14px;
+}
+
+.support-gaps {
+  border: 1px solid #ececf1;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.support-gaps.open {
+  border-left: 3px solid #d9a441;
+}
+
+.support-gaps.structural {
+  border-left: 3px solid #9aa3b2;
+}
+
+.support-gaps h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.support-gaps h3 span {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.support-group {
+  margin-top: 10px;
+}
+
+.support-group h4 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.support-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 30%) 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-top: 1px solid #f3f3f7;
+}
+
+.support-value {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.support-steps {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.support-reason {
+  font-size: 11px;
+}
+
+.support-reason.open {
+  color: #8a5a00;
+}
+
+.support-reason.structural {
+  color: #5b6472;
+}
+
+.support-supported {
+  border: 1px solid #ececf1;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.support-supported summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.support-supported summary span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: 6px;
+}
+
+.support-coverage-count {
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.support-coverage-open {
+  margin-top: 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #123e68;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.support-coverage-open:hover {
+  background: #f3f7fc;
+}
+
+.coverage-support {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #ffffff;
+  color: #123e68;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.coverage-support:hover {
+  background: #f3f7fc;
 }

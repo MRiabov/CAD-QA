@@ -14,7 +14,10 @@ eval trace for the task and labels the card with its trial count, and the
 attempt switcher filters by run and harness mode, 2026-12-03; the Distribution
 view counts the whole input's task composition along every filter dimension
 and per reasoning step count, and copies those counts as one paste-ready
-Markdown message for an agent, 2026-12-03. Browsing a
+Markdown message for an agent, 2026-12-03; the Support table view reads the
+produced support matrix, splits its unsupported cells into open gaps and cells
+that cannot be supported by definition, and the Distribution and Review
+coverage views link to it, 2026-12-03. Browsing a
 run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
@@ -39,9 +42,9 @@ a live three.js scene.
 
 ## Views
 
-The primary view is **Tasks**. The top bar opens **Distribution** and **Review
-coverage** beside it, and a top-level **Other** menu opens the review documents
-that are not task rows:
+The primary view is **Tasks**. The top bar opens **Distribution**,
+**Review coverage**, and **Support table** beside it, and a top-level **Other**
+menu opens the review documents that are not task rows:
 
 | View | Input | What a person does |
 |---|---|---|
@@ -49,6 +52,7 @@ that are not task rows:
 | Review queue | release table and the run's task reasoning step support table, or gold oracles | Works the sample in priority order: coverage gap for a release, verdict state for gold. It is a sort over the Tasks view, not a second list. |
 | Review coverage | release table and the run's task reasoning step support table | Reads how much review work is left: one row per required review cell, its coverage, the 6–10 tier targets, and the current defect tasks. |
 | Distribution | the current input's task rows | Reads what the input contains: one count per dimension value, plus the same counts at every task reasoning step count. Clicking a value opens the matching tasks. |
+| Support table | the run's task reasoning step support table | Reads what the generator can construct at every dimension value and step count, including the cells it does not support and why. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
 | Live target ledger | `03a-allocate-task-quotas/target-ledger.json` | Reads the accepted, rejected, and remaining count of every quota target, with the controller's deficit class and allocation detail. Read-only. |
@@ -139,7 +143,8 @@ Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
 `--run`, or a release inside a run, the API reads
 `<run_dir>/03b-construct-task-definitions/parts` and the default ledger path; a
 copied release outside a run needs both flags. `--support-table` supplies the
-task reasoning step support table the review queue reads, and defaults to
+task reasoning step support table the review queue and the Support table view
+read, and defaults to
 `<run_dir>/03a-allocate-task-quotas/support/support.parquet` for `--run` or a
 release inside a run. `--graph` supplies the CAD graph whose entities carry the
 fingerprint of each clue-bound entity; without it the scene is one neutral
@@ -315,6 +320,42 @@ task list shows those four values as a removable chip, so the queue is the work
 list for that box. They are ordinary query parameters and do not change the
 coverage numbers.
 
+The header also carries a **Support table** button with the unsupported-cell
+count; it opens the Support table view. The button is absent when the input has
+no support table.
+
+## Support table
+
+The **Support table** view shows the produced task reasoning step support table:
+one cell per dimension value and step count, marked supported or unsupported
+with the reason code the table carries. It answers what the generator can
+construct, which the Review coverage view cannot: coverage lists only the cells
+the table supports, so an unsupported value is absent there. The view is
+unavailable for gold records and for a release without a support table, with the
+reason.
+
+The header reports the supported and unsupported cell counts, the share
+supported, the implementation scope, and the table path. A stacked bar splits
+the unsupported cells into **open gaps** and **not expected to support**. An
+open gap is a reason the constructor can still close: `no_valid_construction`,
+`unknown_budget`, or an unrecognised reason. A structural reason cannot be
+supported by definition: `task_reasoning_step_count_too_low`,
+`prior_candidates_required`, `reference_entity_required`,
+`answer_format_incompatible`, `target_not_identifiable`, or `ambiguous_target`.
+The reason-code meanings are in
+[`task-step-support.md`](../task-step-support.md#the-produced-table).
+
+Each unsupported section groups its cells by dimension and value and compresses
+the step counts into ranges; the dimension with the most unsupported cells and
+the rows with the most unsupported steps come first, so the largest gap leads. A
+cell the table does not list is `not listed`. The supported section is collapsed
+and lists each value's supported step ranges. The view is read-only and does not
+filter the task list.
+
+The Distribution view carries a compact **Support coverage** card with the same
+aggregate, and the Review coverage header carries the button above; both open
+this view.
+
 ## Distribution
 
 The **Distribution** view counts the current input's task rows along the
@@ -471,6 +512,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
 | `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
 | `GET /api/distribution` | The whole input's task counts along its composition dimensions, with the distinct-program count and one clue, clue-operation, answer-meaning, answer-format, and target-category group per task reasoning step count. Ignores the task-list filters. |
+| `GET /api/support-table` | The produced support matrix: every dimension value's supported and unsupported cells at every step count, with reason codes, the supported and unsupported totals, the open and structural splits, the implementation scope, and the path. Unavailable outside a run or in gold mode, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
 | `POST /api/gold-verdict` | Applies an `accept` or `reject` to one gold record; the body carries `task_id`, `verdict`, and the `note` a rejection requires. Returns the updated detail. |
@@ -516,12 +558,14 @@ zero is no bound. An inverted range is a 400.
 
 The app is three columns: the task list with the filter bar, the 3D view, and
 the detail panel. The top bar opens `Tasks`, `Distribution`, `Review coverage`,
-and, under `Other`, the read-only ledger views; `Tasks` is the default.
-`Distribution` replaces the list column with the whole-input section cards and
-the per-step groups below them. `Review coverage` replaces the list column with
-the step-grouped cell list and the defect rows above it, and the 3D view and
-detail panel stay empty until a row is opened. A cell filter set from that view
-appears above the task cards as one removable chip.
+`Support table`, and, under `Other`, the read-only ledger views; `Tasks` is the
+default. `Distribution` replaces the list column with the whole-input section
+cards and the per-step groups below them. `Review coverage` replaces the list
+column with the step-grouped cell list and the defect rows above it, and the 3D
+view and detail panel stay empty until a row is opened. `Support table` replaces
+the list column with the aggregate and the grouped unsupported and supported
+cells. A cell filter set from the coverage view appears above the task cards as
+one removable chip.
 
 Each distribution section is one card with a row per dimension value: the name,
 its count, a bar, and its share of the tasks. A multi-valued section says that a

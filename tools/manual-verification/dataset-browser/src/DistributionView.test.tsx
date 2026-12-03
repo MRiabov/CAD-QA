@@ -59,7 +59,13 @@ const DISTRIBUTION: TaskDistribution = {
 
 function markup(distribution: TaskDistribution | null): string {
   return renderToStaticMarkup(
-    <DistributionView distribution={distribution} facets={null} onOpen={() => undefined} />,
+    <DistributionView
+      distribution={distribution}
+      facets={null}
+      support={null}
+      onOpen={() => undefined}
+      onOpenSupport={() => undefined}
+    />,
   );
 }
 

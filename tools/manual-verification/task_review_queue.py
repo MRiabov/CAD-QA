@@ -16,9 +16,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 from enum import StrEnum
-from pathlib import Path
 
-import pyarrow.parquet as pq
 from pydantic import BaseModel, ConfigDict, Field
 from task_oracle_schema import TaskOracle, VerificationStatus
 from task_release import (
@@ -29,59 +27,10 @@ from task_release import (
     TaskSummary,
     summary,
 )
+from task_support import SupportTable
 
-SUPPORT_COLUMNS = {
-    "dimension",
-    "dimension_value",
-    "task_reasoning_step_count",
-    "supported",
-}
-SUPPORT_DIMENSIONS = {"clue_type", "answer_meaning", "answer_format"}
 TIER_TARGET = 30
 NO_CLUE = "none"
-
-
-class SupportTable(BaseModel):
-    """The supported values of the dimensions the review matrix reads."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    supported: set[tuple[str, str, int]] = Field(default_factory=set)
-    path: str = Field(min_length=1)
-
-    def supports(self, dimension: str, value: str, step_count: int) -> bool:
-        """Whether the table marks one dimension value supported at a step count."""
-
-        return (dimension, value, step_count) in self.supported
-
-
-def load_support_table(path: Path) -> SupportTable:
-    """Read the produced support table, or fail with the missing columns named."""
-
-    if not path.is_file():
-        raise SystemExit(f"support table does not exist: {path}")
-    table = pq.read_table(path)
-    missing = SUPPORT_COLUMNS - set(table.schema.names)
-    if missing:
-        raise SystemExit(
-            f"{path} is not a task reasoning step support table; missing "
-            + ", ".join(sorted(missing))
-        )
-    supported: set[tuple[str, str, int]] = set()
-    for record in table.to_pylist():
-        if not record["supported"]:
-            continue
-        dimension = record["dimension"]
-        if dimension not in SUPPORT_DIMENSIONS:
-            continue
-        supported.add(
-            (
-                str(dimension),
-                str(record["dimension_value"]),
-                int(record["task_reasoning_step_count"]),
-            )
-        )
-    return SupportTable(supported=supported, path=str(path))
 
 
 class ReviewCell(BaseModel):
