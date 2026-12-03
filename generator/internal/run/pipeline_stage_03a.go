@@ -158,6 +158,7 @@ func (e *environment) runAllocation(
 		GeneratorVersion:          e.manifest.GeneratorVersion,
 		Jobs:                      jobs,
 		Logger:                    e.logger,
+		SupportCache:              e.cache,
 	}
 	if override != nil {
 		input.ReleaseTaskCount = override.ReleaseTaskCount

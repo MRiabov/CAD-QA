@@ -41,6 +41,77 @@ type SupportOutput struct {
 	FixtureSetSHA256   string
 }
 
+// supportCacheKeyDocument is the canonical input of one support-table
+// derivation. Every field the derivation reads is named here; a field that is
+// absent is a dependency the cache cannot see.
+type supportCacheKeyDocument struct {
+	Schema           string                          `json:"support_schema"`
+	Derivation       string                          `json:"derivation"`
+	Vocabulary       string                          `json:"vocabulary"`
+	Constructor      string                          `json:"constructor"`
+	FixtureSetSHA256 string                          `json:"fixture_set_sha256"`
+	Fixtures         []supportCacheKeyFixture        `json:"fixtures"`
+	Scope            iocontracts.ImplementationScope `json:"scope"`
+	Steps            []int                           `json:"steps"`
+	Seed             int64                           `json:"seed"`
+	PlanVersion      int                             `json:"plan_version"`
+	Limits           shared.ConstructionLimits       `json:"limits"`
+}
+
+// supportCacheKeyFixture is one fixture's graph identity. The identity is the
+// 02c graph identity, so a 02c rule, schema, tolerance, or scope-constant
+// change is a different key even when the program hash is unchanged.
+type supportCacheKeyFixture struct {
+	ProgramID           string `json:"program_id"`
+	ProgramSHA256       string `json:"program_sha256"`
+	GraphIdentitySHA256 string `json:"graph_identity_sha256"`
+}
+
+// SupportCacheKey names every input the support derivation reads: the fixture
+// set, each fixture's graph identity, the scope, the exact step list, the seed,
+// the plan version, the construction limits, and the versions that decide the
+// vocabulary and constructor behavior. Release and candidate targets, splits,
+// and the release seed are deliberately absent: the derivation does not read
+// them, and a target edit must not re-derive a table that cannot change.
+func SupportCacheKey(input SupportInput) (iocontracts.Sha256, error) {
+	steps, err := iocontracts.SupportStepCounts(input.Steps)
+	if err != nil {
+		return "", err
+	}
+	ordered := append([]SupportFixture(nil), input.Fixtures...)
+	sort.Slice(ordered, func(left, right int) bool {
+		if ordered[left].ProgramSHA256 != ordered[right].ProgramSHA256 {
+			return ordered[left].ProgramSHA256 < ordered[right].ProgramSHA256
+		}
+		return ordered[left].FixtureID < ordered[right].FixtureID
+	})
+	fixtures := make([]supportCacheKeyFixture, 0, len(ordered))
+	for _, fixture := range ordered {
+		graph, err := loadGraph(fixture.GraphDirectory, fixture.ProgramID, fixture.ProgramSHA256)
+		if err != nil {
+			return "", fmt.Errorf("support fixture %s: %w", fixture.FixtureID, err)
+		}
+		fixtures = append(fixtures, supportCacheKeyFixture{
+			ProgramID:           fixture.ProgramID,
+			ProgramSHA256:       fixture.ProgramSHA256,
+			GraphIdentitySHA256: graph.identity,
+		})
+	}
+	return shared.SHA256Canonical(supportCacheKeyDocument{
+		Schema:           iocontracts.SupportSchemaVersion,
+		Derivation:       iocontracts.SupportDerivationVersion,
+		Vocabulary:       iocontracts.SupportVocabularyVersion,
+		Constructor:      ConstructorVersion,
+		FixtureSetSHA256: input.FixtureSetSHA256,
+		Fixtures:         fixtures,
+		Scope:            input.Scope,
+		Steps:            steps,
+		Seed:             input.Seed,
+		PlanVersion:      input.PlanVersion,
+		Limits:           input.Limits,
+	})
+}
+
 // supportKey names one observed cell.
 type supportKey struct {
 	dimension iocontracts.SupportDimension

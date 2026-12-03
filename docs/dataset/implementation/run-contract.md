@@ -644,6 +644,21 @@ A shared cache is optional and is enabled by default at `<runs_root>/cache`;
   not a part entry: it holds answered constructor questions, it is safe to
   delete, and a lost entry is a re-search, not a failure. A config switch that
   allocates a new run directory reuses it through the shared cache.
+- `01a` caches its single metadata part under its unit identity. The identity
+  names only the external dataset revision, the cache schema version, and the
+  `metadata_reader` version, so a run that allocates a new run directory for a
+  changed balance, seeds, or selection restores the part instead of reading
+  every external dataset row again. A hit is an exact reuse: the part is
+  immutable and byte-identical to a fresh read.
+- `03a` caches the support-table pair (`support/support.parquet` and
+  `support/joint-support.parquet`) under the derivation key: the fixture-set
+  hash, each fixture's `02c` graph identity, `implementation_scope`, the step
+  list, the plan seed and version, the construction limits, and the constructor,
+  derivation, vocabulary, and table schema versions. A balance edit that changes
+  only targets restores the pair; a graph identity or derivation-input change is
+  a miss. The marginal table records the key under
+  `cadqa.support.cache_key_sha256`, and a restored entry with a different key is
+  removed and recomputed.
 - `generator run` defaults to a dev cache. A dev entry is a directory
   `<cache_dir>/<pipeline_stage>/dev/<dev_key>/entry/` with a `provenance.json`
   beside it. Each pipeline stage composes its own dev key, and the key omits the

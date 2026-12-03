@@ -59,18 +59,39 @@ func (e *environment) runPipelineStageImpl(ctx context.Context, pipelineStage io
 
 func (e *environment) pipelineStage01a(ctx context.Context) (pipelineStageResult, error) {
 	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem01aReadCADEvolveMetadata), "program-metadata.parquet")
+	// The metadata part depends only on the external dataset revision, its cache
+	// schema, and the metadata reader version, so it survives a run that changes
+	// a balance, a seed, or a selection. Restore it before decoding a million
+	// rows again.
+	identity := e.pipelineStageIdentityValue(iocontracts.Stem01aReadCADEvolveMetadata)
+	if identity != "" {
+		if hit, cacheErr := e.cache.RestoreFile(iocontracts.Stem01aReadCADEvolveMetadata, identity, output); cacheErr != nil {
+			e.logger.Warn("cache restore failed", "pipeline_stage", iocontracts.Stem01aReadCADEvolveMetadata, "error", cacheErr)
+		} else if hit {
+			rowCount, err := shared.CountParquetRows(output)
+			if err != nil {
+				return pipelineStageResult{}, err
+			}
+			return pipelineStageResult{RowCount: rowCount, UnitsReused: 1, Outputs: map[string]string{"part": output}}, nil
+		}
+	}
 	result, err := read_cadevolve_metadata.Run(ctx, read_cadevolve_metadata.Input{
 		CachePath:              e.options.ExternalDataset,
 		ExpectedRevision:       e.options.ExternalDatasetRevision,
 		ExpectedSchemaVersion:  e.manifest.ExternalDataset.SchemaVersion,
 		OutputPath:             output,
-		ArtifactIdentitySHA256: e.pipelineStageIdentityValue(iocontracts.Stem01aReadCADEvolveMetadata),
+		ArtifactIdentitySHA256: identity,
 		GeneratorVersion:       e.manifest.GeneratorVersion,
 	})
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
-	return pipelineStageResult{RowCount: result.RowCount, Outputs: map[string]string{"part": result.PartPath}}, nil
+	if identity != "" {
+		if err := e.cache.StoreFile(iocontracts.Stem01aReadCADEvolveMetadata, identity, result.PartPath); err != nil {
+			e.logger.Warn("cache store failed", "pipeline_stage", iocontracts.Stem01aReadCADEvolveMetadata, "error", err)
+		}
+	}
+	return pipelineStageResult{RowCount: result.RowCount, UnitsRecomputed: 1, Outputs: map[string]string{"part": result.PartPath}}, nil
 }
 
 func (e *environment) pipelineStage01b(ctx context.Context) (pipelineStageResult, error) {

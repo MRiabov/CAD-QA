@@ -56,6 +56,15 @@ quota plan part, the plan records its SHA-256, and a plan or table whose hash
 differs from the other is rejected. A fixture program with no accepted graph
 fails `03a` and names the fixture rather than marking its cells unsupported.
 
+`test_03a_support_table_restores_from_the_cache` — a second run whose balance
+changes only the task count restores the cached support pair, proven by a
+sentinel witness in the cached marginal table reaching the run. A changed
+construction limit, graph identity, step set, seed, scope, fixture set, or
+constructor/derivation/vocabulary version is a miss, so a table that can differ
+is never served. The key covers the derivation's whole input closure; a target,
+split, or release-seed edit is not a miss because the derivation does not read
+it.
+
 `test_03a_support_outlives_the_corpus` — an implemented value whose capability
 no accepted graph realizes keeps its supported marginal row. The census and
 `family_profiles` record the capability as absent, and the missing cell is the

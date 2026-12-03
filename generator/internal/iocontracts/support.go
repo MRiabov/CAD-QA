@@ -31,6 +31,9 @@ const (
 	SupportMetadataDerivationVersion   = "cadqa.support.derivation_version"
 	SupportMetadataImplementationScope = "cadqa.support.implementation_scope"
 	SupportMetadataFixtureSetSHA256    = "cadqa.support.fixture_set_sha256"
+	// SupportMetadataCacheKey is the content key of the derivation. A restored
+	// entry must carry the key the current run computes.
+	SupportMetadataCacheKey = "cadqa.support.cache_key_sha256"
 )
 
 // SupportDimension is one of the five quota dimensions the support table

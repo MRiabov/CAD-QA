@@ -53,6 +53,9 @@ type Input struct {
 	// SupportPath is where the derivation writes support/support.parquet. The
 	// plan records its hash, so it is required.
 	SupportPath string
+	// SupportCache is the shared cache the support table is restored from and
+	// stored in. Its zero value disables the cache.
+	SupportCache shared.Cache
 	// SupportFixtures is the committed coverage fixture set the support table is
 	// an observation over. Every fixture must have an accepted graph in the pool.
 	SupportFixtures []SupportFixtureRef
@@ -133,10 +136,12 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		parentVersion = planVersion - 1
 	}
 	oversampling := input.Balance.Release.CandidateOversampling
+	censusStart := time.Now()
 	entriesByProgram, err := censusPrograms(ctx, input, programs)
 	if err != nil {
 		return Output{}, err
 	}
+	logPhase(input, "03a census", censusStart, "programs", len(programs))
 	entries := make([]iocontracts.ProgramCensusEntry, 0, len(programs))
 	families := map[string][]ProgramGraph{}
 	for _, program := range programs {
@@ -158,10 +163,13 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		capacities[family] = capacity
 		profiles[family] = mergeFamilyProfile(family, members, entriesByProgram, capacity)
 	}
+	supportStart := time.Now()
 	support, supportSchemaVersion, supportTableSHA256, err := deriveRunSupport(ctx, input, programs)
 	if err != nil {
 		return Output{}, err
 	}
+	logPhase(input, "03a support table", supportStart, "steps", len(support.steps), "fixtures", len(input.SupportFixtures))
+	writeStart := time.Now()
 	if len(support.steps) == 0 {
 		return Output{}, fmt.Errorf("03a found no supported cell the coverage fixture set can construct")
 	}
@@ -312,6 +320,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := writeTargetLedger(input.TargetLedgerPath, ledger); err != nil {
 		return Output{}, err
 	}
+	logPhase(input, "03a plan written", writeStart, "quota_targets", len(plan.QuotaTargets), "ledger_rows", len(ledger.Rows))
 	return Output{
 		PartPath:         input.OutputPath,
 		TaskCount:        releaseTaskCount,
@@ -321,6 +330,15 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		QuotaTargetCount: len(plan.QuotaTargets),
 		EntityCounts:     entityCounts,
 	}, nil
+}
+
+// logPhase records one timed phase of a 03a pass. A nil logger discards.
+func logPhase(input Input, message string, started time.Time, args ...any) {
+	logger := input.Logger
+	if logger == nil {
+		logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	logger.Info(message, append([]any{"duration", time.Since(started)}, args...)...)
 }
 
 // censusPrograms groups programs by their 02c part and derives every census

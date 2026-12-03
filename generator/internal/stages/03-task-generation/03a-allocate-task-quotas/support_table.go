@@ -2,7 +2,9 @@ package allocate_task_quotas
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 
@@ -50,7 +52,7 @@ func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph)
 			GraphDirectory:           program.GraphDirectory,
 		})
 	}
-	derived, err := construct_task_definitions.DeriveSupportTable(ctx, construct_task_definitions.SupportInput{
+	supportInput := construct_task_definitions.SupportInput{
 		Fixtures:         fixtures,
 		Scope:            input.ImplementationScope,
 		Steps:            input.Balance.PlanStepCounts(),
@@ -58,21 +60,110 @@ func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph)
 		PlanVersion:      PlanVersion,
 		Limits:           input.Limits,
 		FixtureSetSHA256: string(input.SupportFixtureSetSHA256),
-	})
+	}
+	// The table depends only on the derivation inputs, not on release or
+	// candidate targets, so a balance edit that changes only targets restores it
+	// from the shared cache instead of running the constructor over the fixtures
+	// again. A changed graph identity is a different key.
+	key, err := construct_task_definitions.SupportCacheKey(supportInput)
 	if err != nil {
 		return planSupport{}, "", "", err
 	}
-	if err := writeSupportTable(input, derived); err != nil {
+	if restored, ok, restoreErr := restoreSupportTable(input, key); restoreErr != nil {
+		warnSupportCache(input, "restore failed", restoreErr)
+	} else if ok {
+		return restored.support, restored.schemaVersion, restored.hash, nil
+	}
+	derived, err := construct_task_definitions.DeriveSupportTable(ctx, supportInput)
+	if err != nil {
 		return planSupport{}, "", "", err
 	}
-	if err := writeJointSupportTable(input, derived); err != nil {
+	if err := writeSupportTable(input, derived, key); err != nil {
+		return planSupport{}, "", "", err
+	}
+	if err := writeJointSupportTable(input, derived, key); err != nil {
 		return planSupport{}, "", "", err
 	}
 	hash, err := shared.SHA256File(input.SupportPath)
 	if err != nil {
 		return planSupport{}, "", "", fmt.Errorf("hash support table: %w", err)
 	}
+	if err := input.SupportCache.StoreDirectory(
+		iocontracts.Stem03aAllocateTaskQuotas, key, filepath.Dir(input.SupportPath),
+	); err != nil {
+		warnSupportCache(input, "store failed", err)
+	}
 	return planSupportFromRows(derived.Rows, derived.JointRows), iocontracts.SupportSchemaVersion, string(hash), nil
+}
+
+// restoredSupport is one cache hit projected into the plan's support views.
+type restoredSupport struct {
+	support       planSupport
+	schemaVersion string
+	hash          string
+}
+
+// restoreSupportTable restores the cached support pair under one derivation
+// key. The entry must name the key the current run computed; a directory hit
+// with different provenance is removed and reported as a miss.
+func restoreSupportTable(input Input, key iocontracts.Sha256) (restoredSupport, bool, error) {
+	if input.SupportCache.Disabled || input.SupportCache.Root == "" {
+		return restoredSupport{}, false, nil
+	}
+	directory := filepath.Dir(input.SupportPath)
+	// RestoreDirectory links into the target and leaves an existing file in
+	// place, so remove the pair first: a previous revision's table must not
+	// survive a hit.
+	for _, path := range []string{input.SupportPath, filepath.Join(directory, JointSupportFileName)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return restoredSupport{}, false, err
+		}
+	}
+	hit, err := input.SupportCache.RestoreDirectory(iocontracts.Stem03aAllocateTaskQuotas, key, directory)
+	if err != nil || !hit {
+		return restoredSupport{}, false, err
+	}
+	metadata, err := shared.ReadPartMetadata(input.SupportPath)
+	if err != nil {
+		return restoredSupport{}, false, err
+	}
+	if metadata[iocontracts.SupportMetadataCacheKey] != string(key) {
+		if err := input.SupportCache.RemoveEntry(iocontracts.Stem03aAllocateTaskQuotas, key); err != nil {
+			return restoredSupport{}, false, err
+		}
+		for _, path := range []string{input.SupportPath, filepath.Join(directory, JointSupportFileName)} {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return restoredSupport{}, false, err
+			}
+		}
+		return restoredSupport{}, false, nil
+	}
+	rows, err := shared.ReadParquet[iocontracts.TaskReasoningStepSupportRow](input.SupportPath)
+	if err != nil {
+		return restoredSupport{}, false, err
+	}
+	jointRows, err := shared.ReadParquet[iocontracts.JointSupportRow](filepath.Join(directory, JointSupportFileName))
+	if err != nil {
+		return restoredSupport{}, false, err
+	}
+	hash, err := shared.SHA256File(input.SupportPath)
+	if err != nil {
+		return restoredSupport{}, false, err
+	}
+	return restoredSupport{
+		support:       planSupportFromRows(rows, jointRows),
+		schemaVersion: metadata[iocontracts.SupportMetadataSchemaVersion],
+		hash:          string(hash),
+	}, true, nil
+}
+
+// warnSupportCache records a cache failure. The cache is an optimization: a
+// miss or a store failure is never a run failure.
+func warnSupportCache(input Input, message string, err error) {
+	if input.Logger == nil {
+		return
+	}
+	input.Logger.Warn("03a support cache "+message, "error", err)
 }
 
 // JointSupportFileName is the split-independent joint table the derivation
@@ -81,7 +172,7 @@ const JointSupportFileName = "joint-support.parquet"
 
 // writeJointSupportTable writes the joint table. It is a plan input, not a
 // release artifact; 05 reads only the marginal table.
-func writeJointSupportTable(input Input, derived construct_task_definitions.SupportOutput) error {
+func writeJointSupportTable(input Input, derived construct_task_definitions.SupportOutput, key iocontracts.Sha256) error {
 	path := filepath.Join(filepath.Dir(input.SupportPath), JointSupportFileName)
 	return shared.WriteParquetPart(path, derived.JointRows, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
@@ -96,6 +187,7 @@ func writeJointSupportTable(input Input, derived construct_task_definitions.Supp
 			iocontracts.SupportMetadataDerivationVersion:   derived.DerivationVersion,
 			iocontracts.SupportMetadataImplementationScope: string(input.ImplementationScope),
 			iocontracts.SupportMetadataFixtureSetSHA256:    derived.FixtureSetSHA256,
+			iocontracts.SupportMetadataCacheKey:            string(key),
 		},
 	})
 }
@@ -110,7 +202,7 @@ func fixtureName(ref SupportFixtureRef) string {
 
 // writeSupportTable writes the one support table artifact. It is not a release
 // copy; 05 reads this path and verifies its hash against the plan.
-func writeSupportTable(input Input, derived construct_task_definitions.SupportOutput) error {
+func writeSupportTable(input Input, derived construct_task_definitions.SupportOutput, key iocontracts.Sha256) error {
 	return shared.WriteParquetPart(input.SupportPath, derived.Rows, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,
 		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
@@ -124,6 +216,7 @@ func writeSupportTable(input Input, derived construct_task_definitions.SupportOu
 			iocontracts.SupportMetadataDerivationVersion:   derived.DerivationVersion,
 			iocontracts.SupportMetadataImplementationScope: string(input.ImplementationScope),
 			iocontracts.SupportMetadataFixtureSetSHA256:    derived.FixtureSetSHA256,
+			iocontracts.SupportMetadataCacheKey:            string(key),
 		},
 	})
 }

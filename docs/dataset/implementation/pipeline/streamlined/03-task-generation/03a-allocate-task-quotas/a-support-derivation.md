@@ -77,6 +77,14 @@ TRANSFORM:
 - a fixture program with no accepted graph fails `03a` and names the fixture
 - the plan records `support_schema_version` and `support_table_sha256`, and `05`
   must read the same pair
+- the support pair is cached by a derivation key over the fixture-set hash, each
+  fixture's `02c` graph identity, `implementation_scope`, the exact step list,
+  the plan seed, the plan version, the four construction limits, and the
+  constructor, derivation, vocabulary, and table schema versions; release and
+  candidate targets, splits, and the release seed are not in the key
+- a restored table carries the key in `cadqa.support.cache_key_sha256`; an entry
+  with a different key is removed and recomputed, and the plan records the hash
+  of the restored file
 - an implemented value keeps its row even when no accepted graph realizes its
   capability; the census and `family_profiles` record what the graphs offer and
   are not the release gate for the missing capability

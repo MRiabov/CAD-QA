@@ -143,6 +143,25 @@ value and task reasoning step count, with the row schema in
 - The table is not copied into the release. It is a run input to the coverage
   and balance checks, and their rows carry `supported_cell` and `reason_code`.
 
+### Cache
+
+The table is a derivation over the fixture graphs, not a planning input, so it
+is cached beside the run and restored by its derivation key. The key names every
+input the derivation reads: the fixture-set hash, each fixture's `02c` graph
+identity, `implementation_scope`, the exact step list, the plan seed, the plan
+version, the four construction limits, and the constructor, derivation,
+vocabulary, and table schema versions. Release and candidate targets, splits,
+and the release seed are absent because the derivation does not read them: a
+balance edit that changes only targets restores the table, while a fixture graph
+identity, step-count, limit, or constructor-version change is a miss.
+
+The written marginal table records the key under
+`cadqa.support.cache_key_sha256`. A restored entry whose key differs is removed
+and recomputed, and a restored table is an exact reuse: the plan records the
+hash of the restored file, and `05`'s hash check reads that file. The key lives
+beside `SupportInput` in `03b`, so a field added to the derivation is visible
+where the key is built.
+
 ## Reason assignment
 
 The probe decides support; a reason only explains a cell the constructor did not

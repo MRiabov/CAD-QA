@@ -40,3 +40,14 @@ significant trouble during the last dataset regeneration.
   empty.
 - Read every metadata row; do not apply a local "looks like CadQuery" heuristic.
 - Do not normalize or execute CadQuery.
+
+## Cache
+
+The single metadata part is a unit of its own, and the shared cache serves it
+by its unit identity: the external dataset revision, the cache schema version,
+and the `metadata_reader` version. A run that allocates a new run directory for
+a changed balance, plan seed, selection policy, or release seed restores the
+part instead of reading the external dataset again; a changed reader version is
+a different unit and misses. A hit is an exact reuse, not a dev reuse: the part
+is immutable and byte-identical to a fresh read
+([`../run-contract.md#8-cache`](../run-contract.md#8-cache)).

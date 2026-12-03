@@ -23,3 +23,6 @@ WRITE:
 
 - program metadata Parquet `(cache revision, metadata schema version)` →
   `ProgramMetadata`
+- one part per unit identity (external dataset revision, cache schema version,
+  `metadata_reader` version); restore a cached part before reading the external
+  dataset, and store the computed part after it is committed

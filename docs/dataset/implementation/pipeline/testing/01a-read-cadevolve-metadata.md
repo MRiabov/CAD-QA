@@ -52,6 +52,13 @@ projection.
 and as two files all read to the same rows in the same order. Two files also
 prove that a file boundary is not a row boundary: no row is split or repeated.
 
+`test_01a_shared_cache_restore` — a second run directory whose external dataset
+revision and `metadata_reader` version are unchanged restores the cached part
+with the external dataset file deleted, and the restored part is byte-identical
+to the computed one. A changed `metadata_reader` version misses and fails
+against the deleted external dataset, so the identity is the cache key and not
+the run directory.
+
 **TDD pin:** pins the eight preserved columns, the absence of program text and
 of the `01d` identity fields, the pass-through of rows `01b` will reject, and
 the one-file / two-row-group / two-file equivalence before `01a` exists.
