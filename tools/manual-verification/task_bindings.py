@@ -119,7 +119,9 @@ class CategoricalCheck(BaseModel):
 class ProvenanceCheck(BaseModel):
     """A clue that states a program-provenance fact."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    program_line: int | None = Field(default=None, ge=1, alias="source_line")
 
 
 class ClueCheck(BaseModel):
@@ -168,6 +170,8 @@ class ClueResult(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
+    before_count: int = Field(default=0, ge=0)
+    after_count: int = Field(default=0, ge=0)
     bound_entities: list[UUID] = Field(default_factory=list)
     evidence_refs: list[ClueEvidenceRef] = Field(default_factory=list)
 

@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 12
-version: cadqa_prompt_v33
+version: cadqa_prompt_v34
 
 namespaces:
   dataset:
@@ -288,6 +288,11 @@ namespaces:
       dataset.prompt_shell.workplane_convention:
         variants:
           - "A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame."
+        placeholders: {}
+
+      dataset.prompt_shell.program_line_convention:
+        variants:
+          - "Program lines are numbered from 1, counting blank lines; a statement that spans several lines is cited by its first line."
         placeholders: {}
 
       dataset.target_note.edge:

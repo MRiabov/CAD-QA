@@ -42,6 +42,7 @@ const DETAIL: TaskDetail = {
   definition_sha256: "c".repeat(64),
   choices: [],
   diagnostics: [{ label: "target category", value: "edge" }],
+  clues: [],
   oracle: null,
 };
 
@@ -240,6 +241,32 @@ describe("buildDiagnostics", () => {
     expect(message).toContain("## Review\n- latest: defect by maksym at 2026-11-30T10:00:00Z");
     expect(message).toContain("````markdown\nthe target edge is not the one the clue names\n````");
     expect(message).not.toContain("- note:");
+  });
+
+  it("carries clue narrowing and the rank hint", () => {
+    const message = buildDiagnostics({
+      detail: {
+        ...DETAIL,
+        answer_meaning: "rank",
+        clues: [
+          { order: 1, clue_type: "provenance", before: 4, after: 2, program_line: 29 },
+          { order: 2, clue_type: "aggregation", before: 2, after: 1, program_line: null },
+        ],
+      },
+      scene: scene(),
+      sceneError: null,
+      review: null,
+      facets: FACETS,
+      reviewEnabled: true,
+      reviewReason: null,
+    });
+
+    expect(message).toContain(
+      "## Clues\n- 1 · provenance · narrows 4 → 2 · line 29\n- 2 · aggregation · narrows 2 → 1",
+    );
+    expect(message).toContain(
+      "- rank: orders the candidates that remain before the last clue; the last clue identifies the target",
+    );
   });
 
   it("names the scene error instead of counts", () => {

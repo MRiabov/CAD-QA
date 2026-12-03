@@ -19,7 +19,9 @@ produced support matrix, splits its unsupported cells into open gaps and cells
 that cannot be supported by definition, and the Distribution and Review
 coverage views link to it, 2026-12-03; the prompt mirror defines added and
 removed material, and the solution overlay marks a target with no face, edge, or
-vertex geometry at its graph centroid, 2026-12-03. Browsing a
+vertex geometry at its graph centroid, 2026-12-03; the release view's clue
+narrowing panel shows each clue's typed type and candidate counts, with a rank
+hint that names the penultimate answer candidate set, 2026-12-03. Browsing a
 run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
@@ -196,6 +198,20 @@ same fingerprint are rejected at graph build, so the match is unique. A clue
 reference comes from the reference rows the definition recorded, and the
 comparison that picks its closest member reads the graph's
 `measurements.parquet`, which sits beside `nodes.parquet` in each `02c` part.
+
+A release row carries no clue text, so the browser reads the same
+`TaskDefinition` set for a **Clue narrowing** panel: each clue's order, typed
+clue type, and the stored `before → after` candidate counts. The counts answer a
+reviewer's "how many candidates did this clue leave?" without exposing the
+rendered sentence or the answer. A rank task adds one hint sentence naming the
+**penultimate answer candidate set**: the answer orders the candidates that
+remain before the last clue, and the last clue identifies the target. The
+clipboard diagnostics message carries the same counts and hint, so an agent
+hand-off keeps them. The Program and Full prompt panels also render a line
+number gutter for the program, and the line a provenance clue cites is
+highlighted, so `program line 29` is visible without counting blank lines. A
+gold record keeps its own clue chain because the record carries the statements;
+a release row has no statement field, so it never invents one.
 
 The scene has four toggles, all on by default. **x-ray** draws the target and
 clue-bound entities through the solid, so an occluded target edge or a face

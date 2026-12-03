@@ -618,6 +618,14 @@ so its support table does not move with the P1 rank vocabulary. The cost is
 linear in candidates per answer meaning, and the [Cost budget](#cost-budget) is
 unchanged.
 
+A rank projection's fact set omits an aggregation on the answer's own ordering
+measurement. The last clue identifies the target in the penultimate set, so that
+aggregation's ordinal and the set size would state the answer position without
+reading the shape. An aggregation on another measurement may still identify the
+target: the answer's ordering measurement stays unstated and the rank is read
+from it. The exclusion is construction-side, not a rendered-prompt rule
+(`task-structure.md` section 2.2).
+
 ### Step 1 — possible-answer set
 
 ```text

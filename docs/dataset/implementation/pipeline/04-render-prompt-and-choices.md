@@ -61,6 +61,13 @@ column, so it is written once.
 - Render a provenance clue's operation or CadQuery profile label from the typed
   expression with `dataset.provenance.operation_label` or `.profile_label`.
   `03b` stores no prose and no operation or profile graph ID.
+- A prompt that cites a program line renders
+  `dataset.prompt_shell.program_line_convention` as the last convention
+  sentence, so `program line <n>` counts blank lines and a multi-line statement
+  the same way the typed `source_line` does. The sentence is rendered when a
+  clue or choice fact carries a provenance expression, or when the state
+  sentence names an intermediate-state operation; every other prompt keeps the
+  fixed frame block.
 - Copy the typed answer value, tolerance, and answer evidence. `03b` construct
   task definitions already produced them, and `04` never re-serializes or
   recomputes an answer value.

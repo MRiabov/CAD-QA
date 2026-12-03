@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 12
-version: cadqa_prompt_v33
+version: cadqa_prompt_v34
 
 namespaces:
   dataset:
@@ -385,7 +385,11 @@ templates, which name a named set's label instead of a clue number
 version 12 added the `dataset.prompt_shell.region_material_convention`
 template, so a prompt that names added or removed material defines both words in
 the frame block (`prompt-content.md` §1.1, `DS-REQ-47`); the prompt version is
-`cadqa_prompt_v33`.
+`cadqa_prompt_v34`. Version 34 adds the
+`dataset.prompt_shell.program_line_convention` template, so a prompt that cites
+a program line states the one-based counting convention, including blank lines
+and the first line of a multi-line statement (`prompt-content.md` §1.1). That is
+an additive template and a selection rule, not a schema change.
 
 ## 6. Templates and selection
 
@@ -397,6 +401,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Prompt layout | `dataset.prompt_shell` | Always. |
 | Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
+| Frame convention note, program-line counting | `dataset.prompt_shell.program_line_convention` | A clue or choice fact carries a provenance expression, or the state sentence names an intermediate-state operation; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |

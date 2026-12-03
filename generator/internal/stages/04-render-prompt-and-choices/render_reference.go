@@ -80,17 +80,23 @@ const cadQueryWorkplaneConventionTemplateID = "dataset.prompt_shell.workplane_co
 // 1.1, DS-REQ-47).
 const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material_convention"
 
+// programLineConventionTemplateID is the conditional sentence that defines how
+// a program line citation is counted. A clue that names a program line is
+// ambiguous when the program has blank lines, so the prompt states the
+// one-based convention before the program text (prompt-content.md section 1.1).
+const programLineConventionTemplateID = "dataset.prompt_shell.program_line_convention"
+
 // renderConventionNote returns the conditional convention sentences prefixed
 // with the line break that places them in the frame block, or the empty string
-// when neither applies. The only conditional sentences are the region-material
-// definition and the CadQuery workplane frame; every prompt with neither keeps
-// the fixed block unchanged.
+// when none applies. The conditional sentences are the region-material
+// definition, the CadQuery workplane frame, and the program-line counting
+// convention; every prompt with none keeps the fixed block unchanged.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	notes := make([]string, 0, 2)
+	notes := make([]string, 0, 3)
 	if definitionNamesMaterial(definition) {
 		note, err := renderConventionTemplate(dataset, regionMaterialConventionTemplateID, seed)
 		if err != nil {
@@ -105,10 +111,40 @@ func renderConventionNote(
 		}
 		notes = append(notes, note)
 	}
+	if definitionNamesProgramLine(definition) {
+		note, err := renderConventionTemplate(dataset, programLineConventionTemplateID, seed)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
 	if len(notes) == 0 {
 		return "", nil
 	}
 	return "\n" + strings.Join(notes, "\n"), nil
+}
+
+// definitionNamesProgramLine reports whether the prompt cites a program line.
+// A provenance clue and an intermediate-state question both render the line
+// through the operation or profile label, and a multiple-choice fact may cite
+// one too.
+func definitionNamesProgramLine(definition iocontracts.TaskDefinition) bool {
+	if definition.StateOperation != nil {
+		return true
+	}
+	for _, clue := range definition.TaskClues {
+		if clue.Check.Provenance != nil {
+			return true
+		}
+	}
+	for _, entry := range definition.ChoicePool {
+		for _, fact := range entry.DistinguishingFacts {
+			if fact.Provenance != nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func renderConventionTemplate(

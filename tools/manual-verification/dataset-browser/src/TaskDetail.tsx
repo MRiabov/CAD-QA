@@ -4,6 +4,7 @@ import { Code } from "./Code";
 import { buildDiagnostics, fullPrompt } from "./diagnostics";
 import { PromptCode } from "./PromptCode";
 import type {
+  ClueNarrowing,
   Facets,
   GoldVerdict,
   OracleRecord,
@@ -199,6 +200,35 @@ function ClueChainContent({ oracle }: { oracle: OracleRecord }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function ClueNarrowingContent({
+  clues,
+  answerMeaning,
+}: {
+  clues: ClueNarrowing[];
+  answerMeaning: string;
+}) {
+  return (
+    <>
+      <ol className="clues">
+        {clues.map((clue) => (
+          <li key={clue.order}>
+            <span className="clue-meta">
+              clue {clue.order} · {clue.clue_type} · narrows {clue.before} → {clue.after}
+              {clue.program_line === null ? "" : ` · line ${clue.program_line}`}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {answerMeaning === "rank" ? (
+        <p className="meta">
+          A rank answer orders the candidates that remain before the last clue; the last clue
+          identifies the target.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -462,6 +492,9 @@ export function TaskDetail({
   }
 
   const oracle = detail.oracle;
+  const citedLines = detail.clues.flatMap((clue) =>
+    clue.program_line === null ? [] : [clue.program_line],
+  );
   const counts =
     scene === null
       ? (sceneError ?? "loading scene…")
@@ -470,14 +503,23 @@ export function TaskDetail({
   return (
     <aside className="detail-pane">
       <Group title="Task">
-        {panel("full-prompt", "Full prompt", <PromptCode prompt={fullPrompt(detail)} />)}
+        {panel("full-prompt", "Full prompt", <PromptCode prompt={fullPrompt(detail)} numbered highlightedLines={citedLines} />)}
         {oracle === null
           ? null
           : panel("question", "Question", <p className="question">{oracle.task.question}</p>)}
-        {panel("program", "Program", <Code code={detail.program} language="python" />)}
+        {panel("program", "Program", <Code code={detail.program} language="python" numbered highlightedLines={citedLines} />)}
         {oracle === null
           ? null
           : panel("clues", "Clue chain", <ClueChainContent oracle={oracle} />)}
+        {oracle !== null
+          ? null
+          : detail.clues.length > 0
+            ? panel(
+                "clues",
+                "Clue narrowing",
+                <ClueNarrowingContent clues={detail.clues} answerMeaning={detail.answer_meaning} />,
+              )
+            : null}
         {oracle === null || oracle.reference_sets.length === 0
           ? null
           : panel("reference-sets", "Reference sets", <ReferenceSetsContent oracle={oracle} />)}

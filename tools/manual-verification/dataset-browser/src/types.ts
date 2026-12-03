@@ -174,6 +174,14 @@ export interface Diagnostic {
   value: string;
 }
 
+export interface ClueNarrowing {
+  order: number;
+  clue_type: string;
+  before: number;
+  after: number;
+  program_line: number | null;
+}
+
 export interface Choice {
   label: string;
   candidate: string;
@@ -282,6 +290,7 @@ export interface TaskDetail {
   definition_sha256: string | null;
   choices: Choice[];
   diagnostics: Diagnostic[];
+  clues: ClueNarrowing[];
   oracle: OracleRecord | null;
 }
 

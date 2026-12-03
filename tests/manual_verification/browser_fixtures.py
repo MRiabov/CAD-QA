@@ -155,12 +155,14 @@ def write_definitions(
     checks: dict[str, dict[int, dict[str, Any]]] | None = None,
     references: dict[str, dict[int, list[UUID]]] | None = None,
     reference_clue_ids: dict[str, str] | None = None,
+    narrows: dict[str, dict[int, tuple[int, int]]] | None = None,
 ) -> None:
     hashes = hashes or [f"{index:064x}" for index in range(4, 4 + len(tasks))]
     bindings = bindings or {}
     checks = checks or {}
     references = references or {}
     reference_clue_ids = reference_clue_ids or {}
+    narrows = narrows or {}
     target = pa.struct(
         [
             ("kind", pa.string()),
@@ -187,7 +189,7 @@ def write_definitions(
     aggregation_check = pa.struct(
         [("measurement", pa.string()), ("aggregation_kind", pa.string())]
     )
-    provenance_check = pa.struct([("operation", pa.string())])
+    provenance_check = pa.struct([("operation", pa.string()), ("source_line", pa.int64())])
     check = pa.struct(
         [
             ("comparison", comparison),
@@ -207,12 +209,16 @@ def write_definitions(
     )
     clue_result = pa.struct(
         [
+            ("before_count", pa.int64()),
+            ("after_count", pa.int64()),
             ("bound_entities", pa.list_(pa.uuid())),
             ("evidence_refs", pa.list_(evidence_ref)),
         ]
     )
     clue_binary_result = pa.struct(
         [
+            ("before_count", pa.int64()),
+            ("after_count", pa.int64()),
             ("bound_entities", pa.list_(pa.binary(16))),
             ("evidence_refs", pa.list_(evidence_ref_binary)),
         ]
@@ -248,6 +254,7 @@ def write_definitions(
         )
         task_checks = checks.get(task[0], {})
         task_references = references.get(task[0], {})
+        task_narrows = narrows.get(task[0], {})
         clue_values.append(
             [
                 {
@@ -265,6 +272,8 @@ def write_definitions(
                         **task_checks.get(order, {}),
                     },
                     "result": {
+                        "before_count": task_narrows.get(order, (0, 0))[0],
+                        "after_count": task_narrows.get(order, (0, 0))[1],
                         "bound_entities": [key.bytes for key in keys],
                         "evidence_refs": [
                             {"kind": "node", "node": {"node_id": key.bytes}}

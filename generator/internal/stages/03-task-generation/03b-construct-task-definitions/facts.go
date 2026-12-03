@@ -43,6 +43,15 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 func aggregationSpecs(graph *graphView, projection *projection) []factSpec {
 	specs := make([]factSpec, 0, 16)
 	for _, measurement := range aggregationMeasurements(projection.category) {
+		if projection.meaning == iocontracts.AnswerRank && measurement == projection.rankMeasurement {
+			// A rank answer reads the target's position in the penultimate
+			// answer candidate set, and its last clue identifies the target in
+			// that same set. An aggregation on the answer's ordering
+			// measurement would state that position through its ordinal and the
+			// set size, so it is not a fact a rank projection may use
+			// (task-structure.md section 2.2).
+			continue
+		}
 		values := make([]float64, 0, projection.size())
 		for _, row := range projection.rows {
 			value, ok := graph.orderingValue(row.entityKey, measurement)

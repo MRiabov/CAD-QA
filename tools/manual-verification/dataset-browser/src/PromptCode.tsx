@@ -1,5 +1,6 @@
 import { Highlight, themes } from "prism-react-renderer";
 import type { Language, PrismTheme } from "prism-react-renderer";
+import { lineClass } from "./Code";
 
 // The VS Code Light theme, extended with the Markdown tokens Prism emits. The
 // bundled theme leaves Markdown's own tokens the plain colour, so fences and
@@ -63,29 +64,60 @@ function Tokens({
   code,
   language,
   theme,
+  numbered = false,
+  highlightedLines = [],
 }: {
   code: string;
   language: Language;
   theme: PrismTheme;
+  numbered?: boolean;
+  highlightedLines?: number[];
 }) {
+  const highlighted = new Set(highlightedLines);
   return (
     <Highlight theme={theme} code={code} language={language}>
       {({ tokens, getLineProps, getTokenProps }) => (
         <>
-          {tokens.map((line, lineIndex) => (
-            <div {...getLineProps({ line })} key={lineIndex}>
-              {line.map((token, tokenIndex) => (
-                <span {...getTokenProps({ token })} key={tokenIndex} />
-              ))}
-            </div>
-          ))}
+          {tokens.map((line, lineIndex) => {
+            const lineNumber = lineIndex + 1;
+            const lineProps = getLineProps({ line });
+            const spans = line.map((token, tokenIndex) => (
+              <span {...getTokenProps({ token })} key={tokenIndex} />
+            ));
+            return (
+              <div
+                {...lineProps}
+                className={lineClass(
+                  lineProps.className,
+                  numbered,
+                  highlighted.has(lineNumber),
+                )}
+                key={lineIndex}
+              >
+                {numbered ? (
+                  <span className="line-number" aria-hidden="true">
+                    {lineNumber}
+                  </span>
+                ) : null}
+                {numbered ? <span className="line-code">{spans}</span> : spans}
+              </div>
+            );
+          })}
         </>
       )}
     </Highlight>
   );
 }
 
-export function PromptCode({ prompt }: { prompt: string }) {
+export function PromptCode({
+  prompt,
+  numbered = false,
+  highlightedLines = [],
+}: {
+  prompt: string;
+  numbered?: boolean;
+  highlightedLines?: number[];
+}) {
   return (
     <pre className="code">
       {splitPrompt(prompt).map((part, index) => {
@@ -101,6 +133,8 @@ export function PromptCode({ prompt }: { prompt: string }) {
             code={part.text}
             language={part.kind === "code" ? part.language : "markdown"}
             theme={part.kind === "code" ? themes.vsLight : markdownTheme}
+            numbered={part.kind === "code" && numbered}
+            highlightedLines={part.kind === "code" ? highlightedLines : []}
             key={index}
           />
         );

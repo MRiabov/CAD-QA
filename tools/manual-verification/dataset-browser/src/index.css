@@ -756,6 +756,27 @@ h2.group-title {
   color: #0451a5;
 }
 
+.numbered-line {
+  display: grid;
+  grid-template-columns: 3.5ch minmax(0, 1fr);
+  gap: 8px;
+}
+
+.line-number {
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.line-code {
+  min-width: 0;
+}
+
+.cited-line {
+  background: #fff6d6;
+  border-radius: 3px;
+}
+
 .panel dl {
   display: grid;
   gap: 6px;

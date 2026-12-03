@@ -40,7 +40,14 @@ six faces and answers 3; the one-clue record uses the whole state as its
 penultimate set. A ranked set outside 2–10, a rank whose neighbour is inside the
 clear-case margin, and a one-face set are rejected. The evidence names every
 ranked member and its ordering measurement, and the answer-equivalent set is the
-identified target. A set-to-set rank filter is not a supported clue.
+identified target. A set-to-set rank filter is not a supported clue. A rank
+projection's fact set carries no aggregation on the answer's ordering
+measurement: the last clue would state the answer position from its ordinal and
+the set size. A volume answer still carries its feature volume aggregation.
+`Test03bRankFactsExcludeTheAnswerMeasurementAggregation` pins the exclusion, and
+`Test03bFeatureRankChainDoesNotEndInAVolumeAggregation` replays the reviewed
+program that used the second-smallest removed-material volume as its identifying
+clue and asserts no accepted feature rank chain carries a volume aggregation.
 
 `test_03b_membership_uses_the_probe` — a membership task's `answer_parameter` is
 the probe point, the answer is the probe classification, and the evidence

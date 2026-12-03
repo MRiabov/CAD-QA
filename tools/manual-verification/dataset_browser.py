@@ -83,6 +83,7 @@ from task_oracles import (
     oracle_scene_sha256,
 )
 from task_release import (
+    ClueNarrowing,
     Facets,
     ReviewRequest,
     ReviewStore,
@@ -175,6 +176,20 @@ class TaskIndex:
             if definition is not None:
                 row.definition_sha256 = definition.definition_sha256
                 row.clue_operations = operations_of_definition(definition)
+                row.clues = [
+                    ClueNarrowing(
+                        order=clue.order,
+                        clue_type=clue.clue_type,
+                        before=clue.result.before_count,
+                        after=clue.result.after_count,
+                        program_line=(
+                            clue.check.provenance.program_line
+                            if clue.check.provenance is not None
+                            else None
+                        ),
+                    )
+                    for clue in sorted(definition.task_clues, key=lambda item: item.order)
+                ]
         self.facets = Facets(
             task_count=len(self.rows),
             input_kind=input_kind,

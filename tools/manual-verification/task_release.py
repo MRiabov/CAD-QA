@@ -157,6 +157,23 @@ class DiagnosticEntry(BaseModel):
     value: str = Field(min_length=1, max_length=500)
 
 
+class ClueNarrowing(BaseModel):
+    """One clue's subject and the set size before and after it.
+
+    The release row carries no clue text, so the browser reads the typed shape
+    and the narrowing counts from the definition. The counts answer a reviewer's
+    "how many candidates did this clue leave?" without leaking the answer.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    order: int = Field(ge=1)
+    clue_type: str = Field(min_length=1)
+    before: int = Field(ge=0)
+    after: int = Field(ge=0)
+    program_line: int | None = Field(default=None, ge=1)
+
+
 class ReviewVerdict(StrEnum):
     """The closed verdict set of the task review ledger."""
 
@@ -217,6 +234,7 @@ class TaskRow(BaseModel):
     state_scope: str | None = Field(default=None, min_length=1)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
+    clues: list[ClueNarrowing] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
 
 
@@ -264,6 +282,7 @@ class TaskDetail(BaseModel):
     definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
+    clues: list[ClueNarrowing] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
 
 
@@ -721,6 +740,7 @@ def detail(row: TaskRow) -> TaskDetail:
         definition_sha256=row.definition_sha256,
         choices=row.choices,
         diagnostics=row.diagnostics,
+        clues=row.clues,
         oracle=row.oracle,
     )
 

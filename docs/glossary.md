@@ -98,6 +98,15 @@ One CadQuery program the benchmark draws from. `In code:` `SourceRecord`.
 
 ---
 
+### Program line
+
+A one-based physical line of the normalized CadQuery program, counted from the
+first line and including blank lines. A statement that spans several lines is
+cited by its first line. `In code:` `source_line` on an operation or a CadQuery
+profile.
+
+---
+
 ### Shape snapshot
 
 The shape a CadQuery program has built after one assignment statement, captured

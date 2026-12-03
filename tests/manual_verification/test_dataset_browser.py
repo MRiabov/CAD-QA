@@ -323,6 +323,37 @@ def test_page_filters_by_clue_operation(tmp_path: Path) -> None:
     assert ids(TaskFilter(clue_operations=["length"])) == []
 
 
+def test_detail_names_each_clues_narrowing(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        bindings={
+            "cadqatask:aaa": (None, [(1, "provenance", []), (2, "aggregation", [])]),
+        },
+        checks={
+            "cadqatask:aaa": {
+                1: {"provenance": {"source_line": 29}},
+            },
+        },
+        narrows={"cadqatask:aaa": {1: (4, 2), 2: (2, 1)}},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+    )
+
+    clues = index.detail("cadqatask:aaa").clues
+    assert [(clue.order, clue.clue_type, clue.before, clue.after) for clue in clues] == [
+        (1, "provenance", 4, 2),
+        (2, "aggregation", 2, 1),
+    ]
+    assert [clue.program_line for clue in clues] == [29, None]
+
+
 def test_page_filters_by_review_state(tmp_path: Path) -> None:
     table = tmp_path / "release.parquet"
     write_release(table)

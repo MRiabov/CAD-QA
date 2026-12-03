@@ -34,6 +34,11 @@ TRANSFORM:
 - `facts(candidate)` = the true facts of the graph, each with the candidate set
   it selects; a fact exists only when the graph asserts it and its measurement
   is present, so an unsupported predicate is never attempted
+- a rank projection's facts exclude an aggregation on the answer's own ordering
+  measurement: the last clue identifies the target in the penultimate set, so
+  its ordinal and the set size would state the answer position without reading
+  the shape; an aggregation on another measurement may still identify the target
+  (`task-structure.md` section 2.2)
 - the fact vocabulary is closed (`TG-13`): a categorical feature equality (face
   surface kind, face position, edge curve kind), a measurement threshold or
   range, or a named relation to a filtered reference set; a reference set is one

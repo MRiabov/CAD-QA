@@ -230,7 +230,11 @@ answer is between 1 and that set's size. The question names the set ("of the
 <category plural> that remain before the last clue") and the declared order. A
 rank answer never orders the whole final state: with several clues that set is
 larger than the ranked set, and ranking it asks for work the clues did not
-require.
+require. The last clue is not an aggregation on the rank answer's own ordering
+measurement: that clue would select the target by the scalar the answer orders,
+so its ordinal and the penultimate set's size would state the answer position
+without reading the shape. An aggregation on another measurement may identify
+the target, because the answer's ordering measurement is still unstated.
 
 Construction chooses the `(ordering measurement, direction, ordinal)` triple. A
 triple is admissible only when the ordinal selects exactly one entity and the

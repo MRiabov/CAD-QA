@@ -98,6 +98,136 @@ func Test03bRankSearchKeepsThePenultimateSet(t *testing.T) {
 	}
 }
 
+// Test03bRankFactsExcludeTheAnswerMeasurementAggregation pins the rank
+// shortcut: the last clue identifies the target in the penultimate set, so an
+// aggregation on the answer's own ordering measurement would state the answer
+// position from its ordinal and the set size. A rank projection keeps its other
+// facts, and a volume answer still carries the volume aggregation
+// (task-structure.md section 2.2).
+func Test03bRankFactsExcludeTheAnswerMeasurementAggregation(t *testing.T) {
+	const programText = "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.box(100, 50, 20)\nwp3 = wp2.faces(\">Z\")\nwp4 = wp3.workplane()\nwp5 = wp4.hole(4)\nwp6 = wp5.faces(\">Z\")\nwp7 = wp6.workplane()\nwp8 = wp7.rect(10, 4)\nwp9 = wp8.cutThruAll()\nresult = wp9\n"
+	directory, program := buildGraphForScope(t, programText, iocontracts.ScopeP1)
+	graph, err := loadGraph(directory, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	ranked, err := projectAnswers(graph, iocontracts.TargetFeature, iocontracts.AnswerRank, iocontracts.FormatInteger)
+	if err != nil {
+		t.Fatalf("project rank answers: %v", err)
+	}
+	if ranked.size() != 2 {
+		t.Fatalf("feature rank projection has %d candidates, want 2", ranked.size())
+	}
+	rankSpecs, err := factSpecs(graph, ranked)
+	if err != nil {
+		t.Fatalf("feature rank facts: %v", err)
+	}
+	for _, spec := range rankSpecs {
+		if spec.check.Aggregation != nil {
+			t.Fatalf("a rank answer's fact set carries a %s aggregation", spec.check.Aggregation.Measurement)
+		}
+	}
+
+	volume, err := projectAnswers(graph, iocontracts.TargetFeature, iocontracts.AnswerVolume, iocontracts.FormatNumber)
+	if err != nil {
+		t.Fatalf("project volume answers: %v", err)
+	}
+	volumeSpecs, err := factSpecs(graph, volume)
+	if err != nil {
+		t.Fatalf("feature volume facts: %v", err)
+	}
+	aggregations := 0
+	for _, spec := range volumeSpecs {
+		if spec.check.Aggregation != nil {
+			aggregations++
+		}
+	}
+	if aggregations == 0 {
+		t.Fatal("a volume answer lost its feature aggregation facts")
+	}
+}
+
+// Test03bFeatureRankChainDoesNotEndInAVolumeAggregation pins the review
+// defect: a feature rank task used the second-smallest removed-material volume
+// as its last clue, which stated the answer position for a two-feature ranked
+// set. The same program may now yield no feature rank task, because removing
+// the aggregation exposes the ranked set; what it must never yield is a chain
+// that carries a volume aggregation.
+func Test03bFeatureRankChainDoesNotEndInAVolumeAggregation(t *testing.T) {
+	const programText = `import cadquery as cq
+
+wp1 = cq.Workplane("XY")
+wp2 = wp1.rect(200, 113)
+wp3 = wp2.extrude(32)
+wp4 = wp3.faces(">Z")
+wp5 = wp4.workplane()
+wp6 = wp5.pushPoints(
+    [
+        [-83, -19],
+        [-83, 19],
+        [-28, -19],
+        [-28, 19],
+        [28, -19],
+        [28, 19],
+        [83, -19],
+        [83, 19],
+    ]
+)
+wp7 = wp6.hole(3)
+wp8 = cq.Workplane("YZ")
+wp9 = wp8.rect(52, 78)
+wp10 = wp9.extrude(17)
+wp11 = wp10.faces("<X")
+wp12 = wp11.workplane()
+wp13 = wp12.rect(32, 6)
+wp14 = wp13.cutThruAll()
+wp15 = cq.Workplane("YZ")
+wp16 = wp15.rect(87, 35)
+wp17 = wp16.extrude(17)
+wp18 = wp17.faces(">X")
+wp19 = wp18.workplane()
+wp20 = wp19.hole(3)
+wp21 = wp20.faces(">X")
+wp22 = wp21.workplane()
+wp23 = wp22.rect(32, 6)
+wp24 = wp23.cutThruAll()
+wp25 = wp7.union(wp14)
+wp26 = wp25.union(wp24)
+result = wp26
+`
+	directory, program := buildGraphForScope(t, programText, iocontracts.ScopeP1)
+	graph, err := loadGraph(directory, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	ranked, err := projectAnswers(graph, iocontracts.TargetFeature, iocontracts.AnswerRank, iocontracts.FormatInteger)
+	if err != nil {
+		t.Fatalf("project rank answers: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,
+		Split:                    iocontracts.SplitTrain,
+		GraphDirectory:           directory,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1}, 1, 0, testConstructionLimits)
+	pass.scope = iocontracts.ScopeP1
+	for witness := range ranked.rows {
+		definition, rejected, err := pass.constructWitness(ranked, witness, 2)
+		if err != nil {
+			t.Fatalf("construct feature rank witness %d: %v", witness, err)
+		}
+		if rejected != nil {
+			continue
+		}
+		for _, clue := range definition.TaskClues {
+			if clue.Check.Aggregation != nil && clue.Check.Aggregation.Measurement == measurementVolume {
+				t.Fatal("a feature rank chain carries a removed-material volume aggregation")
+			}
+		}
+	}
+}
+
 func rankAnswerGraph(t *testing.T, programText string) (*graphView, string) {
 	t.Helper()
 	directory, program := buildGraphForScope(t, programText, iocontracts.ScopeP1)

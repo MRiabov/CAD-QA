@@ -283,6 +283,20 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     lines.push("", "## Diagnostics");
     for (const entry of detail.diagnostics) lines.push(`- ${entry.label}: ${entry.value}`);
   }
+  if (detail.clues.length > 0) {
+    lines.push("", "## Clues");
+    for (const clue of detail.clues) {
+      const line = clue.program_line === null ? "" : ` · line ${clue.program_line}`;
+      lines.push(
+        `- ${clue.order} · ${clue.clue_type} · narrows ${clue.before} → ${clue.after}${line}`,
+      );
+    }
+    if (detail.answer_meaning === "rank") {
+      lines.push(
+        "- rank: orders the candidates that remain before the last clue; the last clue identifies the target",
+      );
+    }
+  }
   if (detail.choices.length > 0) {
     lines.push("", "## Choices");
     for (const choice of detail.choices) lines.push(`- ${choice.label}: ${choice.candidate}`);
