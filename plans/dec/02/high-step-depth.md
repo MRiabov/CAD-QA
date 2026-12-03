@@ -38,25 +38,35 @@ and the `P1-W1` tier work. It does not change the release claim by itself: the
   (P1 scope constants version 6), restores 12 supported cells at **both 9 and
   10** at the same 20,000 expansion budget and the same support-derivation wall
   time. `P1-W6` did expand the vocabulary; the 64-fact trim was hiding it.
-- The immediate blocker is **fact selection**, not capacity:
+- The first blocker was **fact selection**, not capacity:
   `../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/facts.go::factsTrueOf`
-  keeps the 64 *narrowest* facts per witness, and a deep chain needs a
-  broad-to-narrow staircase, so its first clues are exactly the facts that are
-  dropped. The measured distribution for that constant caps out at its own cap
-  (`p50 = p90 = p99 = max = 64`), so 64 was never a measured p90.
+  keeps the N *narrowest* facts per witness (N = 1,024 since P1 scope constants
+  version 6), and a deep chain needs a broad-to-narrow staircase, so its first
+  clues are exactly the facts that are dropped. The 1,024 distribution still
+  caps out (`p50 = 786`, `p90 = 1,024`, 104 of 383 samples at the cap), so the
+  adopted value is a support-gate value, not a measured staircase; `HD1`
+  replaces it.
 - The second blocker is **search cost** on large graphs: the same requests spend
   74M expansions on a 200-face program and never decide. The 2026-12-03
   measurement killed the proposed dead-state memo: the original 28× scratch
   figure was unsound and the cell is cheap at 1,024 facts; sound variants save
   0–4% ([measurement](hd2-dead-state-memo-measurement.md)). Shape-directed
   search is still needed.
-- The third blocker is **planning**: `03a` sets the plan's maximum step to the
-  highest step the fixture-derived support table supports, and step 10 currently
-  has no supported row. Step 10 is therefore never requested, whatever the
-  constructor can do.
+- The third blocker was **planning**: `03a` sets the plan's maximum step to the
+  highest step the fixture-derived support table supports. At the 64-fact trim
+  that stopped at 8, so no step-9 or step-10 request reached the constructor. At
+  1,024 the same table supports 9 and 10, so the clamp no longer blocks the
+  tail; `HD7` still governs a declared step that has no supported row.
 - The fourth is the **named-set axis**, which is the documented way past the
-  distinct-answer bound but is capped at two sets of two set clues and is
-  selected by none of the latest definitions.
+  distinct-answer bound but is capped at two sets of two set clues. It now
+  fires (48 set reductions in the 2026-12-03 step-9 run), so the open question
+  is set depth, not whether sets are used.
+- The fifth is the **operation order**: the request carries the static
+  `fill.operation_preference` (angle second, centroid last) instead of the
+  row-ranked order the fill contract describes, so first covers are 60.9% angle
+  while 66.3% of the kept fact pool is centroid. It is a balance defect, not a
+  depth one, and it is recorded as `UF-19`; it also matters to `HD3` because a
+  hard reorder loses 71 of 146 witnesses to the shared expansion cap (§3.6).
 
 ## 1. The problem
 
@@ -262,6 +272,40 @@ shape-directed search (`HD3`); the dead-state memo (`HD2`) is measured and not
 adopted ([measurement](hd2-dead-state-memo-measurement.md)) — but it is the
 change that makes a reliable step-9 measurement possible today.
 
+### 3.6 The operation order and the shared budget
+
+Measured 2026-12-03 over the 24 programs of the released 56-task step-9 cut, at
+the adopted 1,024-fact and 20,000-expansion caps, face target, `area` and
+`position` meanings, first 8 witnesses
+(`runs/manual_verification/step9-operation-mix-2026-12-03/`, a gitignored
+artifact with the scratch test and the raw log):
+
+| measurement | centroid | angle | area | adjacent_to | categorical |
+|---|---|---|---|---|---|
+| kept fact pool (per witness) | 66.3% | 18.0% | 12.2% | 3.3% | 0.1% |
+| first cover, static order | 16.7% | 60.9% | 12.0% | 10.4% | 0.0% |
+| first cover, centroid-first | 74.3% | 5.0% | 14.4% | 6.0% | 0.3% |
+| release, 333 clue occurrences | 18.6% | 55.6% | 10.2% | 9.9% | 5.7% |
+
+The kept fact pool is **centroid-heavy**, so the angle-heavy release is not a
+graph or vocabulary skew and not a trim artifact (the pre-trim mix is the same
+66–67% centroid). It is the fact order: the request is built with the static
+`fill.operation_preference` (`length, angle, has_edge, volume, adjacent_to,
+categorical, area, provenance, centroid`), which tries angle second and
+centroid last. The row-ranked, live-deficit order is computed into
+`s.preferredOps[key]` and never read (`UF-19`). The first cover under that
+static order is 60.9% angle, matching the release; under the final deficit order
+it is 74.3% centroid and 5.0% angle.
+
+That reorder is not free. Centroid-first loses a cover for **71 of 146**
+witnesses inside the same 20,000-expansion cap, because the centroid subtree
+consumes the shared budget before the angle branch is tried. The same
+starvation mechanism appears one level up in `HD3`: a per-order or
+per-decomposition expansion share is what makes a reorder safe. This is the
+concrete reason `HD3`'s remaining justification is the leftover
+`unknown_budget` rows and the shared-budget starvation, not the support table,
+which the 1,024-fact bump already decided.
+
 ## 4. The proposed depth model
 
 ### 4.1 The decomposition
@@ -325,16 +369,17 @@ fixed constant. The depth formula and the cost cap are part of
 |---|---|---|
 | `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type). The 1,024 policy value is adopted (P1 scope constants version 6); this item replaces it with a measured staircase value and distribution | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not capped out; the change is a `ConstructorVersion` bump |
 | `HD2` dead-state memo — measured, not adopted | Add the `(depth, reference steps, surviving mask)` memo to `cover.go::chainSearch.descend` | The same cells construct at no more expansions than the current search; a cell with a proven `no_cover` stays proven; a memo-hit counter is recorded. The 2026-12-03 measurement found the original 28× was unsound and the sound variants save 0–4%; see [measurement](hd2-dead-state-memo-measurement.md) |
-| `HD3` shape-directed search | Enumerate feasible shapes for the requested step count, search each under its own budget, and record the shape in the stop detail | A 10-step request names a shape and either constructs or records the failing shape; the search does not walk clue counts with one shared budget |
+| `HD3` shape-directed search | Enumerate feasible step decompositions for the requested step count, search each under a share of the request's existing `search_budget`, and record the decomposition in the stop detail. The support-table justification is gone: the 1,024-fact bump decides 12 marginal rows at steps 9 and 10. The remaining justification is the leftover `unknown_budget` rows and the shared-budget starvation in §3.6 | At the same 20,000-expansion cap, every leftover `unknown_budget` cell at steps 9–10 is decided or names the decomposition that exhausted its share; no cell exceeds the request's `search_budget`; a decomposition that is structurally impossible is not retried |
 | `HD4` named-set depth | Replace the two fixed caps with a request- and set-size-driven rule and a measured cost cap; keep one reader per set | A three-condition set constructs and counts three steps; a 10-step task on a target with fewer than six distinct answers constructs from a set chain; `MC-117`'s depth questions are answered in `a-construction.md` |
 | `HD5` step-10 oracle | Add a verified 10-step record from the current `P1-W6` vocabulary at 1,024 facts, with its gold query. The v8 `polyline-bracket` chain is not a valid witness for current `main` | The record constructs through `03b` on current `main` and its gold query prints the answer; the record is listed in the oracle README |
 | `HD6` support probe | Make the support derivation measure the highest reachable step per cell (probe upward) instead of only testing the planned steps, and measure it over the release pool as well as the six fixtures; record `unknown_budget` separately from `no_valid_construction` | Every step-9 and step-10 cell carries a supported row or a proven reason, on the fixtures and on the release pool; the table is regenerated |
 | `HD7` plan rule | A declared step with no supported row becomes a recorded `capacity_deficit` and a failed 6–10 gate tier, not a silent lowering of the plan maximum | The plan targets the declared 1–10 mix; a missing tier is visible in the ledger and the release report names the range claimed |
 | `HD8` dev measurement | Run the P1 dev pass cold and report supply, expansions, attempts, and the named-set mix per step. The 2026-12-03 step-9-only run (1,024 facts, 500 planned) is the baseline: 83 produced, 25/90 programs productive, 12 test tasks | Steps 1–10 each have at least one task, or the miss is recorded per cell; the operation and answer mixes are unchanged outside the tail |
 
-`HD1` is the immediate unblock: at 1,024 facts the support gate admits 9 and
-10, and a step-9 dev run already produces 83 tasks. `HD3` is now the
-search-cost lever; `HD2` is measured and not adopted
+`HD1` is the next fact-side step: the 1,024 bump already admits 9 and 10 and a
+step-9 dev run produces 83 tasks, but the constant still caps out, so `HD1`
+replaces it with a measured staircase. `HD3` is the search-cost lever for the
+leftover `unknown_budget` rows; `HD2` is measured and not adopted
 ([measurement](hd2-dead-state-memo-measurement.md)); `HD4` is what makes depth
 arbitrary rather than ten; `HD5` and `HD6` are the evidence that the tail is
 real and population-wide; `HD7` is the owner-visible plan rule; `HD8` is the

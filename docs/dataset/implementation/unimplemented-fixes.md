@@ -37,6 +37,45 @@ one-line pointer here.
 
 ## Open
 
+### UF-19 — The request carries the static operation order, not the row-ranked one
+
+**Owner docs:**
+[`d-fill-scheduler.md#request-shape`](pipeline/03-task-generation/03b-construct-task-definitions/d-fill-scheduler.md#request-shape),
+which defines `preferred_operations` as the operation hint ranked by the
+operation rows, and
+[`operation-balance-final.md` §4](../../../plans/dec/02/operation-balance-final.md#4-step-3--the-row-ranked-preference),
+which says "The request carries the ranked list".
+**Status:** open.
+
+`fillScheduler.buildDeficits` computes
+`s.preferredOps[key] = s.preferredOperations(key)`, the normalized-deficit
+ranking, but `fillScheduler.batch` builds the request with
+`preferredOperations: s.fill.OperationPreference`, the static pilot order
+(`generator/internal/stages/03-task-generation/03b-construct-task-definitions/fill_scheduler.go`).
+`s.preferredOps` is never read, so the cover search runs with the declared
+tie-break list instead of the live ledger order the contract describes.
+
+**Observed (2026-12-03, 56-task step-9 release).** The release carries 333 clue
+occurrences: angle 55.6%, centroid 18.6%, area 10.2%, adjacent_to 9.9%,
+categorical 5.7%. The plan's step-9 occurrence targets are centroid 56.6%,
+angle 18.9%, area 18.9%, adjacent_to 5.7%. The kept fact pool is
+centroid-heavy (66.3% centroid, 18.0% angle), and the static order puts angle
+second and centroid last, so the first cover is 60.9% angle. Under the final
+deficit order (centroid first) the first cover is 74.3% centroid and 5.0%
+angle. The measurement is the gitignored artifact
+`runs/manual_verification/step9-operation-mix-2026-12-03/`.
+
+**Not a one-line fix.** Centroid-first loses a cover for 71 of 146 witnesses
+inside the 20,000-expansion cap, because the centroid subtree consumes the
+shared budget before the angle branch. The wiring needs a per-operation
+expansion share or a pruning change; the same starvation is `HD3`'s remaining
+justification in
+[`high-step-depth.md` §3.6](../../../plans/dec/02/high-step-depth.md#36-the-operation-order-and-the-shared-budget).
+
+**Verification.** A request for a step whose ledger underfills centroid carries
+centroid first, and a fill run moves the operation-occurrence mix toward the
+plan targets without reducing the accepted task count.
+
 ### UF-7 — Operation value answers are never supported
 
 **Owner docs:**
