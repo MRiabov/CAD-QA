@@ -108,6 +108,134 @@ def reasoning_text(message: Any) -> str:
     return _reasoning_parts(data.get("reasoning_details"))
 
 
+def _stream_reasoning(data: dict[str, Any]) -> str:
+    """Return the reasoning fragment carried by one stream delta.
+
+    A stream delta is a fragment, not a complete value, so it is concatenated
+    rather than joined with separators. OpenRouter sends text blocks in
+    ``reasoning_details``; vLLM-style endpoints send ``reasoning_content``.
+    """
+
+    for name in ("reasoning_content", "reasoning", "reasoning_text"):
+        value = data.get(name)
+        if isinstance(value, str):
+            return value
+    details = data.get("reasoning_details")
+    if isinstance(details, list):
+        parts: list[str] = []
+        for item in details:
+            block = item if isinstance(item, dict) else _as_dict(item)
+            text = block.get("text")
+            if isinstance(text, str):
+                parts.append(text)
+        return "".join(parts)
+    return ""
+
+
+def _tool_call(index: int, call_id: str, name: str, raw_arguments: str) -> ToolCall:
+    """Build one tool call from its accumulated id, name, and JSON arguments."""
+
+    if not name:
+        raise ProviderError("tool call has no function name", retryable=False)
+    try:
+        arguments = json.loads(raw_arguments or "{}")
+    except json.JSONDecodeError as error:
+        raise ProviderError(
+            f"tool call {name!r} has non-JSON arguments", retryable=False
+        ) from error
+    if not isinstance(arguments, dict):
+        raise ProviderError(
+            f"tool call {name!r} arguments are not an object", retryable=False
+        )
+    return ToolCall(
+        id=call_id or f"call-{index}",
+        name=name,
+        arguments=arguments,
+    )
+
+
+class _StreamAccumulator:
+    """Accumulate one streamed completion from its chunk deltas.
+
+    The endpoint sends content, reasoning, and tool calls as fragments: a tool
+    call's id arrives once, its name may arrive once, and its JSON arguments
+    arrive in pieces keyed by index. Usage and the served tier arrive on a
+    final chunk (usage only when the request asked for it).
+    """
+
+    def __init__(self) -> None:
+        self._content: list[str] = []
+        self._reasoning: list[str] = []
+        self._calls: dict[int, dict[str, str]] = {}
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.cost_usd: float | None = None
+        self.service_tier: ServiceTier | None = None
+
+    @property
+    def content(self) -> str:
+        return "".join(self._content)
+
+    @property
+    def reasoning(self) -> str:
+        return "".join(self._reasoning)
+
+    def add(self, chunk: Any) -> None:
+        tier = served_service_tier(chunk)
+        if tier is not None:
+            self.service_tier = tier
+        usage = getattr(chunk, "usage", None)
+        if usage is not None:
+            self.prompt_tokens = int(getattr(usage, "prompt_tokens", 0) or 0)
+            self.completion_tokens = int(getattr(usage, "completion_tokens", 0) or 0)
+            self.cost_usd = reported_cost(usage)
+        for choice in getattr(chunk, "choices", None) or []:
+            delta = getattr(choice, "delta", None)
+            if delta is None:
+                continue
+            data = _as_dict(delta)
+            text = data.get("content")
+            if isinstance(text, str):
+                self._content.append(text)
+            reasoning = _stream_reasoning(data)
+            if reasoning:
+                self._reasoning.append(reasoning)
+            for raw_call in data.get("tool_calls") or []:
+                self._add_call(raw_call)
+
+    def _add_call(self, raw_call: Any) -> None:
+        data = _as_dict(raw_call)
+        index = data.get("index")
+        if not isinstance(index, int):
+            index = len(self._calls)
+        call = self._calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+        call_id = data.get("id")
+        if isinstance(call_id, str) and call_id:
+            call["id"] = call_id
+        function = _as_dict(data.get("function"))
+        name = function.get("name")
+        if isinstance(name, str):
+            call["name"] += name
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):
+            call["arguments"] += arguments
+
+    def completion(self) -> Completion:
+        calls = [
+            _tool_call(index, call["id"], call["name"], call["arguments"])
+            for index, call in sorted(self._calls.items())
+        ]
+        return Completion(
+            content=self.content,
+            reasoning=self.reasoning,
+            tool_calls=calls,
+            prompt_tokens=self.prompt_tokens,
+            completion_tokens=self.completion_tokens,
+            cost_usd=self.cost_usd,
+            service_tier=self.service_tier,
+        )
+
+
 def _message_dict(message: ChatMessage) -> dict[str, Any]:
     data: dict[str, Any] = {"role": message.role}
     if message.content is not None:
@@ -155,6 +283,9 @@ class OpenAIProvider:
         messages: list[ChatMessage],
         tools: list[dict[str, Any]],
         context: ProviderContext,
+        *,
+        force_tool: str | None = None,
+        timeout_s: float | None = None,
     ) -> Completion:
         del context
         request: dict[str, Any] = {
@@ -162,26 +293,72 @@ class OpenAIProvider:
             "messages": [_message_dict(message) for message in messages],
             "temperature": self._config.temperature,
             "max_tokens": self._config.max_tokens,
-            "timeout": self._config.request_timeout_s,
+            "timeout": (
+                timeout_s if timeout_s is not None else self._config.request_timeout_s
+            ),
         }
         if self._config.seed is not None:
             request["seed"] = self._config.seed
         if self._config.service_tier is not None:
             request["service_tier"] = self._config.service_tier.value
+        if self._config.reasoning_effort is not None:
+            request["extra_body"] = {
+                "reasoning_effort": self._config.reasoning_effort.value
+            }
         if tools:
             request["tools"] = tools
-            request["tool_choice"] = "auto"
+            request["tool_choice"] = (
+                {"type": "function", "function": {"name": force_tool}}
+                if force_tool is not None
+                else "auto"
+            )
+        if self._config.stream:
+            return self._stream_completion(request)
+        return self._one_shot_completion(request)
+
+    def _retryable(self, error: Exception) -> bool:
+        if isinstance(error, self._openai.RateLimitError):
+            return True
+        if isinstance(error, self._openai.APIStatusError):
+            return error.status_code >= 500 or error.status_code == 429
+        return isinstance(
+            error, (self._openai.APITimeoutError, self._openai.APIConnectionError)
+        )
+
+    def _failure(
+        self, error: Exception, accumulator: _StreamAccumulator
+    ) -> ProviderError:
+        received = (
+            f"{len(accumulator.reasoning)} reasoning and "
+            f"{len(accumulator.content)} content characters were received "
+            "before the stream failed"
+        )
+        return ProviderError(
+            f"{error} ({received})",
+            retryable=self._retryable(error),
+            partial_reasoning=accumulator.reasoning,
+            partial_content=accumulator.content,
+        )
+
+    def _stream_completion(self, request: dict[str, Any]) -> Completion:
+        accumulator = _StreamAccumulator()
+        try:
+            stream = self._client.chat.completions.create(
+                **request,
+                stream=True,
+                stream_options={"include_usage": True},
+            )
+            for chunk in stream:
+                accumulator.add(chunk)
+        except Exception as error:
+            raise self._failure(error, accumulator) from error
+        return accumulator.completion()
+
+    def _one_shot_completion(self, request: dict[str, Any]) -> Completion:
         try:
             response = self._client.chat.completions.create(**request)
-        except self._openai.RateLimitError as error:
-            raise ProviderError(str(error), retryable=True) from error
-        except self._openai.APIStatusError as error:
-            retryable = error.status_code >= 500 or error.status_code == 429
-            raise ProviderError(str(error), retryable=retryable) from error
-        except (self._openai.APITimeoutError, self._openai.APIConnectionError) as error:
-            raise ProviderError(str(error), retryable=True) from error
         except Exception as error:
-            raise ProviderError(str(error), retryable=False) from error
+            raise ProviderError(str(error), retryable=self._retryable(error)) from error
 
         choices = getattr(response, "choices", None) or []
         if not choices:
@@ -209,21 +386,9 @@ class OpenAIProvider:
                 continue
             name = getattr(function, "name", "")
             raw_arguments = getattr(function, "arguments", "") or "{}"
-            try:
-                arguments = json.loads(raw_arguments)
-            except json.JSONDecodeError as error:
-                raise ProviderError(
-                    f"tool call {name!r} has non-JSON arguments", retryable=False
-                ) from error
-            if not isinstance(arguments, dict):
-                raise ProviderError(
-                    f"tool call {name!r} arguments are not an object", retryable=False
-                )
             calls.append(
-                ToolCall(
-                    id=getattr(raw_call, "id", "") or f"call-{index}",
-                    name=name,
-                    arguments=arguments,
+                _tool_call(
+                    index, getattr(raw_call, "id", "") or "", name, raw_arguments
                 )
             )
         return calls

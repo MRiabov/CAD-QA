@@ -1,6 +1,6 @@
 # Evaluation harness prompts. The runner loads this file and hashes it into the
 # run identity; a change here is a new run, not a resume.
-version: 1
+version: 3
 system: |
   You are solving a CAD-QA task. The user gives you a CadQuery program and a
   question about it. Work from the program and the question. Do not ask the
@@ -11,8 +11,26 @@ system: |
   End by calling the submit_answer tool. Its `answer` argument is a string
   containing a JSON object with an `answer` key, for example {"answer": 25.13}.
   Follow the format instruction below.
+modes:
+  no_tools: |
+    There is no compute tool in this mode. Answer from the program and the
+    question alone.
+  numpy: |
+    You may call bash(command) to run Python with NumPy, but you do not have to:
+    answer from the program when reasoning is enough, and use NumPy only for
+    arithmetic you choose to do. CadQuery and OCP are not installed and cannot
+    be installed. Do not search for them, do not import them, and do not try to
+    install them. The CadQuery program in the prompt is a description of the
+    final solid, not something you can execute. Reconstruct the geometry
+    analytically if you need to compute. You have ten tool-use turns; reserve
+    the last two for submit_answer.
+  cadquery: |
+    You may call bash(command) to run Python with CadQuery and OCP. There is no
+    network.
 nudge: |
-  You have {remaining} of {budget} tool calls left. Call submit_answer with your answer.
+  You have {remaining} of {budget} tool-use turns left. Reserve one turn to call submit_answer with your answer.
+forced_submit: |
+  Your tool-use turns are exhausted. This is the submission turn. Call submit_answer now with your best answer; do not call bash.
 formats:
   multiple_choice: |
     Submit the label of the correct choice: {"answer": "B"}.

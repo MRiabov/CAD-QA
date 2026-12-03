@@ -69,7 +69,7 @@ def test_concurrent_attempts_fill_every_trial(tmp_path: Path) -> None:
         max_cost_usd=None,
         code_commit="test",
         mode_env_digest="none",
-        workers=4,
+        llm_concurrency=4,
         sleep=_no_sleep,
     )
     run_dir = run(request)

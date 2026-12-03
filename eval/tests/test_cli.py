@@ -55,7 +55,7 @@ def test_scripted_no_tools_smoke(
     assert manifest.completed_count == 1
 
 
-def test_workers_above_one_runs(
+def test_llm_concurrency_above_one_runs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     prompt_path = tmp_path / "prompt-only.parquet"
@@ -86,7 +86,7 @@ def test_workers_above_one_runs(
             "1",
             "--out",
             str(out),
-            "--workers",
+            "--llm-concurrency",
             "2",
         ]
     )

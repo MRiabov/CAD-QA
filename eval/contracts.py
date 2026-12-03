@@ -21,6 +21,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from eval.constants import MAX_TOOL_TURNS
+
 
 class Mode(StrEnum):
     """The LLM harness mode: the tool set plus the environment."""
@@ -51,6 +53,24 @@ class ServiceTier(StrEnum):
     DEFAULT = "default"
     FLEX = "flex"
     PRIORITY = "priority"
+
+
+class ReasoningEffort(StrEnum):
+    """The provider's reasoning-depth control, when the endpoint has one.
+
+    DeepInfra accepts these values on ``reasoning_effort``. ``none`` turns
+    thinking off; the other values raise the reasoning budget. The value is
+    part of the run identity, so an unset field is not silently replaced by a
+    provider default on resume.
+    """
+
+    NONE = "none"
+    MINIMAL = "minimal"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    XHIGH = "xhigh"
+    MAX = "max"
 
 
 class AnswerFormat(StrEnum):
@@ -149,6 +169,8 @@ class ModelConfig(BaseModel):
     max_tokens: int = Field(default=128_000, ge=1)
     request_timeout_s: float = Field(default=120.0, gt=0.0)
     service_tier: ServiceTier | None = Field(default=None)
+    reasoning_effort: ReasoningEffort | None = Field(default=None)
+    stream: bool = Field(default=True)
 
 
 class Decoding(BaseModel):
@@ -159,6 +181,8 @@ class Decoding(BaseModel):
     temperature: float = Field(ge=0.0, le=2.0)
     seed: int | None = Field(default=None, ge=0)
     max_tokens: int = Field(ge=1)
+    reasoning_effort: ReasoningEffort | None = Field(default=None)
+    stream: bool = Field(default=True)
 
 
 class ModelIdentity(BaseModel):
@@ -181,6 +205,8 @@ class RunIdentity(BaseModel):
     decoding: Decoding
     mode: Mode
     trials: int = Field(ge=1)
+    max_tool_turns: int = Field(default=MAX_TOOL_TURNS, ge=1)
+    max_shell_calls: int | None = Field(default=None, ge=1)
     mode_env_digest: str = Field(min_length=1, max_length=200)
     system_prompt_sha256: str = Field(min_length=64, max_length=64)
     tool_schema_sha256: str = Field(min_length=64, max_length=64)

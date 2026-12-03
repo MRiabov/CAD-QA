@@ -47,6 +47,9 @@ class ScriptedProvider:
         messages: list[ChatMessage],
         tools: list[dict[str, Any]],
         context: ProviderContext,
+        *,
+        force_tool: str | None = None,
+        timeout_s: float | None = None,
     ) -> Completion:
-        del tools
+        del tools, force_tool, timeout_s
         return self._responder(context, messages)

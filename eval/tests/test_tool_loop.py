@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
+from typing import Any, override
 
 from eval.contracts import (
     AnswerFormat,
@@ -23,6 +25,40 @@ from eval.runner import RunRequest, execute_attempt
 from eval.runs import RunDirectory
 from eval.sandbox.fake import FakeSandbox
 from eval.tests.helpers import prompt_sha
+
+
+class _RecordingProvider(ScriptedProvider):
+    """A scripted provider that records the tool surface of every call."""
+
+    def __init__(self, responder: Responder) -> None:
+        super().__init__(responder)
+        self.calls: list[dict[str, Any]] = []
+
+    @override
+    def complete(
+        self,
+        messages: list[ChatMessage],
+        tools: list[dict[str, Any]],
+        context: ProviderContext,
+        *,
+        force_tool: str | None = None,
+        timeout_s: float | None = None,
+    ) -> Completion:
+        self.calls.append(
+            {
+                "turn": context.turn,
+                "tools": [tool["function"]["name"] for tool in tools],
+                "force_tool": force_tool,
+                "timeout_s": timeout_s,
+            }
+        )
+        return super().complete(
+            messages,
+            tools,
+            context,
+            force_tool=force_tool,
+            timeout_s=timeout_s,
+        )
 
 
 def _task() -> PromptOnlyRow:
@@ -184,11 +220,21 @@ def test_parallel_bash_calls_run_as_one_batch(tmp_path: Path) -> None:
     assert sandbox.batches == [["step-0", "step-1", "step-2"]]
 
 
-def test_calls_beyond_the_budget_are_answered_without_running(tmp_path: Path) -> None:
+def test_many_bash_calls_in_one_turn_all_run(tmp_path: Path) -> None:
     sandbox = FakeSandbox(ShellResult(exit_code=0))
 
     def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
-        del context, messages
+        del context
+        if any(message.role == "tool" for message in messages):
+            return Completion(
+                tool_calls=[
+                    ToolCall(
+                        id="submit-1",
+                        name="submit_answer",
+                        arguments={"answer": '{"answer": 1}'},
+                    )
+                ]
+            )
         return Completion(
             tool_calls=[
                 ToolCall(id=f"bash-{i}", name="bash", arguments={"command": f"c{i}"})
@@ -201,24 +247,193 @@ def test_calls_beyond_the_budget_are_answered_without_running(tmp_path: Path) ->
     run_dir.create()
     attempt = execute_attempt(request, _task(), 0, [], sandbox, run_dir)
 
-    # Ten calls run; the two beyond the budget are answered but never seen,
-    # because reaching the budget ends the trial.
+    # One assistant turn carries 12 bash calls. They all run; the turn budget,
+    # not the number of calls in the turn, is what ends the tool loop.
+    assert attempt.status is AttemptStatus.COMPLETED
+    assert attempt.tool_calls == 12
+    assert sandbox.commands == [f"c{i}" for i in range(12)]
+
+
+def test_ten_tool_turns_leave_one_turn_to_submit(tmp_path: Path) -> None:
+    sandbox = FakeSandbox(ShellResult(exit_code=0))
+    model_turns = 0
+
+    def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        nonlocal model_turns
+        del context, messages
+        model_turns += 1
+        if model_turns <= 10:
+            return Completion(
+                tool_calls=[
+                    ToolCall(
+                        id=f"bash-{model_turns}",
+                        name="bash",
+                        arguments={"command": f"c{model_turns}"},
+                    )
+                ]
+            )
+        return Completion(
+            tool_calls=[
+                ToolCall(
+                    id="submit-1",
+                    name="submit_answer",
+                    arguments={"answer": '{"answer": 1}'},
+                )
+            ]
+        )
+
+    request = _request(tmp_path, Mode.NUMPY, ScriptedProvider(responder))
+    run_dir = RunDirectory(request.output_dir)
+    run_dir.create()
+    attempt = execute_attempt(request, _task(), 0, [], sandbox, run_dir)
+
+    assert attempt.status is AttemptStatus.COMPLETED
+    assert attempt.tool_calls == 10
+    assert model_turns == 11
+    assert sandbox.commands == [f"c{i}" for i in range(1, 11)]
+
+
+def test_the_submission_turn_offers_only_submit(tmp_path: Path) -> None:
+    sandbox = FakeSandbox(ShellResult(exit_code=0))
+
+    def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        del context, messages
+        return Completion(
+            tool_calls=[
+                ToolCall(id="bash-1", name="bash", arguments={"command": "false"})
+            ]
+        )
+
+    request = _request(tmp_path, Mode.NUMPY, ScriptedProvider(responder))
+    run_dir = RunDirectory(request.output_dir)
+    run_dir.create()
+    attempt = execute_attempt(request, _task(), 0, [], sandbox, run_dir)
+
+    # Ten tool-use turns run; the eleventh turn offers only submit_answer, so
+    # the bash call is recorded but not executed.
     assert len(sandbox.commands) == 10
     assert attempt.status is AttemptStatus.NO_SUBMISSION
-    assert attempt.tool_calls == 12
+    assert attempt.tool_calls == 10
     entries = [
         json.loads(line)
         for line in run_dir.transcript_path("cadqatask:test-0", 0)
         .read_text()
         .splitlines()
     ]
+    nudges = [entry for entry in entries if entry["event"] == "nudge"]
+    assert any("submission turn" in entry["text"] for entry in nudges)
     refusals = [
+        entry
+        for entry in entries
+        if entry["event"] == "tool_result"
+        and entry["result"]["stderr"] == "tool turn budget exhausted"
+    ]
+    assert refusals == []
+
+
+def test_the_submission_turn_is_forced_to_submit(tmp_path: Path) -> None:
+    def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        del context, messages
+        return Completion(content="still thinking")
+
+    provider = _RecordingProvider(responder)
+    request = _request(tmp_path, Mode.NUMPY, provider)
+    run_dir = RunDirectory(request.output_dir)
+    run_dir.create()
+    attempt = execute_attempt(
+        request, _task(), 0, [], FakeSandbox(ShellResult(exit_code=0)), run_dir
+    )
+
+    assert attempt.status is AttemptStatus.NO_SUBMISSION
+    last = provider.calls[-1]
+    assert last["tools"] == ["submit_answer"]
+    assert last["force_tool"] == "submit_answer"
+    assert last["timeout_s"] == 120.0
+
+
+def test_one_shell_call_and_one_submission_turn(tmp_path: Path) -> None:
+    def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        del messages
+        if context.turn == 0:
+            return Completion(
+                tool_calls=[
+                    ToolCall(id="bash-1", name="bash", arguments={"command": "first"}),
+                    ToolCall(id="bash-2", name="bash", arguments={"command": "second"}),
+                ]
+            )
+        return Completion(
+            tool_calls=[
+                ToolCall(
+                    id="submit-1",
+                    name="submit_answer",
+                    arguments={"answer": '{"answer": 1}'},
+                )
+            ]
+        )
+
+    provider = ScriptedProvider(responder)
+    request = replace(
+        _request(tmp_path, Mode.CADQUERY, provider),
+        max_tool_turns=1,
+        max_shell_calls=1,
+    )
+    run_dir = RunDirectory(request.output_dir)
+    run_dir.create()
+    sandbox = FakeSandbox(ShellResult(exit_code=0))
+    attempt = execute_attempt(request, _task(), 0, [], sandbox, run_dir)
+
+    assert attempt.status is AttemptStatus.COMPLETED
+    assert sandbox.commands == ["first"]
+    assert attempt.tool_calls == 2
+    entries = [
+        json.loads(line)
+        for line in run_dir.transcript_path("cadqatask:test-0", 0)
+        .read_text()
+        .splitlines()
+    ]
+    refused = [
         entry
         for entry in entries
         if entry["event"] == "tool_result"
         and entry["result"]["stderr"] == "tool call budget exhausted"
     ]
-    assert len(refusals) == 2
+    assert len(refused) == 1
+
+
+def test_the_tool_turn_budget_is_a_run_setting(tmp_path: Path) -> None:
+    def responder(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        del messages
+        if context.turn < 2:
+            return Completion(
+                tool_calls=[
+                    ToolCall(
+                        id=f"bash-{context.turn}",
+                        name="bash",
+                        arguments={"command": f"c{context.turn}"},
+                    )
+                ]
+            )
+        return Completion(
+            tool_calls=[
+                ToolCall(
+                    id="submit-1",
+                    name="submit_answer",
+                    arguments={"answer": '{"answer": 1}'},
+                )
+            ]
+        )
+
+    request = replace(
+        _request(tmp_path, Mode.CADQUERY, ScriptedProvider(responder)),
+        max_tool_turns=2,
+    )
+    run_dir = RunDirectory(request.output_dir)
+    run_dir.create()
+    sandbox = FakeSandbox(ShellResult(exit_code=0))
+    attempt = execute_attempt(request, _task(), 0, [], sandbox, run_dir)
+
+    assert attempt.status is AttemptStatus.COMPLETED
+    assert sandbox.commands == ["c0", "c1"]
 
 
 def test_text_without_submit_is_no_submission(tmp_path: Path) -> None:

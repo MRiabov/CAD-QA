@@ -13,6 +13,7 @@ from eval.contracts import (
     RunStatus,
     Split,
     ToolCall,
+    TranscriptEvent,
 )
 from eval.errors import ProviderError
 from eval.prompts import load_prompts
@@ -136,3 +137,33 @@ def test_retryable_provider_error_is_retried(tmp_path: Path) -> None:
     assert attempts[0].retry_index == 0
     assert attempts[1].status is AttemptStatus.COMPLETED
     assert attempts[1].retry_index == 1
+
+
+def test_a_failed_stream_records_the_reasoning_it_received(tmp_path: Path) -> None:
+    prompt_path, release_path = _prepare(tmp_path)
+
+    def failing(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
+        del context, messages
+        raise ProviderError(
+            "Request timed out (40 reasoning and 0 content characters were "
+            "received before the stream failed)",
+            retryable=False,
+            partial_reasoning="thought before the stall",
+        )
+
+    request = replace(
+        _request(tmp_path, prompt_path, release_path),
+        provider=ScriptedProvider(failing),
+    )
+    run_dir = run(request)
+    entries = run_dir.read_transcript("cadqatask:test-0", 0)
+
+    partial = [
+        entry
+        for entry in entries
+        if entry.event is TranscriptEvent.ASSISTANT and entry.reasoning
+    ]
+    assert [entry.reasoning for entry in partial] == ["thought before the stall"]
+    errors = [entry for entry in entries if entry.event is TranscriptEvent.ERROR]
+    assert len(errors) == 1
+    assert "40 reasoning" in errors[0].text

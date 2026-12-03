@@ -47,8 +47,15 @@ uv run python -m eval run \
 environment variable; the key is never stored. For a batch study set
 `service_tier = "flex"` in the model config: the endpoint bills that work
 cheaper and may hold a request for up to ten minutes before answering 429, which
-the runner retries. Attempts run 100 at a time by default; `--workers` changes
-that.
+the runner retries. Completions stream by default, so reasoning and partial
+output are recorded even if the connection fails mid-completion; set
+`stream = false` for an endpoint that does not support stream options.
+Attempts run 100 at a time by default;
+`--llm-concurrency` changes that, and `--shell-concurrency` separately bounds
+concurrent bash executions across the run (default 8). A tool-mode trial has
+ten tool-use turns plus one forced submission turn: the last turn offers only
+`submit_answer`, forces that tool, and uses a 120 s timeout, so a trial that
+runs out of turns or wall clock still gets one final answer.
 
 ## Mode environments
 

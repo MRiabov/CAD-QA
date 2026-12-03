@@ -10,6 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from eval.config import load_model_config
+from eval.constants import MAX_TOOL_TURNS
 from eval.contracts import Mode, ModelConfig, RunSelection, Split
 from eval.environment import code_commit, mode_env_digest
 from eval.errors import ConfigError, EvalError
@@ -20,7 +21,7 @@ from eval.providers.scripted import ScriptedProvider
 from eval.report import build_report, write_report
 from eval.runner import RunRequest, run
 from eval.runs import RunDirectory
-from eval.sandbox.llm_sandbox import LlmSandbox
+from eval.sandbox.llm_sandbox import LlmSandbox, ShellPool
 from eval.traces import export_traces
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -52,7 +53,11 @@ def _parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--generator", default="generator")
     run_parser.add_argument("--mode-env", type=Path)
     run_parser.add_argument("--lockfile", type=Path, default=REPO_ROOT / "uv.lock")
-    run_parser.add_argument("--workers", type=int, default=100)
+    run_parser.add_argument("--llm-concurrency", type=int, default=100)
+    run_parser.add_argument("--shell-concurrency", type=int, default=8)
+    run_parser.add_argument("--max-tool-turns", type=int, default=MAX_TOOL_TURNS)
+    run_parser.add_argument("--max-shell-calls", type=int)
+    run_parser.add_argument("--prompts", type=Path)
     run_parser.add_argument("--no-grade", action="store_true")
 
     grade_parser = subparsers.add_parser("grade", help="grade a run directory")
@@ -90,7 +95,7 @@ def _default_output(mode: Mode) -> Path:
 
 def _run(args: argparse.Namespace) -> int:
     mode = Mode(args.mode)
-    prompt_set = load_prompts()
+    prompt_set = load_prompts(args.prompts)
     output_dir = args.out or _default_output(mode)
     selection = RunSelection(
         split=Split(args.split),
@@ -125,7 +130,8 @@ def _run(args: argparse.Namespace) -> int:
     if mode is not Mode.NO_TOOLS:
         if args.mode_env is None:
             raise ConfigError(f"{mode.value} mode needs --mode-env")
-        sandbox_factory = partial(LlmSandbox, args.mode_env)
+        shell_pool = ShellPool(args.shell_concurrency)
+        sandbox_factory = partial(LlmSandbox, args.mode_env, shell_pool=shell_pool)
 
     request = RunRequest(
         prompt_only_path=args.prompt_only,
@@ -142,7 +148,10 @@ def _run(args: argparse.Namespace) -> int:
         mode_env_digest=mode_env_digest(mode, args.mode_env, args.lockfile),
         max_cost_usd=max_cost_usd,
         require_reported_cost=require_reported_cost,
-        workers=args.workers,
+        llm_concurrency=args.llm_concurrency,
+        shell_concurrency=args.shell_concurrency,
+        max_tool_turns=args.max_tool_turns,
+        max_shell_calls=args.max_shell_calls,
     )
     run_dir = run(request)
     if args.release is not None and not args.no_grade:

@@ -16,6 +16,17 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def test_session_opens_on_first_command() -> None:
+    sandbox = LlmSandbox(Path(sys.prefix))
+    try:
+        assert sandbox._session is None
+        result = sandbox.run_shell("echo lazy")
+        assert result.exit_code == 0
+        assert sandbox._session is not None
+    finally:
+        sandbox.close()
+
+
 def test_sandbox_runs_python() -> None:
     sandbox = LlmSandbox(Path(sys.prefix))
     try:
@@ -25,6 +36,16 @@ def test_sandbox_runs_python() -> None:
     assert result.exit_code == 0
     assert "42" in result.stdout
     assert result.timed_out is False
+
+
+def test_a_timed_out_command_is_a_result() -> None:
+    sandbox = LlmSandbox(Path(sys.prefix), execution_timeout_s=0.3)
+    try:
+        result = sandbox.run_shell("sleep 3")
+    finally:
+        sandbox.close()
+    assert result.timed_out is True
+    assert result.exit_code == 124
 
 
 def test_sandbox_enforces_the_address_space_limit() -> None:

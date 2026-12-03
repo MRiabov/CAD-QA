@@ -14,15 +14,16 @@ from pathlib import Path
 from typing import Any
 
 from eval.constants import (
+    FORCED_SUBMIT_TIMEOUT_S,
     MAX_INFRASTRUCTURE_RETRIES,
-    MAX_TOOL_CALLS,
-    NUDGE_AFTER_TOOL_CALLS,
+    MAX_TOOL_TURNS,
     TRIAL_WALL_CLOCK_S,
 )
 from eval.contracts import (
     Attempt,
     AttemptStatus,
     ChatMessage,
+    Completion,
     Decoding,
     Mode,
     ModelConfig,
@@ -82,7 +83,10 @@ class RunRequest:
     mode_env_digest: str = "none"
     max_cost_usd: float | None = 40.0
     require_reported_cost: bool = False
-    workers: int = 1
+    llm_concurrency: int = 100
+    shell_concurrency: int = 8
+    max_tool_turns: int = MAX_TOOL_TURNS
+    max_shell_calls: int | None = None
     sleep: Callable[[float], None] = time.sleep
 
 
@@ -130,9 +134,13 @@ def _identity(
             temperature=request.model.temperature,
             seed=request.model.seed,
             max_tokens=request.model.max_tokens,
+            reasoning_effort=request.model.reasoning_effort,
+            stream=request.model.stream,
         ),
         mode=request.mode,
         trials=request.selection.trials,
+        max_tool_turns=request.max_tool_turns,
+        max_shell_calls=request.max_shell_calls,
         mode_env_digest=request.mode_env_digest,
         system_prompt_sha256=prompt_set_sha256(request.prompt_set),
         tool_schema_sha256=tool_schema_sha256(tools),
@@ -250,6 +258,51 @@ def _command_of(call: ToolCall) -> str:
     return command if isinstance(command, str) else str(command)
 
 
+def _record_completion(
+    request: RunRequest,
+    run_dir: RunDirectory,
+    task_id: str,
+    trial: int,
+    completion: Completion,
+    messages: list[ChatMessage],
+) -> tuple[int, int, float | None, str]:
+    """Record one completion and return its token, cost, and text deltas."""
+
+    if (
+        request.require_reported_cost
+        and completion.cost_usd is None
+        and request.max_cost_usd is not None
+    ):
+        raise ConfigError(
+            "the endpoint reported no cost; it is not eligible for a capped study"
+        )
+    _transcript(
+        run_dir,
+        task_id,
+        trial,
+        TranscriptEvent.ASSISTANT,
+        text=completion.content,
+        reasoning=completion.reasoning,
+        prompt_tokens=completion.prompt_tokens,
+        completion_tokens=completion.completion_tokens,
+        cost_usd=completion.cost_usd,
+        service_tier=completion.service_tier,
+    )
+    messages.append(
+        ChatMessage(
+            role="assistant",
+            content=completion.content or None,
+            tool_calls=completion.tool_calls or None,
+        )
+    )
+    return (
+        completion.prompt_tokens,
+        completion.completion_tokens,
+        completion.cost_usd,
+        completion.content or "",
+    )
+
+
 def execute_attempt(
     request: RunRequest,
     task: PromptOnlyRow,
@@ -292,62 +345,77 @@ def execute_attempt(
     completion_tokens = 0
     cost_usd: float | None = None
     tool_calls = 0
+    shell_calls_used = 0
+    tool_turns = 0
     turns = 0
     last_content = ""
     deadline = started_monotonic + TRIAL_WALL_CLOCK_S
-    max_turns = 1 if request.mode is Mode.NO_TOOLS else MAX_TOOL_CALLS + 2
+    max_turns = 1 if request.mode is Mode.NO_TOOLS else request.max_tool_turns + 1
+    nudge_after = max(1, request.max_tool_turns - 2)
     nudged_limit = False
+    submission_attempted = False
+    submit_tool = next(
+        tool
+        for tool in tool_schemas(request.mode)
+        if tool["function"]["name"] == SUBMIT_TOOL_NAME
+    )
+
+    def _completed(answer: str) -> Attempt:
+        return Attempt(
+            task_id=task.task_id,
+            trial=trial,
+            mode=request.mode,
+            status=AttemptStatus.COMPLETED,
+            started_at=started,
+            duration_ms=int((time.monotonic() - started_monotonic) * 1000),
+            tool_calls=tool_calls,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_usd=cost_usd,
+            response=answer,
+        )
 
     while turns < max_turns and time.monotonic() < deadline:
         turns += 1
+        submission_turn = request.mode is not Mode.NO_TOOLS and turns == max_turns
+        if submission_turn:
+            submission_attempted = True
+            messages.append(
+                ChatMessage(role="user", content=request.prompt_set.forced_submit)
+            )
+            _transcript(
+                run_dir,
+                task.task_id,
+                trial,
+                TranscriptEvent.NUDGE,
+                text=request.prompt_set.forced_submit,
+            )
         completion = request.provider.complete(
             messages,
-            tools,
+            [submit_tool] if submission_turn else tools,
             ProviderContext(task_id=task.task_id, trial=trial, turn=turns - 1),
+            force_tool=SUBMIT_TOOL_NAME if submission_turn else None,
+            timeout_s=FORCED_SUBMIT_TIMEOUT_S if submission_turn else None,
         )
-        if (
-            request.require_reported_cost
-            and completion.cost_usd is None
-            and request.max_cost_usd is not None
-        ):
-            raise ConfigError(
-                "the endpoint reported no cost; it is not eligible for a capped study"
-            )
-        prompt_tokens += completion.prompt_tokens
-        completion_tokens += completion.completion_tokens
-        if completion.cost_usd is not None:
-            cost_usd = (cost_usd or 0.0) + completion.cost_usd
-        last_content = completion.content or last_content
-        _transcript(
-            run_dir,
-            task.task_id,
-            trial,
-            TranscriptEvent.ASSISTANT,
-            text=completion.content,
-            reasoning=completion.reasoning,
-            prompt_tokens=completion.prompt_tokens,
-            completion_tokens=completion.completion_tokens,
-            cost_usd=completion.cost_usd,
-            service_tier=completion.service_tier,
+        added_prompt, added_completion, added_cost, content = _record_completion(
+            request, run_dir, task.task_id, trial, completion, messages
         )
-        messages.append(
-            ChatMessage(
-                role="assistant",
-                content=completion.content or None,
-                tool_calls=completion.tool_calls or None,
-            )
-        )
+        prompt_tokens += added_prompt
+        completion_tokens += added_completion
+        if added_cost is not None:
+            cost_usd = (cost_usd or 0.0) + added_cost
+        last_content = content or last_content
 
         if not completion.tool_calls:
-            if request.mode is Mode.NO_TOOLS:
+            if request.mode is Mode.NO_TOOLS or submission_turn:
                 break
             messages.append(
                 ChatMessage(
                     role="user",
                     content=nudge_text(
                         request.prompt_set,
-                        max(0, MAX_TOOL_CALLS - tool_calls),
-                        MAX_TOOL_CALLS,
+                        max(0, request.max_tool_turns - tool_turns),
+                        request.max_tool_turns,
                     ),
                 )
             )
@@ -376,23 +444,28 @@ def execute_attempt(
             (call for call in calls if call.name == SUBMIT_TOOL_NAME), None
         )
         if submit_call is not None:
-            return Attempt(
-                task_id=task.task_id,
-                trial=trial,
-                mode=request.mode,
-                status=AttemptStatus.COMPLETED,
-                started_at=started,
-                duration_ms=int((time.monotonic() - started_monotonic) * 1000),
-                tool_calls=tool_calls,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                cost_usd=cost_usd,
-                response=_answer_text(submit_call),
-            )
+            return _completed(_answer_text(submit_call))
 
-        remaining = max(0, MAX_TOOL_CALLS - tool_calls)
-        batch = [call for call in calls if call.name == BASH_TOOL_NAME][:remaining]
-        results: dict[str, ShellResult] = {}
+        if submission_turn:
+            break
+
+        over_turn_budget = tool_turns >= request.max_tool_turns
+        bash_calls: list[ToolCall] = (
+            []
+            if over_turn_budget
+            else [call for call in calls if call.name == BASH_TOOL_NAME]
+        )
+        if request.max_shell_calls is None:
+            batch = bash_calls
+            refused: list[ToolCall] = []
+        else:
+            remaining_calls = max(0, request.max_shell_calls - shell_calls_used)
+            batch = bash_calls[:remaining_calls]
+            refused = bash_calls[remaining_calls:]
+        results: dict[str, ShellResult] = {
+            call.id: ShellResult(exit_code=127, stderr="tool call budget exhausted")
+            for call in refused
+        }
         if batch and sandbox is None:
             for call in batch:
                 results[call.id] = ShellResult(
@@ -407,12 +480,13 @@ def execute_attempt(
                     stderr=truncate_output(raw.stderr),
                     timed_out=raw.timed_out,
                 )
+        shell_calls_used += len(batch)
 
         for call in calls:
-            if call.name == BASH_TOOL_NAME:
-                result = results.get(call.id) or ShellResult(
-                    exit_code=127, stderr="tool call budget exhausted"
-                )
+            if over_turn_budget:
+                result = ShellResult(exit_code=127, stderr="tool turn budget exhausted")
+            elif call.name == BASH_TOOL_NAME:
+                result = results[call.id]
             else:
                 result = ShellResult(
                     exit_code=127,
@@ -437,17 +511,22 @@ def execute_attempt(
             )
             tool_calls += 1
 
-        if tool_calls >= MAX_TOOL_CALLS:
+        if over_turn_budget:
             break
-        if not nudged_limit and tool_calls >= NUDGE_AFTER_TOOL_CALLS:
+        tool_turns += 1
+        if (
+            not nudged_limit
+            and request.max_tool_turns > 2
+            and tool_turns >= nudge_after
+        ):
             nudged_limit = True
             messages.append(
                 ChatMessage(
                     role="user",
                     content=nudge_text(
                         request.prompt_set,
-                        MAX_TOOL_CALLS - tool_calls,
-                        MAX_TOOL_CALLS,
+                        max(0, request.max_tool_turns - tool_turns),
+                        request.max_tool_turns,
                     ),
                 )
             )
@@ -459,7 +538,67 @@ def execute_attempt(
                 text=messages[-1].content or "",
             )
 
+    if request.mode is not Mode.NO_TOOLS and not submission_attempted:
+        submission_attempted = True
+        messages.append(
+            ChatMessage(role="user", content=request.prompt_set.forced_submit)
+        )
+        _transcript(
+            run_dir,
+            task.task_id,
+            trial,
+            TranscriptEvent.NUDGE,
+            text=request.prompt_set.forced_submit,
+        )
+        try:
+            completion = request.provider.complete(
+                messages,
+                [submit_tool],
+                ProviderContext(task_id=task.task_id, trial=trial, turn=turns),
+                force_tool=SUBMIT_TOOL_NAME,
+                timeout_s=FORCED_SUBMIT_TIMEOUT_S,
+            )
+        except ProviderError as error:
+            _transcript(
+                run_dir,
+                task.task_id,
+                trial,
+                TranscriptEvent.ERROR,
+                text=f"forced submission failed: {error}",
+            )
+        else:
+            added_prompt, added_completion, added_cost, content = _record_completion(
+                request, run_dir, task.task_id, trial, completion, messages
+            )
+            prompt_tokens += added_prompt
+            completion_tokens += added_completion
+            if added_cost is not None:
+                cost_usd = (cost_usd or 0.0) + added_cost
+            last_content = content or last_content
+            for call in completion.tool_calls:
+                _transcript(
+                    run_dir,
+                    task.task_id,
+                    trial,
+                    TranscriptEvent.TOOL_CALL,
+                    tool_name=call.name,
+                    tool_call_id=call.id,
+                    arguments=call.arguments,
+                )
+            submit_call = next(
+                (
+                    call
+                    for call in completion.tool_calls
+                    if call.name == SUBMIT_TOOL_NAME
+                ),
+                None,
+            )
+            if submit_call is not None:
+                return _completed(_answer_text(submit_call))
+
     reason = "wall clock" if time.monotonic() >= deadline else "no submission"
+    if submission_attempted:
+        reason = f"{reason}; submission turn did not submit"
     return Attempt(
         task_id=task.task_id,
         trial=trial,
@@ -509,8 +648,14 @@ def run(request: RunRequest) -> RunDirectory:
         raise ConfigError(f"{request.mode.value} mode needs a sandbox factory")
     if request.max_cost_usd is not None and request.max_cost_usd <= 0:
         raise ConfigError("--max-cost-usd must be positive")
-    if request.workers < 1:
-        raise ConfigError("--workers must be at least 1")
+    if request.llm_concurrency < 1:
+        raise ConfigError("--llm-concurrency must be at least 1")
+    if request.mode is not Mode.NO_TOOLS and request.shell_concurrency < 1:
+        raise ConfigError("--shell-concurrency must be at least 1")
+    if request.max_tool_turns < 1:
+        raise ConfigError("--max-tool-turns must be at least 1")
+    if request.max_shell_calls is not None and request.max_shell_calls < 1:
+        raise ConfigError("--max-shell-calls must be at least 1")
 
     rows = read_prompt_only(request.prompt_only_path)
     meta: dict[str, ReleaseTaskMeta] = (
@@ -581,6 +726,24 @@ def run(request: RunRequest) -> RunDirectory:
                     isinstance(error, ProviderError) and error.retryable
                 )
                 reason = str(error) if retryable else f"non-retryable: {error}"
+                if isinstance(error, ProviderError) and (
+                    error.partial_reasoning or error.partial_content
+                ):
+                    _transcript(
+                        run_dir,
+                        task.task_id,
+                        trial,
+                        TranscriptEvent.ASSISTANT,
+                        text=error.partial_content,
+                        reasoning=error.partial_reasoning,
+                    )
+                _transcript(
+                    run_dir,
+                    task.task_id,
+                    trial,
+                    TranscriptEvent.ERROR,
+                    text=reason,
+                )
                 attempt = Attempt(
                     task_id=task.task_id,
                     trial=trial,
@@ -628,11 +791,11 @@ def run(request: RunRequest) -> RunDirectory:
             )
             break
 
-    if request.workers <= 1 or len(keys) <= 1:
+    if request.llm_concurrency <= 1 or len(keys) <= 1:
         for task, trial in keys:
             process(task, trial)
     else:
-        with ThreadPoolExecutor(max_workers=request.workers) as pool:
+        with ThreadPoolExecutor(max_workers=request.llm_concurrency) as pool:
             futures = [pool.submit(process, task, trial) for task, trial in keys]
             for future in as_completed(futures):
                 future.result()

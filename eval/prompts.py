@@ -26,17 +26,22 @@ class PromptSet(BaseModel):
     version: int = Field(ge=1)
     system: str = Field(min_length=1)
     nudge: str = Field(min_length=1)
+    forced_submit: str = Field(min_length=1)
+    modes: dict[Mode, str] = Field(min_length=1)
     formats: dict[AnswerFormat, str]
 
     @model_validator(mode="after")
-    def _check_every_format(self) -> PromptSet:
-        missing = [
+    def _check_every_variant(self) -> PromptSet:
+        missing_formats = [
             answer_format.value
             for answer_format in AnswerFormat
             if answer_format not in self.formats
         ]
-        if missing:
-            raise ValueError(f"prompt set is missing answer formats: {missing}")
+        missing_modes = [mode.value for mode in Mode if mode not in self.modes]
+        if missing_formats:
+            raise ValueError(f"prompt set is missing answer formats: {missing_formats}")
+        if missing_modes:
+            raise ValueError(f"prompt set is missing modes: {missing_modes}")
         return self
 
 
@@ -65,30 +70,16 @@ def prompt_set_sha256(prompt_set: PromptSet) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def mode_tool_text(mode: Mode) -> str:
-    """The mode-specific sentence inserted into the system prompt."""
+def mode_tool_text(prompt_set: PromptSet, mode: Mode) -> str:
+    """The mode-specific text inserted into the system prompt."""
 
-    match mode:
-        case Mode.NO_TOOLS:
-            return (
-                "There is no compute tool in this mode. Answer from the prompt alone."
-            )
-        case Mode.NUMPY:
-            return (
-                "You may call bash(command) to run Python with NumPy. "
-                "There is no CadQuery and no network."
-            )
-        case Mode.CADQUERY:
-            return (
-                "You may call bash(command) to run Python with CadQuery and OCP. "
-                "There is no network."
-            )
+    return prompt_set.modes[mode]
 
 
 def build_system_prompt(prompt_set: PromptSet, mode: Mode) -> str:
     """Render the fixed system prompt for one mode."""
 
-    return prompt_set.system.replace("{tools}", mode_tool_text(mode))
+    return prompt_set.system.replace("{tools}", mode_tool_text(prompt_set, mode))
 
 
 def answer_instruction(prompt_set: PromptSet, answer_format: AnswerFormat) -> str:

@@ -80,13 +80,26 @@ environment variable. The runner does not adopt a per-vendor SDK.
 | `temperature`, `seed` | Decoding. `seed` is sent when the endpoint supports it. |
 | `max_tokens` | Completion cap. |
 | `request_timeout_s` | Per-request timeout. |
+| `reasoning_effort` | Optional `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`, sent as the request's `reasoning_effort`. Unset leaves the endpoint default; a study run pins it. |
 | `service_tier` | Optional `default`, `flex`, or `priority`. Unset means the endpoint's standard tier. |
+| `stream` | Optional, default `true`. A streamed request accumulates content, reasoning, tool-call fragments, usage, and the served tier from the chunk deltas. `false` keeps the one-shot response path. |
 
 The client is constructed once per run, outside the sandbox. The request
 carries the tool schemas and no provider-side tool. A 429 honours
 `Retry-After`; a 5xx or network timeout is retried. Retries use exponential
 backoff with jitter, at most three attempts; an exhausted retry is an
 infrastructure failure. A 400, 401, 404, or 422 is not retried.
+
+A completion streams by default: the runner asks for `stream: true` and
+`stream_options: {include_usage: true}`, then accumulates content, reasoning,
+tool-call fragments keyed by index, usage, and the served tier. Streaming makes
+the LLM model's work observable while it runs, so a request that stalls after
+emitting reasoning is distinguishable from one the endpoint never started:
+a failed stream carries the reasoning and content received so far into the
+attempt reason, and the runner records both as an `assistant` transcript entry
+before the `error` entry. A successful stream produces the same `Completion` as
+a one-shot response. `stream = false` keeps the one-shot path for an endpoint
+that does not implement `stream_options`.
 
 `service_tier` is the OpenAI-compatible scheduling field, not a vendor
 extension: DeepInfra and OpenAI both accept it. `flex` is the tier a
@@ -117,11 +130,13 @@ identity matches a completed line in `attempts.jsonl`:
 |---|---|
 | `prompt_only_sha256` | The prompt-only view file. |
 | `model` | Base URL, LLM model id, and the requested scheduling tier. |
-| `decoding` | Temperature, seed policy, token cap. |
+| `decoding` | Temperature, seed policy, token cap, and pinned reasoning effort. |
 | `mode` | LLM harness mode. |
 | `trials` | Trials per task. |
+| `max_tool_turns` | Tool-use turns per tool-mode trial. Default 10. |
+| `max_shell_calls` | Optional total bash-execution cap per trial; unset means only the turn budget bounds calls. |
 | `mode_env_digest` | Hash of the mode environment manifest. |
-| `system_prompt_sha256` | Fixed system prompt, answer instruction, and nudge. |
+| `system_prompt_sha256` | The prompt set: the system template, every mode text, the forced-submission text, the nudge, and every answer instruction. |
 | `tool_schema_sha256` | The `bash` and `submit_answer` schemas. |
 | `task_set_sha256` | Sorted `task_id` list after selection. |
 | `sandbox_policy_version` | The sandbox policy constant. |
@@ -150,9 +165,10 @@ the request and asserted absent in the response; a response that contains a
 provider tool call is an infrastructure failure, not a trial result.
 
 The mode environment decides the mode: `numpy` has no CadQuery installed and
-the sandbox has no network, so the LLM model cannot obtain it. The tool
-description says which libraries are available; it does not say which are
-forbidden.
+the sandbox has no network, so the LLM model cannot obtain it. The mode text is
+prompt data: it says which libraries are available, that `numpy` is optional
+rather than required, and that CadQuery must not be searched for, imported, or
+installed in `numpy` mode. The mode text is part of `system_prompt_sha256`.
 
 ## 6. Tool loop
 
@@ -175,22 +191,35 @@ is `dash` on this host and would make a normal bash tool look broken. Each call
 starts in `/sandbox` with a fresh environment: exported variables, a directory
 change, and background jobs do not carry to the next call, while files in
 `/sandbox` persist for the trial. The tool description states this so the LLM
-model does not spend calls discovering it.
+model does not spend turns discovering it.
 
-One assistant message may carry several tool calls. Every `bash` call in it is
-one batch and runs concurrently, with up to eight sandbox sessions sharing the
-trial workspace; the results are appended as tool messages in call order. A
-batch that would pass the tool budget runs only the calls inside it and answers
-the rest as `tool call budget exhausted` without running them. A
-`submit_answer` call in the batch ends the trial and the other calls in that
-message are recorded but not run.
+One assistant message may carry any number of tool calls. Every `bash` call in
+it is one batch and runs concurrently, with up to eight sandbox sessions sharing
+the trial workspace; the results are appended as tool messages in call order.
+The budget counts assistant tool-use turns, not calls: a turn may issue as many
+`bash` calls as it needs. A `submit_answer` call in the batch ends the trial and
+the other calls in that message are recorded but not run. A process-wide
+`ShellPool` caps concurrent bash executions at `--shell-concurrency` (default
+8), so the attempt pool can be much larger; the per-message eight is the inner
+bound. A trial's sandbox opens lazily on its first bash call, so an attempt
+waiting on the LLM model holds no terminal.
 
 The prompt data lives in `eval/prompts/prompts.yaml`: a system template with a
-`{tools}` slot, one answer instruction per answer format, and a nudge with
-`{remaining}` and `{budget}`. The system prompt and the per-format instruction
-are the first two messages. The nudge is appended after eight bash calls and
-when the LLM model returns text without a tool call. The whole prompt set is
+`{tools}` slot, one mode text per mode, a forced-submission text, one answer
+instruction per answer format, and a nudge with `{remaining}` and `{budget}`.
+The system prompt and the per-format instruction are the first two messages.
+The nudge is appended after eight tool-use turns and when the LLM model returns
+text without a tool call. The whole prompt set, including the mode text, is
 hashed into `system_prompt_sha256`; the tool schemas are hashed separately.
+
+The tenth tool-use turn is followed by one submission turn: the runner appends
+the forced-submission text and sends only the `submit_answer` schema with
+`tool_choice` forced to that function and a 120 s request timeout. The same
+turn runs after the wall clock stops the tool loop, so every tool-mode trial
+gets one final chance to answer. A submission turn that still does not call
+`submit_answer` ends the attempt as `no_submission`, with `submission turn did
+not submit` appended to why the loop stopped. The forced turn has its own
+completion in the transcript and its tokens and cost are added to the trial.
 
 `submit_answer` takes text, not a typed value, so the runner never parses an
 answer and a wrong shape stays visible as `unparseable` in the grade
@@ -200,12 +229,16 @@ object with an `answer` key as that string.
 A bash call that times out or exits non-zero is a tool result returned to the
 LLM model; it may try again. It is not an attempt failure.
 
-Limits per trial: 10 tool calls, 128,000 output tokens per completion, 30 s per
-bash call, and 900 s wall clock. `numpy` and `cadquery` spend the tool budget
-and may resubmit inside it; `no_tools` makes one completion. A trial that
-reaches a limit ends as `no_submission` and its response is the last assistant
-text, so the grader still scores it `unparseable` or `missing` rather than the
-run losing the row.
+Limits per trial: `--max-tool-turns` tool-use turns (default 10) plus one
+submission turn, 128,000 output tokens per completion, 30 s per bash call, and
+900 s wall clock. `--max-shell-calls` optionally caps the total bash executions
+in a trial, so a one-turn budget can be exactly one command rather than one
+message that happens to contain several. `numpy` and `cadquery` spend the
+tool-turn budget and may resubmit inside it; `no_tools` makes one completion. A
+tool-mode trial that reaches a limit still gets the submission turn; if that
+turn does not submit, the attempt ends as `no_submission` and its response is
+the last assistant text, so the grader still scores it `unparseable` or
+`missing` rather than the run losing the row.
 
 The transcript records every assistant text, its reasoning, tool call, tool
 result, token count, cost, timestamp, and the service tier the endpoint reported
@@ -230,8 +263,9 @@ any point.
 |---|---|
 | `session` header | `harness` `cadqa.eval`, an id of `run/task/trial`, and the task, trial, mode, status, LLM model, tokens, cost, duration, and response; the classified reason when the attempt has one |
 | `system`, `user` message | The system prompt, the task prompt, and a nudge (`kind` `nudge`) |
-| `assistant` message | The visible text, `reasoningContent` when the endpoint returned reasoning, `toolCalls`, and that completion's tokens, cost, and served tier |
+| `assistant` message | The visible text, `reasoningContent` when the endpoint returned reasoning, `toolCalls`, and that completion's tokens, cost, and served tier; a failed stream contributes the partial content and reasoning it received |
 | `tool` message | The command's terminal text with `toolCallId`, plus `exitCode` and `timedOut` |
+| `error` message | A `system` message with `kind` `error` and the failure reason, after the partial `assistant` message when a stream had produced output |
 
 The format's own fields are the ones its viewer reads; the runner's fields sit
 beside them and a viewer that does not know them ignores them, which is what
@@ -239,14 +273,17 @@ makes the same file useful to a local review tool. A retried attempt appended a
 second system message to the trial transcript, so it becomes a second session
 (`trial-NNN.retry-N.jsonl`) whose header carries that attempt's status.
 
-Reasoning is read from the completion message rather than from a provider
-extension: `reasoning_content` on vLLM-style endpoints (DeepInfra, DeepSeek),
-`reasoning` on OpenRouter, or the text blocks of `reasoning_details`. A
-completion that returns none records none. Verified against the endpoint on
-2026-12-03: `deepseek-ai/DeepSeek-R1-0528` returned 3,345 characters of
-`reasoning_content` that the runner reads, while the study's
-`DeepSeek-V4.1-Flash-1017` deployment returned none (`reasoning_tokens` 0) and
-wrote its thinking into the visible text, which the transcript already carries.
+Reasoning is read from the streamed delta rather than from a provider
+extension: `reasoning_content` fragments on vLLM-style endpoints (DeepInfra,
+DeepSeek), `reasoning` on OpenRouter, or the text blocks of
+`reasoning_details`. A completion that returns none records none. The one-shot
+path reads the same fields from the response message, but an endpoint that
+streams its thinking may omit it from the non-streamed message. Verified
+against the endpoint on 2026-12-03: a streamed `low` request to
+`DeepSeek-V4.1-Flash-1017` returned 88 reasoning characters and
+`reasoning_tokens` 24, where the one-shot response had returned none and put
+the thinking into the visible text; `deepseek-ai/DeepSeek-R1-0528` returned
+3,345 characters of `reasoning_content` in the one-shot message.
 
 `traces/README.md` is a dataset card, so `traces/` is a Hub dataset directory
 ready to upload. A session trace holds the prompt, the reasoning, the output,
@@ -290,7 +327,12 @@ and `/tmp`, which is what makes the calls see one `/sandbox`. The first session
 stays the trial's session and outlives the batch; the peers are closed when
 their command returns. This is the one place the adapter depends on a session
 field rather than a supported call, so a `llm-sandbox` upgrade that changes
-session internals is a sandbox-policy change.
+session internals is a sandbox-policy change. Bubblewrap session startup is
+serialised inside the runner process: concurrent seccomp BPF export fails under
+high attempt concurrency, so new sessions queue for startup and then run
+concurrently. A sandbox is created on its first `bash` call, and the run's
+`ShellPool` bounds concurrent command executions independently of the attempt
+pool.
 
 The two mode environments are built from the dataset's Python 3.12 and
 `uv.lock`, not a second version set. `cadquery` is the `cadquery` extra
@@ -370,11 +412,13 @@ message-matched retry was not added: it would be fragile, and the retry rule is
 attempt counts, cost, and `stopped_reason`. `stopped` means the cost cap ended
 the run and later attempts are absent, not failed.
 
-Attempts run concurrently under `--workers`. The CLI default is 100, which sits
-inside the endpoint's per-LLM-model concurrency rather than at its ceiling: a
-DeepInfra deployment answers about 200 concurrent requests, and the mode
-sandbox is one session per attempt, so a higher value multiplies live `bwrap`
-sessions and memory. The cost
+Attempts run concurrently under `--llm-concurrency`. The CLI default is 100,
+which sits inside the endpoint's per-LLM-model concurrency rather than at its
+ceiling: a DeepInfra deployment answers about 200 concurrent requests. Terminal
+work is bounded separately by `--shell-concurrency` (default 8): a process-wide
+`ShellPool` caps concurrent bash executions across every attempt, and a sandbox
+opens on its first bash call, so raising the attempt bound does not multiply
+live `bwrap` sessions. The cost
 cap is a shared stop: when the cumulative reported cost reaches it, no new
 attempt is launched; attempts already in flight finish and the manifest status
 is `stopped`. The runner runs the requested `--trials` uniformly; the five-trial
@@ -402,8 +446,12 @@ uv run python -m eval run \
 `--provider openai` is the default; `--provider scripted` uses the
 deterministic smoke provider. `--task-list` replaces the sampled selection with
 an explicit file. `--generator` names the `generator` binary used for grading.
-`--no-grade` stops after the responses files. `--workers` is the concurrent
-attempt bound. `--out` defaults to `eval/runs/<mode>-<utc>`.
+`--no-grade` stops after the responses files. `--llm-concurrency` is the
+concurrent attempt bound; `--shell-concurrency` is the process-wide
+bash-execution bound (default 8). `--max-tool-turns` sets the tool-use budget
+(default 10); `--max-shell-calls` caps total bash executions in a trial;
+`--prompts` reads an alternate prompt set, whose hash becomes the run identity.
+`--out` defaults to `eval/runs/<mode>-<utc>`.
 
 `--max-cost-usd` is a hard stop: when the cumulative reported cost reaches it,
 no further attempt is launched and the run reports what completed; unlaunched
@@ -440,8 +488,9 @@ one `infrastructure_failure`. It exercised the provider call, the sandbox
 A 20-task `numpy` run on the same endpoint with the default worker bound and
 the `flex` tier returned 20 graded outcomes (4 `correct`, 10 `incorrect`, 6
 `unparseable`) and 5 `no_submission` in 802 s for $0.025; every completion
-reported `flex`. Most attempts spent 8 to 10 of the 10 bash calls, which is
-where the study's budget goes before either cost or concurrency binds.
+reported `flex`. Under the former 10-bash-call budget, most attempts spent 8 to
+10 of the 10 calls, which is where the study's budget goes before either cost
+or concurrency binds.
 
 ## 11. Resolved questions
 

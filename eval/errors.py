@@ -21,11 +21,25 @@ class ProviderError(EvalError):
     ``retryable`` decides whether the attempt is retried. A 429, a 5xx, a
     timeout, and a connection error are retryable; a malformed request or a
     non-retryable HTTP status is not.
+
+    ``partial_reasoning`` and ``partial_content`` carry what a streamed
+    completion had emitted before it failed. The runner records them in the
+    transcript, so a stall is distinguishable from an endpoint that never
+    produced reasoning.
     """
 
-    def __init__(self, message: str, *, retryable: bool) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool,
+        partial_reasoning: str = "",
+        partial_content: str = "",
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
+        self.partial_reasoning = partial_reasoning
+        self.partial_content = partial_content
 
 
 class SandboxError(EvalError):

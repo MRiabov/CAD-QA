@@ -146,13 +146,16 @@ evaluation material stays in
   cap makes an unbounded run able to spend it quickly.
 - **Decision:** the study settings are fixed before the run: temperature 1; the
   seed is sent where the endpoint supports it and recorded either way; 128,000
-  output tokens per completion; up to 10 tool calls in `numpy` and `cadquery`;
-  no retry round in `no_tools`; and a $40 provider-spend cap enforced by the
-  runner. The cap is the provider-reported cost from the response usage
-  (OpenRouter returns `usage.cost`; another endpoint may use a different field),
-  summed over the trial's completions. There is no local price table, and an
-  endpoint that reports no cost is not eligible for a capped study. Reaching
-  the cap stops the run and leaves later attempts unlaunched.
+  output tokens per completion; up to 10 tool-use turns in `numpy` and
+  `cadquery`, where one turn may issue any number of bash calls; no retry round
+  in `no_tools`; the endpoint's reasoning effort pinned explicitly when it
+  exposes one, because an unset effort is a provider default and not a stable
+  study setting; and a $40 provider-spend cap enforced by the runner. The cap
+  is the provider-reported cost from the response usage (OpenRouter returns
+  `usage.cost`; another endpoint may use a different field), summed over the
+  trial's completions. There is no local price table, and an endpoint that
+  reports no cost is not eligible for a capped study. Reaching the cap stops the
+  run and leaves later attempts unlaunched.
 - **Consequences:** a per-task rate becomes a sample, so ten trials estimate a
   distribution rather than repeat one answer. The settings are part of the run
   identity, so a run at another temperature is a different run, not a resume.
@@ -222,3 +225,120 @@ evaluation material stays in
   and the session trace stay JSONL for different reasons: the transcript is
   per-event control state written while the run works, and the session trace is
   the format the viewer reads; neither is bulk table state.
+
+## EV-13 — Terminal concurrency is capped independently of LLM concurrency
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** the attempt bound (`--workers`) originally controlled both the
+  LLM model calls and the sandbox work. The LLM model call dominates a trial's
+  wall time, while terminal execution is short and much more
+  resource-sensitive.
+  At 32 and 100 concurrent numpy attempts, bubblewrap seccomp BPF export failed
+  with `Operation canceled (code -125)`, and lowering the attempt bound fixed
+  the sandbox but also throttled the LLM model calls.
+- **Decision:** keep the attempt pool separate from terminal capacity.
+  `--llm-concurrency` bounds attempts (default 100); `--shell-concurrency`
+  bounds concurrent bash executions through one `ShellPool` shared by the run
+  (default 8). A sandbox session is created lazily on the first bash call, so
+  an attempt waiting on the LLM model, or never using tools, holds no terminal.
+  Bubblewrap session startup is serialised and executions take a pool slot.
+- **Consequences:** a high attempt bound no longer multiplies live sandbox
+  sessions, and terminal capacity is a resource guard rather than an LLM model
+  condition. The per-message batch is still capped at eight; the global pool is
+  the outer bound. A run that needs more terminal throughput raises
+  `--shell-concurrency`, not the attempt bound.
+
+## EV-14 — A completion is streamed, and a failed stream keeps what it received
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** a one-shot request gives no evidence until it finishes. When a
+  flex request stalled, the runner saw only an infrastructure failure and could
+  not tell whether the LLM model had reasoned and the endpoint stalled, or the
+  endpoint had not started the completion. The one-shot response also hid
+  reasoning that the endpoint exposes only as stream deltas: a streamed `low`
+  request to `DeepSeek-V4.1-Flash-1017` returned 88 reasoning characters and
+  `reasoning_tokens` 24 where the one-shot response had returned none.
+- **Decision:** stream completions by default (`stream = true`), request
+  `stream_options: {include_usage: true}`, and accumulate content, reasoning,
+  tool-call fragments, usage, and the served tier from the deltas. A stream
+  failure raises a provider error carrying the reasoning and content received
+  so far; the runner records them as an `assistant` transcript entry before the
+  `error` entry, and the attempt reason names both counts. `stream = false`
+  keeps the one-shot path for an endpoint that does not implement stream
+  options.
+- **Consequences:** a stalled run is diagnosable from its own transcript, and
+  reasoning that the endpoint only streams is no longer lost. Streaming does
+  not change the resulting `Completion`, so the study's decoding identity is
+  unchanged except for the recorded `stream` flag. Per-chunk tool calls are
+  reassembled by index, so a call split across chunks parses once.
+
+## EV-15 — A tool-mode trial ends with a forced submission turn
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** the ten-tool-turn budget was followed by an eleventh completion
+  that still carried the `bash` tool. An LLM model that kept debugging called
+  `bash`, got `tool turn budget exhausted`, and the loop ended with an empty
+  response. In the 2026-12-03 numpy canary, 11 of 30 trials ended that way:
+  9 hit the turn budget or wall clock and 2 were sandbox retries, while the 19
+  that submitted were 17 correct. A `no_submission` therefore mixed "ran out
+  of budget" with "could not answer", and the unsubmitted rows were scored
+  `unparseable` rather than as LLM model answers.
+- **Decision:** a tool-mode trial has ten tool-use turns plus one submission
+  turn. The submission turn sends only the `submit_answer` schema, forces
+  `tool_choice` to that function, and uses a 120 s request timeout. It runs
+  after the tenth tool-use turn, and also after the wall clock stops the tool
+  loop, so a trial cut short by either limit still gets one final answer
+  attempt. Its completion is recorded in the transcript and its tokens and cost
+  are added to the trial. If it still does not call `submit_answer`, the
+  attempt is `no_submission` with `submission turn did not submit` in the
+  reason.
+- **Consequences:** a tool-mode `no_submission` now means the forced turn
+  failed, not that the tool budget ended. Accuracy is measured on an answer
+  whenever the LLM model can produce one, and the cost of the extra turn is
+  bounded by the 120 s timeout. A forced answer is not a better answer: it is
+  recorded like any other completion, and a wrong or unparseable answer still
+  scores as such.
+
+## EV-16 — Mode prompt text is data and part of the run identity
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** `mode_tool_text` was Python code, while
+  `system_prompt_sha256` hashed only `prompts.yaml`. A change to the numpy
+  wording would not change the run identity, so a resume could silently mix two
+  prompts. The numpy wording also told the LLM model "there is no CadQuery"
+  while the system template said "the user gives you a CadQuery program"; the
+  2026-12-03 traces show every numpy failure opening with a CadQuery/OCP
+  discovery command, and one attempt spending 12 of 14 calls searching for a
+  library that could not be installed.
+- **Decision:** the per-mode text and the forced-submission text live in
+  `prompts.yaml` and are fields of `PromptSet`, so `prompt_set_sha256` covers
+  them. The numpy text says the tool is optional, CadQuery and OCP are absent
+  and must not be searched for, imported, or installed, the program is a
+  description of the solid rather than something executable, and the LLM model
+  should reserve the last two tool turns for `submit_answer`. The prompt set is
+  version 3.
+- **Consequences:** a prompt change always starts a new run identity; it cannot
+  resume an older run with mixed text. The numpy canary becomes a clean
+  prompt experiment against the earlier streamed run. The wording remains
+  reviewable data, not code.
+
+## EV-17 — The tool-turn budget and shell-call cap are run settings
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** ten tool-use turns is the study default, not a property of the
+  harness. A one-call cadquery experiment needs one bash execution plus the
+  forced submission turn, and a one-turn budget can still carry several bash
+  calls in one assistant message. Editing the constant for the experiment would
+  make the result depend on a build, and a resumed run could not tell the two
+  budgets apart.
+- **Decision:** `max_tool_turns` and `max_shell_calls` are `RunRequest` fields,
+  `RunIdentity` fields, and CLI flags. `max_tool_turns` defaults to ten and
+  counts tool-use turns; `max_shell_calls` is unset by default and caps total
+  bash executions in a trial. Both are recorded in the run identity, so a
+  budget change starts a new run. `--prompts` selects an alternate prompt set,
+  whose hash is already part of `system_prompt_sha256`.
+- **Consequences:** the one-call cadquery run is a separate identity and cannot
+  resume a ten-turn run. The shell cap counts executions, not messages, so the
+  experiment is exactly one CQ call and one forced submission call. The default
+  study keeps ten turns and no shell cap, and an explicit `--max-shell-calls`
+  refusal is a tool result the LLM model reads, not an attempt failure.

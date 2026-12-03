@@ -7,6 +7,8 @@ temperature = 1.0
 seed = 7
 max_tokens = 128000
 request_timeout_s = 660.0
+# Pin the reasoning depth; the endpoint default is not a stable study setting.
+reasoning_effort = "high"
 # The study is batch work, so the cheap best-effort tier. A flex request may
 # wait up to ten minutes and then answer 429, which the runner retries.
 service_tier = "flex"

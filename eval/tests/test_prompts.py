@@ -23,8 +23,16 @@ def test_system_prompt_is_mode_specific() -> None:
     no_tools = build_system_prompt(prompt_set, Mode.NO_TOOLS)
     numpy = build_system_prompt(prompt_set, Mode.NUMPY)
     assert "no compute tool" in no_tools
-    assert "NumPy" in numpy
+    assert "you do not have to" in numpy
+    assert "Do not search" in numpy
     assert "CadQuery" in build_system_prompt(prompt_set, Mode.CADQUERY)
+
+
+def test_the_mode_text_is_part_of_the_prompt_hash() -> None:
+    prompt_set = load_prompts()
+    before = prompt_set_sha256(prompt_set)
+    prompt_set.modes[Mode.NUMPY] += "\nChanged."
+    assert prompt_set_sha256(prompt_set) != before
 
 
 def test_tool_declarations() -> None:

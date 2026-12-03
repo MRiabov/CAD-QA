@@ -31,6 +31,14 @@ class ChatProvider(Protocol):
         messages: list[ChatMessage],
         tools: list[dict[str, Any]],
         context: ProviderContext,
+        *,
+        force_tool: str | None = None,
+        timeout_s: float | None = None,
     ) -> Completion:
-        """Return one assistant completion."""
+        """Return one assistant completion.
+
+        ``force_tool`` makes the endpoint call that tool rather than choose;
+        the submission turn uses it. ``timeout_s`` overrides the configured
+        request timeout for this call only.
+        """
         ...

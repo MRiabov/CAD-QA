@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import importlib
 import shlex
+import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import suppress
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
-from eval.constants import MAX_PARALLEL_SHELL_CALLS
+from eval.constants import MAX_CONCURRENT_SHELL_COMMANDS, MAX_PARALLEL_SHELL_CALLS
 from eval.contracts import ShellResult
 from eval.errors import SandboxError
 
@@ -28,7 +29,40 @@ CPU_TIME_LIMIT_S = 60
 ADDRESS_SPACE_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
 OPEN_FILES_LIMIT = 256
 FILE_SIZE_LIMIT_BYTES = 100 * 1024 * 1024
+
+# Bubblewrap's seccomp BPF export is not safe to run concurrently in one
+# process: at high attempt concurrency the export fails with
+# "Seccomp BPF export failed: Operation canceled (code -125)". Session startup
+# is short, so serialise only the start; commands still run concurrently once
+# the sessions are open.
+_SESSION_START_LOCK = threading.Lock()
+
+# The attempt pool is the LLM concurrency control. Terminal work is a separate,
+# much smaller resource: a process-wide cap on concurrent bash executions keeps
+# 100 model attempts from opening and running hundreds of bubblewrap commands.
 OUTPUT_LIMIT_BYTES = 64 * 1024
+
+
+class ShellPool:
+    """A shared cap on concurrent sandbox command executions for one run.
+
+    The limit is a terminal-resource guard, not a model setting. One pool is
+    created per run and shared by every attempt, so the LLM attempt pool can be
+    much larger than the number of commands running at once.
+    """
+
+    def __init__(self, limit: int = MAX_CONCURRENT_SHELL_COMMANDS) -> None:
+        if limit < 1:
+            raise ValueError("shell concurrency must be at least 1")
+        self.limit = limit
+        self._slots = threading.BoundedSemaphore(limit)
+
+    def __enter__(self) -> Self:
+        self._slots.acquire()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._slots.release()
 
 
 def bash_command(command: str) -> str:
@@ -41,13 +75,19 @@ class LlmSandbox:
     """One bubblewrap session from ``llm-sandbox``."""
 
     def __init__(
-        self, env_dir: Path, *, execution_timeout_s: float = SHELL_TIMEOUT_S
+        self,
+        env_dir: Path,
+        *,
+        shell_pool: ShellPool | None = None,
+        execution_timeout_s: float = SHELL_TIMEOUT_S,
     ) -> None:
         try:
             llm_sandbox_module = importlib.import_module("llm_sandbox")
             local_config_module = importlib.import_module("llm_sandbox.local.config")
+            exceptions_module = importlib.import_module("llm_sandbox.exceptions")
             self._LocalSandboxConfig = llm_sandbox_module.LocalSandboxConfig
             self._SandboxSession = llm_sandbox_module.SandboxSession
+            self._SandboxTimeoutError = exceptions_module.SandboxTimeoutError
             DEFAULT_READ_ONLY_PATHS = local_config_module.DEFAULT_READ_ONLY_PATHS
         except (ImportError, AttributeError) as error:
             raise SandboxError(
@@ -66,6 +106,9 @@ class LlmSandbox:
                 read_only_paths.append(str(path))
 
         self._execution_timeout_s = execution_timeout_s
+        self._shell_pool = shell_pool or ShellPool()
+        self._session: Any = None
+        self._session_lock = threading.Lock()
         self._config = self._LocalSandboxConfig(
             network="none",
             read_only_paths=tuple(read_only_paths),
@@ -80,18 +123,28 @@ class LlmSandbox:
             open_files_limit=OPEN_FILES_LIMIT,
             max_output_bytes=OUTPUT_LIMIT_BYTES,
         )
-        self._session: Any = self._open_session()
+
+    def _ensure_session(self) -> Any:
+        """Open the trial session on first use, so idle attempts hold no terminal."""
+
+        if self._session is not None:
+            return self._session
+        with self._session_lock:
+            if self._session is None:
+                self._session = self._open_session()
+        return self._session
 
     def _open_session(self) -> Any:
         try:
-            session = self._SandboxSession(
-                backend="bubblewrap",
-                lang="python",
-                sandbox_config=self._config,
-                skip_environment_setup=True,
-                execution_timeout=self._execution_timeout_s,
-            )
-            session.__enter__()
+            with _SESSION_START_LOCK:
+                session = self._SandboxSession(
+                    backend="bubblewrap",
+                    lang="python",
+                    sandbox_config=self._config,
+                    skip_environment_setup=True,
+                    execution_timeout=self._execution_timeout_s,
+                )
+                session.__enter__()
         except Exception as error:
             raise SandboxError(f"cannot start the mode sandbox: {error}") from error
         return session
@@ -105,16 +158,21 @@ class LlmSandbox:
         removes on close) its own unused temp root.
         """
 
+        main = self._ensure_session()
         peer = self._open_session()
-        peer.workspace = self._session.workspace
-        peer.tempdir = self._session.tempdir
+        peer.workspace = main.workspace
+        peer.tempdir = main.tempdir
         peer.container = peer.workspace
         return peer
 
-    @staticmethod
-    def _result(session: Any, command: str) -> ShellResult:
+    def _result(self, session: Any, command: str) -> ShellResult:
         try:
-            result = session.execute_command(bash_command(command))
+            with self._shell_pool:
+                result = session.execute_command(bash_command(command))
+        except self._SandboxTimeoutError as error:
+            # A command that exceeds the per-call deadline is a tool result the
+            # LLM model may react to, not an attempt-level sandbox failure.
+            return ShellResult(exit_code=124, stderr=str(error), timed_out=True)
         except Exception as error:
             raise SandboxError(f"sandbox execution failed: {error}") from error
         exit_code = getattr(result, "exit_code", None)
@@ -130,7 +188,8 @@ class LlmSandbox:
         )
 
     def run_shell(self, command: str) -> ShellResult:
-        return self._result(self._session, command)
+        session = self._ensure_session()
+        return self._result(session, command)
 
     def run_shells(self, commands: list[str]) -> list[ShellResult]:
         """Run the commands concurrently and return results in argument order.
@@ -142,6 +201,7 @@ class LlmSandbox:
 
         if len(commands) <= 1:
             return [self.run_shell(command) for command in commands]
+        self._ensure_session()
         results: list[ShellResult | None] = [None] * len(commands)
 
         def run(index: int, command: str) -> tuple[int, ShellResult]:
@@ -165,5 +225,8 @@ class LlmSandbox:
         return [result for result in results if result is not None]
 
     def close(self) -> None:
+        if self._session is None:
+            return
         with suppress(Exception):
             self._session.__exit__(None, None, None)
+        self._session = None
