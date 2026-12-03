@@ -179,11 +179,23 @@ def write_definitions(
     angle_relation = pa.struct(
         [("measurement", pa.string()), ("comparator", pa.string())]
     )
+    property_check = pa.struct(
+        [("measurement", pa.string()), ("comparator", pa.string())]
+    )
+    categorical_check = pa.struct([("feature", pa.string()), ("value", pa.string())])
+    aggregation_check = pa.struct(
+        [("measurement", pa.string()), ("aggregation_kind", pa.string())]
+    )
+    provenance_check = pa.struct([("operation", pa.string())])
     check = pa.struct(
         [
             ("comparison", comparison),
             ("relation", relation),
             ("angle_relation", angle_relation),
+            ("property", property_check),
+            ("categorical", categorical_check),
+            ("aggregation", aggregation_check),
+            ("provenance", provenance_check),
         ]
     )
     evidence_node = pa.struct([("node_id", pa.uuid())])
@@ -245,6 +257,10 @@ def write_definitions(
                         "comparison": None,
                         "relation": None,
                         "angle_relation": None,
+                        "property": None,
+                        "categorical": None,
+                        "aggregation": None,
+                        "provenance": None,
                         **task_checks.get(order, {}),
                     },
                     "result": {

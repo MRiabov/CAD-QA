@@ -26,6 +26,7 @@ from browser_fixtures import (
     write_release,
 )
 from dataset_browser import ClueMatch, TaskFilter, TaskIndex, build_handler
+from task_bindings import load_task_definitions
 from task_oracles import GoldStore, GoldVerdict, GoldVerdictRequest, load_oracle_rows
 from task_release import (
     RENDERED_PARTS_DIR,
@@ -276,6 +277,52 @@ def test_page_filters_every_review_dimension(tmp_path: Path) -> None:
     ]
 
 
+def test_page_filters_by_clue_operation(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        clue_types=[["property"], ["property"], ["relation"]],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        bindings={
+            "cadqatask:aaa": (None, [(1, "property", [])]),
+            "cadqatask:bbb": (None, [(1, "property", [])]),
+            "cadqatask:ccc": (None, [(1, "relation", [])]),
+        },
+        checks={
+            "cadqatask:aaa": {
+                1: {"property": {"measurement": "area", "comparator": "gt"}}
+            },
+            "cadqatask:bbb": {
+                1: {"property": {"measurement": "centroid_x", "comparator": "gt"}}
+            },
+            "cadqatask:ccc": {1: {"relation": {"relation_type": "adjacent_to"}}},
+        },
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+    )
+
+    assert index.facets.clue_operations == ["adjacent_to", "area", "centroid"]
+
+    def ids(filters: TaskFilter) -> list[str]:
+        page = index.page(offset=0, limit=50, order="file", seed="0", filters=filters)
+        return [task.task_id for task in page.tasks]
+
+    assert ids(TaskFilter(clue_operations=["area"])) == ["cadqatask:aaa"]
+    assert ids(TaskFilter(clue_operations=["centroid"])) == ["cadqatask:bbb"]
+    assert ids(TaskFilter(clue_operations=["area", "adjacent_to"])) == [
+        "cadqatask:aaa",
+        "cadqatask:ccc",
+    ]
+    assert ids(TaskFilter(clue_operations=["length"])) == []
+
+
 def test_page_filters_by_review_state(tmp_path: Path) -> None:
     table = tmp_path / "release.parquet"
     write_release(table)
@@ -329,6 +376,11 @@ def test_gold_page_filters_by_possible_answers_and_state_scope(
     intermediate = index.filtered(TaskFilter(state_scopes=["intermediate"]))
     assert intermediate
     assert all(row.state_scope == "intermediate" for row in intermediate)
+
+    assert "area" in index.facets.clue_operations
+    area_tasks = index.filtered(TaskFilter(clue_operations=["area"]))
+    assert area_tasks
+    assert all("area" in row.clue_operations for row in area_tasks)
 
 
 def test_detail_has_program_and_diagnostics(index: TaskIndex) -> None:

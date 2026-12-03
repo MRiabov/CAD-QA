@@ -51,6 +51,7 @@ const INITIAL_QUERY: TaskQuery = {
   answerMeanings: [],
   answerFormats: [],
   clueTypes: [],
+  clueOperations: [],
   clueMatch: "any",
   clueCountMin: "",
   clueCountMax: "",
@@ -336,6 +337,7 @@ export default function App() {
     setQuery((current) => ({
       ...current,
       clueTypes: [cell.clue_type],
+      clueOperations: [],
       answerMeanings: [cell.answer_meaning],
       answerFormats: [cell.answer_format],
       steps: [String(cell.task_reasoning_step_count)],
@@ -351,6 +353,7 @@ export default function App() {
       ...current,
       search: taskId,
       clueTypes: [],
+      clueOperations: [],
       answerMeanings: [],
       answerFormats: [],
       steps: [],
@@ -365,6 +368,7 @@ export default function App() {
     setQuery((current) => ({
       ...current,
       clueTypes: [],
+      clueOperations: [],
       answerMeanings: [],
       answerFormats: [],
       steps: [],

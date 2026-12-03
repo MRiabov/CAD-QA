@@ -21,6 +21,7 @@ function activeFilterCount(query: TaskQuery): number {
     query.answerMeanings.length +
     query.answerFormats.length +
     query.clueTypes.length +
+    query.clueOperations.length +
     query.steps.length +
     query.reviewStates.length +
     query.programFamilies.length +
@@ -43,6 +44,7 @@ function clearedFilters(query: TaskQuery): TaskQuery {
     answerMeanings: [],
     answerFormats: [],
     clueTypes: [],
+    clueOperations: [],
     clueMatch: "any",
     clueCountMin: "",
     clueCountMax: "",
@@ -272,6 +274,17 @@ export function FiltersPanel({ facets, query, gold, onChange }: FiltersPanelProp
               onMax={(clueCountMax) => set({ clueCountMax })}
             />
           </fieldset>
+
+          <CheckGroup
+            label="Clue operation"
+            values={facets?.clue_operations ?? []}
+            selected={query.clueOperations}
+            onToggle={(clueOperation) =>
+              set({
+                clueOperations: toggleValue(query.clueOperations, clueOperation),
+              })
+            }
+          />
 
           <CheckGroup
             label="Reasoning steps"

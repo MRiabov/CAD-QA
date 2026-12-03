@@ -45,6 +45,7 @@ class TaskFilter(BaseModel):
     answer_meanings: list[str] = Field(default_factory=list)
     answer_formats: list[str] = Field(default_factory=list)
     clue_types: list[str] = Field(default_factory=list)
+    clue_operations: list[str] = Field(default_factory=list)
     clue_match: ClueMatch = Field(default=ClueMatch.ANY)
     clue_count_min: int = Field(default=0, ge=0)
     clue_count_max: int = Field(default=0, ge=0)
@@ -124,6 +125,7 @@ def filters_from_query(query: dict[str, list[str]]) -> TaskFilter:
         answer_meanings=str_list_param(query, "answer_meaning"),
         answer_formats=str_list_param(query, "answer_format"),
         clue_types=str_list_param(query, "clue_type"),
+        clue_operations=str_list_param(query, "clue_operation"),
         clue_match=str_param(query, "clue_match", "any"),
         clue_count_min=int_param(query, "clue_count_min", 0),
         clue_count_max=int_param(query, "clue_count_max", 0),

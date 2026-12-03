@@ -11,6 +11,7 @@ export interface Facets {
   answer_meanings: string[];
   answer_formats: string[];
   clue_types: string[];
+  clue_operations: string[];
   steps: number[];
   program_families: string[];
   review_states: string[];
@@ -73,6 +74,7 @@ export interface TaskSummary {
   answer: string;
   task_reasoning_step_count: number;
   clue_types: string[];
+  clue_operations: string[];
   program_id: string;
   preview: string;
   review_verdict: ReviewVerdict | null;

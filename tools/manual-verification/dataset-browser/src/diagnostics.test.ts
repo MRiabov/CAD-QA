@@ -12,6 +12,7 @@ const FACETS: Facets = {
   answer_meanings: ["length"],
   answer_formats: ["number"],
   clue_types: ["property"],
+  clue_operations: ["area"],
   steps: [1],
   program_families: ["family"],
   review_states: ["unreviewed", "pending", "pass", "defect"],

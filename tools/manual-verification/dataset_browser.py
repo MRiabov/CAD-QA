@@ -81,6 +81,7 @@ from task_ledgers import (
     residual_page,
     target_ledger_page,
 )
+from task_operations import operations_of_definition
 from task_oracle_highlights import oracle_highlights
 from task_oracles import (
     GoldStore,
@@ -278,6 +279,7 @@ class TaskIndex:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
                 row.definition_sha256 = definition.definition_sha256
+                row.clue_operations = operations_of_definition(definition)
         self.facets = Facets(
             task_count=len(self.rows),
             input_kind=input_kind,
@@ -290,6 +292,9 @@ class TaskIndex:
             clue_types=sorted(
                 {clue for row in self.rows for clue in row.clue_types}
                 | ({NO_CLUE} if any(not row.clue_types for row in self.rows) else set())
+            ),
+            clue_operations=sorted(
+                {operation for row in self.rows for operation in row.clue_operations}
             ),
             steps=sorted({row.task_reasoning_step_count for row in self.rows}),
             program_families=sorted(
@@ -410,6 +415,9 @@ class TaskIndex:
                 for row in rows
                 if len(set(row.clue_types)) <= filters.clue_count_max
             ]
+        if filters.clue_operations:
+            operations = set(filters.clue_operations)
+            rows = [row for row in rows if operations & set(row.clue_operations)]
         if filters.steps:
             rows = [
                 row for row in rows if row.task_reasoning_step_count in filters.steps

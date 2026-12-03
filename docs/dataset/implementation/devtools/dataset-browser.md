@@ -360,14 +360,19 @@ record's target invalidates it.
 | Parameter | Narrows to |
 |---|---|
 | `search` | A substring of the task ID, program ID, target category, answer meaning, answer, preview, or prompt. |
-| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
+| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `clue_operation`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
 | `clue_match` | `any` (the default) requires one selected clue type; `all` requires every selected type. |
 | `clue_count_min`, `clue_count_max` | The distinct clue-type count, inclusive. |
 | `geometry_required` | `true` or `false`; absent is either. |
 | `possible_answer_min`, `possible_answer_max` | The gold record's possible-answer count, inclusive. |
 
 A parameter may be repeated and its values are ORed; the dimensions are ANDed.
-`clue_type=none` selects a row with no clue. `review_state` is the latest ledger
+`clue_type=none` selects a row with no clue. `clue_operation` reads the clue
+operation of every clue (`glossary.md#clue-operation`), collapsing the three
+centroid axes to `centroid`, so `area` selects a property, comparison, or
+aggregation clue that reads an area and a mixed-form task still matches. A
+release row needs its `03b` definitions to name an operation, so the facet lists
+only the operations the input can carry. `review_state` is the latest ledger
 verdict (`unreviewed`, `pending`, `pass`, `defect`) for a release row, or the
 record state (`proposed`, `verified`, `stale`, `rejected`) for a gold row; the
 facets list only the states the input can have. `program_family` is a release
@@ -389,7 +394,8 @@ The filter bar is the search box and a `Filters` button that opens one panel
 over the list, so the dimensions do not take a row each. The button carries the
 number of selected values, and `Clear all` in the panel clears them. The panel
 groups the values by dimension: `Clues` has the clue-type checkboxes, an
-`any clue` / `all clues` switch, and a clue-count range; then the reasoning-step
+`any clue` / `all clues` switch, a clue-count range, and the clue-operation
+checkboxes; then the reasoning-step
 checkboxes, answer meaning, answer format, target category, and review state;
 then split and subset when the input has more than one; then a program-family
 select for the release input; then the geometry requirement; and, in gold mode,

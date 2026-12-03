@@ -28,6 +28,7 @@ export interface TaskQuery {
   answerMeanings: string[];
   answerFormats: string[];
   clueTypes: string[];
+  clueOperations: string[];
   clueMatch: ClueMatch;
   clueCountMin: string;
   clueCountMax: string;
@@ -57,6 +58,7 @@ function taskParams(query: TaskQuery): URLSearchParams {
   appendValues(params, "answer_meaning", query.answerMeanings);
   appendValues(params, "answer_format", query.answerFormats);
   appendValues(params, "clue_type", query.clueTypes);
+  appendValues(params, "clue_operation", query.clueOperations);
   if (query.clueMatch === "all") params.set("clue_match", "all");
   if (query.clueCountMin) params.set("clue_count_min", query.clueCountMin);
   if (query.clueCountMax) params.set("clue_count_max", query.clueCountMax);

@@ -100,6 +100,28 @@ class AngleRelationCheck(BaseModel):
     comparator: str = Field(min_length=1)
 
 
+class MeasurementCheck(BaseModel):
+    """A property or aggregation that reads one measurement."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    measurement: str = Field(min_length=1)
+
+
+class CategoricalCheck(BaseModel):
+    """A clue that reads a categorical feature rather than a measurement."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    feature: str = Field(min_length=1)
+
+
+class ProvenanceCheck(BaseModel):
+    """A clue that states a program-provenance fact."""
+
+    model_config = ConfigDict(extra="ignore")
+
+
 class ClueCheck(BaseModel):
     """The check groups a clue may carry; only some name a reference set."""
 
@@ -108,6 +130,10 @@ class ClueCheck(BaseModel):
     comparison: ComparisonCheck | None = None
     relation: RelationCheck | None = None
     angle_relation: AngleRelationCheck | None = None
+    property: MeasurementCheck | None = None
+    categorical: CategoricalCheck | None = None
+    aggregation: MeasurementCheck | None = None
+    provenance: ProvenanceCheck | None = None
 
 
 class EvidenceGraphEntity(BaseModel):
