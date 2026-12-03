@@ -52,7 +52,7 @@ TRANSFORM:
   does not read the table as a planning input
 - the probe runs the constructor with the derivation's `implementation_scope`,
   so the scope-only validity gates (P1/P2 `shortcut_resistance`) apply to the
-  witness; a cell whose only witness fails the gate is unsupported, not a
+  witness; a cell whose only witness fails the scope gate is unsupported, not a
   coverage target
 - the P1 expected table is `pipeline/testing/support-table-p1.json`; the fixture
   set keeps P1 cell witnesses, including `edge/length` at steps 8–9 through

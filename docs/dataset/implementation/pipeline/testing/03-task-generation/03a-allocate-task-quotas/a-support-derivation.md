@@ -48,7 +48,7 @@ carries (`TG-33`).
 `test_03a_support_uses_the_run_scope_gates` — the derivation runs the
 constructor with the table's `implementation_scope`, so a cell is supported only
 by a witness the run's own validity gates accept. A fixture whose only
-shape-required witness fails the P1 `shortcut_resistance` gate supports the cell
+shape-required witness fails the P1 `shortcut_resistance` validity gate supports the cell
 in a P0 table and is unsupported in the P1 table; the P1 table never marks a
 cell supported by a witness `03b` would reject.
 

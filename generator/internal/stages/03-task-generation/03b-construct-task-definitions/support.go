@@ -201,7 +201,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 			// same scope-only validity gates 03b runs. Passing the scope is what
 			// keeps the P1 shortcut_resistance gate (R-5) in force: an empty
 			// scope is a P0 run, and a cell it accepts must not support a P1
-			// release the same gate rejects.
+			// release the same scope gate rejects.
 			outcome, err := constructProgramOnGraph(
 				ProgramGraph{
 					ProgramID:                fixture.ProgramID,
