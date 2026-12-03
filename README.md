@@ -12,6 +12,19 @@ programs produce. See
 [`docs/dataset/requirements/PRD.md`](docs/dataset/requirements/PRD.md) for what
 a user gets from it.
 
+## Reproduce
+
+```bash
+uv sync --extra cadquery --extra eval
+uv run python tools/manual-verification/reproduce.py smoke
+```
+
+The smoke command runs the whole dataset pipeline on three committed CAD-QA
+programs and the scripted LLM evaluation, with no network and no API key. The
+step-by-step walkthrough, the pinned 100-program dev sample, and the real LLM
+model evaluation are in
+[`tools/manual-verification/configuration-manual.md`](tools/manual-verification/configuration-manual.md).
+
 ## Status
 
 The pre-rebuild dataset generator (`dataset/`) and its training and evaluation

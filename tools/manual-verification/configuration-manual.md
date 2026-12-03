@@ -1,0 +1,481 @@
+# CAD-QA configuration manual
+
+**Status:** working reference, 2026-12-03. This is the human walkthrough for
+reproducing the CAD-QA dataset and the LLM model evaluation. It is written for a
+reviewer who has the repository and wants the shortest path from a clean
+checkout to the artifacts. The tool contract is
+[`docs/dataset/implementation/devtools/reproduction.md`](../../docs/dataset/implementation/devtools/reproduction.md);
+the run contract is
+[`docs/dataset/implementation/run-contract.md`](../../docs/dataset/implementation/run-contract.md).
+
+Everything below is one command. Run every command from the repository root.
+The tool fills in the policy paths, seeds, shard count, fixture paths, and
+output directories, and prints the artifacts it wrote.
+
+---
+
+## 0. What you can reproduce
+
+| Path | What it runs | Needs | Time |
+|---|---|---|---|
+| Smoke | The whole pipeline on three committed CAD-QA programs, then the scripted LLM evaluation on five tasks. | Nothing beyond the install. No network, no API key. | About one minute. |
+| Dev sample | The production scheduler and task constructor on a pinned 100-program slice, 500-task target. | About 25 MB from Hugging Face. | About 7 minutes on a 4-job host. |
+| LLM model evaluation | The Python evaluation runner on a release, with the scripted provider or a real OpenAI-compatible endpoint. | A release; for a real LLM model, an API key. | Minutes for the scripted smoke; the LLM model's latency for a real run. |
+| Verify | A read-only summary of a run or release. | A run or release directory. | Seconds. |
+
+The full 10,000-task release is a production run, not a reviewer run. It is
+described in [section 7](#7-the-production-release) and is not part of the
+one-command path.
+
+---
+
+## 1. Requirements
+
+| Component | Version | Why |
+|---|---|---|
+| Python | 3.12 | The worker and the evaluation runner. |
+| Go | 1.27.4 | The generator binary. The tool builds it. |
+| CadQuery | 2.8.0 | `02b` execute CadQuery. |
+| OCP | 7.8.0 | CadQuery's kernel. |
+| `uv` | current | The repository's Python environment. |
+
+The repository's `uv.lock` pins the Python packages. The tool records the
+versions it observed in the run manifest; a different CadQuery or OCP version is
+a different `02b` execution environment, and the run recomputes those units.
+
+## 2. Install
+
+From the repository root:
+
+```bash
+uv sync --extra cadquery --extra eval
+```
+
+`cadquery` installs the CAD kernel. `eval` installs the evaluation runner's
+client and sandbox. The default install has neither, so a run without this step
+stops at the first `02b` worker request with an import error.
+
+The tool builds the generator with `go build` on its first run and caches the
+binary under the output directory. If Go is not on `PATH`, build once and pass
+`--generator`:
+
+```bash
+(cd generator && go build -o /tmp/cadqa-generator .)
+uv run python tools/manual-verification/reproduce.py smoke --generator /tmp/cadqa-generator
+```
+
+The generator starts its Python worker with `CADQA_PYTHON` when it is set, and
+otherwise with the repository virtual environment. The tool sets
+`CADQA_PYTHON` to the interpreter that runs it, so a worktree without its own
+`.venv` still uses the environment you installed.
+
+---
+
+## 3. Step 1 — offline smoke
+
+```bash
+uv run python tools/manual-verification/reproduce.py smoke
+```
+
+This is the first command to run after the install. It exercises every pipeline
+stage on the three-program fixture pool, writes the prompt-only view, and runs
+the scripted LLM evaluation on five tasks.
+
+What it produces under `runs/manual_verification/reproduction/smoke/`:
+
+```text
+generator
+inputs/cadevolve_sources.parquet
+inputs/selection-policy.yaml
+inputs/coverage-fixtures.json
+runs/run0001/                      the run directory
+prompt-only.parquet                22 rows
+eval/                              attempts, responses, grades, report.json
+```
+
+The smoke run's release has 22 rows and 4 failure rows. All 22 rows are in the
+`train` split: the two program families in the exported rows both landed there,
+and the split rule keeps a family in one split. The scripted provider submits a
+fixed answer, so the report is `underpowered` with a 0.0 pass rate; that is
+expected.
+The point of the smoke is that the runner, the ledger, the responses file, the
+grader, and the report writer all complete.
+
+The smoke uses the skeleton check policy
+([`release-checks-skeleton.yaml`](../../docs/dataset/implementation/pipeline/testing/fixtures/release-checks-skeleton.yaml)),
+which has no check rows. It exports a release table without running the
+production release checks. That is deliberate: three programs cannot meet a
+10,000-task release, and the smoke proves the mechanics, not the release
+contract.
+
+If the command prints a JSON summary with `"row_count": 22` and
+`"eval_report"`, the smoke passed. Keep the printed paths; they are the
+artifacts to inspect.
+
+---
+
+## 4. Step 2 — pinned dev sample
+
+```bash
+uv run python tools/manual-verification/reproduce.py dev-sample
+```
+
+This is the production path with the dev thresholds: the same selection, task
+quota plan, task constructor, prompt renderer, and release exporter, with a
+500-task target over 100 programs. The manifest mode is `dev_sample`; the output
+is never a release.
+
+### The input slice
+
+The command does not download the 508 MB CADEvolve cache. It reads
+[`tools/manual-verification/repro/dev-sample-pool.json`](repro/dev-sample-pool.json),
+which pins 100 programs to the CADEvolve Parquet file at Hugging Face revision
+`8add14c5e069c73a1aa5c1449ae24c00278d3e0f`. Each program records its Parquet
+row group, so the tool issues HTTP range requests for the 93 row groups that
+contain the selection (about 25 MB) and reads no other row group.
+
+The selected program text is verified against the pinned
+`normalized_source_code_hash`. If the upstream file or revision moves, the
+tool stops and names the drifted program instead of silently sampling different
+program text.
+
+If the owner publishes the small pool as a dataset file, pass `--pool-repo
+<repo>` (and `--pool-revision <revision>` when it is not the default branch) to
+download that one file instead of fetching row groups. The pinned manifest names
+the expected pool file.
+
+The selection policy is
+[`tools/manual-verification/repro/dev-sample-selection.yaml`](repro/dev-sample-selection.yaml).
+Its six `required_ids` are the committed coverage fixture set, so the support
+table is derived over the same CAD graphs in every run.
+
+### What it produces
+
+Under `runs/manual_verification/reproduction/dev-sample/`:
+
+```text
+generator
+inputs/cadevolve_sources.parquet  100 programs
+runs/run0001/                     the run directory
+```
+
+The run uses the shared cache under `runs/cache/`; pass `--no-cache` for a cold
+run.
+
+The command ends with a JSON summary of the release: `release_id`, `task_count`,
+`failure_count`, `row_count`, `distinct_task_count`, the split counts, the
+answer-format counts, and the task-reasoning-step counts. The full release table
+is at `runs/run0001/release/current/release.parquet`.
+
+### Expected size and timing
+
+On 2026-12-03 the pinned 100-program sample exported 434 rows from 452
+constructed definitions, with 142 failure rows, in about seven minutes on a
+4-job host with a cold cache. The split counts were 302 train, 69 validation,
+and 63 test. The task-reasoning-step counts were 19 / 57 / 154 / 133 / 71 at
+steps 1–5. The command prints the same summary.
+
+The recorded full-pool dev sample at `runs/dev-condition-count/run0003` exported
+352 rows from 362 definitions. Its selection parts name 156 programs: the 100
+initial programs plus 56 supplemental programs that `03c` added to fill
+deficits. The pinned slice
+holds only the initial 100, so `03a` spreads the 500-task target over 100
+programs and `03c` has no supplemental programs to request. The pinned sample is
+therefore a self-contained 100-program sample, not a copy of `run0003`. It
+reproduces the selected programs and every pipeline stage; its plan and task
+counts are its own.
+
+To reproduce the recorded full-pool run, pass the full cache and let `03c`
+expand the pool:
+
+```bash
+uv run python tools/manual-verification/reproduce.py dev-sample \
+  --pool data/cadevolve_sources.parquet
+```
+
+That run reads the 508 MB cache and takes longer. It is the exact path; the
+pinned slice is the fast path. Check the cache's SHA-256 against the pin in
+[section 10](#10-provenance-pins): the published cache carries no revision
+metadata, so the generator cannot check that file for you.
+
+### If the run stops
+
+The run directory is resumable. Run the same command with `--keep`; the
+generator skips every completed unit and continues from the first incomplete
+pipeline stage.
+
+```bash
+uv run python tools/manual-verification/reproduce.py dev-sample --keep
+```
+
+The shared cache under `runs/cache/` is safe to delete. A lost cache entry is
+a recomputation, not a failure.
+
+---
+
+## 5. Step 3 — LLM model evaluation
+
+The evaluation runner invokes an LLM model on the answer-free prompt-only view
+and writes the responses the grader reads. Its contract is
+[`docs/eval/implementation/runner.md`](../../docs/eval/implementation/runner.md)
+and its own quickstart is [`eval/README.md`](../../eval/README.md).
+
+### Scripted provider
+
+The smoke already runs the scripted provider on five tasks. To run it on another
+release:
+
+```bash
+uv run python tools/manual-verification/reproduce.py eval \
+  --release <release.parquet> \
+  --provider scripted --trials 1 --limit 5
+```
+
+This needs no network and no API key. It proves the run directory, the attempt
+ledger, the responses file, the grader, and the report. It is not a score: the
+scripted provider returns a fixed answer.
+
+### A real OpenAI-compatible endpoint
+
+```bash
+export OPENAI_API_KEY=...
+uv run python tools/manual-verification/reproduce.py eval \
+  --release <release.parquet> \
+  --provider openai \
+  --base-url https://api.openai.com/v1 \
+  --model-name <model-id> \
+  --api-key-env OPENAI_API_KEY \
+  --trials 10 --limit 72 --max-cost-usd 40
+```
+
+`--base-url` and `--model-name` write a temporary model configuration under the
+output directory. The key is read from the named environment variable and is
+never written to the run directory. A documented endpoint and decoding
+configuration is
+[`eval/configs/example.toml`](../../eval/configs/example.toml); pass it with
+`--model-config` instead of the endpoint flags when the study pins reasoning
+effort or a service tier.
+
+The default split is `test` when the release has one, otherwise the split with
+the most rows. Pass `--split train`, `--split validation`, or `--split test` to
+pin it. The default mode is `no_tools`, which matches the P0 setting: the LLM
+model reads the program text and has no CadQuery access. The `numpy` and
+`cadquery` LLM harness modes need a prepared read-only mode environment; see
+[`eval/README.md`](../../eval/README.md#mode-environments).
+
+The run writes under `runs/manual_verification/reproduction/eval/`:
+
+```text
+generator
+prompt-only.parquet
+eval/
+  manifest.json
+  attempts.jsonl
+  responses/trial-000.jsonl
+  transcripts/<task_id>/000.jsonl
+  grades/trial-000.parquet
+  report.json
+```
+
+`report.json` holds the pass-rate cells. The transcripts hold the LLM model's
+messages, its tool calls, and each tool result; export them to the Hub session
+trace format with `python -m eval traces --run <eval-run>` when a run is to be
+published.
+
+### Prebuilt outputs on Hugging Face
+
+A reviewer who does not want to regenerate the dataset can run only the
+evaluation against artifacts the owner publishes. The recommended layout is one
+dataset repository with two files and one session trace directory:
+
+```text
+<owner>/cadqa-repro
+  dev-sample/
+    release.parquet
+    prompt-only.parquet
+    manifest.json
+  eval-traces/
+    ...
+```
+
+Download the release and prompt-only view, then run:
+
+```bash
+hf download <owner>/cadqa-repro dev-sample/release.parquet \
+  dev-sample/prompt-only.parquet --repo-type dataset --local-dir /tmp/cadqa
+uv run python tools/manual-verification/reproduce.py eval \
+  --release /tmp/cadqa/dev-sample/release.parquet \
+  --prompt-only /tmp/cadqa/dev-sample/prompt-only.parquet \
+  --provider openai --base-url <endpoint> --model-name <model-id> \
+  --api-key-env OPENAI_API_KEY --trials 10
+```
+
+The session trace directory is the published record of a completed evaluation
+run. It is not an input to the runner; it is the evidence a reviewer reads
+beside the report.
+
+---
+
+## 6. Step 4 — verify a run
+
+```bash
+uv run python tools/manual-verification/reproduce.py verify \
+  --run runs/manual_verification/reproduction/dev-sample/runs/run0001
+```
+
+The command prints the release identity, the task and failure counts, the number
+of distinct task ids, and the split, answer-format, and task-reasoning-step
+distributions. It exits 1 when the release table is empty, when a task id
+appears twice, or when the release manifest's `task_count` disagrees with the
+table. A zero exit code is a structural check, not a release verdict: the
+release checks are the `05` pipeline stage's report.
+
+The same summary is at the end of `smoke` and `dev-sample`, so a separate
+`verify` is only needed when inspecting an existing run.
+
+---
+
+## 7. The production release
+
+The production release is one `generator run` with the release policies, the
+full active pool, and the review and residual ledgers that the release check
+policy requires. It is not a reviewer run: the release target is 10,000 tasks
+over at least 1,000 programs, and the wall time is dominated by `02b` CadQuery
+execution.
+
+The release path is:
+
+```bash
+(cd generator && go build -o /tmp/cadqa-generator .)
+/tmp/cadqa-generator run \
+  --external-dataset <cadevolve_sources.parquet> \
+  --external-dataset-revision sha256:957313d5bfd1320b393ef458046d2f5308875131c6b593311fe05119b7e14a44 \
+  --selection-policy <release-selection.yaml> \
+  --plan-seed <seed> --release-seed <seed> \
+  --scope p0 \
+  --runs-root runs/release \
+  --cache-dir runs/cache \
+  --review-ledger <review-ledger.parquet> \
+  --residual-ledger <residual-ledger.parquet> \
+  --jobs <n>
+```
+
+The run-contract document owns every flag and the exit codes
+([`run-contract.md` §9.1](../../docs/dataset/implementation/run-contract.md#91-run)).
+The production selection policy, the review ledger, and the residual ledger are
+owner inputs; they are not committed fixtures. A release without them stops at
+`05` on the review gate, by design.
+
+The dev sample is the right place to test a policy or a constructor change. A
+full release is the certification pass, recorded once per extraction revision.
+
+---
+
+## 8. What is deterministic, and what is not
+
+A rerun with the same inputs, declared versions, and `journal_shard_count`
+produces byte-identical parts and the same `run_id`
+([`run-contract.md` §1](../../docs/dataset/implementation/run-contract.md#1-principle-a-run-is-incremental)).
+A second `smoke --keep` run on 2026-12-03 skipped every pipeline stage and left
+`release.parquet` at the same SHA-256. The following are expected to differ
+across the reviewer paths:
+
+| Difference | Why |
+|---|---|
+| `run_id` between a sliced-pool run and a full-pool run | `run_id` covers the declared external dataset manifest, and the slice covers 100 programs. |
+| `release_id` between the two | It covers the release table and its manifest, including the external dataset manifest hash. |
+| Wall time | The cache state, the host's CPU count, and CadQuery's execution time. |
+| `02b` units on a different CadQuery, OCP, or Python version | The execution environment is part of the `02b` unit identity. |
+
+The same pinned slice, seeds, and policy files produce the same task rows. The
+`dev-sample` command prints the counts to compare; the release table is the
+artifact to diff.
+
+A fresh recompute is not always bitwise identical. Two fresh pinned-slice runs
+on 2026-12-03 agreed on all 434 task ids, prompts, and gold answers, but six
+rows carried a different `definition_sha256`: the measured volume of one solid
+state differed in the last decimal place and the shape hash changed with it. The
+difference is below the tolerance policy and does not change the question or the
+answer. A `--keep` resume reuses the committed parts and is byte-identical; a
+forced recompute of the same program can differ in its provenance hash.
+
+The cache is not part of `run_id` or `release_id`. A cache hit is an
+optimization; a miss is a recomputation.
+
+---
+
+## 9. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `cannot find the Go toolchain` or `go: command not found` | Go is not installed or not on `PATH`. | Install Go 1.27.4, or pass `--generator <prebuilt>`. |
+| `ModuleNotFoundError: cadquery` | The environment was synced without the CAD extra. | `uv sync --extra cadquery --extra eval`. |
+| `set OPENAI_API_KEY` | The endpoint's key variable is not set. | Export the variable named by `--api-key-env`, or pass a model configuration that names its own. |
+| `the selection produced no tasks` | The requested split has no rows. | Pass `--split` with a split the release has; the tool prints the split it chose. |
+| `pinned source code hash drifted` | The Hugging Face revision moved or the cache file changed. | Use the pinned revision in `dev-sample-pool.json`, or regenerate the pinned manifest with `prepare-pool`. |
+| The run stops at `02b` | CadQuery or OCP failed to import, or memory is short. | Check the worker stderr in the log; lower `--jobs`; the run resumes with `--keep`. |
+
+---
+
+## 10. Provenance pins
+
+| Pin | Value | Home |
+|---|---|---|
+| CADEvolve dataset repository | `MRiabov/cadevolve-parquet` | Hugging Face |
+| CADEvolve revision | `8add14c5e069c73a1aa5c1449ae24c00278d3e0f` | [`dev-sample-pool.json`](repro/dev-sample-pool.json) |
+| CADEvolve file SHA-256 | `957313d5bfd1320b393ef458046d2f5308875131c6b593311fe05119b7e14a44` | [`dev-sample-pool.json`](repro/dev-sample-pool.json) |
+| Generator version | `cadqa-generator/0.1.0` | `generator/internal/run/cli.go` |
+| Python | 3.12 | `pyproject.toml` |
+| CadQuery | 2.8.0 | `uv.lock` |
+| OCP | 7.8.0 | `uv.lock` |
+| Prompt template | `cadqa_prompt_v21` | `generator/config/prompts.yaml` |
+| Balance policy | version 1 | `generator/config/balance.yaml` |
+| Scope constants | version 5 | `generator/config/scope-constants.yaml` |
+| Tolerance policy | version 1 | `generator/config/tolerance.yaml` |
+
+The run manifest records the hashes it observed, so a release names the policy
+files and component versions that produced it.
+
+---
+
+## Appendix A — output map
+
+```text
+runs/manual_verification/reproduction/
+  smoke/
+    generator
+    inputs/
+    runs/run0001/
+    prompt-only.parquet
+    eval/
+  dev-sample/
+    generator
+    inputs/cadevolve_sources.parquet
+    runs/run0001/
+  eval/
+    generator
+    prompt-only.parquet
+    eval/
+```
+
+Every path is gitignored. The tracked inputs are the fixture pool, the pinned
+pool manifest, the selection policy, and the policy files under
+`generator/config/`.
+
+## Appendix B — owner: refresh the pinned pool
+
+When the selection policy or the selected programs change, regenerate the pinned
+manifest and the small pool from a local CADEvolve cache and a run's `01b`
+initial selection part:
+
+```bash
+uv run python tools/manual-verification/reproduce.py prepare-pool \
+  --full-cache data/cadevolve_sources.parquet \
+  --selection runs/<run>/01b-select-program-pool/parts/program-selection-initial.parquet \
+  --manifest tools/manual-verification/repro/dev-sample-pool.json \
+  --pool /tmp/cadqa/dev-sample-pool.parquet
+```
+
+The command prints the `hf upload` command for the small pool. `dev-sample`
+uses the pinned manifest's row groups by default; pass `--pool-repo` to use an
+uploaded pool instead.

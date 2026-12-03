@@ -1,0 +1,31 @@
+# Selection policy for the pinned 100-program dev sample.
+#
+# The pinned pool in dev-sample-pool.json holds exactly the programs this policy
+# selected in the recorded dev run, so 01b selects the whole pool. The six
+# required ids are the committed coverage fixture set; the support table is
+# derived over their CAD graphs.
+version: 1
+scope:
+  tiers:
+    - C
+  collections:
+    - ABC-C
+    - CADEvolve-C-core
+    - ShapeNet-C
+seed: 7
+active_count: 100
+reserve_count:
+  min: 0
+  max: 0
+family_cap: 20
+collection_minimum: 10
+feature_tag_minimum: 5
+tag_list: []
+usable_floor: 50
+required_ids:
+  - src_04a7e95ba5feb6a2
+  - src_5ed0da59db758cd2
+  - src_ba7bfe3d90815dce
+  - src_033d4b9df1a9c5ad
+  - src_afc0d901bddca22e
+  - src_6f6f30bfa99059d8
