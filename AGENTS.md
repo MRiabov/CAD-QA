@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**Status:** active, 2026-11-29. Entry point for agents working in this
+**Status:** active, 2026-12-03. Entry point for agents working in this
 repository. It records only what an agent needs to start and to avoid breaking
 the repository's contracts; every fact it names has its home in `docs/`.
 
@@ -13,11 +13,13 @@ the repository's contracts; every fact it names has its home in `docs/`.
 | Terms, and the Don't-say table | [`docs/glossary.md`](docs/glossary.md) |
 | What the dataset must satisfy | [`docs/dataset/requirements/PRD.md`](docs/dataset/requirements/PRD.md) |
 | What a P0 task may ask | [`docs/dataset/requirements/views/p0-task-vocabulary.md`](docs/dataset/requirements/views/p0-task-vocabulary.md) |
+| What a P1 task may ask | [`docs/dataset/requirements/views/p1-task-vocabulary.md`](docs/dataset/requirements/views/p1-task-vocabulary.md) |
 | Toolchains and libraries | [`docs/dataset/implementation/stacks.md`](docs/dataset/implementation/stacks.md) |
 | Which language owns which work | [`docs/dataset/implementation/python-and-golang.md`](docs/dataset/implementation/python-and-golang.md) |
 | Run, CLI, and exit codes | [`docs/dataset/implementation/run-contract.md`](docs/dataset/implementation/run-contract.md) |
 | Code layout | [`docs/dataset/implementation/file-trees.md`](docs/dataset/implementation/file-trees.md) |
 | Developer tools | [`docs/dataset/implementation/devtools/README.md`](docs/dataset/implementation/devtools/README.md) |
+| How an LLM model is evaluated | [`docs/eval/implementation/runner.md`](docs/eval/implementation/runner.md) |
 | Whether a performance change is in scope | [`DS-ADR-15`](docs/dataset/implementation/decisions.md#ds-adr-15--run-wall-time-is-cadquery-execution-not-graph-work) |
 | What is open, and who decides it | [`open-questions.md`](docs/dataset/implementation/open-questions.md), [`missing-contracts.md`](docs/dataset/implementation/missing-contracts.md), and [`unimplemented-fixes.md`](docs/dataset/implementation/unimplemented-fixes.md) |
 | What to build next, and where it stands | [`plans/nov/21/dataset-implementation-plan.md`](plans/nov/21/dataset-implementation-plan.md) |
@@ -34,7 +36,7 @@ record what should exist, not what happens to be there
 Every changeset starts in canonical `docs/`, not only in `plans/`:
 
 - A new or changed pipeline stage or sub-step starts as its step doc, with its
-  input and output in `pipeline/00-overview.md` and a `Verification` command
+  input and output in `pipeline/io-contracts.md` and a `Verification` command
   that would make it `verified`.
 - The doc mirror exists before the code: the same relative path under
   `pipeline/streamlined/` and `pipeline/testing/`, the test doc naming what must
@@ -72,7 +74,7 @@ and the disagreement is cheaper to find there than in a finished run
 
 Because that contract is generally followed, the docs carry the answers and the
 expected contract. Read the relevant docs before the code: the step doc, its
-module `decisions.md`, the IO contract in `pipeline/00-overview.md`, and
+module `decisions.md`, the IO contract in `pipeline/io-contracts.md`, and
 `glossary.md` for the terms. Read code afterwards, to see where and how the doc
 is implemented. Code that contradicts its doc is a defect to record, not newer
 truth to imitate.
@@ -95,7 +97,7 @@ design input for that later rewrite, not as documentation of existing code.
 The `.agents/skills/run-experiments` skill predates the rebuild and names
 `scripts/` and `configs/` that do not exist; do not treat its paths as current.
 
-The replacement, which is what the P0 work builds:
+The replacement:
 
 - `generator/` — Go module `github.com/MRiabov/CAD-QA/generator`: the CLI and
   orchestrator (`internal/run`), shared tables, writer, and cache
@@ -105,16 +107,27 @@ The replacement, which is what the P0 work builds:
 - `generator/python/cadqa_dataset_generator/` — the Python worker and its
   protocol, plus the three Python pipeline stages `01d`, `02a`, and `02b`.
 - `contracts/worker/v1/` — the checked-in JSON Schema for the worker documents
-  (`DS-ADR-13`). The Pydantic authoring classes export it, and the `01d` Go
-  structs are generated from it; do not hand-edit the generated half.
-- `generator/config/` — the policy files `balance.yaml`, `prompts.yaml`,
-  `release-checks.yaml`, `scope-constants.yaml`, and `tolerance.yaml`.
+  (`DS-ADR-13`). The Pydantic authoring classes in `contracts.py` export it;
+  the `01d` Go struct is generated from it, while the `02a` and `02b` Go
+  structs are hand-written against their schemas. Do not hand-edit the
+  generated half.
+- `generator/config/` — the policy files, read by path and recorded by hash:
+  `balance.yaml` and `scope-constants.yaml` are the P0 defaults; `p0/` and
+  `p1/` add per-scope balance records and `p1/scope-constants.yaml` adds the
+  P1 constants; `prompts.yaml`, `release-checks*.yaml`, `tolerance.yaml`, and
+  the `invalidations/` declared dev-cache rules are shared.
 - `docs/dataset/implementation/` — the canonical implementation docs: pipeline
   stage docs, their `streamlined/` and `testing/` mirrors, test data, and
   devtools.
+- `eval/` — the Python evaluation runner that invokes an LLM model on the
+  prompt-only view and writes the responses the grader consumes. It is a
+  consumer tool: it never imports `generator` code and never owns release
+  state (`EV-01`). Its requirements, contracts, and decisions are in
+  `docs/eval/`.
 - `tools/ci_cd/` — the repository gates; `tools/manual-verification/` — the
   dataset browser, oracle runners, residual sample, and yield report;
-  `tools/dont-say-go/` — the Go declared-name extractor, its own module.
+  `tools/contracts/` — the worker-schema exporter; `tools/dont-say-go/` — the
+  Go declared-name extractor, its own module.
 
 State and order are in the implementation plan's work list; extraction revision
 cost and the rerun optimizations are in the extraction rerun plan. Read those
@@ -145,8 +158,8 @@ uv run pre-commit run --all-files   # after `uv run pre-commit install`
 The Go formatting and vet gate is `gofmt -l` plus `go vet`; the Go linters
 (`gofumpt`, `goimports`, `golangci-lint`) are still TODOs in
 [`stacks.md`](docs/dataset/implementation/stacks.md#pre-commit). Root `tests/`
-holds only the CI/CD gate tests; the Python worker and devtool tests sit beside
-their Python code (see [Tests](#tests)).
+holds only the CI/CD gate tests; the Python worker, evaluation, and devtool
+tests sit beside their Python code (see [Tests](#tests)).
 
 The file-length gate warns above 800 lines and exits non-zero above 1,200; its
 policy is in
@@ -159,9 +172,9 @@ The doc-mirror gate requires every pipeline stage/sub-step contract doc to have
 the same relative path under `docs/dataset/implementation/pipeline/streamlined/`
 and `docs/dataset/implementation/pipeline/testing/`.
 
-The worker-contract gate regenerates the checked-in JSON Schema and Go structs
-from `generator/python/cadqa_dataset_generator/contracts.py` and fails when
-either output differs.
+The worker-contract gate regenerates the checked-in JSON Schema from
+`generator/python/cadqa_dataset_generator/contracts.py`, regenerates the `01d`
+Go struct, and fails when either output differs.
 
 The Don't-say ratchet only improves, and it has two counts: prose and declared
 names. A change that lowers a hit count must lower the matching baseline file in
@@ -170,11 +183,13 @@ the same commit; never raise a baseline to make a check pass. Dated plans carry
 
 ## Language boundary
 
-Go is the default. Go owns `01a`–`01c`, `01e`, `02c`, `03a`–`03c`, `04`, and
+Go is the default. Go owns `01a`–`01c`, `01e`, `02c`, `03a`–`03d`, `04`, and
 `05`. Python is allowed only for work that needs Python execution semantics or a
 Python-only CAD library: `01d` normalize programs, `02a` extract CadQuery AST,
 and `02b` execute CadQuery. Convenience is not a reason to choose Python. New
-Python code needs a decision in `docs/dataset/implementation/decisions.md`.
+pipeline-stage Python code needs a decision in
+`docs/dataset/implementation/decisions.md`; the `eval/` runner and the devtools
+are consumer code, not pipeline stages.
 
 Go and Python share no process memory. Bulk data crosses the boundary as typed
 Parquet tables; small control documents may be JSON. Go code does not import
@@ -226,9 +241,9 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   forced recompute that produces different bytes is a defect.
 - **The worker protocol is a checked-in schema** (`DS-ADR-13`).
   `generator/python/cadqa_dataset_generator/contracts.py` is the authoring form
-  for `contracts/worker/v1/`, and the `01d` Go struct is generated from it.
-  `02a` and `02b` keep the free-form dict path until their contracts land.
-  Change the Python class, then regenerate; `check-worker-contracts` fails
+  for `contracts/worker/v1/`; the `01d` Go struct is generated from it and the
+  `02a`/`02b` structs are hand-written against their schemas. Change the Python
+  class, then regenerate the `01d` half; `check-worker-contracts` fails
   otherwise.
 - **Prompt text is data, except the reference and target phrases.** Question,
   clue sentence, choice, and label copy lives in `generator/config/prompts.yaml`;
@@ -253,7 +268,8 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   state belongs in the plan, not in this file or a contract doc.
 - Decisions live at the narrowest scope: step doc, then module
   `decisions.md`, then the feature layer (`dataset/requirements/decisions.md`
-  for `DS-REQ-*`, `dataset/implementation/decisions.md` for `DS-ADR-*`), then
+  for `DS-REQ-*`, `dataset/implementation/decisions.md` for `DS-ADR-*`, and
+  `eval/implementation/decisions.md` for `EV-*`), then
   `docs/development-plan.md`. There is no central `docs/adr/`.
 - Cite by anchor or `path::symbol`, never by line number.
 - Mark unverified claims with a status tag (`exists`, `missing`, `stale`,

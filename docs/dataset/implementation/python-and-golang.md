@@ -193,17 +193,20 @@ result definitions.
   stage runs and a result before the worker writes it.
 - `tools/contracts/export_worker_schemas.py` exports the checked-in schemas from
   those classes. `--check` fails when a schema is stale.
-- `go-jsonschema` generates the Go structs from the same schema. The generator
-  command is pinned in `generator/internal/shared/generate.go`; the output is
-  checked in, so a normal build does not run the generator.
-- `tools/ci_cd/check-worker-contracts` runs the exporter check and the Go
-  generation, and fails when either output differs from the checked-in file.
+- `go-jsonschema` generates the `01d` Go structs from the same schema. The
+  generator command is pinned in `generator/internal/shared/generate.go`; the
+  output is checked in, so a normal build does not run the generator. The
+  `02a` and `02b` Go structs are hand-written against their schemas in
+  `generator/internal/shared/worker_contracts.go`.
+- `tools/ci_cd/check-worker-contracts` runs the exporter check and the `01d`
+  Go generation, and fails when either output differs from the checked-in file.
 - The envelope stays hand-written in both languages because it is small and
-  stable; the per-pipeline-stage payloads are generated.
+  stable; the `01d` payload is generated, and the `02a`/`02b` payloads are
+  hand-written.
 
-`01d` normalize programs is the first typed pipeline stage. `02a` and `02b`
-keep the free-form dict path until their contracts land. Adding a
-pipeline stage contract is a schema file, an exporter entry, a generation
-line, and a fixture; it does not change the Parquet boundary (`DS-ADR-03`). A
+`01d` normalize programs, `02a` extract CadQuery AST, and `02b` execute
+CadQuery are the typed pipeline stages. Adding a pipeline stage contract is a
+schema file, an exporter entry, a hand-written Go struct (or a generation
+line), and a fixture; it does not change the Parquet boundary (`DS-ADR-03`). A
 breaking wire change creates `contracts/worker/v2/` and bumps
 `WORKER_PROTOCOL_VERSION`.
