@@ -42,6 +42,7 @@ Python tests cover only Python code, in the suite that owns it:
 - `tests/manual_verification/` — the Python devtools in
   `tools/manual-verification/`; the dataset browser's frontend behaviour belongs
   to its own toolchain.
+- `eval/tests/` — the evaluation runner and report under `eval/`.
 
 Root `tests/` holds no files directly: one subdirectory per repo tooling family.
 No pipeline-stage, artifact-contract, oracle, golden-record, release, or

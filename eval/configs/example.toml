@@ -1,0 +1,12 @@
+# Example model configuration for `python -m eval run --model`.
+# The API key is read from the named environment variable and is never stored.
+base_url = "https://api.deepinfra.com/v1/openai"
+model = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+api_key_env = "DEEPINFRA_API_KEY"
+temperature = 1.0
+seed = 7
+max_tokens = 128000
+request_timeout_s = 660.0
+# The study is batch work, so the cheap best-effort tier. A flex request may
+# wait up to ten minutes and then answer 429, which the runner retries.
+service_tier = "flex"

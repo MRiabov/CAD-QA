@@ -3,8 +3,8 @@
 The rule is in ``docs/dataset/implementation/python-and-golang.md#tests``:
 
 - a Python test lives only under ``generator/python/tests/`` (the worker),
-  ``tests/ci_cd/`` (the CI gates), or ``tests/manual_verification/`` (the
-  devtools);
+  ``tests/ci_cd/`` (the CI gates), ``tests/manual_verification/`` (the
+  devtools), or ``eval/tests/`` (the evaluation runner);
 - no file sits directly in ``tests/``;
 - a Go test sits beside a non-test ``.go`` file in the same directory.
 
@@ -33,6 +33,7 @@ PYTHON_TEST_ROOTS = (
     "generator/python/tests/",
     "tests/ci_cd/",
     "tests/manual_verification/",
+    "eval/tests/",
 )
 TESTS_ROOT = "tests/"
 EXEMPT_PREFIXES = ("experiments/old/", ".agents/")

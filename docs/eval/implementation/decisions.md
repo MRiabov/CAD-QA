@@ -25,16 +25,16 @@ evaluation material stays in
   rule for pipeline stages does not apply to it; its tests live in
   `eval/tests/`. A change to scoring is still a `generator` change.
 
-## EV-02 — One `submit` tool takes the answer as text
+## EV-02 — One `submit_answer` tool takes the answer as text
 
 - **Status:** accepted (2026-12-01).
 - **Context:** per-format submit tools (`submit_label`, `submit_bbox`, …) force
   the answer shape at the tool schema, so a malformed answer is a tool error.
   The study wants the interface failure to be visible in the grade, and the
   grader already parses every format.
-- **Decision:** one tool, `submit(answer: string)`. Its argument is written
-  verbatim as the `response` line of the responses file. The runner does not
-  parse, normalize, or validate the answer.
+- **Decision:** one tool, `submit_answer(answer: string)`. Its argument is
+  written verbatim as the `response` line of the responses file. The runner does
+  not parse, normalize, or validate the answer.
 - **Consequences:** `unparseable` reflects the LLM model's answer, not the
   runner's schema. The answer instruction, not the tool schema, tells the LLM
   model
@@ -95,10 +95,12 @@ evaluation material stays in
   NumPy environment. `llm-sandbox` has no process-count limit and no aggregate
   cgroup memory, but it packages the rest of the policy.
 - **Decision:** use `llm-sandbox` with the `bubblewrap` backend, one session per
-  trial, network off, read-only mode environment, private workspace. Wrap the
-  run in a systemd user scope with `MemoryMax` and `TasksMax` for the missing
-  aggregate limits. Keep the custom `bwrap` wrapper as the fallback if a
-  per-call process limit is needed.
+  trial, network off, read-only mode environment, private workspace. Commands
+  run under `/bin/bash`, not the library's `/bin/sh`, because the agent is told
+  it has a bash tool. Wrap the run in a systemd user scope with `MemoryMax` and
+  `TasksMax` for the missing aggregate limits; that scope is `[missing]`
+  ([`runner.md#7`](runner.md#7-sandbox)). Keep the custom `bwrap` wrapper as the
+  fallback if a per-call process limit is needed.
 - **Consequences:** the sandbox policy is versioned and hashed into the run
   identity. Adopting the custom wrapper later is an adapter change, not a change
   to the runner contract.

@@ -32,6 +32,10 @@ dev = [
     "rumdl>=0.3.5",
     "types-PyYAML>=6.0.12.20261113",
 ]
+eval = [
+    "openai>=1.0",
+    "llm-sandbox>=0.1",
+]
 experiment = [
     "hf>=1.33",
     "vastai>=1.11",
@@ -57,7 +61,7 @@ build-backend = "hatchling.build"
 packages = ["generator/python/cadqa_dataset_generator"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "generator/python/tests"]
+testpaths = ["tests", "generator/python/tests", "eval/tests"]
 pythonpath = ["generator/python", "."]
 
 # The worker package lives under `generator/python`, outside the paths Ruff

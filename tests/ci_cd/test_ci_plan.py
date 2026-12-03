@@ -24,6 +24,7 @@ from tools.ci_cd.ci_plan import JobPlan, Suite, changed_paths, plan, suites_for
         ("tests/ci_cd/test_check_fanout.py", {Suite.PYTHON}),
         ("tools/ci_cd/check_dont_say.py", {Suite.PYTHON}),
         ("tests/manual_verification/test_dataset_browser.py", {Suite.PYTHON}),
+        ("eval/runner.py", {Suite.PYTHON}),
         (
             "docs/dataset/implementation/pipeline/testing/golden/record.json",
             {Suite.GO},

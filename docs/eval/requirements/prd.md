@@ -89,9 +89,9 @@ environment, one `python`.
 
 | Mode | Tools | Environment | The question it answers |
 |---|---|---|---|
-| `no_tools` | `submit` | none | Can the LLM model answer from the prompt alone? |
-| `numpy` | `shell`, `submit` | Python and NumPy, no CadQuery, no network | Does arithmetic or scripting compute limit the answer? |
-| `cadquery` | `shell`, `submit` | Python, CadQuery, and OCP, no network | Does the remaining failure need the CAD kernel, or does it persist? |
+| `no_tools` | `submit_answer` | none | Can the LLM model answer from the prompt alone? |
+| `numpy` | `bash`, `submit_answer` | Python and NumPy, no CadQuery, no network | Does arithmetic or scripting compute limit the answer? |
+| `cadquery` | `bash`, `submit_answer` | Python, CadQuery, and OCP, no network | Does the remaining failure need the CAD kernel, or does it persist? |
 
 `no_tools` is a tool-calling loop with nothing to call except submission. It is
 not a chat-only condition and not a CLI agent.
@@ -105,8 +105,8 @@ reasoning failure.
 | ID | Requirement | Why |
 |---|---|---|
 | `E-R1` | The runner reads the prompt-only view and never passes an answer column, choice pool, tolerance, or gold answer to the LLM model. | A leak invalidates every failure claim. |
-| `E-R2` | The answer is a `submit` tool call. There is no answer file and no final-text scrape. | The submission is the measured interface. |
-| `E-R3` | `shell` runs in a sandbox: no network, read-only mode environment, private writable workspace, no host home, no credentials, bounded CPU, memory, files, and output. | The generated code is untrusted. |
+| `E-R2` | The answer is a `submit_answer` tool call. There is no answer file and no final-text scrape. | The submission is the measured interface. |
+| `E-R3` | `bash` runs in a sandbox: no network, read-only mode environment, private writable workspace, no host home, no credentials, bounded CPU, memory, files, and output. | The generated code is untrusted. |
 | `E-R4` | Every attempt is a ledger row with a status. An infrastructure failure is retried, recorded, and excluded from the success rate. | A provider outage must not read as a hard task. |
 | `E-R5` | The grader owns the score. The runner writes one responses file per trial and shells out to `generator eval grade`. | One scoring predicate, no second implementation. |
 | `E-R6` | A run is identified by its prompt-only hash, LLM model, decoding, mode, mode environment, prompts, tool schemas, task set, sandbox policy, and code commit. | Reproduce or discard. |

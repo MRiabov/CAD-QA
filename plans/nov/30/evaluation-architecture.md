@@ -2,12 +2,17 @@
 
 # Evaluation architecture — discussion record, 2026-11-30
 
-**Status:** working plan, 2026-11-30. This file records the evaluation
-architecture discussion: what was decided in conversation, what was tested on
-the host, and what is still open. It owns no contract. The canonical evaluation
-material contract remains
+**Status:** working plan, 2026-11-30. Implementation update 2026-12-03:
+`E4`–`E8` exist and are tested for the scripted path and were exercised live in
+all three modes; `E2`'s sandbox adapter and `E3`'s two mode environments are
+verified; `E9` (canary and promotion) remains. This file
+records the
+evaluation architecture discussion: what was decided in conversation, what was
+tested on the host, and what is still open. It owns no contract. The canonical
+evaluation material contract remains
 [`evaluation.md`](../../../docs/dataset/implementation/evaluation.md); the
-runner contract does not exist yet.
+runner contract is
+[`runner.md`](../../../docs/eval/implementation/runner.md).
 
 **Why now.** The dataset P0 work is close to a release, and the owner does not
 plan to train a model. Evaluation therefore stops being "does training on
@@ -124,7 +129,7 @@ and a different unit of measurement.
 ### 3.2 Submit tool
 
 One `submit(answer: string)` tool, not one tool per `answer_format`
-([`EV-02`](../../../docs/eval/implementation/decisions.md#ev-02--one-submit-tool-takes-the-answer-as-text)).
+([`EV-02`](../../../docs/eval/implementation/decisions.md#ev-02--one-submit_answer-tool-takes-the-answer-as-text)).
 The string is written verbatim as the response, so the runner never parses an
 answer and a wrong shape stays visible as `unparseable` in the grade.
 
@@ -335,7 +340,8 @@ not extrapolated. The $40 cap is enforced by the runner.
 
 The discussion is settled enough to implement. The transition matrix, failure
 taxonomy, and intervals are computed from the attempts ledger after a run; they
-do not gate the loop. The next work is `E1` (done) and `E2`.
+do not gate the loop. `E1` is done, and `E2`, `E3`, and the live-provider check
+are verified. The next work is `E9` (the canary and promotion).
 
 ## 6. Open decisions
 
@@ -355,13 +361,13 @@ do not gate the loop. The next work is `E1` (done) and `E2`.
 | ID | Work | Pass condition |
 |---|---|---|
 | `E1` | Write the runner contract (modes, tools, materialization, attempts, run record) | Done 2026-12-01: [`docs/eval/implementation/runner.md`](../../../docs/eval/implementation/runner.md) names every artifact and its schema. |
-| `E2` | Build the sandbox adapter (`llm-sandbox` or custom `bwrap`) | Network unreachable, write outside the workspace fails, memory/process limits enforced, output capped, no host credentials. |
-| `E3` | Build the two mode environments with pinned lockfiles | `numpy` imports NumPy and cannot import CadQuery; `cadquery` imports CadQuery; both are read-only at runtime. |
-| `E4` | Materialize task directories from `prompt-only.parquet` | Task dir contains the prompt, format, schema version, instruction, and an empty workspace; no gold or private column. |
-| `E5` | Implement the tool loop and the `shell` / `submit` tools | A fake model can call `shell`, then submit, and the answer text is serialized to `responses.jsonl`. |
-| `E6` | Add attempts ledger, run manifest, and resume | An interrupted run resumes without repeating completed tasks; infrastructure failures are distinguishable from model failures. |
-| `E7` | Wire `generator eval grade` and the report | Grades are produced by the existing grader; the report slices by hop count, answer format, target category, and mode. |
-| `E8` | Add an end-to-end test with a fake agent | Correct, incorrect, unparseable, and missing each score as expected; no network and no real model. |
+| `E2` | Build the sandbox adapter (`llm-sandbox` or custom `bwrap`) | Partly done 2026-12-03: the `llm-sandbox` bubblewrap adapter is in [`eval/sandbox`](../../../eval/sandbox/llm_sandbox.py) and enforces no network, a read-only host, per-command CPU, address-space, open-file, file-size, and output caps; a 3 GiB allocation fails inside it. Open: an aggregate process-count and memory cap for the whole run, which [`runner.md#7-sandbox`](../../../docs/eval/implementation/runner.md#7-sandbox) marks `[missing]`. |
+| `E3` | Build the two mode environments with pinned lockfiles | Done 2026-12-03: `numpy` (Python 3.12, NumPy 2.5.5) imports NumPy and cannot import CadQuery; `cadquery` (Python 3.12, CadQuery 2.8.0) imports CadQuery and builds a box; both are read-only mounts with install-disabling `pip` shims. |
+| `E4` | Materialize task directories from `prompt-only.parquet` | Done 2026-12-03 in the contract's shape: the runner builds the system instruction and user prompt in memory and never writes a task directory, so no gold or private column can leak; [`runner.md#6-tool-loop`](../../../docs/eval/implementation/runner.md#6-tool-loop) is authoritative. |
+| `E5` | Implement the tool loop and the `bash` / `submit_answer` tools | Done 2026-12-03: a scripted model calls `bash`, then `submit_answer`, and the answer text is written to `responses/trial-000.jsonl`; several calls in one message run as one batch. |
+| `E6` | Add attempts ledger, run manifest, and resume | Done 2026-12-03: an interrupted run resumes without repeating a terminal attempt, and infrastructure failures are separate rows. |
+| `E7` | Wire `generator eval grade` and the report | Done 2026-12-03: a live run produced `grades/trial-000.parquet` through the Go grader and a `report.json` with the slices in [`report.md#3-cells-and-slices`](../../../docs/eval/implementation/report.md#3-cells-and-slices), which supersedes this row's slice list. |
+| `E8` | Add an end-to-end test with a fake agent | Done 2026-12-03: the scripted-provider tests cover correct, incorrect, unparseable, and missing outcomes with no network and no real model. |
 | `E9` | Run the canary (72 tasks × 3 modes × 5 trials), promote failing cells, then report | Measured time, tokens, and failure rates replace the estimates; spend stays under $40. |
 
 ## 8. Evidence

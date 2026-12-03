@@ -84,7 +84,7 @@ def suites_for(path: str) -> frozenset[Suite] | None:
         case _ if path.startswith("contracts/"):
             # The Python validator and the generated Go types both read these.
             return frozenset({Suite.GO, Suite.PYTHON})
-        case _ if path.startswith(("tests/", "tools/")):
+        case _ if path.startswith(("tests/", "tools/", "eval/")):
             return frozenset({Suite.PYTHON})
         case _ if path.startswith("docs/dataset/implementation/pipeline/testing/"):
             # Oracle and golden records are read by the Go stage tests.

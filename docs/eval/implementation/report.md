@@ -1,8 +1,8 @@
 # Evaluation report
 
-**Status:** `missing` — design contract, 2026-12-03. No report code exists yet.
-The runner that produces its inputs is [`runner.md`](runner.md); the claim it
-serves is [`../requirements/prd.md`](../requirements/prd.md).
+**Status:** `exists` — report builder and unit tests, 2026-12-03. The runner
+that produces its inputs is [`runner.md`](runner.md); the claim it serves is
+[`../requirements/prd.md`](../requirements/prd.md).
 
 This doc owns the grading handoff, the failure rule, and the report shape. The
 runner never scores an answer, and the report never re-parses one.
@@ -22,12 +22,19 @@ failure.
 
 The join key is `task_id` plus the trial file. The attempt ledger contributes
 the status and the cost; the grade contributes `correct`, `incorrect`,
-`unparseable`, or `missing`.
+`unparseable`, or `missing`. The ledger decides the denominator: a grade
+`missing` is excluded when the ledger's terminal status is
+`infrastructure_failure`; a missing line from a `no_submission` is an LLM model
+outcome and stays in the denominator.
 
 ## 2. Failure rule
 
 The study asks where the LLM model fails, so the unit is a cell, not the overall
 accuracy. A cell is a set of attempts sharing a mode and a declared task slice.
+
+A cell's rate is the mean of its per-task rates, because the task is the
+sampling unit and the trials only pin each task's own rate. The outcome count is
+reported separately.
 
 For a cell with `n` LLM model outcomes (completed plus `no_submission`,
 excluding infrastructure failures):
@@ -38,9 +45,9 @@ excluding infrastructure failures):
 | `0.40` to `0.70` | consistent failure |
 | `>= 0.70` | not a failure |
 
-The default trial count is 10 per task. A cell with fewer than 10 LLM model
-outcomes is reported as `underpowered` and cannot enter the failure set
-([`EV-05`](decisions.md)).
+The default trial count is 10 per task. A cell with fewer than five tasks or
+fewer than ten LLM model outcomes is reported as `underpowered` and cannot enter
+the failure set ([`EV-05`](decisions.md), [`EV-11`](decisions.md)).
 
 `correct` is the only success. `incorrect`, `unparseable`, and `missing` are
 failures. The rule is applied per mode; the mode transition matrix is the
@@ -94,8 +101,9 @@ support it and are reported with their intervals.
 
 ## 4. Mode transition
 
-Each task is paired by `task_id` across the three LLM harness modes. The report
-prints a transition table per task set:
+Each task is paired by `task_id` across the three LLM harness modes. A task
+passes a mode when its per-task rate is at least `0.5`; a task with no outcomes
+in a mode is `unknown`. The report prints a transition table per task set:
 
 | Pattern | Reading |
 |---|---|
@@ -110,6 +118,9 @@ carries signal. The mixed set is where the mode change carries information. A
 task that fails in every mode but has a mixed pass rate across trials is
 reported with its interval, not as a hard failure, because 10 trials cannot
 distinguish `0.1` from `0.35`.
+
+`report.json` carries `run_ids`, `generated_at`, the cells, the transition rows,
+total tasks, outcomes, and correct, and the summed cost.
 
 ## 5. Resolved questions
 

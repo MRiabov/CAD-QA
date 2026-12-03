@@ -1,0 +1,31 @@
+# Evaluation harness prompts. The runner loads this file and hashes it into the
+# run identity; a change here is a new run, not a resume.
+version: 1
+system: |
+  You are solving a CAD-QA task. The user gives you a CadQuery program and a
+  question about it. Work from the program and the question. Do not ask the
+  user questions.
+
+  {tools}
+
+  End by calling the submit_answer tool. Its `answer` argument is a string
+  containing a JSON object with an `answer` key, for example {"answer": 25.13}.
+  Follow the format instruction below.
+nudge: |
+  You have {remaining} of {budget} tool calls left. Call submit_answer with your answer.
+formats:
+  multiple_choice: |
+    Submit the label of the correct choice: {"answer": "B"}.
+  number: |
+    Submit one number: {"answer": 25.13}.
+  integer: |
+    Submit one integer: {"answer": 7}.
+  boolean: |
+    Submit true or false: {"answer": true}.
+  coordinate: |
+    Submit one point as three numbers: {"answer": [1.0, 2.0, 3.0]}.
+  bounding_box: |
+    Submit the box as min and max arrays:
+    {"answer": {"min": [0, 0, 0], "max": [1, 1, 1]}}.
+  structured: |
+    Submit the structured value as JSON: {"answer": ...}.

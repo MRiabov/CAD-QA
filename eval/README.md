@@ -1,0 +1,83 @@
+# Evaluation runner
+
+The runner invokes an LLM model on the answer-free prompt-only view and writes
+the responses the existing grader consumes. It is a consumer tool: it never
+imports `generator` code and never owns release state. The contract is
+[`docs/eval/implementation/runner.md`](../docs/eval/implementation/runner.md);
+the report contract is
+[`docs/eval/implementation/report.md`](../docs/eval/implementation/report.md).
+
+## Install
+
+```bash
+uv sync --extra eval
+```
+
+The `eval` extra adds `openai` and `llm-sandbox`. The scripted provider and the
+unit tests need neither.
+
+## Smoke test
+
+```bash
+uv run python -m eval run \
+  --provider scripted --mode no_tools \
+  --prompt-only runs/run0001/evaluation/prompt-only.parquet \
+  --trials 1 --limit 2 --out /tmp/opencode/eval-smoke
+```
+
+This needs no network, model, or API key. With `--release` it also grades and
+writes `report.json`; without it the run writes the manifest, attempts, and
+responses only.
+
+## Real run
+
+```bash
+uv run python -m eval run \
+  --prompt-only runs/run0001/evaluation/prompt-only.parquet \
+  --release runs/run0001/releases/<release_id>/release.parquet \
+  --mode numpy \
+  --model eval/configs/example.toml \
+  --mode-env ~/.local/share/cadqa/envs/numpy \
+  --split test --trials 10 --limit 72 \
+  --max-cost-usd 40 \
+  --out eval/runs/<run_id>
+```
+
+`--provider openai` is the default. The model config names the API-key
+environment variable; the key is never stored. For a batch study set
+`service_tier = "flex"` in the model config: the endpoint bills that work
+cheaper and may hold a request for up to ten minutes before answering 429, which
+the runner retries. Attempts run 100 at a time by default; `--workers` changes
+that.
+
+## Mode environments
+
+The two compute modes need a prepared, read-only Python 3.12 environment built
+from this repository's `uv.lock`. Build once:
+
+```bash
+ENVS=~/.local/share/cadqa/envs
+uv venv --python 3.12 "$ENVS/numpy"
+uv pip install --python "$ENVS/numpy/bin/python" 'numpy==2.5.5'
+UV_PROJECT_ENVIRONMENT="$ENVS/cadquery" uv sync --no-install-project \
+  --no-default-groups --extra cadquery --python 3.12
+```
+
+The `numpy` environment has NumPy and no CadQuery; the `cadquery` environment
+has CadQuery and OCP. Both are mounted read-only, get no network, and carry a
+`pip` shim that refuses installs, so the model cannot change its environment.
+
+## Tests
+
+```bash
+uv run pytest -q eval/tests
+```
+
+## Current limits
+
+- The runner runs the requested `--trials`; the five-trial canary and promotion
+  are not automated yet.
+- The sandbox limits each command, not the run as a whole: there is no aggregate
+  cgroup memory or process-count cap yet.
+- The predicate/operation report slice is absent until the release carries
+  `clue_operations` or a sidecar provides them.
