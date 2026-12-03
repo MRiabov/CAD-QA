@@ -221,7 +221,8 @@ clue-count measure measures 8 or 9 here.
 
 **Measurement (2026-12-03, current `main`, P1 scope, steps 1–10).** The
 constructor is `03b-m3-v12` and the graph builder is 8 (`P1-W6`). At the shipped
-64-fact trim the fixture set supports steps 1–8 and **no cell at 9 or 10**: the
+previous 64-fact trim the fixture set supported steps 1–8 and **no cell at 9 or
+10**: the
 step-9 rows are 22 `unknown_budget`, 14 `no_valid_construction`, and 1
 `target_not_identifiable`, and step 10 has the same 0 supported with 21
 `unknown_budget`. Raising only `max_construction_facts`, with the shipped
@@ -229,11 +230,11 @@ step-9 rows are 22 `unknown_budget`, 14 `no_valid_construction`, and 1
 
 | `max_construction_facts` | Step 9 supported | Step 10 supported |
 |---|---|---|
-| 64 (shipped) | 0 | 0 |
+| 64 (previous) | 0 | 0 |
 | 128 | 11 | 8 |
 | 256 | 12 | 10 |
 | 512 | 12 | 10 |
-| 1,024 | 12 | 12 |
+| 1,024 (adopted) | 12 | 12 |
 | 4,096 | 12 | 12 |
 
 Each count is supported marginal rows out of 37. The only supported target
@@ -260,30 +261,25 @@ are recorded in
 
 **Why it is still open.** The 2026-12-03 sweep answers the vocabulary half:
 steps 9 and 10 are constructible on the current `P1-W6` vocabulary once
-`max_construction_facts` is 1,024, and the shipped 64-fact trim is the policy
-value that hides them. The remaining 20 `unknown_budget` rows across steps 9 and
-10 at 1,024 stop on the 20,000-expansion cap, so the search budget is the second
-lever, not the clue vocabulary. The multi-step reference adds the
-`named_reference_set` reduction form on the same fixture set: the checked-in
-table's steps 1–5 support it at 3–4, and a derivation at the 7-step tier
-constructs a witness from `polyline-bracket`
-(`TestNamedReferenceSetSupportAtStepSeven`). It remains the route past the
-target's distinct-answer bound, and it is `P1-W7` in the
+`max_construction_facts` is 1,024. The owner adopted the 1,024-fact cap on
+2026-12-03 (P1 scope constants version 6). The remaining 20 `unknown_budget`
+rows across steps 9 and 10 at 1,024 stop on the 20,000-expansion cap, so the
+search budget is the second lever, not the clue vocabulary, and it is the
+`HD2`/`HD3` work. The multi-step reference adds the `named_reference_set`
+reduction form on the same fixture set: the checked-in table's steps 1–5 support
+it at 3–4, and a derivation at the 7-step tier constructs a witness from
+`polyline-bracket` (`TestNamedReferenceSetSupportAtStepSeven`). It remains the
+route past the target's distinct-answer bound, and it is `P1-W7` in the
 [implementation plan](../../../../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list).
-The two owner calls are now the fact-cap adoption (with the
-`constructor_version` bump and cold run it invalidates) and whether the support
-probe measures the release pool as well as the six fixtures.
+The support probe over the release pool is `HD6`.
 
 **What a resolution must settle.** Whether a declared step with no supported row
-is an `03a` input error, whether the release claims 8–9 now, and whether the
-fact cap is raised to 1,024 or the tail waits for `P1-W7` and the search-budget
-work.
+is an `03a` input error, whether the release claims 8–9 now, and whether a cold
+run at the adopted cap records 9 and 10.
 
-**To close it.** Either the owner adopts the 1,024-fact cap and a cold run
-records 9 and 10, or the owner records that the tier stays `unknown_budget`
-and the release claims the highest contiguous supported tier. Steps 8 and 9 are
-supported at 1,024 and recorded, so the former "claims 1–7" fallback no longer
-applies.
+**To close it.** A cold run at 1,024 records 9 and 10, and the remaining
+`unknown_budget` rows are carried by `HD2`/`HD3`. Steps 8 and 9 are supported at
+1,024 and recorded, so the former "claims 1–7" fallback no longer applies.
 
 ## Resolved questions
 

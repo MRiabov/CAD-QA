@@ -1,8 +1,9 @@
 # Implementation-scope constants for P1.
 #
-# P1 has not been measured separately. These are the P0 values carried
-# forward unchanged, so a P1 run uses the same limits until a P1
-# measurement replaces one entry and bumps this file's version.
+# Most P1 values are the P0 values carried forward unchanged, so a P1 run uses
+# the same limits until a P1 measurement replaces one entry and bumps this
+# file's version. The exception is `max_construction_facts`, set to 1,024 by
+# the 2026-12-03 P1 tail measurement (version 6).
 #
 # One file per implementation scope. The contract is
 # docs/dataset/implementation/scope-constants.md. The run manifest records this
@@ -22,9 +23,17 @@
 # values are confirmed
 # as the work budgets, and each distribution records how often its bound binds.
 # The probe constants stay contract defaults; no pass has varied them.
+#
+# Version 6 adopts `max_construction_facts: 1024` for P1. The 64 value was
+# censored at its cap; at the shipped 20,000-expansion budget the P1 support
+# derivation supports no step-9 or step-10 cell at 64 and 12 marginal rows at
+# each at 1,024. A step-9-only dev run at 1,024 constructs 83 tasks. The entry
+# is a deliberate work limit, not a measured quantile: the run's fact counts
+# still reach the new cap (p90 1,024), so HD1's staircase supplies the measured
+# value later.
 
 schema_version: 1
-version: 5
+version: 6
 implementation_scope: p1
 
 measured_from:
@@ -103,21 +112,17 @@ constants:
       maximum: "1026"
       sha256: "46bb124464284d16993725c890d9671cdb3084743891d1192f5de761380b4924"
 
-  # The search considers at most 64 facts, so the observed maximum is the bound
-  # itself; 21,870 of 40,041 attempts (54.6%) reach it. The cap is the measured
-  # work bound, and the yield report is the evidence that it is sufficient.
+  # Adopted 2026-12-03 as a P1 policy limit, not a measured quantile. The old
+  # 64 was censored at its own cap: 21,870 of 40,041 attempts reached it. At
+  # 1,024 the fixture support derivation decides steps 9 and 10 (12 marginal
+  # rows at each) at the shipped 20,000-expansion budget. The 2026-12-03
+  # step-9 run's 383 cost samples have p50 786 and p90 1,024, with 104 at the
+  # cap, so the fact count is still censored; HD1's staircase replaces this
+  # value with a measured one.
   max_construction_facts:
-    value: 64
-    source: measured
-    distribution:
-      statistic: p90
-      sample_size: 40041
-      minimum: "0"
-      p50: "64"
-      p90: "64"
-      p99: "64"
-      maximum: "64"
-      sha256: "646b76deebfdd4f655ef08a8dee528357f4e387ac4f6c9f7314e73d9adf727c9"
+    value: 1024
+    source: contract_default
+    distribution: null
 
   # Most searches are cheap (p50 52, p90 3,000). 1,527 attempts (3.8%) reach the
   # 20,000 cap, so their recorded count is the censoring point, not the work they

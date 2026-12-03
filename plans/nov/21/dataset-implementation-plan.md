@@ -1178,10 +1178,11 @@ steps 1–7 and marked every step-8 to step-10 row `unknown_budget`, so 8–10 w
 undecided on the 20k cap rather than proven absent: the rows that read as absent
 were a search defect (the request ended at the first candidate that reached the
 cap, in row order), and fixing it moved the table from six steps to seven. The
-condition-count measure now supports steps 8 and 9, so step 10 alone carries the
-tail's two prices, and both are owner calls: a `max_cover_expansions` increase
-is a `scope-constants` and `constructor_version` change that invalidates
-definitions, and `P1-W7` adds the axis instead. The
+condition-count measure supported steps 8 and 9 on 2026-12-01. The owner adopted
+`max_construction_facts: 1024` on 2026-12-03 (P1 scope constants version 6),
+which supports 9 and 10 at the shipped 20,000-expansion budget; the remaining
+`unknown_budget` rows are the search-budget work, and `P1-W7` adds the axis past
+the target's distinct-answer bound. The
 cause is mainly positional: most facts fix one centroid
 coordinate, and a second threshold on the same axis is subsumed by the first
 (`DS-REQ-34`), so X, Y, and Z each buy about one necessary clue. The owner

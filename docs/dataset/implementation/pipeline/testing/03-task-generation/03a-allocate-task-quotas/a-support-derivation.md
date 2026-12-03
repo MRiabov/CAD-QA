@@ -95,8 +95,8 @@ input error. The step set is policy, not a scope constant
 ([`DS-ADR-28`](../../../../decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants)).
 
 **Blocked by [`03a Q1`](../../../../open-questions.md#p1):** on current `main`
-at the shipped 64-fact trim the six fixtures support steps 1–8 and no cell at 9
-or 10; at 1,024 facts they support 12 marginal rows at both 9 and 10
+at the previous 64-fact trim the six fixtures supported steps 1–8 and no cell at
+9 or 10; at 1,024 facts they support 12 marginal rows at both 9 and 10
 ([`a-support-derivation.md`](../../../03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided)).
 The test's declared-step rows are provable at 1,024 and not at 64; the tier
 stays open until the owner adopts the fact cap.

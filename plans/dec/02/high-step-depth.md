@@ -32,12 +32,12 @@ and the `P1-W1` tier work. It does not change the release claim by itself: the
   10-step definitions with five task clues each and inline references only. No
   new clue type, reference form, or answer meaning is needed.
 - The 2026-12-03 re-measurement on current `main` (`P1-W6`, constructor
-  `03b-m3-v12`, graph builder 8) changes the size of that claim. At the shipped
-  64-fact trim the fixture support table now stops at **step 8**: 0 supported
-  cells at 9 and 0 at 10. Raising only `max_construction_facts` restores 12
-  supported cells at **both 9 and 10** by 1,024 facts, at the same 20,000
-  expansion budget and the same support-derivation wall time. `P1-W6` did
-  expand the vocabulary; the shipped fact trim is what hides it.
+  `03b-m3-v12`, graph builder 8) changes the size of that claim. At the previous
+  64-fact trim the fixture support table stopped at **step 8**: 0 supported
+  cells at 9 and 0 at 10. `max_construction_facts: 1024`, adopted on 2026-12-03
+  (P1 scope constants version 6), restores 12 supported cells at **both 9 and
+  10** at the same 20,000 expansion budget and the same support-derivation wall
+  time. `P1-W6` did expand the vocabulary; the 64-fact trim was hiding it.
 - The immediate blocker is **fact selection**, not capacity:
   `../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/facts.go::factsTrueOf`
   keeps the 64 *narrowest* facts per witness, and a deep chain needs a
@@ -145,11 +145,11 @@ shipped 20,000-expansion budget, and only `max_construction_facts` varied:
 
 | `max_construction_facts` | Step 9 supported | Step 10 supported |
 |---|---|---|
-| 64 (shipped) | 0 | 0 |
+| 64 (previous) | 0 | 0 |
 | 128 | 11 | 8 |
 | 256 | 12 | 10 |
 | 512 | 12 | 10 |
-| 1,024 | 12 | 12 |
+| 1,024 (adopted) | 12 | 12 |
 | 4,096 | 12 | 12 |
 
 Each cell is the count of supported marginal rows out of 37. The step-9 and
@@ -178,14 +178,14 @@ the current mask. It is not sufficient on its own for the largest graphs.
 `03a` does not invent a step:
 `../../../generator/internal/stages/03-task-generation/03a-allocate-task-quotas/allocate_task_quotas.go::Run`
 sets the plan maximum to `support.steps[len-1]`, the highest step with any
-supported cell. In `run0001` the plan stopped at 9; on current `main` at the
-shipped 64-fact trim it stops at **8**, because the fixture derivation has no
-supported step-9 or step-10 cell. No request ever reaches the constructor, so a
-step-9-only plan fails at `03a` before construction. This is the correct
-behaviour under the current contract (`DS-ADR-28`: a declared step must have a
-supported row), but it means a fixture-set observation silently becomes the
-release ceiling; at 1,024 facts the same table supports 9 and 10, so the ceiling
-is the policy constant, not the vocabulary.
+supported cell. In `run0001` the plan stopped at 9; at the previous 64-fact trim
+it stopped at **8**, because the fixture derivation had no supported step-9 or
+step-10 cell. No request ever reaches the constructor, so a step-9-only plan
+failed at `03a` before construction. This is the correct behaviour under the
+current contract (`DS-ADR-28`: a declared step must have a supported row), but
+it means a fixture-set observation silently becomes the release ceiling; at the
+adopted 1,024 facts the same table supports 9 and 10, so the ceiling was the
+policy constant, not the vocabulary.
 
 ### 3.4 The named-set depth axis is capped and unused
 
@@ -209,7 +209,7 @@ current ceiling.
 
 The 2026-12-03 re-measurement found four things:
 
-1. **At the shipped 64-fact trim, the fixture support boundary moves down to
+1. **At the previous 64-fact trim, the fixture support boundary moves down to
    step 8.** P1 scope, 37 marginal rows, 20,000 expansions: 0 supported at 9
    (22 `unknown_budget`, 14 `no_valid_construction`, 1
    `target_not_identifiable`) and 0 at 10. With `run0001`'s v8 code the same
@@ -248,10 +248,10 @@ run should yield roughly 800 step-9 tasks, comfortably above the 134 tasks a
 `[unverified — needs a full-pool run]`; it is the next measurement, not a
 result.
 
-The practical consequence for the tail: `max_construction_facts` at 1,024 is
-the first policy change that restores 9 and 10 on the support gate. It is not
-the end state — the remaining `unknown_budget` rows still need the memo and
-shape-directed search (`HD2`, `HD3`) — but it is the change that makes a
+The practical consequence for the tail: `max_construction_facts: 1024` is
+adopted (P1 scope constants version 6), so the support gate admits 9 and 10. It
+is not the end state — the remaining `unknown_budget` rows still need the memo
+and shape-directed search (`HD2`, `HD3`) — but it is the change that makes a
 reliable step-9 measurement possible today.
 
 ## 4. The proposed depth model
@@ -315,7 +315,7 @@ fixed constant. The depth formula and the cost cap are part of
 
 | Item | What it does | Pass condition |
 |---|---|---|
-| `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type), and re-measure `max_construction_facts` with the cap lifted. The 2026-12-03 sweep already shows 1,024 restores the fixture tail at the shipped expansion budget; this item makes that a measured constant instead of a measurement override | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not censored; the change is a `ConstructorVersion` bump |
+| `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type). The 1,024 policy value is adopted (P1 scope constants version 6); this item replaces it with a measured staircase value and distribution | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not censored; the change is a `ConstructorVersion` bump |
 | `HD2` dead-state memo | Add the `(depth, reference steps, surviving mask)` memo to `cover.go::chainSearch.descend` | The same cells construct at no more expansions than the current search; a cell with a proven `no_cover` stays proven; a memo-hit counter is recorded |
 | `HD3` shape-directed search | Enumerate feasible shapes for the requested step count, search each under its own budget, and record the shape in the stop detail | A 10-step request names a shape and either constructs or records the failing shape; the search does not walk clue counts with one shared budget |
 | `HD4` named-set depth | Replace the two fixed caps with a request- and set-size-driven rule and a measured cost cap; keep one reader per set | A three-condition set constructs and counts three steps; a 10-step task on a target with fewer than six distinct answers constructs from a set chain; `MC-117`'s depth questions are answered in `a-construction.md` |
@@ -367,13 +367,12 @@ definitions, so they land together and are followed by one cold run.
    row, even if the constructor can build more than the planned 1% at step 10.
    *Recommendation: keep the gate unchanged; this plan only makes the tier
    constructible and measurable.*
-5. **The fact cap.** Adopt `max_construction_facts: 1024` in the P1 scope
-   constants now, as the same `ConstructorVersion` bump as `HD1`, or keep 64
-   and use the override only for measurements? *Recommendation: adopt 1,024.*
-   It is the first value that supports every decidable marginal row at steps 9
-   and 10 at the shipped expansion budget, and the support derivation shows no
-   wall-time increase. The shipped 64 is a censored value, not a measurement of
-   the tail.
+5. **The fact cap — adopted 2026-12-03.** `max_construction_facts: 1024` is
+   now the P1 scope constant (version 6). It is the first value that supports
+   every decidable marginal row at steps 9 and 10 at the shipped expansion
+   budget, and the support derivation shows no wall-time increase. The previous
+   64 was a censored value, not a measurement of the tail. `HD1` still replaces
+   it with a measured staircase value and distribution.
 6. **The full-pool run.** The dev pool yields 83 step-9 tasks (12 test), short
    of the eval study's 20-test-task design. A full-pool run is projected at
    about 800 step-9 tasks, but that projection is unverified. Run the full pool

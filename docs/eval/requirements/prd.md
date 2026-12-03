@@ -209,12 +209,12 @@ study's 20-per-tier design; the 9-step cell is reported as `underpowered` (Q4),
 not compensated in `03`.
 
 **Measured 2026-12-03 (supply side).** A step-9-only dev run at the 1,024-fact
-measurement override produced 83 tasks from 25 of 90 programs with graphs (train
-53 / validation 18 / test 12). The dev pool is therefore short of the
+cap (adopted 2026-12-03) produced 83 tasks from 25 of 90 programs with graphs
+(train 53 / validation 18 / test 12). The dev pool is therefore short of the
 20-test-task design; the full pool is projected at about 800 step-9 tasks, but
 that projection is unverified. The 9-step tier is constructible on current
-`main` once the fact cap is raised; the open distribution question is whether
-the release carries enough of it, not whether the constructor can build it.
+`main` at the adopted cap; the open distribution question is whether the release
+carries enough of it, not whether the constructor can build it.
 
 At 7–9 steps every task carries seven to nine clues, so clue-type presence is
 saturated and stops discriminating. The projection reported at those tiers is
