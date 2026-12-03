@@ -239,7 +239,9 @@ generator/
           clues.go                         a-construction.md clue construction
           facts.go                         a-construction.md fact emission
           cover.go                         a-construction.md the depth-first cover
-          validity.go                      a-construction.md validity gates and the P1 shortcut rule
+          validity.go                      a-construction.md validity gates
+          geometry_requirement.go          a-construction.md the geometry_required flag
+          shortcut_resistance.go           shortcut-resistance.md the P1 answer dependency chain
           answers.go                       b-answer-semantics.md answer step and format
           choices.go                       b-answer-semantics.md the choice pool
           meaning_allocation.go            b-answer-semantics.md spread over supported meanings

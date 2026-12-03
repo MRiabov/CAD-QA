@@ -1201,6 +1201,13 @@ derivation at the 7-step tier constructs a witness from `polyline-bracket`
 open
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
 
+**State (2026-12-03).** `P1-W5` is implemented: `03b` evaluates
+`evaluateShortcutResistance` for a P1 or P2 run, records the count, topology
+flag, verdict, and reason, and rejects a shape-required definition whose verdict
+is `fail` or `unknown`. The requirement, the closed topology list, and the
+`r5-v1` policy are in
+[`shortcut-resistance.md`](../../../docs/dataset/requirements/shortcut-resistance.md).
+
 **State (2026-12-02).** `P1-W1` has the scheduler and ledger assertion at 6–10
 scheduled as `RB6` in
 [`task-balancing-work-list.md`](../30/task-balancing-work-list.md). The
@@ -1215,7 +1222,8 @@ are in
 Its registry writer is part of `P0-W6b` and its cumulative reader is unbuilt.
 The same balance work unblocks `P0-W7`: the P0 release cannot sample every
 target category, `operation` among them, until the mix is spread.
-`P1-W4` is not a submission blocker. `P1-W5` is unbuilt. `P1-W6` is partial:
+`P1-W4` is not a submission blocker. `P1-W5` is implemented (2026-12-03).
+`P1-W6` is partial:
 the aggregation extreme and rank clues, the aggregated reference, the rank
 answer, and the feature removed-material volume answer are constructed and
 rendered, and their verified gold records are constructor oracles. One named

@@ -295,8 +295,9 @@ closed in the 2026-11-25 benchmark-program-set pass.
   `TestCoverSearchReportsBudgetExhaustion`; validity completeness, geometry
   requirement, clue capability, answer projection once, and probe deficit each
   have a named Go test; the margin, prompt-ambiguity, and necessary-clue-bound
-  rows are no longer partial. `test_03b_shortcut_resistance` is the only
-  remaining missing row, and it is P1.
+  rows are no longer partial. `test_03b_shortcut_resistance` is implemented by
+  the `Test03bShortcutResistance*` suite (2026-12-03), so the table has no
+  remaining missing row.
 - `MC-104` — `AnswerParameter` has a `position_point` group with a `point_kind`
   (face centroid, edge length centroid, vertex point, region centroid,
   solid-state centroid), included in `definition_sha256`. `04` renders the

@@ -116,6 +116,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 	}
 	pass := newConstructionPass(graph, program, input.Plan, input.ConstructionSeed, attemptLimit, input.Limits)
 	pass.attemptsBlocked = attemptsBlocked
+	pass.scope = input.ImplementationScope
 	pass.memo = input.memo
 	outcome := programOutcome{counts: map[capabilityCell]*capabilityCount{}}
 	bookkeeping := newPromptBookkeeping()

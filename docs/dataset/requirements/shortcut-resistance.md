@@ -1,7 +1,8 @@
 # Shortcut resistance
 
-**Status:** proposed, 2026-11-25; the gold-task review was added 2026-12-02.
-P1 requirement spec for R-5.
+**Status:** accepted, 2026-12-03; the gold-task review was added 2026-12-02.
+P1 requirement spec for R-5. The `03b` quality gate is implemented by
+`evaluateShortcutResistance` and `Test03bShortcutResistance*`.
 
 ## Purpose
 
@@ -37,11 +38,29 @@ The **answer dependency chain** is the set of distinct operations that produce
 or change the measured answer subject:
 
 - the operation that produced the subject's containing state;
-- the state chain from the subject's first appearance to the final state;
-- every operation that changes the subject's fingerprint.
+- every earlier solid state producing operation in that state's sequence, from
+  the first state to the containing state;
+- every operation that produced the state in which the subject's fingerprint
+  changed.
 
 The chain is resolved from the CAD graph's operation provenance. It is not a
 symbolic interpretation of the program, and it does not evaluate geometry.
+
+The **subject's containing state** is the solid state the measured entity
+belongs to: a face, edge, vertex, region, feature, operation, or CadQuery
+selector result resolves to the state it was recorded in; a solid-state subject
+is the state itself. The chain is the state chain of that containing state: the
+operation that produced it and every earlier solid state producing operation
+in the state sequence.
+
+P0 and P1 use independent topology per solid state and no cross-state entity
+identity (`graph-content.md` Q1), so an entity in an earlier state is a
+different entity with its own fingerprint. A "change to the subject's
+fingerprint" is therefore a new entity in a new state, and the operation that
+produced that state is the operation in the chain. The check does not link
+entities across states; the state-sequence prefix is the conservative floor,
+because it cannot miss an ancestor operation. The cost is the known false pass
+of a multi-operation closed form, which the P1 report states rather than hides.
 
 ### Topology dependency
 
@@ -147,11 +166,25 @@ evidence; a new record with a literal answer is rejected under this review.
 - `dependency_operation_min` is provisional `3`. It is part of the check
   version, not a PRD constant; the P1 report records the distribution so the
   threshold can move without a graph rebuild.
-- `max_dependency_operations` caps the walk. A chain above it is `unknown` with
+- `max_dependency_operations` is `64`. A chain above it is `unknown` with
   reason `closure_cap`.
-- The topology-changing operation class is a closed list. Adding an operation is
-  a check-version change, not a silent edit.
-- The check version also covers the closure rule and the validity detail shape.
+- The topology-changing operation class is the closed list
+  `union`, `cut`, `intersect`, `combine`, `fuse`, `add`, `cutBlind`,
+  `cutThruAll`, `hole`, `cskHole`, `cboreHole`, `fillet`, `chamfer`, `shell`,
+  `split`, `clean`, and `rarray`. These are the boolean operations, the
+  state-producing modifiers that add, remove, merge, split, or reorder
+  boundary entities, and the assembly operations that merge solids. Primitive
+  and other solid construction (`box`, `cylinder`, `sphere`, `extrude`, `loft`,
+  `sweep`, `revolve`, `twistExtrude`, `text`), transforms (`translate`,
+  `rotate`, `mirror`), workplanes, sketches, paths, selectors, and accessors are
+  not in the class. Adding a method is a check-version change, not a silent
+  edit.
+- The check version `r5-v1` covers the operation floor, the walk cap, the
+  topology class, the closure rule, the verdict spelling, and the validity
+  detail shape. The validity detail is the stable string
+  `verdict=<verdict> count=<n> topology=<true|false> reason=<code>`.
+- The P1 and P2 gates run only when the run's `implementation_scope` is `p1` or
+  `p2`; a P0 run records no entry.
 
 ## Storage and cost
 
@@ -189,11 +222,15 @@ The check is accepted when:
 - a gold record rejected under the gold-task review names that reason in its
   rejection and is not vocabulary evidence.
 
+**Verification.** `Test03bShortcutResistanceVerdicts` pins the four verdicts and
+the chain arithmetic, `Test03bShortcutResistanceSubjectStates` pins the subject
+resolution, and `Test03bShortcutResistanceRejectsAtConstruction` pins the
+failure row, the accepted detail, and the P0 absence.
+
 ## Open questions
 
 - **Q1.** Is `dependency_operation_min = 3` the right threshold, or should it be
   set from the Phase 2 baseline?
-- **Q2.** Which CadQuery methods belong to the closed topology-changing list?
 - **Q3.** Does the P1 release report use the rejection count as a release gate,
   or only report it?
 - **Q4.** Does a rejected definition feed back into `03b`'s cover search, or
@@ -206,6 +243,11 @@ The check is accepted when:
   is recorded as a gap instead. `P1-W6` needs the answer before it can decide
   whether a constructor attempt on such a cell is a failure row or simply not a
   request.
+
+## Resolved questions
+
+- **Q2.** Resolved 2026-12-03. The closed topology-changing list is the
+  `Policy` list, and adding a method is a check-version change.
 
 ## Decisions
 

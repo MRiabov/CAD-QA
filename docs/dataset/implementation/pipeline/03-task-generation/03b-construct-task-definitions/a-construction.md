@@ -432,7 +432,7 @@ flag. Because it is derived from `task_clues`, `answer_meaning`, and
 ## Shortcut resistance
 
 R-5 is P1 (`TG-12`). The `shortcut_resistance` validity rule calls the
-standalone `evaluate_shortcut_resistance` function over the definition's answer
+standalone `evaluateShortcutResistance` function over the definition's answer
 evidence and the `CadGraph`. The requirement, the answer dependency chain, the
 topology class, the verdicts, and the policy are in
 [`shortcut-resistance.md`](../../../../requirements/shortcut-resistance.md).
@@ -443,7 +443,26 @@ the program AST, and does not store the chain. It lives in the `03b` package as
 `shortcut_resistance.go`; it moves to a shared package only when a second
 consumer appears.
 
-A P0 run does not evaluate the rule and records no entry. A P1 run evaluates it:
+The chain is the state chain of the subject's containing solid state: the
+operation that produced it and every earlier solid state producing operation
+in the state sequence. A face, edge, vertex, region, feature, operation, or
+CadQuery selector result resolves to its recorded `StateID` or to the state its
+producing operation created. P0 and P1 use independent topology per solid state
+and no cross-state identity, so the state-sequence prefix is the conservative
+floor; an entity in an earlier state is a different entity, not a fingerprint
+change to link. The subject's containing state is not necessarily the final
+state: an intermediate solid-state subject stops the chain at its own state.
+
+The validity detail is the stable string
+`verdict=<verdict> count=<n> topology=<true|false> reason=<code>`. The reason is
+a short code (`operation_floor`, `topology_dependency`,
+`below_min_without_topology`, `geometry_not_required`, `subject_unresolved`,
+`state_unresolved`, `operation_unresolved`, or `closure_cap`), never a sentence
+or a source variable.
+
+The pass carries the run's `implementation_scope` as `Input.ImplementationScope`
+and `constructionPass.scope`. A P0 run does not evaluate the rule and records no
+entry; an empty scope is a P0 caller. A P1 or P2 run evaluates it:
 
 - `not_applicable` when `geometry_required` is false;
 - `pass` when the chain has at least `dependency_operation_min` operations or a

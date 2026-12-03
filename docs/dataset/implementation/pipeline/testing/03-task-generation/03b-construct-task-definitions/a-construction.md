@@ -79,7 +79,7 @@ are true; a task whose only clues are provenance and whose answer is an identity
 is false. A stored value that disagrees fails `geometry_required_recorded`.
 
 `test_03b_shortcut_resistance` — P1 only. The constructor calls the standalone
-`evaluate_shortcut_resistance` and records one validity check:
+`evaluateShortcutResistance` and records one validity check:
 
 - a one-operation box volume fails `shortcut_resistance` and writes a failure
   row; the definition is not persisted;
@@ -229,7 +229,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_property_over_constructed_definitions` | `Test03bPropertyOverConstructedDefinitions`. |
 | `test_03b_predicate_margin` | `Test03bPredicateMarginConstructedRows` covers the constructed predicate ranges and the membership margin; `TestMeasurementFactsUseMarginSafeMidpoints` covers the fact thresholds. |
 | `test_03b_geometry_required` | `Test03bGeometryRequired`. |
-| `test_03b_shortcut_resistance` | missing — P1. |
+| `test_03b_shortcut_resistance` | `Test03bShortcutResistanceVerdicts`, `Test03bShortcutResistanceSubjectStates`, and `Test03bShortcutResistanceRejectsAtConstruction`. |
 | `test_03b_redundant_clue_rejected` | `TestNonNarrowingClueIsRejected` and `TestCoverSearchRefusesToPad`. |
 | `test_03b_operation_measurement_facts` | `TestOperationMeasurementFactsSurviveMissingCandidates` covers the subset fact and the threshold extension. |
 | `test_03b_first_cover_harvest` | `TestCoverSearchHarvestsFirstCoverWhenWanted` covers the search-level harvest and the no-demand case; `TestHarvestStepsUseTheExactRows` covers the row and program-capacity gate; `Test03bHarvestAtPassLevel` covers the pass-level definition emission. |
@@ -254,12 +254,13 @@ records in
 [`oracles/task-construction/`](../../oracles/task-construction/README.md), and
 the property half is `assertOracleProperties`. `P0-W4a` closes only when every
 `missing` row in this table has a passing test or a recorded contract rename.
-The table has one remaining `missing` row, `test_03b_shortcut_resistance`, which
-is a P1 rule and is not part of this milestone. The five tests the milestone
-closed — validity record completeness, geometry requirement, clue capability,
-answer projection once, and probe deficit — are the rows that were `missing` for
-`P0-W4a`; the constructed-row margin, disagreeing-answer prompt, and
-`m`-distinct-answer bound rows are no longer partial.
+The table has no remaining `missing` row: `test_03b_shortcut_resistance` was the
+last, a P1 rule outside the `P0-W4a` milestone, and it is now implemented. The
+five tests the milestone closed — validity record completeness, geometry
+requirement, clue capability, answer projection once, and probe deficit — are
+the rows that were `missing` for `P0-W4a`; the constructed-row margin,
+disagreeing-answer prompt, and `m`-distinct-answer bound rows are no longer
+partial.
 
 `TestUnlabeledKindsNeverNameAFact` — a `face_surface_kind` of `other` and a
 `profile_kind` of `other` never reach a clue, a filtered reference set, or a

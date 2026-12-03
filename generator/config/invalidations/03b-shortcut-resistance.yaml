@@ -1,0 +1,14 @@
+schema_version: 1
+id: 03b-shortcut-resistance
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v12
+  to: 03b-m3-v13
+when:
+  all: true
+reason: >-
+  a P1 or P2 run adds the shortcut_resistance validity quality gate, so a v12
+  definition was accepted without the answer dependency chain. A P0 run
+  records no gate, but its definition provenance still names the new
+  constructor version.

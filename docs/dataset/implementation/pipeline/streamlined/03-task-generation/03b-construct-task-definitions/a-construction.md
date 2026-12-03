@@ -199,16 +199,19 @@ TRANSFORM:
   the P1 floor; a
   clue step reads it for every clue type except `provenance`
 - P1: `shortcut_resistance` calls
-  `evaluate_shortcut_resistance(definition, graph, policy)` in
-  `shortcut_resistance.go`; it resolves the answer dependency chain from the
-  graph's operation provenance, records the operation count and topology flag,
-  and rejects a shape-required definition whose verdict is `fail` or `unknown`;
-  it stores no chain and does not execute CadQuery (`TG-12`). The rule, the
-  verdicts, and the threshold are in
+  `evaluateShortcutResistance(subject, graph)` in `shortcut_resistance.go`;
+  it resolves the answer dependency chain from the subject's containing state
+  (the operation that produced it and every earlier solid state producing
+  operation in the state sequence), records the operation count and topology
+  flag, and
+  rejects a shape-required definition whose verdict is `fail` or `unknown`; it
+  stores no chain and does not execute CadQuery (`TG-12`). The rule, the closed
+  topology list, the verdicts, and the threshold are in
   [`../../../../../requirements/shortcut-resistance.md`](../../../../../requirements/shortcut-resistance.md).
-- a P0 run does not evaluate `shortcut_resistance` and records no entry; a P1
-  run carries it as a normal check with the count, topology flag, and reason in
-  its detail
+- the pass reads the run's `implementation_scope`; a P0 run does not evaluate
+  `shortcut_resistance` and records no entry, and a P1 or P2 run carries it as a
+  normal check with the count, topology flag, verdict, and reason in its detail
+  (`verdict=… count=… topology=… reason=…`)
 - `validity_record` = `checks` (one entry per named check: name, outcome,
   detail), `answer_equivalent_size` (entries in `answer_equivalent_set`), and
   `same_answer_holds` (whether every entry's answer equals the answer value)

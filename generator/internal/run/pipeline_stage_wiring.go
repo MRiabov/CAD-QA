@@ -368,6 +368,7 @@ func (e *environment) pipelineStage03b(ctx context.Context) (pipelineStageResult
 	}
 	result, err := construct_task_definitions.Run(ctx, construct_task_definitions.Input{
 		Programs:                  programs,
+		ImplementationScope:       e.manifest.ImplementationScope,
 		Plan:                      plan,
 		OutputDirectory:           shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),
 		FailureDirectory:          shared.PipelineStageFailuresDirectory(e.runDir, iocontracts.Stem03bConstructTaskDefinitions),

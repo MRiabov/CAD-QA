@@ -53,6 +53,7 @@ type constructionPass struct {
 	program         ProgramGraph
 	plan            iocontracts.TaskQuotaPlan
 	seed            int64
+	scope           iocontracts.ImplementationScope
 	stateScope      iocontracts.StateScope
 	stateOperation  *iocontracts.OperationRef
 	projections     map[projectionKey]*projection
@@ -441,11 +442,11 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	// construction-only shortcut. A CAD feature-removed region is not rejected here:
 	// it is the material an operation removes, and the P0 task vocabulary has a
 	// 0-clue removed-material volume record.
+	binding, err := targetBindingFor(p.graph, projected.category, projected.rows[witness].entityKey)
+	if err != nil {
+		return iocontracts.TaskDefinition{}, nil, err
+	}
 	if len(chain) == 0 && projected.category == iocontracts.TargetRegion {
-		binding, err := targetBindingFor(p.graph, projected.category, projected.rows[witness].entityKey)
-		if err != nil {
-			return iocontracts.TaskDefinition{}, nil, err
-		}
 		if binding.RegionSign != nil && *binding.RegionSign == iocontracts.RegionAdded {
 			return iocontracts.TaskDefinition{}, &rejection{
 				reason: "no_cover",
@@ -495,6 +496,18 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		return iocontracts.TaskDefinition{}, &rejection{reason: validity.failedCheck, detail: validity.failedDetail}, nil
 	}
 	validity.record.Checks = append(validity.record.Checks, pass("definition_unique", ""))
+	// shortcut_resistance is the last R-5 rule in the validity table and runs
+	// only for a P1 or P2 run. A P0 run records no entry.
+	if runsShortcutResistance(p.scope) {
+		verdict := evaluateShortcutResistance(shortcutSubject{
+			GeometryRequired: geometryRequiredForChain(chain, projected.meaning),
+			EntityKey:        binding.EntityKey,
+		}, p.graph)
+		if verdict.Verdict != shortcutPass && verdict.Verdict != shortcutNotApplicable {
+			return iocontracts.TaskDefinition{}, &rejection{reason: "shortcut_resistance", detail: verdict.detail()}, nil
+		}
+		validity.record.Checks = append(validity.record.Checks, pass("shortcut_resistance", verdict.detail()))
+	}
 	validity.record.AnswerEquivalentSize = final.count()
 	validity.record.SameAnswerHolds = true
 
@@ -539,10 +552,6 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	possibleCount := possible.count()
 	if len(taskClues) == 0 {
 		possibleCount = 1
-	}
-	binding, err := targetBindingFor(p.graph, projected.category, projected.rows[witness].entityKey)
-	if err != nil {
-		return iocontracts.TaskDefinition{}, nil, err
 	}
 	native := projected.format
 	stateScope := p.stateScope
@@ -722,32 +731,6 @@ func measureForName(name string) iocontracts.MeasurementType {
 		return iocontracts.MeasureVertexCount
 	default:
 		return iocontracts.MeasureCentroid
-	}
-}
-
-// geometryRequired is true when at least one task reasoning step reads the built
-// shape (a-construction.md#geometry-requirement).
-func geometryRequired(clues []iocontracts.TaskClue, meaning iocontracts.AnswerMeaning) bool {
-	for _, clue := range clues {
-		if clue.ClueType != iocontracts.ClueProvenance {
-			return true
-		}
-	}
-	return meaning != iocontracts.AnswerIdentity && meaning != iocontracts.AnswerWorkplaneState
-}
-
-// checkGeometryRequiredRecorded decides the `geometry_required_recorded` rule:
-// the stored flag must equal the flag derived from the solution sequence. It is
-// a rule but not a validity-record check, because `geometry_required` is its own
-// field (a-construction.md#validity-record).
-func checkGeometryRequiredRecorded(stored bool, clues []iocontracts.TaskClue, meaning iocontracts.AnswerMeaning) *rejection {
-	computed := geometryRequired(clues, meaning)
-	if stored == computed {
-		return nil
-	}
-	return &rejection{
-		reason: "geometry_required_recorded",
-		detail: fmt.Sprintf("stored geometry_required is %t, the solution sequence computes %t", stored, computed),
 	}
 }
 

@@ -28,8 +28,10 @@ import (
 // the clue-operation preference, so a v10 definition may state a different clue
 // for the same question. Version 12 adds the P1 aggregation and rank clues, the
 // state operation, and the selected-count answer, so a v11 definition does not
-// carry them.
-const ConstructorVersion = "03b-m3-v12"
+// carry them. Version 13 adds the P1 shortcut_resistance validity quality gate: a P1 or
+// P2 run rejects a shape-required definition below the dependency floor with no
+// topology dependency, so a v12 definition was not checked by it.
+const ConstructorVersion = "03b-m3-v13"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -51,7 +53,11 @@ const AnswerSchemaVersion = "cadqa-answer-v1"
 // part. Accepted and Rejected are the committed rows resume reads: a matching
 // definition_sha256 is skipped, a changed one is appended in this revision.
 type Input struct {
-	Programs                  []ProgramGraph
+	Programs []ProgramGraph
+	// ImplementationScope selects the scope-only validity gates. An empty value
+	// is a P0 run for a caller that predates the scope field; a P1 or P2 run
+	// evaluates shortcut_resistance (shortcut-resistance.md).
+	ImplementationScope       iocontracts.ImplementationScope
 	Plan                      iocontracts.TaskQuotaPlan
 	OutputDirectory           string
 	FailureDirectory          string

@@ -250,7 +250,7 @@ that owns them.
 
 ## TG-12 — R-5 is a P1 quality gate, not a symbolic engine
 
-- **Status:** accepted (2026-11-25).
+- **Status:** accepted (2026-11-25); implemented (2026-12-03).
 - **Context:** R-5 was P0 and phrased as LLM-model behaviour. A per-task check
   of whether an answer is text-derivable would need closed forms for booleans,
   CadQuery selectors, and topology, which is a symbolic CAD kernel. The CAD
@@ -259,13 +259,16 @@ that owns them.
   engine. The check must reject before the definition is persisted; an audit
   after `03b` would persist a task it already knows is shortcut-prone.
 - **Decision:** `03b` runs a P1 `shortcut_resistance` validity rule. It calls
-  the standalone `evaluate_shortcut_resistance(definition, graph, policy)`
-  function in `shortcut_resistance.go`. The function resolves the answer
-  dependency chain from the graph, records the operation count and topology
-  flag, and returns `pass`, `fail`, `not_applicable`, or `unknown`. `fail` and
+  the standalone `evaluateShortcutResistance(subject, graph)` function in
+  `shortcut_resistance.go`; the policy is the closed `r5-v1` record in that
+  file, not a per-call argument, so two callers cannot disagree about the floor
+  or the topology list. The function resolves the answer dependency chain from
+  the subject's containing state, records the operation count and topology flag,
+  and returns `pass`, `fail`, `not_applicable`, or `unknown`. `fail` and
   `unknown` reject a shape-required definition; the failure row names the check
   and carries the count, the topology flag, and the reason. No chain is stored
-  and CadQuery is not executed. A P0 run does not evaluate the rule.
+  and CadQuery is not executed. A P0 run does not evaluate the rule; the pass
+  reads the run's `implementation_scope`.
 - **Consequences:** A shortcut-prone definition is a failure row, not a
   `TaskDefinition`. The release schema and the release-check policy are
   unchanged. The P1 release report counts the rejections and records the
