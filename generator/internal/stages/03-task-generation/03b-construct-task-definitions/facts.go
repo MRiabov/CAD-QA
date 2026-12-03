@@ -313,7 +313,7 @@ func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.Pro
 		return iocontracts.ProvenanceCheck{}, false
 	}
 	return iocontracts.ProvenanceCheck{
-		ValueKind:           "capabilityProfile",
+		ValueKind:           "profile",
 		CadQueryProfileKind: pointerTo(string(attributes.CadQueryProfileKind)),
 		Order:               operation.Order,
 		ProgramLine:         operation.ProgramLine,

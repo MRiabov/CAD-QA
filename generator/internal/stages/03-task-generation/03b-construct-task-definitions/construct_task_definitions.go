@@ -32,8 +32,10 @@ import (
 // P2 run rejects a shape-required definition below the dependency floor with no
 // topology dependency, so a v12 definition was not checked by it. Version 14
 // adds the aggregated read of a named reference set, so a v13 definition
-// cannot state one.
-const ConstructorVersion = "03b-m3-v14"
+// cannot state one. Version 15 fixes the provenance discriminator for a
+// CadQuery profile expression: a v14 definition can carry a value the renderer
+// does not recognize.
+const ConstructorVersion = "03b-m3-v15"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -477,6 +479,8 @@ func canonicalFailureDetail(reason, detail string) string {
 		return "a pinned clue chain uses an unsupported combination"
 	case "geometry_required_recorded":
 		return "the stored geometry requirement disagrees with the solution sequence"
+	case "shortcut_resistance":
+		return "the definition failed shortcut_resistance"
 	}
 	if slices.Contains(validityRuleNames, reason) {
 		return "the definition failed " + reason

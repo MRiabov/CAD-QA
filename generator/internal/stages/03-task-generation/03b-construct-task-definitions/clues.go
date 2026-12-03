@@ -424,7 +424,7 @@ func (g *graphView) provenanceMatches(entity uuid.UUID, check iocontracts.Proven
 			operation.Method == derefText(check.Method) &&
 			operation.Order == check.Order &&
 			operation.ProgramLine == check.ProgramLine
-	case "capabilityProfile":
+	case "profile":
 		for _, cadqueryProfile := range g.usedProfiles(entity) {
 			attributes := g.nodes[cadqueryProfile].Attributes.CadQueryProfile
 			operation, ok := g.creatingOperation(cadqueryProfile)

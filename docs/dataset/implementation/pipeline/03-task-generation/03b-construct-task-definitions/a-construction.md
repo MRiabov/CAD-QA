@@ -650,7 +650,7 @@ Aggregation stays P1 and is not a fact kind.
 | Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | one filtered-reference condition; P0 uses face surface kind and face position, `P0-W4b` adds direction, measured value, and earlier clue | exact relation truth | `dataset.clue.relation` |
 | Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
 | Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference, including the material a CadQuery operation adds or removes (`DS-REQ-47`) | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
-| Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.capability profile` |
+| Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.profile` |
 
 **A fact names only a labelled value.** A categorical feature, a filtered
 reference set, and a provenance expression name only a value that has a label

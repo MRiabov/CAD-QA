@@ -433,6 +433,9 @@ func assertAnswerContract(t *testing.T, definition iocontracts.TaskDefinition) {
 		if provenance.Method == nil && provenance.CadQueryProfileKind == nil {
 			t.Fatalf("clue %d provenance names no operation or capabilityProfile expression", clue.Order)
 		}
+		if provenance.CadQueryProfileKind != nil && provenance.ValueKind != "profile" {
+			t.Fatalf("clue %d profile provenance kind = %q, want profile", clue.Order, provenance.ValueKind)
+		}
 	}
 }
 

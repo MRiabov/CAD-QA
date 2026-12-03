@@ -201,6 +201,35 @@ several clues.
 the set an earlier chain left gets a definition from the search path, and the
 support table records `selected_in_earlier_clue` as supported.
 
+### UF-18 — The shortcut-resistance failure row omits the verdict detail
+
+**Owner docs:**
+[`shortcut-resistance.md` §Rejection](../requirements/shortcut-resistance.md#rejection)
+and
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md#shortcut-resistance).
+**Status:** open.
+
+`shortcut-resistance.md` says a rejected definition's failure row records the
+dependency operation count, the topology flag, and the reason. The failure
+record's dedupe key is `(pipeline_stage, program_id, task_id, input_sha256,
+reason_code)`, and every shortcut-resistance rejection of one program shares
+that key while its count and reason differ, so `detail` cannot vary without
+breaking the merge (`failure-record.md#dedupe-key`). `03b` therefore writes the
+canonical detail `the definition failed shortcut_resistance`; the count,
+topology flag, and reason are not persisted for a rejected definition.
+
+**Observed.** Two plan revisions wrote `verdict=unknown count=0
+topology=false reason=state_unresolved` and `verdict=fail count=2
+topology=false reason=below_min_without_topology` under one failure id, and
+`05` blocked the 2026-12-03 tail-mix dev run with `columns disagree`. The
+canonical detail makes the merge well-defined; the row still omits the three
+fields the requirement asks for.
+
+**Verification.** A rejected definition's failure row carries the dependency
+count, the topology flag, and the reason while repeated rejections still merge
+into one row; or the requirement moves those fields to the ledger stop detail
+and the validity record and drops them from the failure row.
+
 ### UF-16 — The step-capacity bound does not count an aggregated named-set read
 
 **Owner docs:**
