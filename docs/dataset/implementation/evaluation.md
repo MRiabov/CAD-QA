@@ -197,10 +197,11 @@ Verification:
 (cd generator && go test -count=1 ./internal/evaluation/ ./internal/run/)
 ```
 
-## 8. Open questions
+## 8. Resolved questions
 
-- Accuracy by the PRD's `relation_families` and `measurement_scopes` cannot be
-  reported from the current release columns
-  ([`plans/nov/21/paper-promise-audit.md`](../../../plans/nov/21/paper-promise-audit.md#schema-gap-the-evaluation-contract-will-not-fix)).
-  The grader reports per-answer counts only until the release carries those
-  dimensions or a documented derivation exists.
+- Accuracy by the PRD's `relation_families` and `measurement_scopes` is not a
+  separate reporting dimension. The paper-promise audit records the schema gap
+  ([`plans/nov/21/paper-promise-audit.md`](../../../plans/nov/21/paper-promise-audit.md#schema-gap-the-evaluation-contract-will-not-fix));
+  the evaluation analysis unit is the predicate/operation slice
+  ([`eval/report.md`](../../eval/implementation/report.md#3-cells-and-slices)),
+  which subsumes those groupings. **Resolved 2026-12-03.**

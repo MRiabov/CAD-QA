@@ -1,6 +1,6 @@
 # PRD — CAD-QA evaluation
 
-**Status:** draft for owner review, 2026-12-01.
+**Status:** draft for owner review, 2026-12-03.
 
 **What this document is.** The product requirements for evaluating LLM models
 on the CAD-QA release. It states what the measurement must show, at what scale,
@@ -41,44 +41,46 @@ The paper makes three measurable statements.
    fail with NumPy, and pass with CadQuery, or fail in every mode. The pattern
    across the three LLM harness modes is the result, not the average over them.
 3. **The reward is usable.** The grader is deterministic, and the set is not
-   saturated: cells with a mixed pass rate exist, so a policy has something to
-   learn; all-fail cells are hard but inert, and all-pass cells are saturated
-   and carry no signal.
+   saturated: cells with a mixed pass rate exist, so the pass rate on a cell
+   carries signal; all-fail cells are hard but inert, and all-pass cells are
+   saturated and carry no signal.
 
-## 3. Unit of analysis and the five axes
+## 3. Unit of analysis and the slices
 
 A task is one CAD-QA release row: one `task_id`, one prompt, one program, and a
-mixture of clue types. A family is a group of tasks that share a value on one
-of the five task dimensions in
-[`task-structure.md`](../../dataset/requirements/task-structure.md#2-the-dimensions-of-a-task):
+multiset of clue predicates and reference conditions. The analysis unit is that
+multiset. A slice is a group of tasks that contain one predicate or operation;
+the rows overlap, because a task carries several predicates.
 
-| Axis | Per task | P0 values | Study use |
+| Slice | Per task | Values | Study use |
 |---|---|---|---|
-| Task target category | single | 7 | marginal cell |
-| Clue type | one per clue, so a multiset | 3 | overlapping group, diagnostic |
-| Answer meaning | single | 12 | marginal cell, primary family |
-| Answer format | single | 6 | marginal cell |
-| Task reasoning step count | single | 1–10 (P0 1–5) | marginal cell; the study uses 7/8/9 plus a step-1 control |
+| Clue predicate / clue operation | a multiset, one per predicate and reference condition | 9 operations (vocabulary) | primary analysis; overlapping, task-counted |
+| Answer meaning | single | 12 | projection; secondary cell |
+| Answer format | single | 6 | projection; secondary cell |
+| Task reasoning step count | single | 1–10 (P0 1–5) | projection; the study uses 7/8/9 plus a step-1 control |
+| Task target category | single | 7 | coverage only; not a failure cell |
+| Clue type | one per clue, a multiset | 3 | presence/diagnostic, overlapping |
 
-Clue type is the mixed input. A five-step task carries five clue types, so a
-clue-type family overlaps the others and cannot partition the set. It is
-reported as presence (`tasks containing a property clue`, and so on), never as
-a disjoint cell.
+A clue predicate is the condition a clue states; the clue operation is the
+geometric operation that predicate applies
+([`glossary.md`](../../glossary.md#clue-operation)). A task is a multiset of
+both, so a predicate or operation row counts a task once when the task contains
+it, and the rows do not sum to the task count. `answer_meaning`,
+`answer_format`, and the task reasoning step count are single-valued projections
+of the same rows. A failure claim on one of them is a projection result, not a
+family result. `target_category` is a coverage dimension and is not a failure
+cell. Clue type is the coarser projection; it is reported as presence and never
+as a disjoint cell.
 
-The primary family for the failure claim is `answer_meaning`: it is
-single-valued and names a capability a reader recognises, such as centroid
-estimation under `position`. The other single-valued axes are secondary cells.
-An intersection of two axes is descriptive unless it holds at least five tasks.
+A cell is the attempts sharing one mode and one declared slice. A trial is one
+task answered in one mode at one trial index; an attempt is one launch of a
+trial, retried only on an infrastructure failure.
 
-A cell is the attempts sharing one mode and one task group. A trial is one task
-answered in one mode at one trial index; an attempt is one launch of a trial,
-retried only on an infrastructure failure.
-
-The study volume selects tasks to cover the axes, not to fill their Cartesian
+The study volume selects tasks to cover the slices, not to fill their Cartesian
 product. The selection enforces, within each answer meaning, a spread across
 target category, answer format, and the study's step set (7/8/9 plus the step-1
 control), plus a minimum task count per clue type. The selected `task_id` set
-and its axis counts are recorded in the run manifest.
+and its slice counts are recorded in the run manifest.
 
 ## 4. Access conditions
 
@@ -125,10 +127,13 @@ reasoning failure.
 
 ## 7. Scale and budget
 
-The study is capped at **$40** of provider spend. The runner enforces the cap:
-when the cumulative reported cost reaches it, no further attempt is launched
-and the run reports what completed. A cap that lives only in a spreadsheet is
-not a cap.
+The study is capped at **$40** of provider spend, read from the provider's
+reported cost in the response usage (OpenRouter returns `usage.cost`; another
+endpoint may use a different field) and summed over the run. The runner
+enforces the cap: when the cumulative reported cost reaches it, no further
+attempt is launched and the run reports what completed. A cap that lives only
+in a spreadsheet is not a cap. An endpoint that reports no cost is not eligible
+for the study.
 
 Study settings, fixed before the run:
 
@@ -167,9 +172,12 @@ not excluded.
 
 ### 7.2 Canary and promotion
 
-The study runs in two passes on 72 tasks: 12 answer-meaning families with six
+The study runs in two passes on 72 tasks: 12 answer-meaning values with six
 tasks each, balanced across target category and answer format, at step counts
-7, 8, and 9 with a 12-task step-1 control (20 per high tier).
+7, 8, and 9 with a 12-task step-1 control (20 per high tier). Each value
+contributes five high-tier tasks and one step-1 control. The study needs a
+release cut where all 12 answer meanings are realized; the P0 six-meaning
+sample is not that cut.
 
 | Part | Design | Attempts | Estimate |
 |---|---|---|---|
@@ -197,29 +205,30 @@ tier still passes. The high tiers are measured, not extrapolated. The
 release-side prerequisite is that the test split carries those tiers at the
 per-tier counts `DS-REQ-26` requires; the release report states them. The
 default 9-step share (1%) leaves 15 test tasks at a 15% test split, below the
-study's 20-per-tier design; the distribution fix is open (Q4), not a planning
-rule in `03`.
+study's 20-per-tier design; the 9-step cell is reported as `underpowered` (Q4),
+not compensated in `03`.
 
 At 7–9 steps every task carries seven to nine clues, so clue-type presence is
-saturated and stops discriminating. The family axis at those tiers is
-`answer_meaning`, and the other axes are secondary, as in section 3.
+saturated and stops discriminating. The projection reported at those tiers is
+`answer_meaning`; the primary analysis remains the predicate/operation multiset,
+and the other projections are secondary, as in section 3.
 
 At 60 workers this is about two hours. The cap, not the wall clock, is the
 binding constraint.
 
 The 72 tasks are a stratified sample, not a probability sample of the release.
 They support a claim about where failures occur and how the modes differ; they
-do not support a release-level accuracy. A family cell of six tasks estimates
-existence, not prevalence: its rate carries roughly ±0.2 even with ten trials
-per task, because the task is the sampling unit and the trials only pin each
-task's own rate.
+do not support a release-level accuracy. A projection cell of six tasks
+estimates existence, not prevalence: its rate carries roughly ±0.2 even with
+ten trials per task, because the task is the sampling unit and the trials only
+pin each task's own rate.
 
-What the volume buys: 12 family cells per mode with six tasks each, 30 canary
-outcomes per family cell (60 when promoted); 72 per-task cells per mode at five
-trials; a paired mode contrast on 72 tasks; and ten trials on every cell that
-shows a failure. What it does not buy: a second LLM model, ten trials on cells
-the canary clears, a tenth-step tier, or intersections of two axes with more
-than one or two tasks. All are stated as limitations.
+What the volume buys: 12 projection cells per mode with six tasks each, 30
+canary outcomes per projection cell (60 when promoted); 72 per-task cells per
+mode at five trials; a paired mode contrast on 72 tasks; and ten trials on
+every cell that shows a failure. What it does not buy: a second LLM model, ten
+trials on cells the canary clears, a tenth-step tier, or intersections of two
+projections with more than one or two tasks. All are stated as limitations.
 
 Two caveats. The numbers are for `deepseek/deepseek-v4.1-flash-1017` at its
 measured prices; a frontier LLM model is 20 times the output price and cannot
@@ -249,18 +258,23 @@ at ten".
 - LLM-model-specific tool-call token formats.
 - An LLM judge or a learned reward function.
 
-## 10. Open questions
+## 10. Resolved questions
 
-- **Q1.** The release has no task-family column. Is a family axis added to the
-  release, or does the study stay with the existing slices? Blocks the
-  family-level failure table.
-- **Q2.** Is a small RL demonstration in scope, or is the reward claim argued
-  from determinism and a mixed-pass-rate pool? Changes the budget, not the
-  runner.
-- **Q3.** Is the CadQuery mode environment viable on the chosen Python and host
-  libraries? `[unverified — needs cadquery env]`.
-- **Q4.** The default step shares do not fill the 7–9 study tiers. At a 15%
-  test split the 9-step share (1%) leaves 15 test tasks against the study's 20,
-  so either the release grows, the high-tier shares rise, or the 9-step cell is
-  reported as underpowered. The owner fixes the distribution; `03` does not
-  compensate for it in the plan.
+No open questions remain.
+
+- **Q1.** The release does not add a task-family column. A task is a predicate
+  multiset; the analysis unit is the clue-predicate/clue-operation slice.
+  `answer_meaning`, `answer_format`, and the step count are projections, and
+  `target_category` is coverage only. **Resolved 2026-12-03.**
+- **Q2.** No RL demonstration. The reward claim is argued from determinism and
+  the mixed-pass-rate pool; the reward is the pass rate on the same tasks.
+  **Resolved 2026-12-03.**
+- **Q3.** Viable on Python 3.12: `cadquery` 2.8.0 and OCP import and build a
+  solid in the dataset environment (checked 2026-12-03). The pinned eval
+  environment and the sandbox smoke test remain E3; the question is closed.
+  **Resolved 2026-12-03.**
+- **Q4.** The 9-step cell is reported as `underpowered`. P1-W7 landed the
+  multi-step support, so construction is no longer the blocker; the 1% share
+  still yields 15 test tasks at a 10k release with a 15% test split, and the
+  study does not grow the release or raise the shares for this cut.
+  **Resolved 2026-12-03.**

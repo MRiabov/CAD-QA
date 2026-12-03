@@ -1,6 +1,6 @@
 # Evaluation decisions
 
-**Status:** active, 2026-12-01. Decisions for the evaluation runner under
+**Status:** active, 2026-12-03. Decisions for the evaluation runner under
 `eval/`. The requirements are
 [`../requirements/prd.md`](../requirements/prd.md), the contracts are
 [`runner.md`](runner.md) and [`report.md`](report.md), and the dataset-side
@@ -61,9 +61,11 @@ evaluation material stays in
   shifts a cell's success rate enough to change its failure reading.
 - **Decision:** every attempt has a status. `infrastructure_failure` covers a
   provider error after retries, a sandbox that cannot start, and a runner error;
-  it is retried up to three times with backoff, recorded, and excluded from the
-  success-rate denominator. An LLM model timeout, a reached limit, and a
-  malformed submission are LLM model outcomes.
+  it is retried up to three times with exponential backoff and jitter, recorded,
+  and excluded from the success-rate denominator. A 429 honours `Retry-After`;
+  a 5xx or network timeout is retried; a 400, 401, 404, or 422 is not. An LLM
+  model timeout, a reached limit, and a malformed submission are LLM model
+  outcomes.
 - **Consequences:** the success rate has an explicit denominator, and a resumed
   run does not double-count. A run with a high infrastructure rate is reported
   as such rather than read as a hard task set.
@@ -144,7 +146,11 @@ evaluation material stays in
   seed is sent where the endpoint supports it and recorded either way; 128,000
   output tokens per completion; up to 10 tool calls in `numpy` and `cadquery`;
   no retry round in `no_tools`; and a $40 provider-spend cap enforced by the
-  runner. Reaching the cap stops the run and leaves later attempts unlaunched.
+  runner. The cap is the provider-reported cost from the response usage
+  (OpenRouter returns `usage.cost`; another endpoint may use a different field),
+  summed over the trial's completions. There is no local price table, and an
+  endpoint that reports no cost is not eligible for a capped study. Reaching
+  the cap stops the run and leaves later attempts unlaunched.
 - **Consequences:** a per-task rate becomes a sample, so ten trials estimate a
   distribution rather than repeat one answer. The settings are part of the run
   identity, so a run at another temperature is a different run, not a resume.
@@ -166,20 +172,26 @@ evaluation material stays in
   interval, never as a pass at ten. The promotion spend is the part the cost
   cap truncates first.
 
-## EV-11 — A family is a cell on one of the five task axes
+## EV-11 — The analysis unit is the predicate multiset
 
-- **Status:** accepted (2026-12-01), owner.
-- **Context:** "task family" has no release column and no clean definition here,
-  because a task mixes clue types and one row carries several axes at once. The
-  P0 task dimensions are target category, clue type, answer meaning, answer
-  format, and reasoning step count.
-- **Decision:** a family is a cell on one single-valued axis. The primary family
-  is `answer_meaning`, because it is single-valued and names a capability a
-  reader recognises. Target category, answer format, and step count are
-  secondary cells. Clue type is a multiset, so it is reported as presence and
-  never as a disjoint cell. A family cell holds at least five tasks; an
-  intersection of two axes is descriptive unless it reaches that count.
-- **Consequences:** the study can claim a family failure only on a single-valued
-  axis, and a clue-type result is a diagnostic, not a family result. The task
-  selection covers the axes rather than their Cartesian product, and the axis
-  counts are recorded in the run manifest.
+- **Status:** accepted (2026-12-03), owner. This supersedes the 2026-12-01
+  family-cell form.
+- **Context:** a task is a multiset of clue predicates and reference
+  conditions, not one label. "Task family" has no release column and no clean
+  definition; the balance row is the predicate multiset, and its operation
+  marginal is the clue-operation counts. A single-valued axis is a projection
+  of that multiset, not a capability family.
+- **Decision:** the analysis unit is the clue-predicate/clue-operation slice. A
+  predicate or operation row counts the tasks that contain it; rows overlap and
+  do not sum to the task count. `answer_meaning`, `answer_format`, and the task
+  reasoning step count are single-valued projections reported as secondary
+  cells. `target_category` is coverage only and is not a failure cell. Clue type
+  remains a presence-only diagnostic. A slice cell holds at least five tasks;
+  an intersection of two projections is descriptive unless it reaches that
+  count.
+- **Consequences:** the report can claim a consistent-failure slice for a
+  predicate or operation, and a projection result for a single-valued axis, but
+  not a "family" result. A task carries several predicates, so a predicate
+  failure is a consistency diagnostic, not an identified cause. The task
+  selection covers the slices rather than their Cartesian product, and the
+  slice counts are recorded in the run manifest.

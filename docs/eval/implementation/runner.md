@@ -1,6 +1,6 @@
 # Evaluation runner
 
-**Status:** `missing` — design contract, 2026-12-01. No runner code exists yet;
+**Status:** `missing` — design contract, 2026-12-03. No runner code exists yet;
 this doc is the contract the `eval/` package must satisfy, and the code is
 written against it. The dataset-side evaluation material is
 [`dataset/implementation/evaluation.md`](../../dataset/implementation/evaluation.md).
@@ -69,9 +69,17 @@ environment variable. The runner does not adopt a per-vendor SDK.
 | `request_timeout_s` | Per-request timeout. |
 
 The client is constructed once per run, outside the sandbox. The request
-carries the tool schemas and no provider-side tool. A rate limit or a server
-error is retried three times with backoff; an exhausted retry is an
-infrastructure failure.
+carries the tool schemas and no provider-side tool. A 429 honours
+`Retry-After`; a 5xx or network timeout is retried. Retries use exponential
+backoff with jitter, at most three attempts; an exhausted retry is an
+infrastructure failure. A 400, 401, 404, or 422 is not retried.
+
+The completion's reported cost is read from the response usage object; the
+field is provider-specific (OpenRouter returns `usage.cost`, and another
+compatible endpoint may use a different usage field). The runner sums the
+reported cost over the trial's completions into `cost_usd`. There is no local
+price table. An endpoint that reports no cost is not eligible for a capped
+study.
 
 The study decodes at temperature 1 and a 128,000-token completion cap. The seed
 is sent where the endpoint supports it and recorded either way. Temperature and
@@ -174,6 +182,14 @@ cgroup memory limit ([`EV-06`](decisions.md)). The custom
 `bwrap + systemd-run + prlimit` recipe is the fallback if a per-call process
 limit becomes necessary.
 
+The two mode environments are built from the dataset's Python 3.12 and
+`uv.lock`, not a second version set. `cadquery` is the `cadquery` extra
+(`cadquery` 2.8.0 with OCP, imported and a solid built in the dataset
+environment on 2026-12-03); `numpy` is the same lock without that extra. The
+runner's own environment carries `openai` and `llm-sandbox`; neither is mounted
+into a mode environment, and the sandbox never receives the API key.
+`mode_env_digest` hashes the interpreter version and the resolved lockfile.
+
 One sandbox session serves one trial. Session startup is measured on the pilot;
 if it is not negligible against the LLM model latency, the runner keeps one
 session per worker and resets the workspace instead.
@@ -191,7 +207,7 @@ An attempt is one `(task_id, trial, mode)` execution. One line in
 | `retry_index` | 0 for the first launch |
 | `started_at`, `duration_ms` | Timing |
 | `tool_calls`, `prompt_tokens`, `completion_tokens` | Use |
-| `cost_usd` | Provider-reported cost, summed over the trial's completions |
+| `cost_usd` | Provider-reported cost from the completion usage, summed over the trial |
 | `response` | The answer text for an LLM model outcome; empty otherwise |
 
 An infrastructure failure is a provider error after retries, a sandbox that
@@ -238,16 +254,17 @@ uv run python -m eval run --provider scripted --mode no_tools --limit 2 \
 The second command uses a scripted provider that calls `submit`; it needs no
 network, no LLM model, and no API key.
 
-## 11. Open questions
+## 11. Resolved questions
 
-- **Q1.** The release has no task-family column, so a family cell cannot be
-  built from the current prompt-only view or the release table. Is a family
-  axis added to the release as a reported dimension, or does the study stay
-  with `answer_meaning` and `answer_format` cells? Blocks the family-level
-  failure table.
-- **Q2.** Is the provider tool surface asserted or merely requested off in
-  `no_tools` mode? Today it is asserted from the response; a provider that
-  silently adds tools would be caught per response, not per LLM model.
-- **Q3.** The CadQuery mode environment is `[unverified — needs cadquery env]`.
-  The runner contract does not depend on it, but the mode cannot ship until a
-  pinned environment imports CadQuery and runs a solid.
+No open questions remain.
+
+- **Q1.** The release does not add a task-family column. The analysis unit is
+  the predicate/operation slice; `answer_meaning` and `answer_format` are
+  projections. **Resolved 2026-12-03.**
+- **Q2.** The provider tool surface is asserted per response only: a provider
+  tool call in a `no_tools` response is an infrastructure failure. There is no
+  provider capability probe. **Resolved 2026-12-03.**
+- **Q3.** CadQuery is viable on Python 3.12: `cadquery` 2.8.0 and OCP import
+  and build a solid in the dataset environment (checked 2026-12-03). The pinned
+  eval environment and the sandbox smoke test remain E3. **Resolved
+  2026-12-03.**

@@ -1,6 +1,6 @@
 # Evaluation report
 
-**Status:** `missing` — design contract, 2026-12-01. No report code exists yet.
+**Status:** `missing` — design contract, 2026-12-03. No report code exists yet.
 The runner that produces its inputs is [`runner.md`](runner.md); the claim it
 serves is [`../requirements/prd.md`](../requirements/prd.md).
 
@@ -60,25 +60,37 @@ to the label. The canary is a spending rule, not a result.
 
 ## 3. Cells and slices
 
-A cell is one mode plus a task group on one of the five axes
-([`../requirements/prd.md`](../requirements/prd.md#3-unit-of-analysis-and-the-five-axes)).
+A cell is one mode plus a declared slice
+([`../requirements/prd.md`](../requirements/prd.md#3-unit-of-analysis-and-the-slices)).
 The declared slices are:
 
-| Axis | Per task | Cell rule |
+| Slice | Per task | Cell rule |
 |---|---|---|
-| `answer_meaning` | single | primary family; at least 5 tasks |
-| Task target category | single | secondary; at least 5 tasks |
-| `answer_format` | single | secondary; at least 5 tasks |
-| Task reasoning step count | single | secondary; at least 5 tasks |
-| Clue type | one per clue, a multiset | presence only, overlapping, never a disjoint cell |
+| Clue predicate / clue operation | a multiset, one per predicate and reference condition | primary analysis; at least 5 tasks contain it |
+| `answer_meaning` | single | projection; at least 5 tasks |
+| `answer_format` | single | projection; at least 5 tasks |
+| Task reasoning step count | single | projection; at least 5 tasks |
+| Task target category | single | coverage only; not a failure cell |
+| Clue type | one per clue, a multiset | presence/diagnostic; overlapping, never a disjoint cell |
+
+The predicate/operation slice needs the clue-operation multiset. The release
+carries `clue_types` and `clue_reduction_form_profile` but not operations, so
+the report reads a reporting-only column or a `task_id`-keyed sidecar; the
+prompt-only view and the runner never carry it. That column is `missing`.
 
 A single task is also a cell, for the per-task failure list.
 
-A cell with fewer than five tasks is descriptive and is not a family cell: even
-with five trials per task, the task draw is too narrow to stand for the axis
-value. The family claim uses the primary family; the other axes support it and
-are reported with their intervals. A clue-type row counts tasks that contain
-that clue type, so the rows overlap and do not sum to the task count.
+A task is a multiset of predicates, so a predicate or operation row counts the
+tasks that contain it and the rows overlap; they do not sum to the task count.
+A predicate failure is a consistency diagnostic, not an identified cause,
+because one task carries several predicates. The single-valued slices are
+projections of the same rows: a result on one is a projection result, not a
+family result. `target_category` is coverage and is not a failure cell.
+
+A cell with fewer than five tasks is descriptive and is not a slice cell: even
+with five trials per task, the task draw is too narrow to stand for the slice
+value. The primary analysis uses the predicate/operation slices; the projections
+support it and are reported with their intervals.
 
 ## 4. Mode transition
 
@@ -92,18 +104,22 @@ prints a transition table per task set:
 | `no_tools` fail, `numpy` fail, `cadquery` fail | Reasoning, entity selection, or representation; the interesting set. |
 | Pass in every mode | Saturated; not evidence of a failure. |
 
-The all-mode-fail set is the candidate reward pool. The mixed set is where the
-mode change carries information. A task that fails in every mode but has a
-mixed pass rate across trials is reported with its interval, not as a hard
-failure, because 10 trials cannot distinguish `0.1` from `0.35`.
+The all-mode-fail set is the mixed-pass-rate pool: its tasks are hard in every
+mode, and those with a mixed pass rate across trials are where the pass rate
+carries signal. The mixed set is where the mode change carries information. A
+task that fails in every mode but has a mixed pass rate across trials is
+reported with its interval, not as a hard failure, because 10 trials cannot
+distinguish `0.1` from `0.35`.
 
-## 5. Open questions
+## 5. Resolved questions
 
-- **Q1.** The release has no task-family column. Is a family axis added to the
-  release, or does the study stay with the existing slices? Blocks the
-  family-level failure table.
-- **Q2.** Is a paired significance test part of the report, or are the cells
-  reported descriptively with intervals? At 10 trials per cell, most cells are
-  too small for a confirmatory test.
-- **Q3.** Is a small RL demonstration in scope, or is the reward claim argued
-  from determinism plus the mixed-pass-rate pool?
+No open questions remain.
+
+- **Q1.** The release does not add a task-family column; the analysis unit is
+  the predicate/operation slice, with the single-valued slices as projections.
+  **Resolved 2026-12-03.**
+- **Q2.** The report stays descriptive with intervals; there is no paired
+  significance test in this cut, because 10 trials per cell is too small for a
+  confirmatory test. **Resolved 2026-12-03.**
+- **Q3.** No RL demonstration; the reward claim is the pass rate over the
+  mixed-pass-rate pool. **Resolved 2026-12-03.**
