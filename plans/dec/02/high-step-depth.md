@@ -42,8 +42,8 @@ and the `P1-W1` tier work. It does not change the release claim by itself: the
   `../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/facts.go::factsTrueOf`
   keeps the 64 *narrowest* facts per witness, and a deep chain needs a
   broad-to-narrow staircase, so its first clues are exactly the facts that are
-  dropped. The measured distribution for that constant is censored at its own
-  cap (`p50 = p90 = p99 = max = 64`), so 64 was never a measured p90.
+  dropped. The measured distribution for that constant caps out at its own cap
+  (`p50 = p90 = p99 = max = 64`), so 64 was never a measured p90.
 - The second blocker is **search cost** on large graphs: the same requests spend
   74M expansions on a 200-face program and never decide. A dead-state memo in
   the cover search cut one cell by about 28×; shape-directed search is still
@@ -114,8 +114,8 @@ table calls those cells absent.
 The constant's measured distribution in
 [`scope-constants.yaml`](../../../generator/config/scope-constants.yaml)
 (`max_construction_facts`) is `min 0, p50 64, p90 64, p99 64, max 64` over
-40,041 attempts. It cannot exceed its own cap, so the distribution is censored
-and the value is not a p90.
+40,041 attempts. It cannot exceed its own cap, so the distribution caps out
+at the cap and the value is not a p90.
 
 Measured 2026-12-02 in a scratch copy of the constructor, on the committed
 coverage fixtures, at step 10 with a 500,000-expansion cap and 40 attempts per
@@ -315,7 +315,7 @@ fixed constant. The depth formula and the cost cap are part of
 
 | Item | What it does | Pass condition |
 |---|---|---|
-| `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type). The 1,024 policy value is adopted (P1 scope constants version 6); this item replaces it with a measured staircase value and distribution | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not censored; the change is a `ConstructorVersion` bump |
+| `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type). The 1,024 policy value is adopted (P1 scope constants version 6); this item replaces it with a measured staircase value and distribution | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not capped out; the change is a `ConstructorVersion` bump |
 | `HD2` dead-state memo | Add the `(depth, reference steps, surviving mask)` memo to `cover.go::chainSearch.descend` | The same cells construct at no more expansions than the current search; a cell with a proven `no_cover` stays proven; a memo-hit counter is recorded |
 | `HD3` shape-directed search | Enumerate feasible shapes for the requested step count, search each under its own budget, and record the shape in the stop detail | A 10-step request names a shape and either constructs or records the failing shape; the search does not walk clue counts with one shared budget |
 | `HD4` named-set depth | Replace the two fixed caps with a request- and set-size-driven rule and a measured cost cap; keep one reader per set | A three-condition set constructs and counts three steps; a 10-step task on a target with fewer than six distinct answers constructs from a set chain; `MC-117`'s depth questions are answered in `a-construction.md` |
@@ -367,12 +367,12 @@ definitions, so they land together and are followed by one cold run.
    row, even if the constructor can build more than the planned 1% at step 10.
    *Recommendation: keep the gate unchanged; this plan only makes the tier
    constructible and measurable.*
-5. **The fact cap — adopted 2026-12-03.** `max_construction_facts: 1024` is
-   now the P1 scope constant (version 6). It is the first value that supports
-   every decidable marginal row at steps 9 and 10 at the shipped expansion
-   budget, and the support derivation shows no wall-time increase. The previous
-   64 was a censored value, not a measurement of the tail. `HD1` still replaces
-   it with a measured staircase value and distribution.
+5. **The fact cap — adopted 2026-12-03.** `max_construction_facts: 1024` is now
+   the P1 scope constant (version 6). It is the first value that supports every
+   decidable marginal row at steps 9 and 10 at the shipped expansion budget, and
+   the support derivation shows no wall-time increase. The previous 64 was a
+   capped-out value, not a measurement of the tail. `HD1` still replaces it with
+   a measured staircase value and distribution.
 6. **The full-pool run.** The dev pool yields 83 step-9 tasks (12 test), short
    of the eval study's 20-test-task design. A full-pool run is projected at
    about 800 step-9 tasks, but that projection is unverified. Run the full pool

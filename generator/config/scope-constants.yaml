@@ -116,7 +116,7 @@ constants:
       sha256: "646b76deebfdd4f655ef08a8dee528357f4e387ac4f6c9f7314e73d9adf727c9"
 
   # Most searches are cheap (p50 52, p90 3,000). 1,527 attempts (3.8%) reach the
-  # 20,000 cap, so their recorded count is the censoring point, not the work they
+  # 20,000 cap, so their recorded count is the cap, not the work they
   # would have needed. The cap is confirmed as the budget; the deficits it
   # produces are 41 of 8,900 planned targets.
   max_cover_expansions:

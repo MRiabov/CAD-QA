@@ -821,11 +821,13 @@ proving that no chain exists is a separate budget. A failed 7–9 question recor
 `unknown(budget)`, not a ladder of extra searches.
 
 P1 adopted `max_construction_facts: 1024` on 2026-12-03 (scope constants
-version 6). The previous 64 was censored at its own cap (`p50 = p90 = p99 = max
-= 64` over 40,041 attempts), so it was not a measured tail value. At the
+version 6). The previous 64 capped out at its own cap (`p50 = p90 = p99 = max
+= 64` over 40,041 attempts), so it was not a measured tail value. Capped out
+means the sample records the trimmed count, so a value at the cap is a lower
+bound on the work it would have needed. At the
 1,024-fact limit the P1 support derivation decides steps 9 and 10 (12 marginal
-rows at each) at the shipped 20,000-expansion budget. The fact-count
-distribution is still censored at 1,024: the 2026-12-03 step-9 run's 383 cost
+rows at each) at the shipped 20,000-expansion budget. The fact-count values
+still cap out at 1,024: the 2026-12-03 step-9 run's 383 cost
 samples have p50 786 and p90 1,024, with 104 at the cap. `HD1`'s fact staircase
 replaces this policy value with a measured one.
 
