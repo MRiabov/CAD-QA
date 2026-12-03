@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 11
-version: cadqa_prompt_v30
+version: cadqa_prompt_v32
 
 namespaces:
   dataset:
@@ -373,7 +373,14 @@ clue templates, the `dataset.reference.aggregated.extreme` and
 `dataset.question.rank` and `dataset.question.feature_volume` questions, and
 the `dataset.clue.relation.selected_by` relation template, so the P1
 aggregation, rank, feature-volume, and selector vocabulary can render. The
-prompt version is `cadqa_prompt_v30`.
+prompt version is `cadqa_prompt_v32`. The rank question names the penultimate
+set ("the <category plural> that remain before the last clue") rather than the
+whole final state, because a rank answer orders the penultimate answer candidate
+set (`task-structure.md` section 2.2); that is a wording variant, not a schema
+change. Version 32 adds the
+`dataset.reference.aggregated.named_set.extreme` and `.rank` reference
+templates, which name a named set's label instead of a clue number
+(`reference-forms.md`); that is additive and not a schema change.
 
 ## 6. Templates and selection
 
@@ -406,6 +413,8 @@ field. The selection is deterministic; it does not use an LLM.
 | Aggregation clue, rank | `dataset.clue.aggregation.rank` | `clue_type=aggregation` with `aggregation_kind=rank`; the ordinal is second through fifth. |
 | Aggregated reference, extreme | `dataset.reference.aggregated.extreme` | A reference with `clue_reduction_form=aggregated` and `aggregation_kind=extreme`; the base is an earlier clue's set. |
 | Aggregated reference, rank | `dataset.reference.aggregated.rank` | The same with `aggregation_kind=rank`. |
+| Aggregated named-set reference, extreme | `dataset.reference.aggregated.named_set.extreme` | A reference with `clue_reduction_form=aggregated`, `aggregation_kind=extreme`, and `reference_set_label`; the base is a named reference set, and `label` is its label (`R1`). |
+| Aggregated named-set reference, rank | `dataset.reference.aggregated.named_set.rank` | The same with `aggregation_kind=rank`. |
 | Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has the typed `operation` expression. |
 | Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
 | Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |

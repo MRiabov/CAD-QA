@@ -133,7 +133,7 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 					CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
 					Split:                    iocontracts.SplitTrain,
 				},
-				Input{Plan: plan, ConstructionSeed: input.Seed, Limits: input.Limits},
+				Input{Plan: plan, ConstructionSeed: input.Seed, Limits: input.Limits, RankAware: input.Scope != iocontracts.ScopeP0},
 				graph,
 				requests,
 			)

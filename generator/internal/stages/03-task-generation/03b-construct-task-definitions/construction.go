@@ -54,6 +54,7 @@ type constructionPass struct {
 	plan            iocontracts.TaskQuotaPlan
 	seed            int64
 	scope           iocontracts.ImplementationScope
+	rankAware       bool
 	stateScope      iocontracts.StateScope
 	stateOperation  *iocontracts.OperationRef
 	projections     map[projectionKey]*projection
@@ -129,6 +130,7 @@ func (p *constructionPass) projection(category iocontracts.TargetCategory, meani
 	if err != nil {
 		return nil, err
 	}
+	projected.rankAware = p.rankAware
 	p.projections[key] = projected
 	return projected, nil
 }
@@ -465,6 +467,26 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		return iocontracts.TaskDefinition{}, nil, err
 	}
 	bindings := chainBindings(projected, possible, chain)
+	penultimate := possible.clone()
+	if len(chain) > 0 {
+		penultimate = applyClues(possible, chain[:len(chain)-1])
+	}
+	var rankValue *int64
+	if projected.meaning == iocontracts.AnswerRank {
+		value, err := projected.rankAnswer(p.graph, witness, penultimate)
+		if err != nil {
+			return iocontracts.TaskDefinition{}, &rejection{reason: "predicate_margin", detail: err.Error()}, nil
+		}
+		evidence, err = projected.rankAnswerEvidence(p.graph, witness, penultimate, value)
+		if err != nil {
+			return iocontracts.TaskDefinition{}, nil, err
+		}
+		rankValue = &value
+	}
+	goldText, ok := projected.answerTextForChain(witness, possible, chain)
+	if !ok {
+		return iocontracts.TaskDefinition{}, &rejection{reason: "predicate_margin", detail: "the chain has no answer for the witness"}, nil
+	}
 	namedSetNecessary, err := namedSetCluesNecessaryForChain(p.graph, projected, possible, chain, witness)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
@@ -488,6 +510,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		expectedSubset: subset,
 		answerEvidence: evidence,
 		bindings:       bindings,
+		goldText:       goldText,
 	})
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
@@ -528,11 +551,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		}
 	}
 	current := possible.clone()
-	penultimate := possible.clone()
 	for index, clue := range chain {
-		if index == len(chain)-1 {
-			penultimate = current.clone()
-		}
 		current = current.with(clue.apply(current))
 		bound := make([]uuid.UUID, 0, current.count())
 		for _, row := range current.indices() {
@@ -553,6 +572,9 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if len(taskClues) == 0 {
 		possibleCount = 1
 	}
+	if rankValue != nil {
+		possibleCount = penultimate.count()
+	}
 	native := projected.format
 	stateScope := p.stateScope
 	if stateScope == "" {
@@ -561,6 +583,9 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	referenceClueID, referenceSetLabel := p.referenceClueID(chain, projected, bindings)
 	answerParameter := p.answerParameter(projected, witness)
 	goldAnswer := projected.answerValue(witness)
+	if rankValue != nil {
+		goldAnswer = integerAnswer(*rankValue)
+	}
 	scoring := projected.scoring
 	tolerance := pointerTo(projected.tolerance(witness))
 	if scoring != iocontracts.ScoringNumericTolerance {

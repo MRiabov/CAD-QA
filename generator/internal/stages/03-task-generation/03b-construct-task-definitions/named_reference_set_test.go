@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
@@ -103,6 +105,81 @@ func TestNamedReferenceSetConstructsDefinition(t *testing.T) {
 	}
 	if definition.DefinitionSHA256 == "" || definition.TaskID == "" {
 		t.Fatal("the definition has no identity")
+	}
+}
+
+// TestNamedSetAggregatedReaderConstructsDefinition pins the aggregated read of
+// a named reference set: the reference reduces the set to one member, the form
+// is `aggregated`, and the read contributes the set's conditions plus the
+// reduction.
+func TestNamedSetAggregatedReaderConstructsDefinition(t *testing.T) {
+	graph, _ := syntheticGraph(t, []syntheticFace{{area: 10}, {area: 20}, {area: 30}, {area: 40}, {area: 50}})
+	program := ProgramGraph{
+		ProgramID:                graph.programID,
+		ProgramSHA256:            graph.programSHA256,
+		CadevolveProgramFamilyID: "fixture-family",
+		Split:                    iocontracts.SplitTrain,
+	}
+	pass := newConstructionPass(graph, program, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 100, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetFace, iocontracts.AnswerArea, iocontracts.FormatNumber)
+	if err != nil {
+		t.Fatalf("project: %v", err)
+	}
+	facts, err := pass.evaluatedFactSet(projected)
+	if err != nil {
+		t.Fatalf("facts: %v", err)
+	}
+	var aggregated evaluatedClue
+	witness := -1
+	for _, fact := range facts {
+		if fact.fact.namedSet == nil || !checkReferenceAggregates(fact.fact.check) {
+			continue
+		}
+		if fact.extension.count() != 1 {
+			// The test pins a reader that also identifies the target, so the
+			// definition's answer-equivalence gate has one candidate to read.
+			continue
+		}
+		aggregated = fact
+		witness = fact.extension.indices()[0]
+		break
+	}
+	if witness < 0 {
+		t.Fatal("the P1 fact vocabulary produced no aggregated named-set reader")
+	}
+	reference, ok := referenceOfCheck(aggregated.fact.check)
+	if !ok || reference.Aggregation == nil {
+		t.Fatalf("aggregated reader reference = %+v", reference)
+	}
+	if reference.ReferenceSetLabel == nil || *reference.ReferenceSetLabel != aggregated.fact.namedSet.label {
+		t.Fatalf("aggregated reader label = %v, want %s", reference.ReferenceSetLabel, aggregated.fact.namedSet.label)
+	}
+	members, err := graph.referenceSetFor(reference, map[string][]uuid.UUID{
+		aggregated.fact.namedSet.label: aggregated.fact.namedSet.members,
+	})
+	if err != nil {
+		t.Fatalf("resolve the aggregated reference: %v", err)
+	}
+	if len(members) != 1 {
+		t.Fatalf("aggregated reference resolves to %d members, want one", len(members))
+	}
+	definition, rejected, err := pass.definitionFor(projected, witness, []evaluatedClue{aggregated}, projected.all())
+	if err != nil {
+		t.Fatalf("definition: %v", err)
+	}
+	if rejected != nil {
+		t.Fatalf("aggregated named-set definition rejected as %s: %s", rejected.reason, rejected.detail)
+	}
+	if len(definition.ReferenceSets) != 1 {
+		t.Fatalf("reference_sets = %d, want 1", len(definition.ReferenceSets))
+	}
+	reader := definition.TaskClues[len(definition.TaskClues)-1]
+	if reader.Result.ClueReductionForm == nil || *reader.Result.ClueReductionForm != iocontracts.ReductionAggregated {
+		t.Fatalf("reader reduction form = %v, want aggregated", reader.Result.ClueReductionForm)
+	}
+	conditions := 1 + len(aggregated.fact.namedSet.clues)
+	if definition.TaskClueStepCount != 1+conditions+1 {
+		t.Fatalf("task_clue_step_count = %d, want the set's %d conditions plus the reader condition and the reduction", definition.TaskClueStepCount, conditions)
 	}
 }
 

@@ -178,6 +178,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Length | The length of the bound edge. | Kernel length. |
 | Distance | The smallest `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. It is the measured residue row or the derived vertex/straight-edge predicate (`DS-REQ-41`). | The `distance` measurement row for that pair, or the derived rule and its primitive references. |
 | Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
+| Rank | The target's 1-based position in the penultimate answer candidate set, ordered by the declared measurement and direction. | The ranked set, each member's ordering measurement, and the target. |
 | Count | The number of entities in the bound set. | Set size. |
 | Membership | Inside or outside, from the point probe. | Probe classification. |
 | Position | The declared point: face area centroid, edge length centroid, vertex point, added/removed material center of mass, or solid state center of mass. | Kernel point or graph centroid. |
@@ -211,8 +212,9 @@ from the artifact and the rule.
 
 `answer_parameter` is null for every meaning that declares nothing. It carries
 the declared point kind for a position, the point for a membership, the category
-for a topology change, and the directed axis for a face–axis angle
-(`DS-REQ-39`). A position answer's parameter is `position_point` with a
+for a topology change, the directed axis for a face–axis angle, and the ordering
+measurement and direction for a rank (`DS-REQ-39`). A position answer's
+parameter is `position_point` with a
 `point_kind` — face area centroid, edge length centroid, vertex point,
 added/removed material center of mass, or solid-state center of mass — not the
 coordinates.
@@ -239,6 +241,25 @@ margin of the face surface is not used, because "on the boundary" is a third
 case that the binary answer cannot express. The classification is measured
 evidence and records the point, the solid state hash, and the classifier.
 
+### Rank answers
+
+A rank answer is a position, not a reduction. The clues identify the target, and
+the answer is the target's 1-based position in the **penultimate answer
+candidate set**: the set the last target-identifying clue found. `03b` ranks
+that set by the declared measurement and direction, so the answer lies between 1
+and the set size and the ranked set holds 2–10 entities. The question names the
+set ("of the faces that remain before the last clue") and the order, so every
+input is stated. The answer is never a rank of the whole final state: with
+several clues that set is larger than the ranked set, and ranking it asks for
+work the clues did not require (`task-structure.md` section 2.2).
+
+The answer parameter is `rank`, carrying the ordering measurement and the
+direction. The evidence names every ranked member and its ordering measurement,
+so the position is reproducible without the chain; the answer-equivalent set is
+the identified target, because the rank is one answer rather than one answer per
+ranked member. A rank clue that narrows a set to a set (for example, "keep the
+top 50% by area") is deliberately not supported and is rejected at construction.
+
 ### Answer evidence
 
 `answer_evidence` is one typed record:
@@ -255,8 +276,10 @@ evidence and records the point, the solid state hash, and the classifier.
 definition alone, without the graph. The release does not carry the full set; it
 carries `answer_equivalent_count` and `answer_equivalent_answer`. Every entry's
 answer must equal the answer value under `same_answer`; an identity answer
-requires exactly one entry. An entry's subject is a `node_id` for an entity
-target and the measurement name for a scalar target.
+requires exactly one entry, and a rank answer does too, because the rank is one
+answer for the identified target rather than one answer per ranked member. An
+entry's subject is a `node_id` for an entity target and the measurement name for
+a scalar target.
 
 ### Answer equality
 

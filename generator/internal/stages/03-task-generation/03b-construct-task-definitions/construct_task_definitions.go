@@ -30,8 +30,10 @@ import (
 // state operation, and the selected-count answer, so a v11 definition does not
 // carry them. Version 13 adds the P1 shortcut_resistance validity quality gate: a P1 or
 // P2 run rejects a shape-required definition below the dependency floor with no
-// topology dependency, so a v12 definition was not checked by it.
-const ConstructorVersion = "03b-m3-v13"
+// topology dependency, so a v12 definition was not checked by it. Version 14
+// adds the aggregated read of a named reference set, so a v13 definition
+// cannot state one.
+const ConstructorVersion = "03b-m3-v14"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -40,7 +42,7 @@ const ConstructorVersion = "03b-m3-v13"
 // (search, validity gates, serialization) bumps ConstructorVersion alone and a
 // declared invalidation rule decides which units recompute. A vocabulary change
 // bumps both constants, as TG-13 requires.
-const ConstructorVocabularyVersion = "03b-vocabulary-v5"
+const ConstructorVocabularyVersion = "03b-vocabulary-v6"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
 const TaskDefinitionSchemaVersion = "cadqa-task-v4"
@@ -57,7 +59,11 @@ type Input struct {
 	// ImplementationScope selects the scope-only validity gates. An empty value
 	// is a P0 run for a caller that predates the scope field; a P1 or P2 run
 	// evaluates shortcut_resistance (shortcut-resistance.md).
-	ImplementationScope       iocontracts.ImplementationScope
+	ImplementationScope iocontracts.ImplementationScope
+	// RankAware enables the rank-aware chain-necessity rule in the cover
+	// search. A P1 or P2 run sets it; the support derivation sets it from its
+	// derivation scope, so a P0 support table keeps the per-entity answer text.
+	RankAware                 bool
 	Plan                      iocontracts.TaskQuotaPlan
 	OutputDirectory           string
 	FailureDirectory          string

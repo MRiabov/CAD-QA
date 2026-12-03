@@ -676,6 +676,7 @@ The set:
 | [`feature-clipped-circle-cadquery-profile-provenance`](p1/feature-clipped-circle-cadquery-profile-provenance.json) | What volume did the feature that uses a circular CadQuery profile remove? | `242.7` |
 | [`face-second-largest-area`](p1/face-second-largest-area.json) | What is the area of the target face? | `79.5` |
 | [`face-rank-by-area`](p1/face-rank-by-area.json) | What is the rank of the target face ordered by area from largest to smallest? | `3` |
+| [`face-rank-by-area-two-clue`](p1/face-rank-by-area-two-clue.json) | Of the faces that remain before the last clue, what is the rank of the target face ordered by area from largest to smallest? | `3` |
 | [`face-adjacent-to-largest`](p1/face-adjacent-to-largest.json) | What is the area of the target face? | `49.5` |
 | [`face-named-set-nearest-step-6`](p1/face-named-set-nearest-step-6.json) | What is the area of the target face? | `49.5` |
 | [`face-named-set-nearest-step-7`](p1/face-named-set-nearest-step-7.json) | What is the area of the target face? | `162` (rejected) |

@@ -51,6 +51,7 @@ EXPECTED_SLUGS = {
     "feature-clipped-circle-cadquery-profile-provenance",
     "face-second-largest-area",
     "face-rank-by-area",
+    "face-rank-by-area-two-clue",
     "face-adjacent-to-largest",
     "face-named-set-nearest-step-6",
     "face-named-set-nearest-step-7",

@@ -65,7 +65,8 @@ Aggregation is P1, so no aggregation template ships in the first release. The
 rank string names its ordering measurement and direction; the ordinal is
 `second`–`fifth`, the direction is `largest` or `smallest`, and the ordinal is
 1-based (`task-structure.md` section 2.2). The first ordinal is the extreme
-string.
+string. A rank clue selects one entity; a set-to-set rank filter such as "keep
+the top 50% by area" is not a clue and is deliberately not supported.
 
 Provenance is P1 by
 [`DS-REQ-43`](../decisions.md#ds-req-43--feature-identity-and-the-provenance-clue-are-p1):

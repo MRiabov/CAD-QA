@@ -1,6 +1,7 @@
 package construct_task_definitions
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -183,6 +184,11 @@ func appendNamedSetReaders(graph *graphView, projection *projection, spec *named
 		}
 		seen[key] = struct{}{}
 		reference := binding
+		if checkReference, ok := referenceOfCheck(check); ok {
+			// An aggregated read carries the reduction on the check's reference,
+			// not on the set's bare label binding.
+			reference = checkReference
+		}
 		*facts = append(*facts, factSpec{
 			clueType:  namedReaderClueType(check),
 			check:     check,
@@ -193,9 +199,11 @@ func appendNamedSetReaders(graph *graphView, projection *projection, spec *named
 }
 
 // namedReaderChecks enumerates the clue shapes that can read a named set for one
-// target projection: a relation, a comparison, or a measured angle.
+// target projection: a relation, a comparison, or a measured angle, and the
+// aggregated relation and same-category size comparison. Direct reads come
+// first, so the fact cap never drops them for an aggregated read.
 func namedReaderChecks(graph *graphView, projection *projection, spec *namedSetSpec) []iocontracts.ClueCheck {
-	checks := make([]iocontracts.ClueCheck, 0, 8)
+	checks := make([]iocontracts.ClueCheck, 0, 32)
 	binding := namedReferenceBinding(spec)
 	if relation := namedRelationCheck(projection.category, spec.category); relation != nil {
 		check := *relation
@@ -243,7 +251,93 @@ func namedReaderChecks(graph *graphView, projection *projection, spec *namedSetS
 			checks = append(checks, iocontracts.ClueCheck{AngleRelation: &check})
 		}
 	}
+	checks = append(checks, namedAggregatedReaderChecks(graph, projection, spec)...)
 	return checks
+}
+
+// namedAggregatedReaderChecks enumerates the readers that reduce the set to one
+// entity before reading it, as "the target face is adjacent to the second
+// largest of the faces in R1" (reference-forms.md, task-structure.md 2.2). The
+// reference phrase states the direction and ordinal but not the ordering
+// measurement, so the reduction orders the set by its category's size scalar: a
+// face set by area and an edge set by length. A vertex set has no size scalar
+// and gets no aggregated read (Q12). The reduction adds one reference condition
+// step; the clue states the relation or comparison it reads.
+func namedAggregatedReaderChecks(graph *graphView, projection *projection, spec *namedSetSpec) []iocontracts.ClueCheck {
+	measurement, ok := namedSetSizeMeasurement(spec.category)
+	if !ok || len(spec.members) < 2 || !setHasMeasurement(graph, spec.members, measurement) {
+		return nil
+	}
+	checks := make([]iocontracts.ClueCheck, 0, 32)
+	for _, reduction := range namedSetReductions(measurement, len(spec.members)) {
+		aggregation := reduction
+		binding := namedReferenceBinding(spec)
+		binding.Aggregation = &aggregation
+		form := string(iocontracts.ReductionAggregated)
+		binding.ClueReductionForm = &form
+		if relation := namedRelationCheck(projection.category, spec.category); relation != nil {
+			check := *relation
+			check.Object = binding
+			checks = append(checks, iocontracts.ClueCheck{Relation: &check})
+		}
+		if projection.category != spec.category {
+			// A cross-category comparison would compare a metric the reduced
+			// member does not carry, or one the phrase's ordering does not name.
+			continue
+		}
+		for _, comparator := range []string{comparatorLT, comparatorGT} {
+			checks = append(checks, iocontracts.ClueCheck{Comparison: &iocontracts.ComparisonCheck{
+				Measurement: measurement,
+				Comparator:  comparator,
+				Reference:   binding,
+			}})
+		}
+	}
+	return checks
+}
+
+// namedSetSizeMeasurement is the ordering scalar an aggregated read of a named
+// set uses, or false when the set category has no size scalar. It is the graph
+// measurement an extreme aggregation states for the same category.
+func namedSetSizeMeasurement(category iocontracts.TargetCategory) (string, bool) {
+	switch category {
+	case iocontracts.TargetFace:
+		return measurementArea, true
+	case iocontracts.TargetEdge:
+		return measurementLength, true
+	default:
+		return "", false
+	}
+}
+
+// namedSetReductions names the extreme and rank reductions of one set, in a
+// stable order. An extreme comes first, then the rank ordinals second through
+// fifth, each direction. The ordinal cap matches the rank clue vocabulary.
+func namedSetReductions(measurement string, size int) []iocontracts.AggregationCheck {
+	reductions := make([]iocontracts.AggregationCheck, 0, 2*size)
+	for _, extreme := range []string{"max", "min"} {
+		value := extreme
+		reductions = append(reductions, iocontracts.AggregationCheck{
+			Scope:           "reference",
+			AggregationKind: "extreme",
+			Measurement:     measurement,
+			Extreme:         &value,
+		})
+	}
+	for ordinal := 2; ordinal <= size && ordinal <= 5; ordinal++ {
+		for _, extreme := range []string{"max", "min"} {
+			value := extreme
+			rank := ordinal
+			reductions = append(reductions, iocontracts.AggregationCheck{
+				Scope:           "reference",
+				AggregationKind: "rank",
+				Measurement:     measurement,
+				Extreme:         &value,
+				Rank:            &rank,
+			})
+		}
+	}
+	return reductions
 }
 
 // namedRelationCheck names the relation a target category reads from a set
@@ -278,13 +372,41 @@ func namedReaderClueType(check iocontracts.ClueCheck) iocontracts.ClueType {
 func namedSetCluesNecessary(graph *graphView, projection *projection, spec *namedSetSpec, check iocontracts.ClueCheck, final mask) bool {
 	for skip := range spec.clues {
 		members := applyNamedSetClues(spec.base, spec.clues, skip)
+		if checkReferenceAggregates(check) && len(members) < 2 {
+			// Without the clue the reduction has no order to read, so the
+			// clue is necessary rather than removable.
+			continue
+		}
 		bindings := map[string][]uuid.UUID{spec.label: members}
 		extension, err := evaluateCheckFor(graph, projection, check, bindings)
-		if err != nil || extension.equal(final) {
+		if err != nil {
+			if errors.Is(err, errReductionUndefined) {
+				// The clue is what makes the reduction readable, so removing
+				// it does not leave the same reader extension.
+				continue
+			}
+			return false
+		}
+		if extension.equal(final) {
 			return false
 		}
 	}
 	return true
+}
+
+// checkReferenceAggregates reports whether a clue's reference reduces its set
+// with an extreme or rank.
+func checkReferenceAggregates(check iocontracts.ClueCheck) bool {
+	switch {
+	case check.Relation != nil:
+		return check.Relation.Object.Aggregation != nil
+	case check.Comparison != nil:
+		return check.Comparison.Reference.Aggregation != nil
+	case check.AngleRelation != nil:
+		return check.AngleRelation.Object.Aggregation != nil
+	default:
+		return false
+	}
 }
 
 // applyNamedSetClues applies every set clue except one. The order is the set
@@ -402,7 +524,10 @@ func namedSetClueTask(order int, label string, category iocontracts.TargetCatego
 // cheaper first filter; this recheck catches a set clue another target clue
 // already subsumes.
 func namedSetCluesNecessaryForChain(graph *graphView, projected *projection, possible mask, chain []evaluatedClue, witness int) (bool, error) {
-	goldText := projected.rows[witness].text
+	goldText, ok := projected.answerTextForChain(witness, possible, chain)
+	if !ok {
+		return false, fmt.Errorf("the chain has no answer for the witness")
+	}
 	for index, clue := range chain {
 		if clue.fact.namedSet == nil {
 			continue
@@ -410,9 +535,17 @@ func namedSetCluesNecessaryForChain(graph *graphView, projected *projection, pos
 		spec := clue.fact.namedSet
 		for skip := range spec.clues {
 			members := applyNamedSetClues(spec.base, spec.clues, skip)
+			if checkReferenceAggregates(clue.fact.check) && len(members) < 2 {
+				// Without the clue the reduction has no order to read, so the
+				// clue is necessary rather than removable.
+				continue
+			}
 			bindings := map[string][]uuid.UUID{spec.label: members}
 			extension, err := evaluateCheckFor(graph, projected, clue.fact.check, bindings)
 			if err != nil {
+				if errors.Is(err, errReductionUndefined) {
+					continue
+				}
 				return false, err
 			}
 			modified := append([]evaluatedClue{}, chain...)
@@ -424,7 +557,18 @@ func namedSetCluesNecessaryForChain(graph *graphView, projected *projection, pos
 			}
 			if distinct == 1 {
 				indices := final.indices()
-				if len(indices) > 0 && projected.rows[indices[0]].text != goldText {
+				if len(indices) == 0 {
+					continue
+				}
+				if projected.meaning == iocontracts.AnswerRank {
+					if indices[0] != witness {
+						continue
+					}
+					answer, ok := projected.answerTextForChain(witness, possible, modified)
+					if !ok || answer != goldText {
+						continue
+					}
+				} else if projected.rows[indices[0]].text != goldText {
 					continue
 				}
 			}

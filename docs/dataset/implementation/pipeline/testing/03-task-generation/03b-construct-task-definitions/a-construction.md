@@ -178,6 +178,25 @@ under `same_answer`, every clue narrows its candidate set, and every clue is
 true of all final answer-equivalent candidates. A mismatch is a constructor,
 graph, or contract defect; the record is not edited to match the constructor.
 
+`test_03b_named_reference_set_reader` — a named set declares its one condition,
+its set clues shrink it, and one target clue reads it. The read contributes the
+set's `c` conditions and no extra reference step, the set clues are numbered
+before the reader, and the declaration count is the set's size before the first
+set clue. `TestNamedReferenceSetConstructsDefinition` pins the definition;
+`TestNamedReferenceSetIsOneImplementedVocabulary` pins that the form is in the
+implemented fact set for every release label; and
+`TestNamedReferenceSetSupportAtStepSeven` pins the derivation row on
+`polyline-bracket`.
+
+`test_03b_named_set_aggregated_reader` — a named set reduced by an extreme or
+rank is a fact. The reference carries `clue_reduction_form=aggregated`, the
+reader resolves to the one reduced member rather than the whole set, and a read
+of a set with `c` conditions contributes `c + 1` reference steps.
+`TestNamedSetAggregatedReaderConstructsDefinition` pins the fact, the member,
+and the step count. A vertex set has no aggregated read, because it has no size
+scalar; the reduction orders a face set by area and an edge set by length
+(`task-structure.md` §2.2 Q12).
+
 `test_03b_seam_artifact_excluded` — over the box with a through-hole program,
 whose final solid carries 15 B-rep edges and 10 vertices, the edge candidate
 set holds the 14 non-seam edges and the vertex candidate set holds the 8
@@ -246,6 +265,8 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_zero_clue_region_target` | `Test03bZeroClueRegionTargetIsRejected`. |
 | `test_03b_search_budget_stop` | `TestCoverSearchReportsBudgetExhaustion`. |
 | `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
+| `test_03b_named_reference_set_reader` | `TestNamedReferenceSetConstructsDefinition` pins the definition; `TestNamedReferenceSetIsOneImplementedVocabulary` pins the vocabulary; `TestNamedReferenceSetSupportAtStepSeven` pins the support row. |
+| `test_03b_named_set_aggregated_reader` | `TestNamedSetAggregatedReaderConstructsDefinition` pins the aggregated fact, the reduced member, and the reference step count. |
 | `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope` and `Test03bRegionTargetCarriesSign`. |
 | `test_03b_seam_artifact_excluded` | `TestSeamArtifactsAreNotCandidates`. |
 

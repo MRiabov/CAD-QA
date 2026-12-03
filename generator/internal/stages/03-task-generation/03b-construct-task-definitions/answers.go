@@ -55,6 +55,14 @@ type projection struct {
 	scoring      iocontracts.ScoringRule
 	evidenceRule string
 	support      answerSupport
+	// graph is the graph the rows were projected from. A rank answer reads its
+	// ordering measurement from it after the chain, because the ranked set is
+	// the penultimate set.
+	graph *graphView
+	// rankAware enables the rank-aware chain-necessity rule in the cover
+	// search. P1 and P2 runs set it; a P0 run keeps the per-entity answer text
+	// so its support table does not move with the P1 rank vocabulary.
+	rankAware bool
 	// reference is the bound reference a pair answer reads, with its members.
 	reference        *iocontracts.BindingRef
 	referenceMembers []uuid.UUID
@@ -414,6 +422,7 @@ func projectRank(graph *graphView, category iocontracts.TargetCategory, format i
 		scoring:         iocontracts.ScoringExact,
 		evidenceRule:    "rank",
 		support:         support,
+		graph:           graph,
 		rankMeasurement: measurement,
 		rankDirection:   "largest",
 	}
@@ -428,6 +437,140 @@ func projectRank(graph *graphView, category iocontracts.TargetCategory, format i
 		})
 	}
 	return projected, nil
+}
+
+// rankAnswer is the target's 1-based position in the penultimate answer candidate
+// set (task-structure.md section 2.2). The set is the set the last
+// target-identifying clue found, not the whole final state. The rank is exact,
+// so a tie at the target's position is ambiguous and rejects the task.
+func (p *projection) rankAnswer(graph *graphView, witness int, set mask) (int64, error) {
+	if p.meaning != iocontracts.AnswerRank {
+		return 0, fmt.Errorf("rank answer requested for answer meaning %q", p.meaning)
+	}
+	if p.rankMeasurement == "" || p.rankDirection == "" {
+		return 0, errors.New("rank answer has no ordering measurement and direction")
+	}
+	if set.count() < 2 || set.count() > 10 {
+		return 0, fmt.Errorf("ranked set holds %d candidates, want 2 to 10", set.count())
+	}
+	type reading struct {
+		index int
+		value float64
+	}
+	readings := make([]reading, 0, set.count())
+	for _, index := range set.indices() {
+		value, ok := graph.orderingValue(p.rows[index].entityKey, p.rankMeasurement)
+		if !ok {
+			return 0, fmt.Errorf("entity %s has no %s measurement", p.rows[index].entityKey, p.rankMeasurement)
+		}
+		readings = append(readings, reading{index: index, value: value})
+	}
+	sort.SliceStable(readings, func(left, right int) bool {
+		if readings[left].value == readings[right].value {
+			return p.rows[readings[left].index].entityKey.String() < p.rows[readings[right].index].entityKey.String()
+		}
+		if p.rankDirection == "smallest" {
+			return readings[left].value < readings[right].value
+		}
+		return readings[left].value > readings[right].value
+	})
+	position := -1
+	for index, reading := range readings {
+		if reading.index == witness {
+			position = index
+			break
+		}
+	}
+	if position < 0 {
+		return 0, errors.New("the target is not in the ranked set")
+	}
+	for _, neighbour := range []int{position - 1, position + 1} {
+		if neighbour < 0 || neighbour >= len(readings) {
+			continue
+		}
+		if relativeDistance(readings[position].value, readings[neighbour].value) < predicateMargin {
+			return 0, fmt.Errorf("the rank is decided by a neighbour within the clear-case margin")
+		}
+	}
+	return int64(position + 1), nil
+}
+
+// answerTextForChain is the canonical answer text a chain produces for the
+// witness. A fixed per-entity answer reads its projected row; a rank answer is
+// read from the chain's penultimate set, so it is computed here.
+func (p *projection) answerTextForChain(witness int, possible mask, chain []evaluatedClue) (string, bool) {
+	if p.meaning != iocontracts.AnswerRank {
+		return p.rows[witness].text, true
+	}
+	if p.graph == nil {
+		return "", false
+	}
+	penultimate := possible.clone()
+	if len(chain) > 0 {
+		penultimate = applyClues(possible, chain[:len(chain)-1])
+	}
+	rank, err := p.rankAnswer(p.graph, witness, penultimate)
+	if err != nil {
+		return "", false
+	}
+	return strconv.FormatInt(rank, 10), true
+}
+
+// rankAnswerEvidence records the ranked set and the target's position in it, so
+// the answer is reproducible without the chain. The answer-equivalent set is
+// the identified target: the rank itself is one answer, not one answer per
+// ranked member.
+func (p *projection) rankAnswerEvidence(graph *graphView, witness int, set mask, rank int64) (iocontracts.AnswerEvidence, error) {
+	entity := p.rows[witness].entityKey
+	evidence := iocontracts.AnswerEvidence{
+		EvidenceKind: iocontracts.EvidenceDerived,
+		EvidenceRule: "rank",
+		EvidenceRefs: []iocontracts.EvidenceRef{graphEntityEvidence(entity)},
+	}
+	for _, index := range set.indices() {
+		member := p.rows[index].entityKey
+		if member != entity {
+			evidence.EvidenceRefs = append(evidence.EvidenceRefs, graphEntityEvidence(member))
+		}
+		refs, err := p.rankMemberEvidence(graph, member)
+		if err != nil {
+			return iocontracts.AnswerEvidence{}, err
+		}
+		evidence.EvidenceRefs = append(evidence.EvidenceRefs, refs...)
+	}
+	evidence.AnswerEquivalentSet = []iocontracts.AnswerEquivalentEntry{{
+		Subject: entity.String(),
+		Answer:  integerAnswer(rank),
+	}}
+	return evidence, nil
+}
+
+// rankMemberEvidence names the measurement row a ranked member is ordered by.
+// A feature's volume is the volume of the region it removes (DS-REQ-48), so
+// the row belongs to the region, not to the feature node.
+func (p *projection) rankMemberEvidence(graph *graphView, member uuid.UUID) ([]iocontracts.EvidenceRef, error) {
+	if p.rankMeasurement == measurementVolume && p.category == iocontracts.TargetFeature {
+		region, ok := graph.featureRemovedRegion(member)
+		if !ok {
+			return nil, fmt.Errorf("feature %s has no removed region", member)
+		}
+		row, ok := graph.measurement(region, iocontracts.MeasureVolume)
+		if !ok {
+			return nil, fmt.Errorf("region %s has no volume measurement", region)
+		}
+		return []iocontracts.EvidenceRef{graphEntityEvidence(region), measurementEvidence(row.MeasurementID)}, nil
+	}
+	row, ok := graph.measurement(member, measureForName(p.rankMeasurement))
+	if !ok {
+		// The ordering value is derived and has no stored row; the entity
+		// reference and the rule are the evidence.
+		return nil, nil
+	}
+	return []iocontracts.EvidenceRef{measurementEvidence(row.MeasurementID)}, nil
+}
+
+func integerAnswer(value int64) iocontracts.AnswerValue {
+	return iocontracts.AnswerValue{ValueKind: "integer", Integer: &value}
 }
 
 // rankMeasurementFor is the per-entity scalar a rank answer orders for one

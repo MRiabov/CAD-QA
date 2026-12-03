@@ -320,6 +320,13 @@ The set of CAD graph entities still possible as the gold answer as a Gold query
 program resolves; each Gold query predicate narrows it, and it should end at one
 node.
 
+### Penultimate answer candidate set
+
+The answer candidate set after all but the last task clue. A rank answer reads
+this set: the last clue identifies the target, and the answer is the target's
+1-based position in the set before it. A rank clue narrows its remaining set to
+one entity instead; a set-to-set rank filter is not supported.
+
 ### Answer candidate set trace
 
 The record of how the answer candidate set narrows to the gold answer.
@@ -413,7 +420,8 @@ order, creation order, and path order are never a rank order. Construction
 admits a rank only when the ordinal selects one entity and the adjacent values
 clear the clear-case margin; a tie-degenerate set gets no secondary order. A
 rank clue uses the ordinals second through fifth from the declared direction,
-and a rank answer uses the first through fifth from that direction.
+and a rank answer reports the target's 1-based position in the **penultimate
+answer candidate set**, an ordinal from 1 to that set's size.
 
 ---
 

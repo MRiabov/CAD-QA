@@ -151,8 +151,10 @@ A pair answer that reads a named set records `reference_set_label` rather than
 The declaration condition and each set clue are the set's conditions. The
 step-count function counts them under
 [`condition-count-step-measure.md`](../../../../../../plans/dec/01/condition-count-step-measure.md):
-a set with `c` conditions contributes `c` reference steps. The set is read, not
-traversed: no field derives a second set from it.
+a set with `c` conditions contributes `c` reference steps. An aggregated read
+adds the reduction as one more reference condition step, because the phrase
+states a condition the set's own clues did not. The set is read, not traversed:
+no field derives a second set from it.
 
 The pass enumerates at most two declarations (`R1`, `R2`) from the graph's
 filtered sets, each narrowed by one or two set clues. A declaration set must
@@ -162,8 +164,21 @@ and a set clue must strictly shrink the set. The implemented readers are a face
 measurement every set member carries, and a face measured angle; a set clue is
 emitted only when removing it changes the reader's extension, so a shrink that
 does not change what the task reads is not a set clue. One target clue reads a
-set; the constructor does not bind two readers to the same label. The
-declaration count, the set-clue cap, and the reader vocabulary are part of
+set; the constructor does not bind two readers to the same label.
+
+A reader may reduce the set before reading it, so the clue's reference is
+`aggregated`: "the target face is adjacent to the second largest of the faces
+in R1". The reduction orders the set by its category's size scalar — a face set
+by area, an edge set by length — because the reference phrase states the
+direction and the ordinal but not the measurement
+([`task-structure.md`](../../../../requirements/task-structure.md) §2.2). The
+constructor emits the aggregated relation and, when the target and set
+categories match, the aggregated comparison of that size scalar; a vertex set
+has no size scalar and gets no aggregated read (Q12 in the same section). The
+reduced member is not the whole set, so a comparison against it is not the
+existential comparison the direct reader states.
+
+The declaration count, the set-clue cap, and the reader vocabulary are part of
 `constructor_version`. A pair answer that reads a named set records
 `reference_set_label`; the constructor currently produces the clue read, not
 that answer form.
@@ -565,8 +580,18 @@ as an intersection, the wrong-answer set is the rows outside the witness's
 answer group, `clue_narrows` is a count comparison, and answer uniqueness and
 necessity are group counts over the surviving mask. `answer(candidate)` is
 projected once per pass; it is never recomputed inside the witness or cover
-loop. The cost is linear in candidates per answer meaning, and the
-[Cost budget](#cost-budget) is unchanged.
+loop, except for a rank answer. A rank is the target's position in the
+penultimate answer candidate set, so the answer step resolves the rank and its
+evidence from the chain's penultimate mask after the chain is chosen. The
+projection still supplies the candidate rows and the search's answer groups;
+only the rank value and its evidence are chain-dependent. The cover search's
+`clue_necessary` rule follows the same distinction: on a P1 or P2 run it
+evaluates a rank answer on the reduced chain's penultimate set, so a clue that
+defines the ranked set is necessary even when the last clue alone still
+identifies the target. A P0 support derivation keeps the per-entity answer text,
+so its support table does not move with the P1 rank vocabulary. The cost is
+linear in candidates per answer meaning, and the [Cost budget](#cost-budget) is
+unchanged.
 
 ### Step 1 — possible-answer set
 

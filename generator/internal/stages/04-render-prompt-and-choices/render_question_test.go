@@ -125,7 +125,7 @@ func questionText(t *testing.T, definition iocontracts.TaskDefinition, namespace
 // the point kind and never the coordinates.
 func TestRankQuestionNamesTheOrder(t *testing.T) {
 	namespace := questionFixture(t, iocontracts.AnswerRank,
-		"What is the rank of {{target_phrase}} among the {{category_label_plural}} of the final solid state when they are ordered by {{measurement_label}} from {{order_label}}?")
+		"Of the {{category_label_plural}} that remain before the last clue, what is the rank of {{target_phrase}} when they are ordered by {{measurement_label}} from {{order_label}}?")
 	template := namespace.Templates["dataset.question.rank"]
 	template.Placeholders["category_label_plural"] = "label.category_plural"
 	namespace.Templates["dataset.question.rank"] = template
@@ -137,7 +137,7 @@ func TestRankQuestionNamesTheOrder(t *testing.T) {
 		AnswerParameter: &iocontracts.AnswerParameter{ValueKind: "rank", Measurement: &measurement, Direction: &direction},
 	}
 	text := questionText(t, definition, namespace)
-	if text != "What is the rank of the target face among the faces of the final solid state when they are ordered by area from largest to smallest?" {
+	if text != "Of the faces that remain before the last clue, what is the rank of the target face when they are ordered by area from largest to smallest?" {
 		t.Fatalf("rank question = %q", text)
 	}
 }

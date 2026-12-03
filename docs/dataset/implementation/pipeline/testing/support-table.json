@@ -669,10 +669,10 @@
     "dimension": "clue_reduction_form",
     "dimension_value": "aggregated",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "unknown_budget",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "f413c84d79693e756ee55bea533e3392c5bd3c07aac88da955911d964d6d8aad"
   },
   {
     "dimension": "clue_reduction_form",
@@ -753,7 +753,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    "witness_program_sha256": "e89b1f93bace6c17454c5afb9ade15299235d7f642437228fb318ab88bf5680e"
   },
   {
     "dimension": "clue_reduction_form",

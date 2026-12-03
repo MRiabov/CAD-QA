@@ -44,6 +44,9 @@ type validityContext struct {
 	expectedSubset iocontracts.Subset
 	answerEvidence iocontracts.AnswerEvidence
 	bindings       map[string][]uuid.UUID
+	// goldText is the canonical answer text. A rank answer is chain-dependent,
+	// so the caller supplies its text; the zero value reads the projection row.
+	goldText string
 }
 
 // validityResult is the record and the first failed rule, if any.
@@ -67,7 +70,10 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 		return result, nil
 	}
 	before, after, final := applyChain(context.possible, context.chain)
-	goldText := context.projection.rows[context.witness].text
+	goldText := context.goldText
+	if goldText == "" {
+		goldText = context.projection.rows[context.witness].text
+	}
 
 	// clue_satisfied: every clue is true of every surviving candidate.
 	if final.empty() {
@@ -101,19 +107,31 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 		if context.chainReferencedFrom(index) {
 			continue
 		}
-		remaining := context.possible.clone()
+		reduced := make([]evaluatedClue, 0, len(context.chain)-1)
 		for other, clue := range context.chain {
 			if other != index {
-				remaining = remaining.with(clue.apply(remaining))
+				reduced = append(reduced, clue)
 			}
 		}
+		remaining := applyClues(context.possible, reduced)
 		distinct := context.projection.distinctAnswers(remaining)
 		if distinct >= 2 {
 			continue
 		}
 		if distinct == 1 {
 			indices := remaining.indices()
-			if len(indices) == 0 || context.projection.rows[indices[0]].text != goldText {
+			if len(indices) == 0 {
+				continue
+			}
+			if context.projection.meaning == iocontracts.AnswerRank {
+				if indices[0] != context.witness {
+					continue
+				}
+				answer, ok := context.projection.answerTextForChain(context.witness, context.possible, reduced)
+				if !ok || answer != goldText {
+					continue
+				}
+			} else if context.projection.rows[indices[0]].text != goldText {
 				continue
 			}
 		}
@@ -144,10 +162,18 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 	}
 	checks = append(checks, pass("predicate_margin", strings.Join(marginDetails, "; ")))
 
-	// answer_equivalence: every remaining candidate gives the answer value.
-	for _, index := range final.indices() {
-		if context.projection.rows[index].text != goldText {
+	// answer_equivalence: every remaining candidate gives the answer value. A
+	// rank answer is a position, so its answer group is the identified target
+	// and no other candidate can share it.
+	if context.projection.meaning == iocontracts.AnswerRank {
+		if final.count() != 1 {
 			return fail("answer_equivalence", "the remaining candidates disagree under same_answer")
+		}
+	} else {
+		for _, index := range final.indices() {
+			if context.projection.rows[index].text != goldText {
+				return fail("answer_equivalence", "the remaining candidates disagree under same_answer")
+			}
 		}
 	}
 	checks = append(checks, pass("answer_equivalence", ""))

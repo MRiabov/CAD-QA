@@ -63,6 +63,8 @@ func clueStepBounds(projected *projection, clueSteps int) (maxClues, minClues in
 // target category can read a named set, up to maxNamedSetDeclarations clues may
 // read one instead, whose declaration and up to maxNamedSetClues set clues
 // replace that inline reference, so each reader adds maxNamedSetClues steps.
+// The bound does not count the aggregated read's extra reduction step; that is
+// a coverage gap, not a false bound (UF-16).
 func maxClueStepCapacity(projected *projection, clues int) int {
 	if clues < 0 {
 		return 0

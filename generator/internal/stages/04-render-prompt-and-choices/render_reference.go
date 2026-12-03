@@ -353,17 +353,15 @@ func metricTableKey(category iocontracts.TargetCategory, measurement string) (st
 	return "metric", measurement + "_" + string(category), nil
 }
 
-// aggregatedPhrase renders a set reduced to one entity by an extreme or rank:
-// "the largest of the faces from clue 1" or "the second largest of the faces
-// from clue 1" (prompt-content.md section 4.2). The base set is the set an
-// earlier clue bound; an aggregated reference over a filtered base is not in
-// the prompt form.
+// aggregatedPhrase renders a set reduced to one entity by an extreme or rank
+// (prompt-content.md section 4.2, reference-forms.md). The base is either the
+// set an earlier clue bound ("the largest of the faces from clue 1", "the
+// second largest of the faces from clue 1") or a named reference set ("the
+// second largest of the faces in R1"). An aggregated reference over a filtered
+// base is not in the prompt form.
 func aggregatedPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
 	if binding.Aggregation == nil {
 		return "", errors.New("an aggregated reference has no aggregation")
-	}
-	if binding.ClueID == nil || *binding.ClueID == "" {
-		return "", errors.New("an aggregated reference has no earlier clue")
 	}
 	if binding.Category == nil || *binding.Category == "" {
 		return "", errors.New("an aggregated reference has no category")
@@ -372,50 +370,67 @@ func aggregatedPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.B
 	if err != nil {
 		return "", err
 	}
-	position, err := numbers.presented(*binding.ClueID)
+	values, phraseKind, err := aggregationPlaceholders(dataset, *binding.Aggregation)
 	if err != nil {
 		return "", err
 	}
-	aggregation := binding.Aggregation
-	values := map[string]placeholderValue{
-		"category_label_plural": plural,
-		"clue_number":           integerValue(int64(position)),
-	}
-	direction, err := aggregationDirectionLabel(aggregation.Extreme)
-	if err != nil {
-		return "", err
-	}
-	templateID := "dataset.reference.aggregated.extreme"
-	switch aggregation.AggregationKind {
-	case "extreme":
-		extreme, err := labelPlaceholder(dataset, "rank_extreme", direction)
+	values["category_label_plural"] = plural
+	templateID := ""
+	if binding.ReferenceSetLabel != nil && *binding.ReferenceSetLabel != "" {
+		values["label"] = textValue(*binding.ReferenceSetLabel)
+		templateID = "dataset.reference.aggregated.named_set." + phraseKind
+	} else {
+		if binding.ClueID == nil || *binding.ClueID == "" {
+			return "", errors.New("an aggregated reference has no earlier clue")
+		}
+		position, err := numbers.presented(*binding.ClueID)
 		if err != nil {
 			return "", err
 		}
-		values["extreme_label"] = extreme
-	case "rank":
-		if aggregation.Rank == nil || *aggregation.Rank < 2 {
-			return "", errors.New("a rank reference uses ordinal 2 or later")
-		}
-		ordinal, err := labelPlaceholder(dataset, "rank_ordinal", strconv.Itoa(*aggregation.Rank))
-		if err != nil {
-			return "", err
-		}
-		directionLabel, err := labelPlaceholder(dataset, "rank_direction", direction)
-		if err != nil {
-			return "", err
-		}
-		values["ordinal_label"] = ordinal
-		values["direction_label"] = directionLabel
-		templateID = "dataset.reference.aggregated.rank"
-	default:
-		return "", fmt.Errorf("aggregation kind %q is not extreme or rank", aggregation.AggregationKind)
+		values["clue_number"] = integerValue(int64(position))
+		templateID = "dataset.reference.aggregated." + phraseKind
 	}
 	template, ok := dataset.Templates[templateID]
 	if !ok {
 		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
 	}
 	return renderTemplate(template, templateID, 0, values)
+}
+
+// aggregationPlaceholders fills the extreme-or-rank words a reference phrase
+// needs and names the template suffix: `extreme` or `rank`.
+func aggregationPlaceholders(dataset iocontracts.PromptNamespace, aggregation iocontracts.AggregationCheck) (map[string]placeholderValue, string, error) {
+	direction, err := aggregationDirectionLabel(aggregation.Extreme)
+	if err != nil {
+		return nil, "", err
+	}
+	values := map[string]placeholderValue{}
+	switch aggregation.AggregationKind {
+	case "extreme":
+		extreme, err := labelPlaceholder(dataset, "rank_extreme", direction)
+		if err != nil {
+			return nil, "", err
+		}
+		values["extreme_label"] = extreme
+		return values, "extreme", nil
+	case "rank":
+		if aggregation.Rank == nil || *aggregation.Rank < 2 {
+			return nil, "", errors.New("a rank reference uses ordinal 2 or later")
+		}
+		ordinal, err := labelPlaceholder(dataset, "rank_ordinal", strconv.Itoa(*aggregation.Rank))
+		if err != nil {
+			return nil, "", err
+		}
+		directionLabel, err := labelPlaceholder(dataset, "rank_direction", direction)
+		if err != nil {
+			return nil, "", err
+		}
+		values["ordinal_label"] = ordinal
+		values["direction_label"] = directionLabel
+		return values, "rank", nil
+	default:
+		return nil, "", fmt.Errorf("aggregation kind %q is not extreme or rank", aggregation.AggregationKind)
+	}
 }
 
 // aggregationDirectionLabel maps an aggregation's extreme spelling to the

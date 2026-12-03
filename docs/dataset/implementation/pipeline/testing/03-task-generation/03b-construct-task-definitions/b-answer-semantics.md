@@ -33,6 +33,15 @@ selects `dataset.choice.fact.centroid`. The test reads the template IDs from
 `same_answer` is rejected, and an identity answer with two entries is rejected
 (`DS-REQ-15`).
 
+`test_03b_rank_answer_penultimate_set` — a rank answer is the target's 1-based
+position in the penultimate answer candidate set, the set before the last
+target-identifying clue, not in the whole final state. A two-clue record leaves
+six faces and answers 3; the one-clue record uses the whole state as its
+penultimate set. A ranked set outside 2–10, a rank whose neighbour is inside the
+clear-case margin, and a one-face set are rejected. The evidence names every
+ranked member and its ordering measurement, and the answer-equivalent set is the
+identified target. A set-to-set rank filter is not a supported clue.
+
 `test_03b_membership_uses_the_probe` — a membership task's `answer_parameter` is
 the probe point, the answer is the probe classification, and the evidence
 carries the point, the solid state, the distance to the nearest face, the
@@ -83,6 +92,7 @@ expression before `03b` exists.
 | `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bGoldLabelDoesNotTrackSelection` covers a gold candidate inserted after falling outside the kept seven, which must not take the last label more often than the label hash dictates; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a centroid `description_point` per entry, and distinct centroid keys. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor; `Test03bChoicePoolRejectsSharedCentroid` covers a concentric-edge pool. |
 | `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
+| `test_03b_rank_answer_penultimate_set` | `Test03bRankAnswerUsesThePenultimateSet` pins the penultimate rank and the one-face rejection; `Test03bRankAnswerRejectsATiedPosition` pins the clear-case margin; `Test03bRankSearchKeepsThePenultimateSet` pins the P1 search's rank-aware necessity; `Test03bP1TaskConstructionOracleRecords` constructs `face-rank-by-area-two-clue` and `face-rank-by-area`. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
 | `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |

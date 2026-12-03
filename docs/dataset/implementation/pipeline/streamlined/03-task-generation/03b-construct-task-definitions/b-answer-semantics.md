@@ -88,6 +88,11 @@ TRANSFORM:
 - angle → the derived angle for the form the definition names; evidence = the
   rule and its primitive references
 - count → the size of the bound set
+- rank → the target's 1-based position in the penultimate answer candidate set,
+  ordered by the declared measurement and direction; the set holds 2–10 entities
+  and the answer is between 1 and its size; evidence = every ranked member and
+  its ordering measurement, and the answer-equivalent set is the identified
+  target; a set-to-set rank filter is rejected at construction
 - membership → `is_inside(solid_state, point)` from the point probe; answer is
   inside or outside; a point within the clear-case margin is not used;
   evidence = the point, its classification, the solid state, the distance to the

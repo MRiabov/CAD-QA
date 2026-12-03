@@ -277,6 +277,7 @@ own clues and read by later ones, and no question asks for it.
 | Declaration | `<Category> <label> is a <category> whose <condition>` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14 | the task binds the set; it opens the set's chain |
 | Direct reference | `<category> <label>` | face R1 | a clue or the answer reads the set |
 | Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 3 | the set was narrowed by at least one clue |
+| Aggregated reference | the `<extreme or rank>` of the `<categories>` in `<label>` | the second largest of the faces in R1 | a later clue reduces the set by an extreme or rank (`aggregated`); the reduction adds one reference condition step |
 
 Each named set is one clue chain: the declaration defines it and opens the
 chain, and each set clue narrows it. The label is `R1`, `R2`, ... in declaration
@@ -284,7 +285,9 @@ order. The declaration states the reference's one defining condition and one
 reference condition step; each set clue adds another condition and one task
 clue step. Numbering is continuous across the set and target chains, so a
 versioned reference cites the presented item number. A named set is read, not
-traversed: no phrase derives another set from it.
+traversed: no phrase derives another set from it. A later clue may read the set
+directly or reduce it by an extreme or rank; the reduction is the `aggregated`
+reference form with the named set as its base.
 
 ### The task target
 

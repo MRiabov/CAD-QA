@@ -148,8 +148,12 @@ binds no named set; the clue list is then one flat numbered list.
   set's size is the number of entity references the clue result carries, one
   per bound member, and the determiner follows it: `the` for one member, the
   indefinite article (`a` or `an`, by the first sound of the phrase) for
-  several. A set bound by an earlier clue is plural; an `aggregated` or
-  `cross_state` reference is not a P0 render and stops the render.
+  several. A set bound by an earlier clue is plural. An `aggregated` reference
+  is one entity: `the largest of the faces from clue <n>` or `the second
+  largest of the faces from clue <n>` over an earlier clue's set, and `the
+  largest of the faces in R1` or `the second largest of the faces in R1` over a
+  named reference set. A `cross_state` reference is not a P0 or P1 render and
+  stops the render.
 - A region reference is the mass noun **the material a CadQuery operation adds**
   or **the material a CadQuery operation removes**, selected by
   `BindingRef.region_sign`; it keeps that determiner whatever the bound-set

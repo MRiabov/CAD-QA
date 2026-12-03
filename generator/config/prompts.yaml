@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 11
-version: cadqa_prompt_v30
+version: cadqa_prompt_v32
 
 namespaces:
   dataset:
@@ -388,8 +388,8 @@ namespaces:
 
       dataset.question.rank:
         variants:
-          - "What is the rank of {{target_phrase}} among the {{category_label_plural}} of the final solid state when they are ordered by {{measurement_label}} from {{order_label}}?"
-          - "When the {{category_label_plural}} of the final solid state are ordered by {{measurement_label}} from {{order_label}}, what is the rank of {{target_phrase}}?"
+          - "Of the {{category_label_plural}} that remain before the last clue, what is the rank of {{target_phrase}} when they are ordered by {{measurement_label}} from {{order_label}}?"
+          - "When the {{category_label_plural}} that remain before the last clue are ordered by {{measurement_label}} from {{order_label}}, what is the rank of {{target_phrase}}?"
         placeholders:
           target_phrase: text
           category_label_plural: label.category_plural
@@ -548,6 +548,25 @@ namespaces:
           direction_label: label.rank_direction
           category_label_plural: label.category_plural
           clue_number: integer
+
+      # A named reference set is the base of the reduction, so the phrase names
+      # the set label instead of a clue number (reference-forms.md).
+      dataset.reference.aggregated.named_set.extreme:
+        variants:
+          - "the {{extreme_label}} of the {{category_label_plural}} in {{label}}"
+        placeholders:
+          extreme_label: label.rank_extreme
+          category_label_plural: label.category_plural
+          label: text
+
+      dataset.reference.aggregated.named_set.rank:
+        variants:
+          - "the {{ordinal_label}} {{direction_label}} of the {{category_label_plural}} in {{label}}"
+        placeholders:
+          ordinal_label: label.rank_ordinal
+          direction_label: label.rank_direction
+          category_label_plural: label.category_plural
+          label: text
 
       dataset.clue.provenance.operation:
         variants:

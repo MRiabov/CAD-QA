@@ -84,7 +84,13 @@ func (spec factSpec) clueReferenceSteps() int {
 		return 0
 	}
 	if spec.namedSet != nil {
-		return 1 + len(spec.namedSet.clues)
+		steps := 1 + len(spec.namedSet.clues)
+		if spec.reference.Aggregation != nil {
+			// An aggregated read of a named set adds the reduction as one more
+			// reference condition, on top of the set's own conditions.
+			steps++
+		}
+		return steps
 	}
 	return referenceConditionSteps(spec.reference)
 }
@@ -578,6 +584,17 @@ func applyChain(possible mask, clues []evaluatedClue) (before []int, after []int
 		after[index] = current.count()
 	}
 	return before, after, current
+}
+
+// applyClues is the mask-valued replay of a chain. A caller that needs the set
+// a prefix of the chain leaves uses it instead of recomputing the clue
+// extensions itself.
+func applyClues(possible mask, clues []evaluatedClue) mask {
+	current := possible.clone()
+	for _, clue := range clues {
+		current = current.with(clue.apply(current))
+	}
+	return current
 }
 
 // canonicalChain orders a chain by dependency first, then by the size of the

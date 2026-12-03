@@ -857,11 +857,16 @@ class TaskOracle(_OracleModel):
             # already counted the condition. A named set's conditions are
             # counted by its declaration and its set clues. An aggregated
             # reference reads an earlier set but the aggregation itself is one
-            # condition, so it adds a step.
-            if reference is not None and "reference_set_label" not in reference.filters:
+            # condition, so it adds a step; the same holds for an aggregated
+            # read of a named set.
+            if reference is not None:
                 earlier = "clue_id" in reference.filters
                 aggregated = "aggregation" in reference.filters
-                if not earlier or aggregated:
+                named = "reference_set_label" in reference.filters
+                if named:
+                    if aggregated:
+                        expected_steps += 1
+                elif not earlier or aggregated:
                     expected_steps += 1
         if self.task.task_reasoning_step_count != expected_steps:
             raise ValueError(
@@ -933,7 +938,18 @@ class TaskOracle(_OracleModel):
             clue for clue in self.clues if clue.subject.subject_kind == "target"
         ]
         if target_clues:
-            if target_clues[0].narrows.before != self.task.possible_answer_count:
+            starts_from_possible = (
+                target_clues[0].narrows.before == self.task.possible_answer_count
+            )
+            if self.task.answer_meaning == AnswerMeaning.RANK:
+                # A rank answer reads the penultimate answer candidate set: the
+                # last target clue starts from that set, while the first clue
+                # starts from the whole candidate set.
+                starts_from_possible = (
+                    target_clues[-1].narrows.before
+                    == self.task.possible_answer_count
+                )
+            if not starts_from_possible:
                 raise ValueError(
                     "the first target clue does not start from possible_answer_count"
                 )

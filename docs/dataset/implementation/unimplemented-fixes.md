@@ -174,6 +174,55 @@ set.
 reference gets a definition from the search path, and the support table records
 `aggregated` as supported.
 
+### UF-17 — The clue search never binds an earlier clue's set
+
+**Owner docs:**
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md)
+and [`task-structure.md` §2.2](../requirements/task-structure.md#22-task-clue).
+**Status:** open.
+
+`task-structure.md` lists `selected_in_earlier_clue` as a P0 clue reduction
+form, and `references.go::referenceSetFor` resolves it when a typed chain names
+it. The search does not propose one: `facts.go::relationSpecs` and
+`facts.go::comparisonSpecs` build every reference from `graph.objectSets()`,
+which is a graph-static filtered set, so no `evaluatedClue` carries a
+`selected_in_earlier_clue` reference. The support table records the form as
+unsupported at every step. `constructGiven` and the pinned oracle chains reach
+it because they receive the typed chain, so the form has evaluator coverage but
+no search coverage.
+
+**Observed.** A release built by the search contains no
+`selected_in_earlier_clue` clue at any step; a multi-clue task restates each
+condition as a filtered reference. That is equivalent while the earlier set is
+one filtered condition, and not equivalent once it is the intersection of
+several clues.
+
+**Verification.** A fixture whose target is identified only by a relation to
+the set an earlier chain left gets a definition from the search path, and the
+support table records `selected_in_earlier_clue` as supported.
+
+### UF-16 — The step-capacity bound does not count an aggregated named-set read
+
+**Owner docs:**
+[`03b` construction](pipeline/03-task-generation/03b-construct-task-definitions/a-construction.md)
+and [`task-structure.md` §2.2](../requirements/task-structure.md#22-task-clue).
+**Status:** open.
+
+An aggregated read of a named reference set contributes the reduction as one
+more reference condition step than a direct read
+(`factSpec.clueReferenceSteps`), and `03b` now emits it. The search's capacity
+estimate, `steps.go::maxClueStepCapacity`, still counts only
+`maxNamedSetClues` steps per reader, so `maximumTaskSteps` and
+`minimumCluesForSteps` ignore the reduction.
+
+**Observed.** The census's maximum step count is low by up to
+`maxNamedSetDeclarations`, and a step count that two aggregated readers could
+reach may be searched with a higher clue minimum.
+
+**Verification.** The capacity counts the reduction for the set categories a
+graph can supply, or the bound is documented as a deliberate under-estimate for
+the tier it serves.
+
 ### UF-11 — A feature added-material volume answer is not resolvable
 
 **Owner docs:**

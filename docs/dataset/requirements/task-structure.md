@@ -221,6 +221,17 @@ question, so every input is stated. A set has no order of its own: program
 order, creation order, and path order are not rank orders. The program-order
 phrase for an operation is a reference form, not a rank order.
 
+A rank **clue** reduces the target's remaining set to exactly one entity. A
+rank **answer** reports a position instead: the clues identify the target, and
+the answer is the target's 1-based position in the **penultimate answer
+candidate set**, the set before the last target-identifying clue. The last clue
+identifies the target; the rank is read in the set that clue found, so the
+answer is between 1 and that set's size. The question names the set ("of the
+<category plural> that remain before the last clue") and the declared order. A
+rank answer never orders the whole final state: with several clues that set is
+larger than the ranked set, and ranking it asks for work the clues did not
+require.
+
 Construction chooses the `(ordering measurement, direction, ordinal)` triple. A
 triple is admissible only when the ordinal selects exactly one entity and the
 adjacent values in the sorted order clear the clear-case margin
@@ -230,8 +241,15 @@ measurement and direction across tasks; the chosen triple is recorded in the
 clue and its evidence. A set with no admissible triple produces no rank task: it
 is not truncated to fit and it gets no secondary tie-break. A rank clue uses the
 ordinals second through fifth from the declared direction, because the first
-ordinal is the extreme aggregation. A rank answer uses the first through fifth
-ordinals from that direction. A ranked set holds between two and ten entities.
+ordinal is the extreme aggregation. A rank answer reports an ordinal from 1 to
+the ranked set's size. A ranked set holds between two and ten entities.
+
+A rank step never narrows a set to a set. A condition such as "keep the top 50%
+of the faces by area" is a set-to-set rank filter; following several such
+intermediate sets is deliberately not supported. It is representable, but it is
+too difficult for an LLM to solve reliably, so the constructor rejects the task
+rather than emitting it. A rank clue selects one entity; a rank answer reports
+the target's position in the penultimate set.
 
 A task clue with a reference is also described by its **clue reduction form**:
 how the reference set is reduced from the entities of the graph. A clue with no
@@ -300,8 +318,14 @@ still has exactly one target and one answer.
 reference sets in addition to the target. A named reference set is a set of
 entities that is not the task target: it is declared in the prompt with a label,
 a category over the bound state, and one defining condition, narrowed by its own
-task clues, and read by later task clues or the answer step. It never becomes a
-target, and the task never asks for it.
+task clues, and read by later task clues or the answer step. A later clue may
+read the set directly or reduce it by an extreme or rank; the reduction is the
+`aggregated` reference form with the named set as its base. An aggregated read
+orders the set by its category's size scalar — a face set by area, an edge set
+by length — because the reference phrase states the direction and the ordinal
+but not the measurement. A vertex set has no size scalar, so an aggregated read
+of one does not exist (Q12). It never becomes a target, and the task never asks
+for it.
 
 A named reference set is declared before the target clues run, as `DS-REQ-08`
 binds the state scope before them. The declaration names the label, the
@@ -744,6 +768,18 @@ together.
   category is withdrawn too, is the owner's call. The P0 and P1 matrices and the
   plan follow the answer.
 
+- **Q12.**
+  *Which scalar orders an aggregated reference over a vertex set?*
+  `reference-forms.md` gives an aggregated reference over "the edges or
+  vertices", but the reference phrase states only the direction and ordinal, not
+  the measurement. A face set is ordered by area and an edge set by length; a
+  vertex has no size scalar, and its centroid X, Y, and Z coordinates are not
+  interchangeable, so "the second largest of the vertices in R1" has no single
+  reading. The constructor therefore emits no aggregated read of a vertex set,
+  and a vertex named set keeps its comparison reader. The owner decides whether
+  an aggregated vertex read exists and, if it does, which scalar the phrase
+  names; until then the view's vertex row is not exercised.
+
 ## 9. Resolved questions
 
 - **Q1.** *Resolved 2026-10-21: Option C.* A comparison task clue may name both
@@ -845,13 +881,13 @@ together.
   both declared in the clue or the question. A set has no order of its own:
   program order, creation order, and path order are not rank orders, so every
   input to the task is stated. The direction words are `largest` and `smallest`;
-  the ordinals are second through fifth for a clue and first through fifth for
-  an answer; the ordinal is 1-based. The ordering measurement is a per-entity
-  scalar: `area` on a face, `length` on an edge, or a `centroid` X, Y, or Z
-  coordinate on a face, edge, or vertex. A count, a pair measurement, a tuple,
-  a volume change, and orientation do not order a rank. Construction chooses
-  the `(measurement, direction, ordinal)` triple, admits it only when the
-  ordinal selects one entity and the adjacent values clear the clear-case
+  the ordinals are second through fifth for a clue and first through the ranked
+  set's size for an answer; the ordinal is 1-based. The ordering measurement is
+  a per-entity scalar: `area` on a face, `length` on an edge, or a `centroid` X,
+  Y, or Z coordinate on a face, edge, or vertex. A count, a pair measurement, a
+  tuple, a volume change, and orientation do not order a rank. Construction
+  chooses the `(measurement, direction, ordinal)` triple, admits it only when
+  the ordinal selects one entity and the adjacent values clear the clear-case
   margin, prefers the largest minimum adjacent gap, and balances the
   measurement and direction across tasks. A tie-degenerate set produces no
   rank task and gets no secondary order. A ranked set holds 2–10 entities.
@@ -859,6 +895,16 @@ together.
   `clue-list.md`, `prompt-content.md`, and `reference-forms.md`; the terms are
   in `glossary.md`. No aggregation template ships until P1 aggregation is
   implemented.
+
+  **Revised 2026-12-03: the answer ranks the penultimate set.** A rank clue
+  still selects one entity, but a rank answer reports the target's position in
+  the penultimate answer candidate set, not in the whole final state. The last
+  clue identifies the target; the answer is between 1 and the ranked set's
+  size, and the set holds 2–10 entities. The question names the set, and the
+  answer is never read from the whole final state. A rank clue that narrows a
+  set to a set (for example, "keep the top 50% of the faces by area") is
+  deliberately not supported: it is too difficult for an LLM, and the
+  constructor rejects it.
 
 - **Q7.** *May a provenance clue point at a second set?* *Resolved 2026-12-01:
   single-valued.* A provenance clue names one operation or one CadQuery

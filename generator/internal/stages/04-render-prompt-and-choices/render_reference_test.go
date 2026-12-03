@@ -67,6 +67,33 @@ func TestAggregatedReferenceRendersTheReduction(t *testing.T) {
 	if phrase != "the second largest of the faces from clue 1" {
 		t.Fatalf("rank reference = %q", phrase)
 	}
+	label := "R1"
+	namedBinding := iocontracts.BindingRef{
+		ValueKind:         "reference_set",
+		Category:          &category,
+		ReferenceSetLabel: &label,
+		ClueReductionForm: &form,
+		Aggregation: &iocontracts.AggregationCheck{
+			Scope: "reference", AggregationKind: "rank", Measurement: "area", Rank: &rank,
+		},
+	}
+	phrase, err = referencePhrase(dataset, namedBinding, iocontracts.ReductionAggregated, 1, false, nil)
+	if err != nil {
+		t.Fatalf("render the named-set rank reference: %v", err)
+	}
+	if phrase != "the second largest of the faces in R1" {
+		t.Fatalf("named-set rank reference = %q", phrase)
+	}
+	namedBinding.Aggregation = &iocontracts.AggregationCheck{
+		Scope: "reference", AggregationKind: "extreme", Measurement: "area", Extreme: &extreme,
+	}
+	phrase, err = referencePhrase(dataset, namedBinding, iocontracts.ReductionAggregated, 1, false, nil)
+	if err != nil {
+		t.Fatalf("render the named-set extreme reference: %v", err)
+	}
+	if phrase != "the largest of the faces in R1" {
+		t.Fatalf("named-set extreme reference = %q", phrase)
+	}
 }
 
 func TestClueRendersAnIndefiniteVowelArticle(t *testing.T) {

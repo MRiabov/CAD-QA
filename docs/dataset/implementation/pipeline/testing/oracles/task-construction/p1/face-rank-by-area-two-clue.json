@@ -1,0 +1,151 @@
+{
+  "schema_version": 3,
+  "oracle_kind": "task-construction",
+  "slug": "face-rank-by-area-two-clue",
+  "verification": {
+    "status": "verified",
+    "verified_by": "agent",
+    "verified_at": "2026-12-03",
+    "rationale": "Regression record for the penultimate-set rank answer: two clues leave a six-face ranked set, and the target is third by area. The gold query reproduces the answer.",
+    "gold_query": {
+      "status": "passed",
+      "stdout": "3",
+      "checked_at": "2026-12-03"
+    },
+    "rejection": null
+  },
+  "environment": {
+    "cadquery_version": "2.8.0",
+    "ocp_version": "7.9.3.1",
+    "python_version": "3.12.13",
+    "oracle_tool_version": "1"
+  },
+  "program": {
+    "program_id": "cadqaprog:9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "program_sha256": "9a0036aa0ea1027dd0860da0b10ebbf9cd472c1a1303fbb53f6d361744e4ac80",
+    "text": "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(20, 10, 5)\ntop_front = box.edges(\">Z and >Y\")\nchamfer1 = top_front.chamfer(1)\ntop_right = chamfer1.edges(\">Z and >X\")\nresult = top_right.chamfer(2)\n"
+  },
+  "task": {
+    "target_category": "face",
+    "question": "Of the faces that remain after all but the last clue, what is the rank of the target face when they are ordered by area from largest to smallest?",
+    "state_scope": "final",
+    "possible_answer_count": 6,
+    "task_reasoning_step_count": 3,
+    "answer_meaning": "rank",
+    "native_answer_format": "integer",
+    "answer_format": "integer",
+    "geometry_required": true,
+    "uniqueness": "The area 49.5 belongs to exactly one face, so clue 2 identifies the target. After clue 1 the remaining areas are 98, 79.5, 49.5, 30, 27.577, and 26.163, so the target is rank 3 in that penultimate set."
+  },
+  "reference_sets": [],
+  "clues": [
+    {
+      "order": 1,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is less than 100.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "lt",
+        "axis": null,
+        "threshold": "100",
+        "range_min": null,
+        "range_max": null
+      },
+      "narrows": {
+        "before": 8,
+        "after": 6
+      }
+    },
+    {
+      "order": 2,
+      "clue_type": "property",
+      "clue_reduction_form": null,
+      "statement": "The area of the target face is between 45 and 55.",
+      "check": {
+        "predicate_kind": "property",
+        "property_shape": "measurement",
+        "measurement": "area",
+        "comparator": "between",
+        "axis": null,
+        "threshold": null,
+        "range_min": "45",
+        "range_max": "55"
+      },
+      "narrows": {
+        "before": 6,
+        "after": 1
+      }
+    }
+  ],
+  "answer": {
+    "value_kind": "integer",
+    "value": 3,
+    "unit": "unitless",
+    "tolerance": null,
+    "scoring_rule": "exact",
+    "parameter": {
+      "parameter_kind": "rank",
+      "measurement": "area",
+      "direction": "largest"
+    },
+    "point_probe": null,
+    "evidence_kind": "derived",
+    "evidence_rule": "rank",
+    "evidence_refs": [
+      {
+        "reference_kind": "measurement",
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "object": null,
+        "measurement": "area"
+      }
+    ],
+    "answer_equivalent_set": [
+      {
+        "subject": {
+          "category": "face",
+          "filters": {
+            "area": "49.5"
+          }
+        },
+        "value": 3
+      }
+    ]
+  },
+  "shortcut_resistance": {
+    "dependency_operation_count": 3,
+    "topology_dependency": true,
+    "verdict": "pass",
+    "reason": "The target face's chain is the box and the two chamfers; a chamfer is topology-changing, so the floor passes it."
+  },
+  "gold_query": {
+    "language": "python",
+    "code": "faces = [f for f in result.faces().vals() if f.Area() < 100]\nfaces.sort(key=lambda f: f.Area(), reverse=True)\ntarget = [f for f in faces if 45 < f.Area() < 55][0]\nprint(faces.index(target) + 1)",
+    "expected_stdout": "3",
+    "sha256": "f3a6adbe0fcf1a75634290ba1f96cef57c9716998430baee23a5418290117803"
+  },
+  "covers": {
+    "target_category": "face",
+    "clue_types": [
+      "property",
+      "property"
+    ],
+    "clue_reduction_forms": [],
+    "answer_meaning": "rank",
+    "answer_format": "integer",
+    "task_reasoning_step_count": 3
+  },
+  "excluded": [],
+  "notes": [
+    "A rank answer orders the penultimate answer candidate set: the set before the last, target-identifying clue (task-structure.md section 2.2).",
+    "The target is identified by clue 2; the rank is read in the six faces clue 1 leaves, so the answer is 3.",
+    "Step count: two clue steps and one answer step."
+  ]
+}

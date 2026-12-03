@@ -78,7 +78,7 @@ that `task-structure.md` forbids.
 
 | Answer meaning | Evidence | Status |
 |---|---|---|
-| Rank | [`face-rank-by-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area.json) | Verified: the target face's 1-based position when the faces are ordered by area from largest to smallest. `03b` constructs the record |
+| Rank | [`face-rank-by-area-two-clue`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area-two-clue.json) | Verified: the target's 1-based position in the penultimate answer candidate set. The two-clue record leaves six faces and answers 3; the one-clue [`face-rank-by-area`](../../implementation/pipeline/testing/oracles/task-construction/p1/face-rank-by-area.json) is the same form with the whole state as the penultimate set. `03b` constructs both |
 | CadQuery workplane state | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the stated frame is read from the program text (`DS-REQ-49`). The accepted answer is the frame of a face-derived workplane, measured from the built face; a gold record is missing. `P1-W6` |
 | Angle, curved-edge pair | — | Gap: no record exercises a curved-edge pair. `P1-W6` |
 
@@ -122,8 +122,12 @@ The limits are requirements, not this view's rules; the authoritative list is
   provenance is not a reference form (`Q7`).
 - An aggregation clue on the target's remaining set has no clue reduction form;
   `aggregated` is the form of a reference that reduces a set to one entity.
-- A rank clue uses the ordinals second through fifth; a rank answer uses the
-  first through fifth; a ranked set holds 2–10 entities.
+- A rank clue uses the ordinals second through fifth; a rank answer reports the
+  target's 1-based position in the penultimate answer candidate set, 1..|S|; a
+  ranked set holds 2–10 entities.
+- A rank clue selects one entity. A set-to-set rank filter ("keep the top 50%
+  by area") is deliberately not supported because it is too difficult for an
+  LLM; the constructor rejects it.
 - A named reference set is independent and is read, not traversed; one set clue
   does not read another named set.
 - A property clue is about the target alone, so it has no clue reduction form.
@@ -132,7 +136,10 @@ The limits are requirements, not this view's rules; the authoritative list is
 
 The set holds twenty-two hand-authored records counted as P1 evidence: eleven
 verified records (ten under `p1/` and `stacked-vertex-position-step-8` in the
-parent), ten rejected records, and one stale record. `cadquery-workplane-state`
+parent), ten rejected records, and one stale record. It also carries one
+agent-authored regression record, `face-rank-by-area-two-clue`, which pins the
+penultimate-set rank answer and is not counted as hand-authored design evidence.
+`cadquery-workplane-state`
 was rejected and its replacement `cadquery-workplane-frame` was rejected on
 2026-12-02 as a construction-only shortcut, so the program-stated workplane form
 has no record. The accepted face-derived workplane form has no gold record yet,

@@ -36,6 +36,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
 | [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The constructor is built; can it produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q11 | P1 | `P1-W6`, and the P0 CadQuery profile row | Which shape-derived reading, if any, closes the CadQuery profile cell now that its construction-only form is rejected? The path categories are withdrawn (`DS-REQ-50`). |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q12 | P1 | The aggregated vertex named-set read and the `reference-forms.md` vertex row | Which scalar orders an aggregated reference over a vertex set, given that a vertex has no size scalar? |
 | [`shortcut-resistance.md`](../requirements/shortcut-resistance.md#open-questions) | Q5 | P1 | `P1-W6` failure semantics and the release shortcut guarantee | Does the gold-task review become a `03b` eligibility rule, or stay a manual test-data criterion? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p0-work-list) | — | P0 | The `P0-W4b` closure claim and `P0-W7` sign-off | Does `P0-W4b` reopen while the CadQuery profile and region rows are uncovered, or does the owner accept them as gaps? |
 
@@ -294,6 +295,35 @@ measurement, its answer meaning, and the graph input it reads.
 **To close it.** Record the disposition in `task-structure.md` and the P0 and P1
 matrices, add the missing capability if the answer is to keep the cell, update
 `P1-W6`, and delete this entry.
+
+### task-structure Q12 — The ordering scalar of a vertex aggregated reference
+
+**Owner:**
+[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions) ·
+**Priority:** P1 · **Blocks:** the aggregated read of a vertex named set and
+the vertex row in
+[`reference-forms.md`](../requirements/views/reference-forms.md#an-edge-and-a-vertex).
+
+**Question.** An aggregated reference states the direction and ordinal but not
+the ordering measurement. A face set is ordered by area and an edge set by
+length; a vertex has no size scalar, and its centroid X, Y, and Z coordinates
+are not interchangeable. Which scalar orders "the second largest of the vertices
+in R1", if the form exists at all?
+
+**What is settled.** An aggregated read of a face set or an edge set is
+implemented: the reduction orders the set by the category's size scalar and adds
+one reference condition step. A vertex named set keeps its comparison reader.
+
+**Why it is open.** The view's edge-and-vertex table projects an aggregated
+reference over "the edges or vertices", but no requirement names a vertex
+measurement for it. Choosing one in code would be a new measurement decision,
+which is the owner's.
+
+**What a resolution must settle.** Whether the aggregated vertex read exists
+and, if it does, which scalar the phrase names and how the prompt states it.
+
+**To close it.** Record the decision in `task-structure.md` and the view, add
+the measurement or withdraw the row, and delete this entry.
 
 ### shortcut-resistance Q5 — Gold-task review enforcement
 

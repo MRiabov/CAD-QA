@@ -150,11 +150,13 @@ Examples of a question:
 - "What is the shortest distance between the task target and the face touching
   the bottom of the axis-aligned bounding box?"
 
-A rank answer names the reference set and the declared order in the question:
-"What is the rank of the target face among the faces of the final solid state
-when they are ordered by area from largest to smallest?" The set, the ordering
-measurement, and the direction are stated; the ordinal is the answer and is
-1-based (`task-structure.md` section 2.2).
+A rank answer names the ranked set and the declared order in the question:
+"Of the faces that remain before the last clue, what is the rank of the target
+face when they are ordered by area from largest to smallest?" The set is the
+penultimate answer candidate set, the set the last target-identifying clue
+found; the ordering measurement and the direction are stated, and the ordinal
+is the answer (`task-structure.md` section 2.2). A rank answer never orders the
+whole final state; the question names the remaining set instead.
 
 A `CadQuery workplane state` question names all three frame components: origin,
 local x direction, and normal. The convention block defines what the x direction

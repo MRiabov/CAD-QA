@@ -142,14 +142,23 @@ func operationRanks(preferred []iocontracts.ClueOperation) map[iocontracts.ClueO
 // (DS-REQ-34, TG-1). Enforcing it here keeps the search from returning a padded
 // chain that the validity gate would only reject afterwards.
 func (s *chainSearch) cluesNecessary(final mask) bool {
+	rankAware := s.projection.meaning == iocontracts.AnswerRank && s.projection.rankAware
 	gold := s.projection.rows[s.witness].text
+	if rankAware {
+		var ok bool
+		gold, ok = s.projection.answerTextForChain(s.witness, s.possible, s.chosen)
+		if !ok {
+			return false
+		}
+	}
 	for skipped := range s.chosen {
-		remaining := s.possible.clone()
+		reduced := make([]evaluatedClue, 0, len(s.chosen)-1)
 		for index, clue := range s.chosen {
 			if index != skipped {
-				remaining = remaining.with(clue.apply(remaining))
+				reduced = append(reduced, clue)
 			}
 		}
+		remaining := applyClues(s.possible, reduced)
 		s.expansions++
 		if s.maxExpansions > 0 && s.expansions > s.maxExpansions {
 			s.exhausted = true
@@ -161,7 +170,18 @@ func (s *chainSearch) cluesNecessary(final mask) bool {
 		}
 		if distinct == 1 {
 			indices := remaining.indices()
-			if len(indices) > 0 && s.projection.rows[indices[0]].text != gold {
+			if len(indices) == 0 {
+				continue
+			}
+			if rankAware {
+				if indices[0] != s.witness {
+					continue
+				}
+				answer, ok := s.projection.answerTextForChain(s.witness, s.possible, reduced)
+				if !ok || answer != gold {
+					continue
+				}
+			} else if s.projection.rows[indices[0]].text != gold {
 				continue
 			}
 		}
