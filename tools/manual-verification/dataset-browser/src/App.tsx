@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import {
   fetchAbsenceLedger,
+  fetchDistribution,
   fetchFacets,
   fetchReleaseSelection,
   fetchResidualLedger,
@@ -19,6 +20,8 @@ import {
 } from "./api";
 import type { TaskQuery } from "./api";
 import { CoverageView } from "./CoverageView";
+import { DistributionView } from "./DistributionView";
+import { distributionFilter } from "./distribution";
 import { LedgerView } from "./LedgerView";
 import type { LedgerColumn } from "./LedgerView";
 import { SceneView } from "./SceneView";
@@ -27,6 +30,7 @@ import { TaskList } from "./TaskList";
 import { TraceView } from "./TraceView";
 import type {
   AbsenceLedgerRow,
+  DistributionDimension,
   Facets,
   GoldVerdict,
   LedgerPage,
@@ -38,6 +42,7 @@ import type {
   ReviewVerdict,
   ScenePayload,
   TaskDetail as TaskDetailType,
+  TaskDistribution,
   TargetLedgerRow,
   TaskPage,
   TaskReview,
@@ -47,7 +52,14 @@ import type {
   TraceSelection,
 } from "./types";
 
-type View = "tasks" | "coverage" | "absence" | "residual" | "targets" | "selection";
+type View =
+  | "tasks"
+  | "distribution"
+  | "coverage"
+  | "absence"
+  | "residual"
+  | "targets"
+  | "selection";
 type RightPane = "task" | "traces";
 
 const TRACE_WIDTH_KEY = "cadqa.datasetBrowser.traceWidth";
@@ -175,6 +187,7 @@ export default function App() {
   const [page, setPage] = useState<TaskPage | null>(null);
   const [queue, setQueue] = useState<ReviewQueuePage | null>(null);
   const [coverage, setCoverage] = useState<ReviewCoverage | null>(null);
+  const [distribution, setDistribution] = useState<TaskDistribution | null>(null);
   const [ledgerOffset, setLedgerOffset] = useState(0);
   const [absence, setAbsence] = useState<LedgerPage<AbsenceLedgerRow> | null>(null);
   const [residual, setResidual] = useState<LedgerPage<ResidualLedgerRow> | null>(null);
@@ -296,6 +309,24 @@ export default function App() {
       cancelled = true;
     };
   }, [query, queueMode, queueVersion]);
+
+  useEffect(() => {
+    if (view !== "distribution") return;
+    let cancelled = false;
+    fetchDistribution()
+      .then((next) => {
+        if (!cancelled) {
+          setDistribution(next);
+          setError(null);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(String(reason));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view]);
 
   useEffect(() => {
     if (view !== "coverage") return;
@@ -544,6 +575,22 @@ export default function App() {
     }));
   };
 
+  const ledgerView =
+    view === "absence" || view === "residual" || view === "targets" || view === "selection"
+      ? view
+      : "";
+
+  const openDistributionValue = (
+    dimension: DistributionDimension,
+    value: string,
+    step: number | null,
+  ) => {
+    setQuery({ ...INITIAL_QUERY, ...distributionFilter(dimension, value, step) });
+    setQueueMode(false);
+    setView("tasks");
+    setActiveId(null);
+  };
+
   const chooseView = (next: View) => {
     setView(next);
     setLedgerOffset(0);
@@ -587,15 +634,19 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={view === "distribution" ? "active" : ""}
+            onClick={() => chooseView("distribution")}
+          >
+            Distribution
+          </button>
+          <button
+            type="button"
             className={view === "coverage" ? "active" : ""}
             onClick={() => chooseView("coverage")}
           >
             Review coverage
           </button>
-          <select
-            value={view === "tasks" ? "" : view}
-            onChange={(event) => chooseView(event.target.value as View)}
-          >
+          <select value={ledgerView} onChange={(event) => chooseView(event.target.value as View)}>
             <option value="" disabled>
               Other…
             </option>
@@ -696,6 +747,14 @@ export default function App() {
               />
             ) : null}
           </aside>
+        </main>
+      ) : view === "distribution" ? (
+        <main className="distribution-layout">
+          <DistributionView
+            distribution={distribution}
+            facets={facets}
+            onOpen={openDistributionValue}
+          />
         </main>
       ) : view === "coverage" ? (
         <main className="coverage-layout">

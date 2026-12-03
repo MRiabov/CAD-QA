@@ -10,6 +10,7 @@ import type {
   ReviewRequest,
   ScenePayload,
   TaskDetail,
+  TaskDistribution,
   TargetLedgerRow,
   TaskPage,
   TaskReview,
@@ -106,6 +107,10 @@ export function fetchReviewQueue(query: TaskQuery): Promise<ReviewQueuePage> {
 
 export function fetchReviewCoverage(): Promise<ReviewCoverage> {
   return getJson<ReviewCoverage>("/api/review-coverage");
+}
+
+export function fetchDistribution(): Promise<TaskDistribution> {
+  return getJson<TaskDistribution>("/api/distribution");
 }
 
 export function fetchAbsenceLedger(

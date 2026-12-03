@@ -9,7 +9,10 @@ with `T` on the unique target and `T?` on the other possible targets,
 (clue type with an any/all switch, reasoning step, review state, and the rest),
 2026-12-03; the eval trace pane reads a configured evaluation run's transcripts
 and grades beside the selected task, with a pass/fail attempt switcher,
-2026-12-03. Browsing a run's rendered table, an exported release table, or the
+2026-12-03; the Distribution view counts the whole input's task composition
+along every filter dimension and per reasoning step count, and copies those
+counts as one paste-ready Markdown message for an agent, 2026-12-03. Browsing a
+run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 review-coverage cell view, the clue-coloured scene with clue labels, the
@@ -33,14 +36,16 @@ a live three.js scene.
 
 ## Views
 
-The primary view is **Tasks**. A top-level **Other** menu opens the review
-documents that are not task rows:
+The primary view is **Tasks**. The top bar opens **Distribution** and **Review
+coverage** beside it, and a top-level **Other** menu opens the review documents
+that are not task rows:
 
 | View | Input | What a person does |
 |---|---|---|
 | Tasks | release table or gold oracles | Opens one task: prompt (when there is one), gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
 | Review queue | release table and the run's task reasoning step support table, or gold oracles | Works the sample in priority order: coverage gap for a release, verdict state for gold. It is a sort over the Tasks view, not a second list. |
 | Review coverage | release table and the run's task reasoning step support table | Reads how much review work is left: one row per required review cell, its coverage, the 6–10 tier targets, and the current defect tasks. |
+| Distribution | the current input's task rows | Reads what the input contains: one count per dimension value, plus the same counts at every task reasoning step count. Clicking a value opens the matching tasks. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
 | Live target ledger | `03a-allocate-task-quotas/target-ledger.json` | Reads the accepted, rejected, and remaining count of every quota target, with the controller's deficit class and allocation detail. Read-only. |
@@ -307,6 +312,54 @@ task list shows those four values as a removable chip, so the queue is the work
 list for that box. They are ordinary query parameters and do not change the
 coverage numbers.
 
+## Distribution
+
+The **Distribution** view counts the current input's task rows along the
+dimensions that describe the dataset: split, subset, task reasoning step count,
+clue type, clue operation, answer meaning, answer format, target category,
+program family, geometry requirement, and, for gold records, state scope and
+possible-answer count. It answers what the input contains, which the task list
+does not: the list shows one page, and the review coverage view aggregates the
+review matrix. The view reads the whole input and ignores the task-list filters,
+so its numbers do not change when a filter is set. A click applies a value as a
+filter and opens the matching tasks.
+
+A row contributes one count per dimension value it carries. Clue type and clue
+operation are multi-valued: a task with two clue types counts once in each clue
+type, so a section's counts can exceed the task count and its shares can sum
+past 100%. A task with no clue contributes to the `none` clue type. Every other
+section counts each task once. A share is the count divided by the task count —
+the whole input, or the step group's task count — not by the section's own
+total, so a multi-valued section's shares stay comparable with the other
+sections.
+
+The sections keep the dimension order above. A section is present only when a
+row carries a value for it, so a release row set without task definitions has no
+clue-operation section, and a gold record set has no program-family section. The
+header carries the task count and distinct-program count.
+
+Values are ordered by count, largest first, then by value; the numeric
+dimensions, task reasoning step count and possible-answer count, are ordered
+ascending by number instead.
+
+Below the sections the view repeats five dimensions at every reasoning step
+count: clue type, clue operation, answer meaning, answer format, and target
+category. One group per step count holds its task count and sections, so the
+same input can be read at one step count. Clicking a value in a step group
+applies both that dimension value and the step count to the task list.
+
+The header's **Copy distribution** button copies one Markdown message for an
+agent: the input, the counts, the counting rule, every whole-input section with
+each value's count and share, and every step group. It writes nothing. Like
+`Copy diagnostics`, the text is data only — it carries no question or
+instruction — so the reviewer writes the ask before pasting. The button reports
+`Copied` for two seconds, or `Copy failed` when the clipboard rejects the write.
+
+The view does not read the support table, the quota targets, or the release
+selection, and it never says whether a composition is adequate: it counts what
+the input holds. The live target ledger and the release selection views report
+the targets and how each release target was filled.
+
 ## Eval traces
 
 The eval trace pane is the browser's read of the evaluation runner's own record.
@@ -399,6 +452,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/task-trace?task_id=&run_id=&trial=&retry=` | One attempt's projected stream: system and user messages, nudges, assistant text with its reasoning and tool calls, tool results with their exit status, and per-completion tokens and cost. |
 | `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
 | `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
+| `GET /api/distribution` | The whole input's task counts along its composition dimensions, with the distinct-program count and one clue, clue-operation, answer-meaning, answer-format, and target-category group per task reasoning step count. Ignores the task-list filters. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
 | `POST /api/gold-verdict` | Applies an `accept` or `reject` to one gold record; the body carries `task_id`, `verdict`, and the `note` a rejection requires. Returns the updated detail. |
@@ -440,12 +494,19 @@ zero is no bound. An inverted range is a 400.
 ## Frontend
 
 The app is three columns: the task list with the filter bar, the 3D view, and
-the detail panel. The top bar opens `Tasks`, `Review coverage`, and, under
-`Other`, the two read-only ledger views; `Tasks` is the default. `Review
-coverage` replaces the list column with the step-grouped cell list and the
-defect rows above it, and the 3D view and detail panel stay empty until a row is
-opened. A cell filter set from that view appears above the task cards as one
-removable chip.
+the detail panel. The top bar opens `Tasks`, `Distribution`, `Review coverage`,
+and, under `Other`, the read-only ledger views; `Tasks` is the default.
+`Distribution` replaces the list column with the whole-input section cards and
+the per-step groups below them. `Review coverage` replaces the list column with
+the step-grouped cell list and the defect rows above it, and the 3D view and
+detail panel stay empty until a row is opened. A cell filter set from that view
+appears above the task cards as one removable chip.
+
+Each distribution section is one card with a row per dimension value: the name,
+its count, a bar, and its share of the tasks. A multi-valued section says that a
+task can carry more than one value. Every dimension value is a button that opens
+the `Tasks` view filtered to it; a value inside a step group also selects that
+step count.
 
 The filter bar is the search box and a `Filters` button that opens one panel
 over the list, so the dimensions do not take a row each. The button carries the
@@ -717,6 +778,9 @@ accepted; the record stays `proposed`.
   record's reference, and the reviewer still checks the statement against the
   shape;
 - that the sample is representative beyond the matrix;
+- that the input's composition meets a quota target; the Distribution view
+  counts what the input holds, and the live target ledger and the release
+  selection report the targets;
 - that the reviewer looked at the scene `scene_sha256` names; the hash proves
   which scene the browser served, not what the reviewer did with it;
 - that a derived absence row is the right absence; the browser shows the row and

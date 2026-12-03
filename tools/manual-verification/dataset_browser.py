@@ -55,6 +55,7 @@ from task_bindings import (
     graph_entity_paths,
     load_task_definitions,
 )
+from task_distribution import TaskDistribution, build_distribution
 from task_eval_traces import EvalTraceIndex, task_trace, task_traces
 from task_filters import (
     BadRequest,
@@ -517,6 +518,11 @@ class TaskIndex:
         rows = self.filtered(filters or TaskFilter())
         return self.review_queue.page(rows, offset=offset, limit=limit)
 
+    def distribution(self) -> TaskDistribution:
+        """The whole-input task distribution, independent of the list filters."""
+
+        return build_distribution(self.rows)
+
     def coverage(self) -> ReviewCoverage:
         """The whole-release coverage aggregation, or why it is unavailable."""
 
@@ -635,6 +641,8 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                 self._send_json(self._queue(query).model_dump())
             elif path == "/api/review-coverage":
                 self._send_json(self.index.coverage().model_dump())
+            elif path == "/api/distribution":
+                self._send_json(self.index.distribution().model_dump())
             elif path == "/api/task-traces":
                 task_id = str_param(query, "task_id")
                 if not task_id:

@@ -309,6 +309,45 @@ export interface SceneLabel {
   color: Color;
 }
 
+export type DistributionDimension =
+  | "split"
+  | "subset"
+  | "step"
+  | "clue_type"
+  | "clue_operation"
+  | "answer_meaning"
+  | "answer_format"
+  | "target_category"
+  | "program_family"
+  | "geometry_required"
+  | "state_scope"
+  | "possible_answer_count";
+
+export interface DistributionValue {
+  value: string;
+  count: number;
+}
+
+export interface DistributionSection {
+  dimension: DistributionDimension;
+  label: string;
+  multi_valued: boolean;
+  values: DistributionValue[];
+}
+
+export interface DistributionStep {
+  step: number;
+  task_count: number;
+  sections: DistributionSection[];
+}
+
+export interface TaskDistribution {
+  total: number;
+  distinct_programs: number;
+  sections: DistributionSection[];
+  steps: DistributionStep[];
+}
+
 export interface ReviewCell {
   clue_type: string;
   answer_meaning: string;
