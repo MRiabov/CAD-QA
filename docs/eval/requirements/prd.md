@@ -113,12 +113,13 @@ reasoning failure.
 | `E-R7` | The failure rule and the slice set are fixed before the run. | A threshold chosen after the numbers is not evidence. |
 | `E-R8` | A run resumes after an interruption without repeating a completed attempt. | A 1500-attempt run outlives one session. |
 | `E-R9` | Token, tool-call, turn, and wall-clock budgets are per trial and recorded. | Cost is a real constraint. |
+| `E-R10` | One command exports each trial's transcript to the Hub's session trace format, with the LLM model's reasoning, output, and tool results. | The failure claims must be inspectable, and the traces are released. |
 
 ## 6. Deliverables
 
 1. The runner at `eval/`, with the mode environments and the prompts as data.
-2. A run directory: manifest, attempts ledger, transcripts, per-trial responses,
-   per-trial grades, report.
+2. A run directory: manifest, attempts ledger, transcripts, session traces,
+   per-trial responses, per-trial grades, report.
 3. A report that applies the failure rule per cell and prints the mode
    transition matrix.
 4. Tests: a scripted-provider end to end test, a leakage test, a sandbox test,

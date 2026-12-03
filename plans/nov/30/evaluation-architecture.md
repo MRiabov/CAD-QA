@@ -103,8 +103,8 @@ A mode is the tool set plus the environment. One mode, one environment, one
 | Mode | Tools exposed | Environment | Compute isolation |
 |---|---|---|---|
 | `no_tools` | `submit_*` only | none | none; API process only |
-| `numpy` | `shell`, `submit_*` | Python + NumPy; no CadQuery; no network | bwrap or equivalent |
-| `cadquery` | `shell`, `submit_*` | Python + CadQuery/OCP; no network | bwrap or equivalent |
+| `numpy` | `bash`, `submit_answer` | Python + NumPy; no CadQuery; no network | bwrap or equivalent |
+| `cadquery` | `bash`, `submit_answer` | Python + CadQuery/OCP; no network | bwrap or equivalent |
 
 `no_tools` is a **tool-calling loop**, not a CLI agent. The loop has nothing to
 call except submission; that is the condition. Provider-side tools (code
@@ -369,6 +369,7 @@ are verified. The next work is `E9` (the canary and promotion).
 | `E7` | Wire `generator eval grade` and the report | Done 2026-12-03: a live run produced `grades/trial-000.parquet` through the Go grader and a `report.json` with the slices in [`report.md#3-cells-and-slices`](../../../docs/eval/implementation/report.md#3-cells-and-slices), which supersedes this row's slice list. |
 | `E8` | Add an end-to-end test with a fake agent | Done 2026-12-03: the scripted-provider tests cover correct, incorrect, unparseable, and missing outcomes with no network and no real model. |
 | `E9` | Run the canary (72 tasks × 3 modes × 5 trials), promote failing cells, then report | Measured time, tokens, and failure rates replace the estimates; spend stays under $40. |
+| `E10` | Publish each trial's trace in the Hub session trace format | Done 2026-12-03: `eval traces` projects the transcript and ledger into `traces/` (`harness` `cadqa.eval`), with the reasoning captured per completion ([`EV-12`](../../../docs/eval/implementation/decisions.md#ev-12--a-trials-trace-is-published-in-the-hubs-session-trace-format), [`runner.md#61`](../../../docs/eval/implementation/runner.md#61-published-session-trace)). |
 
 ## 8. Evidence
 

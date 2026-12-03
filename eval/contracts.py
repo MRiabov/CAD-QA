@@ -4,6 +4,9 @@ The runner writes JSON only for control documents: ``manifest.json``,
 ``attempts.jsonl``, ``responses/trial-NNN.jsonl``, ``transcripts/...``, and
 ``report.json``. A transcript is a JSONL event stream. Grading and report
 tables stay Parquet and are owned by the existing grader and the report writer.
+The published session trace under ``traces/`` is JSONL because the Hub's trace
+viewer reads that format; it is derived from the transcript, not a second
+record.
 
 The field names and statuses are the contract in
 ``docs/eval/implementation/runner.md`` and ``report.md``; this module is their
@@ -237,6 +240,7 @@ class Completion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str = ""
+    reasoning: str = ""
     tool_calls: list[ToolCall] = Field(default_factory=list)
     prompt_tokens: int = Field(default=0, ge=0)
     completion_tokens: int = Field(default=0, ge=0)
@@ -252,12 +256,14 @@ class TranscriptEntry(BaseModel):
     event: TranscriptEvent
     timestamp: datetime
     text: str = ""
+    reasoning: str = ""
     tool_name: str = ""
     tool_call_id: str = ""
     arguments: dict[str, Any] | None = None
     result: ShellResult | None = None
     prompt_tokens: int | None = Field(default=None, ge=0)
     completion_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0.0)
     service_tier: ServiceTier | None = Field(default=None)
 
 

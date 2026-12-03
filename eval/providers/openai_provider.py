@@ -75,6 +75,39 @@ def served_service_tier(response: Any) -> ServiceTier | None:
         return None
 
 
+def _reasoning_parts(value: Any) -> str:
+    """Join one reasoning field, which is a string or a list of text blocks."""
+
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        parts: list[str] = []
+        for item in value:
+            data = item if isinstance(item, dict) else _as_dict(item)
+            text = data.get("text")
+            if isinstance(text, str) and text.strip():
+                parts.append(text.strip())
+        return "\n\n".join(parts)
+    return ""
+
+
+def reasoning_text(message: Any) -> str:
+    """Return the reasoning the endpoint exposed for one completion.
+
+    The field name is provider-specific: vLLM-style endpoints (DeepInfra,
+    DeepSeek) return ``reasoning_content``; OpenRouter returns ``reasoning``
+    plus ``reasoning_details`` blocks. The assistant message carries it, so it
+    is read from the message rather than from a provider extension.
+    """
+
+    data = _as_dict(message)
+    for name in ("reasoning_content", "reasoning", "reasoning_text"):
+        text = _reasoning_parts(data.get(name))
+        if text:
+            return text
+    return _reasoning_parts(data.get("reasoning_details"))
+
+
 def _message_dict(message: ChatMessage) -> dict[str, Any]:
     data: dict[str, Any] = {"role": message.role}
     if message.content is not None:
@@ -160,6 +193,7 @@ class OpenAIProvider:
         usage = getattr(response, "usage", None)
         return Completion(
             content=getattr(message, "content", None) or "",
+            reasoning=reasoning_text(message),
             tool_calls=tool_calls,
             prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
             completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),

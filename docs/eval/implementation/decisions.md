@@ -197,3 +197,28 @@ evaluation material stays in
   failure is a consistency diagnostic, not an identified cause. The task
   selection covers the slices rather than their Cartesian product, and the
   slice counts are recorded in the run manifest.
+
+## EV-12 — A trial's trace is published in the Hub's session trace format
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** the failure claims rest on traces a reader must be able to
+  inspect, the traces are to be released, and a review tool is wanted that shows
+  the LLM model's reasoning next to the call it led to. A bespoke format would
+  need its own loader and viewer before anyone could check a claim. The Hub's
+  Session Trace Simple Format is JSONL, carries `reasoningContent` and
+  `toolCalls`, and renders in the Hub trace viewer.
+- **Decision:** each trial is projected into one STS-Format file under `traces/`
+  with `harness` `cadqa.eval`, from the append-only transcript and the attempts
+  ledger. The projection is deterministic and derived: it is an export, not a
+  second record, and `eval traces` produces it. A run never exports on its own,
+  because the transcript is the record and publishing is a decision. The
+  endpoint's reasoning is captured on the completion and on the assistant
+  transcript entry so it reaches the session trace.
+- **Consequences:** a released run needs no converter and no viewer work, and
+  the runner's extra fields (tokens, cost, served tier, exit code) ride beside
+  the format's own, ignored by a viewer that does not know them. A projection
+  change is a contract change in [`runner.md`](runner.md) and a test change, not
+  a data migration, because no run state depends on the export. The transcript
+  and the session trace stay JSONL for different reasons: the transcript is
+  per-event control state written while the run works, and the session trace is
+  the format the viewer reads; neither is bulk table state.

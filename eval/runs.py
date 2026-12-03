@@ -1,4 +1,4 @@
-"""The run directory: manifest, attempts ledger, responses, and transcripts."""
+"""The run directory: manifest, attempts ledger, responses, transcripts, traces."""
 
 from __future__ import annotations
 
@@ -20,18 +20,23 @@ from eval.contracts import (
 )
 from eval.errors import InputError
 
-_SAFE_TASK_ID = re.compile(r"[^A-Za-z0-9_.:-]+")
+SAFE_TASK_ID = re.compile(r"[^A-Za-z0-9_.:-]+")
 
 
-def _safe_task_id(task_id: str) -> str:
-    return _SAFE_TASK_ID.sub("_", task_id)
+def safe_task_id(task_id: str) -> str:
+    return SAFE_TASK_ID.sub("_", task_id)
 
 
-def _atomic_write(path: Path, text: str) -> None:
+def atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(text, encoding="utf-8")
     os.replace(temporary, path)
+
+
+def trace_filename(trial: int, retry_index: int = 0) -> str:
+    suffix = "" if retry_index == 0 else f".retry-{retry_index}"
+    return f"trial-{trial:03d}{suffix}.jsonl"
 
 
 def is_terminal(attempt: Attempt) -> bool:
@@ -51,6 +56,7 @@ class RunDirectory:
         self.root = root
         self.responses_dir = root / "responses"
         self.transcripts_dir = root / "transcripts"
+        self.traces_dir = root / "traces"
         self.grades_dir = root / "grades"
         self.manifest_path = root / "manifest.json"
         self.attempts_path = root / "attempts.jsonl"
@@ -62,6 +68,7 @@ class RunDirectory:
             self.root,
             self.responses_dir,
             self.transcripts_dir,
+            self.traces_dir,
             self.grades_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
@@ -73,11 +80,15 @@ class RunDirectory:
         return self.grades_dir / f"trial-{trial:03d}.parquet"
 
     def transcript_path(self, task_id: str, trial: int) -> Path:
-        return self.transcripts_dir / _safe_task_id(task_id) / f"{trial:03d}.jsonl"
+        return self.transcripts_dir / safe_task_id(task_id) / f"{trial:03d}.jsonl"
+
+    def trace_path(self, task_id: str, trial: int, retry_index: int = 0) -> Path:
+        name = trace_filename(trial, retry_index)
+        return self.traces_dir / safe_task_id(task_id) / name
 
     def write_manifest(self, manifest: RunManifest) -> None:
         with self._lock:
-            _atomic_write(
+            atomic_write(
                 self.manifest_path,
                 json.dumps(manifest.model_dump(mode="json"), indent=2, sort_keys=True)
                 + "\n",
@@ -138,9 +149,26 @@ class RunDirectory:
             with path.open("a", encoding="utf-8") as handle:
                 handle.write(line)
 
+    def read_transcript(self, task_id: str, trial: int) -> list[TranscriptEntry]:
+        path = self.transcript_path(task_id, trial)
+        entries: list[TranscriptEntry] = []
+        with self._lock:
+            if not path.exists():
+                return entries
+            for number, raw in enumerate(path.read_text("utf-8").splitlines(), start=1):
+                if not raw.strip():
+                    continue
+                try:
+                    entries.append(TranscriptEntry.model_validate_json(raw))
+                except ValueError as error:
+                    raise InputError(
+                        f"invalid transcript line {number} in {path}: {error}"
+                    ) from error
+            return entries
+
     def write_report(self, report: Report) -> None:
         with self._lock:
-            _atomic_write(
+            atomic_write(
                 self.report_path,
                 json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True)
                 + "\n",
@@ -176,7 +204,7 @@ class RunDirectory:
             for line in ordered
         )
         with self._lock:
-            _atomic_write(self.responses_path(trial), text)
+            atomic_write(self.responses_path(trial), text)
 
     def responses_for_trial(self, trial: int) -> list[ResponseLine]:
         path = self.responses_path(trial)

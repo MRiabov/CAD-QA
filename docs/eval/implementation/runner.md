@@ -53,7 +53,9 @@ eval/runs/<run_id>/
   attempts.jsonl                 one line per attempt, including failures
   responses/trial-000.jsonl      grader input for trial 0
   responses/trial-001.jsonl      ...
-  transcripts/<task_id>/<trial>.jsonl   full message trace
+  transcripts/<task_id>/<trial>.jsonl   full message trace, append-only
+  traces/<task_id>/<trial>.jsonl        session trace, written by `eval traces`
+  traces/README.md               dataset card for that export
   grades/trial-000.parquet       written by the grader
   report.json                    failure rule output
 ```
@@ -205,10 +207,55 @@ reaches a limit ends as `no_submission` and its response is the last assistant
 text, so the grader still scores it `unparseable` or `missing` rather than the
 run losing the row.
 
-The transcript records every assistant text, tool call, tool result, token
-count, timestamp, and the service tier the endpoint reported for each
-completion. It never contains the gold answer, the tolerance, the scoring rule,
-or the choices.
+The transcript records every assistant text, its reasoning, tool call, tool
+result, token count, cost, timestamp, and the service tier the endpoint reported
+for each completion. It never contains the gold answer, the tolerance, the
+scoring rule, or the choices.
+
+### 6.1 Published session trace
+
+`transcripts/` is the run's append-only evidence and the format a review tool
+reads. `python -m eval traces --run <dir>` exports each terminal trial from it,
+and from the attempts ledger, into the Hub's
+[Session Trace Simple Format](https://huggingface.co/docs/hub/en/session-traces-format)
+under `traces/`, so a released run opens in the Hub trace viewer and in any
+reader of that format with no bespoke parser. A run never exports on its own:
+the transcript is the record, and publishing is a decision. Because the
+projection is one-way and deterministic, the export is not a second record, and
+re-running it costs nothing beyond the copy. The export covers the attempts
+that reached a terminal state, so a stopped or resumed run can be published at
+any point.
+
+| Element | Content |
+|---|---|
+| `session` header | `harness` `cadqa.eval`, an id of `run/task/trial`, and the task, trial, mode, status, LLM model, tokens, cost, duration, and response; the classified reason when the attempt has one |
+| `system`, `user` message | The system prompt, the task prompt, and a nudge (`kind` `nudge`) |
+| `assistant` message | The visible text, `reasoningContent` when the endpoint returned reasoning, `toolCalls`, and that completion's tokens, cost, and served tier |
+| `tool` message | The command's terminal text with `toolCallId`, plus `exitCode` and `timedOut` |
+
+The format's own fields are the ones its viewer reads; the runner's fields sit
+beside them and a viewer that does not know them ignores them, which is what
+makes the same file useful to a local review tool. A retried attempt appended a
+second system message to the trial transcript, so it becomes a second session
+(`trial-NNN.retry-N.jsonl`) whose header carries that attempt's status.
+
+Reasoning is read from the completion message rather than from a provider
+extension: `reasoning_content` on vLLM-style endpoints (DeepInfra, DeepSeek),
+`reasoning` on OpenRouter, or the text blocks of `reasoning_details`. A
+completion that returns none records none. Verified against the endpoint on
+2026-12-03: `deepseek-ai/DeepSeek-R1-0528` returned 3,345 characters of
+`reasoning_content` that the runner reads, while the study's
+`DeepSeek-V4.1-Flash-1017` deployment returned none (`reasoning_tokens` 0) and
+wrote its thinking into the visible text, which the transcript already carries.
+
+`traces/README.md` is a dataset card, so `traces/` is a Hub dataset directory
+ready to upload. A session trace holds the prompt, the reasoning, the output,
+the commands, and their output; it holds no gold answer, choice list, tolerance,
+or scoring rule, for the reason the transcript holds none
+([`EV-07`](decisions.md)). A session trace is JSONL because the viewer reads
+JSONL, not because it is a table: no run state depends on the export, so it is
+regenerated rather than migrated
+([`EV-12`](decisions.md)).
 
 ## 7. Sandbox
 

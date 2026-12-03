@@ -17,7 +17,6 @@ from eval.constants import (
     MAX_INFRASTRUCTURE_RETRIES,
     MAX_TOOL_CALLS,
     NUDGE_AFTER_TOOL_CALLS,
-    SHELL_TIMEOUT_S,
     TRIAL_WALL_CLOCK_S,
 )
 from eval.contracts import (
@@ -62,7 +61,7 @@ from eval.selection import (
     sha256_file,
     task_set_sha256,
 )
-from eval.text import truncate_output
+from eval.text import tool_text, truncate_output
 
 
 @dataclass(frozen=True)
@@ -209,12 +208,14 @@ def _transcript(
     event: TranscriptEvent,
     *,
     text: str = "",
+    reasoning: str = "",
     tool_name: str = "",
     tool_call_id: str = "",
     arguments: dict[str, Any] | None = None,
     result: ShellResult | None = None,
     prompt_tokens: int | None = None,
     completion_tokens: int | None = None,
+    cost_usd: float | None = None,
     service_tier: ServiceTier | None = None,
 ) -> None:
     run_dir.append_transcript(
@@ -224,12 +225,14 @@ def _transcript(
             event=event,
             timestamp=_iso_now(),
             text=text,
+            reasoning=reasoning,
             tool_name=tool_name,
             tool_call_id=tool_call_id,
             arguments=arguments,
             result=result,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            cost_usd=cost_usd,
             service_tier=service_tier,
         ),
     )
@@ -245,25 +248,6 @@ def _answer_text(call: ToolCall) -> str:
 def _command_of(call: ToolCall) -> str:
     command = call.arguments.get("command", "")
     return command if isinstance(command, str) else str(command)
-
-
-def _tool_text(result: ShellResult) -> str:
-    """Render a sandbox result as the terminal text the LLM model reads.
-
-    A common agent harness answers a shell call with the command's output and
-    its exit status, not with a JSON envelope, so the tool message is text.
-    """
-
-    parts: list[str] = []
-    for stream in (result.stdout, result.stderr):
-        if stream.strip():
-            parts.append(stream.rstrip("\n"))
-    if result.timed_out:
-        parts.append(f"[timed out after {SHELL_TIMEOUT_S:g} s]")
-    if result.exit_code != 0:
-        parts.append(f"[exit code {result.exit_code}]")
-    text = "\n".join(parts)
-    return text if text else "[no output]"
 
 
 def execute_attempt(
@@ -340,8 +324,10 @@ def execute_attempt(
             trial,
             TranscriptEvent.ASSISTANT,
             text=completion.content,
+            reasoning=completion.reasoning,
             prompt_tokens=completion.prompt_tokens,
             completion_tokens=completion.completion_tokens,
+            cost_usd=completion.cost_usd,
             service_tier=completion.service_tier,
         )
         messages.append(
@@ -435,7 +421,7 @@ def execute_attempt(
             messages.append(
                 ChatMessage(
                     role="tool",
-                    content=_tool_text(result),
+                    content=tool_text(result),
                     tool_call_id=call.id,
                     name=call.name,
                 )

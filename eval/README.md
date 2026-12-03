@@ -67,6 +67,20 @@ The `numpy` environment has NumPy and no CadQuery; the `cadquery` environment
 has CadQuery and OCP. Both are mounted read-only, get no network, and carry a
 `pip` shim that refuses installs, so the model cannot change its environment.
 
+## Traces
+
+A run keeps its own append-only transcript under `transcripts/`. That is the
+record, and a review tool reads it directly. When a run is to be published,
+`traces` exports it to the Hub's
+[session trace format](https://huggingface.co/docs/hub/en/session-traces-format)
+under `traces/`, one file per trial, carrying the LLM model's reasoning, its
+tool calls, and each command's output. `traces/README.md` is a dataset card, so
+the directory uploads as a Hub dataset and opens in the trace viewer:
+
+```bash
+uv run python -m eval traces --run eval/runs/<run_id>
+```
+
 ## Tests
 
 ```bash

@@ -14,7 +14,11 @@ from eval.contracts import (
 )
 from eval.errors import ConfigError, ProviderError
 from eval.providers.base import ProviderContext
-from eval.providers.openai_provider import OpenAIProvider, served_service_tier
+from eval.providers.openai_provider import (
+    OpenAIProvider,
+    reasoning_text,
+    served_service_tier,
+)
 
 
 class _FakeStatusError(Exception):
@@ -44,8 +48,17 @@ class _FakeResponse:
         tool_calls: list[Any] | None = None,
         service_tier: str | None = None,
         usage: Any = None,
+        reasoning_content: Any = None,
+        reasoning: Any = None,
+        reasoning_details: Any = None,
     ) -> None:
         message = types.SimpleNamespace(content=content, tool_calls=tool_calls or [])
+        if reasoning_content is not None:
+            message.reasoning_content = reasoning_content
+        if reasoning is not None:
+            message.reasoning = reasoning
+        if reasoning_details is not None:
+            message.reasoning_details = reasoning_details
         self.choices = [types.SimpleNamespace(message=message)]
         self.usage = usage
         self.service_tier = service_tier
@@ -177,3 +190,24 @@ def test_a_missing_key_is_a_config_error(monkeypatch: pytest.MonkeyPatch) -> Non
     _install_fake_openai(monkeypatch, _FakeResponse(content="done"))
     with pytest.raises(ConfigError):
         OpenAIProvider(_config())
+
+
+def test_reasoning_content_is_read_from_the_message() -> None:
+    response = _FakeResponse(reasoning_content="  think first  ")
+    message = response.choices[0].message
+    assert reasoning_text(message) == "think first"
+
+
+def test_openrouter_reasoning_details_are_joined() -> None:
+    message = types.SimpleNamespace(
+        reasoning_details=[
+            {"type": "reasoning.text", "text": "first block"},
+            {"type": "reasoning.text", "text": "second block"},
+        ]
+    )
+    assert reasoning_text(message) == "first block\n\nsecond block"
+
+
+def test_a_message_without_reasoning_has_none() -> None:
+    message = types.SimpleNamespace(content="done")
+    assert reasoning_text(message) == ""

@@ -21,6 +21,7 @@ from eval.report import build_report, write_report
 from eval.runner import RunRequest, run
 from eval.runs import RunDirectory
 from eval.sandbox.llm_sandbox import LlmSandbox
+from eval.traces import export_traces
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -62,6 +63,12 @@ def _parser() -> argparse.ArgumentParser:
     report_parser = subparsers.add_parser("report", help="build a report")
     report_parser.add_argument("--run", type=Path, action="append", required=True)
     report_parser.add_argument("--out", type=Path)
+
+    traces_parser = subparsers.add_parser(
+        "traces", help="export a run's session traces"
+    )
+    traces_parser.add_argument("--run", type=Path, required=True)
+    traces_parser.add_argument("--out", type=Path)
 
     return parser
 
@@ -181,6 +188,17 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _traces(args: argparse.Namespace) -> int:
+    exported = export_traces(RunDirectory(args.run), args.out)
+    print(
+        json.dumps(
+            {"path": str(exported.directory), "sessions": exported.sessions},
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -192,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
                 return _grade(args)
             case "report":
                 return _report(args)
+            case "traces":
+                return _traces(args)
             case _:
                 parser.error(f"unknown command {args.command}")
     except (EvalError, ValueError) as error:
