@@ -17,7 +17,9 @@ and per reasoning step count, and copies those counts as one paste-ready
 Markdown message for an agent, 2026-12-03; the Support table view reads the
 produced support matrix, splits its unsupported cells into open gaps and cells
 that cannot be supported by definition, and the Distribution and Review
-coverage views link to it, 2026-12-03. Browsing a
+coverage views link to it, 2026-12-03; the prompt mirror defines added and
+removed material, and the solution overlay marks a target with no face, edge, or
+vertex geometry at its graph centroid, 2026-12-03. Browsing a
 run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
@@ -208,7 +210,10 @@ sharp. **solution** draws the solution colour highlight: with
 it off, every entity uses the neutral body and edge colour, the target and clue
 labels disappear, and the markers that stand in for a vertex or a membership
 probe are hidden, so the scene is the plain final solid state and reveals
-nothing about the answer. **axes** draws a CAD-style modelling grid on the XY
+nothing about the answer. A target with no face, edge, or vertex geometry on the
+final solid, such as a region target, is marked at its graph centroid under the
+same `T` label, so the solution overlay names the region the answer is read
+from. **axes** draws a CAD-style modelling grid on the XY
 plane under the part: grey grid lines and a frame across the footprint, the X
 and Y axes through the origin on that floor, and a blue Z graduation standing on
 a frame corner beside the part rather than through it. The grid step is a round

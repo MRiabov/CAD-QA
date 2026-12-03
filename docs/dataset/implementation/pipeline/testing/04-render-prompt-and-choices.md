@@ -120,6 +120,14 @@ reference keeps "the material ..." for a one-member and a several-member set,
 and a region target or reference with no sign stops the render as a `03b`
 defect.
 
+`test_04_region_material_convention` — a region target, and a face target whose
+clue reference carries a region sign, each render "Added material is the
+material a CadQuery operation adds; removed material is the material it
+removes." as the second line of the frame block. A target with no region target
+or reference renders no material sentence, and a CadQuery workplane-state answer
+renders both conditional sentences on their own lines in the order material
+words, then CadQuery workplane frame.
+
 `test_04_centroid_measure_label` — a `centroid_x`, `centroid_y`, or `centroid_z`
 reading renders the `label.metric` row keyed `centroid_<axis>_<category>`: "area
 centroid" for a face, "length centroid" for an edge, the vertex's own

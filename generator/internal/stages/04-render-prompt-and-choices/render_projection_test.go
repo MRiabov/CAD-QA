@@ -178,6 +178,9 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 	if !strings.HasPrefix(row.Prompt, "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n") {
 		t.Fatalf("prompt does not start with the frame line: %q", firstLine(row.Prompt))
 	}
+	if strings.Contains(row.Prompt, "Added material is the material") {
+		t.Fatalf("a solid-state prompt gained the material definition:\n%s", row.Prompt)
+	}
 	programBlock := "```python\n" + strings.TrimSuffix(testProgramText, "\n") + "\n```"
 	if !strings.Contains(row.Prompt, programBlock) {
 		t.Fatalf("prompt does not carry the program in a fenced block:\n%s", row.Prompt)

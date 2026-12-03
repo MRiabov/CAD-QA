@@ -74,6 +74,19 @@ frame's `+x` is not assumed. The question then names the three components
 without restating the definition. The sentence is retained for the face-derived
 workplane form; the program-stated form is rejected (`DS-REQ-49`).
 
+**Material words.** A prompt that names a region target or a region reference
+adds one sentence to the same convention block:
+
+> Added material is the material a CadQuery operation adds; removed material is
+> the material it removes.
+
+The sentence defines the two material words once, so `the target added material`
+and `the material a CadQuery operation removes` read as the geometry one
+operation adds or removes, not as the whole program or the final solid. It is
+rendered when the target category is region or any clue reference carries a
+region sign; no other prompt gains it. The target's sign selects the phrase, not
+the sentence (`DS-REQ-47`).
+
 **Material-volume sign.** A `Volume` answer over added or removed material adds
 one sentence to the same convention block:
 

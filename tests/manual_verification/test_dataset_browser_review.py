@@ -325,6 +325,57 @@ def test_scene_colours_an_edge_target(tmp_path: Path) -> None:
     assert any(part.key == "target" for part in scene.parts)
 
 
+def test_scene_marks_a_region_target_at_its_centroid(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    top = max(shape.Faces(), key=lambda face: face.Center().z)
+    region_key = cad_graph_key("cadqaprog:shared", "region", "target")
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[("face", face_fingerprint(top))],
+        regions=[region_key],
+    )
+    write_cad_graph_measurements(
+        graph / "measurements.parquet",
+        measurements=[
+            (
+                region_key,
+                "centroid",
+                {"kind": "point", "point": {"x": 1.0, "y": 2.0, "z": 3.0}},
+            )
+        ],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={task[0]: (region_key, [])},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    # A region has no face, edge, or vertex on the final solid, so the solution
+    # overlay marks its graph centroid under the target label.
+    assert {item.key for item in scene.legend} == {"body", "edge", "target"}
+    assert [label.text for label in scene.labels] == ["T"]
+    assert scene.labels[0].position[0] == pytest.approx(1.0)
+    assert scene.labels[0].position[1] == pytest.approx(2.0)
+    assert scene.labels[0].position[2] > 3.0
+    assert any(part.key == "target" for part in scene.parts)
+
+
 def test_scene_is_neutral_without_a_graph(tmp_path: Path) -> None:
     pytest.importorskip("cadquery")
     table = tmp_path / "release.parquet"

@@ -908,7 +908,7 @@ meaning.
   gold answer was `0` because a named reference set was declared by an axis and
   the declaration rendered as `0 degrees from +x`. The clue is a condition on
   the set's members; the answer is the target face's angle to `+z`. The two
-  numbers coincide, but the set clause does not determine the answer. The
+  numbers coincide, but the set condition does not determine the answer. The
   constructor already drops a target clue that prints the answer
   (`witnessFacts`), re-checks a pair chain (`chainStatesNumericAnswer`), and the
   P1 `shortcut_resistance` rule requires a topology dependency chain. A
@@ -924,7 +924,7 @@ meaning.
   filters remain. `03b`'s v17 set filter is removed and the constructor moves to
   `03b-m3-v18`, so a v17 definition recomputes.
 - **Consequences:** A release prompt may print a number equal to the answer in
-  a clause that cannot derive it. If a later run finds a derivable leak, the
+  a condition that cannot derive it. If a later run finds a derivable leak, the
   warning names the row but does not block; the fix belongs in the constructor's
   target-clue filter, not in `05`. The validation-mode table records
   answer-freedom as `reported`, and the testing doc asserts the warning instead

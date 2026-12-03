@@ -101,7 +101,9 @@ def test_self_intersecting_profile_is_not_measured() -> None:
     import cadquery as cq
 
     value = (
-        cq.Workplane("XY").polyline([[-2, 0], [-1, 1], [0, 0], [1, -1], [2, 0]]).close()
+        cq.Workplane("XY")
+        .polyline([(-2.0, 0.0), (-1.0, 1.0), (0.0, 0.0), (1.0, -1.0), (2.0, 0.0)])
+        .close()
     )
 
     with pytest.raises(ValueError, match="does not bound a valid face"):

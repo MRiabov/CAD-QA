@@ -41,6 +41,99 @@ func Test04RegionTargetPhrase(t *testing.T) {
 	}
 }
 
+func Test04RegionMaterialConvention(t *testing.T) {
+	dataset := testDataset(t)
+	want := "\nAdded material is the material a CadQuery operation adds; removed material is the material it removes."
+
+	added := iocontracts.RegionAdded
+	regionTarget := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetRegion,
+		TargetBinding:  iocontracts.TargetBinding{ValueKind: "entity", RegionSign: &added},
+		AnswerMeaning:  iocontracts.AnswerVolume,
+	}
+	note, err := renderConventionNote(dataset, regionTarget, 0)
+	if err != nil {
+		t.Fatalf("region target convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("region target convention = %q, want %q", note, want)
+	}
+
+	withRegionReference := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetFace,
+		AnswerMeaning:  iocontracts.AnswerArea,
+		TaskClues: []iocontracts.TaskClue{{
+			ClueID:   "clue-1",
+			Order:    1,
+			ClueType: iocontracts.ClueComparison,
+			Subject:  iocontracts.BindingRef{ValueKind: "target"},
+			Check: iocontracts.ClueCheck{Comparison: &iocontracts.ComparisonCheck{
+				Measurement: "area",
+				Comparator:  "gt",
+				Reference:   regionReference(iocontracts.RegionAdded, nil),
+			}},
+		}},
+	}
+	note, err = renderConventionNote(dataset, withRegionReference, 0)
+	if err != nil {
+		t.Fatalf("region reference convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("region reference convention = %q, want %q", note, want)
+	}
+
+	withRegionSet := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetFace,
+		AnswerMeaning:  iocontracts.AnswerArea,
+		ReferenceSets: []iocontracts.NamedReferenceSet{{
+			Label:       "R1",
+			Category:    iocontracts.TargetRegion,
+			Declaration: regionReference(iocontracts.RegionAdded, nil),
+		}},
+	}
+	note, err = renderConventionNote(dataset, withRegionSet, 0)
+	if err != nil {
+		t.Fatalf("region set convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("region set convention = %q, want %q", note, want)
+	}
+
+	withoutMaterial := withRegionReference
+	withoutMaterial.TaskClues = nil
+	note, err = renderConventionNote(dataset, withoutMaterial, 0)
+	if err != nil {
+		t.Fatalf("face convention: %v", err)
+	}
+	if note != "" {
+		t.Fatalf("face target without material words gained a convention: %q", note)
+	}
+}
+
+func Test04RegionPromptDefinesMaterialBeforeTheProgram(t *testing.T) {
+	dataset := testDataset(t)
+	definition := volumeDefinition()
+	definition.TaskID = "cadqatask:region"
+	definition.TargetCategory = iocontracts.TargetRegion
+	added := iocontracts.RegionAdded
+	definition.TargetBinding = iocontracts.TargetBinding{ValueKind: "entity", RegionSign: &added}
+
+	row, err := project(definition, Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project region: %v", err)
+	}
+
+	want := "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n" +
+		"Added material is the material a CadQuery operation adds; removed material is the material it removes.\n\n" +
+		"```python\n"
+	if !strings.HasPrefix(row.Prompt, want) {
+		t.Fatalf("region prompt does not open with the material definition:\n%s", row.Prompt)
+	}
+}
+
 func Test04RegionTargetRequiresSign(t *testing.T) {
 	dataset := testDataset(t)
 	_, err := targetCategoryKey(iocontracts.TargetRegion, iocontracts.TargetBinding{})

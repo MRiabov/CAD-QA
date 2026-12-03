@@ -49,9 +49,12 @@ TRANSFORM:
 - `variant_index = hash(template_id, task_render_seed) mod len(variants)`
 - select templates by part and definition field:
   - prompt layout: `dataset.prompt_shell`
+  - material-word convention: `dataset.prompt_shell.region_material_convention`
+    when the target category is `region` or a clue reference carries a region
+    sign; fill `convention_note` with a leading line break, or empty otherwise
   - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
-    when `answer_meaning=cadquery_workplane_state`; fill `convention_note` with
-    a leading line break, or empty for every other answer
+    when `answer_meaning=cadquery_workplane_state`; append it after the
+    material-word sentence on its own line, or empty for every other answer
   - material-volume sign: `dataset.prompt_shell.material_volume_sign` when
     `answer_meaning=volume` and the target is a feature or region with a
     material sign; fill `material_sign_note` with a leading line break, or empty
@@ -110,6 +113,8 @@ TRANSFORM:
   exponent (`DS-REQ-14`); a threshold, bound, coordinate, and choice candidate
   keep the recorded canonical text, and a probe point keeps its recorded digits
   without re-rounding
+- the frame block's conditional sentences are joined with a line break: the
+  material-word sentence first, then the CadQuery workplane sentence
 - render the question, the reference-set preamble, the clue block, and the
   choice list first; fill `dataset.prompt_shell` in this order: frame block,
   program text, question and preamble, target note, clue block, choice list

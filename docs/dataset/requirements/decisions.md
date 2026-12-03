@@ -1153,6 +1153,14 @@ numbers are the citation keys and never change meaning.
   mirrors, `prompts.yaml`, `03b`, `04`, the graph region attribute, and the
   region oracles carry the rule. `MC-113` closes. A region target whose sign is
   missing is a construction defect, not a prompt that falls back to "region".
+- **Amended 2026-12-03:** the fixed frame convention defines the two material
+  words, because the 2026-12-03 review rejected a region task whose prompt said
+  "the target added material" without saying what added material is. The
+  sentence is **Added material is the material a CadQuery operation adds;
+  removed material is the material it removes.** `04` renders it when the target
+  is a region or a clue reference carries a region sign, and `05` refuses a
+  region-target row that omits it. `prompt-content.md` §1.1 owns the sentence;
+  `prompts.yaml` owns its copy.
 
 ---
 

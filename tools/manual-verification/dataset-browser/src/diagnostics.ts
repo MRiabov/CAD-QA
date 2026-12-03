@@ -12,9 +12,25 @@ const STATE_SCOPE_PHRASE: Record<string, string> = {
   final: "the final solid state",
 };
 
+// The conditional sentence that defines added and removed material
+// (`prompt-content.md` section 1.1). A gold record has no `04` render, so the
+// review pane states it when the target or a reference set names material.
+const REGION_MATERIAL_CONVENTION =
+  "Added material is the material a CadQuery operation adds; removed material is the material it removes.";
+
+function namesMaterial(oracle: OracleRecord): boolean {
+  return (
+    oracle.task.target_category === "region" ||
+    oracle.reference_sets.some(
+      (set) => set.category === "region" || set.declaration.category === "region",
+    )
+  );
+}
+
 // The full convention block a prompt puts before the program: the frame and
-// state sentences, then the record's conditional note. The note is the task's
-// own data, so the review pane never derives a prompt sentence from a category.
+// state sentences, the material definition when the task names material, then
+// the record's conditional note. The note is the task's own data, so the review
+// pane never derives a prompt sentence from a category.
 function frameConvention(oracle: OracleRecord): string {
   const scope = STATE_SCOPE_PHRASE[oracle.task.state_scope];
   const lines = [
@@ -22,6 +38,7 @@ function frameConvention(oracle: OracleRecord): string {
       ? FRAME_CONVENTION
       : `${FRAME_CONVENTION} Faces, edges, and vertices are those of ${scope}.`,
   ];
+  if (namesMaterial(oracle)) lines.push(REGION_MATERIAL_CONVENTION);
   if (oracle.task.convention_note) lines.push(oracle.task.convention_note);
   return lines.join("\n");
 }

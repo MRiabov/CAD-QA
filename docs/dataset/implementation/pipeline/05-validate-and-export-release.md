@@ -128,6 +128,11 @@ document.
   omits it is refused. The candidate filter and the sentence ship together, so a
   release cannot name a curved surface's seam as an edge or a vertex
   (`graph-content.md` section 2.3).
+- Check that a region target prompt states the material-word definition
+  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-frame-conventions)).
+  Like the seam rule, the check is a fixed phrase: a row whose prompt omits it
+  is refused, so a release cannot ask for "the target added material" before
+  defining added material (`DS-REQ-47`).
 - Check that a `Volume` prompt over added or removed material states the
   material-volume sign sentence
   ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-frame-conventions)).

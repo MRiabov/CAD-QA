@@ -181,7 +181,7 @@ existential comparison the direct reader states.
 The declaration count, the set-clue cap, and the reader vocabulary are part of
 `constructor_version`. A set declaration and its set clues are not filtered
 against the answer value
-([`DS-ADR-29`](../../../../decisions.md#ds-adr-29--answer-freedom-is-advisory-and-the-constructor-owns-derivable-leaks)):
+([`DS-ADR-29`](../../../decisions.md#ds-adr-29--answer-freedom-is-advisory-and-the-constructor-owns-derivable-leaks)):
 a set condition constrains the set's members, not the target, so it cannot
 derive the answer, and the release answer scan is advisory. The target-clue
 filter and the pair-chain check remain, because those are the clues that can

@@ -288,6 +288,26 @@ func TestWorkplaneStatePromptsRequireTheFrameDefinition(t *testing.T) {
 	}
 }
 
+func TestRegionTargetPromptsRequireTheMaterialDefinition(t *testing.T) {
+	row := fullExportRow()
+	row.TargetCategory = iocontracts.TargetRegion
+	row.Prompt = promptWithProgram("What is the volume of the target added material?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+
+	if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "material definition") {
+		t.Fatalf("region prompt without the material definition error = %v", err)
+	}
+
+	row.Prompt = promptWithProgram(
+		"What is the volume of the target added material?\n\n" +
+			"Added material is the material a CadQuery operation adds; removed material is the material it removes.",
+	)
+	row.PromptSHA256 = sha256Text(row.Prompt)
+	if err := validateRow(row); err != nil {
+		t.Fatalf("region prompt with the material definition: %v", err)
+	}
+}
+
 func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
 	for _, category := range []iocontracts.TargetCategory{
 		iocontracts.TargetEdge,

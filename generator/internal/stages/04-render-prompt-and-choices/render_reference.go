@@ -73,32 +73,86 @@ func targetPhraseForDefinition(dataset iocontracts.PromptNamespace, definition i
 // (prompt-content.md section 1.1).
 const cadQueryWorkplaneConventionTemplateID = "dataset.prompt_shell.workplane_convention"
 
-// renderConventionNote returns the CadQuery workplane sentence prefixed with the line
-// break that places it in the frame block, or the empty string for every other
-// answer. The CadQuery workplane state is the only answer that reports a CadQuery workplane
-// frame, so every other prompt keeps the fixed block unchanged.
+// regionMaterialConventionTemplateID is the conditional sentence that defines
+// added and removed material in the fixed frame convention. It is rendered
+// whenever the prompt names either phrase, so "the target added material" is
+// defined before the question and the clues use it (prompt-content.md section
+// 1.1, DS-REQ-47).
+const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material_convention"
+
+// renderConventionNote returns the conditional convention sentences prefixed
+// with the line break that places them in the frame block, or the empty string
+// when neither applies. The only conditional sentences are the region-material
+// definition and the CadQuery workplane frame; every prompt with neither keeps
+// the fixed block unchanged.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	if definition.AnswerMeaning != iocontracts.AnswerWorkplaneState {
+	notes := make([]string, 0, 2)
+	if definitionNamesMaterial(definition) {
+		note, err := renderConventionTemplate(dataset, regionMaterialConventionTemplateID, seed)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
+	if definition.AnswerMeaning == iocontracts.AnswerWorkplaneState {
+		note, err := renderConventionTemplate(dataset, cadQueryWorkplaneConventionTemplateID, seed)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
+	if len(notes) == 0 {
 		return "", nil
 	}
-	template, ok := dataset.Templates[cadQueryWorkplaneConventionTemplateID]
+	return "\n" + strings.Join(notes, "\n"), nil
+}
+
+func renderConventionTemplate(
+	dataset iocontracts.PromptNamespace,
+	templateID string,
+	seed uint64,
+) (string, error) {
+	template, ok := dataset.Templates[templateID]
 	if !ok {
-		return "", fmt.Errorf("prompts.yaml has no %s template", cadQueryWorkplaneConventionTemplateID)
+		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
 	}
-	note, err := renderTemplate(
-		template,
-		cadQueryWorkplaneConventionTemplateID,
-		seed,
-		map[string]placeholderValue{},
-	)
-	if err != nil {
-		return "", err
+	return renderTemplate(template, templateID, seed, map[string]placeholderValue{})
+}
+
+// definitionNamesMaterial reports whether the prompt names added or removed
+// material. A region target and a region reference both use the material words,
+// so both make the convention sentence necessary.
+func definitionNamesMaterial(definition iocontracts.TaskDefinition) bool {
+	if definition.TargetCategory == iocontracts.TargetRegion {
+		return true
 	}
-	return "\n" + note, nil
+	for _, set := range definition.ReferenceSets {
+		if set.Category == iocontracts.TargetRegion || set.Declaration.RegionSign != nil {
+			return true
+		}
+	}
+	for _, clue := range definition.TaskClues {
+		if clue.Subject.RegionSign != nil || checkNamesMaterial(clue.Check) {
+			return true
+		}
+	}
+	return false
+}
+
+func checkNamesMaterial(check iocontracts.ClueCheck) bool {
+	switch {
+	case check.Comparison != nil:
+		return check.Comparison.Reference.RegionSign != nil
+	case check.Relation != nil:
+		return check.Relation.Object.RegionSign != nil
+	case check.AngleRelation != nil:
+		return check.AngleRelation.Object.RegionSign != nil
+	}
+	return false
 }
 
 // targetCategoryLabel selects the prompt label for a target category. A region

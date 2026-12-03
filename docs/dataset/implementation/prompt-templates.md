@@ -49,8 +49,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 11
-version: cadqa_prompt_v32
+schema_version: 12
+version: cadqa_prompt_v33
 
 namespaces:
   dataset:
@@ -373,14 +373,19 @@ clue templates, the `dataset.reference.aggregated.extreme` and
 `dataset.question.rank` and `dataset.question.feature_volume` questions, and
 the `dataset.clue.relation.selected_by` relation template, so the P1
 aggregation, rank, feature-volume, and selector vocabulary can render. The
-prompt version is `cadqa_prompt_v32`. The rank question names the penultimate
-set ("the <category plural> that remain before the last clue") rather than the
+prompt version became `cadqa_prompt_v32`. The rank question names the
+penultimate set ("the <category plural> that remain before the last clue")
+rather than the
 whole final state, because a rank answer orders the penultimate answer candidate
 set (`task-structure.md` section 2.2); that is a wording variant, not a schema
 change. Version 32 adds the
 `dataset.reference.aggregated.named_set.extreme` and `.rank` reference
 templates, which name a named set's label instead of a clue number
-(`reference-forms.md`); that is additive and not a schema change.
+(`reference-forms.md`); that is additive and not a schema change. Schema
+version 12 added the `dataset.prompt_shell.region_material_convention`
+template, so a prompt that names added or removed material defines both words in
+the frame block (`prompt-content.md` §1.1, `DS-REQ-47`); the prompt version is
+`cadqa_prompt_v33`.
 
 ## 6. Templates and selection
 
@@ -390,7 +395,8 @@ field. The selection is deterministic; it does not use an LLM.
 | Rendered part | Template ID | Selection rule |
 |---|---|---|
 | Prompt layout | `dataset.prompt_shell` | Always. |
-| Frame convention note | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty for every other answer. |
+| Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
+| Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
@@ -467,10 +473,13 @@ text, the question and reference-set preamble, the target note, the clue block,
 and the choice list in that order. The frame convention is the first line and
 matches `prompt-content.md` section 1.1. Its `state_scope` placeholder is filled
 from `TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
-`convention_note` placeholder is empty except for a `CadQuery workplane state`
-answer, where `04` inserts the CadQuery workplane sentence on the next line of
-the same block. Its `material_sign_note` placeholder is empty except for a
-`Volume` answer over added or removed material, where `04` inserts the
+`convention_note` placeholder is empty except when the prompt names added or
+removed material, where `04` inserts the material-word sentence on the next line
+of the same block, and when the answer is `CadQuery workplane state`, where it
+inserts the CadQuery workplane sentence after that. Several conditional
+sentences are joined with a line break in the order material words, then
+CadQuery workplane frame. Its `material_sign_note` placeholder is empty except
+for a `Volume` answer over added or removed material, where `04` inserts the
 material-volume sign sentence on the next line of the same block. Its
 `reference_set_preamble` placeholder is empty when the task
 binds no named set and starts with a space otherwise, so the preamble continues

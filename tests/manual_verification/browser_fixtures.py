@@ -355,7 +355,7 @@ def write_cad_graph_entities(
     )
     cad_graph_keys: list[UUID] = []
     entity_categories: list[str] = []
-    state_ids: list[str] = []
+    state_ids: list[str | None] = []
     attribute_values: list[dict[str, Any]] = []
     state_entity = cad_graph_key(program_id, "solid_state", "")
     cad_graph_keys.append(state_entity)

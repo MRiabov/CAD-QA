@@ -511,7 +511,7 @@ def build_highlights(
         )
 
     def bind_point(cad_graph_key: UUID, highlight: Highlight) -> None:
-        """Mark a reference member that has no geometry on the final solid."""
+        """Mark a member that has no geometry on the final solid."""
 
         measurement = measurements.get((cad_graph_key, MEASURE_CENTROID))
         if measurement is None or measurement.value.point is None:
@@ -532,6 +532,21 @@ def build_highlights(
             marker if existing is None else merge_highlight(existing, marker)
         )
 
+    def bind_or_point(cad_graph_key: UUID | None, highlight: Highlight) -> None:
+        """Bind final-solid geometry, or mark a non-geometric entity's centroid.
+
+        A region target or reference has no face, edge, or vertex on the final
+        solid. Its graph centroid is still a shape-derived point, so the
+        solution overlay can name it without pretending the solid carries it.
+        """
+
+        if cad_graph_key is None:
+            return
+        if cad_graph_key in entities:
+            bind(cad_graph_key, highlight)
+        else:
+            bind_point(cad_graph_key, highlight)
+
     for clue in sorted(definition.task_clues, key=lambda item: item.order):
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]
         set_highlight = Highlight(
@@ -542,7 +557,7 @@ def build_highlights(
             rank=clue.order + 1,
         )
         for cad_graph_key in clue.result.bound_entities:
-            bind(cad_graph_key, set_highlight)
+            bind_or_point(cad_graph_key, set_highlight)
         reference_highlight = Highlight(
             key=f"clue-{clue.order}-ref",
             label=f"{clue.order}{REF_SUFFIX}",
@@ -551,10 +566,7 @@ def build_highlights(
             rank=clue.order + 1,
         )
         for cad_graph_key in drawn_reference_members(clue, target_key, measurements):
-            if cad_graph_key in entities:
-                bind(cad_graph_key, reference_highlight)
-            else:
-                bind_point(cad_graph_key, reference_highlight)
+            bind_or_point(cad_graph_key, reference_highlight)
 
     # A pair answer question names a set as its other end; the definition
     # records the clue that bound it.
@@ -588,8 +600,7 @@ def build_highlights(
         color=TARGET_COLOR,
         rank=0,
     )
-    if target_key is not None:
-        bind(target_key, target_highlight)
+    bind_or_point(target_key, target_highlight)
     if definition.task_clues:
         possible_target = Highlight(
             key="possible-target",
@@ -602,5 +613,5 @@ def build_highlights(
         for cad_graph_key in final_clue.result.bound_entities:
             if cad_graph_key == target_key:
                 continue
-            bind(cad_graph_key, possible_target)
+            bind_or_point(cad_graph_key, possible_target)
     return highlights

@@ -192,6 +192,10 @@ the manifest-last rule before `05` exists.
   more blocks; a full census passes; any `mismatch` blocks, and the ledger has
   no disposition column to waive it. A ledger naming another run, another
   release, or a pool smaller than the release's program set blocks.
+- `test_05_region_material_definition` — a region-target row whose prompt omits
+  "Added material is the material a CadQuery operation adds" blocks and names
+  the material definition; the same row with the sentence passes, and a
+  non-region target is not checked for it.
 - `test_05_no_partial_release` — a block after `release.parquet` is written
   leaves no `manifest.json` and no `dataset-card.md`, so the directory is not a
   release.

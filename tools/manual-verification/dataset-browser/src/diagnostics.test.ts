@@ -179,6 +179,42 @@ describe("fullPrompt", () => {
     expect(plainPrompt).toContain("Faces, edges, and vertices are those of the final solid state.");
     expect(plainPrompt).not.toContain("A CadQuery workplane's");
   });
+
+  it("defines added and removed material for a record that names a region", () => {
+    const base = goldRecord();
+    const oracle = goldRecord({
+      task: {
+        ...base.task,
+        target_category: "region",
+        question: "What is the volume of the target added material?",
+      },
+    });
+    const detail: TaskDetail = {
+      ...DETAIL,
+      prompt: null,
+      oracle,
+      program: oracle.program.text,
+    };
+
+    const prompt = fullPrompt(detail);
+    expect(prompt).toContain(
+      "Added material is the material a CadQuery operation adds; removed material is the material it removes.",
+    );
+    expect(prompt.indexOf("Faces, edges, and vertices")).toBeLessThan(
+      prompt.indexOf("Added material is the material"),
+    );
+    expect(prompt.indexOf("Added material is the material")).toBeLessThan(
+      prompt.indexOf("```python"),
+    );
+
+    const faceDetail: TaskDetail = {
+      ...DETAIL,
+      prompt: null,
+      oracle: goldRecord(),
+      program: goldRecord().program.text,
+    };
+    expect(fullPrompt(faceDetail)).not.toContain("Added material is the material");
+  });
 });
 
 describe("buildDiagnostics", () => {

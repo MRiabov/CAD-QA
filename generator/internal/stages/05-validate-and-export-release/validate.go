@@ -25,6 +25,12 @@ const seamDefinitionPhrase = "A seam that a curved surface uses to close on itse
 // (prompt-content.md section 1.1).
 const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x direction is its local +x axis"
 
+// regionMaterialDefinitionPhrase is the opening of the conditional region
+// convention in the prompt preamble. A region-target prompt without it names
+// "the target added material" before the prompt defines the material words, so
+// it is refused (prompt-content.md section 1.1, DS-REQ-47).
+const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation adds"
+
 // validateTable enforces the release-table rules the skeleton mode keeps. The
 // answer-freedom scan is advisory (DS-ADR-29): a row whose authored prompt
 // prints the answer value returns a message, and the export continues.
@@ -75,6 +81,10 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if row.AnswerMeaning == iocontracts.AnswerWorkplaneState &&
 		!strings.Contains(row.Prompt, cadQueryWorkplaneFrameDefinitionPhrase) {
 		return fmt.Errorf("CadQuery workplane state prompt has no frame definition")
+	}
+	if row.TargetCategory == iocontracts.TargetRegion &&
+		!strings.Contains(row.Prompt, regionMaterialDefinitionPhrase) {
+		return fmt.Errorf("region target prompt has no material definition")
 	}
 	if err := validateDecimalNotation(row); err != nil {
 		return err

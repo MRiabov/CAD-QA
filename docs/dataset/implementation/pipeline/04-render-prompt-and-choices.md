@@ -13,10 +13,12 @@ and, for multiple choice, the rendered choice set.
   1.1. It is fixed, not a per-task variant. It names the direction frame and the
   task's state scope from `TaskDefinition.state_scope`; a final-scope task names
   the final solid state, and an intermediate-scope task names the state its
-  `state_operation` produced (`DS-REQ-08`). A `CadQuery workplane state` answer
-  appends the conditional workplane sentence to the same block, so the local x
-  direction is defined before the question; every other answer leaves the block
-  unchanged.
+  `state_operation` produced (`DS-REQ-08`). A prompt that names a region target
+  or a region reference appends the conditional material-word sentence to the
+  same block, so `the target added material` is defined before the question
+  (`DS-REQ-47`). A `CadQuery workplane state` answer appends the conditional
+  workplane sentence after it, so the local x direction is defined before the
+  question. A prompt with neither keeps the fixed block unchanged.
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -247,9 +249,11 @@ placeholder forms, label tables, and validation rules are in
   and `state_operation`. `final` is `the final solid state`; `intermediate` is
   `the solid state after <operation>`, rendered from the typed operation
   reference. A scope with no phrase stops the render. `convention_note` is
-  filled from `dataset.prompt_shell.workplane_convention` for a
-  `CadQuery workplane state` answer and is empty otherwise; the empty value
-  leaves the frame block byte-identical for every other task.
+  filled from `dataset.prompt_shell.region_material_convention` when the prompt
+  names added or removed material, then from
+  `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
+  answer, each on its own line; it is empty otherwise, and the empty value
+  leaves the frame block byte-identical.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -262,11 +266,14 @@ placeholder forms, label tables, and validation rules are in
 - P2 near-miss choice copy uses the same template mechanism.
 - The frame convention is the first block of `dataset.prompt_shell` and matches
   `prompt-content.md` section 1.1. It is fixed, not a per-task variant. The
-  CadQuery workplane sentence is one conditional part, selected by answer
-  meaning. The material-volume sign sentence is the other, selected when the
-  answer is `Volume` over added or removed material; it fills
-  `material_sign_note` and is empty otherwise. Neither sentence restates a
-  question or adds a task clue.
+  material-word sentence is one conditional part, selected when the target is a
+  region or a clue reference carries a region sign; it fills `convention_note`
+  with a leading line break. The CadQuery workplane sentence is another,
+  selected by answer meaning, and follows the material words in
+  `convention_note`. The material-volume sign sentence is the third, selected
+  when the answer is `Volume` over added or removed material; it fills
+  `material_sign_note` and is empty otherwise. None of them restates a question
+  or adds a task clue.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.
 

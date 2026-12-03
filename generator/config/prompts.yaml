@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 11
-version: cadqa_prompt_v32
+schema_version: 12
+version: cadqa_prompt_v33
 
 namespaces:
   dataset:
@@ -279,6 +279,11 @@ namespaces:
           - "{{subject}}:"
         placeholders:
           subject: text
+
+      dataset.prompt_shell.region_material_convention:
+        variants:
+          - "Added material is the material a CadQuery operation adds; removed material is the material it removes."
+        placeholders: {}
 
       dataset.prompt_shell.workplane_convention:
         variants:
