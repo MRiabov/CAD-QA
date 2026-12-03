@@ -5,7 +5,7 @@ import type { Facets, OracleRecord, ScenePayload, TaskDetail, TaskReview } from 
 // receives; if the prefix changes, this line and the doc change together.
 const FRAME_CONVENTION = "Directions use the program frame: +x is right, +y is back, +z is up.";
 
-// The state sentence that completes the fixed block. `04` composes it from the
+// The state sentence that completes the fixed part of the conventions block. `04` composes it from the
 // typed `state_scope`; a scope the release renderer does not name yet keeps the
 // block frame-only rather than inventing a phrase.
 const STATE_SCOPE_PHRASE: Record<string, string> = {
@@ -27,11 +27,11 @@ function namesMaterial(oracle: OracleRecord): boolean {
   );
 }
 
-// The full convention block a prompt puts before the program: the frame and
+// The full conventions block a prompt puts before the program: the frame and
 // state sentences, the material definition when the task names material, then
 // the record's conditional note. The note is the task's own data, so the review
 // pane never derives a prompt sentence from a category.
-function frameConvention(oracle: OracleRecord): string {
+function conventionsBlock(oracle: OracleRecord): string {
   const scope = STATE_SCOPE_PHRASE[oracle.task.state_scope];
   const lines = [
     scope === undefined
@@ -169,7 +169,7 @@ export function fullPrompt(detail: TaskDetail): string {
   const oracle = detail.oracle;
   if (oracle === null) return detail.program;
   const lines = [
-    frameConvention(oracle),
+    conventionsBlock(oracle),
     "",
     "```python",
     detail.program.trimEnd(),

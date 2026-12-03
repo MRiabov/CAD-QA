@@ -111,6 +111,7 @@ adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and
 
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
+Assume a seam that a curved surface uses to close on itself is not an edge of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer.
 
 ```python
 import cadquery as cq
@@ -124,7 +125,6 @@ result = hole.cutBlind(-2)
 ```
 
 What is the length of the target edge?
-A seam that a curved surface uses to close on itself is not an edge of the solid.
 
 1. The target edge is an edge of the cylindrical face.
 

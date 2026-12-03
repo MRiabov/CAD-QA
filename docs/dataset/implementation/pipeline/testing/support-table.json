@@ -408,10 +408,10 @@
     "dimension": "clue_type",
     "dimension_value": "aggregation",
     "task_reasoning_step_count": 1,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
+    "reason_code": "no_valid_construction",
+    "witness_program_sha256": null
   },
   {
     "dimension": "clue_type",

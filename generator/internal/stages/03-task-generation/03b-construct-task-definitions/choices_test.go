@@ -161,6 +161,56 @@ func Test03bChoicePoolRejectsSharedCentroid(t *testing.T) {
 	}
 }
 
+// Test03bChoicePoolRejectsCoordinateAggregation pins the choice-set shortcut
+// rule: an identity pool prints every candidate's centroid, so an aggregation
+// over a coordinate is answered by the option list alone and is rejected.
+func Test03bChoicePoolRejectsCoordinateAggregation(t *testing.T) {
+	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n")
+	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: "family",
+		Split:                    iocontracts.SplitTrain,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetFace, iocontracts.AnswerIdentity, iocontracts.FormatMultipleChoice)
+	if err != nil {
+		t.Fatalf("project identity: %v", err)
+	}
+	penultimate := newMask(projected.size())
+	for index := 0; index < projected.size(); index++ {
+		penultimate.set(index)
+	}
+	extreme := "max"
+	coordinateChain := []evaluatedClue{{fact: factSpec{check: iocontracts.ClueCheck{
+		Aggregation: &iocontracts.AggregationCheck{
+			Scope:           "remaining",
+			AggregationKind: "extreme",
+			Measurement:     "centroid_x",
+			Extreme:         &extreme,
+		},
+	}}}}
+	_, _, rejected := pass.buildChoicePool(projected, coordinateChain, 0, penultimate, "task-id")
+	if rejected == nil || rejected.reason != "choice_set_shortcut" {
+		t.Fatalf("a coordinate aggregation pool was not rejected: %+v", rejected)
+	}
+
+	areaChain := []evaluatedClue{{fact: factSpec{check: iocontracts.ClueCheck{
+		Aggregation: &iocontracts.AggregationCheck{
+			Scope:           "remaining",
+			AggregationKind: "extreme",
+			Measurement:     "area",
+			Extreme:         &extreme,
+		},
+	}}}}
+	if _, _, rejected := pass.buildChoicePool(projected, areaChain, 0, penultimate, "task-id"); rejected != nil && rejected.reason == "choice_set_shortcut" {
+		t.Fatalf("an area aggregation against identity choices was read as a coordinate leak: %+v", rejected)
+	}
+}
+
 func propertyCheck(measurement, comparator, threshold string) iocontracts.ClueCheck {
 	return iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
 		Measurement: measurement,

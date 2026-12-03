@@ -42,8 +42,9 @@ var placeholderForms = map[string]bool{
 var requiredDatasetTemplates = []string{
 	"dataset.prompt_shell",
 	"dataset.prompt_shell.region_material_convention",
-	"dataset.target_note.edge",
-	"dataset.target_note.vertex",
+	"dataset.prompt_shell.workplane_convention",
+	"dataset.prompt_shell.seam_convention",
+	"dataset.prompt_shell.program_line_convention",
 	"dataset.question.identity",
 	"dataset.question.volume",
 	"dataset.question.area",

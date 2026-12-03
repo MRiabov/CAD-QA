@@ -39,27 +39,6 @@ func questionTemplateID(definition iocontracts.TaskDefinition) string {
 	return "dataset.question." + string(definition.AnswerMeaning)
 }
 
-// renderTargetNote renders the definition of a target category whose name alone
-// is ambiguous. An edge and a vertex carry one, because a curved surface's seam
-// is a kernel artifact rather than a geometric edge or vertex
-// (prompt-content.md section 1.2); every other category renders nothing.
-func renderTargetNote(
-	dataset iocontracts.PromptNamespace,
-	definition iocontracts.TaskDefinition,
-	seed uint64,
-) (string, error) {
-	category := definition.TargetCategory
-	templateID := "dataset.target_note." + string(category)
-	template, ok := dataset.Templates[templateID]
-	if !ok {
-		if category == iocontracts.TargetEdge || category == iocontracts.TargetVertex {
-			return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
-		}
-		return "", nil
-	}
-	return renderTemplate(template, templateID, seed, map[string]placeholderValue{})
-}
-
 // questionValues fills a question template's placeholders from the definition's
 // typed answer parameter and evidence rule (prompt-templates.md section 4).
 func questionValues(

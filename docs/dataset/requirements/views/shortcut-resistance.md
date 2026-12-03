@@ -89,6 +89,24 @@ rejected by the target-eligibility rule in
 because the unused `faces()` CadQuery selector does not survive program
 normalization.
 
+## Choice-set examples
+
+The shortcut-resistance gate in
+[Choice-set shortcut](../shortcut-resistance.md#choice-set-shortcut) reads the
+choice descriptions against the clue's aggregation.
+
+| Task shape | Choices print | Clue | Verdict |
+|---|---|---|---|
+| Identity vertex | every candidate's position | the largest X among the remaining vertices | `choice_set_shortcut`; the options give the maximum |
+| Identity face | every candidate's area centroid | the second largest X among the remaining faces | `choice_set_shortcut`; the options give the order |
+| Identity face | every candidate's area centroid | the largest area among the remaining faces | accepted; the options do not print area |
+| Measurement volume | each candidate's volume | the largest volume among the remaining features | `choice_set_shortcut`; the options give the extreme |
+
+The 2026-12-03 P1 mixed run's
+`cadqatask:030189fb0ab36b331d8c8d5246ad4cf7477a382b9d6fbb8000989992ee2a49d7`
+is the identity-vertex example: its six choices are the six non-seam vertices,
+and the answer is simply the option with the largest printed X.
+
 ## What this view does not decide
 
 - Whether the threshold should stay at 3. The requirements doc owns that.

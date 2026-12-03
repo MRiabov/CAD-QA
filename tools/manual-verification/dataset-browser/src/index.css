@@ -697,6 +697,47 @@ h2.group-title {
   overflow-wrap: anywhere;
 }
 
+.choice-list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.choice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.choice.correct {
+  border-color: #2f9e44;
+  background: #ebfbee;
+}
+
+.choice-label {
+  flex: 0 0 auto;
+  min-width: 1.1em;
+  font-weight: 700;
+  color: #1c2430;
+}
+
+.choice-candidate {
+  overflow-wrap: anywhere;
+}
+
+.choice-mark {
+  margin-left: auto;
+  color: #2f9e44;
+  font-weight: 600;
+}
+
 .panel {
   margin-top: 12px;
   padding-top: 10px;

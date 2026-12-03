@@ -256,11 +256,28 @@ A face, edge, or vertex of a solid state.
 
 The representation of a periodic surface's closure: a **CAD seam edge** is an
 edge with one adjacent face, and a **CAD seam endpoint** is a vertex on such an
-edge. OCCT stores a cylinder's, cone's, sphere's, or torus's seam this way. It
-is not geometry, so a CAD seam edge or endpoint is never a task target, a
-reference member, or part of a narrowing count, although the graph keeps every
-seam entity. `In code:` the `03b` seam predicate derived from `has_edge` and
+edge. OCCT stores a cylinder's, cone's, sphere's, or torus's seam this way. The
+representation is kernel-specific: another kernel may split the same periodic
+surface differently, so a CAD seam artifact is a representation detail of the
+kernel that built the solid, not a geometric edge or vertex of the solid. A CAD
+seam edge or endpoint is never a task target, a reference member, part of a
+narrowing count, or part of an answer, although the graph keeps every seam
+entity. `In code:` the `03b` seam predicate derived from `has_edge` and
 `has_vertex`.
+
+---
+
+### Conventions block
+
+The one block at the top of a prompt, before the program text, that states every
+reading convention the task needs: the fixed direction and state sentences and
+the conditional sentences for the CadQuery workplane frame, added and removed
+material, the material-volume sign, and the CAD seam rule. A conditional
+sentence is present only when its condition holds, and no convention sentence
+appears after the program text. `Distinct from:` the **reference-set preamble**,
+which names a task's named reference sets after the question.
+`Superseded names:` frame block, frame convention, prompt preamble; the word
+"preamble" alone means the reference-set preamble.
 
 ---
 

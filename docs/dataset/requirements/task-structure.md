@@ -926,22 +926,21 @@ together.
   reference needs it.
 
 - **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?*
-  *Resolved 2026-12-01: every B-rep vertex, except a seam endpoint.* The
-  owner accepted all B-rep vertices because the LLM model knows CadQuery and
-  can reason about them, and a corner-style filter would also drop the vertices
+  *Resolved 2026-12-01: every B-rep vertex, except a seam endpoint.* The owner
+  accepted all B-rep vertices because the LLM model knows CadQuery and can
+  reason about them, and a corner-style filter would also drop the vertices
   where a fillet joins the solid. The artifact to exclude is narrower: the seam
   of a periodic surface. OCCT stores a cylinder's seam as one edge with one
   adjacent face, and its endpoints as seam endpoints; a seam edge and its
   endpoints are representation, not geometry, so they are never a target, a
   reference, or part of a narrowing count. The same rule applies to an edge
-  target. `03b` derives the
-  seam from the graph's `has_edge` and `has_vertex` relations, so the graph
-  keeps every B-rep entity and only the candidate set filters. `04` states the
-  seam rule in the edge and vertex target note, and `05` refuses an edge or
-  vertex release whose prompt omits it (`prompt-content.md` §1.2). A degenerate
-  or "bogus" face is not covered by this resolution: no face-quality rule
-  exists, and the extractor rejects an invalid solid state rather than a single
-  face.
+  target. `03b` derives the seam from the graph's `has_edge` and `has_vertex`
+  relations, so the graph keeps every B-rep entity and only the candidate set
+  filters. `04` states the seam rule in the conventions block before the
+  program, and `05` refuses an edge or vertex release whose prompt omits it from
+  that block (`prompt-content.md` §1.2). A degenerate or "bogus" face is not
+  covered by this resolution: no face-quality rule exists, and the extractor
+  rejects an invalid solid state rather than a single face.
 
 - **Q10.** *May a task narrow a set that is not the target?* *Resolved
   2026-12-01: named reference sets, P1.* A task may bind one or more named

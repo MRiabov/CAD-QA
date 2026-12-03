@@ -254,6 +254,13 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   same reason: its shape is chosen by the typed target, and a solid-state target
   is `the final solid state` (`task-structure.md` Q9). A template change bumps
   the prompt version and hash.
+- **Every convention lives in the conventions block.** The frame and state
+  sentences, the CadQuery workplane x direction, the added and removed material
+  words, the material-volume sign, and the seam rule are one block before the
+  program text, each present only when its condition holds. No convention is
+  rendered after the question or the program; `05` refuses a row whose
+  convention phrase is not in the pre-program block
+  ([`prompt-content.md` §1.1](docs/dataset/requirements/prompt-content.md#11-conventions-block)).
 - **Failures are rows.** A rejected program or task becomes a failure record,
   not a log line and not an exception that aborts the run.
 

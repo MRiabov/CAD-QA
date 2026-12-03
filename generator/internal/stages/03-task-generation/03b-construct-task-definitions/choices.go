@@ -41,6 +41,9 @@ type choiceGroup struct {
 // missing, or two entries whose description keys collide is rejected by
 // choice_pool_valid.
 func (p *constructionPass) buildChoicePool(projected *projection, chain []evaluatedClue, witness int, penultimate mask, taskID string) ([]iocontracts.ChoicePoolEntry, string, *rejection) {
+	if rejected := choiceSetShortcut(projected, chain); rejected != nil {
+		return nil, "", rejected
+	}
 	groups := distinctChoiceGroups(projected, penultimate)
 	if len(groups) < choiceMinimum {
 		return nil, "", &rejection{
@@ -127,6 +130,52 @@ func (p *constructionPass) buildChoicePool(projected *projection, chain []evalua
 		return nil, "", &rejection{reason: "choice_pool_valid", detail: "the gold candidate is not in the pool"}
 	}
 	return pool, goldLabel, nil
+}
+
+// choiceSetShortcut reports a multiple-choice task whose option list answers an
+// aggregation clue by itself, so the answer is selectable from the choices
+// without the program or the clue's candidate filter. An identity choice
+// description prints the candidate's centroid point, so an aggregation over X,
+// Y, or Z reads the extreme or order of printed coordinates; a non-identity
+// choice candidate prints the answer value, so an extreme over that same
+// measurement reads the largest or smallest option. A rank answer's options are
+// ordinal positions, not the ranked measurement, so a rank aggregation is not
+// exposed there. The record is a choice-set shortcut, not an R-5 pass
+// (shortcut-resistance.md, Gold-task review).
+func choiceSetShortcut(projected *projection, chain []evaluatedClue) *rejection {
+	if projected.format != iocontracts.FormatMultipleChoice {
+		return nil
+	}
+	for _, clue := range chain {
+		aggregation := clue.fact.check.Aggregation
+		if aggregation == nil {
+			continue
+		}
+		if projected.meaning == iocontracts.AnswerIdentity && isCoordinateMeasurement(aggregation.Measurement) {
+			return &rejection{
+				reason: "choice_set_shortcut",
+				detail: fmt.Sprintf("an identity choice description prints every candidate's centroid, so an aggregation over %s is readable from the choices", aggregation.Measurement),
+			}
+		}
+		if aggregation.AggregationKind == "extreme" &&
+			projected.meaning != iocontracts.AnswerRank &&
+			aggregation.Measurement == projected.answerMeasurement {
+			return &rejection{
+				reason: "choice_set_shortcut",
+				detail: fmt.Sprintf("a choice candidate prints the %s value, so an extreme over the same measurement is readable from the choices", aggregation.Measurement),
+			}
+		}
+	}
+	return nil
+}
+
+func isCoordinateMeasurement(measurement string) bool {
+	switch measurement {
+	case "centroid_x", "centroid_y", "centroid_z":
+		return true
+	default:
+		return false
+	}
 }
 
 // selectChoiceGroups applies the >7 rule: it hashes each group by the task and

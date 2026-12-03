@@ -161,6 +161,30 @@ function TaskDescriptionContent({ oracle }: { oracle: OracleRecord }) {
   );
 }
 
+export function ChoicesContent({
+  choices,
+  answer,
+}: {
+  choices: TaskDetailType["choices"];
+  answer: string;
+}) {
+  const gold = answer.trim();
+  return (
+    <ul className="choice-list">
+      {choices.map((choice) => {
+        const correct = choice.label === gold;
+        return (
+          <li key={choice.label} className={correct ? "choice correct" : "choice"}>
+            <span className="choice-label">{choice.label}</span>
+            <span className="choice-candidate">{choice.candidate}</span>
+            {correct ? <span className="choice-mark">correct</span> : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function ReferenceSetsContent({ oracle }: { oracle: OracleRecord }) {
   if (oracle.reference_sets.length === 0) {
     return <p>The task binds no named reference set.</p>;
@@ -526,6 +550,12 @@ export function TaskDetail({
       </Group>
 
       <Group title="Solution">
+        {detail.choices.length === 0 ? null : (
+          <section className="answer-block">
+            <h2>Choices</h2>
+            <ChoicesContent choices={detail.choices} answer={detail.answer} />
+          </section>
+        )}
         <section className="answer-block">
           <h2>Answer</h2>
           <p className="answer">{detail.answer}</p>
@@ -594,22 +624,6 @@ export function TaskDetail({
               · Python {oracle.environment.python_version} · oracle tool{" "}
               {oracle.environment.oracle_tool_version}
             </p>
-          </Panel>
-        )}
-        {detail.choices.length === 0 ? null : (
-          <Panel
-            id="choices"
-            title="Choices"
-            open={openPanels.choices ?? false}
-            onToggle={togglePanel}
-          >
-            <ul className="choices">
-              {detail.choices.map((choice) => (
-                <li key={choice.label}>
-                  <strong>{choice.label}</strong> {choice.candidate}
-                </li>
-              ))}
-            </ul>
           </Panel>
         )}
         <Panel

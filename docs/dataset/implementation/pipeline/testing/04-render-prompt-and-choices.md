@@ -111,9 +111,9 @@ error, not a rendered phrase.
 `test_04_program_line_convention` — a prompt whose clue or choice fact cites a
 program line renders
 `Program lines are numbered from 1, counting blank lines; a statement that spans
-several lines is cited by its first line.` as the last sentence of the frame
-block, before the fenced program. A prompt with no line citation keeps the
-frame block unchanged. `Test04ProgramLineConvention` and
+several lines is cited by its first line.` as the last sentence of the
+conventions block, before the fenced program. A prompt with no line citation
+keeps the conventions block unchanged. `Test04ProgramLineConvention` and
 `Test04ProgramLineConventionPrecedesTheProgram` implement the check.
 
 `test_04_position_parameter` — a Position question renders the
@@ -131,10 +131,21 @@ defect.
 `test_04_region_material_convention` — a region target, and a face target whose
 clue reference carries a region sign, each render "Added material is the
 material a CadQuery operation adds; removed material is the material it
-removes." as the second line of the frame block. A target with no region target
-or reference renders no material sentence, and a CadQuery workplane-state answer
-renders both conditional sentences on their own lines in the order material
-words, then CadQuery workplane frame.
+removes." as the second line of the conventions block. A target with no region
+target or reference renders no material sentence, and a CadQuery workplane-state
+answer renders both conditional sentences on their own lines in the order
+material words, then CadQuery workplane frame.
+
+`test_04_seam_convention` — an edge target renders "Assume a seam that a curved
+surface uses to close on itself is not an edge of the solid. For this CadQuery
+solid, a seam marks where the curved surface's parameterization closes: it is a
+representation artifact of the kernel that built the solid, never a candidate, a
+reference, or part of an answer." in the conventions block before
+the program fence, and a vertex target renders the same sentence with "vertex".
+The sentence is absent for every other target category. The rendered prompt
+never states the seam rule after the program text, after the question, or inside
+the clue block; a prompt that carried it there fails the test. `05` refuses the
+same shape at release time (`test_05_seam_definition`).
 
 `test_04_centroid_measure_label` — a `centroid_x`, `centroid_y`, or `centroid_z`
 reading renders the `label.metric` row keyed `centroid_<axis>_<category>`: "area

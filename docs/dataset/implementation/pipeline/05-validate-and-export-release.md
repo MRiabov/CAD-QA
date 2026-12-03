@@ -110,32 +110,35 @@ document.
   revision sequence, so the exported table has one row per task.
 - Check that the authored prompt text is answer-free. The prompt has parts
   ([`prompt-content.md` §1](../../requirements/prompt-content.md#1-prompt-parts)):
-  the frame convention (including the material-volume sign sentence when it
-  applies), the program text, the question, the target note (edge and vertex
-  only), the clue list, and the choice list. The program text is
+  the conventions block (including every conditional convention
+  sentence that applies), the program text, the question, the clue list, and the
+  choice list. The program text is
   input the LLM model has to reason about, and a numeric answer that happens to
   appear among the program's own literals is not a leak; the choice list is
   answer data, and `choice_pool_valid` is the check that keeps it honest. The
   checked region is the prompt with the fenced program block removed and with a
-  line the choice list contributes removed, which leaves the frame line, the
-  question, the target note, and the clue list. The answer is compared by its
+  line the choice list contributes removed, which leaves the conventions block,
+  the question, and the clue list. The answer is compared by its
   canonical text; a label answer is compared by the answer value that label
   stands for, because a label is an index into the choice list and can never be
   unique in the text.
 - Check that an edge or vertex target prompt states the seam rule
-  ([`prompt-content.md` §1.2](../../requirements/prompt-content.md#12-target-note)).
-  Like the frame convention, the check is a fixed phrase: a row whose prompt
-  omits it is refused. The candidate filter and the sentence ship together, so a
-  release cannot name a curved surface's seam as an edge or a vertex
-  (`graph-content.md` section 2.3).
+  ([`prompt-content.md` §1.2](../../requirements/prompt-content.md#12-seam-convention)).
+  Like the frame convention, the check is fixed phrases, and both must appear in
+  the conventions block before the program fence: the sentence that a seam is
+  not an edge or a vertex, and the consequence that a seam is never a candidate,
+  a reference, or part of an answer. A row whose prompt omits either phrase, or
+  states it after the program, is refused. The candidate filter and the sentence
+  ship together, so a release cannot name a curved surface's seam as an edge or
+  a vertex (`graph-content.md` section 2.3).
 - Check that a region target prompt states the material-word definition
-  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-frame-conventions)).
+  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-conventions-block)).
   Like the seam rule, the check is a fixed phrase: a row whose prompt omits it
   is refused, so a release cannot ask for "the target added material" before
   defining added material (`DS-REQ-47`).
 - Check that a `Volume` prompt over added or removed material states the
   material-volume sign sentence
-  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-frame-conventions)).
+  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-conventions-block)).
   Like the seam rule, the check is a fixed phrase: a row whose prompt omits it
   is refused. The sentence keeps a feature's positive removed volume from being
   answered as the operation's negative `Material change` (`DS-REQ-48`).

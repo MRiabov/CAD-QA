@@ -29,6 +29,7 @@
     "target_category": "edge",
     "question": "What is the length of the target edge?",
     "state_scope": "final",
+    "convention_note": "Assume a seam that a curved surface uses to close on itself is not an edge of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer.",
     "possible_answer_count": 14,
     "task_reasoning_step_count": 3,
     "answer_meaning": "length",

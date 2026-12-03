@@ -10,18 +10,20 @@ not repeat their closed value sets.
 
 ## 1. Prompt parts
 
-The prompt is delivered as the user message. It has a frame convention line and
-up to six parts, in this order:
+The prompt is delivered as the user message. It has one conventions block and up
+to five parts, in this order:
 
-1. **Program text**: the complete CadQuery program, unchanged except for
+1. **Conventions block**: the fixed frame and state sentences, plus
+   every conditional convention sentence the task needs (section 1.1). It
+   precedes the program text and is the only place the prompt states a
+   convention.
+2. **Program text**: the complete CadQuery program, unchanged except for
    normalization.
-2. **Question**: the interrogative sentence that asks what to answer.
-3. **Reference-set preamble**: one sentence naming the task's named reference
+3. **Question**: the interrogative sentence that asks what to answer.
+4. **Reference-set preamble**: one sentence naming the task's named reference
    sets, only when the task binds one. It follows the question in the same
    paragraph and states that the sets are not the task target but are needed to
    solve the task (section 4.3).
-4. **Target note**: a definition of the target category, only when the category
-   name alone is ambiguous. An edge and a vertex target carry one (section 1.2).
 5. **Task clues**: the conditions the answer must satisfy, in reasoning order.
    A task with no named reference set presents them as one numbered list. A task
    with named sets presents one clue chain per subject: one chain per set in
@@ -29,6 +31,12 @@ up to six parts, in this order:
    across the chains (section 4.3).
 6. **Choices**: a short list of multiple-choice options, only when the answer
    format is multiple choice.
+
+No convention sentence appears after the program text. The seam
+rule (section 1.2) and the CadQuery workplane definition used to be appended to
+the question; they are convention sentences, so they belong to the block in item
+1 like every other convention. A prompt that states a convention after the
+program is a render defect, and `05` refuses a release that carries one.
 
 The question is only the interrogative sentence; the task that contains it is
 defined in [`task-structure.md`](task-structure.md).
@@ -41,7 +49,28 @@ from the answer metadata (`answer_format` and `answer_meaning`), and they are
 not part of the dataset prompt (`DS-REQ-24`). The dataset card carries the
 answer conventions a consumer needs.
 
-### 1.1 Frame conventions
+### 1.1 Conventions block
+
+**Rule.** Every prompt has exactly one conventions block, and it sits directly
+before the program text. It always opens with the fixed direction and state
+sentences below, then appends each conditional convention sentence in this table
+only when the task needs it. A convention sentence is never placed after the
+program text, after the question, in the clue list, or in a choice; a prompt
+that repeats a convention or states it anywhere else is a render defect.
+
+| Conditional sentence | Rendered only when |
+|---|---|
+| added and removed material words | the target category is region, or a clue reference, comparison reference, or binding carries a region sign |
+| CadQuery workplane local x direction | the answer meaning is `CadQuery workplane state` |
+| material-volume sign | the answer meaning is `Volume` and the target is a feature or a region with a material sign |
+| seam rule | the target category is edge or vertex (section 1.2) |
+| program-line counting | a task clue or a choice fact cites a program line, or the state sentence names the operation that produced an intermediate state |
+
+A sentence whose condition does not hold is absent, not shortened, and no
+conditional sentence ever restates the fixed frame or the question. The
+sentences are joined in the table's order, one per line, directly after the
+fixed line, so the whole block reads as one paragraph of conventions before the
+program.
 
 Every prompt states the direction and state conventions once, before the
 program text:
@@ -49,11 +78,11 @@ program text:
 > Directions use the program frame: +x is right, +y is back, +z is up. Faces,
 > edges, and vertices are those of the final solid state.
 
-The convention is part of the fixed prompt prefix, not a per-task variant. It is
-what makes a directional word in a task clue unambiguous: "top" is the face at
-the maximum z, "front" is the face at the minimum y, and so on. The words name
-the extremes of the axis-aligned bounding box of the solid state, never a part
-name and never a sorted-by-area rank.
+The fixed sentence is part of the conventions block, not a per-task variant. It
+is what makes a directional word in a task clue unambiguous: "top" is the face
+at the maximum z, "front" is the face at the minimum y, and so on. The words
+name the extremes of the axis-aligned bounding box of the solid state, never a
+part name and never a sorted-by-area rank.
 
 The state sentence names the scope the candidate set uses (`DS-REQ-08`). It is
 rendered from `TaskDefinition.state_scope`: P0 binds the final state, so the
@@ -61,7 +90,7 @@ sentence says `the final solid state`. A later scope fills its own state phrase
 and changes the definition, not the prompt layout. The question then does not
 have to restate the scope.
 
-A CadQuery workplane-state task adds one sentence to the same convention block,
+A CadQuery workplane-state task adds one sentence to the same conventions block,
 after the state sentence:
 
 > A CadQuery workplane's x direction is its local +x axis; its origin, x
@@ -75,7 +104,7 @@ without restating the definition. The sentence is retained for the face-derived
 workplane form; the program-stated form is rejected (`DS-REQ-49`).
 
 **Program-line citations.** A prompt that cites a program line adds one
-sentence to the same convention block:
+sentence to the same conventions block:
 
 > Program lines are numbered from 1, counting blank lines; a statement that
 > spans several lines is cited by its first line.
@@ -89,7 +118,7 @@ the same one-based convention the typed `source_line` records
 citation keeps the block unchanged.
 
 **Material words.** A prompt that names a region target or a region reference
-adds one sentence to the same convention block:
+adds one sentence to the same conventions block:
 
 > Added material is the material a CadQuery operation adds; removed material is
 > the material it removes.
@@ -102,7 +131,7 @@ region sign; no other prompt gains it. The target's sign selects the phrase, not
 the sentence (`DS-REQ-47`).
 
 **Material-volume sign.** A `Volume` answer over added or removed material adds
-one sentence to the same convention block:
+one sentence to the same conventions block:
 
 > The volume of added or removed material is a positive magnitude. Only a
 > material change is signed: added material is positive and removed material is
@@ -126,22 +155,42 @@ already says `signed change`.
 
 The graph stores the frame name; the prompt renders the word from this table.
 
-### 1.2 Target note
+### 1.2 Seam convention
 
-A target note defines the task target category when the category word alone is
-ambiguous. An edge and a vertex target carry one: OCCT stores the seam of a
+The seam rule is one of the conditional convention sentences in the block of
+section 1.1. It defines the task target category when the category word alone is
+ambiguous. An edge and a vertex target need it: OCCT stores the seam of a
 periodic surface as one edge with one adjacent face, and its endpoints, and the
-LLM model cannot see which of the B-rep edges and vertices those are. The note
-states the rule the candidate set uses:
+LLM model cannot see which of the B-rep edges and vertices those are. The rule
+the candidate set uses is:
 
-> A seam that a curved surface uses to close on itself is not an edge of the
-> solid.
+> Assume a seam that a curved surface uses to close on itself is not an edge of
+> the solid. For this CadQuery solid, a seam marks where the curved surface's
+> parameterization closes: it is a representation artifact of the kernel that
+> built the solid, never a candidate, a reference, or part of an answer.
 
-The vertex note says the same with "vertex" in place of "edge". The note is not
-a task clue: it does not narrow the candidate set and does not add a task
-reasoning step. It is prompt copy in `prompts.yaml`, selected by the target
-category, rendered on the line after the question, so `05` can refuse an edge or
-vertex release whose prompt omits it.
+The first sentence opens with "Assume" because it states a reading convention,
+not a discovered fact about the solid: the B-rep has a seam edge, and the task's
+candidate set treats it as representation rather than geometry. The second
+sentence scopes the rule to this CadQuery solid and says what the seam is: the
+kernel represents a closed periodic surface with a parameterization that closes,
+so the seam is a representation artifact of that kernel, and another kernel may
+represent the same curved surface differently. For this solid the seam is never
+a candidate, a reference, or part of an answer. Without that consequence the
+first sentence reads as a bare exclusion and leaves the reader to infer why the
+entity is absent from every part of the task. The vertex
+form says "vertex" in place of "edge", and a task picks the form by its target
+category. The sentence is prompt copy in `prompts.yaml`, parameterized by the
+target category label and its indefinite article. It is rendered in the
+conventions block after the fixed frame and state sentences, never after the
+question.
+
+The seam rule is a convention, not a task clue: it does not narrow the candidate
+set in the task reasoning sequence and does not add a task reasoning step. The
+candidate set the graph exposes already excludes the seam edge and its
+endpoints, so the sentence tells the LLM model how to read the same set. `05`
+refuses an edge or vertex release whose prompt omits it from the conventions
+block.
 
 ## 2. Program text
 
@@ -186,17 +235,17 @@ is the answer (`task-structure.md` section 2.2). A rank answer never orders the
 whole final state; the question names the remaining set instead.
 
 A `CadQuery workplane state` question names all three frame components: origin,
-local x direction, and normal. The convention block defines what the x direction
-is; the question does not repeat the definition. The question is used for a
-face-derived CadQuery workplane: a `workplane()` call on a face, whose frame is
-measured from the built face. The frame is a face proxy — the measured CadQuery
-workplane origin, the measured local x axis, and the face normal. The face is
-identified by the usual face clues, so the CadQuery workplane target inherits
-the face candidate set and step machinery. The program-stated frame form — a
-named CadQuery workplane such as `XY`
-or `YZ`, or an explicit `cq.Plane` with `xDir` and `normal` — was rejected on
-2026-12-02 as a construction-only shortcut, because its origin, x direction, and
-normal are read from the program text with zero geometry (`DS-REQ-49`,
+local x direction, and normal. The conventions block defines what the x
+direction is; the question does not repeat the definition. The question is used
+for a face-derived CadQuery workplane: a `workplane()` call on a face, whose
+frame is measured from the built face. The frame is a face proxy — the measured
+CadQuery workplane origin, the measured local x axis, and the face normal. The
+face is identified by the usual face clues, so the CadQuery workplane target
+inherits the face candidate set and step machinery. The program-stated frame
+form — a named CadQuery workplane such as `XY` or `YZ`, or an explicit
+`cq.Plane` with `xDir` and `normal` — was rejected on 2026-12-02 as a
+construction-only shortcut, because its origin, x direction, and normal are read
+from the program text with zero geometry (`DS-REQ-49`,
 `shortcut-resistance.md`). The answer fields `origin`, `x_direction`, and
 `normal` are dataset field names; they are not CadQuery API attributes.
 
@@ -422,7 +471,7 @@ The chain's numbered items are the conditions that define and narrow that
 subject, in reasoning order. A named set is not defined until its declaration
 condition runs, so that condition is the chain's first item; each set clue
 follows it in canonical order. The target is already defined by the question and
-the frame convention, so its chain begins with its first target clue. A target
+the conventions block, so its chain begins with its first target clue. A target
 chain with no target clue is omitted.
 
 Numbering is continuous across the chains, in presentation order. A clue that
@@ -503,8 +552,10 @@ or how to submit an answer. Those are harness policy (`DS-REQ-24`): a harness
 builds its answer instruction and submit tool from the row's `answer_format` and
 `answer_meaning`. The prompt does state the content conventions a solver needs
 to read the task unambiguously: the frame and state convention, the CadQuery
-workplane x direction, the seam rule for an edge or vertex target, and the
-material-volume sign. The release dataset card repeats those conventions for a
+workplane x direction, the seam rule for an edge or vertex target, the material
+words, and the material-volume sign. Every one of those is a sentence of the
+single conventions block of section 1.1, present only when its condition holds.
+The release dataset card repeats those conventions for a
 consumer and adds units, precision, and the scoring rule
 ([`release-dataset-contract.md`](release-dataset-contract.md#8-dataset-card)).
 The `answer_format` and `answer_meaning` columns are the machine-readable form;
@@ -562,6 +613,10 @@ answer instruction and submission format; the prompt does not say "the answer is
 
 Before a prompt is accepted:
 
+- every convention sentence the task needs is in the conventions block before
+  the program, and no convention sentence appears after the program (section
+  1.1);
+- a convention sentence is present only when its condition holds;
 - the question is the interrogative sentence, not the whole task;
 - every task clue is one condition;
 - every task clue has a matching task clue step, and every reference condition

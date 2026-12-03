@@ -315,17 +315,18 @@ question selects the added-material wording from the target's region sign.
 ### UF-9 — The material-volume sign sentence is not rendered or validated
 
 **Owner docs:**
-[`prompt-content.md` §1.1 and §6](../requirements/prompt-content.md#11-frame-conventions),
+[`prompt-content.md` §1.1 and §6](../requirements/prompt-content.md#11-conventions-block),
 [`prompt-templates.md`](prompt-templates.md#6-templates-and-selection),
 the `04` step doc, and the `05` step doc.
 **Status:** open.
 
-`prompt-content.md` now requires a preamble sentence when the answer is `Volume`
-over added or removed material: the volume is a positive magnitude, and only a
-material change is signed. `prompts.yaml` has no `material_volume_sign` template
-or `material_sign_note` placeholder, `04` never fills it, and `05` never refuses
-a feature or region volume prompt that omits it. An LLM model can therefore
-answer a removed-material volume with the operation's negative material change.
+`prompt-content.md` now requires a conventions-block sentence when the answer is
+`Volume` over added or removed material: the volume is a positive magnitude, and
+only a material change is signed. `prompts.yaml` has no `material_volume_sign`
+template or `material_sign_note` placeholder, `04` never fills it, and `05`
+never refuses a feature or region volume prompt that omits it. An LLM model can
+therefore answer a removed-material volume with the operation's negative
+material change.
 
 **Observed.** The prompt example and dataset card state the convention, but the
 rendered prompt and the release validator do not.

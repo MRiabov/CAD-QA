@@ -413,10 +413,6 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
-	targetNote, err := renderTargetNote(dataset, definition, seed)
-	if err != nil {
-		return iocontracts.ReleaseRow{}, err
-	}
 	clueBlock, err := renderClueBlock(dataset, definition, seed)
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
@@ -449,7 +445,6 @@ func project(
 		"program_text":           codeValue(strings.TrimSuffix(programText, "\n")),
 		"question":               textValue(question),
 		"reference_set_preamble": textValue(referenceSetPreamble),
-		"target_note":            textValue(targetNote),
 		"clue_block":             textValue(clueBlock),
 		"choices":                listValue(choiceLines),
 	})

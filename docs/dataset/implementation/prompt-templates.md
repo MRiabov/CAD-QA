@@ -49,8 +49,8 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 12
-version: cadqa_prompt_v34
+schema_version: 13
+version: cadqa_prompt_v35
 
 namespaces:
   dataset:
@@ -345,51 +345,52 @@ rows, so a region reference names its material and a centroid names its measure
 (`DS-REQ-47`). Schema version 7 added the `dataset.target_note.edge` and
 `dataset.target_note.vertex` templates and the `target_note` placeholder in
 `dataset.prompt_shell`, so an edge or vertex prompt states that a curved
-surface's seam is not a target. Schema version 8 added the `convention_note`
-placeholder in `dataset.prompt_shell` and the
+surface's seam is not a target; schema version 13 replaces that after-question
+note with a convention sentence (below). Schema version 8 added the
+`convention_note` placeholder in `dataset.prompt_shell` and the
 `dataset.prompt_shell.workplane_convention` template, so a
 `CadQuery workplane state` prompt defines the CadQuery workplane's local x
-direction in the frame block. Schema version 9 added the `category_plural`
+direction in the conventions block. Schema version 9 added the `category_plural`
 table, the `reference_set_preamble` and `clue_block` placeholders in
 `dataset.prompt_shell`, and the `dataset.reference_set.preamble.one`,
 `dataset.reference_set.preamble.many`, and `dataset.clue.group` templates, so a
 multi-step reference presents one clue chain per subject (`prompt-content.md`
-§4.3). Schema version 10 added the
-`dataset.reference_set.declaration` template, so a named set's defining
-condition is data like every other clue sentence. Schema version 11 added
-`dataset.clue.property.threshold.set` and `dataset.clue.property.range.set`, the
-set-subject measurement sentence, so a set clue reads `Face R1 has an area ...`
-instead of the possessive target sentence. The CadQuery workplane-state
-template is retained for a face-derived workplane task; the program-stated frame
-form is rejected as a construction-only
+§4.3). Schema version 10 added the `dataset.reference_set.declaration` template,
+so a named set's defining condition is data like every other clue sentence.
+Schema version 11 added `dataset.clue.property.threshold.set` and
+`dataset.clue.property.range.set`, the set-subject measurement sentence, so a
+set clue reads `Face R1 has an area ...` instead of the possessive target
+sentence. The CadQuery workplane-state template is retained for a face-derived
+workplane task; the program-stated frame form is rejected as a construction-only
 shortcut (`DS-REQ-49`). The material-volume sign note adds the
 `material_sign_note` placeholder and the
 `dataset.prompt_shell.material_volume_sign` template. That is a schema change,
-not a wording variant; the implementation is `UF-9`. Schema version 11 also
-adds the four rank label tables and the `removed_material_volume` metric row,
-the `dataset.clue.aggregation.extreme` and `dataset.clue.aggregation.rank`
-clue templates, the `dataset.reference.aggregated.extreme` and
+not a wording variant; the implementation is `UF-9`. Schema version 11 also adds
+the four rank label tables and the `removed_material_volume` metric row, the
+`dataset.clue.aggregation.extreme` and `dataset.clue.aggregation.rank` clue
+templates, the `dataset.reference.aggregated.extreme` and
 `dataset.reference.aggregated.rank` reference templates, the
-`dataset.question.rank` and `dataset.question.feature_volume` questions, and
-the `dataset.clue.relation.selected_by` relation template, so the P1
-aggregation, rank, feature-volume, and selector vocabulary can render. The
-prompt version became `cadqa_prompt_v32`. The rank question names the
-penultimate set ("the <category plural> that remain before the last clue")
-rather than the
-whole final state, because a rank answer orders the penultimate answer candidate
-set (`task-structure.md` section 2.2); that is a wording variant, not a schema
-change. Version 32 adds the
-`dataset.reference.aggregated.named_set.extreme` and `.rank` reference
-templates, which name a named set's label instead of a clue number
-(`reference-forms.md`); that is additive and not a schema change. Schema
-version 12 added the `dataset.prompt_shell.region_material_convention`
-template, so a prompt that names added or removed material defines both words in
-the frame block (`prompt-content.md` §1.1, `DS-REQ-47`); the prompt version is
-`cadqa_prompt_v34`. Version 34 adds the
-`dataset.prompt_shell.program_line_convention` template, so a prompt that cites
-a program line states the one-based counting convention, including blank lines
-and the first line of a multi-line statement (`prompt-content.md` §1.1). That is
-an additive template and a selection rule, not a schema change.
+`dataset.question.rank` and `dataset.question.feature_volume` questions, and the
+`dataset.clue.relation.selected_by` relation template, so the P1 aggregation,
+rank, feature-volume, and selector vocabulary can render. The prompt version
+became `cadqa_prompt_v32`. The rank question names the penultimate set ("the
+<category plural> that remain before the last clue") rather than the whole final
+state, because a rank answer orders the penultimate answer candidate set
+(`task-structure.md` section 2.2); that is a wording variant, not a schema
+change. Version 32 adds the `dataset.reference.aggregated.named_set.extreme` and
+`.rank` reference templates, which name a named set's label instead of a clue
+number (`reference-forms.md`); that is additive and not a schema change. Schema
+version 12 added the `dataset.prompt_shell.region_material_convention` template,
+so a prompt that names added or removed material defines both words in the
+conventions block (`prompt-content.md` §1.1, `DS-REQ-47`); the prompt version
+was `cadqa_prompt_v33`. Schema version 13 removed the `target_note` placeholder
+and the `dataset.target_note.edge` and `.vertex` templates, and added the
+`dataset.prompt_shell.seam_convention` and
+`dataset.prompt_shell.program_line_convention` templates, both rendered into
+`convention_note`. The seam rule and the program-line counting rule are
+conventions, so they belong to the block before the program, not to a note after
+the question (`prompt-content.md` §1.1); the merged prompt version is
+`cadqa_prompt_v35`.
 
 ## 6. Templates and selection
 
@@ -401,13 +402,13 @@ field. The selection is deterministic; it does not use an LLM.
 | Prompt layout | `dataset.prompt_shell` | Always. |
 | Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
+| Frame convention note, seam rule | `dataset.prompt_shell.seam_convention` | The target category is `edge` or `vertex`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. `article` is `an` for an edge and `a` for a vertex, and `category_label` is the target category's `label.target_category` row, so the sentence says "not an edge" or "not a vertex". |
 | Frame convention note, program-line counting | `dataset.prompt_shell.program_line_convention` | A clue or choice fact carries a provenance expression, or the state sentence names an intermediate-state operation; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
 | Reference-set declaration | `dataset.reference_set.declaration` | A named set's declaration condition, the first item of the set's clue chain; `subject` is the set phrase without its determiner, capitalized, and `reference` is the declaration's rendered reference phrase. |
 | Clue chain header | `dataset.clue.group` | A named set's chain or the target's chain; `subject` is the chain's phrase without its determiner, capitalized. |
-| Target note | `dataset.target_note.<target_category>` | The target category has a note template; `edge` and `vertex` ship one. The note is rendered directly after the question, so a category with no note leaves no extra line. |
 | Question | `dataset.question.<answer_meaning>` | `answer_meaning` from the definition. |
 | Property clue, threshold | `dataset.clue.property.threshold` | `clue_type=property`, check has `threshold`, subject is the target. |
 | Property clue, range | `dataset.clue.property.range` | `clue_type=property`, check has `range`, subject is the target. |
@@ -447,11 +448,15 @@ A provenance choice fact's `provenance_label` is rendered from
 `dataset.provenance.operation_label` or `.profile_label`, the same as a
 provenance clue.
 
-A target note is copy, not a clue: it defines the target category and does not
-narrow the candidate set. The edge note states that a seam a curved surface uses
-to close on itself is not an edge; the vertex note states the same for a vertex.
-`04` renders the note after the question, and `05` refuses an edge or vertex
-release whose prompt omits it (`prompt-content.md` section 1.2).
+The seam sentence is copy, not a clue: it defines the target category and does
+not narrow the candidate set. It states that a seam a curved surface uses to
+close on itself is not an edge or a vertex, with the word chosen by the target
+category. It scopes the definition to this CadQuery solid and adds that the seam
+marks where the curved surface's parameterization closes: a representation
+artifact of the kernel that built the solid, never a candidate, a reference, or
+part of an answer. Like every other convention it is rendered in the conventions
+block before the program, and `05` refuses an edge or vertex release whose
+prompt omits it from that block (`prompt-content.md` sections 1.1 and 1.2).
 
 The P0 question IDs are `identity`, `volume`, `area`, `length`, `distance`,
 `angle`, `count`, `membership`, `position`, `extent`, `material_change`, and
@@ -473,27 +478,27 @@ question open; it gets a clue template only if the question resolves in its
 favour. The schema does not change; only the template set and `version` do.
 
 The prompt shell is the only template that contains `code` and `list`
-placeholders for the whole prompt. It places the frame convention, the program
-text, the question and reference-set preamble, the target note, the clue block,
-and the choice list in that order. The frame convention is the first line and
-matches `prompt-content.md` section 1.1. Its `state_scope` placeholder is filled
-from `TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
+placeholders for the whole prompt. It places the conventions block, the program
+text, the question and reference-set preamble, the clue block, and the choice
+list in that order. The conventions block is the first line and matches
+`prompt-content.md` section 1.1. Its `state_scope` placeholder is filled from
+`TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
 `convention_note` placeholder is empty except when the prompt names added or
 removed material, where `04` inserts the material-word sentence on the next line
-of the same block, and when the answer is `CadQuery workplane state`, where it
-inserts the CadQuery workplane sentence after that. Several conditional
+of the same block, when the answer is `CadQuery workplane state`, where it
+inserts the CadQuery workplane sentence after that, and when the target category
+is `edge` or `vertex`, where it inserts the seam sentence. Several conditional
 sentences are joined with a line break in the order material words, then
-CadQuery workplane frame. Its `material_sign_note` placeholder is empty except
-for a `Volume` answer over added or removed material, where `04` inserts the
-material-volume sign sentence on the next line of the same block. Its
-`reference_set_preamble` placeholder is empty when the task
-binds no named set and starts with a space otherwise, so the preamble continues
-the question's paragraph. The clue block is a `text` placeholder that `04`
-composes: one numbered item per condition when the task binds no named set, and
-the subject clue chains of `prompt-content.md` section 4.3 when it does. The
-shell has one variant in P0; a layout change is a version change, not a
-seed-selected
-wording variant.
+CadQuery workplane frame, then seam rule. Its `material_sign_note` placeholder
+is empty except for a `Volume` answer over added or removed material, where `04`
+inserts the material-volume sign sentence on the next line of the same block.
+Its `reference_set_preamble` placeholder is empty when the task binds no named
+set and starts with a space otherwise, so the preamble continues the question's
+paragraph. The clue block is a `text` placeholder that `04` composes: one
+numbered item per condition when the task binds no named set, and the subject
+clue chains of `prompt-content.md` section 4.3 when it does. The shell has one
+variant in P0; a layout change is a version change, not a seed-selected wording
+variant.
 
 The `target_label` value is the prompt-safe description of the bound subject.
 For a scalar target it is the subject's category, not the enum key

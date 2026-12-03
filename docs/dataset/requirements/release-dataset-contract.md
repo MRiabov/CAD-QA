@@ -629,7 +629,7 @@ table.
 | Section | Content |
 |---|---|
 | What this is | The dataset name, `release_id`, implementation scope, task count, and what a task asks for in one paragraph. |
-| What a task is | The prompt parts, the frame convention, and that `prompt` is the user message with no system prompt or answer instruction supplied by the dataset. |
+| What a task is | The prompt parts, the conventions block, and that `prompt` is the user message with no system prompt or answer instruction supplied by the dataset. |
 | Columns | The release table columns, that `prompt` is the only LLM-facing column, and that the answer columns are for training, scoring, and audit. |
 | Counts and splits | Task count, tasks per task reasoning step count, split counts, the per-split task reasoning step distribution, warmup count, distinct CAD models, and distinct correct answers. Names the test set (R-14). |
 | Answer conventions | The table below. |
@@ -637,7 +637,7 @@ table.
 | Known misses | Every entry in `known_misses`, with its reason, or a statement that the release has none. |
 | Regenerating this release | The inputs listed under Provenance, the entry point at [`../implementation/pipeline/00-end-to-end.md`](../implementation/pipeline/00-end-to-end.md), and the step that rebuilds each artifact from them (R-18). |
 
-The frame convention is stated as: `+x` is right, `+y` is back, `+z` is up, and
+The conventions block is stated as: `+x` is right, `+y` is back, `+z` is up, and
 faces, edges, and vertices are those of the task's solid state (P0: the final
 solid state).
 

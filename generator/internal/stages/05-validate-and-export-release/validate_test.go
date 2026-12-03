@@ -22,7 +22,11 @@ func numberRow(prompt, answer string) iocontracts.ReleaseRow {
 const probeProgram = "import cadquery as cq\n\nwp1 = cq.Workplane(\"XY\")\nwp2 = wp1.moveTo(0, 0)\n"
 
 func promptWithProgram(question string) string {
-	return "Directions use the program frame: +x is right, +y is back, +z is up.\n\n" +
+	return promptWithConventions("", question)
+}
+
+func promptWithConventions(conventions, question string) string {
+	return "Directions use the program frame: +x is right, +y is back, +z is up." + conventions + "\n\n" +
 		"```python\n" + probeProgram + "```\n\n" + question + "\n"
 }
 
@@ -278,9 +282,9 @@ func TestWorkplaneStatePromptsRequireTheFrameDefinition(t *testing.T) {
 		t.Fatalf("workplane prompt without the frame definition error = %v", err)
 	}
 
-	row.Prompt = promptWithProgram(
-		"What are the origin, x direction, and normal of the target CadQuery workplane?\n\n" +
-			"A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.",
+	row.Prompt = promptWithConventions(
+		"\nA CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.",
+		"What are the origin, x direction, and normal of the target CadQuery workplane?",
 	)
 	row.PromptSHA256 = sha256Text(row.Prompt)
 	if err := validateRow(row); err != nil {
@@ -298,9 +302,9 @@ func TestRegionTargetPromptsRequireTheMaterialDefinition(t *testing.T) {
 		t.Fatalf("region prompt without the material definition error = %v", err)
 	}
 
-	row.Prompt = promptWithProgram(
-		"What is the volume of the target added material?\n\n" +
-			"Added material is the material a CadQuery operation adds; removed material is the material it removes.",
+	row.Prompt = promptWithConventions(
+		"\nAdded material is the material a CadQuery operation adds; removed material is the material it removes.",
+		"What is the volume of the target added material?",
 	)
 	row.PromptSHA256 = sha256Text(row.Prompt)
 	if err := validateRow(row); err != nil {
@@ -322,13 +326,24 @@ func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
 			t.Fatalf("%s prompt without the seam definition error = %v", category, err)
 		}
 
-		row.Prompt = promptWithProgram(
-			"What is the target " + string(category) + "?\n\n" +
-				"A seam that a curved surface uses to close on itself is not an " + string(category) + ".",
-		)
+		seam := "Assume a seam that a curved surface uses to close on itself is not an " + string(category) + " of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer."
+		row.Prompt = promptWithConventions("\n"+seam, "What is the target "+string(category)+"?")
 		row.PromptSHA256 = sha256Text(row.Prompt)
 		if err := validateRow(row); err != nil {
-			t.Fatalf("%s prompt with the seam definition: %v", category, err)
+			t.Fatalf("%s prompt with the seam definition in the conventions block: %v", category, err)
+		}
+
+		firstSentenceOnly := "Assume a seam that a curved surface uses to close on itself is not an " + string(category) + " of the solid."
+		row.Prompt = promptWithConventions("\n"+firstSentenceOnly, "What is the target "+string(category)+"?")
+		row.PromptSHA256 = sha256Text(row.Prompt)
+		if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "seam definition") {
+			t.Fatalf("%s prompt without the seam consequence error = %v", category, err)
+		}
+
+		row.Prompt = promptWithProgram("What is the target " + string(category) + "?\n\n" + seam)
+		row.PromptSHA256 = sha256Text(row.Prompt)
+		if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "seam definition") {
+			t.Fatalf("%s prompt with the seam definition after the program error = %v", category, err)
 		}
 	}
 }

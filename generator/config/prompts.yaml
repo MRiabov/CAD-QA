@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 12
-version: cadqa_prompt_v34
+schema_version: 13
+version: cadqa_prompt_v35
 
 namespaces:
   dataset:
@@ -238,7 +238,6 @@ namespaces:
             ```
 
             {{question}}{{reference_set_preamble}}
-            {{target_note}}
 
             {{clue_block}}
 
@@ -249,7 +248,6 @@ namespaces:
           program_text: code
           question: text
           reference_set_preamble: text
-          target_note: text
           clue_block: text
           choices: list
 
@@ -295,15 +293,12 @@ namespaces:
           - "Program lines are numbered from 1, counting blank lines; a statement that spans several lines is cited by its first line."
         placeholders: {}
 
-      dataset.target_note.edge:
+      dataset.prompt_shell.seam_convention:
         variants:
-          - "A seam that a curved surface uses to close on itself is not an edge of the solid."
-        placeholders: {}
-
-      dataset.target_note.vertex:
-        variants:
-          - "A seam that a curved surface uses to close on itself is not a vertex of the solid."
-        placeholders: {}
+          - "Assume a seam that a curved surface uses to close on itself is not {{article}} {{category_label}} of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer."
+        placeholders:
+          article: text
+          category_label: label.target_category
 
       dataset.question.identity:
         variants:

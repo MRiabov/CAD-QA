@@ -377,6 +377,7 @@ reported as `predicate_margin`.
 | `answer_reference_missing` | `by_design` | A pair answer has no `reference_clue_id`, or the named clue bound no reference set. |
 | `provenance_expression_missing` | `by_design` | A provenance clue names no typed operation or CadQuery profile expression, or the expression matches no program element. |
 | `unsupported_clue_combination` | `by_design` | A pinned clue chain uses a combination the census does not support, such as a comparison against the set an earlier clue left. |
+| `choice_set_shortcut` | `by_design` | A multiple-choice task's option text answers an aggregation clue by itself, so the task is a [choice-set shortcut](b-answer-semantics.md#choice-set-shortcut). |
 | `prompt_ambiguous` | `by_design` | Two definitions share a prompt identity but disagree on the gold answer. |
 | `internal` | `extractor_gap` | The constructor raised an unexpected exception or panic. |
 

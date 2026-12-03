@@ -140,7 +140,7 @@ function goldRecord(overrides: Partial<OracleRecord> = {}): OracleRecord {
 }
 
 describe("fullPrompt", () => {
-  it("uses the record's convention note for the frame block", () => {
+  it("uses the record's convention note for the conventions block", () => {
     const base = goldRecord();
     const oracle = goldRecord({
       task: {
@@ -179,6 +179,30 @@ describe("fullPrompt", () => {
     const plainPrompt = fullPrompt(plainDetail);
     expect(plainPrompt).toContain("Faces, edges, and vertices are those of the final solid state.");
     expect(plainPrompt).not.toContain("A CadQuery workplane's");
+  });
+
+  it("puts the record's seam convention before the program", () => {
+    const base = goldRecord();
+    const note =
+      "Assume a seam that a curved surface uses to close on itself is not a vertex of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer.";
+    const oracle = goldRecord({
+      task: {
+        ...base.task,
+        target_category: "vertex",
+        answer_meaning: "position",
+        convention_note: note,
+      },
+    });
+    const detail: TaskDetail = {
+      ...DETAIL,
+      prompt: null,
+      oracle,
+      program: oracle.program.text,
+    };
+
+    const prompt = fullPrompt(detail);
+    expect(prompt).toContain(note);
+    expect(prompt.indexOf(note)).toBeLessThan(prompt.indexOf("```python"));
   });
 
   it("defines added and removed material for a record that names a region", () => {

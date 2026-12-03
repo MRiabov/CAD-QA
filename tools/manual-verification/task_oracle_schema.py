@@ -308,9 +308,10 @@ class TaskDescription(_OracleModel):
     # The operation that produced the one named intermediate state. It is null
     # for the final state and required for an intermediate one (DS-REQ-08).
     state_operation: EntityDescriptor | None = None
-    # The task-specific sentence a prompt appends to the fixed frame block.
-    # P1's only form is the CadQuery workplane local-x definition
-    # (prompt-content.md section 1.1).
+    # The conditional sentence a prompt appends to the conventions block. It is
+    # the CadQuery workplane local-x definition for a `CadQuery workplane state`
+    # answer, and the seam rule for an edge or vertex target
+    # (prompt-content.md sections 1.1 and 1.2).
     convention_note: str | None = Field(default=None, min_length=1, max_length=500)
     possible_answer_count: int = Field(ge=1)
     task_reasoning_step_count: int = Field(ge=1)
@@ -334,9 +335,36 @@ class TaskDescription(_OracleModel):
                 raise ValueError(
                     "a CadQuery workplane state task needs its convention note"
                 )
+            if not self.convention_note.startswith(
+                "A CadQuery workplane's x direction is its local +x axis"
+            ):
+                raise ValueError(
+                    "a CadQuery workplane state task carries the workplane convention note"
+                )
+        elif self.target_category in (TargetCategory.EDGE, TargetCategory.VERTEX):
+            if self.convention_note is None:
+                raise ValueError(
+                    "an edge or vertex task needs its seam convention note"
+                )
+            if (
+                "Assume a seam that a curved surface uses to close on itself"
+                not in self.convention_note
+            ):
+                raise ValueError(
+                    "an edge or vertex task carries the seam convention note"
+                )
+            if (
+                f"not an {self.target_category.value}" not in self.convention_note
+                and f"not a {self.target_category.value}" not in self.convention_note
+            ):
+                raise ValueError("the seam convention note names the target category")
+            if "never a candidate, a reference, or part of an answer" not in self.convention_note:
+                raise ValueError(
+                    "the seam convention note states that a seam is never part of the task"
+                )
         elif self.convention_note is not None:
             raise ValueError(
-                "only a CadQuery workplane state task carries a convention note"
+                "only a CadQuery workplane state, edge, or vertex task carries a convention note"
             )
         return self
 

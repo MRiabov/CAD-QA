@@ -142,7 +142,7 @@ func TestProjectRendersTheCadQueryWorkplaneConventionInTheFrameBlock(t *testing.
 	want := "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n" +
 		"A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame.\n"
 	if !strings.HasPrefix(row.Prompt, want) {
-		t.Fatalf("workplane prompt does not open with the frame block:\n%s", row.Prompt)
+		t.Fatalf("workplane prompt does not open with the conventions block:\n%s", row.Prompt)
 	}
 	if !strings.Contains(row.Prompt, "What are the origin, x direction, and normal of the target CadQuery workplane?") {
 		t.Fatalf("workplane prompt does not ask for the frame components:\n%s", row.Prompt)
@@ -362,10 +362,10 @@ func firstLine(text string) string {
 	return text
 }
 
-// TestRenderTargetNoteNamesOnlySeamArtifacts pins the target note selection: an
-// edge and a vertex state that a curved surface's seam is not a target, and a
-// face carries no note.
-func TestRenderTargetNoteNamesOnlySeamArtifacts(t *testing.T) {
+// TestRenderConventionNoteNamesOnlySeamArtifacts pins the seam convention
+// selection: an edge and a vertex state that a curved surface's seam is not a
+// target, and a face carries no seam sentence.
+func TestRenderConventionNoteNamesOnlySeamArtifacts(t *testing.T) {
 	dataset := testDataset(t)
 	cases := map[iocontracts.TargetCategory]string{
 		iocontracts.TargetEdge:   "is not an edge of the solid",
@@ -373,29 +373,29 @@ func TestRenderTargetNoteNamesOnlySeamArtifacts(t *testing.T) {
 		iocontracts.TargetFace:   "",
 	}
 	for category, want := range cases {
-		note, err := renderTargetNote(dataset, iocontracts.TaskDefinition{TargetCategory: category}, 0)
+		note, err := renderConventionNote(dataset, iocontracts.TaskDefinition{TargetCategory: category}, 0)
 		if err != nil {
-			t.Fatalf("%s note: %v", category, err)
+			t.Fatalf("%s convention note: %v", category, err)
 		}
 		if want == "" {
 			if note != "" {
-				t.Fatalf("%s note = %q, want none", category, note)
+				t.Fatalf("%s convention note = %q, want none", category, note)
 			}
 			continue
 		}
 		if !strings.Contains(note, want) {
-			t.Fatalf("%s note = %q, want %q", category, note, want)
+			t.Fatalf("%s convention note = %q, want %q", category, note, want)
 		}
 	}
 }
 
-// TestProjectRendersTheVertexSeamNote pins that the note reaches the prompt
-// directly after the question, and that a category with no note leaves no gap
-// of its own: both layouts keep one blank line before the clue list.
-func TestProjectRendersTheVertexSeamNote(t *testing.T) {
+// TestProjectRendersTheVertexSeamConventionInThePreamble pins that the seam
+// sentence reaches the conventions block before the program fence, never after
+// the question, and that a category with no sentence leaves no extra line.
+func TestProjectRendersTheVertexSeamConventionInThePreamble(t *testing.T) {
 	dataset := testDataset(t)
 	vertex := volumeDefinition()
-	vertex.TaskID = "cadqatask:vertex-note"
+	vertex.TaskID = "cadqatask:vertex-convention"
 	vertex.TargetCategory = iocontracts.TargetVertex
 	vertex.AnswerMeaning = iocontracts.AnswerPosition
 	vertex.AnswerFormat = iocontracts.FormatCoordinate
@@ -420,24 +420,31 @@ func TestProjectRendersTheVertexSeamNote(t *testing.T) {
 		return row.Prompt
 	}
 
-	note := "A seam that a curved surface uses to close on itself is not a vertex of the solid."
+	note := "Assume a seam that a curved surface uses to close on itself is not a vertex of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer."
 	question := "What is the position of the target vertex?"
 	withNote := render(vertex)
-	questionEnd := strings.Index(withNote, question) + len(question)
 	noteIndex := strings.Index(withNote, note)
-	clueIndex := strings.Index(withNote, "1. ")
-	if noteIndex != questionEnd+1 {
-		t.Fatalf("the vertex seam note does not follow the question:\n%s", withNote)
+	if noteIndex < 0 {
+		t.Fatalf("the vertex prompt has no seam convention:\n%s", withNote)
 	}
-	if withNote[noteIndex+len(note):clueIndex] != "\n\n" {
-		t.Fatalf("the vertex prompt does not keep one blank line before the clue list:\n%s", withNote)
+	if noteIndex > strings.Index(withNote, "```python") {
+		t.Fatalf("the vertex seam convention is not in the block before the program:\n%s", withNote)
+	}
+	if noteIndex > strings.Index(withNote, question) {
+		t.Fatalf("the vertex seam convention appears after the question:\n%s", withNote)
+	}
+	fixed := "Faces, edges, and vertices are those of the final solid state."
+	fixedEnd := strings.Index(withNote, fixed) + len(fixed)
+	if withNote[fixedEnd:noteIndex] != "\n" {
+		t.Fatalf("the vertex seam convention is not the line after the fixed sentence:\n%s", withNote)
+	}
+	fenceIndex := strings.Index(withNote, "```python")
+	if withNote[noteIndex+len(note):fenceIndex] != "\n\n" {
+		t.Fatalf("the conventions block does not end with one blank line before the program:\n%s", withNote)
 	}
 
 	withoutNote := render(volumeDefinition())
-	volumeQuestion := "What is the volume of the final solid state?"
-	volumeQuestionEnd := strings.Index(withoutNote, volumeQuestion) + len(volumeQuestion)
-	volumeClueIndex := strings.Index(withoutNote, "1. ")
-	if withoutNote[volumeQuestionEnd:volumeClueIndex] != "\n\n" {
-		t.Fatalf("a category without a note leaves a gap before the clue list:\n%s", withoutNote)
+	if strings.Contains(withoutNote, "Assume a seam that a curved surface uses to close on itself") {
+		t.Fatalf("a non-edge, non-vertex prompt gained the seam convention:\n%s", withoutNote)
 	}
 }

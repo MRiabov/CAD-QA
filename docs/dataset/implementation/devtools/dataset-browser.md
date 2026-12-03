@@ -19,9 +19,12 @@ produced support matrix, splits its unsupported cells into open gaps and cells
 that cannot be supported by definition, and the Distribution and Review
 coverage views link to it, 2026-12-03; the prompt mirror defines added and
 removed material, and the solution overlay marks a target with no face, edge, or
-vertex geometry at its graph centroid, 2026-12-03; the release view's clue
-narrowing panel shows each clue's typed type and candidate counts, with a rank
-hint that names the penultimate answer candidate set, 2026-12-03. Browsing a
+vertex geometry at its graph centroid, 2026-12-03; a multiple-choice row shows
+its labeled choices in the `Solution` pane with the gold option marked, and a
+gold record's prompt mirror carries the seam convention for an edge or vertex
+target, 2026-12-03; the release view's clue narrowing panel shows each clue's
+typed type and candidate counts, with a rank hint that names the penultimate
+answer candidate set, 2026-12-03. Browsing a
 run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
@@ -632,82 +635,81 @@ clears the other because a configured run has one mode. The filters are a view
 over the task's attempts, so they never change the list or the selected task,
 and the header's attempt and failure counts follow the shown attempts.
 
-The task list has a `Review queue` toggle that replaces the file
-order with the priority order while keeping the same list and filters, so the
-queue is a sort over the Tasks view. The priority is the
-coverage gap for a release and the verdict state for gold; gold opens in the
-queue order because its input is the review set, and the toggle returns it to
-file order. Every card carries one verdict badge at the top right, whichever
-input it came from: a release row's latest ledger verdict (`pass`, `pending`,
-`defect`) or a gold record's state (`proposed`, `verified`, `stale`,
-`rejected`). A release row with no row for its current
-`(definition_sha256, prompt_sha256)` key carries no badge, so a verdict against
-an older definition or prompt does not label the task the reviewer would open
-now. A queue entry adds its cell and reason under the card rather than
-repeating the badge. The detail panel groups
-its content into `Task`, `Solution`, and `Other`, in that order. `Task` holds
-the `Full prompt`, the question, the program, and, for a gold record, the clue
-chain; `Solution` holds the answer, the verification, and the gold query;
-`Other` holds the metadata panels behind disclosures. The answer sits after the
-clue chain, so the reviewer reads what narrows the target before seeing the
-answer. Panel open state lives in the detail pane, so a panel the reviewer
-opened stays open when they switch tasks. The `Full prompt` panel is the release
-prompt for a release row; a gold record has no `04` render, so it assembles the
-record as one Markdown block: the frame convention block, the program in a
-Python fence, the question, and the clue statements. The convention block is
-the fixed frame and state sentences plus the record's `convention_note`, whose
-only form is the CadQuery workplane local-x definition; the note is record data,
-so the pane never derives a prompt sentence from the answer meaning. The panel
-shows that block as
-monospace text: Markdown markers are coloured, and the program inside the
-fence uses the same `python` grammar and theme the `Program` panel uses. It does
-not render the Markdown, so the fence and list markers stay visible. A release
-row's detail pane carries the approval control: `pass`, `pending`, and `defect`,
-a note required on `defect`, and the task's latest verdict. A gold row's detail
-pane carries the `Oracle verdict` control instead: `accept` and `reject`, a note
-required on `reject`, the current verifier or rejection, and the same record
-status. A `Copy diagnostics` button sits at the right of the `Diagnostics` panel
-header and is available for every row, including one whose review is
-read-only. It copies one Markdown message to the clipboard and writes
+The task list has a `Review queue` toggle that replaces the file order with the
+priority order while keeping the same list and filters, so the queue is a sort
+over the Tasks view. The priority is the coverage gap for a release and the
+verdict state for gold; gold opens in the queue order because its input is the
+review set, and the toggle returns it to file order. Every card carries one
+verdict badge at the top right, whichever input it came from: a release row's
+latest ledger verdict (`pass`, `pending`, `defect`) or a gold record's state
+(`proposed`, `verified`, `stale`, `rejected`). A release row with no row for its
+current `(definition_sha256, prompt_sha256)` key carries no badge, so a verdict
+against an older definition or prompt does not label the task the reviewer would
+open now. A queue entry adds its cell and reason under the card rather than
+repeating the badge. The detail panel groups its content into `Task`,
+`Solution`, and `Other`, in that order. `Task` holds the `Full prompt`, the
+question, the program, and, for a gold record, the clue chain; `Solution` holds
+the choices for a multiple-choice row, then the answer, the verification, and
+the gold query; `Other` holds the metadata panels behind disclosures. The
+choices sit above the answer, so the reviewer reads every labeled option before
+the gold one, and the correct option's row is highlighted and marked `correct`;
+a non-multiple-choice row has no choices section. The answer sits after the clue
+chain, so the reviewer reads what narrows the target before seeing the answer.
+Panel open state lives in the detail pane, so a panel the reviewer opened stays
+open when they switch tasks. The `Full prompt` panel is the release prompt for a
+release row; a gold record has no `04` render, so it assembles the record as one
+Markdown block: the conventions block, the program in a Python fence, the
+question, and the clue statements. The conventions block is the fixed frame and
+state sentences plus the record's `convention_note`, which carries the CadQuery
+workplane local-x definition or the seam rule; the note is record data, so the
+pane never derives a prompt sentence from the category. The panel shows that
+block as monospace text: Markdown markers are coloured, and the program inside
+the fence uses the same `python` grammar and theme the `Program` panel uses. It
+does not render the Markdown, so the fence and list markers stay visible. A
+release row's detail pane carries the approval control: `pass`, `pending`, and
+`defect`, a note required on `defect`, and the task's latest verdict. A gold
+row's detail pane carries the `Oracle verdict` control instead: `accept` and
+`reject`, a note required on `reject`, the current verifier or rejection, and
+the same record status. A `Copy diagnostics` button sits at the right of the
+`Diagnostics` panel header and is available for every row, including one whose
+review is read-only. It copies one Markdown message to the clipboard and writes
 nothing: the task identity and hashes, the input path, the `Diagnostics` rows,
 the answer, the current verdict or gold-record state, the served scene's
 triangle and segment counts or the scene error, and the `Full prompt` block as
 monospace text. The reviewer's own note is a separate `## Review` section and a
 four-backtick `markdown` fence, after the diagnostics, so a multi-line note or a
 fence inside it never reads as another diagnostics row. The message is the
-reviewer's hand-off to an agent when a task
-needs investigation instead of a `pass`, `pending`, `defect`, `accept`, or
-`reject`; it names the task and the release or gold input an agent needs to
-reproduce the view. The copied text is data only — it carries no question or
-instruction — so the reviewer writes the ask themselves before pasting.
-The program, the gold query, and the fenced program inside the
-`Full prompt` are highlighted as `python` with `prism-react-renderer` on the VS
-Code Light theme; the prompt's Markdown markers use that theme extended with the
-Markdown tokens Prism emits. The 3D view uses
+reviewer's hand-off to an agent when a task needs investigation instead of a
+`pass`, `pending`, `defect`, `accept`, or `reject`; it names the task and the
+release or gold input an agent needs to reproduce the view. The copied text is
+data only — it carries no question or instruction — so the reviewer writes the
+ask themselves before pasting. The program, the gold query, and the fenced
+program inside the `Full prompt` are highlighted as `python` with
+`prism-react-renderer` on the VS Code Light theme; the prompt's Markdown markers
+use that theme extended with the Markdown tokens Prism emits. The 3D view uses
 three.js `OrbitControls` with `Z` up, so the view matches the program frame.
 Four fixed directional lights around the part and a hemisphere fill keep every
 visible face lit and the shading soft as the reviewer orbits, and a corner
-`ViewHelper` shows the axes; the `axes` toggle adds the floor grid
-with its graduated edges as described under [Inputs](#inputs). The unique target
-is drawn in the target colour and labelled `T`. Every other entity that
-satisfies every clue is also a possible target, so it shares the target colour
-and is labelled `T?`; the answer-equivalent set can hold more than one entity
-even though only one of them is the target the answer is read from. Each clue
-reference and clue set is drawn in its clue colour and labelled by a sprite at
-the entity's centre: `Q-ref` for the reference a pair answer's question names,
-the bare presented item number for the set a clue leaves, and `<order>-ref` for
-a clue reference. The presented item number is the number the prompt gives the
-item: a named set's declaration opens its chain and counts as an item, so the
-sprite number matches the prompt even though the record's `order` omits the
-declaration. One entity can carry more than one binding — the chamfer record's
-two clues name the same back face — so a shared entity is drawn once in its
-earliest binding's colour (the target is earliest) and labelled with every
-binding it carries, such as `Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue
-leaves, the possible-target set, and a pair answer's question reference resolve
-to every member and give each one its own sprite, so a coloured entity is never
-left unlabelled. The legend has one row per distinct label, however many
-entities carry it. A task whose definition
-or graph is unavailable keeps the neutral single-colour scene.
+`ViewHelper` shows the axes; the `axes` toggle adds the floor grid with its
+graduated edges as described under [Inputs](#inputs). The unique target is drawn
+in the target colour and labelled `T`. Every other entity that satisfies every
+clue is also a possible target, so it shares the target colour and is labelled
+`T?`; the answer-equivalent set can hold more than one entity even though only
+one of them is the target the answer is read from. Each clue reference and clue
+set is drawn in its clue colour and labelled by a sprite at the entity's centre:
+`Q-ref` for the reference a pair answer's question names, the bare presented
+item number for the set a clue leaves, and `<order>-ref` for a clue reference.
+The presented item number is the number the prompt gives the item: a named set's
+declaration opens its chain and counts as an item, so the sprite number matches
+the prompt even though the record's `order` omits the declaration. One entity
+can carry more than one binding — the chamfer record's two clues name the same
+back face — so a shared entity is drawn once in its earliest binding's colour
+(the target is earliest) and labelled with every binding it carries, such as
+`Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue leaves, the possible-target set,
+and a pair answer's question reference resolve to every member and give each one
+its own sprite, so a coloured entity is never left unlabelled. The legend has
+one row per distinct label, however many entities carry it. A task whose
+definition or graph is unavailable keeps the neutral single-colour scene.
 
 A release scene resolves a clue reference from the reference rows the
 `TaskDefinition` records (`result.evidence_refs`), not by re-evaluating the

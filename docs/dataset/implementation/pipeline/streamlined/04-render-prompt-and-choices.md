@@ -24,12 +24,12 @@ TRANSFORM:
   a template ID starts with its namespace; no duplicate ID; at least one
   non-empty string variant; every placeholder used, declared, and typed; every
   `label.<table>` table present; every required P0 dataset ID present
-- the first line of `dataset.prompt_shell` is the frame convention from the
-  prompt-content sub-document; it fixes the direction frame and the task's
-  state scope from `TaskDefinition.state_scope` (P0: final, `DS-REQ-08`). A
-  `CadQuery workplane state` answer appends the conditional workplane sentence
-  before the program text. A `Volume` answer over added or removed material
-  appends the conditional material-volume sign sentence there.
+- the first line of `dataset.prompt_shell` is the conventions block from the
+  prompt-content sub-document; its fixed sentences state the direction frame and
+  the task's state scope from `TaskDefinition.state_scope` (P0: final,
+  `DS-REQ-08`). A `CadQuery workplane state` answer appends the conditional
+  workplane sentence before the program text. A `Volume` answer over added or
+  removed material appends the conditional material-volume sign sentence there.
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any
@@ -55,13 +55,19 @@ TRANSFORM:
   - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
     when `answer_meaning=cadquery_workplane_state`; append it after the
     material-word sentence on its own line, or empty for every other answer
+  - seam convention: `dataset.prompt_shell.seam_convention` when the target
+    category is `edge` or `vertex`; fill `article` (`an` for an edge, `a` for a
+    vertex) and `category_label` from the target category's
+    `label.target_category` row and append the sentence to the same
+    block on its own line, or empty for every other target
   - material-volume sign: `dataset.prompt_shell.material_volume_sign` when
     `answer_meaning=volume` and the target is a feature or region with a
     material sign; fill `material_sign_note` with a leading line break, or empty
     otherwise
-  - target note: `dataset.target_note.<target_category>` when the category has
-    one (`edge`, `vertex`); render it directly after the question, before the
-    blank line that starts the clue list
+  - program-line convention: `dataset.prompt_shell.program_line_convention`
+    when a clue or choice fact cites a program line, or the state sentence names
+    an intermediate-state operation; append the sentence to the same block on
+    its own line, or empty otherwise
   - question: `dataset.question.<answer_meaning>`
   - property clue: `dataset.clue.property.threshold` when the check has
     `threshold`, `dataset.clue.property.range` when it has `range`
@@ -113,11 +119,12 @@ TRANSFORM:
   exponent (`DS-REQ-14`); a threshold, bound, coordinate, and choice candidate
   keep the recorded canonical text, and a probe point keeps its recorded digits
   without re-rounding
-- the frame block's conditional sentences are joined with a line break: the
-  material-word sentence first, then the CadQuery workplane sentence
+- the conventions block's conditional sentences are joined with a line break:
+  the material-word sentence first, then the CadQuery workplane sentence, then
+  the seam sentence, then the program-line sentence
 - render the question, the reference-set preamble, the clue block, and the
-  choice list first; fill `dataset.prompt_shell` in this order: frame block,
-  program text, question and preamble, target note, clue block, choice list
+  choice list first; fill `dataset.prompt_shell` in this order: convention
+  block, program text, question and preamble, clue block, choice list
 - render clues in canonical order in P0; P1 applies a seeded permutation that
   respects reference dependencies, and clue wording uses presentation positions
 - when the task binds named reference sets, render the preamble with
@@ -133,8 +140,8 @@ TRANSFORM:
   set is not declared stops the render
 - a task with no named reference set keeps one flat numbered clue list with no
   chain header
-- the frame block is the fixed first block of `dataset.prompt_shell`; it is not
-  a per-task variant
+- the conventions block is the fixed first block of `dataset.prompt_shell`; it
+  is not a per-task variant
 - multiple choice: render `choice_pool` in its recorded order with its recorded
   labels (`TG-8`); never reorder, relabel, re-bind an entity, or recompute an
   answer

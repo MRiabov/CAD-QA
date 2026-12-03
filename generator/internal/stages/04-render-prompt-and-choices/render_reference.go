@@ -86,33 +86,58 @@ const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material
 // one-based convention before the program text (prompt-content.md section 1.1).
 const programLineConventionTemplateID = "dataset.prompt_shell.program_line_convention"
 
+// seamConventionTemplateID is the conditional sentence that states a
+// curved surface's seam is not an edge or a vertex of the solid. An edge and a
+// vertex target carry it, and it is rendered in the conventions block before the
+// program like every other convention (prompt-content.md sections 1.1 and 1.2).
+const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
+
 // renderConventionNote returns the conditional convention sentences prefixed
-// with the line break that places them in the frame block, or the empty string
-// when none applies. The conditional sentences are the region-material
-// definition, the CadQuery workplane frame, and the program-line counting
-// convention; every prompt with none keeps the fixed block unchanged.
+// with the line break that places them in the conventions block, or the empty
+// string when none applies. Every convention sentence belongs to that block
+// before the program text (prompt-content.md section 1.1): the region-material
+// definition, the CadQuery workplane frame, the seam rule, and the program-line
+// counting convention.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	notes := make([]string, 0, 3)
+	notes := make([]string, 0, 4)
 	if definitionNamesMaterial(definition) {
-		note, err := renderConventionTemplate(dataset, regionMaterialConventionTemplateID, seed)
+		note, err := renderConventionTemplate(dataset, regionMaterialConventionTemplateID, seed, nil)
 		if err != nil {
 			return "", err
 		}
 		notes = append(notes, note)
 	}
 	if definition.AnswerMeaning == iocontracts.AnswerWorkplaneState {
-		note, err := renderConventionTemplate(dataset, cadQueryWorkplaneConventionTemplateID, seed)
+		note, err := renderConventionTemplate(dataset, cadQueryWorkplaneConventionTemplateID, seed, nil)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
+	if definition.TargetCategory == iocontracts.TargetEdge || definition.TargetCategory == iocontracts.TargetVertex {
+		label, err := labelPlaceholder(dataset, "target_category", string(definition.TargetCategory))
+		if err != nil {
+			return "", err
+		}
+		article := "a"
+		if definition.TargetCategory == iocontracts.TargetEdge {
+			article = "an"
+		}
+		note, err := renderConventionTemplate(dataset, seamConventionTemplateID, seed, map[string]placeholderValue{
+			"article":        textValue(article),
+			"category_label": label,
+		})
 		if err != nil {
 			return "", err
 		}
 		notes = append(notes, note)
 	}
 	if definitionNamesProgramLine(definition) {
-		note, err := renderConventionTemplate(dataset, programLineConventionTemplateID, seed)
+		note, err := renderConventionTemplate(dataset, programLineConventionTemplateID, seed, nil)
 		if err != nil {
 			return "", err
 		}
@@ -151,12 +176,13 @@ func renderConventionTemplate(
 	dataset iocontracts.PromptNamespace,
 	templateID string,
 	seed uint64,
+	values map[string]placeholderValue,
 ) (string, error) {
 	template, ok := dataset.Templates[templateID]
 	if !ok {
 		return "", fmt.Errorf("prompts.yaml has no %s template", templateID)
 	}
-	return renderTemplate(template, templateID, seed, map[string]placeholderValue{})
+	return renderTemplate(template, templateID, seed, values)
 }
 
 // definitionNamesMaterial reports whether the prompt names added or removed

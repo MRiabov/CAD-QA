@@ -93,6 +93,30 @@ A release built without the quality gate (the P0 release) can be measured
 afterwards by the same function as a report; that report is a view, not a
 pipeline stage, and does not change the release.
 
+## Choice-set shortcut
+
+The answer format can itself give the answer away. A **choice-set shortcut** is
+a multiple-choice task whose option list answers the task without the program or
+the clue's candidate filter. Two descriptions expose it:
+
+- **Identity choices** print every candidate's centroid point (section 5 of
+  [`prompt-content.md`](prompt-content.md#5-multiple-choice-choices)), so a clue
+  that aggregates or ranks the remaining candidates by X, Y, or Z is the extreme
+  or order of the printed coordinates. The solver reads the answer from the
+  options; it does not need the program, and it does not need the seam rule that
+  removed a candidate from the option list in the first place.
+- **Measurement choices** print the answer value, so an extreme over the
+  answer's own measurement is the largest or smallest option.
+
+`03b` rejects such a definition with the `choice_set_shortcut` reason before it
+is persisted; `04` never renders it. The rule applies to every run, P0
+included: it is a choice-pool validity rule, not the structural R-5 floor. A
+rank answer's options are ordinal
+positions, not the ranked measurement, so a rank clue is not exposed by the
+options and is not rejected by this rule. An aggregation over a measure the
+choices do not print, such as an area aggregation when identity choices print
+centroids, is not a choice-set shortcut.
+
 ## Gold-task review
 
 The R-5 gate above is structural: it measures dependency depth and does not

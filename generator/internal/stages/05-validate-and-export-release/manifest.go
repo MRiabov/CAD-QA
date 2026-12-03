@@ -183,7 +183,7 @@ func datasetCard(manifest iocontracts.ReleaseManifest, table iocontracts.Release
 		manifest.ReleaseID, manifest.ImplementationScope, manifest.TaskCount, manifest.DistinctCADModelCount, manifest.ProgramFamilyCount)
 	builder.WriteString("Each task asks for one measured property of a CadQuery-built solid state.\n\n")
 	builder.WriteString("## What a task is\n\n")
-	builder.WriteString("The `prompt` column is the user message. It carries the frame convention (`+x` is right, `+y` is back, `+z` is up), the CadQuery program, the question, and the clue list. The dataset supplies no system prompt and no answer instruction; a harness owns those.\n\n")
+	builder.WriteString("The `prompt` column is the user message. It carries the conventions block (`+x` is right, `+y` is back, `+z` is up), the CadQuery program, the question, and the clue list. The dataset supplies no system prompt and no answer instruction; a harness owns those.\n\n")
 	builder.WriteString("## Columns\n\n")
 	builder.WriteString("`release.parquet` has one row per task. `prompt` is the only LLM-facing column. The answer columns are for training, scoring, and audit: `answer_format`, `answer_meaning`, `gold_answer`, `tolerance`, `scoring_rule`, `choices`, `answer_evidence`, and `answer_sha256`. The file has no `release_id` column; the release identity is in this manifest. The answer-free serving view is produced by `generator eval prompt-only`.\n\n")
 	builder.WriteString("## Counts and splits\n\n")

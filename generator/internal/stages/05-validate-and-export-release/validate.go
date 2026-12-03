@@ -14,10 +14,16 @@ import (
 
 var labelSequence = []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"}
 
-// seamDefinitionPhrase is the opening of the edge and vertex target notes in
-// prompts.yaml. An edge or vertex prompt without it is refused, so a release
-// cannot name a curved surface's seam as a target (prompt-content.md 1.2).
-const seamDefinitionPhrase = "A seam that a curved surface uses to close on itself"
+// seamDefinitionPhrase is the opening of the seam convention sentence in
+// prompts.yaml. The sentence is a convention, so it must appear in the block
+// before the program text; an edge or vertex prompt without it there is refused
+// (prompt-content.md sections 1.1 and 1.2).
+const seamDefinitionPhrase = "Assume a seam that a curved surface uses to close on itself"
+
+// seamConsequencePhrase is the closing of the seam convention sentence. It says
+// what the seam artifact means for the task, so a solver knows the excluded
+// entity never appears as a candidate, a reference, or part of an answer.
+const seamConsequencePhrase = "never a candidate, a reference, or part of an answer"
 
 // cadQueryWorkplaneFrameDefinitionPhrase is the opening of the conditional CadQuery workplane
 // convention in the prompt preamble. A CadQuery workplane-state prompt without it is
@@ -74,16 +80,18 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if !strings.HasPrefix(row.Prompt, "Directions use the program frame:") {
 		return fmt.Errorf("prompt has no frame convention")
 	}
+	preamble := promptPreamble(row.Prompt)
 	if (row.TargetCategory == iocontracts.TargetEdge || row.TargetCategory == iocontracts.TargetVertex) &&
-		!strings.Contains(row.Prompt, seamDefinitionPhrase) {
-		return fmt.Errorf("%s prompt has no seam definition", row.TargetCategory)
+		(!strings.Contains(preamble, seamDefinitionPhrase) ||
+			!strings.Contains(preamble, seamConsequencePhrase)) {
+		return fmt.Errorf("%s prompt has no seam definition in the conventions block", row.TargetCategory)
 	}
 	if row.AnswerMeaning == iocontracts.AnswerWorkplaneState &&
-		!strings.Contains(row.Prompt, cadQueryWorkplaneFrameDefinitionPhrase) {
+		!strings.Contains(preamble, cadQueryWorkplaneFrameDefinitionPhrase) {
 		return fmt.Errorf("CadQuery workplane state prompt has no frame definition")
 	}
 	if row.TargetCategory == iocontracts.TargetRegion &&
-		!strings.Contains(row.Prompt, regionMaterialDefinitionPhrase) {
+		!strings.Contains(preamble, regionMaterialDefinitionPhrase) {
 		return fmt.Errorf("region target prompt has no material definition")
 	}
 	if err := validateDecimalNotation(row); err != nil {
@@ -255,6 +263,16 @@ func validateCompleteness(reports []iocontracts.GraphCompletenessReport) error {
 // removed, leaving the frame line, the question, and the clues.
 func authoredPromptText(row iocontracts.ReleaseRow) string {
 	return dropChoiceLines(dropFencedBlock(row.Prompt), row.Choices)
+}
+
+// promptPreamble returns the prompt text before the fenced program block. Every
+// convention sentence belongs there, so a convention phrase found only after the
+// program does not count (prompt-content.md section 1.1).
+func promptPreamble(prompt string) string {
+	if open := strings.Index(prompt, "```"); open >= 0 {
+		return prompt[:open]
+	}
+	return prompt
 }
 
 // dropFencedBlock removes the first fenced code block, which the prompt shell

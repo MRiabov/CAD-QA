@@ -160,6 +160,26 @@ that the label's `candidate` is the answer in `answer_evidence`'s
 answer-equivalent set. It does not recheck the construction facts, because the
 release does not carry the graph.
 
+### Choice-set shortcut
+
+The option list can answer an aggregation clue by itself. `03b` rejects that
+definition with the `choice_set_shortcut` failure reason before the pool is
+persisted; the rule is in
+[`shortcut-resistance.md`](../../../../requirements/shortcut-resistance.md#choice-set-shortcut).
+
+An identity entry prints the candidate's centroid point, so a clue that
+aggregates or ranks the remaining candidates by X, Y, or Z is the extreme or
+order of the printed coordinates. The solver reads the answer from the options;
+it does not need the program, and for an edge or vertex target it does not need
+the seam rule that removed a candidate from the option list.
+
+A non-identity entry prints the answer value, so an extreme over the answer's
+own measurement is the largest or smallest option. A rank answer's entries print
+ordinal positions, not the ranked measurement, so a rank clue is not exposed and
+is not rejected by this rule. An aggregation over a measure the entries do not
+print, such as an area aggregation when identity entries print centroids, is not
+a choice-set shortcut.
+
 ### Answer resolver
 
 The resolver turns the bound target and the penultimate answer candidate set

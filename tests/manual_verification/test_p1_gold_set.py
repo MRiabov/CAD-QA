@@ -227,6 +227,16 @@ def test_workplane_state_is_a_structured_answer() -> None:
     assert "local +x axis" in oracle.task.convention_note
 
 
+def test_vertex_record_carries_the_seam_convention_note() -> None:
+    oracle = _records()["stacked-vertex-position-step-7"]
+
+    assert oracle.task.target_category.value == "vertex"
+    assert oracle.task.convention_note is not None
+    assert oracle.task.convention_note.startswith(
+        "Assume a seam that a curved surface uses to close on itself is not a vertex"
+    )
+
+
 def test_chained_cadquery_selector_result_uses_a_selected_by_clue() -> None:
     oracle = _records()["cadquery-selector-result-chained-count"]
 

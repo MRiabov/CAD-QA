@@ -9,16 +9,17 @@ and, for multiple choice, the rendered choice set.
 
 - Render the prompt from program text, question, reference sets, task clues,
   choices, and answer instruction.
-- Prefix the prompt with the frame convention from `prompt-content.md` section
-  1.1. It is fixed, not a per-task variant. It names the direction frame and the
-  task's state scope from `TaskDefinition.state_scope`; a final-scope task names
-  the final solid state, and an intermediate-scope task names the state its
-  `state_operation` produced (`DS-REQ-08`). A prompt that names a region target
-  or a region reference appends the conditional material-word sentence to the
-  same block, so `the target added material` is defined before the question
-  (`DS-REQ-47`). A `CadQuery workplane state` answer appends the conditional
-  workplane sentence after it, so the local x direction is defined before the
-  question. A prompt with neither keeps the fixed block unchanged.
+- Prefix the prompt with the conventions block from `prompt-content.md` section
+  1.1. Its fixed sentences are not a per-task variant. It names the direction
+  frame and the task's state scope from `TaskDefinition.state_scope`; a
+  final-scope task names the final solid state, and an intermediate-scope task
+  names the state its `state_operation` produced (`DS-REQ-08`). A prompt that
+  names a region target or a region reference appends the conditional
+  material-word sentence to the same block, so `the target added material` is
+  defined before the question (`DS-REQ-47`). A `CadQuery workplane state` answer
+  appends the conditional workplane sentence after it, so the local x direction
+  is defined before the question. A prompt with neither keeps the fixed block
+  unchanged.
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -67,7 +68,7 @@ column, so it is written once.
   the same way the typed `source_line` does. The sentence is rendered when a
   clue or choice fact carries a provenance expression, or when the state
   sentence names an intermediate-state operation; every other prompt keeps the
-  fixed frame block.
+  conventions block unchanged.
 - Copy the typed answer value, tolerance, and answer evidence. `03b` construct
   task definitions already produced them, and `04` never re-serializes or
   recomputes an answer value.
@@ -121,7 +122,7 @@ its determiner, capitalized, then a colon. The chain's items are the conditions
 that define and narrow its subject, in reasoning order. A named set is undefined
 until its declaration condition runs, so that condition opens the set's chain;
 each set clue follows in canonical order. The target is already defined by the
-question and the frame convention, so its chain begins with its first target
+question and the conventions block, so its chain begins with its first target
 clue; a target chain with no target clue is omitted. Chains follow set
 declaration order, then the target. Numbering is continuous across the chains,
 and a `from clue N` citation uses the presented number, not the canonical clue
@@ -199,8 +200,8 @@ binds no named set; the clue list is then one flat numbered list.
   `04` never renders a small or large magnitude as `1e-09` or `2.238e+04`. A
   probe point keeps its recorded digits and is not re-rounded, but it is still
   written in full.
-- The prompt shell is filled last, in the order frame block, program text,
-  question and reference-set preamble, target note, clue block, choice list.
+- The prompt shell is filled last, in the order conventions block, program text,
+  question and reference-set preamble, clue block, choice list.
   The program text's single trailing newline is removed so the closing fence
   follows it; everything else is inserted unchanged.
 
@@ -259,8 +260,11 @@ placeholder forms, label tables, and validation rules are in
   filled from `dataset.prompt_shell.region_material_convention` when the prompt
   names added or removed material, then from
   `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
-  answer, each on its own line; it is empty otherwise, and the empty value
-  leaves the frame block byte-identical.
+  answer, then from `dataset.prompt_shell.seam_convention` for an edge or vertex
+  target, then from `dataset.prompt_shell.program_line_convention` when a clue
+  or choice fact cites a program line or the state sentence names an
+  intermediate-state operation, each on its own line; it is empty otherwise, and
+  the empty value leaves the conventions block byte-identical.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -271,16 +275,21 @@ placeholder forms, label tables, and validation rules are in
 - The YAML is answer-free. It must not contain gold answers, hidden identifiers,
   or generated answer data.
 - P2 near-miss choice copy uses the same template mechanism.
-- The frame convention is the first block of `dataset.prompt_shell` and matches
+- The conventions block is the first block of `dataset.prompt_shell` and matches
   `prompt-content.md` section 1.1. It is fixed, not a per-task variant. The
   material-word sentence is one conditional part, selected when the target is a
   region or a clue reference carries a region sign; it fills `convention_note`
   with a leading line break. The CadQuery workplane sentence is another,
   selected by answer meaning, and follows the material words in
-  `convention_note`. The material-volume sign sentence is the third, selected
+  `convention_note`. The seam sentence is the third, selected when the target
+  category is edge or vertex; it fills `convention_note` and says "not an edge"
+  or "not a vertex" from `label.target_category` and its article. The
+  program-line sentence is the fourth, selected when a clue or choice fact cites
+  a program line or the state sentence names an intermediate-state operation.
+  The material-volume sign sentence is selected
   when the answer is `Volume` over added or removed material; it fills
   `material_sign_note` and is empty otherwise. None of them restates a question
-  or adds a task clue.
+  or adds a task clue, and none appears after the program text.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.
 

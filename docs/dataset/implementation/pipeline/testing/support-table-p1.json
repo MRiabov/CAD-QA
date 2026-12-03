@@ -813,10 +813,10 @@
     "dimension": "clue_type",
     "dimension_value": "aggregation",
     "task_reasoning_step_count": 1,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p1",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "reason_code": "no_valid_construction",
+    "witness_program_sha256": null
   },
   {
     "dimension": "clue_type",
