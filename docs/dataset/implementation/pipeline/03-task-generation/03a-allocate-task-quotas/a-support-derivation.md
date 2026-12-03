@@ -219,6 +219,34 @@ clues. The measurement's step counts are higher for the same clue chains because
 a reference condition now costs a step: a chain that measured 7 under the
 clue-count measure measures 8 or 9 here.
 
+**Measurement (2026-12-03, current `main`, P1 scope, steps 1–10).** The
+constructor is `03b-m3-v12` and the graph builder is 8 (`P1-W6`). At the shipped
+64-fact trim the fixture set supports steps 1–8 and **no cell at 9 or 10**: the
+step-9 rows are 22 `unknown_budget`, 14 `no_valid_construction`, and 1
+`target_not_identifiable`, and step 10 has the same 0 supported with 21
+`unknown_budget`. Raising only `max_construction_facts`, with the shipped
+20,000-expansion cap, gives:
+
+| `max_construction_facts` | Step 9 supported | Step 10 supported |
+|---|---|---|
+| 64 (shipped) | 0 | 0 |
+| 128 | 11 | 8 |
+| 256 | 12 | 10 |
+| 512 | 12 | 10 |
+| 1,024 | 12 | 12 |
+| 4,096 | 12 | 12 |
+
+Each count is supported marginal rows out of 37. The only supported target
+category at steps 9 and 10 is `face`, with `area`, `position`, and `rank` as the
+answer meanings. That is a coverage fact, not a balance defect: the balance
+objective is the clue-operation mix, and target-and-answer coverage is a guard
+([`operation-depth-balancing.md`](../../../../../../plans/dec/02/operation-depth-balancing.md)
+§1 and §4.1). A step-9-only dev run at 1,024 facts constructed 83 tasks, 12 of
+them test, from 25 of 90 programs with graphs. The 2026-12-03 sweep and the run
+are recorded in
+[`high-step-depth.md`](../../../../../../plans/dec/02/high-step-depth.md)
+§3.1 and §3.5.
+
 **What is settled.**
 
 - Support is an observation over the fixture set, not a grammar promise
@@ -230,28 +258,32 @@ clue-count measure measures 8 or 9 here.
   ([`task-step-support.md`](../../../task-step-support.md#the-produced-table)).
 - The 6–10 release gate is separate and unchanged.
 
-**Why it is still open.** Step 10 is undecided, not absent: at the shipped
-20,000-expansion cap every step-10 row stopped on the cap. Steps 8 and 9 no
-longer need `P1-W7`; the existing fact vocabulary and the condition-count
-measure produce them. The multi-step reference adds the
+**Why it is still open.** The 2026-12-03 sweep answers the vocabulary half:
+steps 9 and 10 are constructible on the current `P1-W6` vocabulary once
+`max_construction_facts` is 1,024, and the shipped 64-fact trim is the policy
+value that hides them. The remaining 20 `unknown_budget` rows across steps 9 and
+10 at 1,024 stop on the 20,000-expansion cap, so the search budget is the second
+lever, not the clue vocabulary. The multi-step reference adds the
 `named_reference_set` reduction form on the same fixture set: the checked-in
 table's steps 1–5 support it at 3–4, and a derivation at the 7-step tier
 constructs a witness from `polyline-bracket`
-(`TestNamedReferenceSetSupportAtStepSeven`). Two things can decide step 10, and
-both are owner calls.
-Raising `max_cover_expansions` is a `scope-constants` and `constructor_version`
-change that invalidates definitions. The multi-step-reference contract remains
-the vocabulary route, and it is `P1-W7` in the
+(`TestNamedReferenceSetSupportAtStepSeven`). It remains the route past the
+target's distinct-answer bound, and it is `P1-W7` in the
 [implementation plan](../../../../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list).
+The two owner calls are now the fact-cap adoption (with the
+`constructor_version` bump and cold run it invalidates) and whether the support
+probe measures the release pool as well as the six fixtures.
 
 **What a resolution must settle.** Whether a declared step with no supported row
-is an `03a` input error, whether the release claims 8–9 now, and whether step 10
-stays `unknown_budget` or waits for `P1-W7` or a larger cap.
+is an `03a` input error, whether the release claims 8–9 now, and whether the
+fact cap is raised to 1,024 or the tail waits for `P1-W7` and the search-budget
+work.
 
-**To close it.** Either a step-10 task is reproduced and recorded, or the owner
-records that step 10 stays `unknown_budget` and the release claims the highest
-contiguous supported tier. Steps 8 and 9 are supported and recorded, so the
-former "claims 1–7" fallback no longer applies.
+**To close it.** Either the owner adopts the 1,024-fact cap and a cold run
+records 9 and 10, or the owner records that the tier stays `unknown_budget`
+and the release claims the highest contiguous supported tier. Steps 8 and 9 are
+supported at 1,024 and recorded, so the former "claims 1–7" fallback no longer
+applies.
 
 ## Resolved questions
 

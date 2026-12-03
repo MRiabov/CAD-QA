@@ -26,7 +26,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 
 | Owner | ID | Priority | Blocks | Open question |
 |---|---|---|---|---|
-| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The step-10 tier and any release that claims it | Steps 8 and 9 are supported; why is step 10 still `unknown_budget`, and is `P1-W7` or a cap increase the route? |
+| [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The step-10 tier and any release that claims it | At 64 facts the fixtures support only 1–8; at 1,024 they support 9 and 10. Does the owner adopt the fact cap, or wait for `P1-W7` and the search budget? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
@@ -46,29 +46,30 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 **Owner:** [`03a`][03a-support] · **Priority:** P1 · **Blocks:** the step-10
 tier and any release that claims it.
 
-**Question.** Under the 2026-12-01 condition-count measure, the six coverage
-fixtures support 21 / 19 / 21 / 16 / 16 / 15 / 11 / 10 / 8 / 0 cells at steps
-1–10. Steps 8 and 9 are supported by the existing vocabulary; step 10 is
-entirely `unknown_budget`. Is `P1-W7` still the route to the tail, or should a
-cap increase decide step 10?
+**Question.** Under the 2026-12-03 condition-count measure on current `main`
+(`P1-W6`, constructor `03b-m3-v12`, graph builder 8), the six coverage fixtures
+support steps 1–8 and no cell at 9 or 10 at the shipped 64-fact trim. Raising
+`max_construction_facts` to 1,024 supports 12 marginal rows at both 9 and 10 at
+the same 20,000-expansion cap. Is the fact cap the route to the tail, or does
+the owner keep 64 and wait for `P1-W7` and the search-budget work?
 
 **What is settled.** Support is an observation, not a grammar promise; the
 planned step set is policy and a declared step needs a supported row
 ([`DS-ADR-28`](decisions.md#ds-adr-28--task-reasoning-step-counts-are-policy-values-not-scope-constants));
 an undecided cell is `unknown_budget`, never `no_valid_construction`
-([`task-step-support.md`](task-step-support.md#the-produced-table)).
+([`task-step-support.md`](task-step-support.md#the-produced-table)). The
+vocabulary can reach 9 and 10; the shipped fact trim is what hides it.
 
-**Why it is open.** Step 10 is undecided rather than absent: every step-10 row
-stopped on the 20,000-expansion cap. Steps 8 and 9 no longer wait on
-`P1-W7`; the reference condition's own step produces them from the existing
-fact vocabulary. Two owner calls decide step 10, and they are different prices:
-raising `max_cover_expansions` is a `scope-constants` and `constructor_version`
-change that invalidates definitions; `P1-W7` (multi-step references) is the
-requirements contract that adds the axis instead of the budget.
+**Why it is open.** The 1,024-fact sweep answers the vocabulary half. Twenty
+marginal rows across steps 9 and 10 still stop on the 20,000-expansion cap, so
+the search budget is a second lever. Adopting 1,024 is a `scope-constants` and
+`constructor_version` change that invalidates definitions; `P1-W7`
+(multi-step references) remains the route past the target's distinct-answer
+bound. Both are owner calls, at different prices.
 
-**To close it.** Either reproduce a step-10 task and record it, or record that
-step 10 stays `unknown_budget` and the release claims the highest contiguous
-supported tier (8 and 9 are supported). The canonical
+**To close it.** Either the owner adopts the 1,024-fact cap and a cold run
+records 9 and 10, or the owner records that the tier stays `unknown_budget` and
+the release claims the highest contiguous supported tier. The canonical
 argument is in
 [`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided);
 the verification point is `test_03a_p1_step_rows`. Then delete this entry.

@@ -95,6 +95,15 @@ clue states, so `centroid X`, `centroid Y`, and `centroid Z` are one clue type
 clue, 315 of 518 clue lines (60.8%) state one, while every policy row holds or
 is deferred.
 
+**Measured 2026-12-03 (step-9 tier).** The step-9-only run at 1,024 facts holds
+492 clues over 83 tasks: property 317, relation 152, comparison 20, and
+aggregation 3, with 148 `filtered` and 48 `named_reference_set` reductions.
+Measurement mentions are `angle` 282, the three centroid axes 168, `area` 87,
+and `length` 1; `adjacent_to` is the only relation type. The tail adds named-set
+reductions but not new measurement axes, so the skew is the same one this
+question names. Target-category concentration (`face` at 9 and 10) is a coverage
+fact, not a balance target; the clue mix is the balance question.
+
 **What is settled.**
 
 - `R-12` caps clue type at 25% and answer meaning at 1–10% over the release.

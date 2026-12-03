@@ -154,14 +154,30 @@ a named-set chain, at steps 5–8 and none at 9. `03b` recorded `no_cover` 149 a
 `choice_pool_valid` 93. The support table now records `named_reference_set` at
 steps 3–5; it does not cover the tail.
 
-**Recommendation.** Decide in `03b/a-construction.md` the depth contract:
-whether `maxNamedSetClues` scales with the requested step count, whether a set
-may be read more than once with correct accounting, and whether the clue bound
-uses distinct answers or target candidates. Then update
-`maxClueStepCapacity`, the `03a` census, the support probe, and the search order
-or budget, and add a regression that a 9-step named-set task is constructible on
-a target whose penultimate set still holds five distinct answers. Until then the
-high-step supply is bounded by the target geometry, not by the set vocabulary.
+**Observed (2026-12-03, current `main`).** `P1-W6` and the named-set commit are
+in `main`; the step-9-only run at 1,024 facts constructs 83 tasks and 48
+`named_reference_set` clue reductions. At the shipped 64-fact trim the fixture
+support table supports only steps 1–8, with no cell at 9 or 10; at 1,024 it
+supports 12 marginal rows at each. The open questions are now the depth and
+count of a set and how the capacity bound counts its conditions, not whether
+sets fire.
+
+**Recommendation.** The immediate tail unblock is the fact cap, not the
+named-set vocabulary: at 1,024 facts the fixture table supports 9 and 10, and
+the 64 value is censored. Adopt the measured cap first. Then decide in
+`03b/a-construction.md` the depth contract: whether `maxNamedSetClues` scales
+with the requested step count, whether a set may be read more than once with
+correct accounting, and whether the clue bound uses distinct answers or target
+candidates. Then update `maxClueStepCapacity`, the `03a` census, the support
+probe, and the search order or budget, and add a regression that a 9-step
+named-set task is constructible on a target whose penultimate set still holds
+five distinct answers. Until then the depth a set may add past the target's
+distinct-answer bound is undecided; at the current cap the 9–10 supply is
+bounded by the fact trim and the search budget, not by the set vocabulary.
+
+The measured ceilings, the proposed depth model, and the work items are in
+[`high-step-depth.md`](../../../plans/dec/02/high-step-depth.md)
+(2026-12-02, corrected 2026-12-03).
 
 ### Technical (P1)
 

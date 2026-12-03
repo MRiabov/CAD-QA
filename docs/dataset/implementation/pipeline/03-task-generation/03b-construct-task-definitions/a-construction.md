@@ -820,6 +820,14 @@ is `[unverified — needs 7-9 run]`: the evaluation needs chains at 7–9, while
 proving that no chain exists is a separate budget. A failed 7–9 question records
 `unknown(budget)`, not a ladder of extra searches.
 
+The `max_construction_facts` value is censored at its own cap
+(`p50 = p90 = p99 = max = 64` over 40,041 attempts), so 64 is not a measured
+tail value. On 2026-12-03 the P1 support derivation supported no step-9 or
+step-10 cell at 64 and 12 marginal rows at each at 1,024, with the same
+20,000-expansion budget. The 1,024 value is a proposed P1 measurement, not the
+shipped constant; the `constructor_version` cost and the decision are in
+[`high-step-depth.md`](../../../../../../plans/dec/02/high-step-depth.md) §7.
+
 ### Bounded maximum-step probe
 
 A failed target request records its stop and does not ladder. The only extra
