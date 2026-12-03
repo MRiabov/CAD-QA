@@ -142,6 +142,61 @@ func TestSupportTableObservesTheConstructor(t *testing.T) {
 	}
 }
 
+// TestSupportDerivationRunsTheScopeGates pins that the support probe runs the
+// same scope-only validity gates as the release constructor. The synthetic
+// fixture has a final solid state with no producing operation, so a P1 shortcut
+// evaluation cannot resolve the chain and rejects the shape-required volume
+// definition. A P0 derivation records the same cell because it does not run
+// R-5; the scope, not the fixture, is what turns support off.
+func TestSupportDerivationRunsTheScopeGates(t *testing.T) {
+	fixture := supportFixtureGraph(t, t.TempDir())
+	input := SupportInput{
+		Fixtures:         []SupportFixture{fixture},
+		Scope:            iocontracts.ScopeP0,
+		Steps:            []int{1},
+		Seed:             7,
+		PlanVersion:      3,
+		Limits:           testSupportLimits(),
+		FixtureSetSHA256: "fixture-set-sha",
+	}
+	p0, err := DeriveSupportTable(context.Background(), input)
+	if err != nil {
+		t.Fatalf("P0 derivation: %v", err)
+	}
+	input.Scope = iocontracts.ScopeP1
+	p1, err := DeriveSupportTable(context.Background(), input)
+	if err != nil {
+		t.Fatalf("P1 derivation: %v", err)
+	}
+	find := func(output SupportOutput, dimension iocontracts.SupportDimension, value string) (iocontracts.TaskReasoningStepSupportRow, bool) {
+		for _, row := range output.Rows {
+			if row.Dimension == dimension && row.Value == value && row.TaskReasoningStepCount == 1 {
+				return row, true
+			}
+		}
+		return iocontracts.TaskReasoningStepSupportRow{}, false
+	}
+	for _, cell := range []struct {
+		dimension iocontracts.SupportDimension
+		value     string
+	}{
+		{iocontracts.SupportTargetCategory, string(iocontracts.TargetSolidState)},
+		{iocontracts.SupportAnswerMeaning, string(iocontracts.AnswerVolume)},
+	} {
+		row, ok := find(p0, cell.dimension, cell.value)
+		if !ok || !row.Supported {
+			t.Fatalf("P0 %s/%s at step 1 is not supported, so the scope test has no baseline", cell.dimension, cell.value)
+		}
+		row, ok = find(p1, cell.dimension, cell.value)
+		if !ok {
+			t.Fatalf("P1 has no %s/%s row at step 1", cell.dimension, cell.value)
+		}
+		if row.Supported {
+			t.Fatalf("P1 supported %s/%s at step 1 with a witness the shortcut_resistance gate rejects", cell.dimension, cell.value)
+		}
+	}
+}
+
 func TestSupportTableIsDeterministic(t *testing.T) {
 	fixture := supportFixtureGraph(t, t.TempDir())
 	input := SupportInput{

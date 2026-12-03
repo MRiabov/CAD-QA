@@ -1197,7 +1197,7 @@ numbered before their reader, and `04` renders the reference-set preamble, one
 clue chain per subject with continuous numbering, and the `face R1` /
 `the face R1 from clue <n>` phrases. The support derivation over the coverage
 fixture set supports the form at steps 3–4 over its steps 1–5, and a
-derivation at the 7-step tier constructs a witness from `polyline-bracket`
+derivation at the 7-step tier constructs a witness from `gusseted-lattice`
 (`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample cross-check is still
 open
 ([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).

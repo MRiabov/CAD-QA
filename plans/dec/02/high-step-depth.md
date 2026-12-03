@@ -108,8 +108,9 @@ baseline, not the current capability.
   dimension rows at steps 8 and 9 that end in `no_spare_capacity`.
 - **Named sets never fire in the v8 runs.** Both produce 0 definitions whose
   reference form is `named_reference_set`, at any step, even though
-  `TestNamedReferenceSetSupportAtStepSeven` passes on `polyline-bracket`. On
-  current `main` they do fire: the 2026-12-03 step-9 run carries 48
+  `TestNamedReferenceSetSupportAtStepSeven` passes on `gusseted-lattice` at
+  P1 scope; `polyline-bracket` is a P0-only witness and the P1 gate rejects it.
+  On current `main` they do fire: the 2026-12-03 step-9 run carries 48
   `named_reference_set` clue reductions across its 83 tasks.
 
 ## 3. The four ceilings

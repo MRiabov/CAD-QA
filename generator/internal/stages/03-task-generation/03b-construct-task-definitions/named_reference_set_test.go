@@ -230,9 +230,10 @@ func containsString(values []string, want string) bool {
 }
 
 // TestNamedReferenceSetSupportAtStepSeven is the P1-W7 acceptance witness: the
-// coverage fixture `polyline-bracket` constructs a 7-step task whose clue
+// coverage fixture `gusseted-lattice` constructs a 7-step task whose clue
 // reduction form is the named reference set. The derivation is the production
-// support derivation, so the row and the constructor cannot disagree.
+// support derivation at the run's P1 scope, so the row and the constructor
+// cannot disagree, and the witness has passed the P1 shortcut-resistance gate.
 func TestNamedReferenceSetSupportAtStepSeven(t *testing.T) {
 	root := repositoryRoot(t)
 	data, err := os.ReadFile(filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "coverage-fixtures.json"))
@@ -245,15 +246,15 @@ func TestNamedReferenceSetSupportAtStepSeven(t *testing.T) {
 	}
 	var fixture coverageFixtureProgram
 	for _, program := range document.Programs {
-		if program.FixtureID == "polyline-bracket" {
+		if program.FixtureID == "gusseted-lattice" {
 			fixture = program
 			break
 		}
 	}
 	if fixture.FixtureID == "" {
-		t.Fatal("the coverage fixture set has no polyline-bracket")
+		t.Fatal("the coverage fixture set has no gusseted-lattice")
 	}
-	directory, normalized := buildGraph(t, fixture.NormalizedText)
+	directory, normalized := buildGraphForScope(t, fixture.NormalizedText, iocontracts.ScopeP1)
 	if normalized.ProgramSHA256 != fixture.ProgramSHA256 {
 		t.Fatalf("fixture graph hash %s, want %s", normalized.ProgramSHA256, fixture.ProgramSHA256)
 	}
@@ -295,7 +296,7 @@ func TestNamedReferenceSetSupportAtStepSeven(t *testing.T) {
 		}
 	}
 	if !supported {
-		t.Fatalf("polyline-bracket supports no 7-step named reference set: %+v", output.Rows)
+		t.Fatalf("gusseted-lattice supports no 7-step named reference set at P1: %+v", output.Rows)
 	}
 }
 

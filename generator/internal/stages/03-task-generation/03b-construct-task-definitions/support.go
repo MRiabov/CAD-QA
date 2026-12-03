@@ -197,6 +197,11 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 				Seed:        input.Seed,
 				Subset:      map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
 			}
+			// The witness is a production definition, so the derivation runs the
+			// same scope-only validity gates 03b runs. Passing the scope is what
+			// keeps the P1 shortcut_resistance gate (R-5) in force: an empty
+			// scope is a P0 run, and a cell it accepts must not support a P1
+			// release the same gate rejects.
 			outcome, err := constructProgramOnGraph(
 				ProgramGraph{
 					ProgramID:                fixture.ProgramID,
@@ -204,7 +209,13 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 					CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
 					Split:                    iocontracts.SplitTrain,
 				},
-				Input{Plan: plan, ConstructionSeed: input.Seed, Limits: input.Limits, RankAware: input.Scope != iocontracts.ScopeP0},
+				Input{
+					Plan:                plan,
+					ImplementationScope: input.Scope,
+					ConstructionSeed:    input.Seed,
+					Limits:              input.Limits,
+					RankAware:           input.Scope != iocontracts.ScopeP0,
+				},
 				graph,
 				requests,
 			)

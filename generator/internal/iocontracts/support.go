@@ -15,9 +15,10 @@ import (
 const SupportSchemaVersion = "cadqa-task-support-v2"
 
 // SupportDerivationVersion identifies the derivation that produced a table. A
-// change to the probe or to the reason assignment bumps it, because a rerun
-// with the same version must produce byte-identical rows.
-const SupportDerivationVersion = "support-derivation-v3"
+// change to the probe, to the scope-only validity gates the probe runs, or to
+// the reason assignment bumps it, because a rerun with the same version must
+// produce byte-identical rows.
+const SupportDerivationVersion = "support-derivation-v4"
 
 // SupportVocabularyVersion identifies the implemented scope's value set.
 const SupportVocabularyVersion = "support-vocabulary-v1"

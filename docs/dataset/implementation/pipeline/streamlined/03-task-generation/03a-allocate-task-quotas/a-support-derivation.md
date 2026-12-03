@@ -50,6 +50,10 @@ TRANSFORM:
 - `supported_values(s, d)` is the support-table derivation's output over the one
   implemented vocabulary; `03a` derives it in-process and writes the table, and
   does not read the table as a planning input
+- the probe runs the constructor with the derivation's `implementation_scope`,
+  so the scope-only validity gates (P1/P2 `shortcut_resistance`) apply to the
+  witness; a cell whose only witness fails the gate is unsupported, not a
+  coverage target
 - the derivation also writes `joint-support.parquet`, one row per
   `(task_reasoning_step_count, target_category, answer_meaning)`, with the
   witness program and the witness's clue types and clue reduction forms; the

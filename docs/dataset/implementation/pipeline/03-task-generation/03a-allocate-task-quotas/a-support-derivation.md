@@ -82,6 +82,17 @@ defined in [`../../../task-step-support.md`](../../../task-step-support.md).
   is metadata for the batch that landed a value, not a filter (`TG-33`). A value
   the constructor implements has a row whatever scope label it carries.
 
+### Scope gates
+
+The derivation runs the constructor with the table's `implementation_scope`,
+not an empty scope. The constructor's validity rules are scope-dependent: a P1
+or P2 run evaluates `shortcut_resistance` (R-5), while a P0 run omits it. The
+witness must therefore be a definition the run's own gate accepts. A fixture
+whose only witness fails the scope gate leaves the cell unsupported with
+`no_valid_construction`; it does not create a coverage obligation that `03b`
+rejects for the same witness. This is what keeps the table an observation of the
+constructor the release runs, not of a P0 precursor (`TG-4`).
+
 ### Joint support row
 
 The marginal rows answer “is this value constructible somewhere.” They are not
@@ -297,8 +308,8 @@ search budget is the second lever, not the clue vocabulary, and it is the
 `HD3` work; the `HD2` memo was measured and not adopted. The multi-step
 reference adds the `named_reference_set`
 reduction form on the same fixture set: the checked-in table's steps 1–5 support
-it at 3–4, and a derivation at the 7-step tier constructs a witness from
-`polyline-bracket` (`TestNamedReferenceSetSupportAtStepSeven`). It remains the
+it at 3–4, and a P1 derivation at the 7-step tier constructs a witness from
+`gusseted-lattice` (`TestNamedReferenceSetSupportAtStepSeven`). It remains the
 route past the target's distinct-answer bound, and it is `P1-W7` in the
 [implementation plan](../../../../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list).
 The support probe over the release pool is `HD6`.

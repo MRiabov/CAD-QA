@@ -185,8 +185,9 @@ before the reader, and the declaration count is the set's size before the first
 set clue. `TestNamedReferenceSetConstructsDefinition` pins the definition;
 `TestNamedReferenceSetIsOneImplementedVocabulary` pins that the form is in the
 implemented fact set for every release label; and
-`TestNamedReferenceSetSupportAtStepSeven` pins the derivation row on
-`polyline-bracket`.
+`TestNamedReferenceSetSupportAtStepSeven` pins the P1 derivation row on
+`gusseted-lattice`, a fixture whose witness passes the P1 shortcut-resistance
+gate.
 
 `test_03b_named_set_aggregated_reader` — a named set reduced by an extreme or
 rank is a fact. The reference carries `clue_reduction_form=aggregated`, the

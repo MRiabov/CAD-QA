@@ -225,7 +225,7 @@ and the renderer test pins the preamble, the chain headers, and the presented
 citation. The checked-in coverage-fixture support table supports
 `named_reference_set` at steps 3–4 (its steps 1–5), and a derivation at the
 7-step tier
-constructs a witness from `polyline-bracket`
+constructs a witness from `gusseted-lattice`
 (`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample run has not been
 re-taken, so the entry stays open for that cross-check.
 
