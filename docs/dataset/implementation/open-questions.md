@@ -64,12 +64,13 @@ vocabulary can reach 9 and 10; the shipped fact trim is what hides it.
 
 **Why it is open.** The fact cap is settled: 1,024 is adopted, so the vocabulary
 half is answered. Twenty marginal rows across steps 9 and 10 still stop on the
-20,000-expansion cap, so the search budget is the second lever (`HD2`/`HD3`).
+20,000-expansion cap, so the search budget is the second lever (`HD3`; the
+`HD2` memo was measured and not adopted).
 `P1-W7` (multi-step references) remains the route past the target's
 distinct-answer bound. What is missing is the cold run at the adopted cap.
 
 **To close it.** A cold run at 1,024 records 9 and 10, and the remaining
-`unknown_budget` rows are carried by `HD2`/`HD3`. The canonical
+`unknown_budget` rows are carried by `HD3`. The canonical
 argument is in
 [`a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided);
 the verification point is `test_03a_p1_step_rows`. Then delete this entry.

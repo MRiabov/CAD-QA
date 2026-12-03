@@ -45,9 +45,11 @@ and the `P1-W1` tier work. It does not change the release claim by itself: the
   dropped. The measured distribution for that constant caps out at its own cap
   (`p50 = p90 = p99 = max = 64`), so 64 was never a measured p90.
 - The second blocker is **search cost** on large graphs: the same requests spend
-  74M expansions on a 200-face program and never decide. A dead-state memo in
-  the cover search cut one cell by about 28×; shape-directed search is still
-  needed.
+  74M expansions on a 200-face program and never decide. The 2026-12-03
+  measurement killed the proposed dead-state memo: the original 28× scratch
+  figure was unsound and the cell is cheap at 1,024 facts; sound variants save
+  0–4% ([measurement](hd2-dead-state-memo-measurement.md)). Shape-directed
+  search is still needed.
 - The third blocker is **planning**: `03a` sets the plan's maximum step to the
   highest step the fixture-derived support table supports, and step 10 currently
   has no supported row. Step 10 is therefore never requested, whatever the
@@ -167,11 +169,16 @@ On `gusseted-lattice` (200 faces, 392 vertices) the same step-10 requests spend
 facts. The cost is not vocabulary: no fact is missing, the search is not
 pruning enough.
 
-A dead-state memo on `(depth, reference steps spent, surviving candidate mask)`
-cut one cell from 61,148 to 2,197 expansions at the shipped fact cap, about
-28×. The memo is sound because the surviving mask is the whole search state: a
-repeated fact is a no-op, and aggregation and named-set facts evaluate against
-the current mask. It is not sufficient on its own for the largest graphs.
+The 2026-12-02 scratch memo on `(depth, reference steps spent, surviving
+candidate mask)` cut one cell from 61,148 to 2,197 expansions at the then
+shipped 64-fact cap. The 2026-12-03 reproduction shows that figure is not a
+sound win: the scratch memo also pruned terminal `clue_necessary` failures
+across different chosen clue sets, and it loses a valid definition (1 → 0) on
+the same cell. At the current 1,024-fact P1 cap that cell costs 3,482
+expansions, and a sound memo saves 1–4%; over six fixtures at steps 9 and 10 the
+expansion ratio is 1.00–1.01×. The memo is therefore not adopted
+([measurement](hd2-dead-state-memo-measurement.md)). It is still not sufficient
+on its own for the largest graphs; shape-directed search is the lever.
 
 ### 3.3 The plan clamps at the highest supported step
 
@@ -250,9 +257,10 @@ result.
 
 The practical consequence for the tail: `max_construction_facts: 1024` is
 adopted (P1 scope constants version 6), so the support gate admits 9 and 10. It
-is not the end state — the remaining `unknown_budget` rows still need the memo
-and shape-directed search (`HD2`, `HD3`) — but it is the change that makes a
-reliable step-9 measurement possible today.
+is not the end state — the remaining `unknown_budget` rows still need
+shape-directed search (`HD3`); the dead-state memo (`HD2`) is measured and not
+adopted ([measurement](hd2-dead-state-memo-measurement.md)) — but it is the
+change that makes a reliable step-9 measurement possible today.
 
 ## 4. The proposed depth model
 
@@ -316,7 +324,7 @@ fixed constant. The depth formula and the cost cap are part of
 | Item | What it does | Pass condition |
 |---|---|---|
 | `HD1` fact staircase | Replace narrowest-N trimming in `facts.go::factsTrueOf` with a spread across extension-size buckets (or the Pareto frontier per clue type). The 1,024 policy value is adopted (P1 scope constants version 6); this item replaces it with a measured staircase value and distribution | At the new measured cap the fixture derivation supports 12 marginal rows at both step 9 and step 10 at 20,000 expansions; the constant is measured on a cold run, not capped out; the change is a `ConstructorVersion` bump |
-| `HD2` dead-state memo | Add the `(depth, reference steps, surviving mask)` memo to `cover.go::chainSearch.descend` | The same cells construct at no more expansions than the current search; a cell with a proven `no_cover` stays proven; a memo-hit counter is recorded |
+| `HD2` dead-state memo — measured, not adopted | Add the `(depth, reference steps, surviving mask)` memo to `cover.go::chainSearch.descend` | The same cells construct at no more expansions than the current search; a cell with a proven `no_cover` stays proven; a memo-hit counter is recorded. The 2026-12-03 measurement found the original 28× was unsound and the sound variants save 0–4%; see [measurement](hd2-dead-state-memo-measurement.md) |
 | `HD3` shape-directed search | Enumerate feasible shapes for the requested step count, search each under its own budget, and record the shape in the stop detail | A 10-step request names a shape and either constructs or records the failing shape; the search does not walk clue counts with one shared budget |
 | `HD4` named-set depth | Replace the two fixed caps with a request- and set-size-driven rule and a measured cost cap; keep one reader per set | A three-condition set constructs and counts three steps; a 10-step task on a target with fewer than six distinct answers constructs from a set chain; `MC-117`'s depth questions are answered in `a-construction.md` |
 | `HD5` step-10 oracle | Add a verified 10-step record from the current `P1-W6` vocabulary at 1,024 facts, with its gold query. The v8 `polyline-bracket` chain is not a valid witness for current `main` | The record constructs through `03b` on current `main` and its gold query prints the answer; the record is listed in the oracle README |
@@ -325,12 +333,13 @@ fixed constant. The depth formula and the cost cap are part of
 | `HD8` dev measurement | Run the P1 dev pass cold and report supply, expansions, attempts, and the named-set mix per step. The 2026-12-03 step-9-only run (1,024 facts, 500 planned) is the baseline: 83 produced, 25/90 programs productive, 12 test tasks | Steps 1–10 each have at least one task, or the miss is recorded per cell; the operation and answer mixes are unchanged outside the tail |
 
 `HD1` is the immediate unblock: at 1,024 facts the support gate admits 9 and
-10, and a step-9 dev run already produces 83 tasks. `HD2` and `HD3` are what
-turn that from a bounded tail into a reliable one; `HD4` is what makes depth
+10, and a step-9 dev run already produces 83 tasks. `HD3` is now the
+search-cost lever; `HD2` is measured and not adopted
+([measurement](hd2-dead-state-memo-measurement.md)); `HD4` is what makes depth
 arbitrary rather than ten; `HD5` and `HD6` are the evidence that the tail is
 real and population-wide; `HD7` is the owner-visible plan rule; `HD8` is the
-re-measurement. `HD1`–`HD3` touch `ConstructorVersion` and invalidate accepted
-definitions, so they land together and are followed by one cold run.
+re-measurement. `HD1` and `HD3` touch `ConstructorVersion` and invalidate
+accepted definitions, so they land together and are followed by one cold run.
 
 ## 6. Regression and evidence
 
@@ -339,8 +348,9 @@ definitions, so they land together and are followed by one cold run.
 - A Go test pins that the fact staircase keeps a broad fact for a deep request
   and a narrow fact for a short one; a deep request must not be answered from a
   trimmed list that cannot form a chain.
-- A Go test pins the memo's soundness: a cell with a proven `no_cover` stays
-  proven, and a constructed cell's expansion count does not rise.
+- The 2026-12-03 measurement supersedes the memo test: the scratch memo lost a
+  valid definition, and the sound variants save 0–4% on the measured cells
+  ([measurement](hd2-dead-state-memo-measurement.md)).
 - A Go test pins a three-condition named set and its three counted steps.
 - The support-table test over the coverage fixtures is regenerated in the same
   change, as the existing `CADQA_SUPPORT_TABLE_OUT` flow already requires.
@@ -411,6 +421,8 @@ definitions, so they land together and are followed by one cold run.
   [`p1/stacked-vertex-position-step-9.json`](../../../docs/dataset/implementation/pipeline/testing/oracles/task-construction/p1/stacked-vertex-position-step-9.json)
 - Existing named-set witness:
   `03b-construct-task-definitions/named_reference_set_test.go::TestNamedReferenceSetSupportAtStepSeven`
+- HD2 measurement, 2026-12-03:
+  [`hd2-dead-state-memo-measurement.md`](hd2-dead-state-memo-measurement.md).
 
 ## 9. Non-goals
 

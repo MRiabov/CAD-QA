@@ -265,7 +265,8 @@ steps 9 and 10 are constructible on the current `P1-W6` vocabulary once
 2026-12-03 (P1 scope constants version 6). The remaining 20 `unknown_budget`
 rows across steps 9 and 10 at 1,024 stop on the 20,000-expansion cap, so the
 search budget is the second lever, not the clue vocabulary, and it is the
-`HD2`/`HD3` work. The multi-step reference adds the `named_reference_set`
+`HD3` work; the `HD2` memo was measured and not adopted. The multi-step
+reference adds the `named_reference_set`
 reduction form on the same fixture set: the checked-in table's steps 1–5 support
 it at 3–4, and a derivation at the 7-step tier constructs a witness from
 `polyline-bracket` (`TestNamedReferenceSetSupportAtStepSeven`). It remains the
@@ -278,7 +279,7 @@ is an `03a` input error, whether the release claims 8–9 now, and whether a col
 run at the adopted cap records 9 and 10.
 
 **To close it.** A cold run at 1,024 records 9 and 10, and the remaining
-`unknown_budget` rows are carried by `HD2`/`HD3`. Steps 8 and 9 are supported at
+`unknown_budget` rows are carried by `HD3`. Steps 8 and 9 are supported at
 1,024 and recorded, so the former "claims 1–7" fallback no longer applies.
 
 ## Resolved questions
