@@ -39,6 +39,9 @@ export interface TaskQuery {
   reviewStates: string[];
   programFamilies: string[];
   geometryRequired: Presence;
+  evalTraces: Presence;
+  runs: string[];
+  harnesses: string[];
   possibleAnswerMin: string;
   possibleAnswerMax: string;
   stateScopes: string[];
@@ -71,6 +74,9 @@ function taskParams(query: TaskQuery): URLSearchParams {
   if (query.geometryRequired) {
     params.set("geometry_required", query.geometryRequired);
   }
+  if (query.evalTraces) params.set("eval_traces", query.evalTraces);
+  appendValues(params, "run", query.runs);
+  appendValues(params, "harness", query.harnesses);
   if (query.possibleAnswerMin) {
     params.set("possible_answer_min", query.possibleAnswerMin);
   }

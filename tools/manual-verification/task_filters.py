@@ -33,7 +33,10 @@ class TaskFilter(BaseModel):
     target categories widens the list while adding a step count narrows it. The
     clue-type list can instead require every selected type with
     ``clue_match=all``; the ``none`` value selects the rows with no clue. A
-    numeric bound of zero means no bound.
+    numeric bound of zero means no bound. ``eval_traces`` is a presence switch over
+    the configured evaluation runs: ``True`` selects the tasks one of them has
+    an attempt for, ``runs`` keeps the rows one named run ran, and
+    ``harnesses`` keeps the rows a run of one named mode ran.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -53,6 +56,9 @@ class TaskFilter(BaseModel):
     review_states: list[RowReviewState] = Field(default_factory=list)
     program_families: list[str] = Field(default_factory=list)
     geometry_required: bool | None = Field(default=None)
+    eval_traces: bool | None = Field(default=None)
+    runs: list[str] = Field(default_factory=list)
+    harnesses: list[str] = Field(default_factory=list)
     possible_answer_min: int = Field(default=0, ge=0)
     possible_answer_max: int = Field(default=0, ge=0)
     state_scopes: list[str] = Field(default_factory=list)
@@ -133,6 +139,9 @@ def filters_from_query(query: dict[str, list[str]]) -> TaskFilter:
         review_states=str_list_param(query, "review_state"),
         program_families=str_list_param(query, "program_family"),
         geometry_required=bool_param(query, "geometry_required"),
+        eval_traces=bool_param(query, "eval_traces"),
+        runs=str_list_param(query, "run"),
+        harnesses=str_list_param(query, "harness"),
         possible_answer_min=int_param(query, "possible_answer_min", 0),
         possible_answer_max=int_param(query, "possible_answer_max", 0),
         state_scopes=str_list_param(query, "state_scope"),

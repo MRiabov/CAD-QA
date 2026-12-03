@@ -490,6 +490,25 @@ select {
   font-size: 11px;
 }
 
+.task-card-badges {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-trace-badge {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  background: #e7eef7;
+  color: #2c4a6b;
+}
+
 .verdict-badge {
   flex: 0 0 auto;
   white-space: nowrap;
@@ -803,6 +822,42 @@ h2.group-title {
 .trace-pane-head h2 {
   margin: 0;
   font-size: 13px;
+}
+
+.trace-filters {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 14px 8px;
+}
+
+.trace-filter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.trace-filter-label {
+  color: var(--muted);
+}
+
+.trace-filter button {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.trace-filter button.active {
+  border-color: #c4d4e8;
+  background: #eef4fb;
+  color: #123e68;
+  font-weight: 600;
 }
 
 .trace-switcher {

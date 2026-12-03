@@ -80,9 +80,19 @@ function TaskCard({
             ? `${task.target_category} · ${task.answer_format} · ${steps}`
             : `${task.split} · ${task.subset} · ${task.target_category} · ${task.answer_format} · ${steps}`}
         </span>
-        {badge === null ? null : (
-          <span className={`verdict-badge ${badge.className}`}>{badge.label}</span>
-        )}
+        <span className="task-card-badges">
+          {task.eval_trace_trials === 0 ? null : (
+            <span
+              className="eval-trace-badge"
+              title={`${task.eval_trace_trials} trials, ${task.eval_trace_attempts} attempts in the configured eval runs`}
+            >
+              {task.eval_trace_trials} {task.eval_trace_trials === 1 ? "trial" : "trials"} run
+            </span>
+          )}
+          {badge === null ? null : (
+            <span className={`verdict-badge ${badge.className}`}>{badge.label}</span>
+          )}
+        </span>
       </span>
       <span className="task-card-prompt">{task.preview}</span>
       <span className="task-card-answer">{task.answer}</span>

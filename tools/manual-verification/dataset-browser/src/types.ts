@@ -21,10 +21,19 @@ export interface Facets {
   review_queue_enabled: boolean;
   review_queue_reason: string | null;
   eval_traces_enabled: boolean;
+  eval_runs: EvalRunFacet[];
   gold_progress: GoldProgress | null;
 }
 
 export type TraceVerdict = "pass" | "fail" | "error" | "ungraded";
+
+export type EvalMode = "no_tools" | "numpy" | "cadquery";
+
+export interface EvalRunFacet {
+  run_id: string;
+  mode: EvalMode;
+  index: number;
+}
 
 export interface TraceToolCall {
   id: string;
@@ -51,14 +60,14 @@ export interface TraceMessage {
 
 export interface EvalRunSummary {
   run_id: string;
-  mode: "no_tools" | "numpy" | "cadquery";
+  mode: EvalMode;
   llm_model: string;
   status: "running" | "complete" | "stopped";
 }
 
 export interface TaskTraceSummary {
   run_id: string;
-  mode: "no_tools" | "numpy" | "cadquery";
+  mode: EvalMode;
   llm_model: string;
   trial: number;
   retry_index: number;
@@ -149,6 +158,8 @@ export interface TaskSummary {
   review_verdict: ReviewVerdict | null;
   verification_status: VerificationStatus | null;
   rejection_reason: string | null;
+  eval_trace_trials: number;
+  eval_trace_attempts: number;
 }
 
 export interface TaskPage {

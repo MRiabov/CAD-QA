@@ -42,6 +42,41 @@ const PAGE: TaskTracePage = {
   traces: [PASS, FAIL],
 };
 
+const NO_TOOLS: TaskTraceSummary = {
+  ...PASS,
+  run_id: "run-no-tools",
+  mode: "no_tools",
+  grade_status: "incorrect",
+  verdict: "fail",
+};
+
+const NUMPY: TaskTraceSummary = {
+  ...PASS,
+  run_id: "run-numpy",
+  mode: "numpy",
+  trial: 1,
+};
+
+const MULTI_RUN_PAGE: TaskTracePage = {
+  available: true,
+  reason: null,
+  runs: [
+    {
+      run_id: "run-no-tools",
+      mode: "no_tools",
+      llm_model: "deepseek-test",
+      status: "complete",
+    },
+    {
+      run_id: "run-numpy",
+      mode: "numpy",
+      llm_model: "deepseek-test",
+      status: "complete",
+    },
+  ],
+  traces: [NO_TOOLS, NUMPY],
+};
+
 const DETAIL: TaskTraceDetail = {
   summary: FAIL,
   messages: [
@@ -127,6 +162,25 @@ describe("TraceView", () => {
     expect(html).toContain("$ print(42)");
     expect(html).toContain("42");
     expect(html).toContain("exit 0");
+  });
+
+  it("offers run and harness filters when attempts span runs", () => {
+    const html = markup(MULTI_RUN_PAGE, null);
+
+    expect(html).toContain("Filter eval attempts by run");
+    expect(html).toContain("Filter eval attempts by harness");
+    expect(html).toContain("run 1");
+    expect(html).toContain("run 2");
+    expect(html).toContain("no_tools");
+    expect(html).toContain("numpy");
+    expect(html).toContain("2 attempts");
+  });
+
+  it("hides the run and harness filters for a single run", () => {
+    const html = markup(PAGE, DETAIL);
+
+    expect(html).not.toContain("Filter eval attempts by run");
+    expect(html).not.toContain("Filter eval attempts by harness");
   });
 
   it("names the reason when no evaluation run is configured", () => {

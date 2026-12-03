@@ -240,6 +240,8 @@ class TaskSummary(BaseModel):
     review_verdict: ReviewVerdict | None = Field(default=None)
     verification_status: str | None = Field(default=None)
     rejection_reason: str | None = Field(default=None)
+    eval_trace_trials: int = Field(default=0, ge=0)
+    eval_trace_attempts: int = Field(default=0, ge=0)
 
 
 class TaskDetail(BaseModel):
@@ -276,6 +278,32 @@ class GoldProgress(BaseModel):
     stale: int = Field(ge=0)
 
 
+def gold_progress(rows: list[TaskRow]) -> GoldProgress:
+    """Count the gold records in each verdict state for the header."""
+
+    counts = {"verified": 0, "proposed": 0, "rejected": 0, "stale": 0}
+    for row in rows:
+        oracle = row.oracle
+        if oracle is None:
+            continue
+        verification = oracle.verification
+        if verification.rejection is not None:
+            counts["rejected"] += 1
+        else:
+            counts[verification.status.value] += 1
+    return GoldProgress(**counts)
+
+
+class EvalRunFacet(BaseModel):
+    """One configured evaluation run the task list can filter on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str = Field(min_length=1)
+    mode: str = Field(min_length=1)
+    index: int = Field(ge=1)
+
+
 class Facets(BaseModel):
     """The filter values the browser offers."""
 
@@ -300,6 +328,7 @@ class Facets(BaseModel):
     review_queue_enabled: bool = Field(default=False)
     review_queue_reason: str | None = Field(default=None)
     eval_traces_enabled: bool = Field(default=False)
+    eval_runs: list[EvalRunFacet] = Field(default_factory=list)
     gold_progress: GoldProgress | None = Field(default=None)
 
 

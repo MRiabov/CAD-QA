@@ -9,9 +9,12 @@ with `T` on the unique target and `T?` on the other possible targets,
 (clue type with an any/all switch, reasoning step, review state, and the rest),
 2026-12-03; the eval trace pane reads a configured evaluation run's transcripts
 and grades beside the selected task, with a pass/fail attempt switcher,
-2026-12-03; the Distribution view counts the whole input's task composition
-along every filter dimension and per reasoning step count, and copies those
-counts as one paste-ready Markdown message for an agent, 2026-12-03. Browsing a
+2026-12-03; the task list filters on whether the configured runs carry an
+eval trace for the task and labels the card with its trial count, and the
+attempt switcher filters by run and harness mode, 2026-12-03; the Distribution
+view counts the whole input's task composition along every filter dimension
+and per reasoning step count, and copies those counts as one paste-ready
+Markdown message for an agent, 2026-12-03. Browsing a
 run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
@@ -390,6 +393,21 @@ The payload also carries the mode, LLM model, attempt status, tool-call count,
 duration, prompt and completion tokens, and cost, which is the same identity
 the session header carries.
 
+Eval trace presence is a task-list dimension too. The `eval_traces` filter
+narrows the list to the tasks a configured run has an attempt for, or to the
+tasks it does not, and a card whose task has eval traces carries `N trials run`
+beside its verdict badge. A trial is one `(run, trial)` pair, so the same trial
+number in two runs counts twice and a retried trial counts once; the card's
+tooltip names the attempt count when retries make the two differ. The `run`
+filter narrows the list to the tasks one of the named configured runs has an
+attempt for, and `harness` does the same for the run's mode, so `cadquery`
+selects the tasks a CADQuery run covered and leaves the ones only a `numpy` or
+`no_tools` run did. Within one filter the selected values are ORed and the two
+filters are ANDed, so selecting `cadquery` and `numpy` with one run keeps the
+tasks that run ran with either mode. Both the filters and the label are absent
+without `--eval-run`, because only the configured runs can say which tasks were
+run.
+
 ## Outputs
 
 The tool writes no release file. It writes the
@@ -444,8 +462,8 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 
 | Route | Returns |
 |---|---|
-| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, subset, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
-| `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
+| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, subset, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), the configured eval runs that ran the input with their position and mode, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
+| `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row, and its eval trace trial and attempt counts from the configured evaluation runs. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
 | `GET /api/task-traces?task_id=` | One entry per attempt for the task in the configured evaluation runs, with its run, mode, LLM model, trial, retry, attempt status, grade, pass/fail verdict, tokens, cost, and duration. Empty with the reason when no evaluation run is configured. |
@@ -475,6 +493,9 @@ record's target invalidates it.
 | `clue_match` | `any` (the default) requires one selected clue type; `all` requires every selected type. |
 | `clue_count_min`, `clue_count_max` | The distinct clue-type count, inclusive. |
 | `geometry_required` | `true` or `false`; absent is either. |
+| `eval_traces` | `true` selects the tasks a configured evaluation run has an attempt for; `false` selects the rest. Absent is either, and without `--eval-run` no task has one. |
+| `run` | Rows with an attempt in one of the named configured runs, by run ID. Absent is any, and without `--eval-run` no row matches. |
+| `harness` | Rows with an attempt in a configured run whose mode is one of the repeated values (`no_tools`, `numpy`, `cadquery`). Absent is any, and without `--eval-run` no row matches. |
 | `possible_answer_min`, `possible_answer_max` | The gold record's possible-answer count, inclusive. |
 
 A parameter may be repeated and its values are ORed; the dimensions are ANDed.
@@ -516,11 +537,15 @@ groups the values by dimension: `Clues` has the clue-type checkboxes, an
 checkboxes; then the reasoning-step
 checkboxes, answer meaning, answer format, target category, and review state;
 then split and subset when the input has more than one; then a program-family
-select for the release input; then the geometry requirement; and, in gold mode,
-a possible-answer range and the state scope. Every value list comes from
+select for the release input; then the geometry requirement; then, when
+`--eval-run` configures an evaluation run, an `Eval run` group of the runs the
+input carries (labelled `run N · mode`), a `Harness` group of their modes, and
+an `Eval traces` switch (`any`, `has`, `none`); and, in gold mode, a
+possible-answer range and the state scope. Every value list comes from
 `/api/facets`, so the panel offers only what the current input contains. Each
 card names its answer format, its distinct clue types, and its step count, so a
-filtered list can be checked against the card without opening it.
+filtered list can be checked against the card without opening it; a card whose
+task has eval traces carries `N trials run` beside its verdict badge.
 
 The right column holds two panes, `Task` and `Traces`. `Traces` is present only
 when `--eval-run` configures an evaluation run. Selecting `Traces` widens the
@@ -533,7 +558,13 @@ and retry, and by run when more than one run is configured, with its grade
 verdict. The message stream renders the system prompt collapsed, the task
 prompt, each assistant completion's reasoning above its visible text, and each
 tool call as a terminal block with its command and output. A task with no
-attempt in the configured runs shows the empty state.
+attempt in the configured runs shows the empty state. When the task's
+attempts span more than one run or harness, `run` and `harness` filters above
+the switcher narrow them to one run (`run 1`, `run 2`, …) or one mode
+(`no_tools`, `numpy`, `cadquery`); the two are alternatives, and choosing one
+clears the other because a configured run has one mode. The filters are a view
+over the task's attempts, so they never change the list or the selected task,
+and the header's attempt and failure counts follow the shown attempts.
 
 The task list has a `Review queue` toggle that replaces the file
 order with the priority order while keeping the same list and filters, so the

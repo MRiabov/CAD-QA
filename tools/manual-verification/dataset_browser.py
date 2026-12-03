@@ -56,7 +56,14 @@ from task_bindings import (
     load_task_definitions,
 )
 from task_distribution import TaskDistribution, build_distribution
-from task_eval_traces import EvalTraceIndex, task_trace, task_traces
+from task_eval_traces import (
+    EvalTraceIndex,
+    filter_trace_rows,
+    label_traces,
+    run_facets,
+    task_trace,
+    task_traces,
+)
 from task_filters import (
     BadRequest,
     ClueMatch,
@@ -94,7 +101,6 @@ from task_oracles import (
 )
 from task_release import (
     Facets,
-    GoldProgress,
     ReviewRequest,
     ReviewStore,
     RowReviewState,
@@ -104,6 +110,7 @@ from task_release import (
     TaskRow,
     detail,
     execute_program,
+    gold_progress,
     load_release_rows,
     load_run_rows,
     release_run_dir,
@@ -231,22 +238,6 @@ class LedgerStore:
         )
 
 
-def _gold_progress(rows: list[TaskRow]) -> GoldProgress:
-    """Count the gold records in each verdict state for the header."""
-
-    counts = {"verified": 0, "proposed": 0, "rejected": 0, "stale": 0}
-    for row in rows:
-        oracle = row.oracle
-        if oracle is None:
-            continue
-        verification = oracle.verification
-        if verification.rejection is not None:
-            counts["rejected"] += 1
-        else:
-            counts[verification.status.value] += 1
-    return GoldProgress(**counts)
-
-
 class TaskIndex:
     """One row input, its task list, its review queue, and its scene cache.
 
@@ -349,7 +340,8 @@ class TaskIndex:
                 else None
             ),
             eval_traces_enabled=eval_traces is not None and eval_traces.available,
-            gold_progress=(_gold_progress(self.rows) if input_kind == "gold" else None),
+            eval_runs=run_facets(eval_traces, (row.task_id for row in self.rows)),
+            gold_progress=(gold_progress(self.rows) if input_kind == "gold" else None),
         )
 
     def filtered(self, filters: TaskFilter) -> list[TaskRow]:
@@ -440,6 +432,7 @@ class TaskIndex:
                 for row in rows
                 if row.geometry_required is filters.geometry_required
             ]
+        rows = filter_trace_rows(self.eval_traces, rows, filters)
         if filters.possible_answer_min:
             rows = [
                 row
@@ -495,12 +488,9 @@ class TaskIndex:
             random.Random(seed).shuffle(rows)
         total = len(rows)
         window = rows[offset : offset + limit]
-        return TaskPage(
-            total=total,
-            offset=offset,
-            limit=limit,
-            tasks=[summary(row, self._latest_review(row)) for row in window],
-        )
+        tasks = [summary(row, self._latest_review(row)) for row in window]
+        label_traces(self.eval_traces, tasks)
+        return TaskPage(total=total, offset=offset, limit=limit, tasks=tasks)
 
     def queue(
         self,
@@ -516,7 +506,9 @@ class TaskIndex:
                 self.facets.review_queue_reason or "review queue unavailable"
             )
         rows = self.filtered(filters or TaskFilter())
-        return self.review_queue.page(rows, offset=offset, limit=limit)
+        page = self.review_queue.page(rows, offset=offset, limit=limit)
+        label_traces(self.eval_traces, [entry.task for entry in page.entries])
+        return page
 
     def distribution(self) -> TaskDistribution:
         """The whole-input task distribution, independent of the list filters."""
@@ -560,7 +552,7 @@ class TaskIndex:
         oracle = self.gold_store.verdict(request.task_id, request.verdict, request.note)
         row.oracle = oracle
         row.diagnostics = list(oracle_diagnostics(oracle))
-        self.facets.gold_progress = _gold_progress(self.rows)
+        self.facets.gold_progress = gold_progress(self.rows)
         return detail(row)
 
     def scene(self, task_id: str) -> ScenePayload:

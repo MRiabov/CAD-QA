@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import sys
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -29,7 +30,8 @@ if str(_REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPOSITORY_ROOT))
 
 from pydantic import BaseModel, ConfigDict, Field
-from task_filters import BadRequest, int_param, str_param
+from task_filters import BadRequest, TaskFilter, int_param, str_param
+from task_release import EvalRunFacet, TaskRow, TaskSummary
 
 from eval.contracts import (
     Attempt,
@@ -348,6 +350,39 @@ class EvalTraceIndex:
     def available(self) -> bool:
         return bool(self.runs)
 
+    def has_traces(self, task_id: str) -> bool:
+        """Whether any configured run recorded an attempt for the task."""
+
+        return bool(self.by_task.get(task_id))
+
+    def task_run_ids(self, task_id: str) -> set[str]:
+        """The ids of the runs that recorded an attempt for the task."""
+
+        return {
+            self.runs[run_index].manifest.run_id
+            for run_index, _, _ in self.by_task.get(task_id, [])
+        }
+
+    def task_harnesses(self, task_id: str) -> set[str]:
+        """The modes of the runs that recorded an attempt for the task."""
+
+        return {
+            self.runs[run_index].manifest.mode.value
+            for run_index, _, _ in self.by_task.get(task_id, [])
+        }
+
+    def counts(self, task_id: str) -> tuple[int, int]:
+        """The task's trials and attempts across the configured runs.
+
+        A trial is one ``(run, trial)`` pair, so the same trial number in two
+        runs is two trials and a retried trial stays one. An attempt is one
+        ledger row, so a retried trial counts more attempts than trials.
+        """
+
+        entries = self.by_task.get(task_id, [])
+        trials = {(run_index, attempt.trial) for run_index, _, attempt in entries}
+        return len(trials), len(entries)
+
     def _run(self, run_id: str) -> _EvalRun | None:
         return next(
             (run for run in self.runs if run.manifest.run_id == run_id),
@@ -400,6 +435,86 @@ class EvalTraceIndex:
             summary=run.summary(attempt),
             messages=project_messages(run.chunk(task_id, trial, retry_index)),
         )
+
+
+def task_has_traces(index: EvalTraceIndex | None, task_id: str) -> bool:
+    """Whether a configured run recorded an attempt for the task."""
+
+    return index is not None and index.has_traces(task_id)
+
+
+def task_harnesses(index: EvalTraceIndex | None, task_id: str) -> set[str]:
+    """The harness modes that ran the task, or none without a configured run."""
+
+    return index.task_harnesses(task_id) if index is not None else set()
+
+
+def task_run_ids(index: EvalTraceIndex | None, task_id: str) -> set[str]:
+    """The configured runs that recorded an attempt for the task."""
+
+    return index.task_run_ids(task_id) if index is not None else set()
+
+
+def filter_trace_rows(
+    index: EvalTraceIndex | None, rows: list[TaskRow], filters: TaskFilter
+) -> list[TaskRow]:
+    """Keep the rows the presence and harness filters select.
+
+    The presence value is a three-state switch: absent keeps a row, and without
+    a configured run no row has an eval trace. The harness list keeps a row one
+    of the named modes ran.
+    """
+
+    if filters.eval_traces is None and not filters.harnesses and not filters.runs:
+        return rows
+    wanted = set(filters.harnesses)
+    wanted_runs = set(filters.runs)
+    kept: list[TaskRow] = []
+    for row in rows:
+        present = task_has_traces(index, row.task_id)
+        if filters.eval_traces is not None and present is not filters.eval_traces:
+            continue
+        if wanted and not wanted & task_harnesses(index, row.task_id):
+            continue
+        if wanted_runs and not wanted_runs & task_run_ids(index, row.task_id):
+            continue
+        kept.append(row)
+    return kept
+
+
+def run_facets(
+    index: EvalTraceIndex | None, task_ids: Iterable[str]
+) -> list[EvalRunFacet]:
+    """The configured runs that recorded an attempt for the given rows.
+
+    The index is the run's position in the configured run list, which is the
+    number the eval trace pane and the task filter both show.
+    """
+
+    if index is None:
+        return []
+    ran = {run_id for task_id in task_ids for run_id in index.task_run_ids(task_id)}
+    return [
+        EvalRunFacet(
+            run_id=run.manifest.run_id, mode=run.manifest.mode.value, index=position
+        )
+        for position, run in enumerate(index.runs, start=1)
+        if run.manifest.run_id in ran
+    ]
+
+
+def label_traces(index: EvalTraceIndex | None, tasks: list[TaskSummary]) -> None:
+    """Write each card's eval trace trial and attempt counts in place.
+
+    A card carries the counts its configured runs recorded for the task, so the
+    task list can tell which tasks the eval trace pane has a session for
+    without opening the pane.
+    """
+
+    if index is None:
+        return
+    for task in tasks:
+        task.eval_trace_trials, task.eval_trace_attempts = index.counts(task.task_id)
 
 
 def task_traces(index: EvalTraceIndex | None, task_id: str) -> TaskTracePage:

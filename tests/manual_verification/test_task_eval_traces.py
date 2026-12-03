@@ -228,6 +228,17 @@ def test_no_eval_run_is_unavailable(tmp_path: Path) -> None:
     assert page.traces == []
 
 
+def test_trace_counts_are_trials_and_attempts(tmp_path: Path) -> None:
+    index = write_eval_run(tmp_path / "run")
+
+    assert index.has_traces(TASK_ID) is True
+    assert index.has_traces("another-task") is False
+    assert index.task_run_ids(TASK_ID) == {RUN_ID}
+    assert index.task_harnesses(TASK_ID) == {"numpy"}
+    assert index.counts(TASK_ID) == (1, 2)
+    assert index.counts("another-task") == (0, 0)
+
+
 def test_missing_task_is_an_empty_available_page(tmp_path: Path) -> None:
     index = write_eval_run(tmp_path / "run")
 
@@ -294,3 +305,36 @@ def test_trace_routes(eval_trace_api: str) -> None:
 
     facets = _get_json(f"{eval_trace_api}/api/facets")
     assert facets["eval_traces_enabled"] is True
+    assert facets["eval_runs"] == [{"run_id": RUN_ID, "mode": "numpy", "index": 1}]
+
+
+def test_task_list_labels_and_filters_traces(eval_trace_api: str) -> None:
+    page = _get_json(f"{eval_trace_api}/api/tasks?limit=10")
+    by_id = {task["task_id"]: task for task in page["tasks"]}
+    assert by_id[TASK_ID]["eval_trace_trials"] == 1
+    assert by_id[TASK_ID]["eval_trace_attempts"] == 1
+    assert [
+        task["eval_trace_trials"]
+        for task_id, task in by_id.items()
+        if task_id != TASK_ID
+    ] == [0, 0]
+
+    traced = _get_json(f"{eval_trace_api}/api/tasks?eval_traces=yes&limit=10")
+    assert traced["total"] == 1
+    assert [task["task_id"] for task in traced["tasks"]] == [TASK_ID]
+
+    untraced = _get_json(f"{eval_trace_api}/api/tasks?eval_traces=no&limit=10")
+    assert untraced["total"] == 2
+    assert TASK_ID not in {task["task_id"] for task in untraced["tasks"]}
+
+
+def test_task_list_filters_by_run_and_harness(eval_trace_api: str) -> None:
+    def total(query: str) -> int:
+        return _get_json(f"{eval_trace_api}/api/tasks?{query}&limit=10")["total"]
+
+    assert total(f"run={RUN_ID}") == 1
+    assert total("run=another-run") == 0
+    assert total("harness=numpy") == 1
+    assert total("harness=cadquery") == 0
+    assert total(f"run={RUN_ID}&harness=numpy") == 1
+    assert total(f"run={RUN_ID}&harness=cadquery") == 0

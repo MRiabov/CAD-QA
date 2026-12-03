@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import type {
+  EvalMode,
   TaskTraceDetail,
   TaskTracePage,
   TaskTraceSummary,
@@ -220,6 +222,26 @@ export function TraceView({
   selectionKey,
   onSelect,
 }: TraceViewProps) {
+  const [runId, setRunId] = useState<string>("");
+  const [mode, setMode] = useState<EvalMode | "">("");
+  const traces = page?.traces ?? [];
+  const runChoices = (page?.runs ?? []).filter((run) =>
+    traces.some((trace) => trace.run_id === run.run_id),
+  );
+  const modeChoices = [...new Set(traces.map((trace) => trace.mode))];
+  const activeRun = runChoices.some((run) => run.run_id === runId) ? runId : "";
+  const activeMode = activeRun === "" && mode !== "" && modeChoices.includes(mode) ? mode : "";
+  const visible = traces.filter((trace) =>
+    activeRun !== "" ? trace.run_id === activeRun : activeMode === "" || trace.mode === activeMode,
+  );
+  const firstVisible = visible[0] ?? null;
+
+  useEffect(() => {
+    if (firstVisible === null) return;
+    if (visible.some((trace) => traceKey(trace) === selectionKey)) return;
+    onSelect(firstVisible);
+  }, [firstVisible, visible, selectionKey, onSelect]);
+
   if (pageError !== null) {
     return <p className="empty">{pageError}</p>;
   }
@@ -243,20 +265,82 @@ export function TraceView({
   }
 
   const multipleRuns = page.runs.length > 1;
-  const failed = page.traces.filter(
+  const failed = visible.filter(
     (trace) => trace.verdict === "fail" || trace.verdict === "error",
   ).length;
+  const runNumber = (candidate: string) =>
+    page.runs.findIndex((run) => run.run_id === candidate) + 1;
+  const chooseRun = (next: string) => {
+    setRunId(next);
+    setMode("");
+  };
+  const chooseMode = (next: EvalMode | "") => {
+    setMode(next);
+    setRunId("");
+  };
 
   return (
     <section className="trace-pane">
       <header className="trace-pane-head">
         <h2>Eval traces</h2>
         <span className="meta">
-          {page.traces.length} {page.traces.length === 1 ? "attempt" : "attempts"} · {failed} failed
+          {visible.length === traces.length
+            ? `${traces.length} ${traces.length === 1 ? "attempt" : "attempts"}`
+            : `${visible.length} of ${traces.length} attempts`}{" "}
+          · {failed} failed
         </span>
       </header>
+      {runChoices.length > 1 || modeChoices.length > 1 ? (
+        <div className="trace-filters">
+          {runChoices.length > 1 ? (
+            <div className="trace-filter" role="group" aria-label="Filter eval attempts by run">
+              <span className="trace-filter-label">run</span>
+              <button
+                type="button"
+                className={activeRun === "" ? "active" : ""}
+                onClick={() => chooseRun("")}
+              >
+                all
+              </button>
+              {runChoices.map((run) => (
+                <button
+                  key={run.run_id}
+                  type="button"
+                  title={run.run_id}
+                  className={activeRun === run.run_id ? "active" : ""}
+                  onClick={() => chooseRun(run.run_id)}
+                >
+                  run {runNumber(run.run_id)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {modeChoices.length > 1 ? (
+            <div className="trace-filter" role="group" aria-label="Filter eval attempts by harness">
+              <span className="trace-filter-label">harness</span>
+              <button
+                type="button"
+                className={activeMode === "" ? "active" : ""}
+                onClick={() => chooseMode("")}
+              >
+                all
+              </button>
+              {modeChoices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  className={activeMode === choice ? "active" : ""}
+                  onClick={() => chooseMode(choice)}
+                >
+                  {choice}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="trace-switcher" role="tablist" aria-label="Eval attempts">
-        {page.traces.map((trace) => {
+        {visible.map((trace) => {
           const runIndex = page.runs.findIndex((run) => run.run_id === trace.run_id) + 1;
           const label = [
             ...(multipleRuns ? [`run ${runIndex}`] : []),

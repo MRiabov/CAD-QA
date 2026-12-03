@@ -29,6 +29,9 @@ function activeFilterCount(query: TaskQuery): number {
     (query.clueCountMin ? 1 : 0) +
     (query.clueCountMax ? 1 : 0) +
     (query.geometryRequired ? 1 : 0) +
+    (query.evalTraces ? 1 : 0) +
+    query.runs.length +
+    query.harnesses.length +
     (query.possibleAnswerMin ? 1 : 0) +
     (query.possibleAnswerMax ? 1 : 0)
   );
@@ -52,6 +55,9 @@ function clearedFilters(query: TaskQuery): TaskQuery {
     reviewStates: [],
     programFamilies: [],
     geometryRequired: "",
+    evalTraces: "",
+    runs: [],
+    harnesses: [],
     possibleAnswerMin: "",
     possibleAnswerMax: "",
     stateScopes: [],
@@ -222,6 +228,8 @@ export function FiltersPanel({ facets, query, gold, onChange }: FiltersPanelProp
   const count = activeFilterCount(query);
   const clueTypes = facets?.clue_types ?? [];
   const steps = (facets?.steps ?? []).map(String);
+  const runs = facets?.eval_runs ?? [];
+  const harnesses = [...new Set(runs.map((run) => run.mode))].sort();
 
   return (
     <div className="filters-menu" ref={root}>
@@ -379,6 +387,49 @@ export function FiltersPanel({ facets, query, gold, onChange }: FiltersPanelProp
               onChange={(geometryRequired) => set({ geometryRequired })}
             />
           </fieldset>
+
+          {runs.length === 0 ? null : (
+            <fieldset className="filter-group">
+              <legend>Eval run</legend>
+              <div className="filter-checks">
+                {runs.map((run) => (
+                  <label key={run.run_id} className="filter-check" title={run.run_id}>
+                    <input
+                      type="checkbox"
+                      checked={query.runs.includes(run.run_id)}
+                      onChange={() => set({ runs: toggleValue(query.runs, run.run_id) })}
+                    />
+                    <span>
+                      run {run.index} · {run.mode}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          <CheckGroup
+            label="Harness"
+            values={harnesses}
+            selected={query.harnesses}
+            onToggle={(harness) => set({ harnesses: toggleValue(query.harnesses, harness) })}
+          />
+
+          {facets?.eval_traces_enabled ? (
+            <fieldset className="filter-group">
+              <legend>Eval traces</legend>
+              <Segmented<Presence>
+                label="present"
+                value={query.evalTraces}
+                options={[
+                  { value: "", label: "any" },
+                  { value: "yes", label: "has" },
+                  { value: "no", label: "none" },
+                ]}
+                onChange={(evalTraces) => set({ evalTraces })}
+              />
+            </fieldset>
+          ) : null}
 
           {gold ? (
             <fieldset className="filter-group">
