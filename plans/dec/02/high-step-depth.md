@@ -36,8 +36,10 @@ and the `P1-W1` tier work. It does not change the release claim by itself: the
   64-fact trim the fixture support table stopped at **step 8**: 0 supported
   cells at 9 and 0 at 10. `max_construction_facts: 1024`, adopted on 2026-12-03
   (P1 scope constants version 6), restores 12 supported cells at **both 9 and
-  10** at the same 20,000 expansion budget and the same support-derivation wall
-  time. `P1-W6` did expand the vocabulary; the 64-fact trim was hiding it.
+  10** on the six-fixture set at the same 20,000 expansion budget and the same
+  support-derivation wall time. The expanded P1 fixture set later raises those
+  counts to 21 and 19; see the correction in §3.1. `P1-W6` did expand the
+  vocabulary; the 64-fact trim was hiding it.
 - The first blocker was **fact selection**, not capacity:
   `../../../generator/internal/stages/03-task-generation/03b-construct-task-definitions/facts.go::factsTrueOf`
   keeps the N *narrowest* facts per witness (N = 1,024 since P1 scope constants
@@ -172,6 +174,17 @@ still bounds the search. The 1,024-fact value is the first that supports every
 marginal row both derivations can decide at 20,000 expansions; the ten
 20 remaining `unknown_budget` rows across steps 9 and 10 at 1,024 are
 search-budget-bound, not fact-bound.
+
+**Correction (2026-12-03, expanded P1 fixture set).** The counts above are over
+the six extraction-capability fixtures, and those fixtures are not a complete
+P1 cell set. The support derivation also ran those fixtures as P0 because it
+omitted `implementation_scope`, so `edge/length` at steps 8–9 was credited to a
+witness the P1 gate rejects. With the scope passed and the P1 cell witnesses
+added, the checked-in P1 expected table supports 21 marginal rows at step 9 and
+19 at step 10 out of 37, including `edge/length` at 8–9 through
+`chamfered-box`. The table and its per-step counts are in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided);
+the fact-cap staircase in the table above remains a historical sweep.
 
 ### 3.2 Search cost on large graphs
 

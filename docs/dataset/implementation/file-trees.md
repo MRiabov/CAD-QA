@@ -501,7 +501,8 @@ Parquet artifact models; `iocontracts/` holds the Parquet and in-memory models.
 | `docs/dataset/implementation/pipeline/testing/fixtures/` | Coverage and rejection programs with `program_sha256`. | The test contract. |
 | `docs/dataset/implementation/pipeline/testing/golden/` | Golden records. | The record format. |
 | `docs/dataset/implementation/pipeline/testing/oracles/` | Oracles: pinned stage outputs, one directory per oracle kind. | The oracle format. |
-| `docs/dataset/implementation/pipeline/testing/support-table.json` | Checked-in expected support table, one row per dimension value and task reasoning step count. | [`task-step-support.md`](task-step-support.md) and [`testing/00-support-tables.md`](pipeline/testing/00-support-tables.md). |
+| `docs/dataset/implementation/pipeline/testing/support-table.json` | Checked-in expected P0 support table, one row per dimension value and task reasoning step count. | [`task-step-support.md`](task-step-support.md) and [`testing/00-support-tables.md`](pipeline/testing/00-support-tables.md). |
+| `docs/dataset/implementation/pipeline/testing/support-table-p1.json` | Checked-in expected P1 support table, derived under the P1 scope-only validity gates. | [`task-step-support.md`](task-step-support.md) and [`testing/00-support-tables.md`](pipeline/testing/00-support-tables.md). |
 | `data/`, `runs/` | Run output: `runs/run<NNNN>/`, `runs/cache/`, and `runs/manual_verification/<tool>/`. Gitignored. | The run. |
 
 Generator inputs (`balance.yaml`, `release-checks.yaml`,

@@ -103,6 +103,13 @@ that step and is reported as unproven, not demanded.
 witness operations at the step, and the row carries the coverage floor. An
 operation that only an unadmitted cell carries gets no target.
 
+`test_03a_support_p1_expected_table` — the P1 expected table is derived at P1
+scope over the expanded coverage fixture set and compared by the opt-in
+`TestSupportTableOverCoverageFixturesP1` tier. The table covers all marginal
+cells observed in current P1 rollouts, including `edge/length` at steps 8–9
+through `chamfered-box`; a P0-only witness such as `polyline-bracket` does not
+support a P1 cell.
+
 `test_03a_p1_step_rows` — a policy whose step set reaches 10 writes rows
 through step 10; a 1–5 policy table has no row above step 5. A plan that
 declares 7–9 needs a policy whose step set includes them and plans those

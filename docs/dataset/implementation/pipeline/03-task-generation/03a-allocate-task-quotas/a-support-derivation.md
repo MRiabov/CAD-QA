@@ -277,9 +277,10 @@ step-9 rows are 22 `unknown_budget`, 14 `no_valid_construction`, and 1
 | 1,024 (adopted) | 12 | 12 |
 | 4,096 | 12 | 12 |
 
-Each count is supported marginal rows out of 37. The only supported target
-category at steps 9 and 10 is `face`, with `area`, `position`, and `rank` as the
-answer meanings. That is a coverage fact, not a balance defect: the balance
+Each count is supported marginal rows out of 37. On those six extraction
+fixtures the only supported target category at steps 9 and 10 is `face`, with
+`area`, `position`, and `rank` as the answer meanings. That is a coverage fact,
+not a balance defect: the balance
 objective is the clue-operation mix, and target-and-answer coverage is a guard
 ([`operation-depth-balancing.md`](../../../../../../plans/dec/02/operation-depth-balancing.md)
 §1 and §4.1). A step-9-only dev run at 1,024 facts constructed 83 tasks, 12 of
@@ -287,6 +288,17 @@ them test, from 25 of 90 programs with graphs. The 2026-12-03 sweep and the run
 are recorded in
 [`high-step-depth.md`](../../../../../../plans/dec/02/high-step-depth.md)
 §3.1 and §3.5.
+
+**Measurement (2026-12-03, expanded P1 fixture set).** The six
+extraction-capability fixtures were not a complete P1 cell set: they omitted
+`edge/length` at steps 8–9, which current P1 rollouts do produce. The derivation
+now runs the P1 scope gates and the fixture set includes the P1 cell witnesses.
+The checked-in P1 expected table supports 225 marginal rows over steps 1–10
+(24 / 23 / 26 / 22 / 23 / 23 / 23 / 21 / 21 / 19 per step) and covers every
+marginal cell observed in the gate-aware P1 rollouts. `edge/length` at steps 8
+and 9 is supported by `chamfered-box`, whose chamfer passes R-5;
+`named_reference_set` at step 7 is supported by `gusseted-lattice`.
+`polyline-bracket` remains P0-only for shape-required answers.
 
 **What is settled.**
 

@@ -54,6 +54,9 @@ TRANSFORM:
   so the scope-only validity gates (P1/P2 `shortcut_resistance`) apply to the
   witness; a cell whose only witness fails the gate is unsupported, not a
   coverage target
+- the P1 expected table is `pipeline/testing/support-table-p1.json`; the fixture
+  set keeps P1 cell witnesses, including `edge/length` at steps 8–9 through
+  `chamfered-box`, so the table covers the cells current P1 rollouts produce
 - the derivation also writes `joint-support.parquet`, one row per
   `(task_reasoning_step_count, target_category, answer_meaning)`, with the
   witness program and the witness's clue types and clue reduction forms; the

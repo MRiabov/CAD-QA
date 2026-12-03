@@ -30,19 +30,19 @@
     "dimension": "target_category",
     "dimension_value": "cadquery_profile",
     "task_reasoning_step_count": 4,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "target_category",
     "dimension_value": "cadquery_profile",
     "task_reasoning_step_count": 5,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "target_category",
@@ -363,19 +363,19 @@
     "dimension": "target_category",
     "dimension_value": "vertex",
     "task_reasoning_step_count": 1,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "task_reasoning_step_count_too_low",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "a302513f9ff1a30a33fdba5cd5752a863899832d4419c734f2793cf73e3ae275"
   },
   {
     "dimension": "target_category",
     "dimension_value": "vertex",
     "task_reasoning_step_count": 2,
-    "supported": false,
+    "supported": true,
     "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
+    "reason_code": null,
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "target_category",
@@ -411,7 +411,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "clue_type",
@@ -609,7 +609,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "clue_type",
@@ -618,7 +618,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "clue_type",
@@ -672,7 +672,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "443877a6f2b6be8ee778b3b5689b39f8ea03fd7d8de6f2ce09f80d2f0cf34ece"
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "clue_reduction_form",
@@ -969,7 +969,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "979c83f5f66f374a1be68d6d3d672e1d1a3e14223985deebbb17c6ebfe076850"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "answer_meaning",

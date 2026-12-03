@@ -38,7 +38,7 @@ skeleton checks in
 
 ## Coverage fixtures
 
-**Status:** `exists` — `coverage-fixtures.json`, six programs.
+**Status:** `exists` — `coverage-fixtures.json`, fourteen programs.
 
 Programs that define what the support table means by "supported". See
 [`../00-support-tables.md`](../00-support-tables.md) for the test contract.
@@ -111,6 +111,23 @@ recorded.
 | `box-intersect-extruded-circle` | 4 | yes | yes | yes | yes |
 | `two-circle-loft` | 2 | yes | yes | yes | yes |
 | `gusseted-lattice` | 3 | yes | yes | no | yes |
+| `chamfered-box` | 2 | no | no | no | no |
+| `triangular-finned-box` | yes | no | no | no | no |
+| `filleted-notched-box` | yes | no | no | no | no |
+| `shallow-pocket-box` | yes | no | no | no | no |
+| `revolved-spool` | yes | no | no | no | no |
+| `chamfered-cylinder` | yes | no | no | no | no |
+| `perforated-ring` | yes | no | no | no | no |
+| `slotted-tube` | yes | no | no | no | no |
+
+`chamfered-box` is the P1-valid edge-length witness. Its chamfer is a
+topology-changing operation, so the answer dependency chain passes R-5 and the
+fixture supports `edge/length` at steps 8 and 9. `polyline-bracket` is P0-only
+for shape-required answers: its two extrudes have no topology change and fail
+R-5. The other expanded fixtures are P1 cell witnesses: they cover observed P1
+cells the six extraction-capability fixtures did not produce, including region
+and vertex answers at steps 4–7, `relation` at step 3, `aggregation` at step 9,
+and the remaining edge identity and position cells.
 
 `pair_relation` means the graph carries the face pairs the pair-answer search
 reads: the stored `distance` residue and the derived `angle` and `distance`

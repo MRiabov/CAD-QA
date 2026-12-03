@@ -48,13 +48,25 @@ is not a missing capability.
 
 ## Expected table and produced table
 
-`pipeline/testing/support-table.json` is the checked-in expected table: one row
-per dimension value and task reasoning step count, with `supported` and
-`reason_code`, over the full vocabulary with `implementation_scope` per row.
-**Status:** `exists` — the expected table carries the P0 vocabulary; P1 and P2
-rows wait on their requirement marks. The witness tier is
-`TestSupportTableOverCoverageFixtures`, which builds each committed fixture's
-graph and compares the derivation with the table.
+The checked-in expected tables are `pipeline/testing/support-table.json` for P0
+and `pipeline/testing/support-table-p1.json` for P1. Each has one row per
+dimension value and task reasoning step count, with `supported` and
+`reason_code`, over the implemented vocabulary with `implementation_scope` per
+row. **Status:** `exists` — the P0 table carries steps 1–5, and the P1 table
+carries steps 1–10 under the P1 scope-only validity gates. A P2 table is added
+with its requirement marks.
+
+The witness tiers are `TestSupportTableOverCoverageFixtures` and
+`TestSupportTableOverCoverageFixturesP1`. They build each committed fixture's
+graph at the tier's scope and compare the derivation with the table. The P1 tier
+is opt-in because deriving ten steps over the P1 fixture set is slower than the
+default Go test timeout: set `CADQA_P1_SUPPORT_TIER=1` to run it. Regenerate the
+P1 table with `CADQA_SUPPORT_TABLE_P1_OUT`.
+
+The P1 fixture set includes witnesses for the cells current P1 rollouts actually
+produce, not only the five extraction-capability fixtures. It covers
+`edge/length` at steps 8–9 through `chamfered-box`, whose chamfer passes R-5,
+and the other P1 cells observed on the release pool.
 
 It is reviewed like code. A diff claims that a value became supported or
 unsupported, and the reviewer asks which fixture changed.
