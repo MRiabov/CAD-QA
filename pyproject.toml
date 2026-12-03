@@ -63,6 +63,10 @@ packages = ["generator/python/cadqa_dataset_generator"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "generator/python/tests", "eval/tests"]
 pythonpath = ["generator/python", "."]
+# The suite is 461 small tests with no shared session state; running it one
+# process per core halves the wall time and costs nothing. `pytest -n0` is the
+# explicit serial run, for a debugger session or a single-test trace.
+addopts = "-n auto"
 
 # The worker package lives under `generator/python`, outside the paths Ruff
 # infers first-party imports from. Naming it here keeps the
