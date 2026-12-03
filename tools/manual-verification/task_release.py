@@ -299,6 +299,7 @@ class Facets(BaseModel):
     review_reason: str | None = Field(default=None)
     review_queue_enabled: bool = Field(default=False)
     review_queue_reason: str | None = Field(default=None)
+    eval_traces_enabled: bool = Field(default=False)
     gold_progress: GoldProgress | None = Field(default=None)
 
 

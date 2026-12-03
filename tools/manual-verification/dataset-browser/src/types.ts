@@ -20,7 +20,76 @@ export interface Facets {
   review_reason: string | null;
   review_queue_enabled: boolean;
   review_queue_reason: string | null;
+  eval_traces_enabled: boolean;
   gold_progress: GoldProgress | null;
+}
+
+export type TraceVerdict = "pass" | "fail" | "error" | "ungraded";
+
+export interface TraceToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface TraceMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+  reasoning: string;
+  message_kind: "nudge" | "error" | null;
+  tool_calls: TraceToolCall[];
+  tool_call_id: string;
+  tool_name: string;
+  exit_code: number | null;
+  timed_out: boolean;
+  timestamp: string;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  cost_usd: number | null;
+  service_tier: string | null;
+}
+
+export interface EvalRunSummary {
+  run_id: string;
+  mode: "no_tools" | "numpy" | "cadquery";
+  llm_model: string;
+  status: "running" | "complete" | "stopped";
+}
+
+export interface TaskTraceSummary {
+  run_id: string;
+  mode: "no_tools" | "numpy" | "cadquery";
+  llm_model: string;
+  trial: number;
+  retry_index: number;
+  attempt_status: "completed" | "no_submission" | "infrastructure_failure";
+  grade_status: string | null;
+  verdict: TraceVerdict;
+  tool_calls: number;
+  duration_ms: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: number | null;
+  started_at: string;
+  reason: string;
+}
+
+export interface TaskTracePage {
+  available: boolean;
+  reason: string | null;
+  runs: EvalRunSummary[];
+  traces: TaskTraceSummary[];
+}
+
+export interface TaskTraceDetail {
+  summary: TaskTraceSummary;
+  messages: TraceMessage[];
+}
+
+export interface TraceSelection {
+  runId: string;
+  trial: number;
+  retry: number;
 }
 
 export interface GoldProgress {

@@ -81,6 +81,10 @@ the directory uploads as a Hub dataset and opens in the trace viewer:
 uv run python -m eval traces --run eval/runs/<run_id>
 ```
 
+The dataset browser reads the transcripts directly, beside the task they
+answer, when it is started with `--eval-run <dir>`; see
+[`dataset-browser.md`](../docs/dataset/implementation/devtools/dataset-browser.md#eval-traces).
+
 ## Tests
 
 ```bash

@@ -21,6 +21,7 @@ const FACETS: Facets = {
   review_reason: null,
   review_queue_enabled: true,
   review_queue_reason: null,
+  eval_traces_enabled: false,
   gold_progress: null,
 };
 

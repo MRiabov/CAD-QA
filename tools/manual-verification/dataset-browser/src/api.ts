@@ -13,6 +13,8 @@ import type {
   TargetLedgerRow,
   TaskPage,
   TaskReview,
+  TaskTraceDetail,
+  TaskTracePage,
 } from "./types";
 
 export type ClueMatch = "any" | "all";
@@ -146,6 +148,25 @@ export function fetchTask(taskId: string): Promise<TaskDetail> {
 
 export function fetchScene(taskId: string): Promise<ScenePayload> {
   return getJson<ScenePayload>(`/api/tasks/${encodeURIComponent(taskId)}/scene`);
+}
+
+export function fetchTaskTraces(taskId: string): Promise<TaskTracePage> {
+  return getJson<TaskTracePage>(`/api/task-traces?task_id=${encodeURIComponent(taskId)}`);
+}
+
+export function fetchTaskTrace(
+  taskId: string,
+  runId: string,
+  trial: number,
+  retry: number,
+): Promise<TaskTraceDetail> {
+  const params = new URLSearchParams({
+    task_id: taskId,
+    run_id: runId,
+    trial: String(trial),
+    retry: String(retry),
+  });
+  return getJson<TaskTraceDetail>(`/api/task-trace?${params.toString()}`);
 }
 
 export function fetchReview(taskId: string): Promise<TaskReview | null> {

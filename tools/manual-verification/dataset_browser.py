@@ -55,6 +55,7 @@ from task_bindings import (
     graph_entity_paths,
     load_task_definitions,
 )
+from task_eval_traces import EvalTraceIndex, task_trace, task_traces
 from task_filters import (
     BadRequest,
     ClueMatch,
@@ -264,6 +265,7 @@ class TaskIndex:
         review_queue: ReviewQueue | GoldReviewQueue | None = None,
         queue_reason: str | None = None,
         gold_store: GoldStore | None = None,
+        eval_traces: EvalTraceIndex | None = None,
         input_path: str = "",
     ) -> None:
         self.rows = rows
@@ -275,6 +277,7 @@ class TaskIndex:
         self.review_store = review_store
         self.review_queue = review_queue
         self.gold_store = gold_store
+        self.eval_traces = eval_traces
         for row in self.rows:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
@@ -344,6 +347,7 @@ class TaskIndex:
                 if review_queue is None
                 else None
             ),
+            eval_traces_enabled=eval_traces is not None and eval_traces.available,
             gold_progress=(_gold_progress(self.rows) if input_kind == "gold" else None),
         )
 
@@ -603,6 +607,7 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
     ledger_store: LedgerStore
     web_dist: Path
     review_store: ReviewStore | None = None
+    eval_traces: EvalTraceIndex | None = None
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -630,6 +635,17 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
                 self._send_json(self._queue(query).model_dump())
             elif path == "/api/review-coverage":
                 self._send_json(self.index.coverage().model_dump())
+            elif path == "/api/task-traces":
+                task_id = str_param(query, "task_id")
+                if not task_id:
+                    raise BadRequest("task_id is required")
+                self._send_json(
+                    task_traces(self.eval_traces, task_id).model_dump(mode="json")
+                )
+            elif path == "/api/task-trace":
+                self._send_json(
+                    task_trace(self.eval_traces, query).model_dump(mode="json")
+                )
             elif path == "/api/absence-ledger":
                 offset, limit = self._page_params(query)
                 self._send_json(
@@ -820,6 +836,7 @@ def build_handler(
     web_dist: Path,
     review_store: ReviewStore | None = None,
     ledger_store: LedgerStore | None = None,
+    eval_traces: EvalTraceIndex | None = None,
 ) -> type[DatasetBrowserHandler]:
     """Bind one task index, web build, and ledgers to a handler class."""
 
@@ -831,6 +848,7 @@ def build_handler(
             "web_dist": web_dist,
             "review_store": review_store,
             "ledger_store": ledger_store or LedgerStore(None, None),
+            "eval_traces": eval_traces,
         },
     )
 
@@ -919,6 +937,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--release-selection",
         type=Path,
         help="release selection JSON; defaults to the run's 03d pipeline stage directory",
+    )
+    parser.add_argument(
+        "--eval-run",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="DIR",
+        help=(
+            "evaluation run directory whose transcripts and grades the trace "
+            "pane reads; repeat to compare runs"
+        ),
     )
     return parser
 
@@ -1029,6 +1058,10 @@ def main(argv: list[str] | None = None) -> int:
     gold_store: GoldStore | None = None
     ledger_store = LedgerStore(None, None)
     graph: GraphIndex | None = None
+    try:
+        eval_traces = EvalTraceIndex(args.eval_run)
+    except Exception as error:
+        raise SystemExit(f"cannot read evaluation run: {error}") from error
     if args.oracles_recursive and args.oracles is None:
         raise SystemExit("--oracles-recursive needs --oracles")
     if args.oracles is not None:
@@ -1042,6 +1075,7 @@ def main(argv: list[str] | None = None) -> int:
             input_kind="gold",
             gold_store=gold_store,
             review_queue=GoldReviewQueue(rows),
+            eval_traces=eval_traces,
             input_path=str(args.oracles),
         )
         input_line = f"Gold oracles: {args.oracles}"
@@ -1071,6 +1105,7 @@ def main(argv: list[str] | None = None) -> int:
             graph=graph,
             review_queue=queue,
             queue_reason=queue_reason,
+            eval_traces=eval_traces,
             input_path=str(table_path),
         )
         if args.run is not None:
@@ -1103,7 +1138,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     server = ThreadingHTTPServer(
         (args.host, args.port),
-        build_handler(index, args.web_dist, review_store, ledger_store),
+        build_handler(
+            index,
+            args.web_dist,
+            review_store,
+            ledger_store,
+            eval_traces,
+        ),
     )
     url = f"http://{args.host}:{server.server_port}"
     built = "built" if args.web_dist.is_dir() else "not built; run pnpm build"
@@ -1116,6 +1157,14 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"Clue colours: {'available' if graph is not None else 'neutral scene'}")
     print(f"Scene cache: {args.cache_dir}")
+    print(
+        "Eval traces: "
+        + (
+            f"{len(eval_traces.runs)} run(s)"
+            if eval_traces.available
+            else "disabled (no --eval-run)"
+        )
+    )
     print(f"Web app: {args.web_dist} ({built})")
     if gold_store is not None:
         print(f"Review: accept/reject as {gold_store.reviewer}")

@@ -7,14 +7,16 @@ on the final solid, and the answer-equivalent set is drawn in the target colour
 with `T` on the unique target and `T?` on the other possible targets,
 2026-11-30; the task list's filters are one dropdown over the review dimensions
 (clue type with an any/all switch, reasoning step, review state, and the rest),
+2026-12-03; the eval trace pane reads a configured evaluation run's transcripts
+and grades beside the selected task, with a pass/fail attempt switcher,
 2026-12-03. Browsing a run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 review-coverage cell view, the clue-coloured scene with clue labels, the
 `pending` verdict, the per-card
-verdict badge for both inputs, the floor axes grid, and the read-only absence
-and geometry residual ledger views are `available`, as is the clipboard
-diagnostics hand-off.
+verdict badge for both inputs, the floor axes grid, the eval trace pane, and the
+read-only absence and geometry residual ledger views are `available`, as is the
+clipboard diagnostics hand-off.
 
 `tools/manual-verification/dataset_browser.py` serves a local JSON API over a
 release run's `04` rendered parts, an exported release `release.parquet`, or one
@@ -43,6 +45,7 @@ documents that are not task rows:
 | Dataset release geometry residual ledger | `residual-ledger.parquet` | Reads the CAD graph kernel-oracle differential result per drawn program. Read-only. |
 | Live target ledger | `03a-allocate-task-quotas/target-ledger.json` | Reads the accepted, rejected, and remaining count of every quota target, with the controller's deficit class and allocation detail. Read-only. |
 | Release selection | `03d-select-release-tasks/release-selection.json` | Reads how each release target was filled from the accepted candidate pool, with its disposition, bound, and reported detail. Read-only. |
+| Eval traces | a configured evaluation run's `transcripts/`, `attempts.jsonl`, and `grades/` | Switches between the task's trial transcripts and reads the LLM model's reasoning, tool calls, and command output beside the task. Read-only. |
 
 Constructed definitions are not a separate input. The `P0-W4a` sample is
 rendered by `04`, exported by `05` in `skeleton` mode, and reviewed as ordinary
@@ -97,6 +100,18 @@ in one queue; point `--oracles` at `.../task-construction/p1` to review the P1
 set alone. The default stays non-recursive so the `03b` constructor gate reads
 only the parent directory.
 
+`--eval-run` adds the eval trace pane and may be repeated, so one browser reads
+several runs and the switcher compares them. It names the directory
+`python -m eval run --out` wrote, with its manifest, attempts ledger,
+transcripts, and grades:
+
+```bash
+uv run python tools/manual-verification/dataset_browser.py \
+  --release runs/run0001/05-validate-and-export-release/current \
+  --eval-run eval/runs/<run_id> \
+  --eval-run eval/runs/<another_run_id>
+```
+
 Open the Vite URL (default `http://localhost:5173`). Vite proxies `/api` to
 `http://127.0.0.1:8765`.
 
@@ -144,6 +159,16 @@ and the prompt is the reviewer's own view of the program, so the fence is the
 right input. The API executes the program: run it only on a run or release you
 generated, or on the checked-in gold records. Gold rows take their split and
 subset from the input (`gold`/`oracle`), not from a release column.
+
+An evaluation run is an additional read-only input, not a third task input. The
+eval trace pane joins it to the task list by `task_id`: the attempts ledger
+names the attempts, `transcripts/<task_id>/<trial>.jsonl` holds each attempt's
+event stream, and `grades/trial-NNN.parquet` holds the grade the runner wrote.
+The browser reads the transcript directly, not the exported `traces/`, because
+the transcript is the record and carries the typed tool result and
+per-completion usage; the export is derived and may not exist. A run that was
+never graded leaves its attempts `ungraded`, and a missing grades directory is
+not an error.
 
 The review queue also reads the task reasoning step support table from the run
 (`03a-allocate-task-quotas/support/support.parquet`); it is not copied into the
@@ -282,6 +307,36 @@ task list shows those four values as a removable chip, so the queue is the work
 list for that box. They are ordinary query parameters and do not change the
 coverage numbers.
 
+## Eval traces
+
+The eval trace pane is the browser's read of the evaluation runner's own record.
+It joins on `task_id` and shows one session per attempt the ledger records; it
+does not re-run, re-grade, or parse an answer, and it writes nothing into the
+eval run. The runner contract and its session export are in
+[`runner.md`](../../../eval/implementation/runner.md).
+
+A retried attempt is its own session: a transcript appends a fresh system
+message for each retry, so the pane splits one trial transcript on that boundary
+and pairs each chunk with the attempts ledger row at the same retry index. An
+attempt that never wrote a transcript (an infrastructure failure before the
+first message) still appears, with an empty stream.
+
+The verdict is a projection of the grade, never a second scoring path:
+
+| Grade or ledger state | Verdict |
+|---|---|
+| `correct` | `pass` |
+| `incorrect`, `unparseable`, `missing` | `fail` |
+| terminal `infrastructure_failure` | `error` |
+| no grade for a completed or `no_submission` attempt | `ungraded` |
+
+The grade joins on `(trial, task_id)`, so it belongs to the trial's terminal
+attempt only; an earlier retry in the same trial reads `error`. The switcher
+shows the verdict, so a failing attempt is visible before the stream is opened.
+The payload also carries the mode, LLM model, attempt status, tool-call count,
+duration, prompt and completion tokens, and cost, which is the same identity
+the session header carries.
+
 ## Outputs
 
 The tool writes no release file. It writes the
@@ -340,6 +395,8 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
+| `GET /api/task-traces?task_id=` | One entry per attempt for the task in the configured evaluation runs, with its run, mode, LLM model, trial, retry, attempt status, grade, pass/fail verdict, tokens, cost, and duration. Empty with the reason when no evaluation run is configured. |
+| `GET /api/task-trace?task_id=&run_id=&trial=&retry=` | One attempt's projected stream: system and user messages, nudges, assistant text with its reasoning and tool calls, tool results with their exit status, and per-completion tokens and cost. |
 | `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
 | `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
@@ -403,6 +460,19 @@ a possible-answer range and the state scope. Every value list comes from
 `/api/facets`, so the panel offers only what the current input contains. Each
 card names its answer format, its distinct clue types, and its step count, so a
 filtered list can be checked against the card without opening it.
+
+The right column holds two panes, `Task` and `Traces`. `Traces` is present only
+when `--eval-run` configures an evaluation run. Selecting `Traces` widens the
+column to the stored eval trace width, 30–50% of the viewport by default, and
+the drag handle on its left edge adjusts that width; the task list and the scene
+keep their minimum widths. The pane opens on the first failing attempt, or the
+first attempt when none failed, and remembers the selected trial when the next
+task carries the same one. Each attempt is one switcher button labelled by trial
+and retry, and by run when more than one run is configured, with its grade
+verdict. The message stream renders the system prompt collapsed, the task
+prompt, each assistant completion's reasoning above its visible text, and each
+tool call as a terminal block with its command and output. A task with no
+attempt in the configured runs shows the empty state.
 
 The task list has a `Review queue` toggle that replaces the file
 order with the priority order while keeping the same list and filters, so the

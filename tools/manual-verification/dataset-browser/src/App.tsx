@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import {
   fetchAbsenceLedger,
   fetchFacets,
@@ -9,6 +10,8 @@ import {
   fetchReviewQueue,
   fetchScene,
   fetchTask,
+  fetchTaskTrace,
+  fetchTaskTraces,
   fetchTasks,
   submitGoldVerdict,
   submitReview,
@@ -21,6 +24,7 @@ import type { LedgerColumn } from "./LedgerView";
 import { SceneView } from "./SceneView";
 import { TaskDetail } from "./TaskDetail";
 import { TaskList } from "./TaskList";
+import { TraceView } from "./TraceView";
 import type {
   AbsenceLedgerRow,
   Facets,
@@ -37,9 +41,34 @@ import type {
   TargetLedgerRow,
   TaskPage,
   TaskReview,
+  TaskTraceDetail,
+  TaskTracePage,
+  TaskTraceSummary,
+  TraceSelection,
 } from "./types";
 
 type View = "tasks" | "coverage" | "absence" | "residual" | "targets" | "selection";
+type RightPane = "task" | "traces";
+
+const TRACE_WIDTH_KEY = "cadqa.datasetBrowser.traceWidth";
+
+function traceKey(selection: TraceSelection): string {
+  return `${selection.runId}\u0000${selection.trial}\u0000${selection.retry}`;
+}
+
+function traceSelection(summary: TaskTraceSummary): TraceSelection {
+  return {
+    runId: summary.run_id,
+    trial: summary.trial,
+    retry: summary.retry_index,
+  };
+}
+
+function initialTraceWidth(): number {
+  const stored = Number(window.localStorage.getItem(TRACE_WIDTH_KEY));
+  if (Number.isFinite(stored) && stored >= 360) return stored;
+  return Math.round(window.innerWidth * 0.42);
+}
 
 const INITIAL_QUERY: TaskQuery = {
   offset: 0,
@@ -130,6 +159,11 @@ interface LoadedReview {
   value: TaskReview | null;
 }
 
+interface SelectedTrace {
+  taskId: string;
+  value: TraceSelection;
+}
+
 export default function App() {
   const [facets, setFacets] = useState<Facets | null>(null);
   const [view, setView] = useState<View>("tasks");
@@ -151,6 +185,26 @@ export default function App() {
   const [loadedScene, setLoadedScene] = useState<LoadedScene | null>(null);
   const [loadedReview, setLoadedReview] = useState<LoadedReview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [rightPane, setRightPane] = useState<RightPane>("task");
+  const [paneChosen, setPaneChosen] = useState(false);
+  const [traceWidth, setTraceWidth] = useState(initialTraceWidth);
+  const [loadedTraces, setLoadedTraces] = useState<{
+    taskId: string;
+    value: TaskTracePage;
+  } | null>(null);
+  const [tracePageError, setTracePageError] = useState<{
+    taskId: string;
+    message: string;
+  } | null>(null);
+  const [selectedTrace, setSelectedTrace] = useState<SelectedTrace | null>(null);
+  const [loadedTrace, setLoadedTrace] = useState<{
+    key: string;
+    value: TaskTraceDetail;
+  } | null>(null);
+  const [traceDetailError, setTraceDetailError] = useState<{
+    key: string;
+    message: string;
+  } | null>(null);
 
   const detail =
     loadedDetail !== null && loadedDetail.taskId === activeId ? loadedDetail.value : null;
@@ -159,6 +213,28 @@ export default function App() {
     loadedScene !== null && loadedScene.taskId === activeId ? loadedScene.error : null;
   const review =
     loadedReview !== null && loadedReview.taskId === activeId ? loadedReview.value : null;
+  const tracesEnabled = facets?.eval_traces_enabled ?? false;
+  const rightPaneView: RightPane = paneChosen ? rightPane : tracesEnabled ? "traces" : "task";
+  const tracePage =
+    loadedTraces !== null && loadedTraces.taskId === activeId ? loadedTraces.value : null;
+  const tracePageErrorView =
+    tracePageError !== null && tracePageError.taskId === activeId ? tracePageError.message : null;
+  const activeSelection =
+    selectedTrace !== null && selectedTrace.taskId === activeId ? selectedTrace.value : null;
+  const activeSelectionKey = activeSelection === null ? null : traceKey(activeSelection);
+  const traceDetail =
+    loadedTrace !== null && activeSelectionKey !== null && loadedTrace.key === activeSelectionKey
+      ? loadedTrace.value
+      : null;
+  const traceDetailErrorView =
+    traceDetailError !== null && traceDetailError.key === activeSelectionKey
+      ? traceDetailError.message
+      : null;
+
+  const chooseRightPane = (next: RightPane) => {
+    setRightPane(next);
+    setPaneChosen(true);
+  };
 
   useEffect(() => {
     fetchFacets()
@@ -303,6 +379,98 @@ export default function App() {
     };
   }, [activeId]);
 
+  useEffect(() => {
+    if (activeId === null || !tracesEnabled) return;
+    let cancelled = false;
+    fetchTaskTraces(activeId)
+      .then((value) => {
+        if (cancelled) return;
+        setLoadedTraces({ taskId: activeId, value });
+        setSelectedTrace((current) => {
+          if (value.traces.length === 0) return null;
+          const previous = current !== null && current.taskId === activeId ? current.value : null;
+          if (previous !== null) {
+            const exact = value.traces.find(
+              (trace) =>
+                trace.run_id === previous.runId &&
+                trace.trial === previous.trial &&
+                trace.retry_index === previous.retry,
+            );
+            if (exact !== undefined) {
+              return { taskId: activeId, value: traceSelection(exact) };
+            }
+            const sameTrial = value.traces.find(
+              (trace) => trace.run_id === previous.runId && trace.trial === previous.trial,
+            );
+            if (sameTrial !== undefined) {
+              return { taskId: activeId, value: traceSelection(sameTrial) };
+            }
+          }
+          const failed = value.traces.find(
+            (trace) => trace.verdict === "fail" || trace.verdict === "error",
+          );
+          return {
+            taskId: activeId,
+            value: traceSelection(failed ?? value.traces[0]),
+          };
+        });
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setTracePageError({ taskId: activeId, message: String(reason) });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, tracesEnabled]);
+
+  useEffect(() => {
+    if (activeId === null || activeSelection === null) return;
+    let cancelled = false;
+    const key = traceKey(activeSelection);
+    fetchTaskTrace(activeId, activeSelection.runId, activeSelection.trial, activeSelection.retry)
+      .then((value) => {
+        if (cancelled) return;
+        setLoadedTrace({ key, value });
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setTraceDetailError({ key, message: String(reason) });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, activeSelection]);
+
+  const selectTrace = (trace: TaskTraceSummary) => {
+    if (activeId === null) return;
+    setSelectedTrace({ taskId: activeId, value: traceSelection(trace) });
+  };
+
+  const startTraceResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = traceWidth;
+    let latest = startWidth;
+    const minimum = Math.min(380, window.innerWidth * 0.7);
+    const maximum = Math.max(minimum, Math.min(window.innerWidth * 0.72, window.innerWidth - 340));
+    const onMove = (moveEvent: PointerEvent) => {
+      latest = Math.max(minimum, Math.min(maximum, startWidth - (moveEvent.clientX - startX)));
+      setTraceWidth(latest);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.userSelect = "";
+      window.localStorage.setItem(TRACE_WIDTH_KEY, String(latest));
+    };
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
   const handleReview = async (verdict: ReviewVerdict, note: string) => {
     const taskId = activeId;
     if (taskId === null) return;
@@ -440,7 +608,14 @@ export default function App() {
       </header>
       {error === null ? null : <div className="error-banner">{error}</div>}
       {view === "tasks" ? (
-        <main className="layout">
+        <main
+          className="layout"
+          style={
+            {
+              "--right-width": `${tracesEnabled && rightPaneView === "traces" ? traceWidth : 360}px`,
+            } as CSSProperties
+          }
+        >
           <TaskList
             facets={facets}
             page={page}
@@ -462,17 +637,65 @@ export default function App() {
             <SceneView scene={scene} />
             {sceneError === null ? null : <p className="scene-error">{sceneError}</p>}
           </section>
-          <TaskDetail
-            detail={detail}
-            scene={scene}
-            sceneError={sceneError}
-            review={review}
-            facets={facets}
-            reviewEnabled={facets?.review_enabled ?? false}
-            reviewReason={facets?.review_reason ?? null}
-            onReview={handleReview}
-            onGoldVerdict={handleGoldVerdict}
-          />
+          <aside className="right-pane">
+            {tracesEnabled ? (
+              <nav className="pane-tabs">
+                <button
+                  type="button"
+                  className={rightPaneView === "task" ? "active" : ""}
+                  onClick={() => chooseRightPane("task")}
+                >
+                  Task
+                </button>
+                <button
+                  type="button"
+                  className={rightPaneView === "traces" ? "active" : ""}
+                  onClick={() => chooseRightPane("traces")}
+                >
+                  Traces
+                  {tracePage === null ? null : (
+                    <span className="tab-count">{tracePage.traces.length}</span>
+                  )}
+                </button>
+              </nav>
+            ) : null}
+            <div className="pane-body">
+              <div className="pane-view" hidden={tracesEnabled && rightPaneView === "traces"}>
+                <TaskDetail
+                  detail={detail}
+                  scene={scene}
+                  sceneError={sceneError}
+                  review={review}
+                  facets={facets}
+                  reviewEnabled={facets?.review_enabled ?? false}
+                  reviewReason={facets?.review_reason ?? null}
+                  onReview={handleReview}
+                  onGoldVerdict={handleGoldVerdict}
+                />
+              </div>
+              {tracesEnabled ? (
+                <div className="pane-view trace-view" hidden={rightPaneView !== "traces"}>
+                  <TraceView
+                    page={tracePage}
+                    pageError={tracePageErrorView}
+                    detail={traceDetail}
+                    detailError={traceDetailErrorView}
+                    selectionKey={activeSelectionKey}
+                    onSelect={selectTrace}
+                  />
+                </div>
+              ) : null}
+            </div>
+            {tracesEnabled && rightPaneView === "traces" ? (
+              <div
+                className="trace-resize"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize eval trace pane"
+                onPointerDown={startTraceResize}
+              />
+            ) : null}
+          </aside>
         </main>
       ) : view === "coverage" ? (
         <main className="coverage-layout">
