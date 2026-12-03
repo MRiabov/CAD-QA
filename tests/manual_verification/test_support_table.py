@@ -120,6 +120,7 @@ def test_support_view_fills_a_missing_step_as_not_listed() -> None:
 def test_structural_reasons_are_not_open_gaps() -> None:
     assert gap_kind("target_not_identifiable") is SupportGapKind.STRUCTURAL
     assert gap_kind("task_reasoning_step_count_too_low") is SupportGapKind.STRUCTURAL
+    assert gap_kind("task_reasoning_step_count_too_high") is SupportGapKind.STRUCTURAL
     assert gap_kind("no_valid_construction") is SupportGapKind.OPEN
     assert gap_kind("unknown_budget") is SupportGapKind.OPEN
     assert gap_kind(None) is SupportGapKind.OPEN

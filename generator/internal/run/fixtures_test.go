@@ -28,9 +28,7 @@ var coverageCapabilitySet = []FixtureCapability{
 // and why. A capability is added here only with the extraction gap that stops a
 // fixture from exercising it, so growing the closed list fails this test until
 // the fixture or the gap is recorded.
-var unrealizedCapabilities = map[FixtureCapability]string{
-	FixturePairRelation: "02b does not write runtime_pair_distances yet, so no program has a pair measurement",
-}
+var unrealizedCapabilities = map[FixtureCapability]string{}
 
 func TestCoverageFixturesAreWellFormed(t *testing.T) {
 	document := readCoverageFixtures(t)

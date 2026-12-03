@@ -52,6 +52,20 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 				MaxSteps:       maxStepsFor(projection),
 			})
 		}
+		// Distance is a pair answer: its projection needs the reference set a
+		// clue binds, so the census bounds it from the target's area projection
+		// instead of projecting it without a reference. The constructible
+		// minimum is one clue plus its reference condition plus the answer step.
+		if category == iocontracts.TargetFace && len(members) > 1 {
+			if base, err := projectAnswers(graph, category, iocontracts.AnswerArea, iocontracts.FormatNumber); err == nil {
+				answerMeanings[iocontracts.AnswerDistance] = struct{}{}
+				census.MaxTaskReasoningStepCount = append(census.MaxTaskReasoningStepCount, iocontracts.TaskStepBound{
+					TargetCategory: category,
+					AnswerMeaning:  iocontracts.AnswerDistance,
+					MaxSteps:       maxStepsForPair(base),
+				})
+			}
+		}
 		census.Measurements[string(category)] = presentMeasurements(graph, category, members)
 	}
 	census.AnswerMeanings = sortedAnswerMeanings(answerMeanings)
@@ -91,6 +105,20 @@ func nativeFormatFor(meaning iocontracts.AnswerMeaning) iocontracts.AnswerFormat
 // step counts are attempted.
 func maxStepsFor(projection *projection) int {
 	return maximumTaskSteps(projection)
+}
+
+// maxStepsForPair bounds a pair answer from its target's non-pair projection.
+// The pair answer has at most one distinct value per target candidate, so the
+// target supports at most size-1 necessary clues; each may carry a reference
+// condition. A pair answer needs at least one clue and its reference condition,
+// so the bound is floored at three.
+func maxStepsForPair(base *projection) int {
+	maxClues := base.size() - 1
+	steps := 2*maxClues + 1
+	if steps < 3 {
+		return 3
+	}
+	return steps
 }
 
 func presentMeasurements(graph *graphView, category iocontracts.TargetCategory, members []uuid.UUID) []string {

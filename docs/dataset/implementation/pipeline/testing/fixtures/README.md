@@ -97,22 +97,26 @@ hash of the normalized bytes, and the fixture stores those bytes.
 end with exactly one newline, and keeps `fixture_id`, `source_id`, and the hash
 unique.
 
-A capability no fixture declares is listed with the gap that blocks it:
-`pair_relation` has no fixture yet because the plan's pair-answer path is not
-implemented, even though `02b` now writes `runtime_pair_distances`. The test
-fails when the closed list grows and a capability is neither declared nor
+The closed capability list is declared on the fixture that exercises it. The
+test fails when the list grows and a capability is neither declared nor
 recorded.
 
 ### Coverage
 
-| Fixture | Solid states | CadQuery profile | CadQuery workplane | Feature-added region |
-|---|---|---|---|---|
-| `circle-loft-bore` | 3 | yes | yes | yes |
-| `polyline-bracket` | 2 | no | yes | yes |
-| `cylinder-loft-counterbore` | 3 | yes | yes | yes |
-| `box-intersect-extruded-circle` | 4 | yes | yes | yes |
-| `two-circle-loft` | 2 | yes | yes | yes |
-| `gusseted-lattice` | 3 | yes | no | yes |
+| Fixture | Solid states | Pair relation | CadQuery profile | CadQuery workplane | Feature-added region |
+|---|---|---|---|---|---|
+| `circle-loft-bore` | 3 | yes | yes | yes | yes |
+| `polyline-bracket` | 2 | yes | no | yes | yes |
+| `cylinder-loft-counterbore` | 3 | yes | yes | yes | yes |
+| `box-intersect-extruded-circle` | 4 | yes | yes | yes | yes |
+| `two-circle-loft` | 2 | yes | yes | yes | yes |
+| `gusseted-lattice` | 3 | yes | yes | no | yes |
+
+`pair_relation` means the graph carries the face pairs the pair-answer search
+reads: the stored `distance` residue and the derived `angle` and `distance`
+predicates (`graph-content.md` section 4.1). The constructor re-projects the
+chain against the reference set a clue binds, so the capability is the pair
+data, not a pinned task.
 
 ## Rejection fixtures
 

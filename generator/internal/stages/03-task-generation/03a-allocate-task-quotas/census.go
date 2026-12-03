@@ -230,7 +230,8 @@ func answerMeaningsForCategory(category iocontracts.TargetCategory) []iocontract
 		}
 	case iocontracts.TargetFace:
 		return []iocontracts.AnswerMeaning{
-			iocontracts.AnswerIdentity, iocontracts.AnswerArea, iocontracts.AnswerPosition,
+			iocontracts.AnswerIdentity, iocontracts.AnswerArea, iocontracts.AnswerAngle,
+			iocontracts.AnswerCount, iocontracts.AnswerDistance, iocontracts.AnswerPosition,
 			iocontracts.AnswerRank,
 		}
 	case iocontracts.TargetEdge:
@@ -428,6 +429,16 @@ func stepBoundFor(graph *censusGraph, category iocontracts.TargetCategory, meani
 			return bound, false, nil
 		}
 		bound.MaxSteps = capSteps(2*(measured-1) + 1)
+		return bound, true, nil
+	case iocontracts.AnswerAngle, iocontracts.AnswerDistance:
+		// A face–axis angle and a pair distance both have at most one distinct
+		// answer per target face, so the candidate count is the upper bound on
+		// necessary clues. The constructor's own projection decides the actual
+		// support; this only admits the pair cell to the plan.
+		if category != iocontracts.TargetFace || len(members) < 2 {
+			return bound, false, nil
+		}
+		bound.MaxSteps = capSteps(2*(len(members)-1) + 1)
 		return bound, true, nil
 	}
 	if category == iocontracts.TargetFeature {

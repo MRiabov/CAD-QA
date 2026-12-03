@@ -40,7 +40,11 @@ measured capability profile answers what construction actually produced.
   answer supports at most its candidate count. The census is an upper bound,
   not a policy cap: the plan's step set decides which steps are attempted.
 - Pair elements exist only for the pairs the pair emission rule allows
-  (`graph-content.md` section 4.1).
+  (`graph-content.md` section 4.1). A pair answer (`Distance`) and the face–axis
+  `Angle` have no single stored measurement, so their bound uses the target
+  candidate count: a pair answer has at most one distinct value per target
+  candidate. `Count` on a face reads the stored `edge_count`; `Count` on a solid
+  state reads `face_count`, and on a CadQuery selector result `selected_count`.
 - Structural rules: the property clue type has no clue reduction form;
   `selected_in_earlier_clue` needs an earlier clue, so it is absent at step
   count 1; `aggregation` with an `aggregated` reference is degenerate;

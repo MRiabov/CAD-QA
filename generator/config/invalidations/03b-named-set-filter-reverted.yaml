@@ -1,0 +1,14 @@
+schema_version: 1
+id: 03b-named-set-filter-reverted
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v17
+  to: 03b-m3-v18
+when:
+  all: true
+reason: >-
+  v17 dropped a named-set reader whose declaration or set clue printed the
+  answer value. That was a false positive (DS-ADR-29): the set condition does
+  not derive the target answer, so v18 restores the reader set and a v17
+  definition must be constructed again.

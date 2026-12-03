@@ -470,7 +470,12 @@ func numericAnswerText(answer iocontracts.AnswerValue) string {
 // threshold of an angle or comparison clue; a prompt shows all of them, so all
 // of them can leak.
 func factStatesValue(fact factSpec, answerText string) bool {
-	for _, text := range clueNumberTexts(fact.check) {
+	return checkStatesValue(fact.check, answerText)
+}
+
+// checkStatesValue reports whether one clue check prints the answer value.
+func checkStatesValue(check iocontracts.ClueCheck, answerText string) bool {
+	for _, text := range clueNumberTexts(check) {
 		parsed, err := strconv.ParseFloat(text, 64)
 		if err != nil {
 			continue

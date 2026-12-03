@@ -120,6 +120,46 @@ func newConstructionPass(graph *graphView, program ProgramGraph, plan iocontract
 	}
 }
 
+// pairSearchMeaning reports whether a request is constructed through the pair
+// path. A face–axis angle has a non-pair form, so only Distance takes it.
+func pairSearchMeaning(meaning iocontracts.AnswerMeaning) bool {
+	return meaning == iocontracts.AnswerDistance
+}
+
+// requestProjection is the projection the request's facts and candidates use.
+// A pair answer has no single projection until a clue binds its reference, so
+// its search runs over the target's area projection; the decided chain is
+// re-projected by constructPairWitness.
+func (p *constructionPass) requestProjection(request constructionRequest) (*projection, error) {
+	if pairSearchMeaning(request.meaning) {
+		if request.category != iocontracts.TargetFace {
+			return nil, fmt.Errorf("%w: a pair answer needs a face target, not %q", errNoAnswerableCandidate, request.category)
+		}
+		return p.projection(request.category, iocontracts.AnswerArea, iocontracts.FormatNumber)
+	}
+	return p.projection(request.category, request.meaning, request.format)
+}
+
+// probeRequestCover is the probe pass for one request. A pair probe searches
+// the pair path, because the base projection's cover answers a different
+// question.
+func (p *constructionPass) probeRequestCover(projected *projection, request constructionRequest, clueSteps int) (iocontracts.ProbeStatus, error) {
+	if !pairSearchMeaning(request.meaning) {
+		return p.probeCover(projected, clueSteps, request.searchBudget)
+	}
+	_, rejected, err := p.constructPairWitness(projected, 0, clueSteps, request.meaning, request.format, request.searchBudget)
+	if errors.Is(err, errSearchBudget) {
+		return iocontracts.ProbeUnknownBudget, nil
+	}
+	if err != nil {
+		return iocontracts.ProbeNotRun, err
+	}
+	if rejected != nil {
+		return iocontracts.ProbeNone, nil
+	}
+	return iocontracts.ProbeMeasured, nil
+}
+
 // projection returns the once-projected answers of one cell.
 func (p *constructionPass) projection(category iocontracts.TargetCategory, meaning iocontracts.AnswerMeaning, format iocontracts.AnswerFormat) (*projection, error) {
 	key := projectionKey{category: category, meaning: meaning, format: format}
@@ -183,6 +223,89 @@ func (p *constructionPass) canAttempt() bool {
 
 func (p *constructionPass) takeAttempt() {
 	p.attempts++
+}
+
+// constructPairWitness constructs a distance answer. The clue search runs over
+// the target's non-pair projection, then the decided chain is re-projected
+// against each reference set its clues bound. The pair projection is the
+// authority on cover and necessity, so a chain that covered the area answer but
+// not the distance answer is rejected and the next reference is tried.
+func (p *constructionPass) constructPairWitness(base *projection, witness, clueSteps int, meaning iocontracts.AnswerMeaning, format iocontracts.AnswerFormat, searchBudget int) (iocontracts.TaskDefinition, *rejection, error) {
+	if clueSteps < 2 {
+		// One clue step cannot state both the clue and the reference condition
+		// a pair answer reads.
+		return iocontracts.TaskDefinition{}, &rejection{
+			reason: "answer_reference_missing",
+			detail: "a pair answer needs a clue with a reference condition",
+		}, nil
+	}
+	chain, _, rejected, err := p.searchCover(base, witness, clueSteps, searchBudget)
+	if err != nil || rejected != nil {
+		return iocontracts.TaskDefinition{}, rejected, err
+	}
+	// The base projection's harvests are area tasks, not pair tasks. They must
+	// not fill the pair request's quota.
+	p.pendingHarvests = nil
+	possible := base.all()
+	ordered := canonicalChain(possible, chain)
+	bindings := chainBindings(base, possible, ordered)
+	var lastRejected *rejection
+	for _, clue := range ordered {
+		reference, ok := referenceOfCheck(clue.fact.check)
+		if !ok {
+			continue
+		}
+		// A pair answer that reads a named reference set records the set label,
+		// not a reference clue, and 04 does not render that form yet. The
+		// implemented pair form reads the set an ordinary clue binds.
+		if clue.fact.namedSet != nil || reference.ValueKind == "reference_set" {
+			continue
+		}
+		members, err := p.graph.referenceSetFor(reference, bindings)
+		if err != nil || len(members) == 0 {
+			continue
+		}
+		pairProjected, err := projectPairAnswers(p.graph, base.category, meaning, format, reference, members)
+		if err != nil {
+			continue
+		}
+		pairProjected.rankAware = base.rankAware
+		if chainStatesNumericAnswer(ordered, pairProjected, witness) {
+			continue
+		}
+		definition, rejected, err := p.definitionFor(pairProjected, witness, ordered, possible)
+		if err != nil {
+			return iocontracts.TaskDefinition{}, nil, err
+		}
+		if rejected != nil {
+			lastRejected = rejected
+			continue
+		}
+		return definition, nil, nil
+	}
+	if lastRejected != nil {
+		return iocontracts.TaskDefinition{}, lastRejected, nil
+	}
+	return iocontracts.TaskDefinition{}, &rejection{
+		reason: "answer_reference_missing",
+		detail: "the chain binds no reference set a pair answer can read",
+	}, nil
+}
+
+// chainStatesNumericAnswer reports whether any clue print includes the pair
+// answer's number. The ordinary witness filter runs over the base projection's
+// answer, so the pair answer is checked again after the chain is decided.
+func chainStatesNumericAnswer(chain []evaluatedClue, projected *projection, witness int) bool {
+	answerText := numericAnswerText(projected.answerValue(witness))
+	if answerText == "" {
+		return false
+	}
+	for _, clue := range chain {
+		if factStatesValue(clue.fact, answerText) {
+			return true
+		}
+	}
+	return false
 }
 
 // constructWitness searches for a chain of exactly clueCount clues and returns
@@ -581,6 +704,14 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		stateScope = iocontracts.StateScopeFinal
 	}
 	referenceClueID, referenceSetLabel := p.referenceClueID(chain, projected, bindings)
+	if projected.support.pair && referenceClueID == nil {
+		// The implemented pair form names a reference clue. A named-set pair
+		// records reference_set_label instead and is a later constructor form.
+		return iocontracts.TaskDefinition{}, &rejection{
+			reason: "answer_reference_missing",
+			detail: "a pair answer's chain binds no ordinary reference clue",
+		}, nil
+	}
 	answerParameter := p.answerParameter(projected, witness)
 	goldAnswer := projected.answerValue(witness)
 	if rankValue != nil {

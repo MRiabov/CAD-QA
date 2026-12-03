@@ -238,6 +238,9 @@ func answerSupportFor(category iocontracts.TargetCategory, meaning iocontracts.A
 		return answerSupport{valueKind: answerScalar, measurement: iocontracts.MeasureLength, unit: iocontracts.UnitMillimetre, evidenceRule: "length"}, true
 	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetSolidState:
 		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureFaceCount, unit: iocontracts.UnitUnitless, evidenceRule: "face_count"}, true
+	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetFace:
+		// A face's count is its number of boundary edges (capability-coverage.md).
+		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureEdgeCount, unit: iocontracts.UnitUnitless, evidenceRule: "edge_count"}, true
 	case meaning == iocontracts.AnswerCount && category == iocontracts.TargetCadQuerySelectorResult:
 		return answerSupport{valueKind: answerInteger, measurement: iocontracts.MeasureSelectedCount, unit: iocontracts.UnitUnitless, evidenceRule: "selected_count"}, true
 	case meaning == iocontracts.AnswerMembership && category == iocontracts.TargetSolidState:
@@ -300,9 +303,10 @@ func answerMeaningsFor(category iocontracts.TargetCategory) []iocontracts.Answer
 }
 
 // searchableAnswerMeaningsFor is the answer meanings the clue search can
-// construct for a category. A pair answer (Distance, pair Angle) depends on a
-// reference set a clue bound and is constructed through a pinned chain, not the
-// search; identity needs at least five real options for a choice pool.
+// construct for a category. A pair distance depends on a reference set a clue
+// bound and is constructed through the pair path, not the ordinary search; a
+// face–axis angle has a non-pair form, so it stays searchable. Identity needs at
+// least five real options for a choice pool.
 func searchableAnswerMeaningsFor(category iocontracts.TargetCategory, candidates int) []iocontracts.AnswerMeaning {
 	meanings := make([]iocontracts.AnswerMeaning, 0, 8)
 	for _, meaning := range answerMeaningsFor(category) {
@@ -310,7 +314,7 @@ func searchableAnswerMeaningsFor(category iocontracts.TargetCategory, candidates
 			continue
 		}
 		support, ok := answerSupportFor(category, meaning)
-		if ok && support.pair {
+		if ok && support.pair && meaning != iocontracts.AnswerAngle {
 			continue
 		}
 		meanings = append(meanings, meaning)

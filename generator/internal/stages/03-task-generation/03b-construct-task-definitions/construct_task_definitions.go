@@ -34,8 +34,13 @@ import (
 // adds the aggregated read of a named reference set, so a v13 definition
 // cannot state one. Version 15 fixes the provenance discriminator for a
 // CadQuery profile expression: a v14 definition can carry a value the renderer
-// does not recognize.
-const ConstructorVersion = "03b-m3-v15"
+// does not recognize. Version 16 adds the face-axis angle search, Count on a
+// face, and the distance pair search, so a v15 definition set cannot contain
+// the tasks those forms produce. Version 17 filtered a named-set reader whose
+// declaration printed the answer value; that filter was a false positive
+// (DS-ADR-29), so version 18 restores the v16 reader set and leaves the answer
+// scan advisory in 05.
+const ConstructorVersion = "03b-m3-v18"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool

@@ -528,6 +528,20 @@ func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow
 		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
 			t.Fatalf("task %s count answer is not an integer", row.TaskID)
 		}
+	case iocontracts.AnswerDistance:
+		if row.GoldAnswer.ValueKind != "number" || row.GoldAnswer.NumberText == nil {
+			t.Fatalf("task %s distance answer is not a number", row.TaskID)
+		}
+		if definition.ReferenceClueID == nil {
+			t.Fatalf("task %s distance answer has no reference clue", row.TaskID)
+		}
+	case iocontracts.AnswerAngle:
+		if row.GoldAnswer.ValueKind != "number" || row.GoldAnswer.NumberText == nil {
+			t.Fatalf("task %s angle answer is not a number", row.TaskID)
+		}
+		if definition.AnswerParameter == nil && definition.ReferenceClueID == nil {
+			t.Fatalf("task %s angle answer has neither an axis nor a reference clue", row.TaskID)
+		}
 	case iocontracts.AnswerRank:
 		if row.GoldAnswer.ValueKind != "integer" || row.GoldAnswer.Integer == nil {
 			t.Fatalf("task %s rank answer is not an integer", row.TaskID)

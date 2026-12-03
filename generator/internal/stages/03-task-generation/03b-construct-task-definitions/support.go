@@ -479,14 +479,42 @@ func supportReasonFor(value iocontracts.SupportValue, step int, scope iocontract
 		if step == 1 && smallestCount(counts) > 1 {
 			return iocontracts.SupportReasonStepTooLow, nil
 		}
+	case iocontracts.SupportAnswerMeaning:
+		meaning := iocontracts.AnswerMeaning(value.Value)
+		// A distance answer reads a reference set a clue bound, so it needs a
+		// clue and a reference condition before the answer step.
+		if meaning == iocontracts.AnswerDistance && step < 3 {
+			return iocontracts.SupportReasonReferenceEntity, nil
+		}
+		if step == 1 && !meaningHasSingleCandidate(meaning, censuses) {
+			return iocontracts.SupportReasonStepTooLow, nil
+		}
 	case iocontracts.SupportClueReductionForm:
-		if (value.Value == string(iocontracts.ReductionSelectedInEarlierClue) ||
-			value.Value == string(iocontracts.ReductionNamedReferenceSet)) && step < 2 {
+		if value.Value == string(iocontracts.ReductionSelectedInEarlierClue) && step < 3 {
+			// The earlier clue, the reader, and the answer step are three steps.
 			return iocontracts.SupportReasonPriorCandidates, nil
+		}
+		if value.Value == string(iocontracts.ReductionNamedReferenceSet) && step < 3 {
+			// A declaration, a set clue, and a reader are three steps.
+			return iocontracts.SupportReasonPriorCandidates, nil
+		}
+		if value.Value == string(iocontracts.ReductionAggregated) && step < 4 {
+			// A base reference, its aggregation condition, and the answer step
+			// follow the clue that names the reference.
+			return iocontracts.SupportReasonReferenceEntity, nil
+		}
+		if value.Value == string(iocontracts.ReductionFiltered) && step < 2 {
+			// A filtered reference states one further condition, so it cannot
+			// fit in a one-step task.
+			return iocontracts.SupportReasonReferenceEntity, nil
 		}
 	case iocontracts.SupportClueType:
 		if value.Value == string(iocontracts.ClueComparison) && step < 2 {
 			return iocontracts.SupportReasonPriorCandidates, nil
+		}
+		if value.Value == string(iocontracts.ClueRelation) && step < 2 {
+			// A relation clue always names a reference entity.
+			return iocontracts.SupportReasonReferenceEntity, nil
 		}
 	case iocontracts.SupportAnswerFormat:
 		reachable, err := formatReachable(iocontracts.AnswerFormat(value.Value), scope)
@@ -497,7 +525,65 @@ func supportReasonFor(value iocontracts.SupportValue, step int, scope iocontract
 			return iocontracts.SupportReasonFormatIncompatible, nil
 		}
 	}
+	// A step above the cell's census bound is structurally out of reach: the
+	// target's distinct answers support only m-1 necessary clues, and the
+	// reference conditions and answer step are added on top
+	// (task-structure.md section 2.2).
+	if maxStep, ok := supportStepBound(value, censuses); ok && step > maxStep {
+		return iocontracts.SupportReasonStepTooHigh, nil
+	}
 	return iocontracts.SupportReasonNoValidConstruction, nil
+}
+
+// supportStepBound is the highest step any fixture census allows for one
+// dimension value. A clue type or reduction form is bounded by the highest
+// task any census can construct; a category, meaning, or format is bounded by
+// the cell that carries it.
+func supportStepBound(value iocontracts.SupportValue, censuses []iocontracts.ProgramCapabilityCensus) (int, bool) {
+	highest := 0
+	found := false
+	for _, census := range censuses {
+		for _, bound := range census.MaxTaskReasoningStepCount {
+			matches := false
+			switch value.Dimension {
+			case iocontracts.SupportTargetCategory:
+				matches = string(bound.TargetCategory) == value.Value
+			case iocontracts.SupportAnswerMeaning:
+				matches = string(bound.AnswerMeaning) == value.Value
+			case iocontracts.SupportAnswerFormat:
+				format, err := nativeAnswerFormat(bound.AnswerMeaning)
+				matches = err == nil && string(format) == value.Value
+			default:
+				matches = true
+			}
+			if !matches {
+				continue
+			}
+			found = true
+			if bound.MaxSteps > highest {
+				highest = bound.MaxSteps
+			}
+		}
+	}
+	return highest, found
+}
+
+// meaningHasSingleCandidate reports whether some target category that can
+// carry the meaning has at most one candidate in a fixture. A one-step task is
+// the direct binding of a single entity; without one, the meaning needs a clue
+// and the cell is below the step floor.
+func meaningHasSingleCandidate(meaning iocontracts.AnswerMeaning, censuses []iocontracts.ProgramCapabilityCensus) bool {
+	for _, census := range censuses {
+		for category, count := range census.EntityCounts {
+			if count != 1 {
+				continue
+			}
+			if _, ok := answerSupportFor(category, meaning); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // categoryCounts is the entity count every fixture census reports for one

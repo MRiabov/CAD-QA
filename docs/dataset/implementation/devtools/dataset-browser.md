@@ -340,8 +340,9 @@ the unsupported cells into **open gaps** and **not expected to support**. An
 open gap is a reason the constructor can still close: `no_valid_construction`,
 `unknown_budget`, or an unrecognised reason. A structural reason cannot be
 supported by definition: `task_reasoning_step_count_too_low`,
-`prior_candidates_required`, `reference_entity_required`,
-`answer_format_incompatible`, `target_not_identifiable`, or `ambiguous_target`.
+`task_reasoning_step_count_too_high`, `prior_candidates_required`,
+`reference_entity_required`, `answer_format_incompatible`,
+`target_not_identifiable`, or `ambiguous_target`.
 The reason-code meanings are in
 [`task-step-support.md`](../task-step-support.md#the-produced-table).
 

@@ -67,6 +67,9 @@ type Output struct {
 	ReleaseTableSHA256 iocontracts.Sha256
 	TaskCount          int
 	FailureCount       int
+	// Advisories are non-blocking release-table findings. The run layer logs
+	// them; they do not change the release rows or the manifest (DS-ADR-29).
+	Advisories []string
 }
 
 // Run validates the release and writes it atomically.
@@ -92,7 +95,8 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if err := validateTable(table, completeness); err != nil {
+	advisories, err := validateTable(table, completeness)
+	if err != nil {
 		return Output{}, err
 	}
 	if err := reconcile(input, table, failures); err != nil {
@@ -290,6 +294,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		ReleaseTableSHA256: tableHash,
 		TaskCount:          len(table),
 		FailureCount:       len(failures),
+		Advisories:         advisories,
 	}, nil
 }
 

@@ -234,3 +234,75 @@ func supportWritePart[T any](t *testing.T, path string, rows []T) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
+
+// TestSupportReasonUsesTheCensusStepBound pins the structural upper bound: a
+// cell above the highest step its census allows is too_high, not an open
+// construction gap. The lower-bound and reference reasons keep their existing
+// precedence.
+func TestSupportReasonUsesTheCensusStepBound(t *testing.T) {
+	censuses := []iocontracts.ProgramCapabilityCensus{{
+		EntityCounts: map[iocontracts.TargetCategory]int{
+			iocontracts.TargetSolidState: 1,
+			iocontracts.TargetFace:       6,
+			iocontracts.TargetEdge:       8,
+		},
+		MaxTaskReasoningStepCount: []iocontracts.TaskStepBound{
+			{TargetCategory: iocontracts.TargetSolidState, AnswerMeaning: iocontracts.AnswerCount, MaxSteps: 1},
+			{TargetCategory: iocontracts.TargetSolidState, AnswerMeaning: iocontracts.AnswerExtent, MaxSteps: 1},
+			{TargetCategory: iocontracts.TargetFace, AnswerMeaning: iocontracts.AnswerArea, MaxSteps: 5},
+			{TargetCategory: iocontracts.TargetFace, AnswerMeaning: iocontracts.AnswerDistance, MaxSteps: 5},
+		},
+	}}
+	cases := []struct {
+		name  string
+		value iocontracts.SupportValue
+		step  int
+		want  iocontracts.SupportReason
+	}{
+		{
+			name:  "solid state above its one answer",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportTargetCategory, Value: string(iocontracts.TargetSolidState)},
+			step:  2,
+			want:  iocontracts.SupportReasonStepTooHigh,
+		},
+		{
+			name:  "extent above its solid-state answer",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportAnswerMeaning, Value: string(iocontracts.AnswerExtent)},
+			step:  2,
+			want:  iocontracts.SupportReasonStepTooHigh,
+		},
+		{
+			name:  "clue type above every constructible step",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportClueType, Value: string(iocontracts.ClueProvenance)},
+			step:  6,
+			want:  iocontracts.SupportReasonStepTooHigh,
+		},
+		{
+			name:  "distance below its reference condition",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportAnswerMeaning, Value: string(iocontracts.AnswerDistance)},
+			step:  2,
+			want:  iocontracts.SupportReasonReferenceEntity,
+		},
+		{
+			name:  "length below the step a clue needs",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportAnswerMeaning, Value: string(iocontracts.AnswerLength)},
+			step:  1,
+			want:  iocontracts.SupportReasonStepTooLow,
+		},
+		{
+			name:  "category no fixture carries",
+			value: iocontracts.SupportValue{Dimension: iocontracts.SupportTargetCategory, Value: string(iocontracts.TargetCadQuerySelectorResult)},
+			step:  1,
+			want:  iocontracts.SupportReasonTargetNotIdentifiable,
+		},
+	}
+	for _, testCase := range cases {
+		got, err := supportReasonFor(testCase.value, testCase.step, iocontracts.ScopeP1, censuses)
+		if err != nil {
+			t.Fatalf("%s: %v", testCase.name, err)
+		}
+		if got != testCase.want {
+			t.Fatalf("%s: reason = %s, want %s", testCase.name, got, testCase.want)
+		}
+	}
+}

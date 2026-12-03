@@ -8,6 +8,7 @@
       "fixture_id": "circle-loft-bore",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_profile",
         "cadquery_workplane",
         "feature_added_region"
@@ -28,6 +29,7 @@
       "fixture_id": "polyline-bracket",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_workplane",
         "feature_added_region"
       ],
@@ -47,6 +49,7 @@
       "fixture_id": "cylinder-loft-counterbore",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_profile",
         "cadquery_workplane",
         "feature_added_region"
@@ -67,6 +70,7 @@
       "fixture_id": "box-intersect-extruded-circle",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_profile",
         "cadquery_workplane",
         "feature_added_region"
@@ -87,6 +91,7 @@
       "fixture_id": "two-circle-loft",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_profile",
         "cadquery_workplane",
         "feature_added_region"
@@ -107,6 +112,7 @@
       "fixture_id": "gusseted-lattice",
       "capabilities": [
         "several_solid_states",
+        "pair_relation",
         "cadquery_profile",
         "feature_added_region"
       ],

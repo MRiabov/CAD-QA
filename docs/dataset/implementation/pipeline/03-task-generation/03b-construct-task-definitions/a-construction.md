@@ -179,7 +179,13 @@ reduced member is not the whole set, so a comparison against it is not the
 existential comparison the direct reader states.
 
 The declaration count, the set-clue cap, and the reader vocabulary are part of
-`constructor_version`. A pair answer that reads a named set records
+`constructor_version`. A set declaration and its set clues are not filtered
+against the answer value
+([`DS-ADR-29`](../../../../decisions.md#ds-adr-29--answer-freedom-is-advisory-and-the-constructor-owns-derivable-leaks)):
+a set condition constrains the set's members, not the target, so it cannot
+derive the answer, and the release answer scan is advisory. The target-clue
+filter and the pair-chain check remain, because those are the clues that can
+state the answer. A pair answer that reads a named set records
 `reference_set_label`; the constructor currently produces the clue read, not
 that answer form.
 
@@ -188,6 +194,23 @@ one condition the reference phrase names, the reduction form, and the
 aggregation or state scope that form needs. The resolved set is evaluation
 state, carried in the clue result as evidence, so a definition's identity does
 not depend on which entities a graph happened to contain.
+
+A **pair answer** (`Distance`, or an `Angle` between two entities) is
+constructed by the search, not only by a pinned oracle chain. The search first
+finds a chain over the target's non-pair projection; each clue that binds a
+reference is a candidate answer reference. The chain is then re-projected
+against that set, and the pair projection decides cover and necessity. A chain
+whose pair answers do not cover the witness, whose clues are not necessary under
+the pair answers, or whose clue text states the pair value is rejected. The
+accepted definition records the reference clue in `reference_clue_id`, and its
+answer evidence names the target, the nearest member, and the measurement row
+or derived rule (`b-answer-semantics.md`). A face–axis `Angle` is not a pair:
+the question names the axis, and the ordinary search projection resolves it.
+
+`Count` reads the entity count the target carries: `face_count` on a solid
+state, `edge_count` on a face, and `selected_count` on a CadQuery selector
+result. The question renders the counted entity from the evidence rule, so a
+face count asks for its edges rather than its faces.
 
 A clue with no reference has no clue reduction form. A property clue that refers
 to another entity is two clues and is split into two list items.

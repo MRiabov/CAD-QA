@@ -37,7 +37,8 @@ gate. No external benchmark set is supplied: it is a P1 input.
   unique `task_id`; every row's `definition_sha256` equals the definition it
   projects, so the review ledger can join it;
 - `prompt_sha256` matches the test's recomputation from `prompt` for every row,
-  and no authored prompt part contains the gold answer;
+  and the answer-freedom scan records, but does not refuse, a row whose authored
+  prompt prints the answer (`DS-ADR-29`);
 - `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
 - every multiple-choice row has at least five entries, labels contiguous from
   `A`, candidates non-empty and distinct, `gold_answer.label` among the labels,
@@ -92,15 +93,15 @@ check: a repeated answer value under `same_answer`, a gap in the labels, a label
 outside `A` to `G`, a gold label absent from the pool, and a correct label whose
 value disagrees with the evidence set.
 
-`test_05_answer_freedom` — the answer-freedom check covers the frame line, the
+`test_05_answer_freedom` — the answer-freedom scan covers the frame line, the
 question, and the clue list, and not the program text or the choice list. A
 numeric answer that is one of the program's literals passes; the same value in
-the question or in a clue line blocks, with the row named. An answer of `12`
-does not match a `120` in the text. A multiple-choice row passes with its gold
-label and value in the choice list, and blocks when the question states the
-choice value behind the label. A prompt with no fenced block is checked whole,
-so the
-rule does not depend on the shell always rendering a program.
+the question or in a clue line returns an advisory naming the row, and the
+export continues (`DS-ADR-29`). An answer of `12` does not match a `120` in the
+text. A multiple-choice row passes with its gold label and value in the choice
+list; a question that states the choice value behind the label returns an
+advisory. A prompt with no fenced block is checked whole, so the rule does not
+depend on the shell always rendering a program.
 
 `test_05_answer_hash_is_not_recomputed` — changing a non-answer column leaves
 `answer_sha256` unchanged, and changing the answer text changes

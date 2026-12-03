@@ -17,7 +17,7 @@ const SupportSchemaVersion = "cadqa-task-support-v2"
 // SupportDerivationVersion identifies the derivation that produced a table. A
 // change to the probe or to the reason assignment bumps it, because a rerun
 // with the same version must produce byte-identical rows.
-const SupportDerivationVersion = "support-derivation-v2"
+const SupportDerivationVersion = "support-derivation-v3"
 
 // SupportVocabularyVersion identifies the implemented scope's value set.
 const SupportVocabularyVersion = "support-vocabulary-v1"
@@ -52,6 +52,7 @@ type SupportReason string
 
 const (
 	SupportReasonStepTooLow            SupportReason = "task_reasoning_step_count_too_low"
+	SupportReasonStepTooHigh           SupportReason = "task_reasoning_step_count_too_high"
 	SupportReasonPriorCandidates       SupportReason = "prior_candidates_required"
 	SupportReasonReferenceEntity       SupportReason = "reference_entity_required"
 	SupportReasonFormatIncompatible    SupportReason = "answer_format_incompatible"
@@ -68,6 +69,7 @@ const (
 // reason applies, the first one is written.
 var supportReasonOrder = []SupportReason{
 	SupportReasonStepTooLow,
+	SupportReasonStepTooHigh,
 	SupportReasonPriorCandidates,
 	SupportReasonReferenceEntity,
 	SupportReasonFormatIncompatible,

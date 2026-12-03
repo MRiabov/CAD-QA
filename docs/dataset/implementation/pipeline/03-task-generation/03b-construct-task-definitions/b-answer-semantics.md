@@ -179,7 +179,7 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Distance | The smallest `distance` between the bound target and any member of `reference_set`; a single-member set supplies that member. It is the measured residue row or the derived vertex/straight-edge predicate (`DS-REQ-41`). | The `distance` measurement row for that pair, or the derived rule and its primitive references. |
 | Angle | The derived angle for the form the definition names, with the convention in `graph-content.md`. | The derived rule and its primitive references. |
 | Rank | The target's 1-based position in the penultimate answer candidate set, ordered by the declared measurement and direction. | The ranked set, each member's ordering measurement, and the target. |
-| Count | The number of entities in the bound set. | Set size. |
+| Count | The number of entities in the bound set: `face_count` on a solid state, `edge_count` on a face, and `selected_count` on a CadQuery selector result. | The integer measurement row. |
 | Membership | Inside or outside, from the point probe. | Probe classification. |
 | Position | The declared point: face area centroid, edge length centroid, vertex point, added/removed material center of mass, or solid state center of mass. | Kernel point or graph centroid. |
 | Extent | The minimum and maximum corner of the bounding box in the program frame. | Graph bounding box. |
@@ -208,7 +208,10 @@ null `reference_clue_id`, or one whose clue bound no set, is rejected with
 `answer_reference_missing`, not resolved. The answer evidence names the target,
 the reference member the pair read, and the measurement row or, for a derived
 predicate, the rule and its primitive references, so the answer is reproducible
-from the artifact and the rule.
+from the artifact and the rule. The clue search constructs the chain and then
+re-projects every candidate reference set as the pair answer; the pair
+projection, not the target's default projection, decides cover and necessity
+(`a-construction.md`).
 
 `answer_parameter` is null for every meaning that declares nothing. It carries
 the declared point kind for a position, the point for a membership, the category

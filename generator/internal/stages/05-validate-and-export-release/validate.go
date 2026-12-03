@@ -25,25 +25,37 @@ const seamDefinitionPhrase = "A seam that a curved surface uses to close on itse
 // (prompt-content.md section 1.1).
 const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x direction is its local +x axis"
 
-// validateTable enforces the release-table rules the skeleton mode keeps.
-func validateTable(table iocontracts.ReleaseTable, completeness []iocontracts.GraphCompletenessReport) error {
+// validateTable enforces the release-table rules the skeleton mode keeps. The
+// answer-freedom scan is advisory (DS-ADR-29): a row whose authored prompt
+// prints the answer value returns a message, and the export continues.
+func validateTable(table iocontracts.ReleaseTable, completeness []iocontracts.GraphCompletenessReport) ([]string, error) {
 	if len(table) == 0 {
-		return fmt.Errorf("release table validation: release has no rows")
+		return nil, fmt.Errorf("release table validation: release has no rows")
 	}
 	familySplits := map[string]iocontracts.Split{}
+	advisories := make([]string, 0)
 	for _, row := range table {
+		if answerAppearsInPrompt(row) {
+			advisories = append(advisories, fmt.Sprintf(
+				"task %s: the authored prompt prints the answer %q; this is advisory (DS-ADR-29)",
+				row.TaskID, canonicalAnswerText(row.GoldAnswer),
+			))
+		}
 		if err := validateRow(row); err != nil {
-			return fmt.Errorf("release table validation: task %s: %w", row.TaskID, err)
+			return nil, fmt.Errorf("release table validation: task %s: %w", row.TaskID, err)
 		}
 		if previous, ok := familySplits[row.CadevolveProgramFamilyID]; ok && previous != row.Split {
-			return fmt.Errorf(
+			return nil, fmt.Errorf(
 				"split isolation: family %s is in both %s and %s",
 				row.CadevolveProgramFamilyID, previous, row.Split,
 			)
 		}
 		familySplits[row.CadevolveProgramFamilyID] = row.Split
 	}
-	return validateCompleteness(completeness)
+	if err := validateCompleteness(completeness); err != nil {
+		return nil, err
+	}
+	return advisories, nil
 }
 
 func validateRow(row iocontracts.ReleaseRow) error {
@@ -63,9 +75,6 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if row.AnswerMeaning == iocontracts.AnswerWorkplaneState &&
 		!strings.Contains(row.Prompt, cadQueryWorkplaneFrameDefinitionPhrase) {
 		return fmt.Errorf("CadQuery workplane state prompt has no frame definition")
-	}
-	if answerAppearsInPrompt(row) {
-		return fmt.Errorf("prompt contains the gold answer")
 	}
 	if err := validateDecimalNotation(row); err != nil {
 		return err

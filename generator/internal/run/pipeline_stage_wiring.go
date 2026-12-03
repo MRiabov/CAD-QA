@@ -579,6 +579,12 @@ func (e *environment) pipelineStage05(ctx context.Context) (pipelineStageResult,
 	if err != nil {
 		return pipelineStageResult{}, err
 	}
+	for _, advisory := range result.Advisories {
+		e.logger.Warn("05 answer-freedom advisory",
+			"pipeline_stage", iocontracts.Stem05ValidateAndExportRelease,
+			"detail", advisory,
+		)
+	}
 	return pipelineStageResult{
 		RowCount: int64(result.TaskCount),
 		Outputs:  map[string]string{"release": result.ReleasePath, "release_id": result.ReleaseID},

@@ -67,7 +67,8 @@ release rows are written.
 
 | Validation check | `skeleton` (P0-W2) | `full` (P0-W5/W6, P1) |
 |---|---|---|
-| Release table validation, answer-freedom, projection rechecks, split isolation | enforced | enforced |
+| Release table validation, projection rechecks, split isolation | enforced | enforced |
+| Answer-freedom scan ([`DS-ADR-29`](../decisions.md#ds-adr-29--answer-freedom-is-advisory-and-the-constructor-owns-derivable-leaks)) | reported | reported |
 | Failure-partition merge and count reconciliation | enforced | enforced |
 | `graph_completeness` | enforced | enforced |
 | `release-checks.yaml` checks | only the checks the file lists; the W2 fixture lists none | every check in the file |
@@ -81,6 +82,13 @@ R-16 claim. `P0-W5` supplies the support table, `P0-W6` supplies the review
 gate, and `P1-W2` supplies the benchmark set and the transfer overlap. The
 `full` validation mode requires the support table, so it cannot silently omit a
 check the skeleton skips.
+
+The answer-freedom scan is advisory under both validation modes
+([`DS-ADR-29`](../decisions.md#ds-adr-29--answer-freedom-is-advisory-and-the-constructor-owns-derivable-leaks)).
+A row whose authored prompt prints the answer value is named in a warning and
+the export continues. The constructor's target-clue filter, its pair-chain
+check, and `shortcut_resistance` decide whether the answer is derivable; the
+scan is a reviewer pointer, not a leak decision.
 
 A `full` policy may declare `review_gate: skipped` when the review gate's inputs
 cannot exist yet, as a fresh dev sample's cannot. The check rows still run and

@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-support-gaps
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v15
+  to: 03b-m3-v16
+when:
+  all: true
+reason: >-
+  the constructor adds the face-axis Angle search, Count on a face, and the
+  Distance pair search, so a v15 definition set cannot contain the tasks those
+  forms produce over the same graph.

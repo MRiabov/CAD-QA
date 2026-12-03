@@ -69,7 +69,15 @@ and its evidence names the target, the nearest member, and the measurement row.
 A distance or angle task whose definition has a null `reference_clue_id`, or
 whose named clue bound no set, is rejected with `answer_reference_missing`, not
 resolved to zero. A reference set holding one member supplies that member. The
-distance comes from the graph, so the resolver never calls the kernel.
+distance comes from the graph, so the resolver never calls the kernel. The
+clue search, not only a pinned oracle chain, constructs the chain and
+re-projects each bound reference set as the pair answer; the pair projection
+decides cover and necessity, and a chain whose clue states the pair value is
+rejected.
+
+`test_03b_count_on_face_reads_edge_count` — Count on a face target reads the
+stored `edge_count`, and the question renders `edges`, not `faces`. A solid
+state still reads `face_count` and a CadQuery selector result `selected_count`.
 
 `test_03b_provenance_expression` — a provenance clue's check carries a typed
 operation or CadQuery profile expression (method, order, program line, or
@@ -96,7 +104,8 @@ expression before `03b` exists.
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
 | `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
-| `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set. |
+| `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set; `TestSupportTableOverCoverageFixtures` pins that the pair search observes distance at steps 3–5 on the coverage fixtures. |
+| `test_03b_count_on_face_reads_edge_count` | `Test03bCountOnFaceReadsTheEdgeCount` pins the face count measurement and answer values. |
 | `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or CadQuery profile expression. |
 
 ## What this does not prove

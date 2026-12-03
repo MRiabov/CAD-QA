@@ -128,14 +128,14 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			if request.attemptBudget < 1 || !pass.canAttempt() {
 				continue
 			}
-			projected, projectionErr := pass.projection(request.category, request.meaning, request.format)
+			projected, projectionErr := pass.requestProjection(request)
 			if projectionErr != nil {
 				outcome.failures = append(outcome.failures, failureRecord(program, "internal", projectionErr.Error()))
 				continue
 			}
 			pass.takeAttempt()
 			clueSteps := request.steps - answerStepCount(request.meaning)
-			status, probeErr := pass.probeCover(projected, clueSteps, request.searchBudget)
+			status, probeErr := pass.probeRequestCover(projected, request, clueSteps)
 			if probeErr != nil {
 				return outcome, probeErr
 			}
@@ -171,7 +171,7 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			})
 			continue
 		}
-		projected, projectionErr := pass.projection(request.category, request.meaning, request.format)
+		projected, projectionErr := pass.requestProjection(request)
 		if projectionErr != nil {
 			if errors.Is(projectionErr, errNoAnswerableCandidate) {
 				outcome.stops = append(outcome.stops, requestStop{
@@ -315,7 +315,14 @@ func constructProgramOnGraph(program ProgramGraph, input Input, graph *graphView
 			attempted++
 			outcome.memoSearches++
 			pass.currentWanted = wanted
-			definition, rejected, constructErr := pass.constructWitness(projected, witness, clueSteps, request.searchBudget)
+			var definition iocontracts.TaskDefinition
+			var rejected *rejection
+			var constructErr error
+			if pairSearchMeaning(request.meaning) {
+				definition, rejected, constructErr = pass.constructPairWitness(projected, witness, clueSteps, request.meaning, request.format, request.searchBudget)
+			} else {
+				definition, rejected, constructErr = pass.constructWitness(projected, witness, clueSteps, request.searchBudget)
+			}
 			pass.memo.store(key, memoEntryFor(definition, rejected, constructErr, effectiveSearchCap))
 			for _, harvestedDefinition := range pass.pendingHarvests {
 				if harvestAccepted >= request.harvestCap {

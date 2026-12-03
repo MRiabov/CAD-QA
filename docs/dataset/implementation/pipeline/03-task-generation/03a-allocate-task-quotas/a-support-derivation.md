@@ -154,11 +154,21 @@ from
 |---|---|
 | A target category no fixture census contains | `target_not_identifiable` |
 | A step-1 target category with more than one candidate in every fixture | `task_reasoning_step_count_too_low` |
+| A step-1 answer meaning no fixture realizes with a single candidate | `task_reasoning_step_count_too_low` |
+| A cell above the highest step its fixture census allows | `task_reasoning_step_count_too_high` |
 | `comparison` below step 2 | `prior_candidates_required` |
-| `selected_in_earlier_clue` below step 2 | `prior_candidates_required` |
+| `selected_in_earlier_clue` or `named_reference_set` below step 3 | `prior_candidates_required` |
+| `filtered` below step 2, `relation` below step 2, or `aggregated` below step 4 | `reference_entity_required` |
+| A distance answer below step 3 | `reference_entity_required` |
 | An answer format no in-scope answer meaning uses | `answer_format_incompatible` |
 | A cell that produced no definition with at least one candidate unresolved | `unknown_budget` |
 | Everything else | `no_valid_construction` |
+
+The upper bound is the census's own `MaxTaskReasoningStepCount` for the cell,
+not a second grammar model. A category, meaning, or format is bounded by the
+highest bound that carries it; a clue type or reduction form is bounded by the
+highest task any census can construct. A cell above that bound is structural,
+so the browser does not report it as an open construction gap.
 
 `unknown_budget` is not `no_valid_construction`. The derivation runs the same
 request the fill runs, and a request that stopped on the cover-search cap has

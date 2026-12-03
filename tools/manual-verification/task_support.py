@@ -38,6 +38,7 @@ SUPPORT_DIMENSION_ORDER = (
 STRUCTURAL_REASONS = frozenset(
     {
         "task_reasoning_step_count_too_low",
+        "task_reasoning_step_count_too_high",
         "prior_candidates_required",
         "reference_entity_required",
         "answer_format_incompatible",

@@ -241,6 +241,7 @@ sorted fixture program hashes. The file SHA-256 is the artifact identity.
 is supported. Unsupported rows use one of:
 
 - `task_reasoning_step_count_too_low`;
+- `task_reasoning_step_count_too_high`;
 - `prior_candidates_required`;
 - `reference_entity_required`;
 - `answer_format_incompatible`;
@@ -250,6 +251,16 @@ is supported. Unsupported rows use one of:
 
 The list is a precedence order: when more than one reason applies to a cell, the
 row carries the first one, so the table is deterministic.
+
+`task_reasoning_step_count_too_high` is structural. The target's distinct
+answers support at most `m - 1` necessary clues, and each clue may add a
+reference condition before the answer step
+([`task-structure.md`](../requirements/task-structure.md#22-task-clue)). A cell
+above the highest step any fixture census allows is therefore out of reach, not
+a construction gap. `task_reasoning_step_count_too_low` is its lower-bound
+counterpart: a one-step task is the direct binding of a single entity, so a
+category or meaning that every fixture realizes with several candidates needs a
+clue.
 
 `no_valid_construction` is an observation about the coverage fixture set, not a
 scope statement, and it is written only when the search reached a decision on
