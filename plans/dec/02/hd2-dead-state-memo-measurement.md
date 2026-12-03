@@ -100,10 +100,9 @@ Completed step-9 cells from the 1,024-fact run (`3f7a…`, `64071…`, `330a…`
 have zero or near-zero memo hits; the failed witnesses hit the cap in both
 modes. The memo does not unlock any of them.
 
-A synthetic duplicate-order fixture (the committed
-`TestCoverSearchDeadStateMemoPrunesEquivalentStates`) goes from 48 to 37
-expansions (1.3×). That is the shape the memo needs, and it is not the shape of
-the measured real cells.
+A synthetic duplicate-order fixture built for the measurement goes from 48 to
+37 expansions (1.3×). That is the shape the memo needs, and it is not the shape
+of the measured real cells.
 
 ## Conclusion
 
