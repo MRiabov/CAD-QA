@@ -1195,12 +1195,17 @@ relation, comparison, or measured angle. The persisted definition carries
 `reference_sets` with the declaration and the declared count, the set clues are
 numbered before their reader, and `04` renders the reference-set preamble, one
 clue chain per subject with continuous numbering, and the `face R1` /
-`the face R1 from clue <n>` phrases. The support derivation over the coverage
-fixture set supports the form at steps 3–4 over its steps 1–5, and a
-derivation at the 7-step tier constructs a witness from `gusseted-lattice`
-(`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample cross-check is still
-open
-([`open-questions.md`](../../../docs/dataset/implementation/open-questions.md)).
+`the face R1 from clue <n>` phrases. The support derivation over the
+fourteen-fixture coverage set supports the form at steps 4–10 of its steps
+1–10; step 3 is `unknown_budget` and steps 1–2 are `prior_candidates_required`.
+`TestNamedReferenceSetSupportAtStepSeven` pins the step-7 witness on
+`gusseted-lattice`. The dev-sample cross-check closed 2026-12-03: the mixed P1
+dev sample
+`runs/manual_verification/p1-mixed-main-2026-12-03/runs/run0001` constructs 17
+named-set tasks, four at step 7 and seven at steps 8–9, and its support table
+records the form supported at step 7 on the same `gusseted-lattice` witness.
+The entry is deleted from
+[`open-questions.md`](../../../docs/dataset/implementation/open-questions.md).
 
 **State (2026-12-03).** `P1-W5` is implemented: `03b` evaluates
 `evaluateShortcutResistance` for a P1 or P2 run, records the count, topology

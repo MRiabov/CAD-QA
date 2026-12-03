@@ -6,7 +6,7 @@ task-structure Q6 closed 2026-11-30; three submission-scope questions and the
 03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the PRD rationale question closed
 2026-12-01; the multi-step-reference contract resolved 2026-12-01; 03d Q1 and
 the construction-only target-cell and gold-review enforcement questions opened
-2026-12-02.
+2026-12-02; the multi-step-reference dev-sample cross-check closed 2026-12-03.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -34,7 +34,6 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p1-work-list) | — | P1 | Nothing scheduled; decides whether R-16 stays a P1 requirement | Is `P1-W2` withdrawn or moved to `P2` now that no transfer evaluation is run? |
 | [`release-checks.md`](pipeline/05-validate-and-export-release/release-checks.md) | — | P1 | The 2026-12-04 export gate | Are the P1 balance bounds `enforced` or `reported` for the submission? |
 | [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
-| [`task-structure.md`](../requirements/task-structure.md#9-resolved-questions) | Q10 | P1 | `P1-W7`'s construction evidence and the step-10 tier | The constructor is built; can it produce one 7-step task with a named reference set on the dev sample and record it in the support table? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q11 | P1 | `P1-W6`, and the P0 CadQuery profile row | Which shape-derived reading, if any, closes the CadQuery profile cell now that its construction-only form is rejected? The path categories are withdrawn (`DS-REQ-50`). |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q12 | P1 | The aggregated vertex named-set read and the `reference-forms.md` vertex row | Which scalar orders an aggregated reference over a vertex set, given that a vertex has no size scalar? |
 | [`shortcut-resistance.md`](../requirements/shortcut-resistance.md#open-questions) | Q5 | P1 | `P1-W6` failure semantics and the release shortcut guarantee | Does the gold-task review become a `03b` eligibility rule, or stay a manual test-data criterion? |
@@ -204,57 +203,6 @@ same either way.
 **To close it.** Record the owner's decision in
 [`03d`](pipeline/03-task-generation/03d-select-release-tasks.md) and update
 `release-checks.yaml`, then delete this entry.
-
-### task-structure Q10 — Multi-step reference contract
-
-**Owner:**
-[`task-structure.md` §9](../requirements/task-structure.md#9-resolved-questions)
-· **Priority:** P1 · **Blocks:** `P1-W7`'s construction evidence and the step-10
-tier.
-
-**Question.** The contract is written (Q10). Can the constructor produce one
-7-step task with a named reference set on the dev sample and record it in the
-support table?
-
-**State (2026-12-02).** The constructor is built: a pass enumerates up to two
-declared sets with one or two set clues each, reads them with a relation,
-comparison, or measured angle, and persists `reference_sets` with the declared
-count. `04` renders the reference-set preamble and one clue chain per subject
-with continuous numbering. A unit test pins a two-condition named set at step 4,
-and the renderer test pins the preamble, the chain headers, and the presented
-citation. The checked-in coverage-fixture support table supports
-`named_reference_set` at steps 3–4 (its steps 1–5), and a derivation at the
-7-step tier
-constructs a witness from `gusseted-lattice`
-(`TestNamedReferenceSetSupportAtStepSeven`). The dev-sample run has not been
-re-taken, so the entry stays open for that cross-check.
-
-**What is settled.**
-
-- A task may bind one or more named reference sets in addition to its one
-  target. A set is declared with a label (`R1`, `R2`, ...), a category over the
-  bound state, and one defining condition, narrowed by its own set clues, and
-  read by later target clues (`task-structure.md` §2.2 and §9 Q10).
-- A set clue is one task clue step and must strictly shrink its set. The
-  declaration carries the set's one defining condition and is one reference
-  condition step, so a set with `c` conditions contributes `c` steps. A later
-  clue names the set as
-  `face R1`, or `the face R1 from clue 2` when the version matters. The
-  reduction form is `named_reference_set`.
-- A set clue is necessary only when removing it changes the final answer; the
-  `m - 1` distinct-answer bound counts target clues only.
-- The set is read, not traversed. Set-derived provenance stays out (Q7).
-- The phrase and declaration are in `prompt-content.md` §4.3, and the forms are
-  in `views/reference-forms.md` and `views/clue-list.md`.
-
-**What a resolution must settle.** One 7-step task on the dev sample, with its
-clue list and the support-table row the constructor produces. The contract is
-not complete until a task of that length is constructible; if no 7-step task
-with a named reference set exists on the dev sample, record why and revisit the
-contract or the sample before the entry closes.
-
-**To close it.** Construct the task on the dev sample and record it in the
-support table, then delete this entry. `P1-W7` is the work item.
 
 ### task-structure Q11 — The construction-only CadQuery profile cell
 

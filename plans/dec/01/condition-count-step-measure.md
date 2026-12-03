@@ -65,6 +65,16 @@ cap. `P1-W7` is therefore no longer the route to 8 and 9; step 10 still waits
 on a cap increase or that vocabulary. The detail and the open question are in
 [`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided).
 
+**8–10 tail re-derived, 2026-12-03.** That measurement is the 2026-12-01
+six-fixture set. After the fourteen-fixture P1 set and the support-probe scope
+fix, the checked-in
+[`support-table-p1.json`](../../../docs/dataset/implementation/pipeline/testing/support-table-p1.json)
+supports 24 / 23 / 26 / 22 / 23 / 23 / 23 / 21 / 21 / 19 marginal rows at
+steps 1–10, so step 10 is no longer `unknown_budget`-only; the rows it leaves
+unsupported are search-budget work at the 20,000-expansion cap. The per-step
+counts and the current open question are in
+[`a-support-derivation.md`](../../../docs/dataset/implementation/pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#q1--the-upper-end-of-the-p1-tail-is-still-undecided).
+
 **Dev step mix.** A 500-task dev sample over 100 active C programs (plan
 revision 9, three expansion rounds, 130 programs) constructed 362 definitions
 and exported 352 release rows in `run0003` (release
@@ -80,3 +90,15 @@ from an earlier plan assignment. Selection mixed those stale definitions with
 the current ones, put three families in two splits, and `05` blocked the export.
 That block was run-directory state, not a step-accounting effect. The numbers
 above come from a clean `--new-run --no-cache` run and supersede it.
+
+**P1 mixed dev mix (2026-12-03).** The first P1 dev sample under the
+condition-count measure with the fourteen-fixture table
+(`runs/manual_verification/p1-mixed-main-2026-12-03/runs/run0001`) used the
+tail-mix plan — steps 5–9 at 10% each, steps 1–4 at 5 / 10 / 20 / 15% — with the
+control fill budgets. It constructed 286 definitions and exported 283 release
+rows. The export step mix is 15 / 37 / 65 / 53 / 32 / 31 / 25 / 16 / 9 at steps
+1–9 (5.3% / 13.1% / 23.0% / 18.7% / 11.3% / 11.0% / 8.8% / 5.7% / 3.2%). The
+sample underfilled its 500-task target by 217 rows: the plan's 379 decisions are
+233 `no_request` and 146 `accepted_miss` (`no_spare_capacity`), and `03d`
+selected 283 of 286 definitions with no repair swaps. `05` exported under the
+dev check policy with its one enforced check passing.

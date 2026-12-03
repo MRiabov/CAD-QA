@@ -84,11 +84,11 @@ defined in [`../../../task-step-support.md`](../../../task-step-support.md).
 
 ### Scope gates
 
-The derivation runs the constructor with the table's `implementation_scope`,
-not an empty scope. The constructor's validity rules are scope-dependent: a P1
-or P2 run evaluates `shortcut_resistance` (R-5), while a P0 run omits it. The
-witness must therefore be a definition the run's own scope gate accepts. A fixture
-whose only witness fails the scope gate leaves the cell unsupported with
+The derivation runs the constructor with the table's `implementation_scope`, not
+an empty scope. The constructor's validity rules are scope-dependent: a P1 or P2
+run evaluates `shortcut_resistance` (R-5), while a P0 run omits it. The witness
+must therefore be a definition the run's own scope gate accepts. A fixture whose
+only witness fails the scope gate leaves the cell unsupported with
 `no_valid_construction`; it does not create a coverage obligation that `03b`
 rejects for the same witness. This is what keeps the table an observation of the
 constructor the release runs, not of a P0 precursor (`TG-4`).
@@ -293,10 +293,10 @@ are recorded in
 extraction-capability fixtures were not a complete P1 cell set: they omitted
 `edge/length` at steps 8–9, which current P1 rollouts do produce. The derivation
 now runs the P1 scope gates and the fixture set includes the P1 cell witnesses.
-The checked-in P1 expected table supports 225 marginal rows over steps 1–10
-(24 / 23 / 26 / 22 / 23 / 23 / 23 / 21 / 21 / 19 per step) and covers every
-marginal cell observed in the P1 rollouts that apply the scope gate. `edge/length` at steps 8
-and 9 is supported by `chamfered-box`, whose chamfer passes R-5;
+The checked-in P1 expected table supports 225 marginal rows over steps 1–10 (24
+/ 23 / 26 / 22 / 23 / 23 / 23 / 21 / 21 / 19 per step) and covers every marginal
+cell observed in the P1 rollouts that apply the scope gate. `edge/length` at
+steps 8 and 9 is supported by `chamfered-box`, whose chamfer passes R-5;
 `named_reference_set` at step 7 is supported by `gusseted-lattice`.
 `polyline-bracket` remains P0-only for shape-required answers.
 
