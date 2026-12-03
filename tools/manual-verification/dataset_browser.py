@@ -55,6 +55,14 @@ from task_bindings import (
     graph_entity_paths,
     load_task_definitions,
 )
+from task_filters import (
+    BadRequest,
+    ClueMatch,
+    TaskFilter,
+    filters_from_query,
+    int_param,
+    str_param,
+)
 from task_ledgers import (
     AbsenceLedgerPage,
     AbsenceLedgerRow,
@@ -86,6 +94,7 @@ from task_release import (
     GoldProgress,
     ReviewRequest,
     ReviewStore,
+    RowReviewState,
     TaskDetail,
     TaskPage,
     TaskReview,
@@ -126,10 +135,6 @@ the Vite URL. The API is under <code>/api</code>.</p>
 </body>
 </html>
 """
-
-
-class BadRequest(ValueError):
-    """A request parameter is outside its allowed form."""
 
 
 class LedgerStore:
@@ -281,6 +286,39 @@ class TaskIndex:
             subsets=sorted({row.subset for row in self.rows}),
             target_categories=sorted({row.target_category for row in self.rows}),
             answer_meanings=sorted({row.answer_meaning for row in self.rows}),
+            answer_formats=sorted({row.answer_format for row in self.rows}),
+            clue_types=sorted(
+                {clue for row in self.rows for clue in row.clue_types}
+                | ({NO_CLUE} if any(not row.clue_types for row in self.rows) else set())
+            ),
+            steps=sorted({row.task_reasoning_step_count for row in self.rows}),
+            program_families=sorted(
+                {row.program_family for row in self.rows if row.program_family}
+            ),
+            review_states=(
+                [
+                    state.value
+                    for state in (
+                        RowReviewState.UNREVIEWED,
+                        RowReviewState.PENDING,
+                        RowReviewState.PASS,
+                        RowReviewState.DEFECT,
+                    )
+                ]
+                if input_kind != "gold"
+                else [
+                    state.value
+                    for state in (
+                        RowReviewState.PROPOSED,
+                        RowReviewState.VERIFIED,
+                        RowReviewState.STALE,
+                        RowReviewState.REJECTED,
+                    )
+                ]
+            ),
+            state_scopes=sorted(
+                {row.state_scope for row in self.rows if row.state_scope}
+            ),
             review_enabled=(
                 review_store.enabled
                 if review_store is not None
@@ -304,23 +342,17 @@ class TaskIndex:
             gold_progress=(_gold_progress(self.rows) if input_kind == "gold" else None),
         )
 
-    def filtered(
-        self,
-        *,
-        search: str,
-        split: str,
-        subset: str,
-        target_category: str,
-        answer_meaning: str,
-        clue_type: str = "",
-        answer_format: str = "",
-        step: int = 0,
-    ) -> list[TaskRow]:
-        """Apply the task-list filters; the list, queue, and cells use this."""
+    def filtered(self, filters: TaskFilter) -> list[TaskRow]:
+        """Apply the task-list filters; the list, queue, and cells use this.
+
+        A value list ORs its values; the dimensions AND. The clue selection can
+        require every selected type instead, and ``none`` selects the rows that
+        carry no clue.
+        """
 
         rows = self.rows
-        if search:
-            needle = search.lower()
+        if filters.search:
+            needle = filters.search.lower()
             rows = [
                 row
                 for row in rows
@@ -332,25 +364,85 @@ class TaskIndex:
                 or needle in row.preview.lower()
                 or (row.prompt is not None and needle in row.prompt.lower())
             ]
-        if split:
-            rows = [row for row in rows if row.split == split]
-        if subset:
-            rows = [row for row in rows if row.subset == subset]
-        if target_category:
-            rows = [row for row in rows if row.target_category == target_category]
-        if answer_meaning:
-            rows = [row for row in rows if row.answer_meaning == answer_meaning]
-        if clue_type:
+        if filters.splits:
+            rows = [row for row in rows if row.split in filters.splits]
+        if filters.subsets:
+            rows = [row for row in rows if row.subset in filters.subsets]
+        if filters.target_categories:
+            rows = [
+                row for row in rows if row.target_category in filters.target_categories
+            ]
+        if filters.answer_meanings:
+            rows = [
+                row for row in rows if row.answer_meaning in filters.answer_meanings
+            ]
+        if filters.answer_formats:
+            rows = [row for row in rows if row.answer_format in filters.answer_formats]
+        if filters.clue_types:
+            wanted = set(filters.clue_types)
+            no_clue = NO_CLUE in wanted
+            if filters.clue_match is ClueMatch.ALL:
+                if no_clue and len(wanted) > 1:
+                    return []
+                rows = [
+                    row
+                    for row in rows
+                    if (
+                        not row.clue_types if no_clue else wanted <= set(row.clue_types)
+                    )
+                ]
+            else:
+                rows = [
+                    row
+                    for row in rows
+                    if (no_clue and not row.clue_types)
+                    or bool(wanted & set(row.clue_types))
+                ]
+        if filters.clue_count_min:
             rows = [
                 row
                 for row in rows
-                if clue_type in row.clue_types
-                or (clue_type == NO_CLUE and not row.clue_types)
+                if len(set(row.clue_types)) >= filters.clue_count_min
             ]
-        if answer_format:
-            rows = [row for row in rows if row.answer_format == answer_format]
-        if step:
-            rows = [row for row in rows if row.task_reasoning_step_count == step]
+        if filters.clue_count_max:
+            rows = [
+                row
+                for row in rows
+                if len(set(row.clue_types)) <= filters.clue_count_max
+            ]
+        if filters.steps:
+            rows = [
+                row for row in rows if row.task_reasoning_step_count in filters.steps
+            ]
+        if filters.review_states:
+            states = set(filters.review_states)
+            rows = [row for row in rows if self._review_state(row) in states]
+        if filters.program_families:
+            rows = [
+                row for row in rows if row.program_family in filters.program_families
+            ]
+        if filters.geometry_required is not None:
+            rows = [
+                row
+                for row in rows
+                if row.geometry_required is filters.geometry_required
+            ]
+        if filters.possible_answer_min:
+            rows = [
+                row
+                for row in rows
+                if row.possible_answer_count is not None
+                and row.possible_answer_count >= filters.possible_answer_min
+            ]
+        if filters.possible_answer_max:
+            rows = [
+                row
+                for row in rows
+                if row.possible_answer_count is not None
+                and row.possible_answer_count <= filters.possible_answer_max
+            ]
+        if filters.state_scopes:
+            rows = [row for row in rows if row.state_scope in filters.state_scopes]
         return rows
 
     def _latest_review(self, row: TaskRow) -> TaskReview | None:
@@ -360,34 +452,31 @@ class TaskIndex:
             return None
         return self.review_store.latest_for_row(row)
 
+    def _review_state(self, row: TaskRow) -> RowReviewState:
+        """One row's verdict state, from its ledger row or its gold record."""
+
+        oracle = row.oracle
+        if oracle is not None:
+            if oracle.verification.rejection is not None:
+                return RowReviewState.REJECTED
+            return RowReviewState(oracle.verification.status.value)
+        review = self._latest_review(row)
+        if review is None:
+            return RowReviewState.UNREVIEWED
+        return RowReviewState(review.verdict.value)
+
     def page(
         self,
         *,
         offset: int,
         limit: int,
-        search: str,
-        split: str,
-        subset: str,
-        target_category: str,
-        answer_meaning: str,
         order: str,
         seed: str,
-        clue_type: str = "",
-        answer_format: str = "",
-        step: int = 0,
+        filters: TaskFilter | None = None,
     ) -> TaskPage:
         """Filter, order, and slice the task list."""
 
-        rows = self.filtered(
-            search=search,
-            split=split,
-            subset=subset,
-            target_category=target_category,
-            answer_meaning=answer_meaning,
-            clue_type=clue_type,
-            answer_format=answer_format,
-            step=step,
-        )
+        rows = self.filtered(filters or TaskFilter())
         if order == "random":
             rows = list(rows)
             random.Random(seed).shuffle(rows)
@@ -405,14 +494,7 @@ class TaskIndex:
         *,
         offset: int,
         limit: int,
-        search: str,
-        split: str,
-        subset: str,
-        target_category: str,
-        answer_meaning: str,
-        clue_type: str = "",
-        answer_format: str = "",
-        step: int = 0,
+        filters: TaskFilter | None = None,
     ) -> ReviewQueuePage:
         """Order the filtered task list by coverage gap or verdict state."""
 
@@ -420,16 +502,7 @@ class TaskIndex:
             raise BadRequest(
                 self.facets.review_queue_reason or "review queue unavailable"
             )
-        rows = self.filtered(
-            search=search,
-            split=split,
-            subset=subset,
-            target_category=target_category,
-            answer_meaning=answer_meaning,
-            clue_type=clue_type,
-            answer_format=answer_format,
-            step=step,
-        )
+        rows = self.filtered(filters or TaskFilter())
         return self.review_queue.page(rows, offset=offset, limit=limit)
 
     def coverage(self) -> ReviewCoverage:
@@ -514,18 +587,6 @@ class TaskIndex:
             return payload
 
 
-def _int_param(query: dict[str, list[str]], name: str, default: int) -> int:
-    raw = query.get(name, [""])[0] or str(default)
-    try:
-        return int(raw)
-    except ValueError as error:
-        raise BadRequest(f"{name} must be an integer") from error
-
-
-def _str_param(query: dict[str, list[str]], name: str, default: str = "") -> str:
-    return query.get(name, [default])[0] or default
-
-
 class DatasetBrowserHandler(BaseHTTPRequestHandler):
     """The JSON API and the static app."""
 
@@ -543,7 +604,7 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             if path == "/api/facets":
                 self._send_json(self.index.facets.model_dump())
             elif path == "/api/reviews":
-                task_id = _str_param(query, "task_id")
+                task_id = str_param(query, "task_id")
                 if not task_id:
                     raise BadRequest("task_id is required")
                 review = self._review(task_id)
@@ -598,6 +659,8 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
             else:
                 self._serve_static(path)
         except BadRequest as error:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(error))
+        except ValidationError as error:
             self._send_error(HTTPStatus.BAD_REQUEST, str(error))
         except KeyError:
             self._send_error(HTTPStatus.NOT_FOUND, "task not found")
@@ -677,16 +740,9 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         return self.index.page(
             offset=offset,
             limit=limit,
-            search=_str_param(query, "search"),
-            split=_str_param(query, "split"),
-            subset=_str_param(query, "subset"),
-            target_category=_str_param(query, "target_category"),
-            answer_meaning=_str_param(query, "answer_meaning"),
-            clue_type=_str_param(query, "clue_type"),
-            answer_format=_str_param(query, "answer_format"),
-            step=_int_param(query, "step", 0),
-            order=_str_param(query, "order", "file"),
-            seed=_str_param(query, "seed", "0"),
+            order=str_param(query, "order", "file"),
+            seed=str_param(query, "seed", "0"),
+            filters=filters_from_query(query),
         )
 
     def _queue(self, query: dict[str, list[str]]) -> ReviewQueuePage:
@@ -694,20 +750,13 @@ class DatasetBrowserHandler(BaseHTTPRequestHandler):
         return self.index.queue(
             offset=offset,
             limit=limit,
-            search=_str_param(query, "search"),
-            split=_str_param(query, "split"),
-            subset=_str_param(query, "subset"),
-            target_category=_str_param(query, "target_category"),
-            answer_meaning=_str_param(query, "answer_meaning"),
-            clue_type=_str_param(query, "clue_type"),
-            answer_format=_str_param(query, "answer_format"),
-            step=_int_param(query, "step", 0),
+            filters=filters_from_query(query),
         )
 
     def _page_params(self, query: dict[str, list[str]]) -> tuple[int, int]:
-        limit = _int_param(query, "limit", 50)
+        limit = int_param(query, "limit", 50)
         limit = max(1, min(limit, MAX_PAGE_SIZE))
-        offset = max(0, _int_param(query, "offset", 0))
+        offset = max(0, int_param(query, "offset", 0))
         return offset, limit
 
     def _serve_static(self, path: str) -> None:

@@ -15,19 +15,65 @@ import type {
   TaskReview,
 } from "./types";
 
+export type ClueMatch = "any" | "all";
+export type Presence = "" | "yes" | "no";
+
 export interface TaskQuery {
   offset: number;
   limit: number;
   search: string;
-  split: string;
-  subset: string;
-  targetCategory: string;
-  answerMeaning: string;
-  clueType: string;
-  answerFormat: string;
-  step: string;
+  splits: string[];
+  subsets: string[];
+  targetCategories: string[];
+  answerMeanings: string[];
+  answerFormats: string[];
+  clueTypes: string[];
+  clueMatch: ClueMatch;
+  clueCountMin: string;
+  clueCountMax: string;
+  steps: string[];
+  reviewStates: string[];
+  programFamilies: string[];
+  geometryRequired: Presence;
+  possibleAnswerMin: string;
+  possibleAnswerMax: string;
+  stateScopes: string[];
   order: "file" | "random";
   seed: string;
+}
+
+function appendValues(params: URLSearchParams, name: string, values: string[]): void {
+  for (const value of values) params.append(name, value);
+}
+
+function taskParams(query: TaskQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  params.set("offset", String(query.offset));
+  params.set("limit", String(query.limit));
+  if (query.search) params.set("search", query.search);
+  appendValues(params, "split", query.splits);
+  appendValues(params, "subset", query.subsets);
+  appendValues(params, "target_category", query.targetCategories);
+  appendValues(params, "answer_meaning", query.answerMeanings);
+  appendValues(params, "answer_format", query.answerFormats);
+  appendValues(params, "clue_type", query.clueTypes);
+  if (query.clueMatch === "all") params.set("clue_match", "all");
+  if (query.clueCountMin) params.set("clue_count_min", query.clueCountMin);
+  if (query.clueCountMax) params.set("clue_count_max", query.clueCountMax);
+  appendValues(params, "step", query.steps);
+  appendValues(params, "review_state", query.reviewStates);
+  appendValues(params, "program_family", query.programFamilies);
+  if (query.geometryRequired) {
+    params.set("geometry_required", query.geometryRequired);
+  }
+  if (query.possibleAnswerMin) {
+    params.set("possible_answer_min", query.possibleAnswerMin);
+  }
+  if (query.possibleAnswerMax) {
+    params.set("possible_answer_max", query.possibleAnswerMax);
+  }
+  appendValues(params, "state_scope", query.stateScopes);
+  return params;
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -44,35 +90,14 @@ export function fetchFacets(): Promise<Facets> {
 }
 
 export function fetchTasks(query: TaskQuery): Promise<TaskPage> {
-  const params = new URLSearchParams();
-  params.set("offset", String(query.offset));
-  params.set("limit", String(query.limit));
-  if (query.search) params.set("search", query.search);
-  if (query.split) params.set("split", query.split);
-  if (query.subset) params.set("subset", query.subset);
-  if (query.targetCategory) params.set("target_category", query.targetCategory);
-  if (query.answerMeaning) params.set("answer_meaning", query.answerMeaning);
-  if (query.clueType) params.set("clue_type", query.clueType);
-  if (query.answerFormat) params.set("answer_format", query.answerFormat);
-  if (query.step) params.set("step", query.step);
+  const params = taskParams(query);
   params.set("order", query.order);
   if (query.order === "random") params.set("seed", query.seed);
   return getJson<TaskPage>(`/api/tasks?${params.toString()}`);
 }
 
 export function fetchReviewQueue(query: TaskQuery): Promise<ReviewQueuePage> {
-  const params = new URLSearchParams();
-  params.set("offset", String(query.offset));
-  params.set("limit", String(query.limit));
-  if (query.search) params.set("search", query.search);
-  if (query.split) params.set("split", query.split);
-  if (query.subset) params.set("subset", query.subset);
-  if (query.targetCategory) params.set("target_category", query.targetCategory);
-  if (query.answerMeaning) params.set("answer_meaning", query.answerMeaning);
-  if (query.clueType) params.set("clue_type", query.clueType);
-  if (query.answerFormat) params.set("answer_format", query.answerFormat);
-  if (query.step) params.set("step", query.step);
-  return getJson<ReviewQueuePage>(`/api/review-queue?${params.toString()}`);
+  return getJson<ReviewQueuePage>(`/api/review-queue?${taskParams(query).toString()}`);
 }
 
 export function fetchReviewCoverage(): Promise<ReviewCoverage> {

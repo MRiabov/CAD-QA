@@ -81,11 +81,15 @@ def write_release(
     answer_formats: list[str] | None = None,
     steps: list[int] | None = None,
     answers: list[dict[str, Any]] | None = None,
+    geometry_required: list[bool] | None = None,
+    families: list[str] | None = None,
 ) -> None:
     clue_types = clue_types or [[] for _ in tasks]
     answer_formats = answer_formats or ["number" for _ in tasks]
     steps = steps or [1, 2, 3][: len(tasks)]
     answers = answers or [{"kind": "number", "number_text": task[6]} for task in tasks]
+    geometry_required = geometry_required or [True] * len(tasks)
+    families = families or ["family"] * len(tasks)
     point = pa.struct([("x", pa.float64()), ("y", pa.float64()), ("z", pa.float64())])
     bbox = pa.struct([("min", point), ("max", point)])
     answer = pa.struct(
@@ -116,7 +120,7 @@ def write_release(
             "prompt_sha256": [f"{index:064x}" for index in range(1, len(tasks) + 1)],
             "program_id": ["cadqaprog:shared"] * len(tasks),
             "program_sha256": ["b" * 64] * len(tasks),
-            "cadevolve_program_family_id": ["family"] * len(tasks),
+            "cadevolve_program_family_id": families,
             "task_reasoning_step_count": steps,
             "target_category": [task[3] for task in tasks],
             "clue_types": pa.array(clue_types, type=pa.list_(pa.string())),
@@ -125,7 +129,7 @@ def write_release(
             ),
             "answer_format": answer_formats,
             "answer_meaning": [task[4] for task in tasks],
-            "geometry_required": [True] * len(tasks),
+            "geometry_required": geometry_required,
             "gold_answer": pa.array(answers, type=answer),
             "tolerance": pa.array(
                 [{"kind": "absolute", "value_text": "0.5", "unit": "millimetre"}]

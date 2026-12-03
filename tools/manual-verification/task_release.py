@@ -165,6 +165,25 @@ class ReviewVerdict(StrEnum):
     DEFECT = "defect"
 
 
+class RowReviewState(StrEnum):
+    """The one verdict state a list row is in, whichever input it came from.
+
+    A release row carries the latest task review ledger verdict for its current
+    key, or ``unreviewed`` when it has none. A gold record carries its
+    verification status, and a rejection reads as ``rejected`` so the reviewer
+    can find the records that already ask for rework.
+    """
+
+    UNREVIEWED = "unreviewed"
+    PENDING = "pending"
+    PASS = "pass"
+    DEFECT = "defect"
+    PROPOSED = "proposed"
+    VERIFIED = "verified"
+    STALE = "stale"
+    REJECTED = "rejected"
+
+
 class TaskRow(BaseModel):
     """One task the browser shows, from a release table or a gold record.
 
@@ -191,6 +210,10 @@ class TaskRow(BaseModel):
     prompt_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     clue_types: list[str] = Field(default_factory=list)
+    program_family: str | None = Field(default=None, min_length=1)
+    geometry_required: bool | None = Field(default=None)
+    possible_answer_count: int | None = Field(default=None, ge=1)
+    state_scope: str | None = Field(default=None, min_length=1)
     choices: list[Choice] = Field(default_factory=list)
     diagnostics: list[DiagnosticEntry] = Field(default_factory=list)
     oracle: TaskOracle | None = Field(default=None)
@@ -205,9 +228,11 @@ class TaskSummary(BaseModel):
     split: str = Field(min_length=1)
     subset: str = Field(min_length=1)
     target_category: str = Field(min_length=1)
+    answer_format: str = Field(min_length=1)
     answer_meaning: str = Field(min_length=1)
     answer: str = Field(min_length=1)
     task_reasoning_step_count: int = Field(ge=0)
+    clue_types: list[str] = Field(default_factory=list)
     program_id: str = Field(min_length=1)
     preview: str = Field(min_length=1, max_length=240)
     review_verdict: ReviewVerdict | None = Field(default=None)
@@ -261,6 +286,12 @@ class Facets(BaseModel):
     subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)
     answer_meanings: list[str] = Field(default_factory=list)
+    answer_formats: list[str] = Field(default_factory=list)
+    clue_types: list[str] = Field(default_factory=list)
+    steps: list[int] = Field(default_factory=list)
+    program_families: list[str] = Field(default_factory=list)
+    review_states: list[str] = Field(default_factory=list)
+    state_scopes: list[str] = Field(default_factory=list)
     review_enabled: bool = Field(default=False)
     review_reason: str | None = Field(default=None)
     review_queue_enabled: bool = Field(default=False)
@@ -597,6 +628,8 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
         prompt=row.prompt,
         prompt_sha256=row.prompt_sha256,
         clue_types=list(row.clue_types),
+        program_family=row.cadevolve_program_family_id,
+        geometry_required=row.geometry_required,
         choices=row.choices,
         diagnostics=list(diagnostics(row)),
     )
@@ -616,9 +649,11 @@ def summary(row: TaskRow, review: TaskReview | None = None) -> TaskSummary:
         split=row.split,
         subset=row.subset,
         target_category=row.target_category,
+        answer_format=row.answer_format,
         answer_meaning=row.answer_meaning,
         answer=row.answer,
         task_reasoning_step_count=row.task_reasoning_step_count,
+        clue_types=list(dict.fromkeys(row.clue_types)),
         program_id=row.program_id,
         preview=row.preview,
         review_verdict=review.verdict if review is not None else None,

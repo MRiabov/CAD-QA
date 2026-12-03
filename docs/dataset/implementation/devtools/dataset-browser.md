@@ -5,7 +5,9 @@ one human review frontend on 2026-11-27; a release clue reference marks its
 closest compared member and falls back to a graph-centroid point when it is not
 on the final solid, and the answer-equivalent set is drawn in the target colour
 with `T` on the unique target and `T?` on the other possible targets,
-2026-11-30. Browsing a run's rendered table, an exported release table, or the
+2026-11-30; the task list's filters are one dropdown over the review dimensions
+(clue type with an any/all switch, reasoning step, review state, and the rest),
+2026-12-03. Browsing a run's rendered table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
 review-coverage cell view, the clue-coloured scene with clue labels, the
@@ -334,11 +336,11 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 
 | Route | Returns |
 |---|---|
-| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the filter values the data contains, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
-| `GET /api/tasks?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&order=&seed=` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
+| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, subset, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
+| `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
-| `GET /api/review-queue?offset=&limit=&search=&split=&subset=&target_category=&answer_meaning=&clue_type=&answer_format=&step=` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
+| `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
 | `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
@@ -351,6 +353,28 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 `scene_version`, so a change to the tessellation, the clue bindings, or a gold
 record's target invalidates it.
 
+### Task filters
+
+`/api/tasks` and `/api/review-queue` share one filter set:
+
+| Parameter | Narrows to |
+|---|---|
+| `search` | A substring of the task ID, program ID, target category, answer meaning, answer, preview, or prompt. |
+| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
+| `clue_match` | `any` (the default) requires one selected clue type; `all` requires every selected type. |
+| `clue_count_min`, `clue_count_max` | The distinct clue-type count, inclusive. |
+| `geometry_required` | `true` or `false`; absent is either. |
+| `possible_answer_min`, `possible_answer_max` | The gold record's possible-answer count, inclusive. |
+
+A parameter may be repeated and its values are ORed; the dimensions are ANDed.
+`clue_type=none` selects a row with no clue. `review_state` is the latest ledger
+verdict (`unreviewed`, `pending`, `pass`, `defect`) for a release row, or the
+record state (`proposed`, `verified`, `stale`, `rejected`) for a gold row; the
+facets list only the states the input can have. `program_family` is a release
+column, and `possible_answer_*` and `state_scope` are gold record fields, so the
+facets leave them out when the input does not carry them. A numeric bound of
+zero is no bound. An inverted range is a 400.
+
 ## Frontend
 
 The app is three columns: the task list with the filter bar, the 3D view, and
@@ -359,7 +383,22 @@ the detail panel. The top bar opens `Tasks`, `Review coverage`, and, under
 coverage` replaces the list column with the step-grouped cell list and the
 defect rows above it, and the 3D view and detail panel stay empty until a row is
 opened. A cell filter set from that view appears above the task cards as one
-removable chip. The task list has a `Review queue` toggle that replaces the file
+removable chip.
+
+The filter bar is the search box and a `Filters` button that opens one panel
+over the list, so the dimensions do not take a row each. The button carries the
+number of selected values, and `Clear all` in the panel clears them. The panel
+groups the values by dimension: `Clues` has the clue-type checkboxes, an
+`any clue` / `all clues` switch, and a clue-count range; then the reasoning-step
+checkboxes, answer meaning, answer format, target category, and review state;
+then split and subset when the input has more than one; then a program-family
+select for the release input; then the geometry requirement; and, in gold mode,
+a possible-answer range and the state scope. Every value list comes from
+`/api/facets`, so the panel offers only what the current input contains. Each
+card names its answer format, its distinct clue types, and its step count, so a
+filtered list can be checked against the card without opening it.
+
+The task list has a `Review queue` toggle that replaces the file
 order with the priority order while keeping the same list and filters, so the
 queue is a sort over the Tasks view. The priority is the
 coverage gap for a release and the verdict state for gold; gold opens in the

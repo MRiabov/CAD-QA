@@ -1,4 +1,5 @@
 import type { TaskQuery } from "./api";
+import { FiltersPanel } from "./FiltersPanel";
 import type {
   Facets,
   ReviewQueueEntry,
@@ -19,32 +20,6 @@ interface TaskListProps {
   onClearCell: () => void;
   onToggleQueue: () => void;
   onSelect: (taskId: string) => void;
-}
-
-function Select({
-  label,
-  value,
-  values,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  values: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="filter">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">All</option>
-        {values.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
 }
 
 function QueueMeta({ entry }: { entry: ReviewQueueEntry }) {
@@ -96,13 +71,14 @@ function TaskCard({
   gold: boolean;
 }) {
   const badge = verdictBadge(task);
+  const steps = `${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`;
   return (
     <button type="button" className={`task-card${active ? " active" : ""}`} onClick={onSelect}>
       <span className="task-card-head">
         <span className="task-card-meta">
           {gold
-            ? `${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`
-            : `${task.split} · ${task.subset} · ${task.target_category} · ${task.task_reasoning_step_count} ${task.task_reasoning_step_count === 1 ? "step" : "steps"}`}
+            ? `${task.target_category} · ${task.answer_format} · ${steps}`
+            : `${task.split} · ${task.subset} · ${task.target_category} · ${task.answer_format} · ${steps}`}
         </span>
         {badge === null ? null : (
           <span className={`verdict-badge ${badge.className}`}>{badge.label}</span>
@@ -110,6 +86,9 @@ function TaskCard({
       </span>
       <span className="task-card-prompt">{task.preview}</span>
       <span className="task-card-answer">{task.answer}</span>
+      {task.clue_types.length === 0 ? null : (
+        <span className="task-card-clues">clues: {task.clue_types.join(", ")}</span>
+      )}
       {entry === null ? null : <QueueMeta entry={entry} />}
     </button>
   );
@@ -134,52 +113,33 @@ export function TaskList({
   const first = count === 0 ? 0 : query.offset + 1;
   const last = query.offset + count;
   const gold = facets?.input_kind === "gold";
-  const cellParts = [
-    query.step ? `step ${query.step}` : "",
-    query.clueType,
-    query.answerMeaning,
-    query.answerFormat,
-  ].filter(Boolean);
-  const cellFilter = Boolean(query.clueType || query.answerFormat || query.step);
+  const cellFilter =
+    query.clueTypes.length === 1 &&
+    query.answerMeanings.length === 1 &&
+    query.answerFormats.length === 1 &&
+    query.steps.length === 1;
+  const cellParts = cellFilter
+    ? [
+        `step ${query.steps[0]}`,
+        query.clueTypes[0],
+        query.answerMeanings[0],
+        query.answerFormats[0],
+      ]
+    : [];
 
   return (
     <section className="task-list">
       <div className="filters">
-        <input
-          className="search"
-          type="search"
-          placeholder="Search previews, answers, IDs"
-          value={query.search}
-          onChange={(event) => update({ search: event.target.value, offset: 0 })}
-        />
-        {(facets?.splits.length ?? 0) < 2 ? null : (
-          <Select
-            label="Split"
-            value={query.split}
-            values={facets?.splits ?? []}
-            onChange={(split) => update({ split, offset: 0 })}
+        <div className="filter-bar">
+          <input
+            className="search"
+            type="search"
+            placeholder="Search previews, answers, IDs"
+            value={query.search}
+            onChange={(event) => update({ search: event.target.value, offset: 0 })}
           />
-        )}
-        {(facets?.subsets.length ?? 0) < 2 ? null : (
-          <Select
-            label="Subset"
-            value={query.subset}
-            values={facets?.subsets ?? []}
-            onChange={(subset) => update({ subset, offset: 0 })}
-          />
-        )}
-        <Select
-          label="Target"
-          value={query.targetCategory}
-          values={facets?.target_categories ?? []}
-          onChange={(targetCategory) => update({ targetCategory, offset: 0 })}
-        />
-        <Select
-          label="Answer"
-          value={query.answerMeaning}
-          values={facets?.answer_meanings ?? []}
-          onChange={(answerMeaning) => update({ answerMeaning, offset: 0 })}
-        />
+          <FiltersPanel facets={facets} query={query} gold={gold} onChange={onQueryChange} />
+        </div>
         <div className="filter-actions">
           <button
             type="button"

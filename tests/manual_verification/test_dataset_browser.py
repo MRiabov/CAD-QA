@@ -25,7 +25,7 @@ from browser_fixtures import (
     write_definitions,
     write_release,
 )
-from dataset_browser import TaskIndex, build_handler
+from dataset_browser import ClueMatch, TaskFilter, TaskIndex, build_handler
 from task_oracles import GoldStore, GoldVerdict, GoldVerdictRequest, load_oracle_rows
 from task_release import (
     RENDERED_PARTS_DIR,
@@ -190,11 +190,6 @@ def test_page_filters_and_paginates(index: TaskIndex) -> None:
     page = index.page(
         offset=0,
         limit=2,
-        search="",
-        split="",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="file",
         seed="0",
     )
@@ -204,37 +199,24 @@ def test_page_filters_and_paginates(index: TaskIndex) -> None:
     train = index.page(
         offset=0,
         limit=50,
-        search="",
-        split="train",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="file",
         seed="0",
+        filters=TaskFilter(splits=["train"]),
     )
     assert train.total == 2
 
     area = index.page(
         offset=0,
         limit=50,
-        search="area",
-        split="",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="file",
         seed="0",
+        filters=TaskFilter(search="area"),
     )
     assert [task.task_id for task in area.tasks] == ["cadqatask:bbb"]
 
     random_page = index.page(
         offset=0,
         limit=50,
-        search="",
-        split="",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="random",
         seed="seed",
     )
@@ -243,6 +225,110 @@ def test_page_filters_and_paginates(index: TaskIndex) -> None:
         "cadqatask:bbb",
         "cadqatask:ccc",
     }
+
+
+def test_page_filters_every_review_dimension(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        clue_types=[["property", "comparison"], ["property"], []],
+        steps=[6, 7, 6],
+        geometry_required=[True, False, True],
+        families=["family-one", "family-two", "family-one"],
+    )
+    index = TaskIndex(load_release_rows(table), tmp_path / "cache", "release")
+
+    assert index.facets.clue_types == ["comparison", "none", "property"]
+    assert index.facets.steps == [6, 7]
+    assert index.facets.program_families == ["family-one", "family-two"]
+    assert index.facets.review_states == [
+        "unreviewed",
+        "pending",
+        "pass",
+        "defect",
+    ]
+
+    def ids(filters: TaskFilter) -> list[str]:
+        page = index.page(offset=0, limit=50, order="file", seed="0", filters=filters)
+        return [task.task_id for task in page.tasks]
+
+    assert ids(TaskFilter(clue_types=["property"])) == [
+        "cadqatask:aaa",
+        "cadqatask:bbb",
+    ]
+    assert ids(
+        TaskFilter(clue_types=["property", "comparison"], clue_match=ClueMatch.ALL)
+    ) == ["cadqatask:aaa"]
+    assert ids(TaskFilter(clue_types=["none"])) == ["cadqatask:ccc"]
+    assert ids(TaskFilter(clue_count_min=2)) == ["cadqatask:aaa"]
+    assert ids(TaskFilter(clue_count_max=1)) == [
+        "cadqatask:bbb",
+        "cadqatask:ccc",
+    ]
+    assert ids(TaskFilter(steps=[7])) == ["cadqatask:bbb"]
+    assert ids(TaskFilter(program_families=["family-one"])) == [
+        "cadqatask:aaa",
+        "cadqatask:ccc",
+    ]
+    assert ids(TaskFilter(geometry_required=False)) == ["cadqatask:bbb"]
+    assert ids(TaskFilter(answer_formats=["number"], target_categories=["face"])) == [
+        "cadqatask:bbb"
+    ]
+
+
+def test_page_filters_by_review_state(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(table)
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions)
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    index = TaskIndex(
+        load_release_rows(table), tmp_path / "cache", "release", review_store=store
+    )
+
+    def ids(states: list[str]) -> list[str]:
+        page = index.page(
+            offset=0,
+            limit=50,
+            order="file",
+            seed="0",
+            filters=TaskFilter(review_states=states),
+        )
+        return [task.task_id for task in page.tasks]
+
+    assert ids(["unreviewed"]) == ["cadqatask:aaa", "cadqatask:bbb", "cadqatask:ccc"]
+    store.append(
+        index.by_id["cadqatask:aaa"],
+        ReviewVerdict.DEFECT,
+        "the target edge is the wrong one",
+        "d" * 64,
+        1,
+    )
+    assert ids(["defect"]) == ["cadqatask:aaa"]
+    assert ids(["unreviewed"]) == ["cadqatask:bbb", "cadqatask:ccc"]
+
+
+def test_gold_page_filters_by_possible_answers_and_state_scope(
+    tmp_path: Path,
+) -> None:
+    index = TaskIndex(
+        load_oracle_rows(ORACLES, recursive=True), tmp_path / "cache", "gold"
+    )
+
+    by_answer_count = index.filtered(TaskFilter(possible_answer_min=6))
+    assert by_answer_count
+    assert all(
+        row.possible_answer_count is not None and row.possible_answer_count >= 6
+        for row in by_answer_count
+    )
+
+    intermediate = index.filtered(TaskFilter(state_scopes=["intermediate"]))
+    assert intermediate
+    assert all(row.state_scope == "intermediate" for row in intermediate)
 
 
 def test_detail_has_program_and_diagnostics(index: TaskIndex) -> None:
@@ -365,6 +451,39 @@ def test_api_serves_tasks_and_detail(origin: str) -> None:
     assert "How long is the target edge?" in task["prompt"]
 
 
+def test_api_reads_repeated_filters_and_rejects_inverted_bounds(
+    tmp_path: Path,
+) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        clue_types=[["property", "comparison"], ["property"], []],
+        steps=[6, 7, 6],
+    )
+    index = TaskIndex(load_release_rows(table), tmp_path / "cache", "release")
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), build_handler(index, tmp_path / "dist")
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}"
+        page = get_json(
+            f"{base}/api/tasks?clue_type=property&clue_type=comparison&clue_match=all"
+        )
+        assert page["total"] == 1
+        assert page["tasks"][0]["task_id"] == "cadqatask:aaa"
+        assert page["tasks"][0]["clue_types"] == ["property", "comparison"]
+
+        with pytest.raises(urllib.error.HTTPError) as error:
+            get_json(f"{base}/api/tasks?clue_count_min=3&clue_count_max=1")
+        assert error.value.code == 400
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def test_api_serves_the_scene(origin: str) -> None:
     pytest.importorskip("cadquery")
     scene = get_json(f"{origin}/api/tasks/cadqatask%3Aaaa/scene")
@@ -431,13 +550,9 @@ def test_gold_index_serves_the_checked_in_records(tmp_path: Path) -> None:
     page = index.page(
         offset=0,
         limit=50,
-        search="topology",
-        split="",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="file",
         seed="0",
+        filters=TaskFilter(search="topology"),
     )
     assert [task.task_id for task in page.tasks] == ["box-with-hole-topology-change"]
     assert page.tasks[0].preview == "How many faces does the cutBlind operation add?"
@@ -556,11 +671,6 @@ def test_gold_queue_puts_unreviewed_records_first(
         return gold_index.queue(
             offset=0,
             limit=50,
-            search="",
-            split="",
-            subset="",
-            target_category="",
-            answer_meaning="",
         )
 
     page = load()
@@ -618,13 +728,9 @@ def test_gold_verdict_accepts_rejects_and_clears_rejection(
     page = gold_index.page(
         offset=0,
         limit=50,
-        search=task_id,
-        split="",
-        subset="",
-        target_category="",
-        answer_meaning="",
         order="file",
         seed="0",
+        filters=TaskFilter(search=task_id),
     )
     assert page.tasks[0].verification_status == "verified"
 
@@ -706,11 +812,6 @@ def test_page_summary_carries_the_latest_release_verdict(tmp_path: Path) -> None
         page = index.page(
             offset=0,
             limit=50,
-            search="",
-            split="",
-            subset="",
-            target_category="",
-            answer_meaning="",
             order="file",
             seed="0",
         )

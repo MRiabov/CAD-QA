@@ -45,13 +45,22 @@ const INITIAL_QUERY: TaskQuery = {
   offset: 0,
   limit: 50,
   search: "",
-  split: "",
-  subset: "",
-  targetCategory: "",
-  answerMeaning: "",
-  clueType: "",
-  answerFormat: "",
-  step: "",
+  splits: [],
+  subsets: [],
+  targetCategories: [],
+  answerMeanings: [],
+  answerFormats: [],
+  clueTypes: [],
+  clueMatch: "any",
+  clueCountMin: "",
+  clueCountMax: "",
+  steps: [],
+  reviewStates: [],
+  programFamilies: [],
+  geometryRequired: "",
+  possibleAnswerMin: "",
+  possibleAnswerMax: "",
+  stateScopes: [],
   order: "file",
   seed: "0",
 };
@@ -326,10 +335,10 @@ export default function App() {
   const openCoverageCell = (cell: ReviewCell) => {
     setQuery((current) => ({
       ...current,
-      clueType: cell.clue_type,
-      answerMeaning: cell.answer_meaning,
-      answerFormat: cell.answer_format,
-      step: String(cell.task_reasoning_step_count),
+      clueTypes: [cell.clue_type],
+      answerMeanings: [cell.answer_meaning],
+      answerFormats: [cell.answer_format],
+      steps: [String(cell.task_reasoning_step_count)],
       offset: 0,
     }));
     setQueueMode(true);
@@ -341,10 +350,10 @@ export default function App() {
     setQuery((current) => ({
       ...current,
       search: taskId,
-      clueType: "",
-      answerMeaning: "",
-      answerFormat: "",
-      step: "",
+      clueTypes: [],
+      answerMeanings: [],
+      answerFormats: [],
+      steps: [],
       offset: 0,
     }));
     setQueueMode(false);
@@ -355,10 +364,10 @@ export default function App() {
   const clearCellFilter = () => {
     setQuery((current) => ({
       ...current,
-      clueType: "",
-      answerMeaning: "",
-      answerFormat: "",
-      step: "",
+      clueTypes: [],
+      answerMeanings: [],
+      answerFormats: [],
+      steps: [],
       offset: 0,
     }));
   };

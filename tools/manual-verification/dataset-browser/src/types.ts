@@ -9,6 +9,12 @@ export interface Facets {
   subsets: string[];
   target_categories: string[];
   answer_meanings: string[];
+  answer_formats: string[];
+  clue_types: string[];
+  steps: number[];
+  program_families: string[];
+  review_states: string[];
+  state_scopes: string[];
   review_enabled: boolean;
   review_reason: string | null;
   review_queue_enabled: boolean;
@@ -62,9 +68,11 @@ export interface TaskSummary {
   split: string;
   subset: string;
   target_category: string;
+  answer_format: string;
   answer_meaning: string;
   answer: string;
   task_reasoning_step_count: number;
+  clue_types: string[];
   program_id: string;
   preview: string;
   review_verdict: ReviewVerdict | null;
