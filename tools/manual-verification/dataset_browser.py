@@ -74,7 +74,7 @@ from task_filters import (
     str_param,
 )
 from task_ledger_store import LedgerStore
-from task_operations import operations_of_definition
+from task_operations import clue_kinds_of_definition, operations_of_definition
 from task_oracle_highlights import oracle_highlights
 from task_oracles import (
     GoldStore,
@@ -108,6 +108,7 @@ from task_review_queue import (
     ReviewCoverage,
     ReviewQueue,
     ReviewQueuePage,
+    clue_kinds_of_row,
 )
 from task_scene import SCENE_VERSION, ScenePayload, scene_digest, scene_from_shape
 from task_support import (
@@ -176,6 +177,7 @@ class TaskIndex:
             if definition is not None:
                 row.definition_sha256 = definition.definition_sha256
                 row.clue_operations = operations_of_definition(definition)
+                row.clue_kinds = clue_kinds_of_definition(definition)
                 row.program_lines = sorted(
                     {
                         clue.check.provenance.program_line
@@ -292,7 +294,11 @@ class TaskIndex:
         if filters.clue_types:
             wanted = set(filters.clue_types)
             no_clue = NO_CLUE in wanted
-            if filters.clue_match is ClueMatch.ALL:
+            if filters.clue_match is ClueMatch.EXACT:
+                rows = [
+                    row for row in rows if set(row.clue_types or [NO_CLUE]) == wanted
+                ]
+            elif filters.clue_match is ClueMatch.ALL:
                 if no_clue and len(wanted) > 1:
                     return []
                 rows = [
@@ -309,6 +315,14 @@ class TaskIndex:
                     if (no_clue and not row.clue_types)
                     or bool(wanted & set(row.clue_types))
                 ]
+        if filters.clue_kinds:
+            wanted_kinds = {tuple(value.split(":", 1)) for value in filters.clue_kinds}
+            rows = [
+                row
+                for row in rows
+                if wanted_kinds
+                & {clue_kind.key() for clue_kind in clue_kinds_of_row(row)}
+            ]
         if filters.clue_count_min:
             rows = [
                 row
@@ -443,6 +457,10 @@ class TaskIndex:
                 reason=reason,
                 cell_total=0,
                 cell_covered=0,
+                clue_kind_total=0,
+                clue_kind_covered=0,
+                clue_combination_total=0,
+                clue_combination_covered=0,
                 blocked=False,
             )
         return self.review_queue.coverage()

@@ -738,6 +738,25 @@ not a name. See
 
 ---
 
+### Clue kind
+
+One task clue's [clue type](#clue-type) together with its
+[clue operation](#clue-operation), such as `property · centroid`. It is the
+review-coverage grouping of the clue rather than of its answer; a task with two
+clues of the same kind counts once for that kind. `In code:` `ClueKind`.
+
+---
+
+### Clue combination
+
+The exact set of [clue types](#clue-type) one task carries, such as
+`property + relation` or `none`. A task belongs to one combination, so a
+combination's task counts sum to the task count. It is a review-coverage
+grouping, not a domain object: the combination with no clue is `none`.
+`In code:` `ClueCombinationProgress`.
+
+---
+
 ### Reference class
 
 The set of graph entities one clue reference names directly: all faces of one

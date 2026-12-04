@@ -44,6 +44,7 @@ from task_oracle_schema import (
 from task_oracle_schema import (
     TaskOracle,
 )
+from task_release import UNKNOWN_CLUE_OPERATION, ClueKind
 
 
 class ClueOperation(StrEnum):
@@ -131,6 +132,40 @@ def operations_of_oracle(oracle: TaskOracle) -> list[str]:
         if (operation := _oracle_operation(clue.check)) is not None
     )
     return [operation.value for operation in dict.fromkeys(operations)]
+
+
+def clue_kinds_of_definition(row: TaskDefinitionRow) -> list[ClueKind]:
+    """Every distinct clue kind one task definition's clues carry.
+
+    A clue whose check names no operation still contributes its clue type, with
+    the operation recorded as ``unknown``, so the coverage view never drops a
+    clue.
+    """
+
+    clue_kinds = (
+        _clue_kind(clue.clue_type, _definition_operation(clue.check))
+        for clue in row.task_clues
+    )
+    return list(dict.fromkeys(clue_kinds))
+
+
+def clue_kinds_of_oracle(oracle: TaskOracle) -> list[ClueKind]:
+    """Every distinct clue kind one gold record's clues carry."""
+
+    clue_kinds = (
+        _clue_kind(clue.clue_type.value, _oracle_operation(clue.check))
+        for clue in oracle.clues
+    )
+    return list(dict.fromkeys(clue_kinds))
+
+
+def _clue_kind(clue_type: str, operation: ClueOperation | None) -> ClueKind:
+    return ClueKind(
+        clue_type=clue_type,
+        clue_operation=(
+            operation.value if operation is not None else UNKNOWN_CLUE_OPERATION
+        ),
+    )
 
 
 def _oracle_operation(check: object) -> ClueOperation | None:

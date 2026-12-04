@@ -17,7 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
-from task_operations import operations_of_oracle
+from task_operations import clue_kinds_of_oracle, operations_of_oracle
 from task_oracle_runner import (
     accept_oracle,
     current_environment,
@@ -210,6 +210,7 @@ def oracle_row(oracle: TaskOracle) -> TaskRow:
         prompt=None,
         clue_types=[clue.value for clue in oracle.covers.clue_types],
         clue_operations=operations_of_oracle(oracle),
+        clue_kinds=clue_kinds_of_oracle(oracle),
         geometry_required=oracle.task.geometry_required,
         possible_answer_count=oracle.task.possible_answer_count,
         state_scope=oracle.task.state_scope,

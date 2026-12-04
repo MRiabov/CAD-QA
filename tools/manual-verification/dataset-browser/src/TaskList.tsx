@@ -124,6 +124,7 @@ export function TaskList({
   const last = query.offset + count;
   const gold = facets?.input_kind === "gold";
   const cellFilter =
+    query.clueKinds.length === 0 &&
     query.clueTypes.length === 1 &&
     query.answerMeanings.length === 1 &&
     query.answerFormats.length === 1 &&
@@ -136,6 +137,14 @@ export function TaskList({
         query.answerFormats[0],
       ]
     : [];
+  const kindFilter = query.clueKinds.length > 0;
+  const kindLabel = query.clueKinds.map((value) => value.replace(":", " · ")).join(", ");
+  const combinationFilter =
+    !cellFilter && !kindFilter && query.clueTypes.length > 0 && query.clueMatch === "exact";
+  const combinationLabel =
+    query.clueTypes.length === 1 && query.clueTypes[0] === "none"
+      ? "no clue"
+      : query.clueTypes.join(" + ");
 
   return (
     <section className="task-list">
@@ -182,6 +191,22 @@ export function TaskList({
       {cellFilter ? (
         <div className="cell-chip">
           <span>Cell: {cellParts.join(" · ")}</span>
+          <button type="button" onClick={onClearCell}>
+            Clear
+          </button>
+        </div>
+      ) : null}
+      {kindFilter ? (
+        <div className="cell-chip">
+          <span>Clue kind: {kindLabel}</span>
+          <button type="button" onClick={onClearCell}>
+            Clear
+          </button>
+        </div>
+      ) : null}
+      {combinationFilter ? (
+        <div className="cell-chip">
+          <span>Clue combination: {combinationLabel}</span>
           <button type="button" onClick={onClearCell}>
             Clear
           </button>

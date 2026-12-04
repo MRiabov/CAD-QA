@@ -24,6 +24,7 @@ class ClueMatch(StrEnum):
 
     ANY = "any"
     ALL = "all"
+    EXACT = "exact"
 
 
 class TaskFilter(BaseModel):
@@ -31,8 +32,10 @@ class TaskFilter(BaseModel):
 
     Values inside one list are ORed and the lists are ANDed, so selecting two
     target categories widens the list while adding a step count narrows it. The
-    clue-type list can instead require every selected type with
-    ``clue_match=all``; the ``none`` value selects the rows with no clue. A
+    clue-type list can instead require every selected clue type with
+    ``clue_match=all`` or exactly the selected set with ``clue_match=exact``;
+    the ``none`` value selects the rows with no clue. ``clue_kinds`` selects the
+    exact clue-type–operation pairs a row carries. A
     numeric bound of zero means no bound. ``eval_traces`` is a presence switch over
     the configured evaluation runs: ``True`` selects the tasks one of them has
     an attempt for, ``runs`` keeps the rows one named run ran, and
@@ -49,6 +52,7 @@ class TaskFilter(BaseModel):
     answer_formats: list[str] = Field(default_factory=list)
     clue_types: list[str] = Field(default_factory=list)
     clue_operations: list[str] = Field(default_factory=list)
+    clue_kinds: list[str] = Field(default_factory=list)
     clue_match: ClueMatch = Field(default=ClueMatch.ANY)
     clue_count_min: int = Field(default=0, ge=0)
     clue_count_max: int = Field(default=0, ge=0)
@@ -132,6 +136,7 @@ def filters_from_query(query: dict[str, list[str]]) -> TaskFilter:
         answer_formats=str_list_param(query, "answer_format"),
         clue_types=str_list_param(query, "clue_type"),
         clue_operations=str_list_param(query, "clue_operation"),
+        clue_kinds=str_list_param(query, "clue_kind"),
         clue_match=str_param(query, "clue_match", "any"),
         clue_count_min=int_param(query, "clue_count_min", 0),
         clue_count_max=int_param(query, "clue_count_max", 0),

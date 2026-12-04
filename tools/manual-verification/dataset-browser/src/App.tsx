@@ -33,6 +33,7 @@ import { TaskList } from "./TaskList";
 import { TraceView } from "./TraceView";
 import type {
   AbsenceLedgerRow,
+  ClueKind,
   DistributionDimension,
   Facets,
   GoldVerdict,
@@ -98,6 +99,7 @@ const INITIAL_QUERY: TaskQuery = {
   answerFormats: [],
   clueTypes: [],
   clueOperations: [],
+  clueKinds: [],
   clueMatch: "any",
   clueCountMin: "",
   clueCountMax: "",
@@ -562,6 +564,8 @@ export default function App() {
       ...current,
       clueTypes: [cell.clue_type],
       clueOperations: [],
+      clueKinds: [],
+      clueMatch: "any",
       answerMeanings: [cell.answer_meaning],
       answerFormats: [cell.answer_format],
       steps: [String(cell.task_reasoning_step_count)],
@@ -572,12 +576,48 @@ export default function App() {
     setActiveId(null);
   };
 
+  const openClueKind = (kind: ClueKind) => {
+    setQuery((current) => ({
+      ...current,
+      clueTypes: [],
+      clueOperations: [],
+      clueKinds: [`${kind.clue_type}:${kind.clue_operation}`],
+      clueMatch: "any",
+      answerMeanings: [],
+      answerFormats: [],
+      steps: [],
+      offset: 0,
+    }));
+    setQueueMode(false);
+    setView("tasks");
+    setActiveId(null);
+  };
+
+  const openClueCombination = (clueTypes: string[]) => {
+    setQuery((current) => ({
+      ...current,
+      clueTypes,
+      clueOperations: [],
+      clueKinds: [],
+      clueMatch: "exact",
+      answerMeanings: [],
+      answerFormats: [],
+      steps: [],
+      offset: 0,
+    }));
+    setQueueMode(false);
+    setView("tasks");
+    setActiveId(null);
+  };
+
   const openCoverageTask = (taskId: string) => {
     setQuery((current) => ({
       ...current,
       search: taskId,
       clueTypes: [],
       clueOperations: [],
+      clueKinds: [],
+      clueMatch: "any",
       answerMeanings: [],
       answerFormats: [],
       steps: [],
@@ -593,6 +633,8 @@ export default function App() {
       ...current,
       clueTypes: [],
       clueOperations: [],
+      clueKinds: [],
+      clueMatch: "any",
       answerMeanings: [],
       answerFormats: [],
       steps: [],
@@ -796,6 +838,8 @@ export default function App() {
             coverage={coverage}
             support={supportTable}
             onOpenCell={openCoverageCell}
+            onOpenClueKind={openClueKind}
+            onOpenClueCombination={openClueCombination}
             onOpenTask={openCoverageTask}
             onOpenSupport={() => chooseView("support")}
           />

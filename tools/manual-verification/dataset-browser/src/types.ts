@@ -449,6 +449,29 @@ export interface ReviewCellProgress {
   covered: boolean;
 }
 
+export interface ClueKind {
+  clue_type: string;
+  clue_operation: string;
+}
+
+export interface ClueKindProgress {
+  clue_kind: ClueKind;
+  task_count: number;
+  pass_count: number;
+  pending_count: number;
+  defect_count: number;
+  covered: boolean;
+}
+
+export interface ClueCombinationProgress {
+  clue_types: string[];
+  task_count: number;
+  pass_count: number;
+  pending_count: number;
+  defect_count: number;
+  covered: boolean;
+}
+
 export interface ReviewTierProgress {
   step: number;
   task_count: number;
@@ -472,6 +495,12 @@ export interface ReviewCoverage {
   cells: ReviewCellProgress[];
   tiers: ReviewTierProgress[];
   defects: ReviewDefect[];
+  clue_kind_total: number;
+  clue_kind_covered: number;
+  clue_kinds: ClueKindProgress[];
+  clue_combination_total: number;
+  clue_combination_covered: number;
+  clue_combinations: ClueCombinationProgress[];
   blocked: boolean;
 }
 

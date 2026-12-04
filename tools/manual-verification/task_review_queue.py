@@ -20,6 +20,8 @@ from enum import StrEnum
 from pydantic import BaseModel, ConfigDict, Field
 from task_oracle_schema import TaskOracle, VerificationStatus
 from task_release import (
+    UNKNOWN_CLUE_OPERATION,
+    ClueKind,
     ReviewStore,
     ReviewVerdict,
     TaskReview,
@@ -31,6 +33,54 @@ from task_support import SupportTable
 
 TIER_TARGET = 30
 NO_CLUE = "none"
+
+
+def _verdict_counts(
+    reviews: dict[str, TaskReview | None], task_ids: Iterable[str]
+) -> tuple[int, int, int, int]:
+    """The task, pass, pending, and defect counts of one task set."""
+
+    review_list = [reviews.get(task_id) for task_id in task_ids]
+    return (
+        len(review_list),
+        sum(
+            1
+            for review in review_list
+            if review is not None and review.verdict is ReviewVerdict.PASS
+        ),
+        sum(
+            1
+            for review in review_list
+            if review is not None and review.verdict is ReviewVerdict.PENDING
+        ),
+        sum(
+            1
+            for review in review_list
+            if review is not None and review.verdict is ReviewVerdict.DEFECT
+        ),
+    )
+
+
+def clue_kinds_of_row(row: TaskRow) -> list[ClueKind]:
+    """The clue kinds a row carries, or its release columns when no definitions.
+
+    A definition names each clue's operation, which the release row does not
+    carry. Without definitions the row still has its clue types, so a clue kind
+    keeps its clue type and records the operation as ``unknown``; a row with no
+    clue carries the one ``none`` clue kind.
+    """
+
+    if row.clue_kinds:
+        return list(dict.fromkeys(row.clue_kinds))
+    if row.clue_types:
+        return [
+            ClueKind(
+                clue_type=clue_type,
+                clue_operation=UNKNOWN_CLUE_OPERATION,
+            )
+            for clue_type in dict.fromkeys(row.clue_types)
+        ]
+    return [ClueKind(clue_type=NO_CLUE, clue_operation=NO_CLUE)]
 
 
 class ReviewCell(BaseModel):
@@ -103,6 +153,32 @@ class ReviewCellProgress(BaseModel):
     covered: bool
 
 
+class ClueKindProgress(BaseModel):
+    """One clue kind and the verdicts of the tasks that carry it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    clue_kind: ClueKind
+    task_count: int = Field(ge=0)
+    pass_count: int = Field(ge=0)
+    pending_count: int = Field(ge=0)
+    defect_count: int = Field(ge=0)
+    covered: bool
+
+
+class ClueCombinationProgress(BaseModel):
+    """One exact set of clue types and the verdicts of the tasks in it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    clue_types: list[str] = Field(min_length=1)
+    task_count: int = Field(ge=0)
+    pass_count: int = Field(ge=0)
+    pending_count: int = Field(ge=0)
+    defect_count: int = Field(ge=0)
+    covered: bool
+
+
 class ReviewTierProgress(BaseModel):
     """One 6-10 tier's task target and current pass count."""
 
@@ -138,6 +214,12 @@ class ReviewCoverage(BaseModel):
     cells: list[ReviewCellProgress] = Field(default_factory=list)
     tiers: list[ReviewTierProgress] = Field(default_factory=list)
     defects: list[ReviewDefect] = Field(default_factory=list)
+    clue_kind_total: int = Field(ge=0)
+    clue_kind_covered: int = Field(ge=0)
+    clue_kinds: list[ClueKindProgress] = Field(default_factory=list)
+    clue_combination_total: int = Field(ge=0)
+    clue_combination_covered: int = Field(ge=0)
+    clue_combinations: list[ClueCombinationProgress] = Field(default_factory=list)
     blocked: bool = False
 
 
@@ -151,6 +233,8 @@ class _CoverageState(BaseModel):
     cell_passes: dict[tuple[str, str, str, int], set[str]]
     tier_tasks: dict[int, set[str]]
     tier_passes: dict[int, set[str]]
+    clue_kind_tasks: dict[tuple[str, str], set[str]]
+    clue_combination_tasks: dict[tuple[str, ...], set[str]]
     reviews: dict[str, TaskReview | None]
 
 
@@ -276,7 +360,9 @@ class ReviewQueue:
         state = self._coverage_state()
         cells: list[ReviewCellProgress] = []
         for key, task_ids in state.cell_tasks.items():
-            reviews = [state.reviews.get(task_id) for task_id in task_ids]
+            task_count, pass_count, pending_count, defect_count = _verdict_counts(
+                state.reviews, task_ids
+            )
             cells.append(
                 ReviewCellProgress(
                     cell=ReviewCell(
@@ -285,23 +371,10 @@ class ReviewQueue:
                         answer_format=key[2],
                         task_reasoning_step_count=key[3],
                     ),
-                    task_count=len(task_ids),
-                    pass_count=sum(
-                        1
-                        for review in reviews
-                        if review is not None and review.verdict is ReviewVerdict.PASS
-                    ),
-                    pending_count=sum(
-                        1
-                        for review in reviews
-                        if review is not None
-                        and review.verdict is ReviewVerdict.PENDING
-                    ),
-                    defect_count=sum(
-                        1
-                        for review in reviews
-                        if review is not None and review.verdict is ReviewVerdict.DEFECT
-                    ),
+                    task_count=task_count,
+                    pass_count=pass_count,
+                    pending_count=pending_count,
+                    defect_count=defect_count,
                     covered=bool(state.cell_passes.get(key)),
                 )
             )
@@ -345,12 +418,71 @@ class ReviewQueue:
             )
         defects.sort(key=lambda item: item.task.task_id)
 
+        clue_kinds: list[ClueKindProgress] = []
+        for (clue_type, clue_operation), task_ids in state.clue_kind_tasks.items():
+            task_count, pass_count, pending_count, defect_count = _verdict_counts(
+                state.reviews, task_ids
+            )
+            clue_kinds.append(
+                ClueKindProgress(
+                    clue_kind=ClueKind(
+                        clue_type=clue_type,
+                        clue_operation=clue_operation,
+                    ),
+                    task_count=task_count,
+                    pass_count=pass_count,
+                    pending_count=pending_count,
+                    defect_count=defect_count,
+                    covered=pass_count > 0,
+                )
+            )
+        clue_kinds.sort(
+            key=lambda item: (
+                item.covered,
+                item.clue_kind.clue_type,
+                -item.task_count,
+                item.clue_kind.clue_operation,
+            )
+        )
+
+        clue_combinations: list[ClueCombinationProgress] = []
+        for clue_types, task_ids in state.clue_combination_tasks.items():
+            task_count, pass_count, pending_count, defect_count = _verdict_counts(
+                state.reviews, task_ids
+            )
+            clue_combinations.append(
+                ClueCombinationProgress(
+                    clue_types=list(clue_types),
+                    task_count=task_count,
+                    pass_count=pass_count,
+                    pending_count=pending_count,
+                    defect_count=defect_count,
+                    covered=pass_count > 0,
+                )
+            )
+        clue_combinations.sort(
+            key=lambda item: (
+                item.covered,
+                -len(item.clue_types),
+                -item.task_count,
+                item.clue_types,
+            )
+        )
+
         return ReviewCoverage(
             cell_total=len(cells),
             cell_covered=sum(1 for item in cells if item.covered),
             cells=cells,
             tiers=tiers,
             defects=defects,
+            clue_kind_total=len(clue_kinds),
+            clue_kind_covered=sum(1 for item in clue_kinds if item.covered),
+            clue_kinds=clue_kinds,
+            clue_combination_total=len(clue_combinations),
+            clue_combination_covered=sum(
+                1 for item in clue_combinations if item.covered
+            ),
+            clue_combinations=clue_combinations,
             blocked=(
                 any(not item.covered for item in cells)
                 or any(item.pass_count < item.target for item in tiers)
@@ -366,6 +498,8 @@ class ReviewQueue:
         cell_passes: dict[tuple[str, str, str, int], set[str]] = {}
         tier_tasks: dict[int, set[str]] = {}
         tier_passes: dict[int, set[str]] = {}
+        clue_kind_tasks: dict[tuple[str, str], set[str]] = {}
+        clue_combination_tasks: dict[tuple[str, ...], set[str]] = {}
         reviews: dict[str, TaskReview | None] = {}
         for row in self.rows:
             review = self.review_store.latest_for_row(row)
@@ -376,6 +510,12 @@ class ReviewQueue:
                 tier_passes.setdefault(row.task_reasoning_step_count, set()).add(
                     row.task_id
                 )
+            clue_kinds = clue_kinds_of_row(row)
+            for clue_kind in clue_kinds:
+                clue_kind_tasks.setdefault(clue_kind.key(), set()).add(row.task_id)
+            clue_combination_tasks.setdefault(
+                tuple(sorted({clue_kind.clue_type for clue_kind in clue_kinds})), set()
+            ).add(row.task_id)
             cells = self._required_cells(row)
             if not cells:
                 continue
@@ -391,6 +531,8 @@ class ReviewQueue:
             cell_passes=cell_passes,
             tier_tasks=tier_tasks,
             tier_passes=tier_passes,
+            clue_kind_tasks=clue_kind_tasks,
+            clue_combination_tasks=clue_combination_tasks,
             reviews=reviews,
         )
 

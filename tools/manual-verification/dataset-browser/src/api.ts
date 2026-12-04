@@ -19,7 +19,7 @@ import type {
   TaskTracePage,
 } from "./types";
 
-export type ClueMatch = "any" | "all";
+export type ClueMatch = "any" | "all" | "exact";
 export type Presence = "" | "yes" | "no";
 
 export interface TaskQuery {
@@ -33,6 +33,7 @@ export interface TaskQuery {
   answerFormats: string[];
   clueTypes: string[];
   clueOperations: string[];
+  clueKinds: string[];
   clueMatch: ClueMatch;
   clueCountMin: string;
   clueCountMax: string;
@@ -66,7 +67,8 @@ function taskParams(query: TaskQuery): URLSearchParams {
   appendValues(params, "answer_format", query.answerFormats);
   appendValues(params, "clue_type", query.clueTypes);
   appendValues(params, "clue_operation", query.clueOperations);
-  if (query.clueMatch === "all") params.set("clue_match", "all");
+  appendValues(params, "clue_kind", query.clueKinds);
+  if (query.clueMatch !== "any") params.set("clue_match", query.clueMatch);
   if (query.clueCountMin) params.set("clue_count_min", query.clueCountMin);
   if (query.clueCountMax) params.set("clue_count_max", query.clueCountMax);
   appendValues(params, "step", query.steps);

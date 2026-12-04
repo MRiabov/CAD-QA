@@ -10,10 +10,145 @@ import pytest
 TOOLS = Path(__file__).resolve().parents[2] / "tools" / "manual-verification"
 sys.path.insert(0, str(TOOLS))
 
-from browser_fixtures import build_queue, get_json, serve, write_release
+from browser_fixtures import (
+    QUEUE_TASKS,
+    build_queue,
+    get_json,
+    serve,
+    write_release,
+)
 from dataset_browser import TaskIndex
 from task_bindings import load_task_definitions
-from task_release import ReviewVerdict, load_release_rows
+from task_filters import ClueMatch, TaskFilter
+from task_release import ClueKind, ReviewVerdict, load_release_rows
+
+
+def test_coverage_falls_back_to_the_release_clue_types(tmp_path: Path) -> None:
+    queue, _store, _rows = build_queue(tmp_path)
+
+    coverage = queue.coverage()
+
+    # The fixture has no definition clues, so each release clue type keeps its
+    # clue type and records the operation as unknown.
+    assert {
+        (item.clue_kind.clue_type, item.clue_kind.clue_operation)
+        for item in coverage.clue_kinds
+    } == {("property", "unknown"), ("relation", "unknown")}
+    assert coverage.clue_kind_total == 2
+    assert coverage.clue_kind_covered == 0
+
+
+def test_coverage_aggregates_clue_kinds_and_combinations(tmp_path: Path) -> None:
+    queue, store, _rows = build_queue(tmp_path)
+    by_id = {row.task_id: row for row in queue.rows}
+    by_id["cadqatask:a"].clue_kinds = [
+        ClueKind(clue_type="property", clue_operation="centroid")
+    ]
+    by_id["cadqatask:b"].clue_kinds = [
+        ClueKind(clue_type="property", clue_operation="centroid"),
+        ClueKind(clue_type="comparison", clue_operation="length"),
+    ]
+    by_id["cadqatask:b"].clue_types = ["property", "comparison"]
+    by_id["cadqatask:c"].clue_kinds = [
+        ClueKind(clue_type="relation", clue_operation="has_edge")
+    ]
+    by_id["cadqatask:d"].clue_kinds = []
+    by_id["cadqatask:d"].clue_types = []
+    by_id["cadqatask:e"].clue_kinds = [
+        ClueKind(clue_type="property", clue_operation="area"),
+        ClueKind(clue_type="property", clue_operation="centroid"),
+    ]
+
+    coverage = queue.coverage()
+
+    assert coverage.clue_kind_total == 5
+    assert coverage.clue_kind_covered == 0
+    clue_kinds_by_pair = {
+        (item.clue_kind.clue_type, item.clue_kind.clue_operation): item
+        for item in coverage.clue_kinds
+    }
+    assert clue_kinds_by_pair[("property", "centroid")].task_count == 3
+    assert clue_kinds_by_pair[("property", "area")].task_count == 1
+    assert clue_kinds_by_pair[("comparison", "length")].task_count == 1
+    assert clue_kinds_by_pair[("relation", "has_edge")].task_count == 1
+    assert clue_kinds_by_pair[("none", "none")].task_count == 1
+
+    assert coverage.clue_combination_total == 4
+    combinations = {tuple(item.clue_types): item for item in coverage.clue_combinations}
+    assert combinations[("property",)].task_count == 2
+    assert combinations[("comparison", "property")].task_count == 1
+    assert combinations[("relation",)].task_count == 1
+    assert combinations[("none",)].task_count == 1
+
+    store.append(by_id["cadqatask:a"], ReviewVerdict.PASS, None, "a" * 64, 1)
+    coverage = queue.coverage()
+    clue_kinds_by_pair = {
+        (item.clue_kind.clue_type, item.clue_kind.clue_operation): item
+        for item in coverage.clue_kinds
+    }
+    assert clue_kinds_by_pair[("property", "centroid")].covered is True
+    assert clue_kinds_by_pair[("property", "centroid")].pass_count == 1
+    assert coverage.clue_kind_covered == 1
+    combinations = {tuple(item.clue_types): item for item in coverage.clue_combinations}
+    assert combinations[("property",)].covered is True
+    assert coverage.clue_combination_covered == 1
+    # A defect anywhere in the combination stays visible without covering it.
+    store.append(by_id["cadqatask:b"], ReviewVerdict.DEFECT, "bad clue", "b" * 64, 1)
+    coverage = queue.coverage()
+    clue_kinds_by_pair = {
+        (item.clue_kind.clue_type, item.clue_kind.clue_operation): item
+        for item in coverage.clue_kinds
+    }
+    assert clue_kinds_by_pair[("comparison", "length")].defect_count == 1
+    assert clue_kinds_by_pair[("comparison", "length")].covered is False
+
+
+def test_filters_match_clue_kind_and_exact_clue_combination(tmp_path: Path) -> None:
+    table = tmp_path / "release.parquet"
+    write_release(
+        table,
+        tasks=QUEUE_TASKS,
+        clue_types=[
+            ["property", "relation"],
+            ["property"],
+            ["relation"],
+            [],
+            ["property", "relation"],
+        ],
+        steps=[1, 1, 2, 7, 7],
+    )
+    index = TaskIndex(load_release_rows(table), tmp_path / "cache", "release")
+
+    def ids(filters: TaskFilter) -> set[str]:
+        return {row.task_id for row in index.filtered(filters)}
+
+    assert ids(TaskFilter(clue_types=["property"], clue_match=ClueMatch.EXACT)) == {
+        "cadqatask:b"
+    }
+    assert ids(
+        TaskFilter(clue_types=["property", "relation"], clue_match=ClueMatch.EXACT)
+    ) == {"cadqatask:a", "cadqatask:e"}
+    assert ids(
+        TaskFilter(clue_types=["property", "relation"], clue_match=ClueMatch.ALL)
+    ) == {"cadqatask:a", "cadqatask:e"}
+    assert ids(
+        TaskFilter(clue_types=["property", "relation"], clue_match=ClueMatch.ANY)
+    ) == {
+        "cadqatask:a",
+        "cadqatask:b",
+        "cadqatask:c",
+        "cadqatask:e",
+    }
+    assert ids(TaskFilter(clue_types=["none"], clue_match=ClueMatch.EXACT)) == {
+        "cadqatask:d"
+    }
+    # Without definitions the release type keeps the operation unknown.
+    assert ids(TaskFilter(clue_kinds=["property:unknown"])) == {
+        "cadqatask:a",
+        "cadqatask:b",
+        "cadqatask:e",
+    }
+    assert ids(TaskFilter(clue_kinds=["property:area"])) == set()
 
 
 def test_coverage_counts_required_cells_and_marks_them_covered(

@@ -36,6 +36,7 @@ SHARD_PART = re.compile(
 )
 RENDERED_PARTS_DIR = "04-render-prompt-and-choices/parts"
 RELEASE_SELECTION = "03d-select-release-tasks/release-selection.json"
+UNKNOWN_CLUE_OPERATION = "unknown"
 
 
 class Split(StrEnum):
@@ -184,6 +185,18 @@ class RowReviewState(StrEnum):
     REJECTED = "rejected"
 
 
+class ClueKind(BaseModel):
+    """One clue type together with the clue operation it applies."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    clue_type: str = Field(min_length=1)
+    clue_operation: str = Field(min_length=1)
+
+    def key(self) -> tuple[str, str]:
+        return (self.clue_type, self.clue_operation)
+
+
 class TaskRow(BaseModel):
     """One task the browser shows, from a release table or a gold record.
 
@@ -211,6 +224,7 @@ class TaskRow(BaseModel):
     definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     clue_types: list[str] = Field(default_factory=list)
     clue_operations: list[str] = Field(default_factory=list)
+    clue_kinds: list[ClueKind] = Field(default_factory=list)
     program_family: str | None = Field(default=None, min_length=1)
     geometry_required: bool | None = Field(default=None)
     possible_answer_count: int | None = Field(default=None, ge=1)

@@ -22,6 +22,7 @@ function activeFilterCount(query: TaskQuery): number {
     query.answerFormats.length +
     query.clueTypes.length +
     query.clueOperations.length +
+    query.clueKinds.length +
     query.steps.length +
     query.reviewStates.length +
     query.programFamilies.length +
@@ -48,6 +49,7 @@ function clearedFilters(query: TaskQuery): TaskQuery {
     answerFormats: [],
     clueTypes: [],
     clueOperations: [],
+    clueKinds: [],
     clueMatch: "any",
     clueCountMin: "",
     clueCountMax: "",
@@ -271,6 +273,7 @@ export function FiltersPanel({ facets, query, gold, onChange }: FiltersPanelProp
               options={[
                 { value: "any", label: "any clue" },
                 { value: "all", label: "all clues" },
+                { value: "exact", label: "exact set" },
               ]}
               onChange={(clueMatch) => set({ clueMatch })}
             />
