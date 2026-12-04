@@ -118,9 +118,9 @@ function referenceSetPreamble(oracle: OracleRecord): string | null {
     sets.map((set) => `${categoryLabel(set.category)} ${set.label}`).join(", "),
   );
   if (sets.length === 1) {
-    return ` ${list} is not a target ${categoryLabel(sets[0].category)} but is necessary to find to solve the final solution:`;
+    return ` ${list} is a reference ${categoryLabel(sets[0].category)}, and you need it to find the target:`;
   }
-  return ` ${list} are not target ${categoryPlural(sets[0].category)} but are necessary to find to solve the final solution:`;
+  return ` ${list} are reference ${categoryPlural(sets[0].category)}, and you need them to find the target:`;
 }
 
 // The target chain header drops the target phrase's determiner

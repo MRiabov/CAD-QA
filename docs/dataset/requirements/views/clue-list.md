@@ -85,7 +85,7 @@ with the set in place of the target:
 
 | Line | String | Example |
 |---|---|---|
-| Preamble | `<set list> is/are not the target <category> but you need it/them to solve the task:` | What is the area of the target face? Face R1 is not the target face, but you need it to solve the task: |
+| Preamble | `<set list> is/are a reference <category> and you need it/them to find the target:` | What is the area of the target face? Face R1 is a reference face, and you need it to find the target: |
 | Group header | `<Category> <label>:` | Face R1: |
 | Declaration item | `<Category> <label> is a <category> whose <condition>.` | 1. Face R1 is a face whose area centroid Y coordinate is greater than 49.14. |
 | Set clue | the target clue string with the label in place of `<target>` | 2. Face R1 has an area greater than 10. |

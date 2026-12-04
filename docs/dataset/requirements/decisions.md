@@ -1171,7 +1171,7 @@ numbers are the citation keys and never change meaning.
   2 mm cube to a later state holding a 5 mm cube that contains it, the operation
   between them added 125 - 8 = 117 cubic millimetres of material.** The example
   is prompt copy, not task data: it names no variable and cannot be read as the
-  program under test. The prompt version is `cadqa_prompt_v36`;
+  program under test. The prompt version was `cadqa_prompt_v36` at acceptance;
   `prompt-content.md` §1.1 owns the paragraph and `prompts.yaml` owns its copy.
 
 ---

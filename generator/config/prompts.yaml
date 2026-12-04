@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 13
-version: cadqa_prompt_v36
+version: cadqa_prompt_v37
 
 namespaces:
   dataset:
@@ -253,14 +253,14 @@ namespaces:
 
       dataset.reference_set.preamble.one:
         variants:
-          - "{{reference_set}} is not the target {{category_label}}, but you need it to solve the task:"
+          - "{{reference_set}} is a reference {{category_label}}, and you need it to find the target:"
         placeholders:
           reference_set: text
           category_label: label.target_category
 
       dataset.reference_set.preamble.many:
         variants:
-          - "{{reference_sets}} are not target {{category_label_plural}}, but you need them to solve the task:"
+          - "{{reference_sets}} are reference {{category_label_plural}}, and you need them to find the target:"
         placeholders:
           reference_sets: text
           category_label_plural: label.category_plural

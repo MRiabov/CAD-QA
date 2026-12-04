@@ -129,7 +129,7 @@ func TestProjectRendersTheNamedReferencePreambleAndChains(t *testing.T) {
 		t.Fatalf("project: %v", err)
 	}
 
-	want := "What is the area of the target face? Face R1 is not the target face, but you need it to solve the task:\n\n" +
+	want := "What is the area of the target face? Face R1 is a reference face, and you need it to find the target:\n\n" +
 		"Face R1:\n" +
 		"1. Face R1 is a face touching the back of the axis-aligned bounding box.\n" +
 		"2. Face R1 has an area less than 181.\n" +
@@ -167,7 +167,7 @@ func TestProjectRendersSeveralNamedSets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("render preamble: %v", err)
 	}
-	want := " Face R1, edge R2 are not target faces, but you need them to solve the task:"
+	want := " Face R1, edge R2 are reference faces, and you need them to find the target:"
 	if preamble != want {
 		t.Fatalf("preamble = %q, want %q", preamble, want)
 	}

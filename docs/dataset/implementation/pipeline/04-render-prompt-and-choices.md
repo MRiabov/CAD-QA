@@ -96,7 +96,7 @@ question, in the same paragraph, and presents the clue list as one clue chain
 per subject:
 
 ```text
-What is the area of the target face? Face R1 is not the target face, but you need it to solve the task:
+What is the area of the target face? Face R1 is a reference face, and you need it to find the target:
 
 Face R1:
 1. Face R1 is a face whose area is greater than 30.

@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 13
-version: cadqa_prompt_v36
+version: cadqa_prompt_v37
 
 namespaces:
   dataset:
@@ -398,7 +398,12 @@ the question (`prompt-content.md` §1.1); the merged prompt version is
 definition with the two states it compares and added a numeric example, so the
 prompt version became `cadqa_prompt_v36`; the template ID and its placeholders
 are unchanged, so this is a wording change, not a schema change
-(`prompt-content.md` §1.1, `DS-REQ-47`).
+(`prompt-content.md` §1.1, `DS-REQ-47`). The reference-set preamble names the
+sets as references the task needs to find the target, so it no longer claims
+they are not the target; a set's members may include the target, and the claim
+was false whenever one did. The template IDs and placeholders are unchanged, so
+the prompt version became `cadqa_prompt_v37` and this is a wording change, not a
+schema change (`prompt-content.md` §4.3).
 
 ## 6. Templates and selection
 

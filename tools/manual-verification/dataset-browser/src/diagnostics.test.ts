@@ -421,7 +421,7 @@ describe("buildDiagnostics", () => {
     });
 
     expect(message).toContain(
-      "What is the area of the target face? Face R1 is not a target face but is necessary to find to solve the final solution:",
+      "What is the area of the target face? Face R1 is a reference face, and you need it to find the target:",
     );
     expect(message).toContain(
       "Face R1:\n1. Face R1 is a face whose area is greater than 30.\n" +

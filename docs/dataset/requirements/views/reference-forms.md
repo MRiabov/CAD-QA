@@ -272,12 +272,13 @@ reference condition step.
 
 A multi-step reference declares one or more named reference sets in a preamble
 sentence and presents one clue chain per subject (`task-structure.md` §2.2,
-`prompt-content.md` §4.3). A named set is not the target: it is narrowed by its
-own clues and read by later ones, and no question asks for it.
+`prompt-content.md` §4.3). A named set is narrowed by its own clues and read by
+later ones; the task never asks for the set itself, and a set's members may
+include the target.
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
-| Preamble | `<set list> is/are not the target <category> but you need it/them to solve the task:` | Face R1 is not the target face, but you need it to solve the task: | the task binds the sets |
+| Preamble | `<set list> is/are a reference <category> and you need it/them to find the target:` | Face R1 is a reference face, and you need it to find the target: | the task binds the sets |
 | Declaration | `<Category> <label> is a <category> whose <condition>` | Face R1 is a face whose area centroid Y coordinate is greater than 49.14 | the task binds the set; it opens the set's chain |
 | Direct reference | `<category> <label>` | face R1 | a clue or the answer reads the set |
 | Versioned reference | the `<category> <label>` from clue `<n>` | the face R1 from clue 3 | the set was narrowed by at least one clue |

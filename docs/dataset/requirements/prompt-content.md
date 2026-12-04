@@ -22,8 +22,7 @@ to five parts, in this order:
 3. **Question**: the interrogative sentence that asks what to answer.
 4. **Reference-set preamble**: one sentence naming the task's named reference
    sets, only when the task binds one. It follows the question in the same
-   paragraph and states that the sets are not the task target but are needed to
-   solve the task (section 4.3).
+   paragraph and says the task needs them to find the target (section 4.3).
 5. **Task clues**: the conditions the answer must satisfy, in reasoning order.
    A task with no named reference set presents them as one numbered list. A task
    with named sets presents one clue chain per subject: one chain per set in
@@ -453,21 +452,26 @@ the program-stated form is rejected (`DS-REQ-49`), and it is a P1 task target
 A multi-step reference declares its named reference sets in a preamble sentence
 and then presents one clue chain per subject. The preamble follows the question
 in the same paragraph. It names each set by its capitalized category and label
-and states that the sets are not the task target but are needed to solve the
-task. One set reads singular; several read plural:
+and says the task needs them to find the target. One set reads singular; several
+read plural:
 
 ```text
-What is the area of the target face? Face R1 is not the target face, but you need it to solve the task:
+What is the area of the target face? Face R1 is a reference face, and you need it to find the target:
 ```
 
 ```text
-What is the distance between the target face and face R2? Face R1, edge R2 are not target faces, but you need them to solve the task:
+What is the distance between the target face and face R2? Face R1, edge R2 are reference faces, and you need them to find the target:
 ```
 
 The predicate noun is the category of the first named set, singular for one set
-and plural for several, so a face set reads `the target face` or `target faces`.
-The target is not in the set list: only the named reference sets are named
-there.
+and plural for several, so a face set reads `a reference face` or `reference
+faces`. The target is not in the set list: only the named reference sets are
+named there.
+
+A named set is a reference, not a claim about which entity is the target: its
+members may include the target, and a target clue may read the set the target
+belongs to. The preamble therefore states the sets' role and makes no claim
+about identity, so it stays true whether or not the target is a member.
 
 The clue list is one clue chain per subject. A task with named sets has one
 chain per set in declaration order, then one chain for the target. A chain

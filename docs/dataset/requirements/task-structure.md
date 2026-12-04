@@ -408,10 +408,11 @@ That is why a multi-step reference can exceed the bound the target's distinct
 answers set.
 
 In P0 that set is the task target, and a task has one. P1 adds named reference
-sets (defined above): a set that is not the target, narrowed by its own clues,
-and read by later clues. The clue already records the set it narrowed and how
-far it narrowed it, so the addition is a declaration and a binding rather than a
-new clue contract.
+sets (defined above): a set that is not the target itself, narrowed by its own
+clues, and read by later clues. A set's members may include the target: the set
+is a reference the task reads, not a filter on which entity the target can be.
+The clue already records the set it narrowed and how far it narrowed it, so the
+addition is a declaration and a binding rather than a new clue contract.
 
 A clue that names a reference also **binds** it. The bound set is the reference
 the clue evaluated, and the answer step may read it: a pair answer — `Distance`,
@@ -946,8 +947,9 @@ together.
   2026-12-01: named reference sets, P1.* A task may bind one or more named
   reference sets in addition to its one target. A set is declared with a label
   (`R1`, `R2`, ...), a category over the bound state, and one defining
-  condition, narrowed by its own set clues, and read by later target clues; it
-  never becomes a target and the task never asks for it. The declaration is not
+  condition, narrowed by its own set clues, and read by later target clues; the
+  set never becomes the target and the task never asks for it, while a member of
+  the set may be the target. The declaration is not
   a task clue but its condition is one reference condition step; a set clue is
   one task clue step, so a set with `c` conditions contributes `c` steps. The
   task's step count is its set clues plus its target clues plus its reference

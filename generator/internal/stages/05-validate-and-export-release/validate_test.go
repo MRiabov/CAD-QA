@@ -106,7 +106,7 @@ func TestClueReferenceIsNotALeak(t *testing.T) {
 
 func TestAnswerInsideALabelIsNotALeak(t *testing.T) {
 	prompt := promptWithProgram("What is the rank of the target edge?") +
-		"\nFace R1 is not the target face, but you need it to solve the task.\n"
+		"\nFace R1 is a reference face, and you need it to find the target.\n"
 	row := numberRow(prompt, "1")
 
 	if answerAppearsInPrompt(row) {
