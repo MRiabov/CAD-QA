@@ -393,6 +393,31 @@ func TestFaceAnglePromptsRequireTheFaceAngleConvention(t *testing.T) {
 	}
 }
 
+func TestAnswerEquivalentPromptsRequireTheAnswerEquivalentConvention(t *testing.T) {
+	row := fullExportRow()
+	row.AnswerEvidence.AnswerEquivalentCount = 2
+	row.Prompt = promptWithProgram("What is the area of the target face?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+
+	if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "answer-equivalent convention") {
+		t.Fatalf("answer-equivalent prompt without the convention error = %v", err)
+	}
+
+	convention := "\nMore than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them."
+	row.Prompt = promptWithConventions(convention, "What is the area of the target face?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+	if err := validateRow(row); err != nil {
+		t.Fatalf("answer-equivalent prompt with the convention: %v", err)
+	}
+
+	oneEntry := fullExportRow()
+	oneEntry.Prompt = promptWithProgram("What is the area of the target face?")
+	oneEntry.PromptSHA256 = sha256Text(oneEntry.Prompt)
+	if err := validateRow(oneEntry); err != nil {
+		t.Fatalf("one-entry prompt was checked for the answer-equivalent convention: %v", err)
+	}
+}
+
 func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
 	for _, category := range []iocontracts.TargetCategory{
 		iocontracts.TargetEdge,

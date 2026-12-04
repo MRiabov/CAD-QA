@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 15
-version: cadqa_prompt_v41
+version: cadqa_prompt_v42
 
 namespaces:
   dataset:
@@ -312,6 +312,11 @@ namespaces:
         placeholders:
           article: text
           category_label: label.target_category
+
+      dataset.prompt_shell.answer_equivalent_convention:
+        variants:
+          - "More than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them."
+        placeholders: {}
 
       dataset.question.identity:
         variants:

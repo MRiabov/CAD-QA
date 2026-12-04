@@ -537,6 +537,12 @@ numbers are the citation keys and never change meaning.
   identity answer in multiple-choice format requires a singleton set.
   `position`, `extent`, and the change answer meanings need their own equality
   rule before they ship.
+- **Amended 2026-12-04:** A release prompt whose answer-equivalent set holds
+  more than one entry states in the conventions block that the target is one of
+  the matching candidates and that the answer is not a total over all of them.
+  The definite target phrase then reads as one representative, and the set-sum
+  reading is not defensible (`prompt-content.md` §1.1). Construction, the set
+  membership, and grading are unchanged.
 
 ## DS-REQ-35 — One task per prompt identity
 

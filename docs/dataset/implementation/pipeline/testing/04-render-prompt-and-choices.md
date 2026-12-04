@@ -181,6 +181,17 @@ never states the seam rule after the program text, after the question, or inside
 the clue block; a prompt that carried it there fails the test. `05` refuses the
 same shape at release time (`test_05_seam_definition`).
 
+`test_04_answer_equivalent_convention` — a definition whose answer-equivalent
+set holds two entries renders "More than one candidate can satisfy the clues,
+and every one that does has the same answer. The target is one of them; give the
+answer for one target, not a total over all of them." as the last sentence of
+the conventions block before the program fence, after the seam sentence when the
+target is an edge. A definition whose set holds one entry renders no such
+sentence and leaves the block byte-identical. The rendered prompt never states
+the sentence after the program text, after the question, or inside the clue
+block; `05` refuses the same shape at release time
+(`test_05_answer_equivalent_convention`).
+
 `test_04_centroid_measure_label` — a `centroid_x`, `centroid_y`, or `centroid_z`
 reading renders the `label.metric` row keyed `centroid_<axis>_<category>`: "area
 centroid" for a face, "length centroid" for an edge, the vertex's own

@@ -18,8 +18,11 @@ and, for multiple choice, the rendered choice set.
   material-word paragraph to the same block, so `the target added material` is
   defined before the question (`DS-REQ-47`). A `CadQuery workplane state` answer
   appends the conditional workplane sentence after it, so the local x direction
-  is defined before the question. A prompt with neither keeps the fixed block
-  unchanged.
+  is defined before the question. A prompt whose answer-equivalent set holds
+  more than one candidate appends the answer-equivalent target sentence, so the
+  definite target phrase names one representative and the answer is not a total
+  over every matching candidate (`DS-REQ-15`). A prompt with none of these
+  conditions keeps the fixed block unchanged.
 - Keep the prompt answer-free.
 - Render task clues in the definition's canonical order in P0. A seeded
   permutation that respects reference dependencies is P1; it is derived from the
@@ -271,9 +274,11 @@ placeholder forms, label tables, and validation rules are in
   `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
   answer, then from `dataset.prompt_shell.face_angle_convention` for a face–face
   or face–axis angle clue or answer, then from
-  `dataset.prompt_shell.seam_convention` for an edge or vertex target, each on
-  its own line; it is empty otherwise, and the empty value leaves the
-  conventions block byte-identical.
+  `dataset.prompt_shell.seam_convention` for an edge or vertex target, then from
+  `dataset.prompt_shell.answer_equivalent_convention` when the definition's
+  `AnswerEvidence.AnswerEquivalentSet` holds more than one entry, each on its
+  own line; it is empty otherwise, and the empty value leaves the conventions
+  block byte-identical.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -297,7 +302,11 @@ placeholder forms, label tables, and validation rules are in
   and says that a face angle uses outward normals and a curved face is not part
   of it. The seam sentence follows it, selected when the target category is edge
   or vertex; it fills `convention_note` and says "not an edge" or "not a vertex"
-  from `label.target_category` and its article. The material-volume sign
+  from `label.target_category` and its article. The answer-equivalent target
+  sentence follows the seam sentence when the definition's answer-equivalent
+  set holds more than one entry; it fills `convention_note` and says the target
+  is one representative and the answer is not a total over every matching
+  candidate (`DS-REQ-15`). The material-volume sign
   sentence is selected when the answer is `Volume` over added or removed
   material; it fills `material_sign_note` and is empty otherwise. None of them
   restates a question

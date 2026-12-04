@@ -65,6 +65,7 @@ that repeats a convention or states it anywhere else is a render defect.
 | face-angle convention | the task has a face–face or face–axis angle clue or answer |
 | material-volume sign | the answer meaning is `Volume` and the target is a feature or a region with a material sign |
 | seam rule | the target category is edge or vertex (section 1.2) |
+| answer-equivalent target | the answer-equivalent set holds more than one candidate |
 
 A sentence whose condition does not hold is absent, not shortened, and no
 conditional sentence ever restates the fixed frame or the question. The
@@ -179,6 +180,24 @@ sign case: a feature that removes material answers with a positive volume, while
 the operation's `Material change` is negative (`DS-REQ-48`). Every other answer
 meaning has no such ambiguity; a `Material change` or `Topology change` question
 already says `signed change`.
+
+**Answer-equivalent target.** A prompt whose answer-equivalent set holds more
+than one candidate adds one sentence to the same conventions block:
+
+> More than one candidate can satisfy the clues, and every one that does has the
+> same answer. The target is one of them; give the answer for one target, not a
+> total over all of them.
+
+The sentence is rendered when `AnswerEvidence.AnswerEquivalentSet` holds more
+than one entry, which construction permits only when every entry produces the
+same answer (`DS-REQ-15`). It resolves the reading that the definite target
+phrase names the whole matching set: the question asks for one target's
+measurement, and a sum over every matching candidate is not that answer. The
+target phrase stays definite and singular; the sentence says it binds one
+representative. Two conical countersink faces with the same area are the case
+that prompted the rule. The sentence is a convention, not a task clue, and
+adds no reasoning step. `05` refuses a release row whose answer-equivalent count
+exceeds one and whose conventions block omits it.
 
 | Frame name | Word |
 |---|---|

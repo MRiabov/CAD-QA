@@ -101,6 +101,14 @@ const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material
 // program like every other convention (prompt-content.md sections 1.1 and 1.2).
 const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
 
+// answerEquivalentConventionTemplateID is the conditional sentence that says
+// the target phrase names one of several equal-answer candidates and that the
+// answer is not a total over all of them. Construction permits several
+// answer-equivalent entries only when every entry produces the same answer
+// (DS-REQ-15), so the sentence resolves the set-sum reading of the definite
+// target phrase (prompt-content.md section 1.1).
+const answerEquivalentConventionTemplateID = "dataset.prompt_shell.answer_equivalent_convention"
+
 // materialVolumeSignTemplateID is the conditional sentence that fixes the sign
 // of a volume answer over added or removed material: the volume is a positive
 // magnitude and only a material change is signed (prompt-content.md section
@@ -146,14 +154,15 @@ func definitionNeedsMaterialVolumeSign(definition iocontracts.TaskDefinition) bo
 // string when none applies. Every convention sentence belongs to that block
 // before the program text (prompt-content.md section 1.1): the multi-body state,
 // the region-material definition, the CadQuery workplane frame, the face-angle
-// rule, and the seam rule. The material-volume sign sentence is a separate
-// placeholder of the same block, rendered by renderMaterialSignNote.
+// rule, the seam rule, and the answer-equivalent target. The material-volume
+// sign sentence is a separate placeholder of the same block, rendered by
+// renderMaterialSignNote.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	notes := make([]string, 0, 5)
+	notes := make([]string, 0, 6)
 	if definition.TargetStateMultiBody {
 		note, err := renderConventionTemplate(dataset, multiBodyConventionTemplateID, seed, nil)
 		if err != nil {
@@ -195,6 +204,13 @@ func renderConventionNote(
 			"article":        textValue(article),
 			"category_label": label,
 		})
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
+	if len(definition.AnswerEvidence.AnswerEquivalentSet) > 1 {
+		note, err := renderConventionTemplate(dataset, answerEquivalentConventionTemplateID, seed, nil)
 		if err != nil {
 			return "", err
 		}

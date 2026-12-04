@@ -776,9 +776,12 @@ open when they switch tasks. The `Full prompt` panel is the release prompt for a
 release row; a gold record has no `04` render, so it assembles the record as one
 Markdown block: the conventions block, the program in a Python fence, the
 question, and the clue statements. The conventions block is the fixed frame and
-state sentences plus the record's `convention_note`, which carries the CadQuery
-workplane local-x definition or the seam rule; the note is record data, so the
-pane never derives a prompt sentence from the category. The panel shows that
+state sentences, the added and removed material definition when the record names
+material, the CadQuery workplane local-x definition or the seam rule from the
+record's `convention_note`, and the answer-equivalent target sentence when the
+record's answer-equivalent set holds more than one entry. The note is record
+data and the answer-equivalent condition is record data, so the pane never
+derives a prompt sentence from the category. The panel shows that
 block as monospace text: Markdown markers are coloured, and the program inside
 the fence uses the same `python` grammar and theme the `Program` panel uses. It
 does not render the Markdown, so the fence and list markers stay visible. A

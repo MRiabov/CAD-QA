@@ -430,7 +430,13 @@ operation's material. It is a wording change, not a schema change, and ships as
 and the `dataset.prompt_shell.material_volume_sign` template, rendered when a
 `Volume` answer is over added or removed material, so a feature's positive
 removed volume is not answered as the operation's negative material change
-(`prompt-content.md` §1.1, `DS-REQ-48`). It ships as `cadqa_prompt_v41`.
+(`prompt-content.md` §1.1, `DS-REQ-48`). It ships as `cadqa_prompt_v41`. The
+answer-equivalent target convention adds
+`dataset.prompt_shell.answer_equivalent_convention`, rendered when the
+definition's answer-equivalent set holds more than one entry, so the target
+phrase names one representative and the answer is not a total over every
+matching candidate (`prompt-content.md` §1.1). It is a template addition and
+wording change, not a schema change, and ships as `cadqa_prompt_v42`.
 
 ## 6. Templates and selection
 
@@ -445,6 +451,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, face angle | `dataset.prompt_shell.face_angle_convention` | The target category is `face` and the task has a face–face or face–axis angle clue or answer; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. An edge–edge angle does not select it. |
 | Frame convention note, seam rule | `dataset.prompt_shell.seam_convention` | The target category is `edge` or `vertex`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. `article` is `an` for an edge and `a` for a vertex, and `category_label` is the target category's `label.target_category` row, so the sentence says "not an edge" or "not a vertex". |
+| Frame convention note, answer-equivalent target | `dataset.prompt_shell.answer_equivalent_convention` | `AnswerEvidence.AnswerEquivalentSet` holds more than one entry; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. Construction permits several entries only when every entry produces the same answer, so the sentence says the target is one representative and the answer is not a total over all of them (`DS-REQ-15`). |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
@@ -530,10 +537,12 @@ line
 of the same block, when the answer is `CadQuery workplane state`, where it
 inserts the CadQuery workplane sentence after that, when the task has a
 face–face or face–axis angle clue or answer, where it inserts the face-angle
-sentence, and when the target category is `edge` or `vertex`, where it inserts
-the seam sentence. Several conditional sentences are joined with a line break in
-the order material words, then CadQuery workplane frame, then face angle, then
-seam rule. Its `material_sign_note` placeholder
+sentence, when the target category is `edge` or `vertex`, where it inserts the
+seam sentence, and when the answer-equivalent set holds more than one entry,
+where it inserts the answer-equivalent target sentence. Several conditional
+sentences are joined with a line break in the order material words, then
+CadQuery workplane frame, then face angle, then seam rule, then
+answer-equivalent target. Its `material_sign_note` placeholder
 is empty except for a `Volume` answer over added or removed material, where `04`
 inserts the material-volume sign sentence on the next line of the same block.
 Its `reference_set_preamble` placeholder is empty when the task binds no named

@@ -18,6 +18,13 @@ const STATE_SCOPE_PHRASE: Record<string, string> = {
 const REGION_MATERIAL_CONVENTION =
   "Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.";
 
+// The conditional sentence for an answer-equivalent set with more than one
+// entry (`prompt-content.md` section 1.1). A gold record has no `04` render, so
+// the review pane states it when the record's own set holds several
+// equal-answer candidates.
+const ANSWER_EQUIVALENT_CONVENTION =
+  "More than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them.";
+
 function namesMaterial(oracle: OracleRecord): boolean {
   return (
     oracle.task.target_category === "region" ||
@@ -40,6 +47,9 @@ function conventionsBlock(oracle: OracleRecord): string {
   ];
   if (namesMaterial(oracle)) lines.push(REGION_MATERIAL_CONVENTION);
   if (oracle.task.convention_note) lines.push(oracle.task.convention_note);
+  if (oracle.answer.answer_equivalent_set.length > 1) {
+    lines.push(ANSWER_EQUIVALENT_CONVENTION);
+  }
   return lines.join("\n");
 }
 

@@ -112,6 +112,7 @@ adjacent candidate areas: 150 between 100 and 187.43, 190 between 187.43 and
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
 Assume a seam that a curved surface uses to close on itself is not an edge of the solid. For this CadQuery solid, a seam marks where the curved surface's parameterization closes: it is a representation artifact of the kernel that built the solid, never a candidate, a reference, or part of an answer.
+More than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them.
 
 ```python
 import cadquery as cq
@@ -134,6 +135,8 @@ What is the length of the target edge?
 answers (the edges of the final state, excluding the cylindrical face's seam
 edge), 1 clue: 14 → 2. The two circular edges are the answer-equivalent set:
 both are `2π·2 = 12.57` mm, so the clue keeps both and the answer is unique.
+The conventions block says the target is one of them, so the answer is one
+edge's length, not the two lengths added.
 
 The clue is necessary: dropping it leaves all 14 edge candidates. A second clue
 comparing the two circular edges would not narrow, because the answer group
@@ -205,6 +208,7 @@ comparison.
 
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
+More than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them.
 
 ```python
 import cadquery as cq
@@ -231,8 +235,9 @@ axis-aligned bounding box" is. A position clue would select one face on its own,
 so it could not follow the comparison: dropping the comparison would leave the
 same answer. The chain ends on the two faces with the same area, which is one
 answer (`DS-REQ-15`). The target is one face; the answer-equivalent set holds
-both 100 mm² faces. The other witness renders the same question and clue
-sequence, so construction keeps one (`DS-REQ-35`).
+both 100 mm² faces. The conventions block says the target is one of them, so the
+answer is one face's area, not the two areas added. The other witness renders
+the same question and clue sequence, so construction keeps one (`DS-REQ-35`).
 
 ### 8. Area of a face, provenance and surface kind
 

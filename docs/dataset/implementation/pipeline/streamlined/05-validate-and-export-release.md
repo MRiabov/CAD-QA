@@ -79,6 +79,11 @@ TRANSFORM:
 - a `Volume` row over added or removed material states the material-volume sign
   sentence; the check is a fixed phrase, and a prompt without it is refused
   ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-conventions-block))
+- a row whose answer-equivalent count exceeds one states, in the conventions
+  block before the program, that the target is one representative and the answer
+  is not a total over every matching candidate; the check is a fixed phrase, and
+  a prompt without it is refused
+  ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-conventions-block))
 - `task_id` is unique; exactly one answer set per row
 - recompute `prompt_sha256` from the `prompt` bytes
 - `clue_types` and `clue_operations` have one entry per

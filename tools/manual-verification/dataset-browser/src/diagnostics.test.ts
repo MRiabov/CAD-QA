@@ -239,6 +239,58 @@ describe("fullPrompt", () => {
     };
     expect(fullPrompt(faceDetail)).not.toContain("Added material is the material");
   });
+
+  it("states that an answer-equivalent target is one candidate", () => {
+    const base = goldRecord();
+    const oracle = goldRecord({
+      task: {
+        ...base.task,
+        target_category: "face",
+        answer_meaning: "area",
+        question: "What is the area of the target face?",
+      },
+      answer: {
+        ...base.answer,
+        answer_equivalent_set: [
+          { subject: "face-a", value: "1051.773086954" },
+          { subject: "face-b", value: "1051.773086954" },
+        ],
+      },
+    });
+    const detail: TaskDetail = {
+      ...DETAIL,
+      prompt: null,
+      oracle,
+      program: oracle.program.text,
+    };
+
+    const prompt = fullPrompt(detail);
+    const sentence =
+      "More than one candidate can satisfy the clues, and every one that does has the same answer. The target is one of them; give the answer for one target, not a total over all of them.";
+    expect(prompt).toContain(sentence);
+    expect(prompt.indexOf("Faces, edges, and vertices")).toBeLessThan(prompt.indexOf(sentence));
+    expect(prompt.indexOf(sentence)).toBeLessThan(prompt.indexOf("```python"));
+
+    const single = goldRecord({
+      task: {
+        ...base.task,
+        target_category: "face",
+        answer_meaning: "area",
+        question: "What is the area of the target face?",
+      },
+      answer: {
+        ...base.answer,
+        answer_equivalent_set: [{ subject: "face-a", value: "600" }],
+      },
+    });
+    const singleDetail: TaskDetail = {
+      ...DETAIL,
+      prompt: null,
+      oracle: single,
+      program: single.program.text,
+    };
+    expect(fullPrompt(singleDetail)).not.toContain(sentence);
+  });
 });
 
 describe("buildDiagnostics", () => {

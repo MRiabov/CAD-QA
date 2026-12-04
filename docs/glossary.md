@@ -291,7 +291,8 @@ the `03b` seam predicate derived from `has_edge` and `has_vertex`.
 The one block at the top of a prompt, before the program text, that states every
 reading convention the task needs: the fixed direction and state sentences and
 the conditional sentences for the CadQuery workplane frame, added and removed
-material, the material-volume sign, the face-angle rule, and the CAD seam rule.
+material, the material-volume sign, the face-angle rule, the CAD seam rule, and
+the answer-equivalent target.
 A conditional sentence is present only when its condition holds, and no
 convention sentence appears after the program text. `Distinct from:` the
 **reference-set preamble**, which names a task's named reference sets after the

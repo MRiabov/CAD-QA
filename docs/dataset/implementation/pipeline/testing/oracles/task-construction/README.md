@@ -209,7 +209,7 @@ the same namespace and uses the final solid bound to `result`.
 | `target_category` | The task target category. |
 | `question` | The hand-authored question the reviewer answers. Not the rendered prompt; `04` owns the prompt wording. |
 | `state_scope` | `final` in P0. |
-| `convention_note` | The conditional convention sentence a prompt appends to the conventions block. It is the CadQuery workplane local +x definition for a `CadQuery workplane state` answer and the seam rule for an `edge` or `vertex` target, and null for every other answer. The review pane renders it after the fixed frame line, so a gold record carries the conditional block sentence rather than the frontend inventing it. |
+| `convention_note` | The conditional convention sentence a prompt appends to the conventions block. It is the CadQuery workplane local +x definition for a `CadQuery workplane state` answer and the seam rule for an `edge` or `vertex` target, and null for every other answer. The review pane renders it after the fixed frame line, so a gold record carries the conditional block sentence rather than the frontend inventing it. The pane also adds the answer-equivalent target sentence when `answer.answer_equivalent_set` holds more than one entry; that sentence is derived from the set, not stored in this field (`prompt-content.md` §1.1). |
 | `possible_answer_count` | The size of the initial possible-answer set. |
 | `task_reasoning_step_count` | Clue steps, reference condition steps, and the answer step, if any. |
 | `answer_meaning` | What the answer is about. |
@@ -647,7 +647,7 @@ P0 record is unchanged:
 | `reference_sets` | One entry per declared named reference set: `label`, `category`, `state_scope`, `statement`, `declaration`, `declared_count`, and `clue_orders`. |
 | `clues[].subject` | `{"subject_kind": "target"}` (the default) or `{"subject_kind": "reference_set", "label": "R1"}`. A set clue's `narrows` counts the set's members, not the target candidates. |
 | `task.state_scope` | `final` (the default) or `intermediate`; an intermediate task also carries `task.state_operation`. |
-| `task.convention_note` | The conditional convention sentence the prompt appends to the conventions block: the CadQuery workplane local +x definition when `answer_meaning` is `CadQuery workplane state`, the seam rule when `target_category` is `edge` or `vertex`, and absent otherwise. |
+| `task.convention_note` | The conditional convention sentence the prompt appends to the conventions block: the CadQuery workplane local +x definition when `answer_meaning` is `CadQuery workplane state`, the seam rule when `target_category` is `edge` or `vertex`, and absent otherwise. The review pane separately adds the answer-equivalent target sentence when `answer.answer_equivalent_set` holds more than one entry. |
 | `answer.parameter.parameter_kind` | Adds `rank`, carrying the ordering `measurement` and `direction`. |
 | Aggregation check | `scope` is `remaining` for the target's remaining set; `aggregation_kind` is `extreme` or `rank`; a rank clue uses an ordinal of at least 2. |
 | Provenance check | Exactly one of `operation` or `cadquery_profile`; the clue has no reduction form and binds no reference set. |

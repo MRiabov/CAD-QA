@@ -93,7 +93,7 @@ runs/manual_verification/canary-eval-2026-12-04/canary12/command.sh
 |---|---|---|---|---|
 | `10cfc1ee` | `20106.19` (three trials) | `14674.379284918` | The LLM model reads `union(wp12, wp18)` as a three-way union; CadQuery 2.8 binds `wp18` to `clean`, so the executed program drops ring 3 | LLM model reasoning (CadQuery API) |
 | `4d1bfce0` | `47877.87` (three trials) | `58251.410982862` | Same program; LLM model uses r=60, the executed inner cylinder is r=73 | LLM model reasoning (CadQuery API) |
-| `d2ef6858` | `2103.55` (three trials) | `1051.773086954` | Two identical conical faces; LLM model sums both. Prompt fix in progress | Prompt ambiguity |
+| `d2ef6858` | `2103.55` (three trials) | `1051.773086954` | Two identical conical faces; LLM model sums both. Prompt fix: the answer-equivalent target convention | Prompt ambiguity |
 | `67565877` | `90`, `90`, one no-submission | `0` | LLM model chooses a cylindrical fillet; question omits `outward normal` | Prompt gap + reasoning |
 | `e63f7d34` | `(-72.75, 0, 0)`; `(0, 0, 0)` twice | `(0, 98.01742532, 0)` | The conventions block defines one operation's removed material; LLM model picks the `-x` cut or the box centre | LLM model reasoning (reference) |
 | `edf6ccf9` | `(0, 73.5556, -94)` (two trials) | `(0, 15.666666667, -94)` | Local y sign on the CadQuery workplane for `<Z` is wrong; LLM model also selects the rear tab | LLM model reasoning (geometry) |
@@ -163,10 +163,14 @@ The scalar-target rule allows a non-unique subject when the answers are equal
 ([`task-structure.md` §2.2](../dataset/requirements/task-structure.md#22-task-clue)).
 The wording does not tell the reader whether "the target face" means one
 representative face or the whole matching set. A single-face answer and a
-set-sum are both defensible readings; only one is graded correct. A prompt fix
-is in progress. The dataset prompt's conventions block and the eval harness's
-own prompt copy are separate render surfaces, so the wording change has to land
-in both.
+set-sum are both defensible readings; only one is graded correct. The fix is
+the answer-equivalent target convention in the dataset prompt's conventions
+block. It renders when the answer-equivalent set holds more than one entry and
+says the target is one of the matching candidates and the answer is not a total
+over all of them
+([`prompt-content.md` §1.1](../dataset/requirements/prompt-content.md#11-conventions-block)).
+The eval harness sends the release prompt unchanged, so it receives the same
+sentence; the dataset browser's gold-record view carries the same copy.
 
 ### 3. The angle question omits the normal
 
@@ -324,9 +328,9 @@ exact API semantics, not a dataset correction.
    require a planar face.
 3. **Make multi-candidate targets explicit.** When several faces share an
    answer, say that the target is one face and that every face satisfying the
-   clues has the same area. A fix is in progress; the conventions block and the
-   eval harness render prompt text in two distinct places, so both need the
-   change.
+   clues has the same area. The answer-equivalent target convention does this
+   for every target category in the dataset prompt, and the eval harness sends
+   that prompt unchanged.
 4. **Treat region references as one operation's material.** The conventions
    block already defines the phrase that way. If readability is the only goal,
    "some material a CadQuery operation removes" is an optional clarification,

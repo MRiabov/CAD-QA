@@ -215,6 +215,10 @@ the manifest-last rule before `05` exists.
   the same row with the sentence in the conventions block passes; a face row
   with no angle clue or answer, and an edge–edge angle row, are not checked for
   it.
+- `test_05_answer_equivalent_convention` — a row whose answer-equivalent count
+  is two and whose prompt omits the answer-equivalent target sentence blocks and
+  names the convention; the same row with the sentence in the conventions block
+  passes; a row with count one is not checked for it.
 - `test_05_no_partial_release` — a block after `release.parquet` is written
   leaves no `manifest.json` and no `dataset-card.md`, so the directory is not a
   release.

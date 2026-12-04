@@ -68,6 +68,10 @@ TRANSFORM:
     vertex) and `category_label` from the target category's
     `label.target_category` row and append the sentence to the same
     block on its own line, or empty for every other target
+  - answer-equivalent target convention:
+    `dataset.prompt_shell.answer_equivalent_convention` when the definition's
+    `AnswerEvidence.AnswerEquivalentSet` holds more than one entry; append the
+    sentence to the same block on its own line, or empty otherwise
   - material-volume sign: `dataset.prompt_shell.material_volume_sign` when
     `answer_meaning=volume` and the target is a feature or region with a
     material sign; fill `material_sign_note` with a leading line break, or empty

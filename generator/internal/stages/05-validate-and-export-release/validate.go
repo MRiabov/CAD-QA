@@ -38,6 +38,18 @@ const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x directi
 // it is refused (prompt-content.md section 1.1, DS-REQ-47).
 const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation's result contains"
 
+// answerEquivalentDefinitionPhrase is the opening of the conditional
+// answer-equivalent target convention in the prompt preamble. A row whose
+// answer-equivalent count exceeds one names a definite target that stands for
+// several equal-answer candidates, so a prompt without this sentence is refused
+// (prompt-content.md section 1.1, DS-REQ-15).
+const answerEquivalentDefinitionPhrase = "More than one candidate can satisfy the clues"
+
+// answerEquivalentConsequencePhrase is the closing of the answer-equivalent
+// target convention. It says the answer is one target's measurement, not a
+// total over every matching candidate.
+const answerEquivalentConsequencePhrase = "not a total over all of them"
+
 // materialVolumeSignPhrase is the opening of the conditional material-volume
 // sign convention in the prompt preamble. A Volume prompt over added or removed
 // material without it can be answered with the operation's negative material
@@ -121,6 +133,11 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if row.TargetCategory == iocontracts.TargetRegion &&
 		!strings.Contains(preamble, regionMaterialDefinitionPhrase) {
 		return fmt.Errorf("region target prompt has no material definition")
+	}
+	if row.AnswerEvidence.AnswerEquivalentCount > 1 &&
+		(!strings.Contains(preamble, answerEquivalentDefinitionPhrase) ||
+			!strings.Contains(preamble, answerEquivalentConsequencePhrase)) {
+		return fmt.Errorf("answer-equivalent prompt has no answer-equivalent convention in the conventions block")
 	}
 	if materialVolumeSignRow(row) && !strings.Contains(preamble, materialVolumeSignPhrase) {
 		return fmt.Errorf("volume prompt over added or removed material has no material-volume sign convention")

@@ -150,6 +150,14 @@ document.
   Like the seam rule, the check is a fixed phrase: a row whose prompt omits it
   is refused. The sentence keeps a feature's positive removed volume from being
   answered as the operation's negative `Material change` (`DS-REQ-48`).
+- Check that a row whose answer-equivalent count exceeds one states the
+  answer-equivalent target sentence
+  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-conventions-block)).
+  Like the seam rule, the check is a fixed phrase in the conventions block: a
+  row whose prompt omits it is refused. The sentence says the target is one
+  representative and the answer is not a total over every matching candidate,
+  so a solver cannot read the definite target phrase as the whole set
+  (`DS-REQ-15`). A row with count one is not checked for it.
 - Check `task_id` uniqueness and exactly one answer set per row.
 - Check that every number a release row writes is plain decimal text with
   no exponent (`DS-REQ-14`): the prompt outside the program fence, every
