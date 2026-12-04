@@ -476,7 +476,15 @@ def test_release_scene_labels_the_closest_comparison_reference(
         tasks=(task,),
         bindings={task[0]: (target_key, [(1, "comparison", [target_key])])},
         checks={
-            task[0]: {1: {"comparison": {"measurement": "length", "comparator": "gt"}}}
+            task[0]: {
+                1: {
+                    "comparison": {
+                        "measurement": "length",
+                        "comparator": "gt",
+                        "reference": {"kind": "filtered"},
+                    }
+                }
+            }
         },
         references={task[0]: {1: [long_key, short_key]}},
     )
@@ -524,7 +532,16 @@ def test_release_scene_labels_every_relation_reference(tmp_path: Path) -> None:
         definitions,
         tasks=(task,),
         bindings={task[0]: (target_key, [(1, "relation", [target_key])])},
-        checks={task[0]: {1: {"relation": {"relation_type": "has_edge"}}}},
+        checks={
+            task[0]: {
+                1: {
+                    "relation": {
+                        "relation_type": "has_edge",
+                        "object": {"kind": "filtered"},
+                    }
+                }
+            }
+        },
         references={task[0]: {1: [top_key, bottom_key]}},
     )
     index = TaskIndex(
@@ -592,6 +609,7 @@ def test_release_scene_marks_a_region_reference_at_its_centroid(
                     "comparison": {
                         "measurement": "centroid_z",
                         "comparator": "gt",
+                        "reference": {"kind": "filtered"},
                     }
                 }
             }

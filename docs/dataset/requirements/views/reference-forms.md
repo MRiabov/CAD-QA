@@ -293,6 +293,12 @@ traversed: no phrase derives another set from it. A later clue may read the set
 directly or reduce it by an extreme or rank; the reduction is the `aggregated`
 reference form with the named set as its base.
 
+A named set's direct and versioned phrases stay singular (`face R1`), because
+the set is one named object even when it holds several members. The aggregated
+phrase names the members, so it is plural: `the second largest of the faces in
+R1`. The plural is not automatic; a member-level form must select the plural
+category label, and the aggregated named-set reference is the only one today.
+
 ### The task target
 
 The P1 target categories have a question phrase but no task yet.

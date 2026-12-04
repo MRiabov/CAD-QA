@@ -22,6 +22,21 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 from dataset_browser import LedgerStore, TaskIndex, build_handler
+from task_bindings import (
+    AggregationCheck,
+    ClueCheck,
+    ClueEvidenceRef,
+    ClueResult,
+    ComparisonCheck,
+    EvidenceGraphEntity,
+    MeasurementCheck,
+    ReferenceBinding,
+    ReferenceSetRow,
+    RelationCheck,
+    TargetBinding,
+    TaskClue,
+    TaskDefinitionRow,
+)
 from task_release import (
     ReviewStore,
     TaskRow,
@@ -72,6 +87,120 @@ def prompt(question: str) -> str:
         "Directions use the program frame.\n\n"
         "```python\n" + PROGRAM + "```\n\n" + question + "\n"
     )
+
+
+def named_set_definition() -> tuple[TaskDefinitionRow, dict[str, UUID]]:
+    """A release definition with one declared set and four clues.
+
+    The set's declaration opens the prompt at item 1, its set clue is item 2,
+    and the three target clues are items 3, 4, and 5. The definition's own clue
+    orders are 1-4, so a label that used them directly would be short by one.
+    """
+
+    namespace = UUID("12345678-1234-5678-1234-567812345678")
+    keys = {
+        "face_a": uuid5(namespace, "face-a"),
+        "face_b": uuid5(namespace, "face-b"),
+        "target_edge": uuid5(namespace, "target-edge"),
+        "other_edge": uuid5(namespace, "other-edge"),
+        "third_edge": uuid5(namespace, "third-edge"),
+        "reference_edge": uuid5(namespace, "reference-edge"),
+    }
+
+    def evidence(key: UUID) -> ClueEvidenceRef:
+        return ClueEvidenceRef(kind="node", node=EvidenceGraphEntity(node_id=key))
+
+    definition = TaskDefinitionRow(
+        task_id="cadqatask:named-set",
+        definition_sha256="a" * 64,
+        program_id="cadqaprog:named-set",
+        program_sha256="b" * 64,
+        target_binding=TargetBinding(kind="entity", node_id=keys["target_edge"]),
+        reference_sets=[
+            ReferenceSetRow(
+                label="R1",
+                category="face",
+                state_scope="final",
+                declared_count=3,
+                clue_ids=["clue-1"],
+            )
+        ],
+        task_clues=[
+            TaskClue(
+                clue_id="clue-1",
+                order=1,
+                clue_type="property",
+                check=ClueCheck(property=MeasurementCheck(measurement="angle")),
+                result=ClueResult(
+                    before_count=3,
+                    after_count=2,
+                    bound_entities=[keys["face_a"], keys["face_b"]],
+                    evidence_refs=[evidence(keys["face_a"]), evidence(keys["face_b"])],
+                ),
+            ),
+            TaskClue(
+                clue_id="clue-2",
+                order=2,
+                clue_type="comparison",
+                check=ClueCheck(
+                    comparison=ComparisonCheck(
+                        measurement="length",
+                        comparator="gt",
+                        reference=ReferenceBinding(kind="filtered"),
+                    )
+                ),
+                result=ClueResult(
+                    before_count=4,
+                    after_count=3,
+                    bound_entities=[
+                        keys["target_edge"],
+                        keys["other_edge"],
+                        keys["third_edge"],
+                    ],
+                    evidence_refs=[evidence(keys["reference_edge"])],
+                ),
+            ),
+            TaskClue(
+                clue_id="clue-3",
+                order=3,
+                clue_type="relation",
+                check=ClueCheck(
+                    relation=RelationCheck(
+                        relation_type="has_edge",
+                        object=ReferenceBinding(kind="filtered"),
+                    )
+                ),
+                result=ClueResult(
+                    before_count=3,
+                    after_count=2,
+                    bound_entities=[keys["target_edge"], keys["third_edge"]],
+                    evidence_refs=[evidence(keys["face_a"]), evidence(keys["face_b"])],
+                ),
+            ),
+            TaskClue(
+                clue_id="clue-4",
+                order=4,
+                clue_type="relation",
+                check=ClueCheck(
+                    relation=RelationCheck(
+                        relation_type="has_edge",
+                        object=ReferenceBinding(
+                            kind="reference_set",
+                            reference_set_label="R1",
+                            aggregation=AggregationCheck(aggregation_kind="rank"),
+                        ),
+                    )
+                ),
+                result=ClueResult(
+                    before_count=2,
+                    after_count=1,
+                    bound_entities=[keys["target_edge"]],
+                    evidence_refs=[evidence(keys["face_a"])],
+                ),
+            ),
+        ],
+    )
+    return definition, keys
 
 
 def write_release(
@@ -177,10 +306,30 @@ def write_definitions(
             ("measurement_name", pa.string()),
         ]
     )
-    comparison = pa.struct([("measurement", pa.string()), ("comparator", pa.string())])
-    relation = pa.struct([("relation_type", pa.string())])
+    binding = pa.struct(
+        [
+            ("kind", pa.string()),
+            ("reference_set_label", pa.string()),
+            (
+                "aggregation",
+                pa.struct([("aggregation_kind", pa.string())]),
+            ),
+        ]
+    )
+    comparison = pa.struct(
+        [
+            ("measurement", pa.string()),
+            ("comparator", pa.string()),
+            ("reference", binding),
+        ]
+    )
+    relation = pa.struct([("relation_type", pa.string()), ("object", binding)])
     angle_relation = pa.struct(
-        [("measurement", pa.string()), ("comparator", pa.string())]
+        [
+            ("measurement", pa.string()),
+            ("comparator", pa.string()),
+            ("object", binding),
+        ]
     )
     property_check = pa.struct(
         [("measurement", pa.string()), ("comparator", pa.string())]

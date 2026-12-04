@@ -721,9 +721,22 @@ so the reviewer can see where every option sits, independently of the solution
 overlay. A task whose definition or graph is unavailable keeps the neutral
 single-colour scene.
 
+A release scene draws a declared named reference set the way gold mode draws
+it: each member left after the last set clue carries the set label and the
+presented items that narrowed it, such as `R1,1,2` (the declaration and the set
+clue), so a set clue's members never also appear under its bare item number. A
+target clue that reads the set directly names the set and does not add a second
+`<order>-ref` binding to the same members. An aggregated read selects one
+member, so that member keeps its `<order>-ref` label and the reviewer can see
+which member the rank or extreme selects. A set with no set clue, or a set whose
+last clue's bound member count disagrees with its recorded `after` count, stays
+uncoloured rather than being drawn with the wrong members.
+
 A release scene resolves a clue reference from the reference rows the
 `TaskDefinition` records (`result.evidence_refs`), not by re-evaluating the
-reference filter. A comparison names a set, and the reviewer needs the member
+reference filter, and resolves a named reference set from the last set clue's
+`result.bound_entities`; the release definition does not store the declaration's
+members. A comparison names a set, and the reviewer needs the member
 the comparison actually turns on, so the browser labels only the **closest
 member**: the member whose reading of the compared measurement is nearest the
 target's while still satisfying the comparator, which is the largest edge

@@ -254,7 +254,11 @@ category and label, such as `Face R1`; several sets are joined with a comma and
 a space, and the list's first letter is capitalized once (`Face R1, edge R2`).
 The preamble sentence is `dataset.reference_set.preamble.one` or `.many`,
 selected by the number of sets, and the clue chain header is
-`dataset.clue.group` with the subject phrase as its placeholder.
+`dataset.clue.group` with the subject phrase as its placeholder. The direct and
+versioned phrases keep the singular label (`face R1`); the aggregated named-set
+templates take `category_label_plural` because they name the set's members
+(`the second largest of the faces in R1`). The wording rule is in
+`prompt-content.md` §4.3.
 
 The target phrase is the other composed phrase. It is `the final solid state`
 for a solid-state target; a region target is `the target added material` or

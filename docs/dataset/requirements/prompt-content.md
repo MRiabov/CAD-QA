@@ -521,6 +521,17 @@ from clue <n>`, where the number is the presented item number. The label takes
 no article; the sentence supplies `the` when it cites the set. A named set is
 never the target, so the question still names the target category.
 
+A named set is one named object, so its direct and versioned phrases are
+singular (`face R1`, `the face R1 from clue 3`) even when it holds several
+members. When a later clue reads the set as a set of entities rather than as one
+named object, the sentence names the members in the plural with `in <label>`:
+`the second largest of the faces in R1`, `the largest of the edges in R2`. The
+plural is a property of that member-level reading, not of the set label: the
+default named-reference phrase stays singular and does not become plural
+automatically, so a new member-level reference form must select the plural
+category label explicitly. The aggregated named-set references are the only
+such form today; a direct read keeps `face R1`.
+
 ## 5. Multiple-choice choices
 
 When the answer format is multiple choice, P0 and P1 require:

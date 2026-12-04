@@ -495,11 +495,19 @@ export function TaskDetail({
   return (
     <aside className="detail-pane">
       <Group title="Task">
-        {panel("full-prompt", "Full prompt", <PromptCode prompt={fullPrompt(detail)} numbered highlightedLines={citedLines} />)}
+        {panel(
+          "full-prompt",
+          "Full prompt",
+          <PromptCode prompt={fullPrompt(detail)} numbered highlightedLines={citedLines} />,
+        )}
         {oracle === null
           ? null
           : panel("question", "Question", <p className="question">{oracle.task.question}</p>)}
-        {panel("program", "Program", <Code code={detail.program} language="python" numbered highlightedLines={citedLines} />)}
+        {panel(
+          "program",
+          "Program",
+          <Code code={detail.program} language="python" numbered highlightedLines={citedLines} />,
+        )}
         {oracle === null
           ? null
           : panel("clues", "Clue chain", <ClueChainContent oracle={oracle} />)}

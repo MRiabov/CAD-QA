@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -38,6 +39,7 @@ from task_scene import (
     TARGET_COLOR,
     ChoiceLabel,
     Highlight,
+    LabelGroup,
     merge_highlight,
 )
 
@@ -75,6 +77,24 @@ class GraphMeasurement(BaseModel):
     value: MeasurementValue
 
 
+class AggregationCheck(BaseModel):
+    """The reduction a named-set read applies before binding one member."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    aggregation_kind: str = Field(min_length=1)
+
+
+class ReferenceBinding(BaseModel):
+    """A clue's reference or relation object, reduced to how it names its set."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    kind: str = Field(min_length=1)
+    reference_set_label: str | None = None
+    aggregation: AggregationCheck | None = None
+
+
 class ComparisonCheck(BaseModel):
     """The measured reading a comparison clue turns on."""
 
@@ -82,6 +102,7 @@ class ComparisonCheck(BaseModel):
 
     measurement: str = Field(min_length=1)
     comparator: str = Field(min_length=1)
+    reference: ReferenceBinding | None = None
 
 
 class RelationCheck(BaseModel):
@@ -90,6 +111,7 @@ class RelationCheck(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     relation_type: str = Field(min_length=1)
+    object: ReferenceBinding | None = None
 
 
 class AngleRelationCheck(BaseModel):
@@ -99,6 +121,7 @@ class AngleRelationCheck(BaseModel):
 
     measurement: str = Field(min_length=1)
     comparator: str = Field(min_length=1)
+    object: ReferenceBinding | None = None
 
 
 class MeasurementCheck(BaseModel):
@@ -189,6 +212,18 @@ class TaskClue(BaseModel):
     result: ClueResult
 
 
+class ReferenceSetRow(BaseModel):
+    """A declared named reference set and the clues that narrow it."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    label: str = Field(min_length=1)
+    category: str = Field(min_length=1)
+    state_scope: str = Field(min_length=1)
+    declared_count: int = Field(ge=0)
+    clue_ids: list[str] = Field(default_factory=list)
+
+
 class ChoiceCandidate(BaseModel):
     """The typed candidate one option names; only its candidate kind matters."""
 
@@ -217,9 +252,51 @@ class TaskDefinitionRow(BaseModel):
     program_id: str = Field(min_length=1)
     program_sha256: str = Field(min_length=64, max_length=64)
     target_binding: TargetBinding
+    reference_sets: list[ReferenceSetRow] = Field(default_factory=list)
     task_clues: list[TaskClue] = Field(default_factory=list)
     reference_clue_id: str | None = None
     choice_pool: list[ChoicePoolEntry] = Field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class PresentedNumbers:
+    """The item number each clue and named-set item takes in the prompt."""
+
+    clue_items: dict[str, int]
+    set_items: dict[str, tuple[int, ...]]
+
+
+def presented_clue_numbers(definition: TaskDefinitionRow) -> PresentedNumbers:
+    """Map clue IDs to the item numbers the prompt presents.
+
+    The prompt opens each named set's chain with its declaration, then its set
+    clues, and only then the target clues. The definition's clue order omits the
+    declaration, so a label that used it directly would be short by one for every
+    declared set.
+    """
+
+    clues_by_id = {clue.clue_id: clue for clue in definition.task_clues}
+    numbers: dict[str, int] = {}
+    set_items: dict[str, tuple[int, ...]] = {}
+    set_clue_ids: set[str] = set()
+    item = 0
+    for reference_set in definition.reference_sets:
+        item += 1
+        items = [item]
+        for clue_id in reference_set.clue_ids:
+            if clue_id not in clues_by_id:
+                continue
+            item += 1
+            numbers[clue_id] = item
+            items.append(item)
+            set_clue_ids.add(clue_id)
+        set_items[reference_set.label] = tuple(items)
+    for clue in sorted(definition.task_clues, key=lambda clue: clue.order):
+        if clue.clue_id in set_clue_ids:
+            continue
+        item += 1
+        numbers[clue.clue_id] = item
+    return PresentedNumbers(clue_items=numbers, set_items=set_items)
 
 
 def definition_part_paths(definitions: Path) -> list[Path]:
@@ -469,6 +546,18 @@ def reference_members(clue: TaskClue) -> list[UUID]:
     return members
 
 
+def _clue_reference_binding(clue: TaskClue) -> ReferenceBinding | None:
+    """The reference or relation object a clue names, when it has one."""
+
+    if clue.check.comparison is not None:
+        return clue.check.comparison.reference
+    if clue.check.relation is not None:
+        return clue.check.relation.object
+    if clue.check.angle_relation is not None:
+        return clue.check.angle_relation.object
+    return None
+
+
 def drawn_reference_members(
     clue: TaskClue,
     target_key: UUID | None,
@@ -571,26 +660,86 @@ def build_highlights(
         else:
             bind_point(cad_graph_key, highlight)
 
+    presented = presented_clue_numbers(definition)
+    clues_by_id = {clue.clue_id: clue for clue in definition.task_clues}
+    set_clue_ids = {
+        clue_id
+        for reference_set in definition.reference_sets
+        for clue_id in reference_set.clue_ids
+    }
     for clue in sorted(definition.task_clues, key=lambda item: item.order):
         color = CLUE_COLORS[(clue.order - 1) % len(CLUE_COLORS)]
-        set_highlight = Highlight(
-            key=f"clue-{clue.order}",
-            label=str(clue.order),
-            detail=f"clue {clue.order}: {clue.clue_type}",
-            color=color,
-            rank=clue.order + 1,
-        )
-        for cad_graph_key in clue.result.bound_entities:
-            bind_or_point(cad_graph_key, set_highlight)
+        order = presented.clue_items.get(clue.clue_id, clue.order)
+        # A set clue narrows its named set; the set is drawn once below with
+        # every member and the presented items that narrowed it, so it never
+        # also appears under its bare order.
+        if clue.clue_id not in set_clue_ids:
+            set_highlight = Highlight(
+                key=f"clue-{order}",
+                label=str(order),
+                detail=f"clue {order}: {clue.clue_type}",
+                color=color,
+                rank=clue.order + 1,
+            )
+            for cad_graph_key in clue.result.bound_entities:
+                bind_or_point(cad_graph_key, set_highlight)
+        binding = _clue_reference_binding(clue)
+        if binding is None:
+            # A property, categorical, aggregation, or provenance clue names no
+            # reference; the evidence rows it records are its own subject set,
+            # not a second entity to label.
+            continue
+        if binding.reference_set_label is not None and binding.aggregation is None:
+            # A direct read of a named set names the set, which is already drawn
+            # under its label; a second <order>-ref binding would only duplicate
+            # the same members. An aggregated read selects one member, so it
+            # keeps its <order>-ref label below.
+            continue
         reference_highlight = Highlight(
-            key=f"clue-{clue.order}-ref",
-            label=f"{clue.order}{REF_SUFFIX}",
-            detail=f"the reference of clue {clue.order}: {clue.clue_type}",
+            key=f"clue-{order}-ref",
+            label=f"{order}{REF_SUFFIX}",
+            detail=f"the reference of clue {order}: {clue.clue_type}",
             color=color,
             rank=clue.order + 1,
         )
         for cad_graph_key in drawn_reference_members(clue, target_key, measurements):
             bind_or_point(cad_graph_key, reference_highlight)
+
+    for reference_set in definition.reference_sets:
+        set_clues = [
+            clues_by_id[clue_id]
+            for clue_id in reference_set.clue_ids
+            if clue_id in clues_by_id
+        ]
+        if not set_clues:
+            # The declaration's members are not stored in a release definition,
+            # so a set with no set clue cannot be resolved here.
+            continue
+        last_clue = max(set_clues, key=lambda clue: clue.order)
+        if len(last_clue.result.bound_entities) != last_clue.result.after_count:
+            # The graph and the definition disagree; drawing the set would
+            # pretend the final solid carries members it does not.
+            continue
+        items = presented.set_items.get(reference_set.label, ())
+        group = LabelGroup(role=reference_set.label, orders=items)
+        color = CLUE_COLORS[(last_clue.order - 1) % len(CLUE_COLORS)]
+        for member_number, cad_graph_key in enumerate(
+            last_clue.result.bound_entities, start=1
+        ):
+            bind_or_point(
+                cad_graph_key,
+                Highlight(
+                    key=f"set-{reference_set.label}-{member_number}",
+                    label=group.text(),
+                    detail=(
+                        f"a member of reference set {reference_set.label} "
+                        f"after items {', '.join(str(item) for item in items)}"
+                    ),
+                    color=color,
+                    rank=last_clue.order + 1,
+                    groups=(group,),
+                ),
+            )
 
     # A pair answer question names a set as its other end; the definition
     # records the clue that bound it.
@@ -625,7 +774,10 @@ def build_highlights(
         rank=0,
     )
     bind_or_point(target_key, target_highlight)
-    if definition.task_clues:
+    target_clues = [
+        clue for clue in definition.task_clues if clue.clue_id not in set_clue_ids
+    ]
+    if target_clues:
         possible_target = Highlight(
             key="possible-target",
             label=POSSIBLE_TARGET,
@@ -633,7 +785,7 @@ def build_highlights(
             color=TARGET_COLOR,
             rank=1,
         )
-        final_clue = max(definition.task_clues, key=lambda item: item.order)
+        final_clue = max(target_clues, key=lambda item: item.order)
         for cad_graph_key in final_clue.result.bound_entities:
             if cad_graph_key == target_key:
                 continue

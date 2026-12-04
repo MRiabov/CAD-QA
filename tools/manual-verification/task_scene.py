@@ -49,7 +49,7 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation, payload shape, or highlight rules change, so a
 #: stale cache is not reused.
-SCENE_VERSION = 17
+SCENE_VERSION = 18
 #: The label of a pair answer's reference end: the entity the question names,
 #: which the answer is measured against.
 QUESTION_REF = "Q-ref"
