@@ -42,7 +42,6 @@ func TestDatasetCardCopiesTheManifest(t *testing.T) {
 		ProgramFamilyCount:      3,
 		DistinctCADModelCount:   4,
 		DistinctAnswerCount:     6,
-		WarmupTaskCount:         2,
 		TaskReasoningStepCounts: map[int]int{1: 2, 2: 5},
 		SplitTaskReasoningStepCounts: map[iocontracts.Split]map[int]int{
 			iocontracts.SplitTrain:      {1: 2, 2: 3},

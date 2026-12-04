@@ -29,7 +29,7 @@ part's `cadqa.artifact_identity_sha256` is the hash of its sorted
 
 `test_03b_hash_boundaries` — `definition_sha256` changes when a content field or
 an input version changes, and does not change when `plan_version`, `split`,
-`subset`, or `cadevolve_program_family_id` changes. `answer_sha256` changes when
+or `cadevolve_program_family_id` changes. `answer_sha256` changes when
 an answer or scoring field changes and does not change when
 `answer_evidence` changes.
 

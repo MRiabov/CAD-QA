@@ -60,7 +60,7 @@ const ConstructorVersion = "03b-m3-v20"
 const ConstructorVocabularyVersion = "03b-vocabulary-v7"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
-const TaskDefinitionSchemaVersion = "cadqa-task-v5"
+const TaskDefinitionSchemaVersion = "cadqa-task-v6"
 
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v1"
@@ -286,7 +286,7 @@ func constructShardProgram(ctx context.Context, item indexedProgram, input Input
 	}
 	var key iocontracts.Sha256
 	if input.Dev != nil {
-		if key, err = devKey(item.program, identity, input.Plan, census, requests); err != nil {
+		if key, err = devKey(item.program, identity, census, requests); err != nil {
 			return failed(err)
 		}
 		if unit, reused := input.Dev.Reuse(item.program, key); reused {

@@ -44,8 +44,6 @@ Training on the dataset should make an LLM model better at:
 The user also gets:
 
 - a held-out benchmark for comparing LLM models fairly;
-- a labeled warmup subset of lower-step tasks for teaching an LLM model the
-  task format before the higher-step tasks;
 - training, validation, and test sets that do not overlap;
 - a dataset card that explains what the dataset contains and what it does not;
 - enough documentation to reproduce and review the dataset release.
@@ -98,7 +96,6 @@ The dataset contains:
 - one correct answer for each task;
 - enough recorded answer evidence to show why the answer is correct;
 - training, validation, and test sets;
-- a labeled warmup subset;
 - a dataset card and evaluation material.
 
 Each task shows the CadQuery program and asks for one answer. The correct
@@ -221,8 +218,8 @@ face +z. A property clue about the target alone is one step.
 
 - **1 step**: exactly one task clue step with an identity answer and no
   reference condition, or exactly one task answer step about a task target the
-  question identifies directly (for example, the final solid state). This is
-  the warmup subset and the curriculum entry point (P0).
+  question identifies directly (for example, the final solid state). One-step
+  tasks are ordinary release tasks and a useful curriculum entry point (P0).
 - **2 to 5 steps**: the main benchmark range (P0). The LLM model must combine
   task clues about geometry, relationships, measurements, or operations.
 - **6 to 10 steps**: the hard benchmark range (P1). These tasks use the same
@@ -239,8 +236,7 @@ the prompt. A task that looks long but can be answered from a variable name or
 an operation order does not have a high step count.
 
 The thesis release targets steps 1 through 10. Steps 1 through 5 are P0; steps 6
-through 10 are P1. Step 1 forms the labeled warmup subset and is also useful
-training material. Steps 2 through 5 carry the main P0 benchmark claim; steps 6
+through 10 are P1. Steps 1 through 5 carry the P0 benchmark claim; steps 6
 through 10 carry the hard-slice P1 claim. If the 6–10 release gate fails, the
 release is 1 through 5 and every result names that range; the paper must not
 claim 1–10.
@@ -309,7 +305,7 @@ to a later implementation scope is not a coverage gap in the current release.
 |---|---|---|
 | **R-13** | Training, validation, and test sets do not overlap. | The same CADEvolve program family — a CADEvolve generator family or a CADEvolve-predicted ABC/ShapeNet mesh family — never appears in both training and evaluation. |
 | **R-14** | The test set is never trained on. | The dataset card names the test set and the training recipe excludes it. |
-| **R-15** | The warmup subset is labeled, not excluded. | Warmup tasks are marked as tasks with one task reasoning step and may be used for training; every benchmark result names the task reasoning steps it covers. |
+| **R-15** | One-step tasks are included, not hidden. | One-step tasks are ordinary release tasks with one task reasoning step; every benchmark result names the task reasoning steps it covers. |
 | **R-16** (P1) | Transfer results are not contaminated. | No program from the external benchmark used for transfer appears in training or evaluation. |
 
 ### 7.4 Usability and trust
@@ -363,11 +359,11 @@ measured and what happens when a requirement cannot be met.
 
 ---
 
-## 9. Warmup subset
+## 9. One-step tasks
 
 A small LLM model needs a lower-step introduction before the higher-step tasks.
-The dataset therefore labels its lowest-step tasks as the warmup subset. The
-warmup subset is P0 for the first training cycle.
+The dataset therefore includes 1-step tasks as ordinary release tasks. They are
+the curriculum entry point, not a separately labeled subset.
 
 - 5% of tasks, drawn from the same CadQuery programs and the same dataset as the
   benchmark;
@@ -375,7 +371,7 @@ warmup subset is P0 for the first training cycle.
 - all P0 answer formats;
 - the same prompt and answer format as the benchmark;
 - the same correctness and fairness rules;
-- may be used for training, especially to teach an LLM model that knows little
+- useful for training, especially to teach an LLM model that knows little
   about CadQuery reasoning;
 - may be included in a benchmark run, but every benchmark result must name the
   task reasoning step counts it covers.
@@ -416,7 +412,6 @@ change.
 | Training dataset | Tasks and correct answers for training. | P0 |
 | Validation dataset | Tasks and correct answers for tuning. | P0 |
 | Test dataset | Held-out tasks and correct answers for the final result. | P0 |
-| Warmup subset | Labeled 1-step tasks for warmup. | P0 |
 | Task reasoning step support table | Which target categories, clue types, clue reduction forms, answer meanings, and answer formats are supported at each task reasoning step count and implementation scope, and why not. It is derived during the run; the manifest records its schema version and hash, and every coverage and balance row records the cell's support status. | P0 |
 | Dataset card | A plain description of what the dataset contains, how it was made, what it is for, and what it is not for. | P0 |
 | Evaluation material | The correct answers and instructions needed to score an LLM model. | P0 |
@@ -438,7 +433,7 @@ The dataset is done when:
 3. the task reasoning step support table is derived and reviewed with the
    release, and every coverage and balance row carries the cell's support status
    and reason;
-4. a labeled warmup subset exists;
+4. one-step tasks are present as ordinary release tasks;
 5. training, validation, and test sets do not share a CAD model;
 6. a reviewer can read sampled tasks covering every task reasoning step count,
    task target category, clue type, clue reduction form, answer meaning, and
@@ -493,8 +488,7 @@ The dataset is done when:
   program. Tasks that come from the same program stay in one part of
   the split.
 - **Q4** (P1). *Resolved 2026-10-21.* One-step tasks appear in the dataset
-  release. They form the labeled warmup subset and are also useful training
-  material.
+  release as ordinary tasks. They are also useful training material.
 - **Q5** (P1). *Resolved 2026-10-21.* Yes. Every answer format must reach five
   percent; a balanced and diverse dataset is the default.
 - **Q6** (P1). *Resolved 2026-10-21.* Coverage is at each task reasoning step
@@ -510,15 +504,15 @@ The dataset is done when:
   an AST, hash the result, and run CadQuery to compare the shape only for
   candidates that survive the cheap check or for a final audit. The shape check
   is not a P0 requirement.
-- **Q8** (P1). *Resolved 2026-10-21.* The same CadQuery programs. The warmup
-  subset is a label for easier tasks, not a separate generation path. The
-  dataset is designed for curriculum learning.
+- **Q8** (P1). *Resolved 2026-10-21.* The same CadQuery programs. One-step
+  tasks are ordinary tasks, not a separate generation path. The dataset is
+  designed for curriculum learning.
 - **Q9** (P0). *Resolved 2026-10-21.* No backward compatibility. Training and
   evaluation code moves to the new dataset layout; no compatibility file is
   kept.
-- **Q10** (P1). *Resolved 2026-10-21.* Warmup is the 1-step bucket: 5% of the
-  release, with no absolute cap. A larger release gets a proportionally larger
-  warmup.
+- **Q10** (P1). *Resolved 2026-10-21.* One-step tasks are 5% of the release,
+  with no absolute cap. A larger release gets proportionally more one-step
+  tasks.
 - **Q11** (P1). *Resolved 2026-10-21.* Use percentage caps: no CAD model above
   1% of tasks, and no correct answer above 1% of tasks.
 

@@ -30,7 +30,6 @@ func namedSetDefinition() iocontracts.TaskDefinition {
 		ProgramSHA256:            "program",
 		CadevolveProgramFamilyID: "family",
 		Split:                    iocontracts.SplitTrain,
-		Subset:                   iocontracts.SubsetWarmup,
 		StateScope:               iocontracts.StateScopeFinal,
 		TargetCategory:           iocontracts.TargetFace,
 		TargetBinding:            iocontracts.TargetBinding{ValueKind: "entity"},

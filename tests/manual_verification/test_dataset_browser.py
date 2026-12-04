@@ -441,7 +441,6 @@ def rendered_run(tmp_path: Path) -> tuple[Path, Path]:
     newer = (
         "cadqatask:aaa",
         "train",
-        "main",
         "edge",
         "length",
         "A newer question?",
@@ -611,7 +610,6 @@ def test_gold_index_serves_the_checked_in_records(tmp_path: Path) -> None:
     assert index.facets.input_kind == "gold"
     assert index.facets.task_count == 21
     assert index.facets.splits == ["gold"]
-    assert index.facets.subsets == ["oracle"]
 
     detail = index.detail("box-with-hole-topology-change")
     assert detail.prompt is None

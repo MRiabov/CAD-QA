@@ -56,8 +56,8 @@ term.
 
 | Slice | Base | Target |
 |---|---|---|
-| 1-hop (warmup, P0) | `[to measure]` | `[to measure]` |
-| 2-hop (lowest main tier, P0) | `[to measure]` | `[to measure]` |
+| 1-hop (P0) | `[to measure]` | `[to measure]` |
+| 2-hop (P0) | `[to measure]` | `[to measure]` |
 | 3-hop (headline hard slice, P0) | `[to measure]` | `[to measure]` |
 | 4-hop (P0) | `[to measure]` | `[to measure]` |
 | 5-hop (P0) | `[to measure]` | `[to measure]` |

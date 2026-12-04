@@ -7,7 +7,6 @@ const FACETS: Facets = {
   input_kind: "release",
   input_path: "runs/run0001/release.parquet",
   splits: ["train"],
-  subsets: ["main"],
   target_categories: ["edge"],
   answer_meanings: ["length"],
   answer_formats: ["number"],
@@ -29,7 +28,6 @@ const FACETS: Facets = {
 const DETAIL: TaskDetail = {
   task_id: "cadqatask:aaa",
   split: "train",
-  subset: "main",
   target_category: "edge",
   answer_format: "number",
   answer_meaning: "length",

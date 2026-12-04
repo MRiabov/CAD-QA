@@ -25,7 +25,6 @@ var validityRuleNames = []string{
 	"target_binding_unambiguous",
 	"family_and_split_present",
 	"split_matches_assignment",
-	"subset_matches_step_count",
 	"answer_evidence_present",
 	"choice_pool_valid",
 }
@@ -40,8 +39,6 @@ type validityContext struct {
 	family         string
 	split          iocontracts.Split
 	expectedSplit  iocontracts.Split
-	subset         iocontracts.Subset
-	expectedSubset iocontracts.Subset
 	answerEvidence iocontracts.AnswerEvidence
 	bindings       map[string][]uuid.UUID
 	// goldText is the canonical answer text. A rank answer is chain-dependent,
@@ -201,12 +198,6 @@ func evaluateValidity(context validityContext) (validityResult, error) {
 		return fail("split_matches_assignment", fmt.Sprintf("split %q is not the assigned %q", context.split, context.expectedSplit))
 	}
 	checks = append(checks, pass("split_matches_assignment", ""))
-
-	// subset_matches_step_count.
-	if context.expectedSubset != "" && context.subset != context.expectedSubset {
-		return fail("subset_matches_step_count", fmt.Sprintf("subset %q is not the planned %q", context.subset, context.expectedSubset))
-	}
-	checks = append(checks, pass("subset_matches_step_count", ""))
 
 	// answer_evidence_present.
 	if len(context.answerEvidence.EvidenceRefs) == 0 || len(context.answerEvidence.AnswerEquivalentSet) == 0 {

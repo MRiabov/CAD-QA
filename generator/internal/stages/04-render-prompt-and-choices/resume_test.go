@@ -105,7 +105,6 @@ func renderDefinition(answer string) iocontracts.TaskDefinition {
 		ProgramID:              "cadqaprog:program",
 		ProgramSHA256:          "program",
 		Split:                  iocontracts.SplitTrain,
-		Subset:                 iocontracts.SubsetWarmup,
 		TargetCategory:         iocontracts.TargetSolidState,
 		AnswerMeaning:          iocontracts.AnswerVolume,
 		AnswerFormat:           iocontracts.FormatNumber,

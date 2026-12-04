@@ -114,8 +114,8 @@ rebuild that changes the bound entities or narrowing counts keeps the `task_id`
 and produces a new definition revision. That is the `DS-ADR-07` supersede rule,
 not a change of task.
 
-It does not cover `plan_version`, `cadevolve_program_family_id`, `split`, or
-`subset`. Those are assignment: `03a` re-enters with a new plan version without
+It does not cover `plan_version`, `cadevolve_program_family_id`, or
+`split`. Those are assignment: `03a` re-enters with a new plan version without
 changing an accepted definition, so hashing them would invalidate every accepted
 definition on every replan (`TG-3`). The run-level consequence is
 [`DS-ADR-07`](../../../decisions.md#ds-adr-07--unit-identity-is-content-the-plan-is-a-work-list):

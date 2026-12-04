@@ -37,7 +37,6 @@ from task_oracle_schema import (
 from task_release import ClueReductionForm, DiagnosticEntry, TaskRow
 
 GOLD_SPLIT = "gold"
-GOLD_SUBSET = "oracle"
 
 #: The record fields the dataset browser draws a gold scene from. A verdict
 #: changes `verification`, which is not here, so accepting a record does not
@@ -197,7 +196,6 @@ def oracle_row(oracle: TaskOracle) -> TaskRow:
     return TaskRow(
         task_id=oracle.slug,
         split=GOLD_SPLIT,
-        subset=GOLD_SUBSET,
         target_category=oracle.task.target_category.value,
         answer_format=oracle.task.answer_format.value,
         answer_meaning=oracle.task.answer_meaning.value,

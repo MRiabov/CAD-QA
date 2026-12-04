@@ -269,10 +269,6 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	)
 	allocation.details = append(allocation.details, supplyDetails...)
 
-	subsets := map[int]iocontracts.Subset{}
-	for _, step := range support.steps {
-		subsets[step] = subsetForStep(step)
-	}
 	maxStep := support.steps[len(support.steps)-1]
 	if input.MaxTaskReasoningStepCount > 0 && input.MaxTaskReasoningStepCount < maxStep {
 		maxStep = input.MaxTaskReasoningStepCount
@@ -302,7 +298,6 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		ExpansionRounds:              input.Balance.Expansion.Rounds,
 		ExpansionGrowthSharePerRound: input.Balance.Expansion.GrowthSharePerRound,
 		MaxTaskReasoningStepCount:    maxStep,
-		Subset:                       subsets,
 	}
 	if err := shared.WriteParquetPart(input.OutputPath, []iocontracts.TaskQuotaPlan{plan}, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem03aAllocateTaskQuotas,

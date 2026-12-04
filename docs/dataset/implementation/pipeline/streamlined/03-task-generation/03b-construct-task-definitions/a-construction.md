@@ -172,8 +172,6 @@ TRANSFORM:
   `task_reasoning_step_count = task_clue_step_count + 1` when an answer step
   exists, otherwise `task_clue_step_count`; the minimum is 1 and the maximum is
   10 (value answer: at most 9 non-answer steps; identity answer: at most 10)
-- `subset = warmup` when `task_reasoning_step_count = 1`, else `main`;
-  `subset_matches_step_count` rechecks it
 
 WRITE:
 
@@ -189,7 +187,7 @@ TRANSFORM:
   `predicate_margin, answer_equivalence` (every candidate agrees under
   `same_answer`; identity is a singleton), `scalar_target_agrees` (every
   remaining instance has the same value),
-  `single_gold_answer, target_binding_unambiguous, family_and_split_present, split_matches_assignment, subset_matches_step_count, answer_evidence_present, choice_pool_valid, geometry_required_recorded, definition_unique`;
+  `single_gold_answer, target_binding_unambiguous, family_and_split_present, split_matches_assignment, answer_evidence_present, choice_pool_valid, geometry_required_recorded, definition_unique`;
   P1 adds `shortcut_resistance`; P2 adds `near_miss_valid`
 - `geometry_required` is computed from the solution sequence and stored as its
   own field, not a checks entry: true when at least one clue step, reference

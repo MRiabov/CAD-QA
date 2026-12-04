@@ -196,7 +196,6 @@ class TaskIndex:
             input_kind=input_kind,
             input_path=input_path,
             splits=sorted({row.split for row in self.rows}),
-            subsets=sorted({row.subset for row in self.rows}),
             target_categories=sorted({row.target_category for row in self.rows}),
             answer_meanings=sorted({row.answer_meaning for row in self.rows}),
             answer_formats=sorted({row.answer_format for row in self.rows}),
@@ -284,8 +283,6 @@ class TaskIndex:
             ]
         if filters.splits:
             rows = [row for row in rows if row.split in filters.splits]
-        if filters.subsets:
-            rows = [row for row in rows if row.subset in filters.subsets]
         if filters.target_categories:
             rows = [
                 row for row in rows if row.target_category in filters.target_categories

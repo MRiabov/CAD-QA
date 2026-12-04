@@ -585,7 +585,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
-	steps, subset, err := p.stepAssignment(chainClueStepCount(chain) + answerStepCount(projected.meaning))
+	steps, err := p.stepAssignment(chainClueStepCount(chain) + answerStepCount(projected.meaning))
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}
@@ -629,8 +629,6 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		family:         p.program.CadevolveProgramFamilyID,
 		split:          p.program.Split,
 		expectedSplit:  p.program.Split,
-		subset:         subset,
-		expectedSubset: subset,
 		answerEvidence: evidence,
 		bindings:       bindings,
 		goldText:       goldText,
@@ -727,7 +725,6 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		ProgramSHA256:            p.program.ProgramSHA256,
 		CadevolveProgramFamilyID: p.program.CadevolveProgramFamilyID,
 		Split:                    p.program.Split,
-		Subset:                   subset,
 		GraphSchemaVersion:       p.graph.schemaVersion,
 		DefinitionSchemaVersion:  TaskDefinitionSchemaVersion,
 		StateScope:               stateScope,
@@ -799,31 +796,23 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 	return definition, nil, nil
 }
 
-// stepAssignment returns the task reasoning step count and the planned subset.
-func (p *constructionPass) stepAssignment(steps int) (int, iocontracts.Subset, error) {
+// stepAssignment returns the task reasoning step count.
+func (p *constructionPass) stepAssignment(steps int) (int, error) {
 	if steps < 1 {
-		return 0, "", fmt.Errorf("task reasoning step count %d is below the minimum", steps)
+		return 0, fmt.Errorf("task reasoning step count %d is below the minimum", steps)
 	}
-	if subset, ok := p.plan.Subset[steps]; ok {
-		return steps, subset, nil
-	}
-	if steps == 1 {
-		return steps, iocontracts.SubsetWarmup, nil
-	}
-	return steps, iocontracts.SubsetMain, nil
+	return steps, nil
 }
 
 // applyAssignment refreshes the scheduling fields a replan can change. The
 // definition identity excludes them (TG-3), so a memo replay keeps its task and
-// definition hash while it moves to the current plan, family, split, and
-// subset.
+// definition hash while it moves to the current plan, family, and split.
 func (p *constructionPass) applyAssignment(definition *iocontracts.TaskDefinition) error {
-	steps, subset, err := p.stepAssignment(definition.TaskReasoningStepCount)
+	steps, err := p.stepAssignment(definition.TaskReasoningStepCount)
 	if err != nil {
 		return err
 	}
 	definition.TaskReasoningStepCount = steps
-	definition.Subset = subset
 	definition.Split = p.program.Split
 	definition.CadevolveProgramFamilyID = p.program.CadevolveProgramFamilyID
 	definition.Provenance.PlanVersion = p.plan.PlanVersion

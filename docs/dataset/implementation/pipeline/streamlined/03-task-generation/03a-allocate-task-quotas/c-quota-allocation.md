@@ -25,7 +25,6 @@ TRANSFORM:
 - for each split:
   - `release_step_quota[split][s] = largest_remainder(split_release_task_target[split], normalized_share)`
   - `candidate_step_quota[split][s] = largest_remainder(split_candidate_task_target[split], normalized_share)`
-  - `subset = warmup` at step 1, `main` otherwise
   - build the joint cell set for the split and step from the support derivation;
     keep a cell only when a program in the split has a census bound at that step
   - a supported cell with no eligible program is a plan-time

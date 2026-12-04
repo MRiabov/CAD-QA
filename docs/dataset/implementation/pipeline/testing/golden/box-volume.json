@@ -4,7 +4,7 @@
   "construction": {
     "constructor_version": "03b-m2-v1",
     "construction_seed": 0,
-    "definition_schema_version": "cadqa-task-v5",
+    "definition_schema_version": "cadqa-task-v6",
     "graph_schema_version": "cadqa-graph-v4"
   },
   "program": {

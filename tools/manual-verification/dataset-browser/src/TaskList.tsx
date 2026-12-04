@@ -85,7 +85,7 @@ function TaskCard({
         <span className="task-card-meta">
           {gold
             ? `${task.target_category} · ${task.answer_format} · ${steps}`
-            : `${task.split} · ${task.subset} · ${task.target_category} · ${task.answer_format} · ${steps}`}
+            : `${task.split} · ${task.target_category} · ${task.answer_format} · ${steps}`}
         </span>
         <span className="task-card-badges">
           {task.eval_trace_trials === 0 ? null : (

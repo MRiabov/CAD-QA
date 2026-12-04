@@ -54,7 +54,6 @@ records what the constructor did, not what the grammar permits; the trade is in
 |---|---|
 | Tasks | At least 10,000 in the first release |
 | Distinct CAD programs | At least 1,000 in the first release |
-| Warmup | 5% of tasks |
 | Splits | Approximately 70% train, 15% validation, 15% test |
 | One step | 5% target |
 | 6–10 steps | 15% target (P1, only when the 6–10 release gate passes) |

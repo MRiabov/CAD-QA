@@ -29,7 +29,6 @@ the target ledger, not in the plan.
 | `family_profiles` | The union of the member programs' census capabilities and summed entity counts, `states_with_point_probe`, split status, program count, and task capacity. It is a roll-up, not a quota. |
 | `family_assignment` | Family to split, program count, and task capacity. It carries no task quota, no task reasoning step quota, and no quota target. |
 | `expansion_tier`, `expansion_rounds`, `expansion_growth_share_per_round` | Current data tier before a deficit triggers `03c`, and the stop rule stamped from `expansion` in `balance.yaml`. |
-| `subset` | The warmup and main rule: `warmup` at task reasoning step count 1, `main` otherwise. `03b` stamps it on each definition. |
 | `max_task_reasoning_step_count` | The highest step the plan targets: 5 for a 1–5 plan, up to 10 when the plan carries the 6–10 tail. It follows the positive `release_step_quota` rows, not a fixed scope constant; `03b` uses it as the upper bound beside the program's census bound. |
 
 The plan stores immutable targets. The `TargetLedger` is the live JSON control
@@ -139,10 +138,10 @@ different mapping for a 1–5 plan; the declared step set, not a second policy,
 chooses the values. A plan that needs the 7–9 evaluation tiers therefore
 declares them and allocates them like any other step; the 6–10 release gate
 decides whether the release ships them. `release_step_quota[split][1]` is the
-warmup quota. Allocate the exact task counts; do not round each step
-independently and leave a residual. The global task reasoning step quota is
-the sum over splits, and the split task reasoning step quotas sum to the split
-task target.
+task reasoning step quota at step 1. Allocate the exact task counts; do not
+round each step independently and leave a residual. The global task reasoning
+step quota is the sum over splits, and the split task reasoning step quotas sum
+to the split task target.
 
 A step in the declared set must have a supported row in the **implemented**
 support table ([`a-support-derivation.md`](a-support-derivation.md)). A plan
@@ -626,5 +625,5 @@ assignment. This order is normative:
 5. Keep a reserve of families for `03c`.
 
 A family receives a split and a capacity, not a task quota or a set of quota
-targets. `03b` stamps the family ID, split, and subset on each definition; `05`
+targets. `03b` stamps the family ID and split on each definition; `05`
 rechecks family isolation on the final release table.

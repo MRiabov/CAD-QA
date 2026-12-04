@@ -45,11 +45,6 @@ class Split(StrEnum):
     TEST = "test"
 
 
-class Subset(StrEnum):
-    WARMUP = "warmup"
-    MAIN = "main"
-
-
 class AnswerValueKind(StrEnum):
     LABEL = "label"
     NUMBER = "number"
@@ -129,7 +124,6 @@ class ReleaseRow(BaseModel):
 
     task_id: str = Field(min_length=1)
     split: Split
-    subset: Subset
     prompt: str = Field(min_length=1)
     prompt_sha256: str = Field(min_length=64, max_length=64)
     program_id: str = Field(min_length=1)
@@ -210,7 +204,6 @@ class TaskRow(BaseModel):
 
     task_id: str = Field(min_length=1)
     split: str = Field(min_length=1)
-    subset: str = Field(min_length=1)
     target_category: str = Field(min_length=1)
     answer_format: str = Field(min_length=1)
     answer_meaning: str = Field(min_length=1)
@@ -244,7 +237,6 @@ class TaskSummary(BaseModel):
 
     task_id: str = Field(min_length=1)
     split: str = Field(min_length=1)
-    subset: str = Field(min_length=1)
     target_category: str = Field(min_length=1)
     answer_format: str = Field(min_length=1)
     answer_meaning: str = Field(min_length=1)
@@ -268,7 +260,6 @@ class TaskDetail(BaseModel):
 
     task_id: str = Field(min_length=1)
     split: str = Field(min_length=1)
-    subset: str = Field(min_length=1)
     target_category: str = Field(min_length=1)
     answer_format: str = Field(min_length=1)
     answer_meaning: str = Field(min_length=1)
@@ -331,7 +322,6 @@ class Facets(BaseModel):
     input_kind: str = Field(default="release", min_length=1)
     input_path: str = Field(default="", max_length=4096)
     splits: list[str] = Field(default_factory=list)
-    subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)
     answer_meanings: list[str] = Field(default_factory=list)
     answer_formats: list[str] = Field(default_factory=list)
@@ -666,7 +656,6 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
     return TaskRow(
         task_id=row.task_id,
         split=row.split.value,
-        subset=row.subset.value,
         target_category=row.target_category,
         answer_format=row.answer_format,
         answer_meaning=row.answer_meaning,
@@ -706,7 +695,6 @@ def summary(row: TaskRow, review: TaskReview | None = None) -> TaskSummary:
     return TaskSummary(
         task_id=row.task_id,
         split=row.split,
-        subset=row.subset,
         target_category=row.target_category,
         answer_format=row.answer_format,
         answer_meaning=row.answer_meaning,
@@ -734,7 +722,6 @@ def detail(row: TaskRow) -> TaskDetail:
     return TaskDetail(
         task_id=row.task_id,
         split=row.split,
-        subset=row.subset,
         target_category=row.target_category,
         answer_format=row.answer_format,
         answer_meaning=row.answer_meaning,

@@ -49,7 +49,6 @@ nobody planned for.
 | Correct answer | `correct_answer` | task | tasks | `answer_format`, `answer_meaning`, `gold_answer` or `choices` |
 | Clue type | `clue_type` | clue occurrence | clue occurrences | `clue_types` |
 | Clue reduction form | `clue_reduction_form` | clue occurrence that carries a reference | clue occurrences that carry a reference | `clue_reduction_form_profile` |
-| Warmup | `warmup` | task | — | `subset` |
 | Split | `split` | task | tasks | `split` |
 | Release task count | `task_count` | task | — | one row per task |
 | Extraction capability | `extraction_capability` | capability cell | — | the `GraphCompletenessReport` set |
@@ -187,8 +186,7 @@ check file because they are the rule, not a policy setting.
 | `share_target` | `target`, `tolerance` | The share is within `tolerance` of `target`. |
 | `set_equal` | `values` or `to` | The observed value set equals the listed values, or the named derived set. |
 
-`to` names a derived set. `to: one_step_tasks` compares the warmup set with the
-tasks that have one task reasoning step. `to: must_extract_capabilities`
+`to` names a derived set. `to: must_extract_capabilities`
 compares the declared capability set with the declared cells at least one
 accepted graph realizes;
 [extraction capability coverage](#extraction-capability-coverage) defines both
@@ -529,7 +527,7 @@ nothing, because the requirement is outside the release implementation scope.
 
 A dimension with a small value set reports every value: task target category,
 answer format, answer meaning, clue type, clue reduction form, task reasoning
-step count, split, and subset. A cap on a high-cardinality quantity reports the
+step count, and split. A cap on a high-cardinality quantity reports the
 extreme count, the program or answer that holds it, and the programs or answers
 over the bound. A program and a correct answer each have at least a thousand
 values, so a row per value would bury the answer in the manifest, and the cap

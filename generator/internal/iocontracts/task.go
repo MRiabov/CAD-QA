@@ -13,14 +13,6 @@ const (
 	SplitTest       Split = "test"
 )
 
-// Subset is the warmup or main label.
-type Subset string
-
-const (
-	SubsetWarmup Subset = "warmup"
-	SubsetMain   Subset = "main"
-)
-
 // QuotaDimension is one planned quota dimension.
 type QuotaDimension string
 
@@ -362,7 +354,6 @@ type TaskQuotaPlan struct {
 	ExpansionRounds              int                         `parquet:"expansion_rounds"`
 	ExpansionGrowthSharePerRound float64                     `parquet:"expansion_growth_share_per_round"`
 	MaxTaskReasoningStepCount    int                         `parquet:"max_task_reasoning_step_count"`
-	Subset                       map[int]Subset              `parquet:"subset"`
 }
 
 // ReleaseSelection is the 03d control record. It names the selected task ids,
@@ -676,7 +667,6 @@ type TaskDefinition struct {
 	ProgramSHA256            string                   `json:"program_sha256"                parquet:"program_sha256"`
 	CadevolveProgramFamilyID string                   `json:"cadevolve_program_family_id"   parquet:"cadevolve_program_family_id"`
 	Split                    Split                    `json:"split"                         parquet:"split"`
-	Subset                   Subset                   `json:"subset"                        parquet:"subset"`
 	GraphSchemaVersion       string                   `json:"graph_schema_version"          parquet:"graph_schema_version"`
 	DefinitionSchemaVersion  string                   `json:"definition_schema_version"     parquet:"definition_schema_version"`
 	StateScope               StateScope               `json:"state_scope"                   parquet:"state_scope"`

@@ -59,7 +59,7 @@ that owns them.
 - **Status:** accepted (2026-11-20).
 - **Context:** A definition carries both content and assignment. The content is
   the task: state scope, binding, clues, answer, evidence, choices. The
-  assignment is which plan version, family, split, and subset the task landed
+  assignment is which plan version, family, and split the task landed
   in. `03a` re-enters with a new plan version whenever a deficit is resolved,
   and accepted definitions must stay valid across that re-entry. Hashing the
   whole record would change every `definition_sha256` on every replan, so the
@@ -67,7 +67,7 @@ that owns them.
 - **Decision:** `definition_sha256` covers the content and the inputs that
   change it — program hash, graph schema version, runtime extraction hash,
   constructor version, definition schema version, and construction seed. It
-  excludes `plan_version`, the program family, the split, and the subset.
+  excludes `plan_version`, the program family, and the split.
   `task_id` covers the canonical task identity only, so it is stable across a
   replan. `answer_sha256` covers the answer and scoring fields and excludes
   answer evidence.
@@ -423,8 +423,8 @@ that owns them.
   vocabulary must bump both constants, because `TG-13` already requires the
   constructor version bump; a vocabulary change without the vocabulary bump
   would reuse stale rows. Assignment fields are in the key, so a replan that
-  moves a split or a subset recomputes the affected families, while a plan
-  revision that changes no request, attempt budget, subset, or split reuses
+  moves a split recomputes the affected families, while a plan
+  revision that changes no request, attempt budget, or split reuses
   every unit. A reused unit contributes its definitions, rejection rows, and
   deficits, but no construction cost sample, because it did not search.
 

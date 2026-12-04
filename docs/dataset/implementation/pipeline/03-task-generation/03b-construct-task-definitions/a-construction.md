@@ -291,7 +291,6 @@ evaluated only in a P1 run; a P0 run records no entry for it.
 | `target_binding_unambiguous` | The target binding resolves to exactly one entity or measurement instance. |
 | `family_and_split_present` | The program family and split are present. |
 | `split_matches_assignment` | The split matches the family assignment from `03a`. |
-| `subset_matches_step_count` | The subset is consistent with the task reasoning step count. |
 | `answer_evidence_present` | The answer has answer evidence. |
 | `choice_pool_valid` | For multiple choice, the choice pool passes every P0 row of the [multiple-choice check list](b-answer-semantics.md#multiple-choice-choices). |
 | `near_miss_valid` | For P2 multiple choice, every near-miss fails a task clue or the answer step, and its `error_mode` is recorded. |

@@ -19,11 +19,11 @@ from task_distribution import (
 from task_release import TaskRow, load_release_rows
 
 TASKS = (
-    ("cadqatask:a", "train", "main", "edge", "length", "q1", "1"),
-    ("cadqatask:b", "train", "main", "face", "area", "q2", "2"),
-    ("cadqatask:c", "test", "warmup", "face", "area", "q3", "3"),
-    ("cadqatask:d", "test", "main", "vertex", "count", "q4", "4"),
-    ("cadqatask:e", "train", "warmup", "edge", "length", "q5", "5"),
+    ("cadqatask:a", "train", "edge", "length", "q1", "1"),
+    ("cadqatask:b", "train", "face", "area", "q2", "2"),
+    ("cadqatask:c", "test", "face", "area", "q3", "3"),
+    ("cadqatask:d", "test", "vertex", "count", "q4", "4"),
+    ("cadqatask:e", "train", "edge", "length", "q5", "5"),
 )
 CLUES = [
     ["property"],
@@ -70,7 +70,6 @@ def test_distribution_counts_every_dimension_once_per_task(tmp_path: Path) -> No
     # of, so that section is absent rather than empty.
     assert list(sections) == [
         DistributionDimension.SPLIT,
-        DistributionDimension.SUBSET,
         DistributionDimension.STEP,
         DistributionDimension.CLUE_TYPE,
         DistributionDimension.ANSWER_MEANING,
@@ -220,7 +219,7 @@ def test_api_serves_the_whole_input_distribution(tmp_path: Path) -> None:
     assert payload["total"] == 5
     assert payload["distinct_programs"] == 1
     dimensions = [section["dimension"] for section in payload["sections"]]
-    assert dimensions[3] == "clue_type"
+    assert dimensions[2] == "clue_type"
     assert payload["steps"][0]["step"] == 1
     assert payload["steps"][0]["task_count"] == 2
     assert payload["steps"][0]["sections"][0]["values"][0] == {

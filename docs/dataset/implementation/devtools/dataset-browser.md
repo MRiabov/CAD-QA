@@ -188,8 +188,8 @@ One of:
 A run's rendered parts and a release table carry no separate program column,
 and the prompt is the reviewer's own view of the program, so the fence is the
 right input. The API executes the program: run it only on a run or release you
-generated, or on the checked-in gold records. Gold rows take their split and
-subset from the input (`gold`/`oracle`), not from a release column.
+generated, or on the checked-in gold records. Gold rows take their split from
+the input (`gold`), not from a release column.
 
 An evaluation run is an additional read-only input, not a third task input. The
 eval trace pane joins it to the task list by `task_id`: the attempts ledger
@@ -420,7 +420,7 @@ this view.
 ## Distribution
 
 The **Distribution** view counts the current input's task rows along the
-dimensions that describe the dataset: split, subset, task reasoning step count,
+dimensions that describe the dataset: split, task reasoning step count,
 clue type, clue operation, answer meaning, answer format, target category,
 program family, geometry requirement, and, for gold records, state scope and
 possible-answer count. It answers what the input contains, which the task list
@@ -564,7 +564,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 
 | Route | Returns |
 |---|---|
-| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, subset, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), the configured eval runs that ran the input with their position and mode, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
+| `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), the configured eval runs that ran the input with their position and mode, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
 | `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row, and its eval trace trial and attempt counts from the configured evaluation runs. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, clue labels, multiple-choice option badges, and counts. |
@@ -592,7 +592,7 @@ record's target invalidates it.
 | Parameter | Narrows to |
 |---|---|
 | `search` | A substring of the task ID, program ID, target category, answer meaning, answer, preview, or prompt. |
-| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `clue_operation`, `clue_kind`, `clue_predicate`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
+| `split`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `clue_operation`, `clue_kind`, `clue_predicate`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
 | `clue_match` | `any` (the default) requires one selected clue type; `all` requires every selected type; `exact` requires exactly the selected set with no other type. |
 | `clue_count_min`, `clue_count_max` | The distinct clue-type count, inclusive. |
 | `geometry_required` | `true` or `false`; absent is either. |
@@ -654,7 +654,7 @@ groups the values by dimension: `Clues` has the clue-type checkboxes, an
 `any clue` / `all clues` switch, a clue-count range, and the clue-operation
 checkboxes; then the reasoning-step
 checkboxes, answer meaning, answer format, target category, and review state;
-then split and subset when the input has more than one; then a program-family
+then split when the input has more than one; then a program-family
 select for the release input; then the geometry requirement; then, when
 `--eval-run` configures an evaluation run, an `Eval run` group of the runs the
 input carries (labelled `run N · mode`), a `Harness` group of their modes, and

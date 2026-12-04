@@ -200,7 +200,7 @@ func withDefinitionHashes(t *testing.T, runDir string, tableParts []string) []st
 		target := filepath.Join(directory, filepath.Base(part))
 		if err := shared.WriteParquetPart(target, rows, shared.PartMetadata{
 			PipelineStage:    iocontracts.Stem04RenderPromptAndChoices,
-			SchemaVersion:    "cadqa-release-v1",
+			SchemaVersion:    "cadqa-release-v2",
 			GeneratorVersion: "test",
 			Complete:         true,
 		}); err != nil {

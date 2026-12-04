@@ -10,7 +10,7 @@ import (
 
 // definitionDevKeySchemaVersion is the dev key's own structural version. A
 // change to the key document's shape rewrites every dev key.
-const definitionDevKeySchemaVersion = "cadqa-03b-dev-v3"
+const definitionDevKeySchemaVersion = "cadqa-03b-dev-v4"
 
 // DevUnit is one program's construction result as the dev cache holds it: the
 // definitions the pass accepted, the rejection rows it wrote, the stop details
@@ -102,15 +102,14 @@ type definitionRequest struct {
 	HarvestCap         int           `json:"harvest_cap,omitempty"`
 }
 
-// definitionStep is one task reasoning step count with its subset assignment.
+// definitionStep is one task reasoning step count in the request set.
 type harvestStep struct {
 	Steps int `json:"steps"`
 	Count int `json:"count"`
 }
 
 type definitionStep struct {
-	Steps  int    `json:"steps"`
-	Subset string `json:"subset"`
+	Steps int `json:"steps"`
 }
 
 // definitionDevKeySchemas are the structural versions of one dev key.
@@ -123,8 +122,8 @@ type definitionDevKeySchemas struct {
 
 // devKey hashes the dev key of one program's construction pass with the current
 // structural versions.
-func devKey(program ProgramGraph, graphIdentity string, plan iocontracts.TaskQuotaPlan, census iocontracts.ProgramCapabilityCensus, requests []constructionRequest) (iocontracts.Sha256, error) {
-	return definitionDevKeyFor(program, graphIdentity, plan, census, requests, definitionDevKeySchemas{
+func devKey(program ProgramGraph, graphIdentity string, census iocontracts.ProgramCapabilityCensus, requests []constructionRequest) (iocontracts.Sha256, error) {
+	return definitionDevKeyFor(program, graphIdentity, census, requests, definitionDevKeySchemas{
 		Key:        definitionDevKeySchemaVersion,
 		Definition: TaskDefinitionSchemaVersion,
 		Answer:     AnswerSchemaVersion,
@@ -133,7 +132,7 @@ func devKey(program ProgramGraph, graphIdentity string, plan iocontracts.TaskQuo
 }
 
 // definitionDevKeyFor is the pure composition of the dev key.
-func definitionDevKeyFor(program ProgramGraph, graphIdentity string, plan iocontracts.TaskQuotaPlan, census iocontracts.ProgramCapabilityCensus, requests []constructionRequest, schemas definitionDevKeySchemas) (iocontracts.Sha256, error) {
+func definitionDevKeyFor(program ProgramGraph, graphIdentity string, census iocontracts.ProgramCapabilityCensus, requests []constructionRequest, schemas definitionDevKeySchemas) (iocontracts.Sha256, error) {
 	document := definitionDevKeyDocument{
 		SchemaVersion:       schemas.Key,
 		ProgramSHA256:       program.ProgramSHA256,
@@ -174,7 +173,7 @@ func definitionDevKeyFor(program ProgramGraph, graphIdentity string, plan iocont
 	}
 	slices.Sort(steps)
 	for _, step := range steps {
-		document.Steps = append(document.Steps, definitionStep{Steps: step, Subset: string(plan.Subset[step])})
+		document.Steps = append(document.Steps, definitionStep{Steps: step})
 	}
 	return shared.SHA256Canonical(document)
 }

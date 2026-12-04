@@ -59,7 +59,7 @@ WRITE:
   `seed, parent_plan_version, balance_policy_sha256, release_step_quotas,
   candidate_step_quotas, quota_targets, clue_quotas, clue_occurrences,
   program_census, family_profiles, family_assignment, expansion_tier,
-  expansion_rounds, expansion_growth_share_per_round, subset`
+  expansion_rounds, expansion_growth_share_per_round`
 - the target ledger's allocation detail (`coverage_infeasible`,
   `answer_meaning_infeasible`, `clue_coverage_infeasible`,
   `identity_quota_infeasible`, `cap_conflict`, `split_capacity_short`,

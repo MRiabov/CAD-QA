@@ -421,7 +421,7 @@ func pipelineStageSchemaVersion(pipelineStage iocontracts.PipelineStageStem) str
 	case iocontracts.Stem03bConstructTaskDefinitions:
 		return construct_task_definitions.TaskDefinitionSchemaVersion
 	case iocontracts.Stem05ValidateAndExportRelease:
-		return "cadqa-release-v1"
+		return "cadqa-release-v2"
 	default:
 		return "1"
 	}

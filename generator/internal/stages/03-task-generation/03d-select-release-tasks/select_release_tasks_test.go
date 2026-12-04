@@ -89,17 +89,12 @@ func define(id string, entry spec) iocontracts.TaskDefinition {
 	if entry.program == "" {
 		entry.program = "cadqaprog:" + id
 	}
-	subset := iocontracts.SubsetMain
-	if entry.step == 1 {
-		subset = iocontracts.SubsetWarmup
-	}
 	number := id
 	definition := iocontracts.TaskDefinition{
 		TaskID:                 id,
 		ProgramID:              entry.program,
 		ProgramSHA256:          entry.program,
 		Split:                  entry.split,
-		Subset:                 subset,
 		TaskReasoningStepCount: entry.step,
 		TargetCategory:         entry.category,
 		AnswerMeaning:          entry.meaning,

@@ -67,7 +67,6 @@ var newlineRun = regexp.MustCompile(`\n{3,}`)
 func RowIdentity(row iocontracts.ReleaseRow) (iocontracts.Sha256, error) {
 	return shared.SHA256Canonical(struct {
 		Split                    iocontracts.Split                    `json:"split"`
-		Subset                   iocontracts.Subset                   `json:"subset"`
 		PromptSHA256             string                               `json:"prompt_sha256"`
 		ProgramID                string                               `json:"program_id"`
 		ProgramSHA256            string                               `json:"program_sha256"`
@@ -88,7 +87,6 @@ func RowIdentity(row iocontracts.ReleaseRow) (iocontracts.Sha256, error) {
 		AnswerEvidence           rowEvidenceIdentity                  `json:"answer_evidence"`
 	}{
 		Split:                    row.Split,
-		Subset:                   row.Subset,
 		PromptSHA256:             row.PromptSHA256,
 		ProgramID:                row.ProgramID,
 		ProgramSHA256:            row.ProgramSHA256,
@@ -392,7 +390,7 @@ func writeRenderPart(input Input, target shared.PartTarget, shardCount int, rows
 			PipelineStage:          iocontracts.Stem04RenderPromptAndChoices,
 			Shard:                  fmt.Sprintf("%02d-of-%02d", target.Shard, shardCount),
 			ArtifactIdentitySHA256: identity,
-			SchemaVersion:          "cadqa-release-v1",
+			SchemaVersion:          "cadqa-release-v2",
 			GeneratorVersion:       input.GeneratorVersion,
 			Complete:               complete,
 		},
@@ -505,7 +503,6 @@ func project(
 		TaskID:                   definition.TaskID,
 		DefinitionSHA256:         definition.DefinitionSHA256,
 		Split:                    definition.Split,
-		Subset:                   definition.Subset,
 		Prompt:                   prompt,
 		PromptSHA256:             sha256Text(prompt),
 		ProgramID:                definition.ProgramID,

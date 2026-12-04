@@ -46,7 +46,7 @@ task. It is not prompt text and not a loose task tuple. It is what `04` renders.
 | `answer_sha256` | Hash of the answer and scoring fields, computed at construction and copied by `04`. It excludes `answer_evidence`. |
 | `program_id`, `program_sha256` | CadQuery program identity. |
 | `cadevolve_program_family_id` | Program family used for split isolation. |
-| `split`, `subset` | Split and warmup/main label assigned by `03a`. |
+| `split` | Split assigned by `03a`. |
 | `graph_schema_version`, `definition_schema_version` | Versions needed to reproduce the definition. |
 | `state_scope` | Which solid state the task binds: `final`, or one `intermediate` state named by `state_operation` (`DS-REQ-08`). |
 | `possible_answer_count` | The size of the initial possible-answer set for the target category in the state scope, before any task clue narrows it. |
@@ -114,8 +114,7 @@ The dev key is the canonical hash of:
   tolerance policy, the scope constants, and the implementation scope
   (`GraphIdentity` in `02c`), so a graph change is a new key;
 - the request set for the program: the target cells, desired counts, per-request
-  attempt and search budgets, preferred clue types, the split, and the subset of
-  each step count;
+  attempt and search budgets, preferred clue types, and the split;
 - the definition and answer schema versions, and the constructor vocabulary
   version.
 

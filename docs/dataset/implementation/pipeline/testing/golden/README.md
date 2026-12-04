@@ -271,7 +271,7 @@ The test ignores fields that are not construction content:
 |---|---|
 | `task_id` | It is derived from the canonical identity, which the compared fields already cover. |
 | `definition_sha256`, `answer_sha256` | They include versions and the runtime extraction hash, which are not portable across environments. |
-| `cadevolve_program_family_id`, `split`, `subset` | `03a` assigns them. |
+| `cadevolve_program_family_id`, `split` | `03a` assigns them. |
 | `provenance` | It records the input versions; `construction` pins the ones the record controls. |
 
 The test compares numeric answers under `same_answer` at the stated precision;

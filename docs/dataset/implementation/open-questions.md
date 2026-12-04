@@ -511,7 +511,7 @@ and should the pass probe its dev entries before decoding?
 **What is settled.**
 
 - The dev key names the program, graph identity, split, family, the request
-  cells with quotas, the attempt budget and subset per task reasoning step
+  cells with quotas, the attempt budget per task reasoning step
   count, the definition and answer schema versions, and
   `ConstructorVocabularyVersion`; it excludes `ConstructorVersion`, so a
   code-only change reuses every unit

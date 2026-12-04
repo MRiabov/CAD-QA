@@ -317,7 +317,7 @@ func componentVersions() iocontracts.ComponentVersions {
 		Exporter:                          "1",
 		GraphSchema:                       build_cad_graph.GraphSchemaVersion,
 		TaskDefinitionSchema:              construct_task_definitions.TaskDefinitionSchemaVersion,
-		ReleaseSchema:                     "cadqa-release-v1",
+		ReleaseSchema:                     "cadqa-release-v2",
 		CadQuery:                          "2.8.0",
 		OCP:                               "7.8.0",
 		Python:                            detectPythonVersion(),

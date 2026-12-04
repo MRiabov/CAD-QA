@@ -148,8 +148,9 @@ held-out programs.
 The CAD-QA task itself: a CAD-QA dataset row → a rule-rendered prompt plus a
 typed `submit_*` answer with hop reasoning. This is the comprehension corpus and
 the dataset contribution; there is no external equivalent. Its rows carry a
-**hop tier** (release hops `{1..10}`; 1-step is the warmup, 2–5 are main, and
-6–10 are P1 gated); the first run uses the low-hop end only, and later tiers are
+**hop tier** (release hops `{1..10}`; 1-step is the lowest tier, 2–5 are the
+main tiers, and 6–10 are P1 gated); the first run uses the low-hop end only,
+and later tiers are
 added through the measured advancement gate in `fine-tuning/data.md` §4.1 and
 the 6–10 pilot, not by ordering a static dataset. Row generation is planned and
 owned in `../../dataset/`; the agent training trace distillation is

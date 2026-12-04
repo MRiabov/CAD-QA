@@ -266,7 +266,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     const path = facets.input_path === "" ? "" : ` · ${facets.input_path}`;
     lines.push(`- input: ${facets.input_kind}${path}`);
   }
-  lines.push(`- split / subset: ${detail.split} / ${detail.subset}`);
+  lines.push(`- split: ${detail.split}`);
   lines.push(`- program_id: ${detail.program_id}`);
   lines.push(`- program_sha256: ${detail.program_sha256}`);
   if (detail.prompt_sha256 !== null) lines.push(`- prompt_sha256: ${detail.prompt_sha256}`);

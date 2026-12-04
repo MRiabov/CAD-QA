@@ -53,7 +53,6 @@ func releaseView(definitions []iocontracts.TaskDefinition) iocontracts.ReleaseTa
 			TaskID:                   definition.TaskID,
 			DefinitionSHA256:         definition.DefinitionSHA256,
 			Split:                    definition.Split,
-			Subset:                   definition.Subset,
 			ProgramID:                definition.ProgramID,
 			ProgramSHA256:            definition.ProgramSHA256,
 			CadevolveProgramFamilyID: definition.CadevolveProgramFamilyID,

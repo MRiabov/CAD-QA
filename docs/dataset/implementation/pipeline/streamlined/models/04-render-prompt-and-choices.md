@@ -70,7 +70,6 @@ type ReleaseRow struct {
 	TaskID                   string          `parquet:"task_id"`
 	DefinitionSHA256         string          `parquet:"definition_sha256"`
 	Split                    Split           `parquet:"split"`
-	Subset                   Subset          `parquet:"subset"`
 	Prompt                   string          `parquet:"prompt"`
 	PromptSHA256             string          `parquet:"prompt_sha256"`
 	ProgramID                string          `parquet:"program_id"`

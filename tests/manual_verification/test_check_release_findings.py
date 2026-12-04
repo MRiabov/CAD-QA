@@ -42,7 +42,6 @@ def make_task(
     row: dict[str, Any] = {
         "task_id": task_id,
         "split": "train",
-        "subset": "main",
         "prompt": prompt,
         "program_id": "cadqaprog:0",
         "task_reasoning_step_count": 2,

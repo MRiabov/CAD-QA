@@ -433,15 +433,15 @@ numbers are the citation keys and never change meaning.
   task answer step, so the lowest step count bucket was ambiguous and could be
   read as "no clue."
 - **Decision:** Every task has at least one task reasoning step. The lowest step
-  count in the release is 1. The warmup subset is the 1-step tasks. There is no
-  0-step category. The owner accepts a task with **no task clue** when its one
-  task reasoning step is the answer step and the question identifies the target
-  directly. This 0-clue 1-step form is settled and is not reopened.
+  count in the release is 1. There is no 0-step category. The owner accepts a
+  task with **no task clue** when its one task reasoning step is the answer step
+  and the question identifies the target directly. This 0-clue 1-step form is
+  settled and is not reopened.
 - **Consequences:** The step-count target mix starts at 1 step (5%). The PRD no
-  longer defines or generates 0-step tasks. The warmup subset is still the
-  1-step bucket at 5% of the release. A 0-clue 1-step task starts with
-  `possible_answer_count = 1`; it is not evidence that a clue is optional when
-  the target category has more than one instance.
+  longer defines or generates 0-step tasks. The 1-step bucket is an ordinary
+  part of the release, not a labeled subset (amended 2026-12-04). A 0-clue
+  1-step task starts with `possible_answer_count = 1`; it is not evidence that a
+  clue is optional when the target category has more than one instance.
 
 ---
 
@@ -555,12 +555,12 @@ numbers are the citation keys and never change meaning.
   each set clue, so a set with `c` conditions adds `c` steps. A read of a named
   set adds none. The target mix for steps 1 through 10 is 5%, 10%,
   30%, 25%, 15%, 7%, 4%, 2%, 1%, and 1%. At least 80% of the release needs three
-  or more task reasoning steps. One-step tasks form the labeled warmup subset. A
-  value answer has at most 9 non-answer steps; an identity answer has at most
-  10. A task clue step narrows the answer candidates directly or through a named
+  or more task reasoning steps. A value answer has at most 9 non-answer steps;
+  an identity answer has at most 10. A task clue step narrows the answer
+  candidates directly or through a named
   reference set the answer depends on. A named set's defining condition is a
   reference condition step; each extra condition is a set clue and a step.
-- **Consequences:** A 10,000-task release contains about 500 warmup tasks and
+- **Consequences:** A 10,000-task release contains about 500 one-step tasks and
   8,500 tasks at three or more steps. The step mix's meaning changed on
   2026-12-01: a step counts a condition, not a clue statement, so the same task
   statement carries more steps than under the clue-count measure. Steps 6
@@ -745,7 +745,7 @@ numbers are the citation keys and never change meaning.
 - **Context:** The pre-rebuild ladder was `{2,3,4,5}` because synthesis floored
   at
   2. The paper promises up to ten hops, and the owner wants the thesis release
-  to reach ten. The dataset PRD already makes 1-step the warmup and drops
+  to reach ten. The dataset PRD already includes 1-step tasks and drops
   0-step. A flat P2 for 6–10 would make the paper's 1–10 claim false.
 - **Decision:** The thesis release targets task reasoning step counts 1 through
   10. Steps 1–5 are P0. Steps 6–10 are P1, not P2: they are part of the thesis
@@ -768,18 +768,22 @@ numbers are the citation keys and never change meaning.
   enough tasks at each tier for the test split to hold the study's per-tier
   count; the 03 plan is where that allocation is made.
 
-## DS-REQ-27 — Warmup and splits
+## DS-REQ-27 — Training, validation, and test splits
 
-- **Status:** accepted (2026-10-21); corrected (2026-10-21).
+- **Status:** accepted (2026-10-21); corrected (2026-10-21); amended
+  2026-12-04 to remove the warmup subset.
 - **Context:** A small LLM model needs a lower-step entry point, and evaluation
-  must not see training programs.
-- **Decision:** The warmup subset is the 1-step bucket: 5% of tasks, drawn from
-  the same program pool and labeled inside the dataset.
-  Training, validation, and test are split by CADEvolve program family at
-  approximately 70/15/15; the same family never appears in more than one part.
-- **Consequences:** Warmup tasks may be used for training. The test part is
-  never trained on, tuned on, or used to choose an LLM model. `ETL-3` defines
-  the program-family identity.
+  must not see training programs. The earlier decision labeled the 1-step
+  bucket as a warmup subset; that label adds a release column, a manifest count,
+  and a release check without changing which tasks are generated, and the
+  product does not need a separate subset.
+- **Decision:** One-step tasks are ordinary tasks in the release, not a labeled
+  subset. Training, validation, and test are split by CADEvolve program family
+  at approximately 70/15/15; the same family never appears in more than one
+  part.
+- **Consequences:** The release has no `subset` column and no warmup count. The
+  test part is never trained on, tuned on, or used to choose an LLM model.
+  `ETL-3` defines the program-family identity.
 
 ## DS-REQ-28 — Task definitions and task quota planning are specified together
 

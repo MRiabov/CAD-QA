@@ -45,7 +45,7 @@ but not shown.
 
 ### 1. Volume of the final solid state
 
-The warmup shape: the question names the only candidate, so there is no clue.
+The one-step shape: the question names the only candidate, so there is no clue.
 
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.

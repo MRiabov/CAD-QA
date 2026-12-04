@@ -16,7 +16,6 @@ function toggleValue(values: string[], value: string): string[] {
 function activeFilterCount(query: TaskQuery): number {
   return (
     query.splits.length +
-    query.subsets.length +
     query.targetCategories.length +
     query.answerMeanings.length +
     query.answerFormats.length +
@@ -44,7 +43,6 @@ function clearedFilters(query: TaskQuery): TaskQuery {
     ...query,
     offset: 0,
     splits: [],
-    subsets: [],
     targetCategories: [],
     answerMeanings: [],
     answerFormats: [],
@@ -356,15 +354,6 @@ export function FiltersPanel({ facets, query, gold, onChange }: FiltersPanelProp
               values={facets?.splits ?? []}
               selected={query.splits}
               onToggle={(split) => set({ splits: toggleValue(query.splits, split) })}
-            />
-          )}
-
-          {(facets?.subsets.length ?? 0) < 2 ? null : (
-            <CheckGroup
-              label="Subset"
-              values={facets?.subsets ?? []}
-              selected={query.subsets}
-              onToggle={(subset) => set({ subsets: toggleValue(query.subsets, subset) })}
             />
           )}
 

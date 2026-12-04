@@ -306,7 +306,6 @@ func deriveFixtureSupport(
 		plan := iocontracts.TaskQuotaPlan{
 			PlanVersion: input.PlanVersion,
 			Seed:        input.Seed,
-			Subset:      map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
 		}
 		// The witness is a production definition, so the derivation runs the
 		// same scope-only validity gates 03b runs. Passing the scope is what
@@ -838,15 +837,6 @@ func formatReachable(format iocontracts.AnswerFormat, scope iocontracts.Implemen
 		}
 	}
 	return false, nil
-}
-
-// subsetForSupportStep mirrors the plan's warmup and main rule without importing
-// 03a: step 1 is warmup, every other step is main.
-func subsetForSupportStep(step int) iocontracts.Subset {
-	if step == 1 {
-		return iocontracts.SubsetWarmup
-	}
-	return iocontracts.SubsetMain
 }
 
 func maxIntValue(left, right int) int {

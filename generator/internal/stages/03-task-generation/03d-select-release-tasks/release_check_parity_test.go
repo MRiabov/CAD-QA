@@ -401,7 +401,6 @@ func parityProblems(output Output, plan iocontracts.TaskQuotaPlan) []string {
 		"step_share",
 		"test_step_share",
 		"split_share",
-		"warmup_set",
 		"built_shape_share_floor",
 		"answer_format_step_mix",
 		"clue_reduction_form_severe_mix",

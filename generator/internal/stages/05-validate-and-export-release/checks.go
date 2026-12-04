@@ -134,7 +134,6 @@ const (
 	dimensionProgram              = "program_id"
 	dimensionGeometryRequired     = "geometry_required"
 	dimensionSplit                = "split"
-	dimensionWarmup               = "warmup"
 	dimensionCorrectAnswer        = "correct_answer"
 	dimensionExtractionCapability = "extraction_capability"
 	dimensionProgramReport        = "program"
@@ -164,8 +163,6 @@ func specFor(name string) (dimensionSpec, error) {
 		return dimensionSpec{name: name, denominator: denominatorTasks}, nil
 	case dimensionSplit:
 		return dimensionSpec{name: name, denominator: denominatorTasks}, nil
-	case dimensionWarmup:
-		return dimensionSpec{name: name, denominator: denominatorNone}, nil
 	case dimensionExtractionCapability:
 		return dimensionSpec{name: name, denominator: denominatorNone}, nil
 	case dimensionProgramReport:
@@ -417,23 +414,6 @@ func (e *checkEvaluator) setEqualRows(check resolvedCheck) ([]iocontracts.CheckR
 func (e *checkEvaluator) declaredAndObserved(check resolvedCheck, spec dimensionSpec, current scope) ([]string, []string, error) {
 	if check.policy.To != nil {
 		switch *check.policy.To {
-		case "one_step_tasks":
-			supported := []string{}
-			observed := []string{}
-			for _, row := range e.input.Table {
-				if current.split != "" && row.Split != current.split {
-					continue
-				}
-				if row.TaskReasoningStepCount == 1 {
-					supported = append(supported, row.TaskID)
-				}
-				if row.Subset == iocontracts.SubsetWarmup {
-					observed = append(observed, row.TaskID)
-				}
-			}
-			sort.Strings(supported)
-			sort.Strings(observed)
-			return supported, observed, nil
 		case "must_extract_capabilities":
 			return e.capabilitySets()
 		default:

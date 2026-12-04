@@ -76,9 +76,6 @@ export function distributionFilter(
     case "split":
       query.splits = [value];
       break;
-    case "subset":
-      query.subsets = [value];
-      break;
     case "step":
       query.steps = [value];
       break;

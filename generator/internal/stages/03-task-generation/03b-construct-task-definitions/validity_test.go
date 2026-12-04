@@ -169,16 +169,13 @@ func assertValidityRecordComplete(t *testing.T, graph *graphView, projected *pro
 		t.Fatalf("same_answer_holds is false")
 	}
 
-	// target_binding_unambiguous, family_and_split_present, split/subset, and
+	// target_binding_unambiguous, family_and_split_present, and
 	// geometry_required_recorded.
 	if definition.TargetBinding.EntityKey == nil {
 		t.Fatalf("the target binding does not resolve to an entity")
 	}
 	if definition.CadevolveProgramFamilyID == "" || definition.Split == "" {
 		t.Fatalf("the family or split is empty")
-	}
-	if definition.Subset == "" {
-		t.Fatalf("the subset is empty")
 	}
 	if definition.GeometryRequired != geometryRequired(definition.TaskClues, definition.AnswerMeaning) {
 		t.Fatalf("geometry_required = %t, the solution sequence computes %t",

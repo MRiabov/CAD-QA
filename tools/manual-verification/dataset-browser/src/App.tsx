@@ -93,7 +93,6 @@ const INITIAL_QUERY: TaskQuery = {
   limit: 50,
   search: "",
   splits: [],
-  subsets: [],
   targetCategories: [],
   answerMeanings: [],
   answerFormats: [],

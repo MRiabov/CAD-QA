@@ -177,7 +177,7 @@ training dataset (`data.md` §4):
    already trained on code, so coding/Python is not new — it is just not its
    focus. Phase 1 refocuses it on a **general mix** (⅓ coding agent, ⅓ 3D math,
    ⅓ text2CAD + edits) and carries a **simple slice of our own tasks** (e.g. hop
-   1 warmup and hop 2, the lowest main tier, `learn_the_cadqa_task`) as a safety
+   1 and hop 2, the lowest tiers, `learn_the_cadqa_task`) as a safety
    net.
 2. **Phase 2 — the CAD-QA task (new domain) + preserve.** CAD is very likely new
    to the base LLM model, and our CAD-QA dataset certainly is. Phase 2

@@ -27,7 +27,6 @@ class DistributionDimension(StrEnum):
     """One task dimension the distribution counts."""
 
     SPLIT = "split"
-    SUBSET = "subset"
     STEP = "step"
     CLUE_TYPE = "clue_type"
     CLUE_OPERATION = "clue_operation"
@@ -89,10 +88,6 @@ def _split(row: TaskRow) -> list[str]:
     return [row.split]
 
 
-def _subset(row: TaskRow) -> list[str]:
-    return [row.subset]
-
-
 def _step(row: TaskRow) -> list[str]:
     return [str(row.task_reasoning_step_count)]
 
@@ -152,7 +147,6 @@ class _Dimension(NamedTuple):
 # row carries a value for its dimension.
 _DIMENSIONS: tuple[_Dimension, ...] = (
     _Dimension(DistributionDimension.SPLIT, "Split", False, _split),
-    _Dimension(DistributionDimension.SUBSET, "Subset", False, _subset),
     _Dimension(
         DistributionDimension.STEP,
         "Task reasoning steps",

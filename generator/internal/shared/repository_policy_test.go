@@ -42,7 +42,6 @@ var checkDimensions = map[string]bool{
 	"target_category":           true,
 	"task_count":                true,
 	"task_reasoning_step_count": true,
-	"warmup":                    true,
 }
 
 var checkRequirements = map[string]bool{
@@ -55,14 +54,12 @@ var checkRequirements = map[string]bool{
 	"R-10":               true,
 	"R-11":               true,
 	"R-12":               true,
-	"R-15":               true,
 	"R-19":               true,
 	"release-contract-3": true,
 }
 
 var derivedSets = map[string]bool{
 	"must_extract_capabilities": true,
-	"one_step_tasks":            true,
 }
 
 // presentBounds names the bound fields a check sets, including values and to.

@@ -269,7 +269,6 @@ For the first release (P0 implementation scope):
 | Tasks | At least 10,000 |
 | Answer sets | Exactly one per task, in the same row |
 | Distinct CAD programs | At least 1,000 |
-| Warmup tasks | 5% of tasks, included in the task count |
 | Training / validation / test | Approximately 70% / 15% / 15% |
 | One task reasoning step | 5% target |
 | Three or more task reasoning steps | At least 80% |
@@ -280,8 +279,7 @@ tasks, so `program_id` repeats. One CADEvolve program family may contain many
 programs, so `cadevolve_program_family_id` also repeats.
 
 Later releases add P1 and P2 values and are cumulative. Their exact counts are
-recorded in `manifest.json`. Warmup is 5% of the release, with no absolute cap
-(`DS-REQ-27`).
+recorded in `manifest.json`.
 No CAD model and no correct answer is above 1% of tasks.
 
 ## 4. Release table columns
@@ -368,7 +366,6 @@ it from there when it needs to recheck uniqueness.
 | `task_id` | string | yes | Stable release key. It must not encode the answer. | `TaskDefinition.task_id` |
 | `definition_sha256` | string | yes | Hash of the task definition this row projects. The review ledger keys a verdict on it, so a changed definition cannot reuse a stale review. | `TaskDefinition.definition_sha256`, copied |
 | `split` | enum `train`, `validation`, `test` | yes | Split assignment. The same CADEvolve program family stays in one split. | `TaskDefinition.split` |
-| `subset` | enum `warmup`, `main` | yes | Warmup is the labeled 1-step subset. | `TaskDefinition.subset` |
 | `prompt` | string | yes | Dataset user message: program text, question, task clues, and choices. A harness adds its own system prompt, answer instruction, and submission tool. | Rendered by `04` render prompt and choices |
 | `prompt_sha256` | string | yes | Content hash of `prompt`. | SHA-256 of the `prompt` UTF-8 bytes |
 | `program_id` | string | yes | Stable program key shared by tasks from the same CadQuery program. | `TaskDefinition.program_id` |
@@ -533,7 +530,6 @@ for one row.
 | `program_family_count`, `program_family_split_counts` | CADEvolve program families in the release, and per `split`. |
 | `task_reasoning_step_counts` | Tasks per `task_reasoning_step_count`. |
 | `split_task_reasoning_step_counts` | Tasks per `task_reasoning_step_count` inside each `split`, so a split's step mix is auditable without the release table. |
-| `warmup_task_count` | Tasks with `subset = warmup`. |
 | `distinct_cad_model_count` | Distinct `program_id` values. A CAD model is one program. |
 | `distinct_answer_count` | Distinct correct answers, the same set `answer_set_sha256` hashes. |
 | `answer_set_sha256` | SHA-256 over the sorted distinct correct answers. |
@@ -633,7 +629,7 @@ table.
 | What this is | The dataset name, `release_id`, implementation scope, task count, and what a task asks for in one paragraph. |
 | What a task is | The prompt parts, the conventions block, and that `prompt` is the user message with no system prompt or answer instruction supplied by the dataset. |
 | Columns | The release table columns, that `prompt` is the only LLM-facing column, and that the answer columns are for training, scoring, and audit. |
-| Counts and splits | Task count, tasks per task reasoning step count, split counts, the per-split task reasoning step distribution, warmup count, distinct CAD models, and distinct correct answers. Names the test set (R-14). |
+| Counts and splits | Task count, tasks per task reasoning step count, split counts, the per-split task reasoning step distribution, distinct CAD models, and distinct correct answers. Names the test set (R-14). |
 | Answer conventions | The table below. |
 | Provenance | `generator_version`, `upstream_dataset_version`, the selection identity, `balance_policy_version`, `prompt_template_version`, `release_seed`, the support-table schema version and hash, and the family-to-split registry hash. |
 | Known misses | Every entry in `known_misses`, with its reason, or a statement that the release has none. |

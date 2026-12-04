@@ -40,7 +40,7 @@ func taskIDOf(definition iocontracts.TaskDefinition) (string, error) {
 
 // definitionIdentityDocument is the canonical content a definition hash covers.
 // It excludes the definition and task hashes themselves, and the assignment
-// fields (plan version, family, split, subset) that a replan changes (TG-3).
+// fields (plan version, family, split) that a replan changes (TG-3).
 func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 	return struct {
 		ProgramSHA256            string                               `json:"program_sha256"`

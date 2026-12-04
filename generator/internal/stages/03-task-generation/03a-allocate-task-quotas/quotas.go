@@ -22,9 +22,6 @@ const PlanVersion = 3
 // ParentPlanVersion is the M2-only plan this revision replaces.
 const ParentPlanVersion = 2
 
-// p0WarmupStep is the warmup subset's task reasoning step count.
-const p0WarmupStep = 1
-
 // planSupport is the plan's supported projection: the dimension values, clue
 // categories, and reduction forms the support table marks supported at each
 // task reasoning step count.
@@ -312,14 +309,6 @@ func priorityFor(targetCount, minimum, releaseMaximum int) iocontracts.QuotaPrio
 	default:
 		return iocontracts.PriorityVolume
 	}
-}
-
-// subsetForStep is the warmup and main rule: warmup at step 1, main otherwise.
-func subsetForStep(step int) iocontracts.Subset {
-	if step == p0WarmupStep {
-		return iocontracts.SubsetWarmup
-	}
-	return iocontracts.SubsetMain
 }
 
 func splitOrder() []iocontracts.Split {

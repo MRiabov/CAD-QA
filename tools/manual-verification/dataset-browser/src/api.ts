@@ -27,7 +27,6 @@ export interface TaskQuery {
   limit: number;
   search: string;
   splits: string[];
-  subsets: string[];
   targetCategories: string[];
   answerMeanings: string[];
   answerFormats: string[];
@@ -62,7 +61,6 @@ function taskParams(query: TaskQuery): URLSearchParams {
   params.set("limit", String(query.limit));
   if (query.search) params.set("search", query.search);
   appendValues(params, "split", query.splits);
-  appendValues(params, "subset", query.subsets);
   appendValues(params, "target_category", query.targetCategories);
   appendValues(params, "answer_meaning", query.answerMeanings);
   appendValues(params, "answer_format", query.answerFormats);

@@ -6,7 +6,6 @@ export interface Facets {
   input_kind: "release" | "gold";
   input_path: string;
   splits: string[];
-  subsets: string[];
   target_categories: string[];
   answer_meanings: string[];
   answer_formats: string[];
@@ -145,7 +144,6 @@ export interface ReviewRequest {
 export interface TaskSummary {
   task_id: string;
   split: string;
-  subset: string;
   target_category: string;
   answer_format: string;
   answer_meaning: string;
@@ -269,7 +267,6 @@ export interface OracleRecord {
 export interface TaskDetail {
   task_id: string;
   split: string;
-  subset: string;
   target_category: string;
   answer_format: string;
   answer_meaning: string;
@@ -330,7 +327,6 @@ export interface SceneChoice {
 
 export type DistributionDimension =
   | "split"
-  | "subset"
   | "step"
   | "clue_type"
   | "clue_operation"

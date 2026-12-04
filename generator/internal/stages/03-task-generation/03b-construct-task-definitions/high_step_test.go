@@ -48,7 +48,6 @@ func highStepPlan(program ProgramGraph, steps []int, perStep int) iocontracts.Ta
 		QuotaTargets:              targets,
 		MaxTaskReasoningStepCount: steps[len(steps)-1],
 		FamilyAssignment:          map[string]iocontracts.FamilyAssignment{},
-		Subset:                    map[int]iocontracts.Subset{},
 	}
 	census := schedulerCensus(program)
 	census.Census.MaxTaskReasoningStepCount = []iocontracts.TaskStepBound{{

@@ -22,7 +22,6 @@ func Test03bHarvestAtPassLevel(t *testing.T) {
 	plan := iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
-		Subset:               map[int]iocontracts.Subset{2: iocontracts.SubsetMain, 3: iocontracts.SubsetMain, 4: iocontracts.SubsetMain},
 	}
 	for _, step := range []int{2, 3, 4} {
 		for _, dimension := range []struct {
@@ -107,7 +106,7 @@ func Test03bHarvestCapacityAcrossRequests(t *testing.T) {
 		}
 	}
 	outcome, err := constructProgramOnGraph(program, Input{
-		Plan:             iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1, Subset: map[int]iocontracts.Subset{2: iocontracts.SubsetMain, 3: iocontracts.SubsetMain, 4: iocontracts.SubsetMain, 5: iocontracts.SubsetMain}},
+		Plan:             iocontracts.TaskQuotaPlan{PlanVersion: 1, BalancePolicyVersion: 1},
 		ConstructionSeed: 1,
 		Fill:             shared.FillBalancePolicy{ProgramAttemptCeiling: 100},
 		Limits:           testConstructionLimits,

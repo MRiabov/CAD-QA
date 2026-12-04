@@ -21,7 +21,6 @@ func fullExportRow() iocontracts.ReleaseRow {
 		TaskID:                   "cadqatask:a",
 		DefinitionSHA256:         testDefinitionSHA,
 		Split:                    iocontracts.SplitTrain,
-		Subset:                   iocontracts.SubsetMain,
 		Prompt:                   prompt,
 		PromptSHA256:             sha256Text(prompt),
 		ProgramID:                "cadqaprog:a",
@@ -118,7 +117,7 @@ func fullExportInput(t *testing.T, runDir string) Input {
 		"shard-00-"+strings.Repeat("c", 64)+".parquet")
 	if err := shared.WriteParquetPart(tablePath, table, shared.PartMetadata{
 		PipelineStage:    iocontracts.Stem04RenderPromptAndChoices,
-		SchemaVersion:    "cadqa-release-v1",
+		SchemaVersion:    "cadqa-release-v2",
 		GeneratorVersion: "test",
 		Complete:         true,
 	}); err != nil {

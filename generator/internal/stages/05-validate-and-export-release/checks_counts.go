@@ -62,8 +62,6 @@ func dimensionValue(dimension string, row iocontracts.ReleaseRow) string {
 		return strconv.FormatBool(row.GeometryRequired)
 	case dimensionSplit:
 		return string(row.Split)
-	case dimensionWarmup:
-		return strconv.FormatBool(row.Subset == iocontracts.SubsetWarmup)
 	case dimensionCorrectAnswer:
 		return correctAnswerKey(row)
 	default:

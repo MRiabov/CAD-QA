@@ -247,14 +247,14 @@ via `emit_our_tool_call_format` in the first run), **3D math** (⅓;
 | Mix | Role weights | Purpose |
 |---|---|---|
 | `mixed_dataset_general_and_easy_cadqa` (first run) | 70% general (⅓ coding agent, ⅓ 3D math, ⅓ text2CAD + edits), 30% low-hop `learn_the_cadqa_task` (rejection-sampled) | first run: format + easy task, cheapest signal |
-| `mixed_dataset_full_cadqa_training` (primary) | 50% general (same thirds), 50% `learn_the_cadqa_task` (release hop tiers) | test H2, the thesis number; **no separate `emit_our_tool_call_format`** — the format is carried by `learn_the_cadqa_task`. The task share covers the release hops `{1..10}`; 1-step is the warmup, 2–5 are main, and 6–10 are added only through the measured advancement gate (§4.1) and the 6–10 pilot, not by within-run ordering |
+| `mixed_dataset_full_cadqa_training` (primary) | 50% general (same thirds), 50% `learn_the_cadqa_task` (release hop tiers) | test H2, the thesis number; **no separate `emit_our_tool_call_format`** — the format is carried by `learn_the_cadqa_task`. The task share covers the release hops `{1..10}`; 1-step is the lowest tier, 2–5 are the main tiers, and 6–10 are added only through the measured advancement gate (§4.1) and the 6–10 pilot, not by within-run ordering |
 
 Both mixes are built **only from `sft_train`** (§5). `rl_train` rows are
 excluded from every SFT mix and `eval` rows are never trained on; the role
 percentages are shares of `sft_train`, not of the full release. The graph-first
-release has a 1-step warmup, 2–5 main rows, and 6–10 P1 hard rows; 6–10 enter
+release has 1-step, 2–5 main tiers, and 6–10 P1 hard rows; 6–10 enter
 only after the 6–10 release gate. The first run's low-hop end is the 1-step
-warmup and hop 2; read the exact counts from the manifest, not from a hardcoded
+tier and hop 2; read the exact counts from the manifest, not from a hardcoded
 old split.
 
 Rationale and tradeoffs:
@@ -347,7 +347,7 @@ owns the mechanics (epochs, mixing implementation).
   so coding/Python is not new — phase 1 refocuses it
   (`expose_general_python_code`), adds a little text-to-CadQuery
   (`expose_cadquery_programs`), and carries a simple slice of our tasks (e.g.
-  hop 1 warmup and hop 2, the lowest main tier, `learn_the_cadqa_task`); then
+  hop 1 and hop 2, the lowest tiers, `learn_the_cadqa_task`); then
   **phase 2 (CAD-QA task + preserve)**: CAD is new, so
   `mixed_dataset_full_cadqa_training` adds `learn_the_cadqa_task` + CAD at
   scale, with the general tasks (`preserve_general_math_and_code_reasoning`,
@@ -362,7 +362,8 @@ owns the mechanics (epochs, mixing implementation).
   shuffled single epoch, ordering a static dataset is a no-op. Include a hop
   tier's `learn_the_cadqa_task` rows only after §4.1's measured advancement
   gate, and keep the ladder to the release hops `{1..10}` — 1-step is the
-  warmup, 2–5 are main, and 6–10 are P1 gated. Do not front-load the hard slice.
+  lowest tier, 2–5 are the main tiers, and 6–10 are P1 gated. Do not front-load
+  the hard slice.
 - **The general tasks are interleaved, not appended.** Keep the general-task
   share in every phase, so general ability is anchored throughout, not restored
   at the end.
@@ -445,8 +446,8 @@ training rows (overfit). The mechanism differs by training stage:
     splits into ~750 validation + ~750 test; read the exact counts from the
     manifest). Freeze that re-exported revision before the teacher pass; the old
     54/205 split is stale.
-- **1-step warmup slice (release).** The graph-first release includes the 1-step
-  warmup. For the 2.6B LLM model's initial CadQuery/task-shape warmup and cheap
+- **1-step slice (release).** The graph-first release includes the 1-step
+  tier. For the 2.6B LLM model's initial CadQuery/task-shape exposure and cheap
   CAD-QA smoke runs, use that release slice; the old non-release 0/1 slice is
   retired. 0-step is not used. The 1-step rows are group-disjoint and
   contamination-checked like the rest of the release, and their counts are
@@ -604,8 +605,9 @@ answer, with hop reasoning. This doc fixes only the dataset:
 ## Resolved questions
 
 - **Q7.** *(2026-10-19; superseded 2026-11-21 by DS-REQ-26)* The hop ladder is
-  `{1..10}`: 1-step is the warmup, 2–5 are main, and 6–10 are P1 gated by the
-  synthesis pilot and manual review. 0-step is not used. The old `{2,3,4,5}`
+  `{1..10}`: 1-step is the lowest tier, 2–5 are the main tiers, and 6–10 are P1
+  gated by the synthesis pilot and manual review. 0-step is not used. The old
+  `{2,3,4,5}`
   ladder and the non-release 0/1 slice are retired. Within-run ordering is not
   used (§4).
 

@@ -583,7 +583,6 @@ func oraclePlan(program iocontracts.NormalizedProgram, record taskOracleRecord) 
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
 		QuotaTargets:         targets,
-		Subset:               map[int]iocontracts.Subset{step: iocontracts.SubsetMain},
 		FamilyAssignment: map[string]iocontracts.FamilyAssignment{
 			program.CadevolveProgramFamilyID: {
 				CadevolveProgramFamilyID: program.CadevolveProgramFamilyID,

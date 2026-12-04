@@ -54,7 +54,6 @@ TASKS = (
     (
         "cadqatask:aaa",
         "train",
-        "main",
         "edge",
         "length",
         "How long is the target edge?",
@@ -63,7 +62,6 @@ TASKS = (
     (
         "cadqatask:bbb",
         "test",
-        "warmup",
         "face",
         "area",
         "What is the target face area?",
@@ -72,7 +70,6 @@ TASKS = (
     (
         "cadqatask:ccc",
         "train",
-        "main",
         "edge",
         "length",
         "How long is the other target edge?",
@@ -205,7 +202,7 @@ def named_set_definition() -> tuple[TaskDefinitionRow, dict[str, UUID]]:
 def write_release(
     path: Path,
     *,
-    tasks: tuple[tuple[str, str, str, str, str, str, str], ...] = TASKS,
+    tasks: tuple[tuple[str, str, str, str, str, str], ...] = TASKS,
     clue_types: list[list[str]] | None = None,
     clue_operations: list[list[str]] | None = None,
     clue_reduction_form_profile: list[list[dict[str, str | None]]] | None = None,
@@ -220,7 +217,7 @@ def write_release(
     clue_reduction_form_profile = clue_reduction_form_profile or [[] for _ in tasks]
     answer_formats = answer_formats or ["number" for _ in tasks]
     steps = steps or [1, 2, 3][: len(tasks)]
-    answers = answers or [{"kind": "number", "number_text": task[6]} for task in tasks]
+    answers = answers or [{"kind": "number", "number_text": task[5]} for task in tasks]
     geometry_required = geometry_required or [True] * len(tasks)
     families = families or ["family"] * len(tasks)
     point = pa.struct([("x", pa.float64()), ("y", pa.float64()), ("z", pa.float64())])
@@ -248,21 +245,20 @@ def write_release(
         {
             "task_id": [task[0] for task in tasks],
             "split": [task[1] for task in tasks],
-            "subset": [task[2] for task in tasks],
-            "prompt": [prompt(task[5]) for task in tasks],
+            "prompt": [prompt(task[4]) for task in tasks],
             "prompt_sha256": [f"{index:064x}" for index in range(1, len(tasks) + 1)],
             "program_id": ["cadqaprog:shared"] * len(tasks),
             "program_sha256": ["b" * 64] * len(tasks),
             "cadevolve_program_family_id": families,
             "task_reasoning_step_count": steps,
-            "target_category": [task[3] for task in tasks],
+            "target_category": [task[2] for task in tasks],
             "clue_types": pa.array(clue_types, type=pa.list_(pa.string())),
             "clue_reduction_form_profile": pa.array(
                 clue_reduction_form_profile, type=pa.list_(clue_reduction)
             ),
             "clue_operations": pa.array(clue_operations, type=pa.list_(pa.string())),
             "answer_format": answer_formats,
-            "answer_meaning": [task[4] for task in tasks],
+            "answer_meaning": [task[3] for task in tasks],
             "geometry_required": geometry_required,
             "gold_answer": pa.array(answers, type=answer),
             "tolerance": pa.array(
@@ -281,7 +277,7 @@ def write_release(
 def write_definitions(
     path: Path,
     *,
-    tasks: tuple[tuple[str, str, str, str, str, str, str], ...] = TASKS,
+    tasks: tuple[tuple[str, str, str, str, str, str], ...] = TASKS,
     hashes: list[str] | None = None,
     bindings: dict[str, tuple[UUID | None, list[tuple[int, str, list[UUID]]]]]
     | None = None,

@@ -58,7 +58,7 @@ func TestAnswerColumnsAreTheGraderInputs(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "release.parquet")
 	if err := shared.WriteParquetPart(path, table, shared.PartMetadata{
 		PipelineStage:    iocontracts.Stem05ValidateAndExportRelease,
-		SchemaVersion:    "cadqa-release-v1",
+		SchemaVersion:    "cadqa-release-v2",
 		GeneratorVersion: "cadqa-generator/test",
 		Complete:         true,
 	}); err != nil {

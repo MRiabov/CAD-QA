@@ -25,7 +25,6 @@ func Test03bProbeDeficit(t *testing.T) {
 	plan := iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
-		Subset:               map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
 	request := constructionRequest{
 		programSHA256: graph.programSHA256,

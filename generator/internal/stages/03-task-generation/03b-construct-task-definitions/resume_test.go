@@ -142,7 +142,6 @@ func oneCellPlan(programs ...ProgramGraph) iocontracts.TaskQuotaPlan {
 		CandidateStepQuotas:       map[iocontracts.Split]map[int]int{iocontracts.SplitTrain: {1: len(programs)}},
 		MaxTaskReasoningStepCount: 1,
 		QuotaTargets:              oneCellTargets(),
-		Subset:                    map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
 	for _, program := range programs {
 		plan.ProgramCensus = append(plan.ProgramCensus, iocontracts.ProgramCensusEntry{

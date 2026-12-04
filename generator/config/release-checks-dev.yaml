@@ -127,14 +127,6 @@ checks:
     minimum: release.three_or_more_step_min_share
     disposition: reported
 
-  - id: warmup_set
-    requirement: [R-15]
-    arithmetic: set_equal
-    scope: release
-    dimension: warmup
-    to: one_step_tasks
-    disposition: reported
-
   - id: answer_format_share_range
     requirement: [R-7]
     arithmetic: share_range

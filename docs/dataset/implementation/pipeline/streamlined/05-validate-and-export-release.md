@@ -247,7 +247,7 @@ TRANSFORM:
   `external_benchmark_program_set_sha256`, `task_count`, `split_counts`,
   `program_family_count`, `program_family_split_counts`,
   `task_reasoning_step_counts`, `split_task_reasoning_step_counts`,
-  `warmup_task_count`, `distinct_cad_model_count`, `distinct_answer_count`,
+  `distinct_cad_model_count`, `distinct_answer_count`,
   `answer_set_sha256`, `prompt_template_version`, `prompts_yaml_sha256`,
   `release_seed`, `balance_policy_version`, `balance_policy_sha256`,
   `checks_policy_version`, `checks_policy_sha256`, `review_ledger_sha256`,

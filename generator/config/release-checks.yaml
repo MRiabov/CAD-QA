@@ -236,16 +236,6 @@ checks:
     minimum: release.three_or_more_step_min_share
     disposition: enforced
 
-  # A set comparison, not a percentage: PRD section 9 labels the lowest-step
-  # tasks as the warmup subset.
-  - id: warmup_set
-    requirement: [R-15]
-    arithmetic: set_equal
-    scope: release
-    dimension: warmup
-    to: one_step_tasks
-    disposition: enforced
-
   # Answer format, answer meaning, target category, and clue type.
   - id: answer_format_share_range
     requirement: [R-7]

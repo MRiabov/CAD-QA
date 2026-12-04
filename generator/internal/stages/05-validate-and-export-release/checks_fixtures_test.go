@@ -58,7 +58,6 @@ func baseRow(id string, step int) iocontracts.ReleaseRow {
 	return iocontracts.ReleaseRow{
 		TaskID:                   id,
 		Split:                    iocontracts.SplitTrain,
-		Subset:                   iocontracts.SubsetMain,
 		ProgramID:                "cadqaprog:" + id,
 		CadevolveProgramFamilyID: "family:" + id,
 		TaskReasoningStepCount:   step,

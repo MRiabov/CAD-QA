@@ -105,7 +105,6 @@ class ReleaseTask(BaseModel):
 
     task_id: str = Field(min_length=1)
     split: str = Field(min_length=1)
-    subset: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     program_id: str = Field(min_length=1)
     task_reasoning_step_count: int = Field(ge=0)
@@ -131,7 +130,6 @@ class ReleaseTask(BaseModel):
         return cls(
             task_id=row["task_id"],
             split=row["split"],
-            subset=row["subset"],
             prompt=row["prompt"],
             program_id=row["program_id"],
             task_reasoning_step_count=row["task_reasoning_step_count"],
@@ -455,7 +453,6 @@ def count_clue_findings(tasks: list[ReleaseTask]) -> Finding:
 def mix_findings(tasks: list[ReleaseTask]) -> Finding:
     steps = collections.Counter(task.task_reasoning_step_count for task in tasks)
     total = len(tasks)
-    warmup = sum(1 for task in tasks if task.subset == "warmup")
     shares = ", ".join(
         f"{step}={count / total:.1%}" for step, count in sorted(steps.items())
     )
@@ -470,7 +467,7 @@ def mix_findings(tasks: list[ReleaseTask]) -> Finding:
         title="the release mix against the balance policy",
         status=Status.CLEAR,
         detail=(
-            f"{total} tasks; step shares {shares}; warmup {warmup / total:.1%}; "
+            f"{total} tasks; step shares {shares}; "
             f"target categories {categories}; answer meanings {meanings}"
         ),
     )

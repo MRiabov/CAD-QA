@@ -53,7 +53,6 @@ func devTestPlan(graphIdentity string) iocontracts.TaskQuotaPlan {
 				}},
 			},
 		}},
-		Subset: map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
 }
 
@@ -135,18 +134,18 @@ func (cache *fakeDevCache) Store(program ProgramGraph, key iocontracts.Sha256, u
 }
 
 // Test03bDevKeyNamesTheStructuralInputs pins the dev key. The graph identity, the
-// split, the assigned requests, the request budgets, and the subset move it; the
-// constructor code version is not a component at all.
+// split, the assigned requests, and the request budgets move it; the constructor
+// code version is not a component at all.
 func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 	plan := devTestPlan("graph-identity")
 	census := plan.ProgramCensus[0].Census
 	requests := devTestRequests()
-	base, err := devKey(devTestProgram(), "graph-identity", plan, census, requests)
+	base, err := devKey(devTestProgram(), "graph-identity", census, requests)
 	if err != nil {
 		t.Fatalf("dev key: %v", err)
 	}
 
-	otherGraph, err := devKey(devTestProgram(), "other-graph-identity", plan, census, requests)
+	otherGraph, err := devKey(devTestProgram(), "other-graph-identity", census, requests)
 	if err != nil {
 		t.Fatalf("other graph: %v", err)
 	}
@@ -156,7 +155,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 	otherSplit := devTestProgram()
 	otherSplit.Split = iocontracts.SplitValidation
-	splitKey, err := devKey(otherSplit, "graph-identity", plan, census, requests)
+	splitKey, err := devKey(otherSplit, "graph-identity", census, requests)
 	if err != nil {
 		t.Fatalf("other split: %v", err)
 	}
@@ -166,7 +165,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 	moreQuota := devTestRequests()
 	moreQuota[0].quota = 2
-	quotaKey, err := devKey(devTestProgram(), "graph-identity", plan, census, moreQuota)
+	quotaKey, err := devKey(devTestProgram(), "graph-identity", census, moreQuota)
 	if err != nil {
 		t.Fatalf("other quota: %v", err)
 	}
@@ -176,7 +175,7 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 
 	fewerAttempts := devTestRequests()
 	fewerAttempts[0].attemptBudget = 1
-	attemptKey, err := devKey(devTestProgram(), "graph-identity", plan, census, fewerAttempts)
+	attemptKey, err := devKey(devTestProgram(), "graph-identity", census, fewerAttempts)
 	if err != nil {
 		t.Fatalf("other attempts: %v", err)
 	}
@@ -184,19 +183,9 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		t.Fatal("the attempt budget did not change the dev key")
 	}
 
-	otherSubset := devTestPlan("graph-identity")
-	otherSubset.Subset = map[int]iocontracts.Subset{1: iocontracts.SubsetMain}
-	subsetKey, err := devKey(devTestProgram(), "graph-identity", otherSubset, census, requests)
-	if err != nil {
-		t.Fatalf("other subset: %v", err)
-	}
-	if subsetKey == base {
-		t.Fatal("the subset did not change the dev key")
-	}
-
 	otherOperations := devTestRequests()
 	otherOperations[0].preferredOperations = []iocontracts.ClueOperation{iocontracts.OperationLength}
-	operationKey, err := devKey(devTestProgram(), "graph-identity", plan, census, otherOperations)
+	operationKey, err := devKey(devTestProgram(), "graph-identity", census, otherOperations)
 	if err != nil {
 		t.Fatalf("other operations: %v", err)
 	}
@@ -208,12 +197,12 @@ func Test03bDevKeyNamesTheStructuralInputs(t *testing.T) {
 		name   string
 		schema definitionDevKeySchemas
 	}{
-		{"key schema", definitionDevKeySchemas{Key: "cadqa-03b-dev-v4", Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
+		{"key schema", definitionDevKeySchemas{Key: "cadqa-03b-dev-v5", Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
 		{"definition schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion + "-next", Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion}},
 		{"answer schema", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: "cadqa-answer-v2", Vocabulary: ConstructorVocabularyVersion}},
 		{"vocabulary", definitionDevKeySchemas{Key: definitionDevKeySchemaVersion, Definition: TaskDefinitionSchemaVersion, Answer: AnswerSchemaVersion, Vocabulary: ConstructorVocabularyVersion + "-next"}},
 	} {
-		structural, err := definitionDevKeyFor(devTestProgram(), "graph-identity", plan, census, requests, change.schema)
+		structural, err := definitionDevKeyFor(devTestProgram(), "graph-identity", census, requests, change.schema)
 		if err != nil {
 			t.Fatalf("%s: %v", change.name, err)
 		}

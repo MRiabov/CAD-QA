@@ -46,7 +46,6 @@ func schedulerPlan(programs []ProgramGraph, target int) iocontracts.TaskQuotaPla
 		QuotaTargets:              targets,
 		MaxTaskReasoningStepCount: 1,
 		FamilyAssignment:          map[string]iocontracts.FamilyAssignment{},
-		Subset:                    map[int]iocontracts.Subset{1: iocontracts.SubsetWarmup},
 	}
 	for _, program := range programs {
 		plan.ProgramCensus = append(plan.ProgramCensus, schedulerCensus(program))

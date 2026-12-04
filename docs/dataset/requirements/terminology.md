@@ -76,7 +76,6 @@ describe the user-visible outcome.
 | **Solid state scope** | Internal | Which solid state a task refers to. `In code:` `state_scope`; P0 tasks use the final solid state. |
 | **Point probe** | Internal | A point near a solid state, classified as inside or outside where the shape is available. It supplies the point for a membership answer. |
 | **`is_inside`** | Internal | The predicate that answers a membership question for a point literal and a solid state. It returns inside or outside; boundary points are excluded by tolerance. |
-| **Warmup subset** | Domain | The labeled set of 1-step tasks inside the dataset. It is useful for training, not a separate dataset. |
 | **Curriculum** | Domain | The order in which tasks are presented, from lower to higher task reasoning step counts. |
 | **Dataset release** | Domain | An immutable, validated, versioned set of tasks and correct answers. |
 | **Release dataset** | Domain | The one release table for one implementation scope, with prompt and answer columns. Use it when distinguishing the release from external datasets and LLM reasoning-output datasets. |
@@ -128,7 +127,6 @@ magic word.
 | Answer instruction | answer + instruction | The harness-owned instruction that states the answer format; not dataset content. |
 | Solid state | solid + state | The shape before or after an operation, or the final shape. |
 | CAD graph | CAD + graph | The graph of CAD entities, relations, and measurements for a CadQuery program and its shape. |
-| Warmup subset | warmup + subset | A labeled subset of easier tasks. |
 | Dataset release | dataset + release | An immutable, validated dataset. |
 
 Terms that were replaced because they were not composed from the domain:

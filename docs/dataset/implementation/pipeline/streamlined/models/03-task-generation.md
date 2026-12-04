@@ -18,13 +18,6 @@ const (
 	SplitTest       Split = "test"
 )
 
-type Subset string
-
-const (
-	SubsetWarmup Subset = "warmup"
-	SubsetMain   Subset = "main"
-)
-
 type QuotaDimension string
 
 const (
@@ -298,7 +291,6 @@ type TaskQuotaPlan struct { // Parquet
 	ExpansionRounds                int                              `parquet:"expansion_rounds"`
 	ExpansionGrowthSharePerRound   float64                          `parquet:"expansion_growth_share_per_round"`
 	MaxTaskReasoningStepCount      int                              `parquet:"max_task_reasoning_step_count"` // highest planned step: 5 for a 1-5 plan, up to 10 with the 6-10 tail
-	Subset                         map[int]Subset                   `parquet:"subset"`
 }
 ```
 
@@ -372,7 +364,6 @@ type TaskDefinition struct { // Parquet
 	ProgramSHA256              string                    `parquet:"program_sha256"`
 	CadevolveProgramFamilyID   string                    `parquet:"cadevolve_program_family_id"`
 	Split                      Split                     `parquet:"split"`
-	Subset                     Subset                    `parquet:"subset"`
 	GraphSchemaVersion         string                    `parquet:"graph_schema_version"`
 	DefinitionSchemaVersion    string                    `parquet:"definition_schema_version"`
 	StateScope                 StateScope                `parquet:"state_scope"`
@@ -637,7 +628,7 @@ The validity check names are the closed set in
 `clue_satisfied`, `clue_narrows`, `clue_necessary`, `predicate_margin`,
 `answer_equivalence`, `scalar_target_agrees`, `single_gold_answer`,
 `target_binding_unambiguous`, `family_and_split_present`,
-`split_matches_assignment`, `subset_matches_step_count`,
+`split_matches_assignment`,
 `answer_evidence_present`, `choice_pool_valid`, `geometry_required_recorded`,
 `definition_unique`, and the P2 `near_miss_valid`.
 

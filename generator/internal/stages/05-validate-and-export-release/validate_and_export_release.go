@@ -144,7 +144,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	if err := shared.WriteParquetPart(releaseFile, table, shared.PartMetadata{
 		PipelineStage:          iocontracts.Stem05ValidateAndExportRelease,
 		ArtifactIdentitySHA256: input.ArtifactIdentitySHA256,
-		SchemaVersion:          "cadqa-release-v1",
+		SchemaVersion:          "cadqa-release-v2",
 		GeneratorVersion:       input.GeneratorVersion,
 		Complete:               true,
 	}); err != nil {

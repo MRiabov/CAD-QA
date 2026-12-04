@@ -26,10 +26,6 @@ func budgetTestPlan() iocontracts.TaskQuotaPlan {
 	return iocontracts.TaskQuotaPlan{
 		PlanVersion:          1,
 		BalancePolicyVersion: 1,
-		Subset: map[int]iocontracts.Subset{
-			1: iocontracts.SubsetWarmup,
-			2: iocontracts.SubsetMain,
-		},
 	}
 }
 

@@ -149,11 +149,11 @@ passes.
    condition: the benchmark accuracy moves. This proves the whole narrow-task
    loop data → train → merge → export → eval.
 3. **Swap in our data (`mixed_dataset_general_and_easy_cadqa`).** Replace the
-   cookbook dataset with our first-run rows (general tasks + 1-step warmup and
+   cookbook dataset with our first-run rows (general tasks + 1-step and
    hop-2 `learn_the_cadqa_task`) in Liquid's `messages` format (built by the
    data doc), keep the cookbook config and hyperparameters, and run the
    evaluation doc's `emit_our_tool_call_format` evaluation dataset. Pass
-   condition: H1. The release includes the 1-step warmup, so use that for the
+   condition: H1. The release includes the 1-step tier, so use that for the
    first CadQuery/task-shape exposure and smoke runs; the old non-release 0/1
    slice is retired.
 4. **Only if H1 holds**, expand to `mixed_dataset_full_cadqa_training` and the

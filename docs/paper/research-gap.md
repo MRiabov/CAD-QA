@@ -283,7 +283,7 @@ rewritten claim.
 | C3 distractors | Clue chains with necessary clues, distinct wrong answers, and an answer candidate set that shrinks by construction |
 | C4 non-numeric answers | Seven answer formats, including entity references and CadQuery selectors; numeric-only is treated as a failure of coverage |
 | C5 rule-derived gold | AST plus kernel-backed extraction; exact structured-answer match; one scorer, no LLM judge |
-| C6 curriculum | Task reasoning step labels, warmup subset, critical-path evidence |
+| C6 curriculum | Task reasoning step labels and critical-path evidence |
 | C7 immutable split | 70/15/15 target, family-safe, immutable split manifest, test never trained on |
 
 The dataset requirement IDs that implement the table are R-1 to R-19 in

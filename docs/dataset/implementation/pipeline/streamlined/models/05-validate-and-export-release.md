@@ -46,7 +46,6 @@ type ReleaseManifest struct { // JSON: manifest.json
 	ProgramFamilySplitCounts          map[Split]int       `json:"program_family_split_counts"`
 	TaskReasoningStepCounts           map[int]int         `json:"task_reasoning_step_counts"`
 	SplitTaskReasoningStepCounts      map[Split]map[int]int `json:"split_task_reasoning_step_counts"`
-	WarmupTaskCount                   int                 `json:"warmup_task_count"`
 	DistinctCADModelCount             int                 `json:"distinct_cad_model_count"`
 	DistinctAnswerCount               int                 `json:"distinct_answer_count"`
 	AnswerSetSHA256                   string              `json:"answer_set_sha256"`

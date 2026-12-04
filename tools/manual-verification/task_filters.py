@@ -46,7 +46,6 @@ class TaskFilter(BaseModel):
 
     search: str = Field(default="", max_length=500)
     splits: list[str] = Field(default_factory=list)
-    subsets: list[str] = Field(default_factory=list)
     target_categories: list[str] = Field(default_factory=list)
     answer_meanings: list[str] = Field(default_factory=list)
     answer_formats: list[str] = Field(default_factory=list)
@@ -131,7 +130,6 @@ def filters_from_query(query: dict[str, list[str]]) -> TaskFilter:
     return TaskFilter(
         search=str_param(query, "search"),
         splits=str_list_param(query, "split"),
-        subsets=str_list_param(query, "subset"),
         target_categories=str_list_param(query, "target_category"),
         answer_meanings=str_list_param(query, "answer_meaning"),
         answer_formats=str_list_param(query, "answer_format"),

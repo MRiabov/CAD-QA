@@ -31,16 +31,12 @@ func buildManifest(
 	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
 		splitStepCounts[split] = map[int]int{}
 	}
-	warmup := 0
 	distinctModels := map[string]struct{}{}
 	answerSet := map[answerIdentity]struct{}{}
 	for _, row := range table {
 		splitCounts[row.Split]++
 		if steps, ok := splitStepCounts[row.Split]; ok {
 			steps[row.TaskReasoningStepCount]++
-		}
-		if row.Subset == iocontracts.SubsetWarmup {
-			warmup++
 		}
 		stepCounts[row.TaskReasoningStepCount]++
 		distinctModels[row.ProgramID] = struct{}{}
@@ -88,7 +84,7 @@ func buildManifest(
 	}
 	return iocontracts.ReleaseManifest{
 		ReleaseID:                         releaseID,
-		SchemaVersion:                     1,
+		SchemaVersion:                     2,
 		CreatedAt:                         nowUTC(),
 		ImplementationScope:               input.Manifest.ImplementationScope,
 		RunMode:                           input.Manifest.RunMode,
@@ -107,7 +103,6 @@ func buildManifest(
 		ProgramFamilySplitCounts:          familySplitCounts,
 		TaskReasoningStepCounts:           stepCounts,
 		SplitTaskReasoningStepCounts:      splitStepCounts,
-		WarmupTaskCount:                   warmup,
 		DistinctCADModelCount:             len(distinctModels),
 		DistinctAnswerCount:               len(answers),
 		AnswerSetSHA256:                   string(answerSetHash),
@@ -191,7 +186,6 @@ func datasetCard(manifest iocontracts.ReleaseManifest, table iocontracts.Release
 	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
 		fmt.Fprintf(&builder, "| %s | %d |\n", split, manifest.SplitCounts[split])
 	}
-	fmt.Fprintf(&builder, "| warmup tasks | %d |\n", manifest.WarmupTaskCount)
 	fmt.Fprintf(&builder, "| distinct CAD models | %d |\n", manifest.DistinctCADModelCount)
 	fmt.Fprintf(&builder, "| distinct correct answers | %d |\n\n", manifest.DistinctAnswerCount)
 	builder.WriteString("Task reasoning steps per split:\n\n")
