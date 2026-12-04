@@ -830,7 +830,8 @@ func minIntValue(left, right int) int {
 	return right
 }
 
-// answerMeaningOrder is the enum order the meaning allocation reads (TG-4).
+// answerMeaningOrder is the enum order the meaning allocation uses as its
+// tie-break (TG-4, TG-39).
 func answerMeaningOrder(meaning iocontracts.AnswerMeaning) int {
 	order := []iocontracts.AnswerMeaning{
 		iocontracts.AnswerIdentity,

@@ -22,9 +22,11 @@ not construct the same desired count twice.
 
 `test_03b_meaning_allocation` — a program that supports two meanings and gets a
 count of two produces one request per meaning; a count above the supported set
-divides the remainder by the unreserved meaning deficit; a meaning at its
-remaining count receives no further request, and the allocation never exceeds
-the program's count.
+divides the remainder by the unreserved meaning deficit; the coverage unit goes
+to the meaning with the largest remaining row, not the first enum value, so a
+late meaning (extent) is not starved when the cell has fewer units than meanings
+(`TG-39`); a meaning at its remaining count receives no further request, and the
+allocation never exceeds the program's count.
 
 `test_03b_stop_details` — a zero attempt gate records `attempt_gate`; a cover
 search that hits `max_cover_expansions` records `search_budget`; a search that

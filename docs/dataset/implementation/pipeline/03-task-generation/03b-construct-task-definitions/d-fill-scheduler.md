@@ -139,14 +139,20 @@ A program's cell count is not one meaning's request. The scheduler lists the
 meanings the program can construct for the target category and step — census
 support for the meaning, a native answer format, and a measured maximum at or
 above the step (or the census bound when no capability profile exists) — and
-allocates the count over them in the enum order of `AnswerMeaning`:
+allocates the count over them in descending unreserved meaning deficit, with
+`AnswerMeaning` enum order as the tie-break:
 
-1. one unit per supported meaning, in that order, until the count is exhausted;
+1. one unit per supported meaning, largest deficit first, until the count is
+   exhausted;
 2. the remainder by the unreserved meaning deficit, using largest remainder with
    the same order as the tie-break;
 3. a meaning row caps its allocation at its remaining count and its
    `candidate_maximum`. When the ledger has no meaning row, the category
    remaining is the only limit and the meanings share the count.
+
+The deficit order reads the same live remaining count as the rank. It keeps a
+meaning with a large remaining row from being starved by an earlier enum value
+whose row is already filled (`TG-39`).
 
 The native answer format of a meaning is the one in
 [`b-answer-semantics.md#answer-step-and-answer-format`](b-answer-semantics.md#answer-step-and-answer-format);

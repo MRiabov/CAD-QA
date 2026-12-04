@@ -109,11 +109,12 @@ TRANSFORM:
     sum above that capacity; never reduce the target row; a full sub-slice
     produces no extra search
   - the target request's reserved effort is not spent on a first-cover harvest
-  - split a program's count over its supported meanings in `AnswerMeaning`
-    order: one unit per meaning first, then the unreserved meaning deficit by
-    largest remainder; a meaning row caps its share at its remaining count and
-    `candidate_maximum`; the request uses the meaning's native format
-    (`b-answer-semantics.md#answer-step-and-answer-format`)
+  - split a program's count over its supported meanings by unreserved meaning
+    deficit, with `AnswerMeaning` order as the tie-break: one unit per meaning
+    first, then the remaining deficit by largest remainder; a meaning row caps
+    its share at its remaining count and `candidate_maximum`; the request uses
+    the meaning's native format
+    (`b-answer-semantics.md#answer-step-and-answer-format`; `TG-39`)
   - group the batch by `02c` part; decode each part once and keep decoded parts
     live within half of available memory (eight times their Parquet bytes), with
     `--jobs` programs constructing in total across them

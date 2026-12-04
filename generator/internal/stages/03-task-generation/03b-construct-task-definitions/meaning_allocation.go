@@ -1,6 +1,10 @@
 package construct_task_definitions
 
-import "github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+import (
+	"sort"
+
+	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+)
 
 // meaningAllocation is one meaning and the count the batch reserves for it.
 type meaningAllocation struct {
@@ -10,8 +14,8 @@ type meaningAllocation struct {
 }
 
 // allocateMeanings splits one program's cell count over the meanings it can
-// construct: one unit per supported meaning in enum order, then the remainder by
-// the unreserved meaning deficit.
+// construct: one unit per supported meaning in descending meaning deficit, then
+// the remainder by the unreserved meaning deficit.
 func (s *fillScheduler) allocateMeanings(candidate *scheduledCandidate, count int) []meaningAllocation {
 	if count <= 0 || len(candidate.meanings) == 0 {
 		return nil
@@ -32,8 +36,23 @@ func (s *fillScheduler) allocateMeanings(candidate *scheduledCandidate, count in
 		}
 		caps[index] = cap
 	}
-	// Coverage first: one unit per supported meaning in enum order.
-	for index := range candidate.meanings {
+	// Coverage first: one unit per supported meaning, largest unreserved
+	// meaning deficit first. The enum order is only the tie-break, so a meaning
+	// late in the enum cannot be starved by an earlier meaning whose row is
+	// already filled.
+	order := make([]int, len(candidate.meanings))
+	for index := range order {
+		order[index] = index
+	}
+	sort.SliceStable(order, func(leftIndex, rightIndex int) bool {
+		leftDeficit := s.meaningDeficit(candidate, candidate.meanings[order[leftIndex]], caps[order[leftIndex]])
+		rightDeficit := s.meaningDeficit(candidate, candidate.meanings[order[rightIndex]], caps[order[rightIndex]])
+		if leftDeficit != rightDeficit {
+			return leftDeficit > rightDeficit
+		}
+		return answerMeaningOrder(candidate.meanings[order[leftIndex]]) < answerMeaningOrder(candidate.meanings[order[rightIndex]])
+	})
+	for _, index := range order {
 		if left == 0 {
 			break
 		}
@@ -110,4 +129,14 @@ func (s *fillScheduler) allocateMeanings(candidate *scheduledCandidate, count in
 		allocations = append(allocations, meaningAllocation{meaning: meaning, format: format, quota: quotas[index]})
 	}
 	return allocations
+}
+
+// meaningDeficit is the meaning row's unreserved remaining count, or the
+// allocatable count when the plan has no row for the meaning.
+func (s *fillScheduler) meaningDeficit(candidate *scheduledCandidate, meaning iocontracts.AnswerMeaning, cap int) int {
+	ref := iocontracts.QuotaTargetRef{Split: candidate.cell.split, TaskReasoningStepCount: candidate.cell.step, QuotaDimension: iocontracts.DimensionAnswerMeaning, DimensionValue: string(meaning)}
+	if row, ok := s.rows[ref]; ok {
+		return maxIntValue(0, row.RemainingCount-s.reserved[ref])
+	}
+	return cap
 }

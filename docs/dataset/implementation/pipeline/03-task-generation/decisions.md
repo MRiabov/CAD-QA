@@ -925,6 +925,28 @@ that owns them.
   change the bytes: a `--jobs 1` pass and a `--jobs 4` pass write identical
   parts.
 
+## TG-39 — Meaning allocation follows the meaning deficit, not the enum order
+
+- **Status:** accepted and implemented (2026-12-03).
+- **Context:** A cell's count is often smaller than the number of answer
+  meanings the program can construct. The coverage pass took those meanings in
+  `AnswerMeaning` enum order, so a meaning late in the enum could receive no
+  unit even when its ledger row carried the largest remaining deficit. The P1
+  mixed run exposed it on the step-1 solid-state cell: extent had the largest
+  remaining row, membership and volume followed, but the four train slots went
+  to earlier enum values and extent built zero tasks. Geometry did not make
+  extent rare; the allocator's order did.
+- **Decision:** the coverage pass orders supported meanings by unreserved
+  remaining count descending, with `AnswerMeaning` enum order as the tie-break.
+  The remainder pass keeps the largest-remainder deficit weights. A meaning
+  with a positive remaining row cannot be starved by a meaning whose row is
+  already filled while the cell still has units to allocate.
+- **Consequences:** the first unit of a cell goes to the meaning with the
+  largest remaining demand, and coverage is per meaning rather than per enum
+  position. The plan's own over-demand is still a plan defect: this change makes
+  the fill honor the meaning rows it is given, not make an infeasible marginal
+  set jointly feasible.
+
 ## Pending
 
 Requirements-level decisions live in
