@@ -62,6 +62,12 @@ TRANSFORM:
   answer value; labels are contiguous from `A` with no repeat
 - a pool with fewer than five real options rejects the task; do not trim or pad
   it
+- a pool whose last (discriminating) clue is a property threshold or range over
+  the centroid coordinates, or an aggregation over them, is rejected as
+  `choice_set_shortcut`: the options print those coordinates, so the clue
+  answers the task without the program. An earlier clue is not checked because
+  every penultimate option satisfies it, and a property or aggregation over a
+  measurement the options do not print is accepted
 - P2 adds `near_miss_valid`: every near-miss fails a clue or the answer step,
   and its `error_mode` is recorded
 

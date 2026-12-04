@@ -211,6 +211,67 @@ func Test03bChoicePoolRejectsCoordinateAggregation(t *testing.T) {
 	}
 }
 
+// Test03bChoicePoolRejectsCoordinateProperty pins the literal choice-set
+// shortcut: an identity pool prints every candidate's centroid, so a last clue
+// that is a property threshold or range on a printed coordinate selects the
+// answer from the option list alone. A property on a measurement the option text
+// does not print, or a coordinate property that is not the last clue, does not
+// select among the options and is not a choice-set shortcut.
+func Test03bChoicePoolRejectsCoordinateProperty(t *testing.T) {
+	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n")
+	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	pass := newConstructionPass(graph, ProgramGraph{
+		ProgramID:                program.ProgramID,
+		ProgramSHA256:            program.ProgramSHA256,
+		CadevolveProgramFamilyID: "family",
+		Split:                    iocontracts.SplitTrain,
+	}, iocontracts.TaskQuotaPlan{PlanVersion: 1}, 1, 0, testConstructionLimits)
+	projected, err := pass.projection(iocontracts.TargetFace, iocontracts.AnswerIdentity, iocontracts.FormatMultipleChoice)
+	if err != nil {
+		t.Fatalf("project identity: %v", err)
+	}
+	penultimate := newMask(projected.size())
+	for index := 0; index < projected.size(); index++ {
+		penultimate.set(index)
+	}
+
+	coordinateChain := []evaluatedClue{
+		{fact: factSpec{check: propertyCheck("centroid_z", "lt", "-21.25")}},
+		{fact: factSpec{check: propertyCheck("centroid_y", "gt", "48.84")}},
+	}
+	_, _, rejected := pass.buildChoicePool(projected, coordinateChain, 0, penultimate, "task-id")
+	if rejected == nil || rejected.reason != "choice_set_shortcut" {
+		t.Fatalf("a last coordinate property pool was not rejected: %+v", rejected)
+	}
+
+	rangeChain := []evaluatedClue{{fact: factSpec{check: iocontracts.ClueCheck{
+		Property: &iocontracts.PropertyCheck{
+			Measurement: "centroid_x",
+			Comparator:  "between",
+			Range:       &iocontracts.ValueRange{Minimum: "-3", Maximum: "3"},
+		},
+	}}}}
+	if _, _, rejected := pass.buildChoicePool(projected, rangeChain, 0, penultimate, "task-id"); rejected == nil || rejected.reason != "choice_set_shortcut" {
+		t.Fatalf("a last coordinate range pool was not rejected: %+v", rejected)
+	}
+
+	areaChain := []evaluatedClue{{fact: factSpec{check: propertyCheck("area", "gt", "1")}}}
+	if _, _, rejected := pass.buildChoicePool(projected, areaChain, 0, penultimate, "task-id"); rejected != nil && rejected.reason == "choice_set_shortcut" {
+		t.Fatalf("a non-coordinate property against identity choices was read as a coordinate leak: %+v", rejected)
+	}
+
+	earlierCoordinate := []evaluatedClue{
+		{fact: factSpec{check: propertyCheck("centroid_z", "lt", "-21.25")}},
+		{fact: factSpec{check: propertyCheck("area", "gt", "1")}},
+	}
+	if _, _, rejected := pass.buildChoicePool(projected, earlierCoordinate, 0, penultimate, "task-id"); rejected != nil && rejected.reason == "choice_set_shortcut" {
+		t.Fatalf("an earlier coordinate property was read as a last-clue leak: %+v", rejected)
+	}
+}
+
 func propertyCheck(measurement, comparator, threshold string) iocontracts.ClueCheck {
 	return iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
 		Measurement: measurement,

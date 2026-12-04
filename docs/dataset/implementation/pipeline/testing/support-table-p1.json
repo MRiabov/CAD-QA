@@ -186,7 +186,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "witness_program_sha256": "b64854f2753a9947c2b100d9090ae4b4ee565290e233b2cec258e0a51dd83f64"
   },
   {
     "dimension": "target_category",
@@ -723,10 +723,10 @@
     "dimension": "target_category",
     "dimension_value": "vertex",
     "task_reasoning_step_count": 1,
-    "supported": true,
+    "supported": false,
     "implementation_scope": "p1",
-    "reason_code": null,
-    "witness_program_sha256": "a302513f9ff1a30a33fdba5cd5752a863899832d4419c734f2793cf73e3ae275"
+    "reason_code": "task_reasoning_step_count_too_low",
+    "witness_program_sha256": null
   },
   {
     "dimension": "target_category",
@@ -735,7 +735,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
+    "witness_program_sha256": "a302513f9ff1a30a33fdba5cd5752a863899832d4419c734f2793cf73e3ae275"
   },
   {
     "dimension": "target_category",
@@ -744,7 +744,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "target_category",
@@ -924,7 +924,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
   },
   {
     "dimension": "clue_type",
@@ -1086,7 +1086,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "b64854f2753a9947c2b100d9090ae4b4ee565290e233b2cec258e0a51dd83f64"
+    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
   },
   {
     "dimension": "clue_type",
@@ -1374,7 +1374,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
   },
   {
     "dimension": "clue_reduction_form",

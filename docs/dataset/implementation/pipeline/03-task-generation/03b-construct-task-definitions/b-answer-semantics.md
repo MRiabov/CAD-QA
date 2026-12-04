@@ -162,23 +162,29 @@ release does not carry the graph.
 
 ### Choice-set shortcut
 
-The option list can answer an aggregation clue by itself. `03b` rejects that
-definition with the `choice_set_shortcut` failure reason before the pool is
-persisted; the rule is in
+The option list can answer the last clue by itself. The pool is the canonical
+penultimate set (`TG-8`), so every entry already satisfies every clue but the
+last; the last canonical clue is the one that leaves the gold unique. `03b`
+rejects a definition whose last clue is readable from the entry descriptions
+with the `choice_set_shortcut` failure reason before the pool is persisted; the
+rule is in
 [`shortcut-resistance.md`](../../../../requirements/shortcut-resistance.md#choice-set-shortcut).
+An earlier clue is not read against the options because every entry satisfies
+it, so it does not select among them.
 
-An identity entry prints the candidate's centroid point, so a clue that
-aggregates or ranks the remaining candidates by X, Y, or Z is the extreme or
-order of the printed coordinates. The solver reads the answer from the options;
-it does not need the program, and for an edge or vertex target it does not need
-the seam rule that removed a candidate from the option list.
+An identity entry prints the candidate's centroid point, so a last clue that is
+a property threshold or range over X, Y, or Z, or an aggregation that takes the
+extreme or order of the printed coordinates, is answered by the options. The
+solver reads the answer from the options; it does not need the program, and for
+an edge or vertex target it does not need the seam rule that removed a candidate
+from the option list.
 
 A non-identity entry prints the answer value, so an extreme over the answer's
 own measurement is the largest or smallest option. A rank answer's entries print
 ordinal positions, not the ranked measurement, so a rank clue is not exposed and
-is not rejected by this rule. An aggregation over a measure the entries do not
-print, such as an area aggregation when identity entries print centroids, is not
-a choice-set shortcut.
+is not rejected by this rule. A property or aggregation over a measure the
+entries do not print, such as an area property when identity entries print
+centroids, is not a choice-set shortcut.
 
 ### Answer resolver
 

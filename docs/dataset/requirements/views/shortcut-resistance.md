@@ -2,7 +2,8 @@
 
 **Status:** derived view, 2026-11-25; reviewed by the owner 2026-11-25. The
 conservative passes and the threshold examples are accepted. The gold-task
-review examples were added 2026-12-02.
+review examples were added 2026-12-02. The choice-set property example was added
+2026-12-04.
 
 A worked table of what the `03b` shortcut-resistance check accepts and rejects.
 Every rule here comes from
@@ -99,13 +100,26 @@ choice descriptions against the clue's aggregation.
 |---|---|---|---|
 | Identity vertex | every candidate's position | the largest X among the remaining vertices | `choice_set_shortcut`; the options give the maximum |
 | Identity face | every candidate's area centroid | the second largest X among the remaining faces | `choice_set_shortcut`; the options give the order |
+| Identity edge | every candidate's length centroid | the Y coordinate is greater than `48.84` | `choice_set_shortcut`; the option with Y `49` is the only one above the threshold |
 | Identity face | every candidate's area centroid | the largest area among the remaining faces | accepted; the options do not print area |
+| Identity edge | every candidate's length centroid | the length is greater than `20` | accepted; the options do not print length |
 | Measurement volume | each candidate's volume | the largest volume among the remaining features | `choice_set_shortcut`; the options give the extreme |
 
 The 2026-12-03 P1 mixed run's
 `cadqatask:030189fb0ab36b331d8c8d5246ad4cf7477a382b9d6fbb8000989992ee2a49d7`
 is the identity-vertex example: its six choices are the six non-seam vertices,
-and the answer is simply the option with the largest printed X.
+and the answer is simply the option with the largest printed X. Its
+`cadqatask:03d1d3847eab2d4b4e5d5e2bc7ebc77eab8209874ddf6cf90463c19a632a0333`
+is the identity-edge property example: all seven choices satisfy
+`centroid_z < -21.25`, and exactly one printed option satisfies
+`centroid_y > 48.84`, so the two literal predicates select the answer from the
+option list. The threshold is the canonical midpoint between that option's Y and
+the nearest other option's Y, which is why it separates them.
+
+The 2026-12-03 extent-fill run's
+`cadqatask:2b03d33fea4a8e7a8ff8768ac8c5e4a9b1586f126f8a7e110d93a5ac3a2c54dd`
+is the range form: all seven choices have Y `-47`, and exactly one printed
+vertex lies in Z `-89.75` to `-66.25`.
 
 ## What this view does not decide
 

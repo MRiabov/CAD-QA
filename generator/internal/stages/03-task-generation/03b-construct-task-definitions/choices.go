@@ -132,38 +132,44 @@ func (p *constructionPass) buildChoicePool(projected *projection, chain []evalua
 	return pool, goldLabel, nil
 }
 
-// choiceSetShortcut reports a multiple-choice task whose option list answers an
-// aggregation clue by itself, so the answer is selectable from the choices
-// without the program or the clue's candidate filter. An identity choice
-// description prints the candidate's centroid point, so an aggregation over X,
-// Y, or Z reads the extreme or order of printed coordinates; a non-identity
-// choice candidate prints the answer value, so an extreme over that same
-// measurement reads the largest or smallest option. A rank answer's options are
-// ordinal positions, not the ranked measurement, so a rank aggregation is not
-// exposed there. The record is a choice-set shortcut, not an R-5 pass
+// choiceSetShortcut reports a multiple-choice task whose option list answers its
+// last (discriminating) clue by itself, so the answer is selectable from the
+// choices without the program. The pool is the penultimate answer candidate set,
+// so every option already satisfies every earlier clue; only the last clue
+// selects among them. An identity choice description prints the candidate's
+// centroid point, so a last property threshold or range over X, Y, or Z, or a
+// last aggregation over them, is readable from the printed coordinates. A
+// non-identity choice candidate prints the answer value, so an extreme over that
+// same measurement reads the largest or smallest option. A rank answer's options
+// are ordinal positions, not the ranked measurement, so a rank aggregation is
+// not exposed there. The record is a choice-set shortcut, not an R-5 pass
 // (shortcut-resistance.md, Gold-task review).
 func choiceSetShortcut(projected *projection, chain []evaluatedClue) *rejection {
-	if projected.format != iocontracts.FormatMultipleChoice {
+	if projected.format != iocontracts.FormatMultipleChoice || len(chain) == 0 {
 		return nil
 	}
-	for _, clue := range chain {
-		aggregation := clue.fact.check.Aggregation
-		if aggregation == nil {
-			continue
-		}
-		if projected.meaning == iocontracts.AnswerIdentity && isCoordinateMeasurement(aggregation.Measurement) {
+	last := chain[len(chain)-1].fact.check
+	if projected.meaning == iocontracts.AnswerIdentity {
+		if property := last.Property; property != nil && isCoordinateMeasurement(property.Measurement) {
 			return &rejection{
 				reason: "choice_set_shortcut",
-				detail: fmt.Sprintf("an identity choice description prints every candidate's centroid, so an aggregation over %s is readable from the choices", aggregation.Measurement),
+				detail: fmt.Sprintf("an identity choice description prints every candidate's centroid, so the last clue's property predicate on %s is readable from the choices", property.Measurement),
 			}
 		}
-		if aggregation.AggregationKind == "extreme" &&
-			projected.meaning != iocontracts.AnswerRank &&
-			aggregation.Measurement == projected.answerMeasurement {
+		if aggregation := last.Aggregation; aggregation != nil && isCoordinateMeasurement(aggregation.Measurement) {
 			return &rejection{
 				reason: "choice_set_shortcut",
-				detail: fmt.Sprintf("a choice candidate prints the %s value, so an extreme over the same measurement is readable from the choices", aggregation.Measurement),
+				detail: fmt.Sprintf("an identity choice description prints every candidate's centroid, so the last clue's aggregation over %s is readable from the choices", aggregation.Measurement),
 			}
+		}
+	}
+	if aggregation := last.Aggregation; aggregation != nil &&
+		aggregation.AggregationKind == "extreme" &&
+		projected.meaning != iocontracts.AnswerRank &&
+		aggregation.Measurement == projected.answerMeasurement {
+		return &rejection{
+			reason: "choice_set_shortcut",
+			detail: fmt.Sprintf("a choice candidate prints the %s value, so an extreme over the same measurement is readable from the choices", aggregation.Measurement),
 		}
 	}
 	return nil

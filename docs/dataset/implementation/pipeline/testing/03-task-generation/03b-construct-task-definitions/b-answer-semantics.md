@@ -22,16 +22,22 @@ stated coordinate precision, or whose subject has no centroid, is rejected by
 `choice_pool_valid` rather than given prose. A non-identity pool whose entries
 share every admissible fact is rejected the same way.
 
-`test_03b_choice_set_shortcut` — a multiple-choice task whose option text
-answers an aggregation clue by itself is rejected with `choice_set_shortcut`. An
-identity pool prints every candidate's centroid, so an aggregation over X, Y, or
-Z is rejected; the 2026-12-03 reviewed vertex task is the case. An extreme over
-a measurement the option text prints, such as volume choices with a volume
-extreme, is rejected too. An aggregation over a measure the choices do not print
-(area against identity centroids) is not rejected, and a rank clue is not
-rejected because its entries print ordinal positions.
-`Test03bChoicePoolRejectsCoordinateAggregation` covers the identity coordinate
-case and the area control.
+`test_03b_choice_set_shortcut` — a multiple-choice task whose last
+(discriminating) clue is readable from the option text is rejected with
+`choice_set_shortcut`. The pool is the penultimate set, so every option
+satisfies the earlier clues; only the last clue selects among them. An identity
+pool prints every candidate's centroid, so a last aggregation over X, Y, or Z
+and a last property threshold or range over X, Y, or Z are rejected; the
+2026-12-03 reviewed vertex task and the 2026-12-04 reviewed edge task are the
+two cases. An extreme over a measurement the option text prints, such as volume
+choices with a volume extreme, is rejected too. A property or aggregation over a
+measure the choices do not print (area against identity centroids) is not
+rejected, an earlier coordinate property is not rejected because every option
+satisfies it, and a rank clue is not rejected because its entries print ordinal
+positions. `Test03bChoicePoolRejectsCoordinateAggregation` covers the identity
+aggregation case and the area control;
+`Test03bChoicePoolRejectsCoordinateProperty` covers the identity property case,
+the non-coordinate control, and the non-discriminating earlier property control.
 
 `test_03b_choice_fact_rendering` — every non-identity `ChoiceFact` selects its
 `dataset.choice.fact.<shape>` template, the rendered description is distinct
@@ -116,7 +122,7 @@ expression before `03b` exists.
 | Contract test | Implementation |
 |---|---|
 | `test_03b_multiple_choice_pool` | `Test03bMultipleChoicePoolSelection` covers the >7 selection, the kept gold label, contiguous labels, and determinism; `Test03bGoldLabelDoesNotTrackSelection` covers a gold candidate inserted after falling outside the kept seven, which must not take the last label more often than the label hash dictates; `Test03bTaskConstructionOracleRecords` constructs the identity record and asserts a 5–7 entry pool with an entity candidate, a centroid `description_point` per entry, and distinct centroid keys. `Test03bChoicePoolRejectsSmallPenultimate` covers the five-entry floor; `Test03bChoicePoolRejectsSharedCentroid` covers a concentric-edge pool. |
-| `test_03b_choice_set_shortcut` | `Test03bChoicePoolRejectsCoordinateAggregation` covers an identity pool with a coordinate aggregation (rejected) and an area aggregation (accepted). |
+| `test_03b_choice_set_shortcut` | `Test03bChoicePoolRejectsCoordinateAggregation` covers an identity pool with a coordinate aggregation (rejected) and an area aggregation (accepted); `Test03bChoicePoolRejectsCoordinateProperty` covers a last coordinate property (rejected), a non-coordinate property (accepted), and an earlier non-discriminating coordinate property (accepted). |
 | `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
 | `test_03b_rank_answer_penultimate_set` | `Test03bRankAnswerUsesThePenultimateSet` pins the penultimate rank and the one-face rejection; `Test03bRankAnswerRejectsATiedPosition` pins the clear-case margin; `Test03bRankSearchKeepsThePenultimateSet` pins the P1 search's rank-aware necessity; `Test03bP1TaskConstructionOracleRecords` constructs `face-rank-by-area-two-clue` and `face-rank-by-area`. |

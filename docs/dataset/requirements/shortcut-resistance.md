@@ -1,8 +1,9 @@
 # Shortcut resistance
 
-**Status:** accepted, 2026-12-03; the gold-task review was added 2026-12-02.
-P1 requirement spec for R-5. The `03b` quality gate is implemented by
-`evaluateShortcutResistance` and `Test03bShortcutResistance*`.
+**Status:** accepted, 2026-12-04; the gold-task review was added 2026-12-02 and
+the choice-set property form 2026-12-04. P1 requirement spec for R-5. The `03b`
+quality gate is implemented by `evaluateShortcutResistance` and
+`Test03bShortcutResistance*`.
 
 ## Purpose
 
@@ -96,26 +97,32 @@ pipeline stage, and does not change the release.
 ## Choice-set shortcut
 
 The answer format can itself give the answer away. A **choice-set shortcut** is
-a multiple-choice task whose option list answers the task without the program or
-the clue's candidate filter. Two descriptions expose it:
+a multiple-choice task whose option list answers the task without the program.
+The pool is the penultimate answer candidate set (`TG-8`), so every option
+already satisfies every clue but the last; the last clue is the one that leaves
+the gold unique among the options. Only that last clue is checked: an earlier
+clue holds for every option, so reading it does not select among them. The
+option list answers the task when the last clue is a predicate over a value the
+option text prints:
 
 - **Identity choices** print every candidate's centroid point (section 5 of
-  [`prompt-content.md`](prompt-content.md#5-multiple-choice-choices)), so a clue
-  that aggregates or ranks the remaining candidates by X, Y, or Z is the extreme
-  or order of the printed coordinates. The solver reads the answer from the
-  options; it does not need the program, and it does not need the seam rule that
-  removed a candidate from the option list in the first place.
-- **Measurement choices** print the answer value, so an extreme over the
-  answer's own measurement is the largest or smallest option.
+  [`prompt-content.md`](prompt-content.md#5-multiple-choice-choices)). A last
+  clue that is a property threshold or range over X, Y, or Z, or an aggregation
+  that takes the extreme or order of the printed coordinates, is answered by
+  reading the options. The solver does not need the program, and for an edge or
+  vertex target it does not need the seam rule that removed a candidate from the
+  option list in the first place.
+- **Measurement choices** print the answer value, so a last clue that is an
+  extreme or order over the answer's own measurement is the largest or smallest
+  option.
 
 `03b` rejects such a definition with the `choice_set_shortcut` reason before it
 is persisted; `04` never renders it. The rule applies to every run, P0
 included: it is a choice-pool validity rule, not the structural R-5 floor. A
-rank answer's options are ordinal
-positions, not the ranked measurement, so a rank clue is not exposed by the
-options and is not rejected by this rule. An aggregation over a measure the
-choices do not print, such as an area aggregation when identity choices print
-centroids, is not a choice-set shortcut.
+rank answer's options are ordinal positions, not the ranked measurement, so a
+rank clue is not exposed by the options and is not rejected by this rule. A
+property or aggregation over a measure the choices do not print, such as an area
+property when identity choices print centroids, is not a choice-set shortcut.
 
 ## Gold-task review
 
