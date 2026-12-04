@@ -114,11 +114,11 @@ move together.
 | CadQuery profile | [`box-with-hole-profile-area`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-profile-area.json) | Uncovered: the record is rejected because its answer is a 2D sketch area computable from the program text (shortcut resistance). The profile's only answer meaning is that area, so the cell needs a shape-derived profile reading before a record can land (`DS-REQ-49`). <!-- dont-say: allow --> |
 | Region | [`box-with-hole-region-volume`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-region-volume.json) | Uncovered: the record is rejected because its removed volume, `pi * 2^2 * 2`, is computable from the program text without the built shape (shortcut resistance), so no accepted region record remains. The target is the removed material and the question names it ([`capability-coverage.md`](capability-coverage.md#p0-categories), `DS-REQ-47`). The 2026-11-30 audit measured 22 0-clue CAD feature-added region/position rows in `run0002`, built before `DS-REQ-47`: the answer was the first primitive's center of mass. A 0-clue CAD feature-added region target is now rejected as a construction-only shortcut; a shape-derived region task is still a P0 gap, and a clue alone does not rescue a literal volume ([`shortcut-resistance.md`](../shortcut-resistance.md#gold-task-review)). |
 
-A seam edge or a seam endpoint of a periodic surface is not a task target or a
-reference, so an edge or vertex prompt states the seam rule
+A seam edge or a pure seam endpoint of a periodic surface is not a task target
+or a reference, so an edge or vertex prompt states the seam rule
 (`task-structure.md` §2.1, `graph-content.md` §2.3). Every other B-rep edge and
-vertex is a candidate; a vertex where a fillet joins the solid stays a
-candidate.
+vertex is a candidate; a vertex where a fillet joins the solid, or where the
+seam meets an edge outside the seam's face, stays a candidate.
 
 ### Deferred to P1
 

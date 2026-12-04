@@ -50,10 +50,11 @@ solid-state target is `the final solid state` (`task-structure.md` section 2.1,
 | Region | the target added material / the target removed material | What is the volume of the target removed material? |
 | Feature | the target feature | What volume of material did the target feature remove? |
 
-A seam edge, and a vertex on one, is a kernel representation artifact of a
-periodic surface and is not a task edge or vertex. The edge and vertex prompts
-state the rule (`prompt-content.md` §1.1), so the category phrase names the
-candidate set.
+A seam edge, and a pure seam endpoint on one, is a kernel representation
+artifact of a periodic surface and is not a task edge or vertex. A seam endpoint
+that meets an edge outside the seam's face is a genuine junction and stays a
+candidate. The edge and vertex prompts state the rule (`prompt-content.md`
+§1.1), so the category phrase names the candidate set.
 
 A target is identified by its category and scope, not by a condition. A task
 with no clue keeps the shell; the prompt's frame convention fixes the state

@@ -159,9 +159,9 @@ The graph stores the frame name; the prompt renders the word from this table.
 The seam rule is one of the conditional convention sentences in the block of
 section 1.1. It defines the task target category when the category word alone is
 ambiguous. An edge and a vertex target need it: OCCT stores the seam of a
-periodic surface as one edge with one adjacent face, and its endpoints, and the
-LLM model cannot see which of the B-rep edges and vertices those are. The rule
-the candidate set uses is:
+periodic surface as one edge with one adjacent face, and its pure endpoints,
+and the LLM model cannot see which of the B-rep edges and vertices those are.
+The rule the candidate set uses is:
 
 > Assume a seam that a curved surface uses to close on itself is not an edge of
 > the solid. For this CadQuery solid, a seam marks where the curved surface's
@@ -186,10 +186,11 @@ question.
 
 The seam rule is a convention, not a task clue: it does not narrow the candidate
 set in the task reasoning sequence and does not add a task reasoning step. The
-candidate set the graph exposes already excludes the seam edge and its
-endpoints, so the sentence tells the LLM model how to read the same set. `05`
-refuses an edge or vertex release whose prompt omits it from the conventions
-block.
+candidate set the graph exposes already excludes the seam edge and its pure
+endpoints; a vertex where the seam meets an edge outside the seam's face is a
+genuine junction and stays a candidate. The sentence tells the LLM model how to
+read the same set. `05` refuses an edge or vertex release whose prompt omits it
+from the conventions block.
 
 ## 2. Program text
 

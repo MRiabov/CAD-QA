@@ -49,7 +49,7 @@ The task target is the entity or value the task asks about.
 | Solid state | The shape after an operation, including the final shape. | P0 |
 | Face | A face of a solid state. | P0 |
 | Edge | A B-rep edge of a solid state, excluding a seam edge. | P0 |
-| Vertex | A B-rep vertex of a solid state, excluding a seam endpoint. | P0 |
+| Vertex | A B-rep vertex of a solid state, excluding a pure seam endpoint. | P0 |
 | Edge endpoint | One end of an edge. | P1 |
 | CadQuery profile | The two-dimensional shape a sketch draws. | P0 |
 | CadQuery workplane | The frame a sketch or feature is built on. | P1 |
@@ -64,17 +64,21 @@ and a P1 task target because a question about a whole program ships later.
 
 An edge or vertex target is never a seam of a curved surface. A **seam edge**
 is an edge with one adjacent face: the kernel stores the seam of a periodic
-surface as one edge rather than two, and a **seam endpoint** is a vertex on such
-an edge. These are representation artifacts, not geometry. A clue never names
-one, and a target, a reference set, and a narrowing count hold the other B-rep
-edges and vertices. The filter applies where the candidate set is built, so a
-reference and a count read the same set (section 2.2). Every other B-rep edge
-and vertex is a candidate; in particular, a vertex where a fillet joins the
-solid stays a candidate. A seam endpoint is excluded even when it is a singular
-tip of one face: a full cone's apex is a seam endpoint, so it is not a target.
-The rule is deliberately conservative, because a tip cannot be told from a
-smooth pole such as a sphere's pole without a local-geometry measurement the
-graph does not carry.
+surface as one edge rather than two. A **pure seam endpoint** is a vertex on a
+seam edge whose other incident edges all lie on that seam edge's single face:
+the vertex exists only because the periodic surface's parameterization closes.
+These are representation artifacts, not geometry. A clue never names one, and a
+target, a reference set, and a narrowing count hold the other B-rep edges and
+vertices. The filter applies where the candidate set is built, so a reference
+and a count read the same set (section 2.2). Every other B-rep edge and vertex
+is a candidate; in particular, a vertex where a fillet joins the solid stays a
+candidate. A vertex where the seam meets an edge outside the seam's face is a
+genuine junction and stays a candidate too; a hole boundary tangent to a rim is
+the worked case. A pure seam endpoint is excluded even when it is a singular tip
+of one face: a full cone's apex has no other incident edge, so it is a pure seam
+endpoint and is not a target. The rule is deliberately conservative, because a
+tip cannot be told from a smooth pole such as a sphere's pole without a
+local-geometry measurement the graph does not carry.
 
 #### A target survives program normalization
 
@@ -928,21 +932,26 @@ together.
   reference needs it.
 
 - **Q8.** *Is a target vertex a geometric corner or any B-rep vertex?*
-  *Resolved 2026-12-01: every B-rep vertex, except a seam endpoint.* The owner
-  accepted all B-rep vertices because the LLM model knows CadQuery and can
+  *Resolved 2026-12-01: every B-rep vertex, except a pure seam endpoint.
+  Refined 2026-12-04: only a pure seam endpoint is excluded; a seam endpoint at
+  a genuine junction stays a candidate.* The
+  owner accepted all B-rep vertices because the LLM model knows CadQuery and can
   reason about them, and a corner-style filter would also drop the vertices
   where a fillet joins the solid. The artifact to exclude is narrower: the seam
   of a periodic surface. OCCT stores a cylinder's seam as one edge with one
-  adjacent face, and its endpoints as seam endpoints; a seam edge and its
-  endpoints are representation, not geometry, so they are never a target, a
-  reference, or part of a narrowing count. The same rule applies to an edge
-  target. `03b` derives the seam from the graph's `has_edge` and `has_vertex`
-  relations, so the graph keeps every B-rep entity and only the candidate set
-  filters. `04` states the seam rule in the conventions block before the
-  program, and `05` refuses an edge or vertex release whose prompt omits it from
-  that block (`prompt-content.md` §1.2). A degenerate or "bogus" face is not
-  covered by this resolution: no face-quality rule exists, and the extractor
-  rejects an invalid solid state rather than a single face.
+  adjacent face. A vertex on that edge whose other incident edges all lie on the
+  same face is a pure seam endpoint: it exists only because the parameterization
+  closes, so it is never a target, a reference, or part of a narrowing count. A
+  vertex where the seam meets an edge outside that face is a genuine junction
+  and stays a candidate; a hole boundary tangent to a rim is the worked case.
+  The same rule applies to an edge target. `03b` derives the seam from the
+  graph's `has_edge` and `has_vertex` relations, so the graph keeps every B-rep
+  entity and only the candidate set filters. `04` states the seam rule in the
+  conventions block before the program, and `05` refuses an edge or vertex
+  release whose prompt omits it from that block (`prompt-content.md` §1.2). A
+  degenerate or "bogus" face is not covered by this resolution: no face-quality
+  rule exists, and the extractor rejects an invalid solid state rather than a
+  single face.
 
 - **Q10.** *May a task narrow a set that is not the target?* *Resolved
   2026-12-01: named reference sets, P1.* A task may bind one or more named

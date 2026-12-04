@@ -45,8 +45,10 @@ import (
 // definition can carry
 // order and source_line fields the renderer no longer reads. It also refuses an
 // aggregation on a rank answer's own ordering measurement
-// (task-structure.md section 2.2).
-const ConstructorVersion = "03b-m3-v19"
+// (task-structure.md section 2.2). Version 20 keeps a seam endpoint that is also
+// a genuine junction (a hole boundary tangent to a rim, a fillet join) as a
+// vertex candidate, so a v19 definition was built from a narrower answer candidate set.
+const ConstructorVersion = "03b-m3-v20"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool

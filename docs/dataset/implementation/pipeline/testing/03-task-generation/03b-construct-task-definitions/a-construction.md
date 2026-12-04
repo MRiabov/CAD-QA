@@ -33,7 +33,7 @@ stages, so the graph under test is 02c's graph and not a checked-in copy.
 
 Also assert the counts against the graph: `possible_answer_count` is the number
 of target-category entities in the final state, and each clue's `before` and
-`after` are the graph counts. A seam edge and a seam endpoint are never in
+`after` are the graph counts. A seam edge and a pure seam endpoint are never in
 `possible_answer_count` or a reference set, while the graph still contains them
 ([`a-construction.md#target-binding`](../../../03-task-generation/03b-construct-task-definitions/a-construction.md#target-binding)).
 
@@ -204,8 +204,14 @@ set holds the 14 non-seam edges and the vertex candidate set holds the 8
 non-seam vertices. The graph still holds the seam edge and its two endpoints,
 so the filter is a candidate rule, not an extraction rule
 ([`graph-content.md`](../../../../../requirements/graph-content.md#23-seam-artifacts)).
-A seam endpoint is a vertex on an edge with exactly one adjacent face, so a
-fillet-join vertex stays a candidate.
+The case's hole does not touch the box walls, so both seam endpoints are pure.
+A seam endpoint is pure only when every other incident edge lies on the seam
+edge's single face, so a fillet-join vertex and a seam endpoint where the hole
+boundary meets a rim stay candidates. The junction case is
+`TestSeamVertexAtGenuineJunctionStaysCandidate`, and
+`TestSeamVertexAtGenuineJunctionBreaksRankTie` pins the consequence: keeping
+both symmetric tangencies leaves the fifth-largest-Y rank tied, so the clue is
+rejected rather than using the seam side as a tie-break.
 
 `test_03b_region_candidate_scope` — a region whose operation's after state is
 the final state or an ancestor of it is a target and reference candidate; a tool

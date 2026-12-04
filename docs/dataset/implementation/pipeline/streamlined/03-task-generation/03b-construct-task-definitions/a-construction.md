@@ -25,8 +25,9 @@ TRANSFORM:
   no P0 task uses one; a region is a candidate only when its operation's after
   state is the final state or an ancestor of it, read from
   `region.in_final_chain` (`DS-REQ-47`), so a tool body is excluded; an edge or
-  vertex candidate is never a seam artifact, derived from the graph's
-  `has_edge` and `has_vertex` sources (`graph-content.md` section 2.3)
+  vertex candidate is never a pure seam artifact, derived from the graph's
+  `has_edge` and `has_vertex` sources (`graph-content.md` section 2.3), while a
+  seam endpoint that meets another face is a genuine junction
 - project candidate rows once per pass: stable row order, fact bitsets, and the
   canonical answer plus its `same_answer` group for each answer meaning in the
   plan; never recompute `answer(candidate)` inside the witness or cover loop

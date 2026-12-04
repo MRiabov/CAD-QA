@@ -1,0 +1,14 @@
+schema_version: 1
+id: 03b-pure-seam-endpoints
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v19
+  to: 03b-m3-v20
+when:
+  all: true
+reason: >-
+  v20 keeps a seam endpoint that is also a genuine junction (a hole boundary
+  tangent to a rim, a fillet join) as a vertex candidate instead of removing
+  every vertex on a seam edge. A v19 definition was built from the narrower
+  answer candidate set, so a v19 dev entry must be constructed again.

@@ -130,7 +130,7 @@ contract, not here.
 
 A periodic surface carries a **seam**: OCCT stores the closure of a cylinder,
 cone, sphere, or torus as one edge with one adjacent face rather than two. The
-edge is a **seam edge**, and its endpoints are **seam endpoints**.
+edge is a **seam edge**, and a vertex on it is a **seam endpoint**.
 
 A seam is representation, not geometry. The graph keeps the seam edge and its
 vertices, so the entity table and the topology relations describe the B-rep
@@ -138,17 +138,24 @@ completely, but a task never names them:
 
 - a seam edge is not an edge candidate, so it is never an edge target or a
   member of an edge reference set;
-- a seam endpoint is not a vertex candidate, so it is never a vertex target or a
-  member of a vertex reference set;
+- a **pure seam endpoint** is not a vertex candidate, so it is never a vertex
+  target or a member of a vertex reference set;
 - a narrowing count over either category counts the candidates, not the seam.
 
+A pure seam endpoint exists only because the seam closes the periodic surface:
+the seam edge has one adjacent face, and every other edge incident to the
+vertex also lies on that face. The vertex is then a point on the periodic
+face's smooth boundary. A vertex where the seam meets an edge outside that face
+is a genuine junction, not a seam artifact: the hole circle tangent to a rim and
+a fillet join stay candidates.
+
 `03b` derives the seam from the graph: an edge whose `has_edge` sources number
-exactly one is a seam edge, and a vertex whose `has_vertex` sources include such
-an edge is a seam endpoint. The derivation reads the face incidence, not the
-geometric type of the face, so a cone, sphere, or torus closes the same way a
-cylinder does; a tapered hole's cone face is filtered like a straight one. The
-filter is applied
-once, where a candidate set is built, so a clue and an answer read the same set
+exactly one is a seam edge, and a vertex whose incident seam edge passes the
+face-incidence test above is a pure seam endpoint. The derivation reads the face
+incidence, not the geometric type of the face, so a cone, sphere, or torus
+closes the same way a cylinder does; a tapered hole's cone face is filtered like
+a straight one. The filter is applied once, where a candidate set is built, so a
+clue and an answer read the same set
 (`task-structure.md` section 2.1). A stored topology count such as a face's
 `vertex_count` remains a B-rep count; the seam filter is on task candidates, not
 on the graph. A missing `has_edge` relation would make a real edge look like a

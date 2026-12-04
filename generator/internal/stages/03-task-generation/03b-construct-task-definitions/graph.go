@@ -240,7 +240,7 @@ func (g *graphView) candidates(category iocontracts.TargetCategory) []uuid.UUID 
 		if category == iocontracts.TargetEdge && g.isSeamEdge(key) {
 			continue
 		}
-		if category == iocontracts.TargetVertex && g.isSeamVertex(key) {
+		if category == iocontracts.TargetVertex && g.isPureSeamVertex(key) {
 			continue
 		}
 		result = append(result, key)
@@ -300,10 +300,31 @@ func (g *graphView) isSeamEdge(edge uuid.UUID) bool {
 	return len(g.sources(edge, iocontracts.RelHasEdge)) == 1
 }
 
-// isSeamVertex reports whether a vertex is an endpoint of a seam edge.
-func (g *graphView) isSeamVertex(vertex uuid.UUID) bool {
-	for _, edge := range g.sources(vertex, iocontracts.RelHasVertex) {
-		if g.isSeamEdge(edge) {
+// isPureSeamVertex reports whether a vertex exists only because a periodic surface
+// closes on itself. An edge with one adjacent face is a kernel seam. A
+// vertex on that edge is a pure seam endpoint only when every other incident
+// edge lies on the seam's single face; the vertex is then a point on the
+// periodic face's smooth boundary. A seam endpoint that meets an edge outside
+// that face is a genuine junction (a hole boundary tangent to a rim, a fillet
+// join) and stays a candidate (graph-content.md section 2.3).
+func (g *graphView) isPureSeamVertex(vertex uuid.UUID) bool {
+	incident := g.sources(vertex, iocontracts.RelHasVertex)
+	for _, edge := range incident {
+		faces := g.sources(edge, iocontracts.RelHasEdge)
+		if len(faces) != 1 {
+			continue
+		}
+		pure := true
+		for _, other := range incident {
+			if other == edge || g.isSeamEdge(other) {
+				continue
+			}
+			if !slices.Contains(g.sources(other, iocontracts.RelHasEdge), faces[0]) {
+				pure = false
+				break
+			}
+		}
+		if pure {
 			return true
 		}
 	}

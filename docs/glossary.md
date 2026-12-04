@@ -258,14 +258,17 @@ A face, edge, or vertex of a solid state.
 
 The representation of a periodic surface's closure: a **CAD seam edge** is an
 edge with one adjacent face, and a **CAD seam endpoint** is a vertex on such an
-edge. OCCT stores a cylinder's, cone's, sphere's, or torus's seam this way. The
-representation is kernel-specific: another kernel may split the same periodic
-surface differently, so a CAD seam artifact is a representation detail of the
-kernel that built the solid, not a geometric edge or vertex of the solid. A CAD
-seam edge or endpoint is never a task target, a reference member, part of a
-narrowing count, or part of an answer, although the graph keeps every seam
-entity. `In code:` the `03b` seam predicate derived from `has_edge` and
-`has_vertex`.
+edge. A seam endpoint is **pure** when every other edge incident to the vertex
+lies on the seam edge's single face; it then exists only because the
+parameterization closes. OCCT stores a cylinder's, cone's, sphere's, or torus's
+seam this way. The representation is kernel-specific: another kernel may split
+the same periodic surface differently, so a pure CAD seam artifact is a
+representation detail of the kernel that built the solid, not a geometric edge
+or vertex of the solid. A CAD seam edge or pure seam endpoint is never a task
+target, a reference member, part of a narrowing count, or part of an answer,
+although the graph keeps every seam entity. A seam endpoint that meets an edge
+outside the seam's face is a genuine junction and stays a candidate. `In code:`
+the `03b` seam predicate derived from `has_edge` and `has_vertex`.
 
 ---
 

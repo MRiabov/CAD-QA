@@ -42,13 +42,14 @@ measurement are different: the target is the entity the task asks about; the
 answer meaning says what is reported about it.
 
 The candidate set is the entities of the target category in the bound state
-scope. An edge or vertex candidate is never a seam artifact: `03b` derives the
-seam from the graph's `has_edge` sources and `has_vertex` sources
-(`graph-content.md` section 2.3), and a seam edge or seam endpoint is not a
-candidate, a reference member, or part of a narrowing count
+scope. An edge or vertex candidate is never a pure seam artifact: `03b` derives
+the seam from the graph's `has_edge` sources and `has_vertex` sources
+(`graph-content.md` section 2.3), and a seam edge or a pure seam endpoint is not
+a candidate, a reference member, or part of a narrowing count
 ([`task-structure.md` section 2.1](../../../../requirements/task-structure.md)).
-The filter is applied once, where the candidate set is built, so a clue and an
-answer read the same set.
+A seam endpoint whose other incident edges leave the seam's face is a genuine
+junction and stays a candidate. The filter is applied once, where the candidate
+set is built, so a clue and an answer read the same set.
 
 A CadQuery profile target is not constructed in P0 or P1 until a shape-derived
 reading lands (`DS-REQ-49`). Its only answer meaning is its area: a 2D sketch
