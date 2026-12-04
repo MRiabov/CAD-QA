@@ -341,7 +341,7 @@ func answerConvention(meaning iocontracts.AnswerMeaning) string {
 	case iocontracts.AnswerVolume:
 		return "The volume of a solid state or region, in mm3."
 	case iocontracts.AnswerArea:
-		return "The area of a face, CadQuery profile, or region, in mm2."
+		return "The area of a face or CadQuery profile, in mm2."
 	case iocontracts.AnswerLength:
 		return "A length, in mm."
 	case iocontracts.AnswerCount:

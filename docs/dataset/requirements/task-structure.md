@@ -497,7 +497,7 @@ vocabularies cannot drift. The measurement definitions are in
 |---|---|---|
 | Identity | The task target binding. | none |
 | Volume | `Volume` of a solid state or region, or of the region a feature adds or removes (`DS-REQ-48`). | none |
-| Area | `Area` of a face, CadQuery profile, or region. | none |
+| Area | `Area` of a face or CadQuery profile. | none |
 | Length | `Length` of an edge. | none |
 | Distance | `Distance` between the bound target and a clue's bound reference set, measured or derived (`DS-REQ-41`). | none |
 | Angle | `Angle`, a derived predicate (`DS-REQ-39`). | the directed axis for the face–axis form; none for a pair |

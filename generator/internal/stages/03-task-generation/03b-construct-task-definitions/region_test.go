@@ -49,6 +49,14 @@ func Test03bRegionCandidateScope(t *testing.T) {
 	}
 }
 
+func Test03bRegionAreaIsNotATaskClue(t *testing.T) {
+	for _, name := range acceptedMeasurementNames(iocontracts.TargetRegion) {
+		if name == measurementArea {
+			t.Fatal("region area is accepted as a task clue")
+		}
+	}
+}
+
 func Test03bRegionTargetCarriesSign(t *testing.T) {
 	graph := regionGraph(t)
 	removed := graph.regionCandidates(iocontracts.RegionRemoved)

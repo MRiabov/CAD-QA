@@ -1295,3 +1295,33 @@ numbers are the citation keys and never change meaning.
   extraction docs, `03b`, the prompt label table, and the plan's `P1-W6` scope
   carry the withdrawal. The `path-segment-length` gold record stays rejected
   review history. No replacement record is owed.
+
+---
+
+## DS-REQ-51 — Region area is withdrawn as a task reading
+
+- **Status:** accepted (2026-12-04).
+- **Context:** A region's stored `area` is the **total boundary area of the
+  boolean-difference solid** (`02b`), not the area of a face of the final solid
+  state. For a removed pocket it includes the virtual opening where the material
+  met the original surface; for added material it includes the interface where
+  the material met the earlier state. That contradicts the fixed prompt
+  convention that faces are those of the final solid state unless the prompt
+  adds a separate definition for a quantity that is not an amount of material.
+  The quantity is also obscure and, for a simple cut, is a literal-answer
+  shortcut: a `10 x 10 x 2` blind pocket has boundary area `100 + 80 + 100 =
+  280`, readable from the program text. Region volume and center of mass are
+  natural material readings; region surface area is not.
+- **Decision:** Region `area` is withdrawn from the task vocabulary. `03b` does
+  not accept it as a property clue, a comparison metric, an aggregation
+  ordering, or a reference condition on a region. A region target asks for its
+  volume or center of mass only. The graph extraction may retain the measured
+  region `area` as an internal measurement; no prompt or task reads it. The
+  signed operation **area change** (`Area(after) - Area(before)`) remains the
+  candidate replacement for a surface-area effect reading, but this decision
+  does not add it to the current release.
+- **Consequences:** `task-structure.md` §2.4.1, `views/reference-forms.md`,
+  `views/capability-coverage.md`, the prompt and answer wording, the `03b`
+  accepted-measurement list and its region test, and the dataset card's area
+  description carry the withdrawal. A future operation area-change reading needs
+  its own decision, graph measurement, and gold record.

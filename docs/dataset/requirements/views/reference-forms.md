@@ -200,7 +200,7 @@ solid state or an ancestor of it. A tool body that no final state contains is
 not a region candidate. The candidate set is every eligible region of the
 requested sign; a reference states at most one condition over it, and the
 condition is read existentially when the set has several members. A region
-target asks for its volume, area, or center of mass, and carries the narrowing
+target asks for its volume or center of mass, and carries the narrowing
 condition when no clue does (`task-structure.md` section 2.1).
 
 A centroid of added or removed material is the **center of mass**, never a bare

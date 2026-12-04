@@ -38,7 +38,7 @@ the graph has it.
 |---|---|---|
 | Identity | The task target binding. | every target category |
 | Volume | `volume` | solid state, region, feature (its material-change region, P1) |
-| Area | `area` | face, region; a CadQuery profile's area is a program-construction shortcut and has no accepted task reading (`DS-REQ-49`) |
+| Area | `area` | face; a CadQuery profile's area is a program-construction shortcut and has no accepted task reading (`DS-REQ-49`). Region area is stored but has no accepted task reading (`DS-REQ-51`). |
 | Length | `length` | edge |
 | Distance | `distance`, or the derived distance predicate | the bound target and the nearest member of a clue's reference set |
 | Angle | the derived `angle` predicate | two faces, two straight edges, a face and a directed axis |
@@ -65,7 +65,7 @@ the graph has it.
 | vertex | `centroid` | Position: the vertex point |
 | CadQuery profile | `area` | Area, construction-only: no accepted task reading (`DS-REQ-49`) |
 | region | `volume` | Volume; target or reference condition |
-| region | `area` | Area; target or reference condition |
+| region | `area` | Stored; no accepted task reading (`DS-REQ-51`) |
 | region | `centroid` | Position: the center of mass; target or reference condition |
 | point probe | `probe_point` | Membership: the point literal |
 | point probe | `distance_to_face_surface` | none: the clear-case margin evidence |

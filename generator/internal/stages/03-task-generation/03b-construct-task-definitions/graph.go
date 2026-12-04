@@ -388,7 +388,7 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 	case iocontracts.TargetVertex:
 		return []string{measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	case iocontracts.TargetRegion:
-		return []string{measurementVolume, measurementArea, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
+		return []string{measurementVolume, measurementCentroidX, measurementCentroidY, measurementCentroidZ}
 	case iocontracts.TargetCadQueryProfile:
 		return []string{measurementArea}
 	case iocontracts.TargetOperation:
