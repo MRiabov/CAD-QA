@@ -40,7 +40,10 @@ A fixture is a **program**, not a graph:
 
 The graph is derived, never committed: `02a` extract CadQuery AST, `02b` execute
 CadQuery, `02c` build CAD graph, written to a temporary directory. No Parquet
-enters the repository, and there is no cache to key or evict.
+enters the repository. The [fixture cache](00-testing-strategy.md#fixture-cache)
+restores a graph or a derivation whose inputs are byte-identical to an earlier
+run; the entry key names every input, so an input change is a rebuild rather
+than a hit.
 
 Because a fixture is a pool program, the run's `02c` output already contains its
 graph. A fixture without an accepted graph fails `03a` and names the fixture; it
@@ -58,10 +61,13 @@ with its requirement marks.
 
 The witness tiers are `TestSupportTableOverCoverageFixtures` and
 `TestSupportTableOverCoverageFixturesP1`. They build each committed fixture's
-graph at the tier's scope and compare the derivation with the table. The P1 tier
-is opt-in because deriving ten steps over the P1 fixture set is slower than the
-default Go test timeout: set `CADQA_P1_SUPPORT_TIER=1` to run it. Regenerate the
-P1 table with `CADQA_SUPPORT_TABLE_P1_OUT`.
+graph at the tier's scope and compare the derivation with the table. The tier
+still derives and compares on every run; it restores the derivation from the
+fixture cache only when the derivation key is unchanged, and
+`CADQA_TEST_CACHE=off` forces the cold derivation the CI control job runs. The
+P1 tier is opt-in because deriving ten steps over the P1 fixture set is slower
+than the default Go test timeout: set `CADQA_P1_SUPPORT_TIER=1` to run it.
+Regenerate the P1 table with `CADQA_SUPPORT_TABLE_P1_OUT`.
 
 The P1 fixture set includes witnesses for the cells current P1 rollouts actually
 produce, not only the five extraction-capability fixtures. It covers

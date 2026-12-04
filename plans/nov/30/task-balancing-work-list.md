@@ -574,6 +574,23 @@ AST/runtime/graph schema versions, the graph rule-set version, the
 normalization version, the implementation scope, and the scope-constants hash;
 `TestGraphFixtureKeyNamesEveryInput` pins the dynamic inputs.
 
+**Revision (2026-12-04):** the cross-run rejection is reversed, and the
+no-parallel rule is superseded. The objection was a warm hit that misses one
+input; the answer is a key over the content of every production input, not a
+manually maintained list of them. A graph entry is keyed by `graphFixtureKey`
+plus a hash of the `02` pipeline stage code, the Python worker tree, the worker
+contract, the dependency lock, and the Go runtime; a support entry is keyed by
+`SupportCacheKey` plus a hash of the `03` pipeline stage code. The test's own
+build request is pinned by one version constant, so editing an assertion does
+not rebuild every graph. A changed input is a different key, so nothing is
+hidden; an unchanged input is a hardlink restore, so the tier stops paying
+for the graph builds and the derivation on every invocation. The tier still
+runs its assertion every time, `-count=1` stays, and a CI control job runs the
+cold derivation with
+`CADQA_TEST_CACHE=off` so the cache itself cannot become the only thing
+tested. The contract is
+[`00-testing-strategy.md#fixture-cache`](../../../docs/dataset/implementation/pipeline/testing/00-testing-strategy.md#fixture-cache).
+
 ### D1 — Multi-step references
 
 **State:** owned by `P1-W7`

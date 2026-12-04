@@ -153,8 +153,11 @@ tools/ci_cd/dont-say --ratchet tools/ci_cd/dont_say_baseline.txt \
 uv run pre-commit run --all-files   # after `uv run pre-commit install`
 ```
 
-`go test -count=1` disables the test cache because the policy-loader tests read
-`generator/config/balance.yaml` and `generator/config/release-checks.yaml` by path.
+`go test -count=1` disables the test cache because the tests read fixtures under
+`docs/` and `data/` outside the Go module root, and because the Python worker
+reads its input in a child process the test cache cannot see. The heavy geometry
+is restored from the fixture cache instead
+([`00-testing-strategy.md#fixture-cache`](docs/dataset/implementation/pipeline/testing/00-testing-strategy.md#fixture-cache)).
 The Go formatting and vet gate is `gofmt -l` plus `go vet`; the Go linters
 (`gofumpt`, `goimports`, `golangci-lint`) are still TODOs in
 [`stacks.md`](docs/dataset/implementation/stacks.md#pre-commit). Root `tests/`

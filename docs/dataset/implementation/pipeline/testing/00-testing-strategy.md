@@ -45,17 +45,60 @@ run cases execute in a fixed parallel set. A generation run owns its temporary
 runs root and cache, so cases that run together cannot observe each other's
 state.
 
+### Fixture cache
+
+A geometry test restores a fixture graph or a support derivation from the
+fixture cache instead of rebuilding it when every input that determines the
+artifact is unchanged. The cache is `internal/fixturecache/`; its entry key is
+the content of the inputs, never a manual version list:
+
+- The **`02c` graph of one coverage fixture**, keyed by `graphFixtureKey`
+  (program hash, normalization, schema and rule-set versions, scope, the
+  scope-constants hash, and the test's build-request version) plus a content
+  hash of `generator/python/`, the `02` pipeline stage packages, `iocontracts`,
+  `shared`, `contracts/worker/v1/`, `go.mod`, `go.sum`, `uv.lock`,
+  `pyproject.toml`, the Go runtime version, and `GOOS`/`GOARCH`.
+- The **support derivation over the fixture set**, keyed by
+  `03b-construct-task-definitions/support.go::SupportCacheKey` plus a content
+  hash of the `03` pipeline stage packages, `iocontracts`, `shared`, and the
+  same versions.
+
+The scope constants and construction limits are already in those declared keys,
+so a balance edit does not miss a graph or a derivation.
+
+A changed input is a different key and therefore a rebuild; a restored entry is
+hardlinked, so a test treats it as read-only. The cache root is the primary
+checkout's `runs/test-cache`; a linked worktree resolves that directory through
+its `.git` file, so every worktree and every run reuses the same entries.
+`CADQA_TEST_CACHE` points the root elsewhere, and `CADQA_TEST_CACHE=off`
+disables the cache for a cold control. The entry is disposable:
+`rm -rf runs/test-cache` is the whole eviction rule.
+
+The fixture cache is not the Go test cache. The test binary still runs, reads
+the restored artifacts, and asserts on them; `-count=1` stays, and the cache
+answers the question the Go test cache cannot, because it names the inputs that
+live outside the Go module root and the ones a child process reads.
+
 ### Execution cost
 
-The Go suite's wall time is the `03b` support witness tier, not the rest of the
-packages: a 2026-12-04 cost record of `go test ./...` was 292 s, of which `03b`
-took 289 s, `internal/run` 95 s (overlapping), and every other package seconds.
-The tier's `-v` output splits its time between the coverage fixture graph builds
-(four at a time) and the derivation (one unit per fixture, up to the CPU
-count); name the phase a change grows rather than raising a timeout. The
-derivation unit is the fixture, not the fixture step: a step unit re-streams
-that fixture's `02c` part, and the measured trade was 16% less wall for 27% more
-CPU. The Python suite is separate and runs in about 15 s.
+The `03b` support witness tier was the suite's wall time: a 2026-12-04 cost
+record before the fixture cache was 292 s for `go test ./...`, of which `03b`
+took 289 s. The tier's `-v` output splits its time between the coverage fixture
+graph builds (four at a time), the derivation (one unit per fixture, up to the
+CPU count), and the rest of the package; name the phase a change grows rather
+than raising a timeout. The derivation unit is the fixture, not the fixture
+step: a step unit re-streams that fixture's `02c` part, and the measured trade
+was 16% less wall for 27% more CPU.
+
+With the fixture cache warm, the same suite measured 74 s on this 8-core
+machine (03b 57 s, 03a 55 s, and `internal/run` 73 s, overlapping). A changed
+hashed input, which is any edit to the Python worker or the `02`/`03` pipeline
+stage code, misses and pays the cold cost: about 120 s for the tier standalone,
+and about 190 s for the whole suite while the other packages compete for the
+CPU. The `internal/run` cases stay cold by design: they assert that `02b`
+executed and inspect the run's own cache, so a cross-run pipeline cache would
+make those assertions vacuous. The Python suite is separate and runs in about
+15 s.
 
 ## Assert from the artifact
 
@@ -139,8 +182,9 @@ not a test problem.
 - [`golden/`](golden/) holds golden records: one JSON file per pinned
   construction result.
 - A fixture is a program plus its `program_sha256`, not a Parquet graph. The
-  graph is derived in a temporary directory, so no derived table enters the
-  repository and no cache is keyed.
+  graph is derived into a temporary directory, so no derived table enters the
+  repository; the [fixture cache](#fixture-cache) keys that derived table by
+  every input that determines it.
 
 Fixtures unlock parallel debugging: any pipeline stage can start from its typed
 input fixture instead of running every earlier one. The end-to-end test still
@@ -162,9 +206,14 @@ cd generator && go test -count=1 ./...
 uv run pytest -q
 ```
 
-`go test -count=1` disables the Go test cache because tests read the policy
-files in `generator/config/` by path. A pipeline stage is accepted only when its
-contract test and the end-to-end test pass; both are Go tests.
+`go test -count=1` disables the Go test cache because the tests read the
+fixtures under `docs/`, `data/`, and the worker contract outside the Go module
+root, and because the Python worker reads its input in a child process the test
+cache cannot see. The fixture cache makes the heavy artifacts cheap, so the
+re-execution is no longer the cost it was. The pre-commit hook runs
+`go test -short ./...`, which skips the geometry tiers, per commit. A pipeline
+stage is accepted only when its contract test and the end-to-end test pass;
+both are Go tests.
 
 `uv run pytest -q` discovers the two Python roots through `testpaths`: root
 `tests/` for the repo tooling suites and `generator/python/tests/` for the

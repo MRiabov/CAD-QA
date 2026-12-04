@@ -83,7 +83,7 @@ func (c Cache) StoreDevDirectory(pipelineStage iocontracts.PipelineStageStem, de
 	if err != nil {
 		return fmt.Errorf("create dev cache temp: %w", err)
 	}
-	if err := linkOrCopyDirectory(partDir, tmp, false); err != nil {
+	if err := LinkOrCopyDirectory(partDir, tmp, false); err != nil {
 		_ = os.RemoveAll(tmp)
 		return err
 	}
@@ -114,7 +114,7 @@ func (c Cache) RestoreDevDirectory(pipelineStage iocontracts.PipelineStageStem, 
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := linkOrCopyDirectory(entry, target, true); err != nil {
+	if err := LinkOrCopyDirectory(entry, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -130,7 +130,7 @@ func (c Cache) StoreDevFailure(pipelineStage iocontracts.PipelineStageStem, devK
 		return fmt.Errorf("create dev cache entry %s: %w", parent, err)
 	}
 	target := filepath.Join(parent, "failure.parquet")
-	return linkOrCopy(failurePath, target, false)
+	return LinkOrCopyFile(failurePath, target, false)
 }
 
 // RestoreDevFailure links the failure row of a dev entry into the run.
@@ -148,7 +148,7 @@ func (c Cache) RestoreDevFailure(pipelineStage iocontracts.PipelineStageStem, de
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := linkOrCopy(cachedFailure, target, true); err != nil {
+	if err := LinkOrCopyFile(cachedFailure, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -207,7 +207,7 @@ func (c Cache) StoreFile(pipelineStage iocontracts.PipelineStageStem, identity i
 		return fmt.Errorf("create cache entry %s: %w", entry, err)
 	}
 	target := filepath.Join(entry, filepath.Base(partPath))
-	return linkOrCopy(partPath, target, false)
+	return LinkOrCopyFile(partPath, target, false)
 }
 
 // RemoveEntry removes one exact cache entry. A caller that detects an entry
@@ -237,7 +237,7 @@ func (c Cache) StoreDirectory(pipelineStage iocontracts.PipelineStageStem, ident
 	if err != nil {
 		return fmt.Errorf("create cache temp: %w", err)
 	}
-	if err := linkOrCopyDirectory(partDir, tmp, false); err != nil {
+	if err := LinkOrCopyDirectory(partDir, tmp, false); err != nil {
 		_ = os.RemoveAll(tmp)
 		return err
 	}
@@ -273,7 +273,7 @@ func (c Cache) RestoreFile(pipelineStage iocontracts.PipelineStageStem, identity
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := linkOrCopy(cachedPart, target, true); err != nil {
+	if err := LinkOrCopyFile(cachedPart, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -298,7 +298,7 @@ func (c Cache) RestoreDirectory(pipelineStage iocontracts.PipelineStageStem, ide
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return false, err
 	}
-	if err := linkOrCopyDirectory(entry, target, true); err != nil {
+	if err := LinkOrCopyDirectory(entry, target, true); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -307,11 +307,11 @@ func (c Cache) RestoreDirectory(pipelineStage iocontracts.PipelineStageStem, ide
 // linkFile is a seam for the cross-filesystem fallback test.
 var linkFile = os.Link
 
-// linkOrCopy links one file into place and copies it when the link fails. A
+// LinkOrCopyFile links one file into place and copies it when the link fails. A
 // cache write passes durable=false: the cache is disposable, so a copy into it
 // does not fsync. A restore into the run passes durable=true: the run part is
 // the copy that must survive a crash.
-func linkOrCopy(cacheKey, target string, durable bool) error {
+func LinkOrCopyFile(cacheKey, target string, durable bool) error {
 	if err := linkFile(cacheKey, target); err == nil {
 		return nil
 	} else if errors.Is(err, os.ErrExist) {
@@ -355,7 +355,9 @@ func copyFile(cachePath, target string, durable bool) (err error) {
 	return os.Rename(tmpPath, target)
 }
 
-func linkOrCopyDirectory(cachePath, target string, durable bool) error {
+// LinkOrCopyDirectory links or copies every file in one directory tree
+// into a target directory. The target is created.
+func LinkOrCopyDirectory(cachePath, target string, durable bool) error {
 	return filepath.WalkDir(cachePath, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -371,6 +373,6 @@ func linkOrCopyDirectory(cachePath, target string, durable bool) error {
 		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 			return err
 		}
-		return linkOrCopy(path, destination, durable)
+		return LinkOrCopyFile(path, destination, durable)
 	})
 }

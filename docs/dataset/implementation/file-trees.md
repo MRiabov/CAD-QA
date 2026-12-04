@@ -97,6 +97,11 @@ package never imports it. The orchestrator is already several concerns in one
 command, so the package starts with the files below rather than one growing
 `run.go`.
 
+`internal/fixturecache/` serves tests, not a pipeline stage: only `_test.go`
+files import it. It owns the entry layout, the content hash, and the
+link-or-copy restore, and it imports `shared` for that primitive. A pipeline
+stage does not import it.
+
 ## Directory fanout
 
 A tracked directory has at most 10 immediate subdirectories. The repository
@@ -153,6 +158,9 @@ generator/
       grade_test.go
       answer_test.go
       prompt_only_test.go
+    fixturecache/                          package fixturecache
+      cache.go                             content-addressed geometry-test cache
+      cache_test.go
     run/                                   package run
       run.go                               orchestrator entry, pipeline stage selection, exit codes
       cli.go                               `run`, `status`, `list`, and `eval` flag parsing

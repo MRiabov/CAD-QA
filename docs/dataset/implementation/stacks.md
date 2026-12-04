@@ -29,12 +29,15 @@ is wired and what is still a TODO.
 | Python | `pyrefly check` | wired (blocking; strict preset) |
 | Lockfile | `uv lock --check` | wired |
 | Repository | `file-length` (warn above 800 lines, fail above 1,200) | wired |
+| Go | `go test -short ./...` | wired — the geometry tiers are skipped, so it is seconds per commit |
 | Go | `gofumpt` | `missing` — TODO; `generator/` exists, so this can be wired |
 | Go | `goimports` | `missing` — TODO; `generator/` exists, so this can be wired |
 | Go | `golangci-lint` | `missing` — TODO; `generator/` exists, so this can be wired |
 
 `pytest` is not a pre-commit hook. It stays the test gate, because running the
-full suite on every commit is slower than the commit cycle allows.
+full suite on every commit is slower than the commit cycle allows. The Go hook
+runs `-short` for the same reason: it skips the geometry tiers, which the push
+and CI gate run in full.
 
 The file-length hook is a whole-repository scan, so it runs when a `.go` or
 `.py` file changes. Its policy is in

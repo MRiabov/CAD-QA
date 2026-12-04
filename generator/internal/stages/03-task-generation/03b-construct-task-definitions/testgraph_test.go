@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MRiabov/CAD-QA/generator/internal/fixturecache"
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 	build_cad_graph "github.com/MRiabov/CAD-QA/generator/internal/stages/02-execute-cadquery-and-build-graph/02c-build-cad-graph"
@@ -25,11 +26,13 @@ import (
 // import and geometry execution without turning a graph-schema or
 // scope-constants change into a stale hit.
 var graphFixtureCache struct {
-	once       sync.Once
-	root       string
-	prepareErr error
-	mu         sync.Mutex
-	entries    map[string]*graphFixtureEntry
+	once        sync.Once
+	root        string
+	cache       fixturecache.Cache
+	contentHash string
+	prepareErr  error
+	mu          sync.Mutex
+	entries     map[string]*graphFixtureEntry
 }
 
 // graphFixtureEntry is one memoized build. done closes when the build either
@@ -148,6 +151,7 @@ func buildGraphsForScope(t *testing.T, programTexts []string, implementationScop
 // `generator/python`, and the fixture root is only a temporary work directory.
 func prepareGraphFixtures(t *testing.T) {
 	t.Helper()
+	root := repositoryRoot(t)
 	graphFixtureCache.once.Do(func() {
 		directory, err := os.MkdirTemp("", "cadqa-03b-graph-fixtures-")
 		if err != nil {
@@ -156,6 +160,12 @@ func prepareGraphFixtures(t *testing.T) {
 		}
 		graphFixtureCache.root = directory
 		graphFixtureCache.entries = map[string]*graphFixtureEntry{}
+		graphFixtureCache.cache = fixturecache.Open(root)
+		graphFixtureCache.contentHash, err = graphContentHash(root)
+		if err != nil {
+			graphFixtureCache.prepareErr = err
+			return
+		}
 	})
 	if graphFixtureCache.prepareErr != nil {
 		t.Fatalf("create graph fixture root: %v", graphFixtureCache.prepareErr)
@@ -179,28 +189,55 @@ func graphFixtureFor(root, programText string, implementationScope iocontracts.I
 		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("load scope constants: %w", err)
 	}
 	key := graphFixtureKey(programSHA256, normalizationVersionCache.value, string(scopeSHA), implementationScope)
+	entryKey := graphFixtureCache.cache.Key("02c-graph", key, graphFixtureCache.contentHash)
 	graphFixtureCache.mu.Lock()
-	if entry, ok := graphFixtureCache.entries[key]; ok {
+	if entry, ok := graphFixtureCache.entries[entryKey]; ok {
 		graphFixtureCache.mu.Unlock()
 		<-entry.done
 		return entry.directory, entry.program, entry.err
 	}
 	entry := &graphFixtureEntry{done: make(chan struct{})}
-	graphFixtureCache.entries[key] = entry
+	graphFixtureCache.entries[entryKey] = entry
 	graphFixtureCache.mu.Unlock()
-	entry.directory, entry.program, entry.err = buildGraphPart(root, programText, programSHA256, key, implementationScope)
+	entry.directory, entry.program, entry.err = graphFixture(root, programText, programSHA256, entryKey, implementationScope)
 	close(entry.done)
 	return entry.directory, entry.program, entry.err
 }
 
-// buildGraphPart runs 02a, 02b, and 02c for one program. It returns an error
-// instead of failing the test, because a witness tier may call it from several
-// goroutines at once.
-func buildGraphPart(root, programText, programSHA256, key string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram, error) {
+// graphFixtureRequestVersion pins the 02a/02b/02c request this file issues:
+// the timeout, memory limit, state cap, artifact identity, generator version,
+// and tolerance identity. Bump it when any of those change; the production
+// inputs are hashed automatically, and this constant is the test's own input.
+const graphFixtureRequestVersion = "graph-fixture-request-v1"
+
+// graphContentHash names the input closure of a fixture graph. The scope
+// constants are already in graphFixtureKey, so generator/config is not a tree
+// here: a balance edit must not rebuild a graph. The test file is not in the
+// closure either; graphFixtureRequestVersion pins its request.
+func graphContentHash(root string) (string, error) {
+	return fixturecache.ContentHash(root, fixturecache.Spec{
+		Trees: []string{
+			"generator/python",
+			"generator/internal/stages/02-execute-cadquery-and-build-graph",
+			"generator/internal/iocontracts",
+			"generator/internal/shared",
+			"contracts/worker/v1",
+		},
+		Files: []string{
+			"generator/go.mod",
+			"generator/go.sum",
+			"uv.lock",
+			"pyproject.toml",
+		},
+		SkipTestFiles: true,
+	})
+}
+
+// graphFixture restores one fixture graph from the fixture cache or builds it
+// and stores the result. A restored entry is hardlinked, so the caller treats
+// the graph directory as read-only.
+func graphFixture(root, programText, programSHA256, key string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram, error) {
 	work := filepath.Join(graphFixtureCache.root, sha256Text(key))
-	if err := os.MkdirAll(work, 0o755); err != nil {
-		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("create graph fixture work directory: %w", err)
-	}
 	program := iocontracts.NormalizedProgram{
 		ProgramID:                "cadqaprog:" + programSHA256,
 		ProgramSHA256:            programSHA256,
@@ -208,6 +245,30 @@ func buildGraphPart(root, programText, programSHA256, key string, implementation
 		NormalizationVersion:     normalizationVersionCache.value,
 		CanonicalText:            programText,
 		CadevolveProgramFamilyID: "fixture-family",
+	}
+	hit, err := graphFixtureCache.cache.RestoreDirectory("02c-graph", key, work)
+	if err != nil {
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("restore graph fixture: %w", err)
+	}
+	if hit {
+		return filepath.Join(work, "graph"), program, nil
+	}
+	directory, built, err := buildGraphPart(root, program, work, implementationScope)
+	if err != nil {
+		return "", iocontracts.NormalizedProgram{}, err
+	}
+	if err := graphFixtureCache.cache.StoreDirectory("02c-graph", key, work); err != nil {
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("store graph fixture: %w", err)
+	}
+	return directory, built, nil
+}
+
+// buildGraphPart runs 02a, 02b, and 02c for one program. It returns an error
+// instead of failing the test, because a witness tier may call it from several
+// goroutines at once.
+func buildGraphPart(root string, program iocontracts.NormalizedProgram, work string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram, error) {
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("create graph fixture work directory: %w", err)
 	}
 	normalizedPath := filepath.Join(work, "normalized.parquet")
 	if err := writePartResult(normalizedPath, []iocontracts.NormalizedProgram{program}, iocontracts.Stem01dNormalizePrograms); err != nil {
@@ -289,7 +350,7 @@ func buildGraphPart(root, programText, programSHA256, key string, implementation
 	graphDirectory := filepath.Join(work, "graph")
 	if _, err := build_cad_graph.Run(ctx, build_cad_graph.Input{
 		ProgramID:              program.ProgramID,
-		ProgramSHA256:          programSHA256,
+		ProgramSHA256:          program.ProgramSHA256,
 		ASTDirectory:           astResult.ASTPartDirectory,
 		RuntimeDirectory:       runtimeResult.RuntimePartDirectory,
 		OutputDirectory:        graphDirectory,
@@ -318,6 +379,7 @@ func graphFixtureKey(programSHA256, normalizationVersion, scopeSHA string, imple
 		normalizationVersion,
 		string(implementationScope),
 		scopeSHA,
+		graphFixtureRequestVersion,
 	}, "|")
 }
 
@@ -334,6 +396,9 @@ func TestGraphFixtureKeyNamesEveryInput(t *testing.T) {
 	}
 	if base == graphFixtureKey("program", "normalization", "other-scope", iocontracts.ScopeP0) {
 		t.Fatal("a changed scope-constants hash did not change the graph fixture key")
+	}
+	if !strings.Contains(base, graphFixtureRequestVersion) {
+		t.Fatal("the graph fixture key does not name the build request version")
 	}
 }
 

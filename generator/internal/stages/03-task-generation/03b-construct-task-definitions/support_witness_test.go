@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MRiabov/CAD-QA/generator/internal/fixturecache"
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
@@ -140,8 +141,7 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	deriveStart := time.Now()
-	output, err := DeriveSupportTable(ctx, SupportInput{
+	input := SupportInput{
 		Fixtures:         fixtures,
 		Scope:            tier.scope,
 		Steps:            tier.steps,
@@ -150,11 +150,31 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 		PlanVersion:      3,
 		Limits:           limits,
 		FixtureSetSHA256: fixtureSetSHA256,
-	})
-	if err != nil {
-		t.Fatalf("derive support table: %v", err)
 	}
-	t.Logf("derived %d support rows in %s", len(output.Rows), time.Since(deriveStart).Round(time.Millisecond))
+	cache := fixturecache.Open(root)
+	key, err := supportFixtureCacheKey(cache, root, input)
+	if err != nil {
+		t.Fatalf("support fixture cache key: %v", err)
+	}
+	restoreStart := time.Now()
+	var output SupportOutput
+	hit, err := cache.RestoreJSON("support-table", key, &output)
+	if err != nil {
+		t.Fatalf("restore support table: %v", err)
+	}
+	if hit {
+		t.Logf("restored %d support rows in %s", len(output.Rows), time.Since(restoreStart).Round(time.Millisecond))
+	} else {
+		deriveStart := time.Now()
+		output, err = DeriveSupportTable(ctx, input)
+		if err != nil {
+			t.Fatalf("derive support table: %v", err)
+		}
+		t.Logf("derived %d support rows in %s", len(output.Rows), time.Since(deriveStart).Round(time.Millisecond))
+		if err := cache.StoreJSON("support-table", key, output); err != nil {
+			t.Fatalf("store support table: %v", err)
+		}
+	}
 	for _, row := range output.Rows {
 		if row.Supported && (row.WitnessProgramSHA256 == nil || row.ReasonCode != nil) {
 			t.Fatalf("supported row %s/%s/%d is not witness-only", row.Dimension, row.Value, row.TaskReasoningStepCount)
@@ -185,6 +205,40 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	if !reflect.DeepEqual(expected, output.Rows) {
 		t.Fatalf("the coverage fixture set produced a different %s support table; regenerate with %s", tier.expectedFile, tier.regenerateEnv)
 	}
+}
+
+// supportFixtureCacheKey names one derivation by its declared key plus the
+// content of the input closure that computes it. SupportCacheKey already names
+// the graph identities, scope, steps, seed, limits, scope constants, and the
+// declared versions; the content hash catches a constructor edit that did not
+// bump a version.
+func supportFixtureCacheKey(cache fixturecache.Cache, root string, input SupportInput) (string, error) {
+	declared, err := SupportCacheKey(input)
+	if err != nil {
+		return "", err
+	}
+	contentHash, err := supportContentHash(root)
+	if err != nil {
+		return "", err
+	}
+	return cache.Key("support-table", string(declared), contentHash), nil
+}
+
+func supportContentHash(root string) (string, error) {
+	return fixturecache.ContentHash(root, fixturecache.Spec{
+		Trees: []string{
+			"generator/internal/stages/03-task-generation",
+			"generator/internal/iocontracts",
+			"generator/internal/shared",
+		},
+		Files: []string{
+			"generator/go.mod",
+			"generator/go.sum",
+			"uv.lock",
+			"pyproject.toml",
+		},
+		SkipTestFiles: true,
+	})
 }
 
 func sortedStrings(values []string) []string {

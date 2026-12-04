@@ -121,9 +121,17 @@ go vet ./...
 go test -count=1 ./...
 ```
 
-`-count=1` is deliberate. The policy tests read `balance.yaml`,
-`release-checks.yaml`, and `tolerance.yaml` from `generator/config/`, and Go's
-test cache does not track those reads. The build cache still works.
+`-count=1` is deliberate. Go's test cache hashes a file only when the test
+binary opens it under the module root, and it cannot see a read performed by a
+child process. The module root is `generator/`, while the tests read the
+coverage fixtures, golden records, oracle records, and expected support tables
+under `docs/`, the external dataset fixtures under `data/`, and the Python
+worker code that `02a`/`02b` run as a subprocess. A cached pass after one of
+those changed is a false green, so the test gate re-executes. The build cache
+still works, and the geometry a re-execution would repeat is restored from the
+[fixture cache](../dataset/implementation/pipeline/testing/00-testing-strategy.md#fixture-cache);
+a push to `main` also runs the witness tier with `CADQA_TEST_CACHE=off` as the
+cold control.
 
 The Go job installs the `worker-bridge` dependency group, not the full
 environment. `generator/internal/shared/python_worker_test.go` starts

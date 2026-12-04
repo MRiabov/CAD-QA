@@ -137,6 +137,16 @@ jobs:
         working-directory: .
         run: uv sync --frozen --only-group worker-bridge
 
+      # A changed key writes a new cache from a nearby restore, so an unchanged
+      # input still hits after an unrelated file moved.
+      - name: Restore the fixture cache
+        uses: actions/cache@v4
+        with:
+          path: runs/test-cache
+          key: fixture-cache-${{ hashFiles('generator/**', 'contracts/worker/v1/**', 'uv.lock', 'pyproject.toml') }}
+          restore-keys: |
+            fixture-cache-
+
       - name: Check formatting
         run: |
           unformatted="$(gofmt -l .)"
@@ -151,6 +161,16 @@ jobs:
 
       - name: Test
         run: go test -count=1 ./...
+
+      # The cached run and the cold run must agree; without this a broken cache
+      # key could pass every pull request and hide a constructor change.
+      - name: Cold control for the witness tier
+        if: github.event_name == 'push'
+        env:
+          CADQA_TEST_CACHE: "off"
+        run: |
+          go test -count=1 -run '^TestSupportTableOverCoverageFixtures$' \
+            ./internal/stages/03-task-generation/03b-construct-task-definitions
 
   python:
     name: python
