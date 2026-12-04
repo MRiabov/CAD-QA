@@ -60,9 +60,12 @@ validate against `CadQueryAstDocument`
   failure records a `memory` failure: a child that dies of a memory signal while
   the address-space limit is in force is a memory failure, not an internal
   crash.
-- A worker has one child in flight at a time. With a shard pass, the number of
-  concurrent children is the number of active shards
-  ([`run-contract.md`](../run-contract.md#45-concurrency)).
+- A worker has one child in flight at a time. The child count is
+  `--cadquery-jobs` (default `--jobs`), also capped by `journal_shard_count` and
+  the memory bound
+  ([`run-contract.md`](../run-contract.md#45-concurrency)). A CadQuery child
+  already saturates a core, so the logic `--jobs` bound does not multiply
+  execution children.
 - Execute only the accepted AST subset from `02a`.
 - Execute top-level statements in program order.
 

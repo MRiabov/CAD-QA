@@ -38,6 +38,9 @@ TRANSFORM:
 - run each program in a child Python process (`EX-14`); 60 seconds wall clock
   and 2 GiB address space; a changed limit is a new execution environment and a
   new cache key
+- the child count is `--cadquery-jobs` (default `--jobs`), separate from the
+  logic `--jobs` bound, and is also capped by `journal_shard_count` and the
+  memory bound
 - kill on timeout → `timeout`; memory-limit failure → `memory`
 - pin and record the CadQuery and OCP versions
 - execute top-level statements in program order; only the accepted `02a` subset

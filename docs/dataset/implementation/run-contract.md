@@ -416,11 +416,14 @@ would write an incomplete artifact under a valid identity.
 
 ### 4.5 Concurrency
 
-The orchestrator runs at most `--jobs` passes at a time. `--jobs` defaults to
-the host's logical CPU count. A sharded pipeline stage is also capped by
+The orchestrator runs at most `--jobs` logic passes at a time. `--jobs` defaults
+to the host's logical CPU count. A sharded pipeline stage is also capped by
 `journal_shard_count`, because one pass owns one shard. The bound is per
 pipeline stage, not one global worker count (`DS-ADR-10`). `02b` execute
-CadQuery adds a memory cap: the number of active passes is at most
+CadQuery has its own child bound, `--cadquery-jobs`, which defaults to `--jobs`
+when omitted: one CadQuery child already saturates a core with OCP work, so
+raising the logic bound must not multiply execution children. `02b` also adds a
+memory cap: the number of active children is at most
 `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`, where
 `worker_resident_bytes` is measured once at startup by loading one preloaded
 worker. That value is a scheduling input; it never enters
@@ -437,7 +440,7 @@ Run wall time is bounded by CadQuery execution in `02b`, not by graph work
 | `01c` fetch program pool | fetch batch | up to `--jobs` in-flight fetches |
 | `01d` normalize programs | shard | up to `min(--jobs, journal_shard_count)` passes |
 | `01e` write external dataset manifest | manifest | one pass (single writer) |
-| `02a`–`02c` execute CadQuery and build graph | shard | up to `min(--jobs, journal_shard_count)` passes; `02b` adds the memory cap |
+| `02a`–`02c` execute CadQuery and build graph | shard | up to `min(--jobs, journal_shard_count)` passes; `02b` runs at most `min(--cadquery-jobs, journal_shard_count, memory bound)` children |
 | `03a` allocate task quotas | plan revision | one pass (global allocation); census shard decodes use up to `--jobs` and the memory bound; family profiles may run per family |
 | `03b` construct task definitions | shard | each `02c` part decodes once; decoded parts stay live within a memory budget, `--jobs` programs in total |
 | `03c` resolve deficits | control decision | one pass (serial controller) |
@@ -762,7 +765,8 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
-| `--jobs` | no | `NumCPU` | Maximum concurrent passes. A sharded stage is also capped by `journal_shard_count`. `02b` execute CadQuery adds the cap `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`; `worker_resident_bytes` is measured once at startup by loading one preloaded worker and is a scheduling input, never enters `execution_environment` or a unit identity. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 256 MiB measured from one decoded part. |
+| `--jobs` | no | `NumCPU` | Maximum concurrent logic passes: shard passes for `01d`–`04`, `03a` census shard decodes, and `03b` programs. A sharded stage is also capped by `journal_shard_count`. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 256 MiB measured from one decoded part. It does not bound `02b` children; `--cadquery-jobs` does. |
+| `--cadquery-jobs` | no | `--jobs` | Maximum concurrent `02b` execute CadQuery child workers. Omitted follows `--jobs`. Also capped by `journal_shard_count` and the memory cap `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`; `worker_resident_bytes` is measured once at startup by loading one preloaded worker and is a scheduling input, never enters `execution_environment` or a unit identity. |
 | `--flush-interval` | no | `30s` | Maximum interval between Parquet commits. |
 | `--flush-rows` | no | `10000` | Maximum rows between Parquet commits. |
 | `--shard-count` | no | `16` | Journal shards. A unit belongs to `sha256(pass_key) mod shard_count`. A sharded stage runs at most one pass per shard, so this is also its concurrency ceiling. Recorded in `run.json` as `journal_shard_count`; part of `run_id`. |

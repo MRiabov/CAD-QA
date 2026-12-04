@@ -37,10 +37,11 @@ artifact crosses each sub-step boundary.
   ([`run-contract.md`](../run-contract.md#45-concurrency)). A pass processes the
   programs of its shard one at a time in stable `program_sha256` order; the
   number of concurrent shards is a pipeline stage's concurrency bound, and `02b`
-  adds the memory cap.
-- `02b` forks one child at a time per active shard. The memory bound is per
-  active shard, so the number of concurrent children is the number of active
-  shards. Do not oversubscribe it.
+  has a separate child bound, `--cadquery-jobs`, plus the memory cap.
+- `02b` forks one child at a time per worker. The number of concurrent children
+  is `--cadquery-jobs` (default `--jobs`), also capped by the shard count and
+  the memory bound. It is separate from the logic bound so raising `--jobs`
+  does not multiply OCP processes. Do not oversubscribe it.
 - Parallel graph outputs are merged by `program_id`; graph construction does not
   mutate shared state.
 - The per-sub-step parts and `stage.json` markers remain. A sub-step marker is

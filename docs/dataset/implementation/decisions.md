@@ -276,9 +276,10 @@ meaning.
   shard is the persistence container, and the two were not tied together.
 - **Decision:** A pass is the scheduling group; for a sharded pipeline stage
   (`01d`, `02a`–`02c`, `03b`, `04`) it is one shard. The orchestrator runs at
-  most `--jobs` passes, `--jobs` defaults to the host's logical CPU count, a
-  sharded pipeline stage is also capped by `journal_shard_count`, and `02b`
-  adds the memory cap. The writer commits at a pipeline stage's flush trigger:
+  most `--jobs` logic passes, `--jobs` defaults to the host's logical CPU count,
+  a sharded pipeline stage is also capped by `journal_shard_count`, and `02b`
+  adds the memory cap and its own child bound, `--cadquery-jobs` (default
+  `--jobs`). The writer commits at a pipeline stage's flush trigger:
   a one-unit-per-part pipeline stage (`02b`) at the unit boundary, a sharded
   pipeline stage at `--flush-interval` or `--flush-rows`, never per unit. A
   complete part is written in a pipeline stage's stable sort order; an
@@ -288,7 +289,9 @@ meaning.
 - **Consequences:** Cheap pipeline stages no longer inherit `02b`'s memory cap.
   The shard count is both a persistence and a concurrency knob; raising it for
   more concurrency changes `run_id`. One pass owner per shard removes
-  cross-worker write coordination. The per-unit flush is limited to `02b`, so
+  cross-worker write coordination. A CadQuery child saturates a core, so the
+  separate `--cadquery-jobs` bound lets the cheap Go stages use more workers
+  without multiplying OCP processes. The per-unit flush is limited to `02b`, so
   a sharded pipeline stage does not reintroduce the O(n²) shard rewrite. The
   complete-shard sort keeps byte-identical final parts; an intermediate part
   may differ, which the contract already allows because the complete part

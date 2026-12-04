@@ -229,6 +229,26 @@ func TestPipelineStageConcurrencyUsesCPUWhenJobsIsZero(t *testing.T) {
 	}
 }
 
+func TestCadQueryConcurrencyIsSeparateFromLogicJobs(t *testing.T) {
+	options := RunOptions{Jobs: 8, CadQueryJobs: 4, ShardCount: 16}
+	if got := options.PipelineStageConcurrency(iocontracts.Stem02bExecuteCadQuery); got != 4 {
+		t.Fatalf("02b concurrency = %d, want 4", got)
+	}
+	if got := options.PipelineStageConcurrency(iocontracts.Stem03bConstructTaskDefinitions); got != 8 {
+		t.Fatalf("03b concurrency = %d, want 8", got)
+	}
+	// An omitted --cadquery-jobs follows --jobs.
+	follows := RunOptions{Jobs: 5, ShardCount: 16}
+	if got := follows.PipelineStageConcurrency(iocontracts.Stem02bExecuteCadQuery); got != 5 {
+		t.Fatalf("02b concurrency = %d, want 5", got)
+	}
+	// The shard cap still applies to the child bound.
+	capped := RunOptions{Jobs: 8, CadQueryJobs: 4, ShardCount: 2}
+	if got := capped.PipelineStageConcurrency(iocontracts.Stem02bExecuteCadQuery); got != 2 {
+		t.Fatalf("02b concurrency = %d, want 2", got)
+	}
+}
+
 func TestMemoryBoundJobs(t *testing.T) {
 	const (
 		gib = int64(1 << 30)
@@ -262,6 +282,33 @@ func TestRunRejectsNegativeJobs(t *testing.T) {
 		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
 	}
 	if !strings.Contains(stderr.String(), "--jobs") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestRunRejectsNegativeCadQueryJobs(t *testing.T) {
+	args := append(baseRunArgs(), "--cadquery-jobs", "-1")
+	var stdout, stderr bytes.Buffer
+	code := Main(context.Background(), args, &stdout, &stderr)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d", code, ExitBlocked)
+	}
+	if !strings.Contains(stderr.String(), "--cadquery-jobs") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestRunAcceptsCadQueryJobs(t *testing.T) {
+	args := append(fullRunArgs(), "--jobs", "8", "--cadquery-jobs", "4")
+	var stdout, stderr bytes.Buffer
+	code := Main(context.Background(), args, &stdout, &stderr)
+	if code != ExitBlocked {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, ExitBlocked, stderr.String())
+	}
+	// The run still fails on its missing inputs, but not on flag parsing: the
+	// separate child bound is an accepted flag.
+	if strings.Contains(stderr.String(), "flag provided but not defined") ||
+		strings.Contains(stderr.String(), "--cadquery-jobs") {
 		t.Fatalf("stderr = %q", stderr.String())
 	}
 }

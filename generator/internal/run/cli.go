@@ -89,11 +89,15 @@ type RunOptions struct {
 	DevSample bool
 	// AddTasks raises the release target by N in the same run and a new plan
 	// revision. Zero is no top-up.
-	AddTasks      int
-	From          string
-	To            string
-	Force         []string
-	Jobs          int
+	AddTasks int
+	From     string
+	To       string
+	Force    []string
+	Jobs     int
+	// CadQueryJobs bounds the 02b CadQuery child workers. It is separate from
+	// Jobs because one child already saturates a core with OCP work: raising the
+	// logic bound must not multiply execution children. Zero follows Jobs.
+	CadQueryJobs  int
 	ShardCount    int
 	FlushInterval time.Duration
 	FlushRows     int64
@@ -218,7 +222,8 @@ func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, s
 	flags.StringVar(&options.From, "from", "", "first pipeline stage doc stem")
 	flags.StringVar(&options.To, "to", "", "last pipeline stage doc stem")
 	flags.StringVar(&force, "force", "", "comma-separated pipeline stage stems or all")
-	flags.IntVar(&options.Jobs, "jobs", options.Jobs, "maximum concurrent passes")
+	flags.IntVar(&options.Jobs, "jobs", options.Jobs, "maximum concurrent logic passes")
+	flags.IntVar(&options.CadQueryJobs, "cadquery-jobs", options.CadQueryJobs, "maximum concurrent 02b CadQuery children; 0 follows --jobs")
 	flags.IntVar(&options.ShardCount, "shard-count", options.ShardCount, "journal shards")
 	flags.DurationVar(&options.FlushInterval, "flush-interval", options.FlushInterval, "maximum interval between Parquet commits")
 	flags.Int64Var(&options.FlushRows, "flush-rows", options.FlushRows, "maximum rows between Parquet commits")
@@ -474,6 +479,9 @@ func (o RunOptions) Validate() error {
 	if o.Jobs < 0 {
 		return &UsageError{Message: fmt.Sprintf("--jobs is %d, minimum is 0", o.Jobs)}
 	}
+	if o.CadQueryJobs < 0 {
+		return &UsageError{Message: fmt.Sprintf("--cadquery-jobs is %d, minimum is 0", o.CadQueryJobs)}
+	}
 	if o.ShardCount < 1 {
 		return &UsageError{Message: fmt.Sprintf("--shard-count is %d, minimum is 1", o.ShardCount)}
 	}
@@ -491,9 +499,14 @@ func (o RunOptions) Validate() error {
 
 // PipelineStageConcurrency returns the number of concurrent passes for one
 // pipeline stage. A non-positive Jobs selects the host's logical CPU count. A
-// sharded pipeline stage is capped by the journal shard count.
+// sharded pipeline stage is capped by the journal shard count. 02b execute
+// CadQuery uses CadQueryJobs when it is positive, so the cheap logic stages can
+// use more workers without multiplying OCP children.
 func (o RunOptions) PipelineStageConcurrency(pipelineStage iocontracts.PipelineStageStem) int {
 	jobs := o.Jobs
+	if pipelineStage == iocontracts.Stem02bExecuteCadQuery && o.CadQueryJobs > 0 {
+		jobs = o.CadQueryJobs
+	}
 	if jobs <= 0 {
 		jobs = runtime.NumCPU()
 	}
