@@ -703,7 +703,7 @@ Aggregation stays P1 and is not a fact kind.
 | Direction | property | `angle(outward_normal, axis) < t` or `> t` | none | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.property.direction` |
 | Named relation | relation | `relation_type` from the candidate to a filtered reference set, or from it to the candidate, in a direction the P0 clue phrase reads | one filtered-reference condition; P0 uses face surface kind and face position, `P0-W4b` adds direction, measured value, and earlier clue | exact relation truth | `dataset.clue.relation` |
 | Measured-angle relation | relation | `angle(candidate, reference_member) < t` or `> t` | a reference set from a filtered, earlier-clue, or aggregated reference | midpoint of adjacent distinct angles, at least the clear-case margin from each | `dataset.clue.relation.angle` |
-| Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference, including the material a CadQuery operation adds or removes (`DS-REQ-47`) | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
+| Comparison | comparison | `measurement(candidate) comparator measurement(reference_member)` | a reference set from a filtered, earlier-clue, or aggregated reference, including a CadQuery operation's added or removed material (`DS-REQ-47`) | the two measured values must differ by at least the clear-case margin; the reference value is not a cut | `dataset.clue.comparison` |
 | Provenance | provenance | the candidate was created by the typed operation or CadQuery profile expression | none | exact expression equality | `dataset.clue.provenance.operation`, `dataset.clue.provenance.profile` |
 
 **A fact names only a labelled value.** A categorical feature, a filtered
@@ -728,7 +728,7 @@ condition mechanisms are:
 | Face position | a face touching one bounding-box extreme | `P0-W4a` |
 | Face direction | a face facing an axis, or whose outward normal is a stated angle from it | `P0-W4b` |
 | Measured value | a face, edge, or region whose stated measurement compares to a stated value or range | `P0-W4b` |
-| Region sign | the material a CadQuery operation adds, or the material it removes (`DS-REQ-47`) | `P0-W4b` |
+| Region sign | a CadQuery operation's added material, or its removed material (`DS-REQ-47`) | `P0-W4b` |
 | Earlier clue | the set an earlier clue left (`selected_in_earlier_clue`) | `P0-W4b` |
 | Named reference set | the declared set by label (`named_reference_set`) | `P1-W7` |
 

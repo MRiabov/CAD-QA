@@ -154,8 +154,8 @@ TRANSFORM:
   `clue_reduction_form`:
   `filtered, selected_in_earlier_clue, aggregated, or cross_state`; a clue with
   no reference has no form
-- a region reference carries `region_sign` (`added` or `removed`) and is the
-  material a CadQuery operation adds/removes; a region target carries the same
+- a region reference carries `region_sign` (`added` or `removed`) and is a
+  CadQuery operation's added/removed material; a region target carries the same
   sign on `TargetBinding`, so `04` renders "added material"/"removed material"
   and never "region" (`DS-REQ-47`); a region binding with no sign is rejected
 - no task uses these combinations: property with any reduction form; comparison

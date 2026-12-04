@@ -411,7 +411,7 @@ type BindingRef struct {
 	// set by this label; the declaration is carried on TaskDefinition.
 	ReferenceSetLabel *string `json:"reference_set_label,omitempty" parquet:"reference_set_label,optional"`
 	// RegionSign is added or removed for a region reference. The prompt renders
-	// the material a CadQuery operation adds or removes (DS-REQ-47).
+	// a CadQuery operation's added or removed material (DS-REQ-47).
 	RegionSign      *RegionSign       `json:"region_sign,omitempty" parquet:"region_sign,optional"`
 	FaceSurfaceKind *string           `json:"face_surface_kind"  parquet:"face_surface_kind,optional"`
 	Position        *string           `json:"position"           parquet:"position,optional"`

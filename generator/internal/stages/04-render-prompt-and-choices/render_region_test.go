@@ -199,12 +199,33 @@ func Test04RegionMaterialPhrase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("render clue: %v", err)
 	}
-	want := "The length centroid X coordinate of the target edge is greater than the center of mass X coordinate of the material a CadQuery operation removes whose center of mass Y coordinate is less than 52.5."
+	want := "The length centroid X coordinate of the target edge is greater than the center of mass X coordinate of a CadQuery operation's removed material whose center of mass Y coordinate is less than 52.5."
 	if rendered != want {
 		t.Fatalf("clue = %q, want %q", rendered, want)
 	}
 	if strings.Contains(rendered, "region") {
 		t.Fatalf("region reference clue says region: %q", rendered)
+	}
+	if strings.Contains(rendered, "the material a CadQuery operation") {
+		t.Fatalf("region reference fronted the definite mass noun: %q", rendered)
+	}
+
+	several := clue
+	several.Result = iocontracts.ClueResult{EvidenceRefs: evidenceRefs(3)}
+	renderedSeveral, err := renderClue(dataset, iocontracts.TargetEdge, iocontracts.TargetBinding{}, several, 0, nil)
+	if err != nil {
+		t.Fatalf("render several-member clue: %v", err)
+	}
+	if renderedSeveral != want {
+		t.Fatalf("several-member clue = %q, want %q", renderedSeveral, want)
+	}
+
+	added, err := regionMaterialPhrase(dataset, regionReference(iocontracts.RegionAdded, nil))
+	if err != nil {
+		t.Fatalf("render added material: %v", err)
+	}
+	if added != "a CadQuery operation's added material" {
+		t.Fatalf("added material phrase = %q, want %q", added, "a CadQuery operation's added material")
 	}
 }
 

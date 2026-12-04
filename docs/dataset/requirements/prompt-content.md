@@ -153,15 +153,18 @@ adds the material-words paragraph to the same conventions block:
 > them added 125 - 8 = 117 cubic millimetres of material.
 
 The paragraph defines the two material words once, as a set difference, so `the
-target added material` and `the material a CadQuery operation removes` read as
+target added material` and `a CadQuery operation's removed material` read as
 the geometry one operation adds or removes against the state before it, not as
 the whole program or the final solid. The definition names the before and after
 states instead of repeating the verb it defines, because "the material a
-CadQuery operation adds" defined added material circularly. The example fixes
-the two states and shows the subtraction, so a reader sees that added material
-is not the volume of the new body. It is rendered when the target category is
-region or any clue reference carries a region sign; no other prompt gains it.
-The target's sign selects the phrase, not the paragraph (`DS-REQ-47`).
+CadQuery operation adds" was circular. The reference's indefinite determiner is
+on the operation, so a condition on the material's center of mass or volume is
+read per operation, not over the union of every operation's material. The
+example fixes the two states and shows the subtraction, so a reader sees that
+added material is not the volume of the new body. It is rendered when the target
+category is region or any clue reference carries a region sign; no other prompt
+gains it. The target's sign selects the phrase, not the paragraph
+(`DS-REQ-47`).
 
 **Material-volume sign.** A `Volume` answer over added or removed material adds
 one sentence to the same conventions block:
@@ -420,11 +423,13 @@ named reference set, declared and narrowed by its own set clues
 (`task-structure.md` §2.2 and Q10); it is not a second condition in one
 reference.
 
-A region reference is named by the material it is: "the material a CadQuery
-operation adds" or "the material a CadQuery operation removes", never "a
-region". It accepts one condition, such as "whose center of mass Y coordinate is
-less than 52.5". The condition is read existentially when the set has several
-members.
+A region reference is named by the material it is: "a CadQuery operation's added
+material" or "a CadQuery operation's removed material", never "a region". It
+accepts one condition, such as "whose center of mass Y coordinate is less than
+52.5". The indefinite determiner binds the operation, so the condition is read
+existentially over operations and per operation; "the material a CadQuery
+operation removes" would front a definite mass noun that a reader can take as
+the union of every operation's material.
 
 A centroid is named by the measure it is: "area centroid" for a face, "length
 centroid" for an edge, the vertex's own "X/Y/Z coordinate", and "center of
@@ -445,13 +450,16 @@ degrees selects a cone of them, and 90 degrees selects every planar face and is
 therefore not a clue. A threshold sits between two candidate values, at least
 the clear-case margin from each (`graph-content.md` section 4.2).
 
-Every rendered noun phrase takes its determiner from what its description
-selects in the program: `the` for exactly one element, the indefinite article
-(`a` or `an`, by the first sound of the phrase) for a condition that selects
-several, and the plural for a set bound by an earlier clue. No template supplies
-an article. A region reference is a mass noun: it stays "the material a CadQuery
-operation adds/removes" whatever the set size, and its condition follows as
-"whose ...".
+Every rendered noun phrase takes its determiner from the noun it quantifies:
+`the` for exactly one element, the indefinite article (`a` or `an`, by the first
+sound of the phrase) for a condition that selects several, and the plural for a
+set bound by an earlier clue. No template supplies an article. A region
+reference is the exception because its determiner is on the operation: "a
+CadQuery operation's added/removed material" states an existential condition
+over operations whatever the region set's size, and its condition follows as
+"whose ...". "The material a CadQuery operation removes" would front a definite
+mass noun, which a reader can take as the union of every operation's material,
+so the condition would land on the union instead of one operation.
 
 An operation, CadQuery profile, or CadQuery workplane description takes `the`
 only when it selects exactly one element of its category in the program. Two

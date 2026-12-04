@@ -172,12 +172,20 @@ numbers are the citation keys and never change meaning.
   satisfies it; "every" is stated and never implied. Only the task target
   binding resolves to exactly one entity. The field is `clue_reduction_form`;
   "clue operand form" is retired.
-- **Consequences:** The article follows the set: `a` for a condition, `the` plus
-  a plural for an earlier clue, and `the` for a description only when it selects
-  exactly one element of its category in the program. The typed binding carries
-  the set expression, not a resolved entity (`MC-50`). Pair emission emits every
-  member of a reference class up to one bound, so a set-valued reference reads a
-  pair measurement (`DS-REQ-37`).
+- **Consequences:** The determiner belongs to the quantified noun. For a
+  count-noun category, `a` states an existential condition, `the` plus a plural
+  names a set bound by an earlier clue, and `the` names a description only when
+  it selects exactly one element of its category in the program. A region
+  reference quantifies the operation, not the material: **a CadQuery operation's
+  added material** states an existential condition over operations, and the
+  material is definite within the operation (`DS-REQ-47`). A region reference
+  never varies its determiner with the reference-set size. The phrase quantifies
+  the operation, not the number of regions, `a material` is not a grammatical
+  indefinite, and a `the`/`a` swap would assert a uniqueness the phrase does not
+  have. The typed binding carries the set expression, not a resolved entity
+  (`MC-50`). Pair emission
+  emits every member of a reference class up to one bound, so a set-valued
+  reference reads a pair measurement (`DS-REQ-37`).
 
 ## DS-REQ-30 — A face direction is continuous; the graph stores the outward normal
 
@@ -1154,9 +1162,12 @@ numbers are the citation keys and never change meaning.
 - **Decision:** The prompt never says "region". A region target is
   **the target added material** or **the target removed material**, chosen from
   the region target's sign. A region reference is
-  **the material a CadQuery operation adds** or
-  **the material a CadQuery operation removes**. A region reference carries at
-  most one condition, like every other reference. A region is eligible only when
+  **a CadQuery operation's added material** or
+  **a CadQuery operation's removed material**. The indefinite article binds the
+  operation, so the reference is existential over operations and its condition
+  is read per operation, never over the union of every operation's material. A
+  region reference carries at most one condition, like every other reference. A
+  region is eligible only when
   its operation's after state is the final solid state or an ancestor of it; a
   tool body that no final state contains is not a region candidate. Every
   centroid is rendered by its own measure: **area centroid** for a face,
@@ -1193,6 +1204,14 @@ numbers are the citation keys and never change meaning.
   is prompt copy, not task data: it names no variable and cannot be read as the
   program under test. The prompt version was `cadqa_prompt_v36` at acceptance;
   `prompt-content.md` §1.1 owns the paragraph and `prompts.yaml` owns its copy.
+- **Amended 2026-12-04:** the reference phrase moved from **the material a
+  CadQuery operation adds/removes** to **a CadQuery operation's added/removed
+  material**. The earlier phrase fronted a definite mass noun, so a reader can
+  take it as the union of every operation's material; a condition then lands on
+  that union's center of mass or volume instead of one operation's. The
+  possessive puts the existential determiner on the operation and keeps the
+  condition per operation. The target phrases and the material-words paragraph
+  are unchanged. The prompt version becomes `cadqa_prompt_v40`.
 
 ---
 

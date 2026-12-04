@@ -20,13 +20,17 @@ A form appears under the release scope that defines it. P0 is the first release;
 P1 and P2 are defined but have not shipped. `missing: …` means no phrase exists
 at that scope, and the entry names what is absent.
 
-**Reading the phrase column.** The article is chosen at render time from what
-the description selects in the program: `the` for exactly one element, the
-indefinite article (`a` or `an`, by the first sound of the phrase) for a
-condition that selects several. The examples use `a` because they are forms, not
-program text. A set bound by an earlier clue is plural. The target table is the
-question shell: it identifies the category and the state scope, not a condition
-(see [The task target](#the-task-target)).
+**Reading the phrase column.** The determiner belongs to the quantified noun,
+and it is chosen at render time from what that noun's description selects in the
+program: `the` for exactly one element, the indefinite article (`a` or `an`, by
+the first sound of the phrase) for a condition that selects several. The
+examples use `a` because they are forms, not program text. A set bound by an
+earlier clue is plural. A region reference is the exception: its determiner is
+on the operation (`a CadQuery operation's ...`), so it states an existential
+condition over operations and does not change with the region set's size
+(`DS-REQ-47`). The target table is the question shell: it identifies the
+category and the state scope, not a condition (see
+[The task target](#the-task-target)).
 
 ## P0
 
@@ -197,8 +201,8 @@ operation, **removed material** for a `remove_material` operation.
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
 | Target | the target added material / the target removed material | What is the volume of the target removed material? | the target's material sign is known |
-| Reference, added | the material a CadQuery operation adds | the material a CadQuery operation adds whose center of mass Z coordinate is greater than 2 | one condition at most |
-| Reference, removed | the material a CadQuery operation removes | the material a CadQuery operation removes whose center of mass Y coordinate is less than 52.5 | one condition at most |
+| Reference, added | a CadQuery operation's added material | a CadQuery operation's added material whose center of mass Z coordinate is greater than 2 | one condition at most |
+| Reference, removed | a CadQuery operation's removed material | a CadQuery operation's removed material whose center of mass Y coordinate is less than 52.5 | one condition at most |
 
 The prompt's frame convention defines the two material words once: added
 material is the material a CadQuery operation's result contains that the state
@@ -208,7 +212,10 @@ A region is a candidate only when its operation's after state is the final
 solid state or an ancestor of it. A tool body that no final state contains is
 not a region candidate. The candidate set is every eligible region of the
 requested sign; a reference states at most one condition over it, and the
-condition is read existentially when the set has several members. A region
+condition is read existentially when the set has several members. A CadQuery
+operation's removed material names one operation's material change, so the
+condition is read per operation; it is not the union of every operation's
+material, whose center of mass and volume are different quantities. A region
 target asks for its volume or center of mass, and carries the narrowing
 condition when no clue does (`task-structure.md` section 2.1).
 

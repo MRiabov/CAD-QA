@@ -166,10 +166,12 @@ binds no named set; the clue list is then one flat numbered list.
   largest of the faces in R1` or `the second largest of the faces in R1` over a
   named reference set. A `cross_state` reference is not a P0 or P1 render and
   stops the render.
-- A region reference is the mass noun **the material a CadQuery operation adds**
-  or **the material a CadQuery operation removes**, selected by
-  `BindingRef.region_sign`; it keeps that determiner whatever the bound-set
-  size, and its one condition follows as `whose ...`. It never renders "region".
+- A region reference is **a CadQuery operation's added material** or
+  **a CadQuery operation's removed material**, selected by
+  `BindingRef.region_sign`; the indefinite determiner binds the operation, so
+  the phrase is the same whatever the bound-set size, its one condition follows
+  as `whose ...`, and the condition is read per operation, never over the union
+  of every operation's material. It never renders "region".
 - A centroid reading names its measure through the `label.metric` row keyed
   `centroid_<axis>_<category>`: **area centroid** for a face,
   **length centroid** for an edge, the vertex's own **X/Y/Z coordinate**, and

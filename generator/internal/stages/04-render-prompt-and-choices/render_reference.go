@@ -384,9 +384,11 @@ func indefiniteArticle(phrase string) string {
 	}
 }
 
-// regionMaterialPhrase renders a region reference as the material a CadQuery
-// operation adds or removes. It is a mass noun, so the determiner does not
-// follow the bound-set size. Its one condition follows as "whose ...".
+// regionMaterialPhrase renders a region reference as a CadQuery operation's
+// added or removed material. The indefinite determiner binds the operation, so
+// the phrase does not follow the bound-set size and its condition is read per
+// operation, not over the union of every operation's material. Its one
+// condition follows as "whose ...".
 func regionMaterialPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef) (string, error) {
 	if binding.RegionSign == nil {
 		return "", errors.New("a region reference has no region sign")

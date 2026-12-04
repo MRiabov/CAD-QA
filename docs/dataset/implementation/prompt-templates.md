@@ -222,8 +222,8 @@ The allowed forms are:
   `face whose area is greater than 10`;
 - `<category> touching the <position> of the axis-aligned bounding box`, such as
   `face touching the top of the axis-aligned bounding box`;
-- `the material a CadQuery operation adds` or `the material a CadQuery operation
-  removes` for a region reference (`DS-REQ-47`);
+- `a CadQuery operation's added material` or `a CadQuery operation's removed
+  material` for a region reference (`DS-REQ-47`);
 - `<categories> from clue N` for an earlier clue's result;
 - `the <extreme> of the faces from clue N`, such as
   `the largest of the faces from clue 1`, for an `aggregated` face reference
@@ -238,10 +238,12 @@ sound of the phrase, as `edge` takes `an` and `face` takes `a`. It uses the
 presentation position, not the canonical position, for that plural (`TG-7`). A
 reference never uses a position as a proper noun ("the top face"); the touching
 form above is the condition. The template never builds a reference from a graph
-identifier. A region reference is the exception to the set-size article: it is
-the mass noun **the material a CadQuery operation adds/removes** whatever the
-set size, and its one condition follows as `whose ...` (`DS-REQ-47`). The graph
-noun "region" is never rendered.
+identifier. A region reference is the exception to the set-size article: its
+determiner is on the operation, so it is **a CadQuery operation's added/removed
+material** whatever the region set size, and its one condition follows as
+`whose ...` (`DS-REQ-47`). The indefinite `a` states the existential over
+operations, and the condition is per operation, never over the union of every
+operation's material. The graph noun "region" is never rendered.
 
 The phrase grammar is renderer code, not a template group (`DS-ADR-26`). The
 determiner, the condition connector, and the `from clue N` form are a closed
@@ -423,7 +425,11 @@ wording and template additions, not a schema change, and they ship as
 face–face or face–axis angle clue or answer, so a prompt states that a face
 angle uses outward normals and a curved face is not part of it. It is a template
 addition and wording change, not a schema change, and ships as
-`cadqa_prompt_v39`.
+`cadqa_prompt_v39`. The region reference phrase moves from `the material a
+CadQuery operation adds/removes` to `a CadQuery operation's added/removed
+material`, because the definite mass noun can be read as the union of every
+operation's material. It is a wording change, not a schema change, and ships as
+`cadqa_prompt_v40`.
 
 ## 6. Templates and selection
 

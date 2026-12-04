@@ -108,7 +108,7 @@
       "order": 4,
       "clue_type": "comparison",
       "clue_reduction_form": "filtered",
-      "statement": "The Z coordinate of the target vertex is greater than the center of mass Z coordinate of the material a CadQuery operation removes whose center of mass Z coordinate is greater than 2.911.",
+      "statement": "The Z coordinate of the target vertex is greater than the center of mass Z coordinate of a CadQuery operation's removed material whose center of mass Z coordinate is greater than 2.911.",
       "check": {
         "predicate_kind": "comparison",
         "measurement": "centroid_z",
@@ -132,7 +132,7 @@
       "order": 5,
       "clue_type": "comparison",
       "clue_reduction_form": "filtered",
-      "statement": "The Y coordinate of the target vertex is less than the center of mass Y coordinate of the material a CadQuery operation removes whose center of mass Y coordinate is less than -4.",
+      "statement": "The Y coordinate of the target vertex is less than the center of mass Y coordinate of a CadQuery operation's removed material whose center of mass Y coordinate is less than -4.",
       "check": {
         "predicate_kind": "comparison",
         "measurement": "centroid_y",

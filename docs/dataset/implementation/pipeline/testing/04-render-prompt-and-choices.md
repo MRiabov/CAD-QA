@@ -124,11 +124,13 @@ the answer value does not appear in the question.
 
 `test_04_region_material_phrase` — a region target renders "the target added
 material" or "the target removed material" from `TargetBinding.region_sign`, and
-a region reference renders "the material a CadQuery operation adds/removes" from
+a region reference renders "a CadQuery operation's added/removed material" from
 `BindingRef.region_sign`. The rendered prompt contains no "region", the region
-reference keeps "the material ..." for a one-member and a several-member set,
-and a region target or reference with no sign stops the render as a `03b`
-defect.
+reference keeps that phrase for a one-member and a several-member set, its
+condition follows as "whose ...", and a region target or reference with no sign
+stops the render as a `03b` defect. A test pins that the phrase is not the
+definite "the material a CadQuery operation adds/removes", whose condition a
+reader can take as the union of every operation's material.
 
 `test_04_multi_body_convention` — a definition with
 `target_state_multi_body=true` renders "The solid state is a compound of several

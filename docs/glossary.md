@@ -233,9 +233,9 @@ The geometry a CAD feature removes. `In code:` `void_region`.
 
 The prompt-facing name for a CAD feature-added or feature-removed region
 (`DS-REQ-47`). A region target is **the target added material** or **the target
-removed material**; a region reference is **the material a CadQuery operation
-adds** or **the material a CadQuery operation removes**. The prompt never uses
-the graph noun "region".
+removed material**; a region reference is **a CadQuery operation's added
+material** or **a CadQuery operation's removed material**. The prompt never
+uses the graph noun "region".
 
 ---
 

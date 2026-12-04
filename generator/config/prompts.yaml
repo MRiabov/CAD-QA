@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 14
-version: cadqa_prompt_v39
+version: cadqa_prompt_v40
 
 namespaces:
   dataset:
@@ -63,10 +63,12 @@ namespaces:
         cadquery_selector_result: "CadQuery selector results"
 
       # Display copy for a region reference. The prompt names the material, not
-      # the graph noun (DS-REQ-47).
+      # the graph noun (DS-REQ-47). The indefinite determiner binds the
+      # operation, so the condition is read per operation, not over the union
+      # of every operation's material.
       region_material:
-        added: "the material a CadQuery operation adds"
-        removed: "the material a CadQuery operation removes"
+        added: "a CadQuery operation's added material"
+        removed: "a CadQuery operation's removed material"
 
       # Display copy for the centroid an identity choice reports. The measure
       # follows the category, never a bare "centroid" (DS-REQ-47).

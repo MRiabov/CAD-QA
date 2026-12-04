@@ -110,10 +110,11 @@ TRANSFORM:
   a member-level read selects the plural `label.category_plural` row
   (`the faces in R1`), and a member-level binding routed through the singular
   builder stops the render (`prompt-content.md` §4.3)
-- a region reference is the mass noun "the material a CadQuery operation adds"
-  or "the material a CadQuery operation removes", selected by
-  `BindingRef.region_sign`, with its one condition following as "whose ...";
-  never render "region"
+- a region reference is "a CadQuery operation's added material" or "a CadQuery
+  operation's removed material", selected by `BindingRef.region_sign`; the
+  determiner binds the operation, so the phrase does not follow the bound-set
+  size, the condition is per operation and never over the union of every
+  operation's material, and the render never says "region"
 - a centroid reading names its measure through the `label.metric` row keyed
   `centroid_<axis>_<category>`: area centroid for a face, length centroid for an
   edge, the vertex's own coordinate, center of mass for added or removed
