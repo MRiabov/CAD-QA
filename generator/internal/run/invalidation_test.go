@@ -263,7 +263,7 @@ func TestDevRecomputeDecisionReadsTheProvenanceAndStates(t *testing.T) {
 		PipelineStage:          iocontracts.Stem02bExecuteCadQuery,
 		UnitKey:                "unit",
 		ArtifactIdentitySHA256: "identity",
-		SchemaVersion:          "cadqa-runtime-v3",
+		SchemaVersion:          "cadqa-runtime-v4",
 		GeneratorVersion:       "test",
 		Complete:               true,
 	}); err != nil {

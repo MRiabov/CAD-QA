@@ -59,10 +59,17 @@ TRANSFORM:
   matches is success; a CadQuery selector exception rejects the program
 - capture one `CadFeatureSolidStateEffectDelta` per operation:
   `operation_id, before_state_id, after_state_id, volume change, bounding-box change, topology counts`
-- capture one `Region` per added or removed material:
-  `region_id, operation_id, region_sign, before_state_id, after_state_id, volume, area, bbox, centroid`;
-  the region solid is the after state for `construction`, after minus before for
-  `add_material`, and before minus after for `remove_material`
+- capture one `Region` per solid state producing operation with a non-zero
+  measured volume change, plus one per first state:
+  `region_id, operation_id, region_sign, before_state_id, after_state_id,
+  volume, area, bbox, centroid`;
+  the sign is the direction of the material difference, not the AST feature
+  kind; a first state is the after state and is `added`, a positive change
+  prefers after minus before and is `added`, and a negative change prefers
+  before minus after and is `removed`; when the preferred difference has no
+  solid and the opposite does, the opposite is the region; this includes a
+  material-changing `modify` such as a `fillet`, `chamfer`, `shell`, `split`,
+  or `intersect`
 - capture one `ProfileArea` per closed CadQuery profile:
   `profile_id, operation_id, area, kernel_call`; the area is the face built
   from the wires that lie on the closing call's CadQuery workplane, so a wire a

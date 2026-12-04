@@ -15,7 +15,7 @@ import (
 const ASTSchemaVersion = "cadqa-ast-v3"
 
 // RuntimeSchemaVersion is the 02b schema version.
-const RuntimeSchemaVersion = "cadqa-runtime-v3"
+const RuntimeSchemaVersion = "cadqa-runtime-v4"
 
 // CanonicalizationVersion is the extraction canonicalization version.
 const CanonicalizationVersion = "cadqa-extract-canonicalization-v1"

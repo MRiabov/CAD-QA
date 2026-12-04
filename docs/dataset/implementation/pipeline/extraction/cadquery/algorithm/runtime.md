@@ -265,10 +265,13 @@ drop the state.
 
 For every solid state producing operation with a state:
 
-- `region_sign` is `added` for `add_material` or `construction`, `removed` for
-  `remove_material`, and there is no region for `modify`.
-- The region solid is the after state for `construction`, `after - before` for
-  `add_material`, and `before - after` for `remove_material`. A boolean failure
+- `region_sign` is the sign of the measured `volume_change`, not the AST
+  feature kind. A first state is `added`; a positive change is `added`; a
+  negative change is `removed`; a zero change has no region. This includes a
+  material-changing `modify` such as `fillet`, `chamfer`, `shell`, `split`, or
+  `intersect`; a volume-preserving transform or `clean` has no region.
+- The region solid is the after state for a first state, `after - before` for a
+  positive change, and `before - after` for a negative change. A boolean failure
   is a `geometry_capture` failure.
 - The row carries the region solid's `volume`, `area` (total surface area),
   `bounding_box`, and `centroid`, and

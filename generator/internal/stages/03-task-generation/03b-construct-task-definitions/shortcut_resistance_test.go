@@ -29,7 +29,7 @@ func shortcutGraph(t *testing.T, operations ...shortcutFixtureOperation) (*graph
 		programSHA256: "shortcut-fixture",
 		identity:      "shortcut-fixture-graph",
 		runtimeHash:   "shortcut-fixture-runtime",
-		schemaVersion: "cadqa-graph-v4",
+		schemaVersion: "cadqa-graph-v5",
 		nodes:         map[uuid.UUID]iocontracts.CADGraphEntity{},
 		byEntityType:  map[iocontracts.CADGraphEntityType][]uuid.UUID{},
 		forward:       map[relationKey][]uuid.UUID{},
@@ -46,7 +46,7 @@ func shortcutGraph(t *testing.T, operations ...shortcutFixtureOperation) (*graph
 		stateKey := uuid.NewSHA1(uuid.NameSpaceOID, []byte(programID+"|state|"+stateID))
 		operationNode := iocontracts.CADGraphEntity{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v4",
+			GraphSchemaVersion: "cadqa-graph-v5",
 			EntityKey:          operationKey,
 			EntityType:         iocontracts.CADGraphEntityOperation,
 			LocalID:            operationID,
@@ -61,7 +61,7 @@ func shortcutGraph(t *testing.T, operations ...shortcutFixtureOperation) (*graph
 		}
 		stateNode := iocontracts.CADGraphEntity{
 			ProgramID:          programID,
-			GraphSchemaVersion: "cadqa-graph-v4",
+			GraphSchemaVersion: "cadqa-graph-v5",
 			EntityKey:          stateKey,
 			EntityType:         iocontracts.CADGraphEntitySolidState,
 			LocalID:            stateID,
@@ -190,7 +190,7 @@ func Test03bShortcutResistanceSubjectStates(t *testing.T) {
 		faceKey := uuid.NewSHA1(uuid.NameSpaceOID, []byte(graph.programID+"|face|1"))
 		graph.nodes[faceKey] = iocontracts.CADGraphEntity{
 			ProgramID:          graph.programID,
-			GraphSchemaVersion: "cadqa-graph-v4",
+			GraphSchemaVersion: "cadqa-graph-v5",
 			EntityKey:          faceKey,
 			EntityType:         iocontracts.CADGraphEntityFace,
 			LocalID:            faceID,
@@ -210,7 +210,7 @@ func Test03bShortcutResistanceSubjectStates(t *testing.T) {
 		featureKey := uuid.NewSHA1(uuid.NameSpaceOID, []byte(graph.programID+"|feature|"+featureID))
 		graph.nodes[featureKey] = iocontracts.CADGraphEntity{
 			ProgramID:          graph.programID,
-			GraphSchemaVersion: "cadqa-graph-v4",
+			GraphSchemaVersion: "cadqa-graph-v5",
 			EntityKey:          featureKey,
 			EntityType:         iocontracts.CADGraphEntityFeature,
 			LocalID:            featureID,

@@ -149,23 +149,19 @@ func expectedCountsForScope(records extraction, scope iocontracts.Implementation
 	stateOperations := int64(0)
 	adds, removes := int64(0), int64(0)
 	cadQueryProfileUses, cadQueryWorkplaneUses := int64(0), int64(0)
-	regionOperations := map[string]bool{}
 	for _, region := range records.Regions {
-		regionOperations[region.OperationID] = true
+		switch iocontracts.RegionSign(region.RegionSign) {
+		case iocontracts.RegionAdded:
+			adds++
+		case iocontracts.RegionRemoved:
+			removes++
+		}
 	}
 	for _, operation := range records.Ops {
 		if !operation.IsStateProducing {
 			continue
 		}
 		stateOperations++
-		if operation.FeatureKind != nil && regionOperations[operation.OperationID] {
-			switch *operation.FeatureKind {
-			case "add_material", "construction":
-				adds++
-			case "remove_material":
-				removes++
-			}
-		}
 		chain := chainOf(records, operation)
 		cadQueryProfileUses += int64(len(chain.cadQueryProfileIDs))
 		if chain.cadQueryWorkplaneID != "" {

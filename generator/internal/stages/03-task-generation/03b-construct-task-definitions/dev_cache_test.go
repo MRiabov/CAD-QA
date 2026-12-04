@@ -97,7 +97,7 @@ func devTestRows(graphIdentity string) programGraphRows {
 	}
 	state := iocontracts.CADGraphEntity{
 		ProgramID:          programID,
-		GraphSchemaVersion: "cadqa-graph-v4",
+		GraphSchemaVersion: "cadqa-graph-v5",
 		EntityKey:          uuid.New(),
 		EntityType:         iocontracts.CADGraphEntitySolidState,
 		LocalID:            stateID,

@@ -31,6 +31,11 @@ table is in [`pipeline.md`](../algorithm/pipeline.md). Runtime material change
 and topology change are measured in
 [`cadquery/features/effects.md`](../../cadquery/features/effects.md).
 
+`feature_kind` does not determine the region sign. `02b` derives the sign from
+the measured volume change and writes a region for every non-zero change,
+including a `modify` such as `fillet`, `chamfer`, `shell`, `split`, or
+`intersect`; a zero change has no region (`EX-36`).
+
 `feature_kind` and `solid_kind` are present exactly when
 `is_state_producing` is true. Every operation that produces no solid state
 carries neither field: `transformed`, `newObject`, `add`, `tag`, and `toPending`

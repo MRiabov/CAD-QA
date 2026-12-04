@@ -23,10 +23,10 @@ TRANSFORM:
 - copy the `runtime_regions` volume, area, bounding box, and centroid into the
   matching `region` measurements, and the `runtime_profile_areas` area into the
   matching `cadquery_profile` measurement; a runtime region row creates its
-  region entity and material-change relation even when its volume rounds to
-  zero, and a closed profile requires its area row, or the graph is
-  `missing_required_measurement`; an operation with no region row has no region
-  and needs none
+  region entity and material-change relation for a non-zero measured change,
+  including a material-changing `modify` such as a `fillet` or `chamfer`; a
+  zero change has no row and needs none; a closed profile requires its area row,
+  or the graph is `missing_required_measurement`
 - set the region attribute `in_final_chain` from the runtime effect chain: true
   when the region's after state is the final solid state or an ancestor of it,
   false for a tool body that no final state contains (`DS-REQ-47`)

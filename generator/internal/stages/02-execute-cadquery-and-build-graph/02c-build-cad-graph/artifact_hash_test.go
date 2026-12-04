@@ -35,7 +35,7 @@ func TestArtifactSHA256IsPinned(t *testing.T) {
 			CadQueryScript: &iocontracts.CadQueryScriptAttributes{
 				ProgramSHA256:                 strings.Repeat("a", 64),
 				NormalizationVersion:          "1",
-				ExtractorVersion:              "7",
+				ExtractorVersion:              "8",
 				RuntimeExtractionResultSHA256: strings.Repeat("b", 64),
 				GraphIdentitySHA256:           strings.Repeat("c", 64),
 			},
@@ -75,7 +75,7 @@ func TestArtifactSHA256IsPinned(t *testing.T) {
 		},
 	}}
 
-	if got, want := ArtifactSHA256(nodes, relations, measurements), iocontracts.Sha256("3445dce11d855b116d84c984b56d0c6285fc2f2dd40a7d0dd870cd6e38cfc362"); got != want {
+	if got, want := ArtifactSHA256(nodes, relations, measurements), iocontracts.Sha256("9869043f260029b53dd191e47004e254bb0129d196a56b1dc25540a67b3c6d98"); got != want {
 		t.Fatalf("graph artifact hash = %s, want %s", got, want)
 	}
 }

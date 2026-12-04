@@ -195,8 +195,11 @@ frame is rejected (`DS-REQ-49`).
 ### A region
 
 The graph noun "region" is never rendered (`DS-REQ-47`). A region is named by
-the material it is: **added material** for an `add_material` or `construction`
-operation, **removed material** for a `remove_material` operation.
+the material it is: **added material** for a positive material change,
+**removed material** for a negative change. The AST feature kind is not the
+sign; a `modify` such as a `fillet`, `chamfer`, `shell`, `split`, or
+`intersect` that changes material is a region like any other operation
+(`EX-36`).
 
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|

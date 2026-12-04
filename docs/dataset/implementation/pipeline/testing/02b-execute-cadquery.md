@@ -29,12 +29,21 @@ the reader `02c` build CAD graph uses.
   `selected_entity_ids` and `count` agree with the entity table.
 - `effect_deltas` has one row per operation, with the before and after state ids
   and the measured volume, bounding-box, and topology deltas.
-- `regions` has one row per added or removed region, with a positive volume, a
-  surface area, a bounding box, and a centroid measured from the region solid;
-  the box adds one and the cut removes one. `profile_areas` has one row per
-  closed CadQuery profile, and its area equals the kernel area of the face built
-  from the sketch's whole pending wire set.
+- `regions` has one row per non-zero measured material change, with a positive
+  volume, a surface area, a bounding box, and a centroid measured from the
+  region solid; the box adds one and the cut removes one. A fillet or chamfer
+  that removes material has a `removed` row even though its AST feature kind is
+  `modify`, a concave fillet that adds material has an `added` row, and a
+  transform or `clean` that changes no material has no row.
+  `profile_areas` has one row per closed CadQuery profile, and its area equals
+  the kernel area of the face built from the sketch's whole pending wire set.
 - `final_state_id` names the last solid-producing state.
+
+`test_02b_modify_region_signs` — a box chamfered on a convex edge emits a
+`removed` region whose volume is the measured change, a fillet on a concave
+edge emits an `added` region, a volume-preserving rotate emits no region, and a
+zero-change operation emits no row. The sign is the measured change's sign; the
+AST feature kind is `modify` in the first three cases.
 
 `test_02b_point_probes_are_reproducible` — for every `point_probes` row,
 recompute `is_inside(state, point)` and compare the classification, and

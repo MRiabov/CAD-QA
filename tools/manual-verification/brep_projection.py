@@ -36,7 +36,7 @@ from cadqa_dataset_generator.s02b_point_probes import (
     bindable_state_ids,
     capture_point_probes,
 )
-from cadqa_dataset_generator.s02b_regions import capture_region, region_sign
+from cadqa_dataset_generator.s02b_regions import capture_region
 from cadqa_dataset_generator.schemas import RUNTIME_TABLES
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -316,19 +316,16 @@ def reproject(
 
     for effect in rows["runtime_effects.parquet"]:
         operation = operations[effect["operation_id"]]
-        feature_kind = operation["feature_kind"]
-        if feature_kind is None or region_sign(feature_kind) is None:
-            continue
         before_state_id = effect["before_state_id"]
         region = capture_region(
             program_id=program_id,
             program_sha256=program_sha256,
             operation_id=operation["operation_id"],
-            feature_kind=feature_kind,
             before_state_id=before_state_id,
             before_shape=shapes[before_state_id] if before_state_id else None,
             after_state_id=effect["after_state_id"],
             after_shape=shapes[effect["after_state_id"]],
+            volume_change=effect["volume_change"],
         )
         if region is not None:
             re_rows["runtime_regions.parquet"].append(region)

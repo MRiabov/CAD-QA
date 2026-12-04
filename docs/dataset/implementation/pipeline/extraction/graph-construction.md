@@ -57,21 +57,28 @@ binding.
 6. Create CadQuery profile and CadQuery workplane CAD graph entities from the
    AST and runtime records. In P1, also create a CadQuery selector-result CAD
    graph entity for each runtime selector result.
-7. Create `region` CAD graph entities for solid state producing operations that
-   have a state:
-   - `added` for an operation whose `feature_kind` is `add_material` or
-     `construction`;
-   - `removed` for an operation whose `feature_kind` is `remove_material`;
-   - `modify` operations create no region.
-   A first state with no before state creates only the region implied by its
-   AST feature kind. An operation with no runtime region row is a `modify` for
-   region purposes: it keeps its AST feature kind but creates no region, no
-   `adds_material`/`removes_material` relation, and no region measurement. A
-   runtime region row is authoritative even when its volume rounds to zero, so a
-   non-empty sliver still creates its region. Set `in_final_chain` from the
-   runtime effect chain: true when the region's after state is the final solid
-   state or an ancestor of it, false for a tool body that no final state
-   contains (`DS-REQ-47`).
+7. Create one `region` CAD graph entity for every solid state producing
+   operation that has a runtime region row. The row's `region_sign` is the
+   direction of the material difference, not the AST feature kind:
+   - a first state with no before state is `added` and its region is the after
+     state;
+   - a positive measured change prefers `added` and the after state minus the
+     before state;
+   - a negative measured change prefers `removed` and the before state minus
+     the after state;
+   - a zero measured change has no region row.
+   When the preferred difference has no solid and the opposite does, the
+   opposite is the region and its sign; a compound receiver can be invalid, so
+   its change is not a reliable direction. This is the rule for `add_material`,
+   `remove_material`, `construction`, and every `modify` that changes material,
+   including `fillet`, `chamfer`, `shell`, `split`, and `intersect`. A transform
+   or `clean` that changes no material has no region. The AST feature kind stays
+   on the feature entity; the region sign is the measured difference. A
+   non-zero change with no runtime region row is a contract defect, and a zero
+   change with a row is the same. Set `in_final_chain` from the runtime effect
+   chain: true when the region's after state is the final solid state or an
+   ancestor of it, false for a tool body that no final state contains
+   (`DS-REQ-47`).
 8. Create one `point_probe` CAD graph entity for every runtime point probe. Copy
    the probe index, classification, and classifier; attach the probe point and
    distance as measurements.

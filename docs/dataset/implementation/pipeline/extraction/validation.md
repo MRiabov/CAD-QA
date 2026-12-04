@@ -79,7 +79,7 @@ AST extraction result.
 | Selectors | Every CadQuery selector result references a CadQuery selector in the AST extraction result and an existing state. |
 | CadQuery selector membership | Every selected entity ID exists in the referenced state's entity table; `count` equals the number of IDs. |
 | Effects | Every effect references existing before/after states; null before is allowed only for the first state. |
-| Regions | Every added or removed region references its operation and after state; its volume, area, bounding box, and centroid are measured from the region solid; a `modify` operation has no region. |
+| Regions | Every region references its operation and after state; its volume, area, bounding box, and centroid are measured from the region solid. The region sign is the sign of the operation's measured volume change, so a material-changing `modify` has one and a zero change has none. |
 | CadQuery profile areas | Every closed CadQuery profile has one area row measured from its whole pending wire set; a wire set the kernel cannot turn into a face is a `geometry_capture` failure; an open profile has no row. |
 | Workplanes | Every captured CadQuery workplane frame references an existing CadQuery workplane in the AST extraction result. |
 | Point probes | A probe index is `0` or `1`; when both indices survive, their `is_inside` labels differ. |

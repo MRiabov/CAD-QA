@@ -52,15 +52,15 @@ from cadqa_dataset_generator.s02b_point_probes import (
     capture_point_probes,
 )
 from cadqa_dataset_generator.s02b_profile_areas import capture_profile_area
-from cadqa_dataset_generator.s02b_regions import capture_region, region_sign
+from cadqa_dataset_generator.s02b_regions import capture_region
 from cadqa_dataset_generator.schemas import (
     FAILURE_RECORD,
     RUNTIME_TABLES,
 )
 
 PIPELINE_STAGE = "02b_execute_cadquery"
-RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v3"
-EXTRACTOR_VERSION = "7"
+RUNTIME_SCHEMA_VERSION = "cadqa-runtime-v4"
+EXTRACTOR_VERSION = "8"
 FAILURE_NAMESPACE = uuid.uuid5(
     uuid.NAMESPACE_URL, "https://github.com/MRiabov/CAD-QA/failure-record"
 )
@@ -840,22 +840,19 @@ def execute(
     operation_by_id = {row["operation_id"]: row for row in operations}
     for effect in rows["runtime_effects.parquet"]:
         operation = operation_by_id[effect["operation_id"]]
-        feature_kind = operation["feature_kind"]
-        if feature_kind is None or region_sign(feature_kind) is None:
-            continue
         before_state_id = effect["before_state_id"]
         try:
             region_row = capture_region(
                 program_id=program_id,
                 program_sha256=program_sha256,
                 operation_id=operation["operation_id"],
-                feature_kind=feature_kind,
                 before_state_id=before_state_id,
                 before_shape=(
                     state_shapes_by_id[before_state_id] if before_state_id else None
                 ),
                 after_state_id=effect["after_state_id"],
                 after_shape=state_shapes_by_id[effect["after_state_id"]],
+                volume_change=effect["volume_change"],
             )
         except Exception as exc:
             raise RuntimeFailure(

@@ -553,11 +553,14 @@ change bumps `runtime_schema_version`.
   solid or lies inside it. The programs are valid CadQuery; the rejection was
   the contract's, not the corpus's.
 - **Decision:** A volume-neutral operation writes no `runtime_regions` row and
-  is a `modify` for region purposes: it creates no region entity or
+  is volume-neutral for region purposes: it creates no region entity or
   material-change relation in `02c`, and keeps its AST feature classification.
   A boolean difference that is empty while the before and after volumes differ
-  is still a `geometry_capture` failure. A region row is authoritative, so a
-  non-empty difference whose volume rounds to zero keeps its region.
+  is still a `geometry_capture` failure. A region row is authoritative.
+  **Amended by `EX-36` (2026-12-04):** the sign is the measured change's sign,
+  and a change whose canonical volume rounds to zero is volume-neutral and has
+  no row. The sliver exception is withdrawn; a non-zero change always has a
+  region.
 - **Why:** The graph describes the material an operation changes; zero material
   has no region to describe, and a zero-volume row would lie about a bounding
   box and a centroid. The operation stays in the graph as an operation and a
@@ -686,6 +689,67 @@ change bumps `runtime_schema_version`.
   `graph_builder` to `8`, so the next `02c` pass rebuilds every graph.
   `selected_by` becomes a relation clue constructor, and the P1
   `cadquery-selector-result-chained-count` record is a constructor oracle.
+
+## EX-36 — A region sign is the measured change, not the AST feature kind
+
+- **Status:** accepted (owner, 2026-12-04).
+- **Context:** The 2026-12-04 canary task `13366dc7` asked for the volume of a
+  `cutBlind` region (`8,736`). The same program also has a final `fillet(1)`
+  whose removal is `127.948417` cubic millimetres. `02a` classifies the fillet
+  as `feature_kind = modify`; `02b::region_sign` returned no sign for `modify`,
+  so `02b` measured the fillet's `volume_change` in `runtime_effects` but wrote
+  no `runtime_regions` row. The prompt defines removed material as the state
+  difference for **a CadQuery operation**, so the fillet removal is removed
+  material by the rendered text, and its volume and centroid satisfy the
+  rendered clue chain alongside the gold. The constructor enumerates only
+  region entities, so its `answer_equivalence` check could not see the second
+  candidate; the task is non-unique. The same hole exists on the added side for
+  a fillet on a concave edge, and for `shell`, `split`, and `intersect`, which
+  are also `modify` operations that can change material.
+- **Decision:** A region is the material one solid state producing operation
+  changes. Its sign is the direction of the material difference; the measured
+  change chooses the preferred direction:
+  - a first state with no before state is `added` and its region is the after
+    state;
+  - a positive measured change is `added` and its region is the after state
+    minus the before state;
+  - a negative measured change is `removed` and its region is the before state
+    minus the after state;
+  - a change whose magnitude is below `1e-9` cubic millimetres is kernel
+    noise and is zero, and has no region.
+  `02b` applies this rule to every solid state producing operation, including a
+  `modify` such as `fillet`, `chamfer`, `shell`, `split`, or `intersect`.
+  The AST feature kind stays on the feature entity; it does not decide whether
+  a region exists and does not choose the sign. The measured change picks the
+  preferred direction; when that direction has no solid and the opposite does,
+  the opposite is the
+  region, because a compound receiver can be invalid and its volume change is
+  not a reliable direction. `02c` reads the runtime region row; the effect's
+  `volume_change` decides only whether a region is expected, and the row's sign
+  is authoritative. `02c` creates the region entity and the `adds_material` or
+  `removes_material` relation from that sign. A non-zero change without a row,
+  and a zero change with a row, reject the graph. `EX-31` continues to hold: a
+  volume-neutral operation has no region.
+- **Why:** The prompt's material words are a state difference over any CadQuery
+  operation, so the graph must expose every material-changing operation as a
+  region or the constructor's uniqueness check is blind to material the prompt
+  admits. The measured `volume_change` already exists on every effect; the graph
+  had the number but no entity. Deriving the sign from the measured change is
+  also the only rule that covers both directions of a concave or convex fillet
+  or chamfer without adding a feature kind per method.
+- **Consequences:** `runtime_schema_version` moves to `cadqa-runtime-v4`, the
+  runtime extractor to `8`, `GraphSchemaVersion` to `cadqa-graph-v5`,
+  `GraphRuleSetVersion` to `cadqa-graph-rules-w12`, and the graph builder to
+  `9`, so an existing run recomputes `02b` and `02c`. `02b` drops
+  `REGION_SIGN_BY_FEATURE_KIND` and `region_sign(feature_kind)`; `02c` drops
+  `regionSign(featureKind)` and the `volumeNeutralOperations` fallback. Region
+  candidate and reference sets grow by every material-changing `modify` on the
+  final chain. A task whose clue chain admits such a region now fails
+  `answer_equivalence` or needs a clue that excludes it; `13366dc7` is expected
+  to fail construction rather than ship non-unique. The `02b` test
+  `test_02b_modify_region_signs`, the `02c` tests
+  `TestModifyOperationRegions` and `TestMaterialRegionCompleteness`, and the
+  `03b` region tests carry the rule.
 
 ## Superseded decisions
 

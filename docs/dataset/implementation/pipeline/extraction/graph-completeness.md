@@ -81,7 +81,7 @@ must state that; the report does not claim capture completeness.
 | `cadquery_profile` | AST profile record | one per record |
 | `cadquery_workplane` | AST workplane record | one per record |
 | `cadquery_selector_result` (P1) | runtime selector result | one per result |
-| `region` | feature kind and captured state | `added` for `add_material` or `construction`, `removed` for `remove_material`, none for `modify` |
+| `region` | runtime region row | one per non-zero measured material change, plus one per first state; the sign is the sign of the measured change, not the AST feature kind |
 
 An alias has no CAD graph entity. It is resolved when the target binding is
 read.
@@ -111,8 +111,8 @@ the data or oracle that supplies the endpoints.
 | `endpoint_of` | edge_endpoint | edge | one per endpoint | `graph-construction.md` §Topology | runtime edge endpoint |
 | `selected_from` (P1) | cadquery_selector_result | solid_state | one | `graph-construction.md` §Selection | runtime selector result |
 | `selected_by` (P1) | face, edge, vertex | cadquery_selector_result | one per selected entity id | `graph-construction.md` §Selection | runtime selector result |
-| `adds_material` | feature | region | one when the feature kind is `add_material` or `construction` | `graph-construction.md` §Material change | AST classification |
-| `removes_material` | feature | region | one when the feature kind is `remove_material` | `graph-construction.md` §Material change | AST classification |
+| `adds_material` | feature | region | one per `added` region | `graph-construction.md` §Material change | runtime region sign |
+| `removes_material` | feature | region | one per `removed` region | `graph-construction.md` §Material change | runtime region sign |
 | `part_of` | region | feature | one per region | `graph-construction.md` §Material change | region derivation |
 
 `adjacent_to` is emitted once per unordered face pair. The persisted direction

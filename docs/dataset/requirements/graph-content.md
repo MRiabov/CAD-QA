@@ -62,8 +62,14 @@ wire. A construction sketch adds no wire and is not a CadQuery profile.
 Every entity belongs to exactly one CadQuery program. An entity without a
 program is not part of a task.
 
-A region is the material one solid state producing operation adds or removes.
-Its
+A region is the material one solid state producing operation changes. Its sign
+is the direction of the material difference, not its AST feature kind: a
+`fillet` or `chamfer` that removes material is a `removed` region, a `shell`,
+`split`, or `intersect` that removes material is a `removed` region, and a
+fillet on a concave edge that adds material is an `added` region. The measured
+change chooses the preferred direction; when that direction has no solid and the
+opposite does, the opposite is the region. A transform or `clean` that changes
+no material has no region. The
 `in_final_chain` attribute is true when the region's after state is the final
 solid state or an ancestor of it, and false for a tool body that no final state
 contains. `03b` uses the attribute to exclude a tool body from the region

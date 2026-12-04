@@ -24,7 +24,7 @@ func writeDevCacheTestPart(t *testing.T, directory string, status iocontracts.Ru
 		PipelineStage:          iocontracts.Stem02bExecuteCadQuery,
 		UnitKey:                "unit",
 		ArtifactIdentitySHA256: "identity",
-		SchemaVersion:          "cadqa-runtime-v3",
+		SchemaVersion:          "cadqa-runtime-v4",
 		GeneratorVersion:       "test",
 		Complete:               true,
 	}); err != nil {
@@ -112,7 +112,7 @@ func TestRuntimeDevKeyNamesOnlyTheStructuralInputs(t *testing.T) {
 		t.Fatal("the AST result did not change the dev key")
 	}
 
-	structural, err := runtimeDevKeyFor("program", "ast-result", "cadqa-runtime-v4", iocontracts.CanonicalizationVersion)
+	structural, err := runtimeDevKeyFor("program", "ast-result", "other-runtime", iocontracts.CanonicalizationVersion)
 	if err != nil {
 		t.Fatalf("structural key: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestLegacyRuntimeUnitIdentityMatchesPreO3b(t *testing.T) {
 	if err != nil {
 		t.Fatalf("legacy key: %v", err)
 	}
-	const want = "3bd38303e93bbca33b2ade8395626714eaf58c6644003d1b45f32096c30b31ad"
+	const want = "beecc7d4b13a9327b9e9520e02ba8384a265e3c1708240135f42d646de679e3d"
 	if got != want {
 		t.Fatalf("legacy key = %s, want %s", got, want)
 	}

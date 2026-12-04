@@ -606,28 +606,39 @@ func (b *builder) regionNodes() error {
 	for _, region := range b.records.Regions {
 		regionByOperation[region.OperationID] = region
 	}
+	effectByOperation := map[string]iocontracts.RuntimeEffectRow{}
+	for _, effect := range b.records.Effects {
+		effectByOperation[effect.OperationID] = effect
+	}
 	finalChain, err := finalStateChain(b.records.States, b.records.Effects)
 	if err != nil {
 		return err
 	}
-	neutral := volumeNeutralOperations(b.records.Effects)
 	for _, operation := range b.records.Ops {
-		if !operation.IsStateProducing || operation.FeatureKind == nil {
+		if !operation.IsStateProducing {
 			continue
 		}
-		sign, ok := regionSign(*operation.FeatureKind)
-		if !ok {
-			continue
+		effect, hasEffect := effectByOperation[operation.OperationID]
+		if !hasEffect {
+			return fmt.Errorf("operation %q has no runtime effect row", operation.OperationID)
 		}
-		region, hasRegion := regionByOperation[operation.OperationID]
-		if !hasRegion {
-			if neutral[operation.OperationID] {
-				continue
+		hasChange, err := hasMaterialChange(effect)
+		if err != nil {
+			return err
+		}
+		region, hasRow := regionByOperation[operation.OperationID]
+		if !hasChange {
+			if hasRow {
+				return fmt.Errorf("volume-neutral operation %q has a runtime region row", operation.OperationID)
 			}
-			return fmt.Errorf("operation %q has no runtime region row", operation.OperationID)
+			continue
 		}
-		if iocontracts.RegionSign(region.RegionSign) != sign {
-			return fmt.Errorf("operation %q region sign is %q, want %q", operation.OperationID, region.RegionSign, sign)
+		if !hasRow {
+			return fmt.Errorf("operation %q has a material change but no runtime region row", operation.OperationID)
+		}
+		sign := iocontracts.RegionSign(region.RegionSign)
+		if effect.BeforeStateID == nil && sign != iocontracts.RegionAdded {
+			return fmt.Errorf("first-state operation %q has a %q region, want added", operation.OperationID, sign)
 		}
 		localID := operation.OperationID + ":region"
 		if err := b.addEntity(
@@ -671,17 +682,6 @@ func finalStateChain(states []iocontracts.RuntimeStateRow, effects []iocontracts
 		state = beforeByAfter[state]
 	}
 	return chain, nil
-}
-
-func regionSign(featureKind string) (iocontracts.RegionSign, bool) {
-	switch featureKind {
-	case "add_material", "construction":
-		return iocontracts.RegionAdded, true
-	case "remove_material":
-		return iocontracts.RegionRemoved, true
-	default:
-		return "", false
-	}
 }
 
 // probeNodes creates one point_probe entity per runtime point probe, the
@@ -858,16 +858,16 @@ func (b *builder) topologyRelations() error {
 }
 
 func (b *builder) materialRelations() error {
-	regionOperations := map[string]bool{}
+	regionByOperation := map[string]iocontracts.RuntimeRegionRow{}
 	for _, region := range b.records.Regions {
-		regionOperations[region.OperationID] = true
+		regionByOperation[region.OperationID] = region
 	}
 	for _, operation := range b.records.Ops {
-		if !operation.IsStateProducing || operation.FeatureKind == nil {
+		if !operation.IsStateProducing {
 			continue
 		}
-		sign, ok := regionSign(*operation.FeatureKind)
-		if !ok || !regionOperations[operation.OperationID] {
+		region, hasRegion := regionByOperation[operation.OperationID]
+		if !hasRegion {
 			continue
 		}
 		featureNode, err := requireNode(b.entityKeys, operation.OperationID+":feature")
@@ -879,7 +879,7 @@ func (b *builder) materialRelations() error {
 			return err
 		}
 		relation := iocontracts.RelAddsMaterial
-		if sign == iocontracts.RegionRemoved {
+		if iocontracts.RegionSign(region.RegionSign) == iocontracts.RegionRemoved {
 			relation = iocontracts.RelRemovesMaterial
 		}
 		if err := b.addRelation(

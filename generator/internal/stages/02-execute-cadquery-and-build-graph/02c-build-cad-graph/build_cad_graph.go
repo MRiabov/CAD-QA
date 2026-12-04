@@ -20,12 +20,12 @@ import (
 )
 
 // GraphRuleSetVersion names the completeness rule table this builder enforces.
-// w10 adds the degenerate-final-state rejection (EX-34).
-const GraphRuleSetVersion = "cadqa-graph-rules-w11"
+// w12 requires a region for every non-zero material change (EX-36).
+const GraphRuleSetVersion = "cadqa-graph-rules-w12"
 
 // GraphSchemaVersion is the persisted graph table schema version.
-// v2 makes selector_expression nullable (DS-REQ-40).
-const GraphSchemaVersion = "cadqa-graph-v4"
+// v5 makes a region's sign the measured material-change direction (EX-36).
+const GraphSchemaVersion = "cadqa-graph-v5"
 
 // Input is one 02c pass for one program.
 type Input struct {

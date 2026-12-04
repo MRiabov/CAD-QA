@@ -78,6 +78,17 @@ effect's before state; a construction region on that chain carries
 `in_final_chain = true`, a tool body that no final state contains carries false,
 and a repeated state in the chain rejects the graph (`DS-REQ-47`).
 
+`TestModifyOperationRegions` — a chamfered box's chamfer is a `removed` region
+even though its AST feature kind is `modify`; the region's volume is the
+measured material difference; a volume-preserving rotate has no region; and the
+chamfer feature carries a `removes_material` relation, not `adds_material`.
+
+`TestMaterialRegionCompleteness` — every solid state producing operation with a
+non-zero measured volume change has exactly one region row and one
+material-change relation, a zero-change operation has neither, a non-zero change
+with no runtime region row rejects the graph, and a zero change with a row
+rejects it.
+
 `test_02c_state_size_rejection` — a program whose state exceeds
 `max_state_entities` is rejected with reason `state_size_limit`, the state, the
 count, the limit, and disposition `by_design`; no partial graph is written. The

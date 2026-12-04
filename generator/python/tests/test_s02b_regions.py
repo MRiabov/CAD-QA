@@ -63,35 +63,32 @@ class FakeShape:
 
 def capture(
     *,
-    feature_kind: str = "add_material",
     before_state_id: str | None = "state:op:000001",
     before_shape: FakeShape | None,
     after_shape: FakeShape,
+    volume_change: float | None,
 ) -> dict[str, object] | None:
     return regions.capture_region(
         program_id="cadqaprog:test",
         program_sha256="0" * 64,
         operation_id="op:000002",
-        feature_kind=feature_kind,
         before_state_id=before_state_id,
         before_shape=before_shape,
         after_state_id="state:op:000002",
         after_shape=after_shape,
+        volume_change=volume_change,
     )
-
-
-def test_region_signs() -> None:
-    assert regions.region_sign("add_material") == "added"
-    assert regions.region_sign("construction") == "added"
-    assert regions.region_sign("remove_material") == "removed"
-    assert regions.region_sign("modify") is None
 
 
 def test_added_region_is_after_minus_before() -> None:
     difference = FakeShape("added", volume=2.5, area=7.5)
     after = FakeShape("after", difference=difference)
 
-    row = capture(before_shape=FakeShape("before"), after_shape=after)
+    row = capture(
+        before_shape=FakeShape("before"),
+        after_shape=after,
+        volume_change=2.0,
+    )
 
     assert after.cuts == ["before"]
     assert row is not None
@@ -104,20 +101,21 @@ def test_added_region_is_after_minus_before() -> None:
     assert row["centroid"] == {"x": 0.5, "y": 0.5, "z": 0.5}
 
 
-def test_construction_region_is_the_after_state() -> None:
+def test_first_state_region_is_the_after_state() -> None:
     after = FakeShape("after", volume=4.0, area=9.0)
 
     row = capture(
-        feature_kind="construction",
         before_state_id=None,
         before_shape=None,
         after_shape=after,
+        volume_change=None,
     )
 
     assert after.cuts == []
     assert row is not None
     assert row["volume"] == 4.0
     assert row["before_state_id"] is None
+    assert row["region_sign"] == "added"
 
 
 def test_removed_region_is_before_minus_after() -> None:
@@ -125,9 +123,9 @@ def test_removed_region_is_before_minus_after() -> None:
     before = FakeShape("before", difference=difference)
 
     row = capture(
-        feature_kind="remove_material",
         before_shape=before,
         after_shape=FakeShape("after"),
+        volume_change=-1.5,
     )
 
     assert before.cuts == ["after"]
@@ -136,39 +134,79 @@ def test_removed_region_is_before_minus_after() -> None:
     assert row["volume"] == 1.5
 
 
-def test_modify_has_no_region() -> None:
-    assert (
-        capture(
-            feature_kind="modify",
-            before_shape=FakeShape("before"),
-            after_shape=FakeShape("after"),
-        )
-        is None
+def test_material_changing_modify_is_a_region() -> None:
+    difference = FakeShape("removed", volume=127.948, area=3.0)
+    before = FakeShape("before", difference=difference)
+
+    row = capture(
+        before_shape=before,
+        after_shape=FakeShape("after"),
+        volume_change=-127.948,
     )
 
+    assert before.cuts == ["after"]
+    assert row is not None
+    assert row["region_sign"] == "removed"
+    assert row["volume"] == 127.948
 
-def test_removed_region_without_before_state_is_a_failure() -> None:
-    with pytest.raises(ValueError, match="no before state"):
+
+def test_zero_change_has_no_region() -> None:
+    before = FakeShape("before")
+    after = FakeShape("after")
+
+    assert capture(before_shape=before, after_shape=after, volume_change=0) is None
+    assert before.cuts == []
+
+
+def test_kernel_noise_has_no_region() -> None:
+    before = FakeShape("before")
+    after = FakeShape("after")
+
+    assert (
+        capture(before_shape=before, after_shape=after, volume_change=5.8e-11) is None
+    )
+    assert before.cuts == []
+
+
+def test_opposite_difference_is_the_region_when_the_preferred_is_empty() -> None:
+    before = FakeShape("before", difference=FakeShape("empty", solids=0))
+    after = FakeShape("after", difference=FakeShape("added", volume=2.5))
+
+    row = capture(before_shape=before, after_shape=after, volume_change=-1.0)
+
+    assert before.cuts == ["after"]
+    assert after.cuts == ["before"]
+    assert row is not None
+    assert row["region_sign"] == "added"
+    assert row["volume"] == 2.5
+
+
+def test_nonzero_change_with_empty_differences_is_a_failure() -> None:
+    before = FakeShape("before", difference=FakeShape("empty", solids=0))
+    after = FakeShape("after", difference=FakeShape("empty", solids=0))
+
+    with pytest.raises(ValueError, match="no solid"):
         capture(
-            feature_kind="remove_material",
+            before_shape=before,
+            after_shape=after,
+            volume_change=-1.0,
+        )
+
+
+def test_first_state_with_volume_change_is_a_failure() -> None:
+    with pytest.raises(ValueError, match="first state"):
+        capture(
             before_state_id=None,
             before_shape=None,
             after_shape=FakeShape("after"),
+            volume_change=1.0,
         )
 
 
-def test_volume_neutral_operation_has_no_region() -> None:
-    difference = FakeShape("empty", solids=0)
-    before = FakeShape("before", volume=5.0)
-    after = FakeShape("after", volume=5.0, difference=difference)
-
-    assert capture(before_shape=before, after_shape=after) is None
-
-
-def test_empty_region_with_changed_volume_is_a_failure() -> None:
-    difference = FakeShape("empty", solids=0)
-    before = FakeShape("before", volume=5.0)
-    after = FakeShape("after", volume=4.0, difference=difference)
-
-    with pytest.raises(ValueError, match="no solid"):
-        capture(before_shape=before, after_shape=after)
+def test_operation_with_before_state_but_no_volume_change_is_a_failure() -> None:
+    with pytest.raises(ValueError, match="no volume change"):
+        capture(
+            before_shape=FakeShape("before"),
+            after_shape=FakeShape("after"),
+            volume_change=None,
+        )

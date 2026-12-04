@@ -153,25 +153,42 @@ removes, and the only pipeline stage that can measure a CadQuery profile's area.
 `02c` is Go and cannot import CadQuery, so it copies these rows rather than
 deriving them (`MC-85`).
 
-A **region** is the material one solid state producing operation changes:
+A **region** is the material one solid state producing operation changes. Its
+sign is the direction of the material difference, not the AST feature kind. The
+measured `volume_change` chooses the preferred direction:
 
-| Feature kind | Region solid |
+| Operation | Region solid |
 |---|---|
-| `construction` | the after state; a first state has no before state |
-| `add_material` | the after state minus the before state |
-| `remove_material` | the before state minus the after state |
-| `modify` | no region; the operation changes the shape but adds or removes no material entity |
+| a first state, with no before state | the after state, `added` |
+| a positive measured volume change | the after state minus the before state, `added` |
+| a negative measured volume change | the before state minus the after state, `removed` |
+| a zero measured volume change | no region |
 
-`02b` computes the region with the kernel's boolean difference, then measures
-the region solid's `volume`, `area`, `bounding_box`, and `centroid`. `area` is
-the total surface area of the region solid, not the area of one face. A boolean
-operation that fails, or whose difference yields no solid while the two states
-differ in volume, is a `geometry_capture` failure. A difference that yields no
-solid because the operation changed no material is a volume-neutral operation:
-it has no region row, and its effect records a zero volume change. The row is
-written as `runtime_regions` and keyed by `region:<operation_id>:<sign>`; `02c`
-maps it to the graph's region entity by the producing operation and the same
-sign.
+When the preferred direction produces no solid but the opposite direction does,
+the opposite is the material the operation changed; a compound receiver can be
+invalid, so its volume change is not a reliable direction. The region takes that
+opposite sign. This is the rule for every solid state producing operation.
+`add_material`, `remove_material`, `construction`, and `modify` are AST feature
+kinds, not region signs: a `fillet` or `chamfer` that removes material is a
+`removed` region, a `shell`, `split`, or `intersect` that removes material is a
+`removed` region, and a fillet on a concave edge that adds material is an
+`added` region. A transform or `clean` that changes no material has no region.
+The AST feature kind stays on the feature entity; the region sign is the
+measured difference. A change whose magnitude is below `1e-9` cubic millimetres
+is kernel noise and is zero; this is the same threshold as the
+degenerate-final-state volume (`EX-34`) and `02c`'s `material_change.go`.
+
+`02b` computes the region with the kernel's boolean difference in the direction
+of the measured change, then measures the region solid's `volume`, `area`,
+`bounding_box`, and `centroid`. `area` is the total surface area of the region
+solid, not the area of one face. A boolean difference that fails, or whose
+difference yields no solid while the volume change is non-zero, is a
+`geometry_capture` failure. A zero change has no region row, and its effect
+records a zero volume change. The row is written as `runtime_regions` and keyed
+by `region:<operation_id>:<sign>`; `02c` maps it to the graph's region entity by
+the producing operation and the same sign. A runtime region row is authoritative
+for a non-zero change; `02c` uses its sign and does not re-derive it from the
+AST feature kind.
 
 **Worked example.** A state holds a 2 mm cube (8 cubic millimetres) and a
 later state holds a 5 mm cube that contains it. The operation is `add_material`,
@@ -180,7 +197,9 @@ millimetres, the shell between the two cubes. Cutting the 2 mm cube out of the
 5 mm cube is the opposite case: the operation is `remove_material`, the state
 before it holds 125 cubic millimetres, the state after it holds 117, and the
 region is 125 - 117 = 8 cubic millimetres. In both cases the region is the
-material the operation changes, never the whole state.
+material the operation changes, never the whole state. A fillet that removes
+128 cubic millimetres is the same case as the cut: the before state minus the
+after state is its removed region, even though the AST feature kind is `modify`.
 
 A **CadQuery profile area** is the area the sketch's pending wires enclose on
 its CadQuery workplane, before the solid-producing operation consumes them.

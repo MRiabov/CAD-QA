@@ -100,9 +100,12 @@ func TestProfileAreaMeasurementCopiesTheRuntimeRow(t *testing.T) {
 	}
 }
 
-func TestConstructionFeatureHasAnAddedRegion(t *testing.T) {
-	sign, ok := regionSign("construction")
-	if !ok || sign != iocontracts.RegionAdded {
-		t.Fatalf("construction region = %q, %v, want added", sign, ok)
+func TestFirstStateHasARegion(t *testing.T) {
+	change, err := hasMaterialChange(iocontracts.RuntimeEffectRow{EffectID: "effect:op:000000"})
+	if err != nil {
+		t.Fatalf("first-state region: %v", err)
+	}
+	if !change {
+		t.Fatal("first state has no region")
 	}
 }

@@ -6,7 +6,7 @@ This document fixes the runtime artifact schema produced by `02b` (`EX-21`).
 Field meanings are in the `cadquery/` documents; exact tables and nested models
 are here.
 
-`runtime_schema_version = "cadqa-runtime-v3"`.
+`runtime_schema_version = "cadqa-runtime-v4"`.
 
 ## Common columns
 
@@ -167,7 +167,7 @@ does not draw has no row; that is not a missing row.
 | `operation_id` | `STRING` | not null | Producing operation. |
 | `before_state_id` | `STRING` | null | State before the operation. |
 | `after_state_id` | `STRING` | not null | State after the operation. |
-| `volume_change` | `DOUBLE` | null | Signed volume change. |
+| `volume_change` | `DOUBLE` | null | Signed volume change; its sign chooses the preferred region direction. |
 | `bbox_change` | `BoundingBoxChange` | null | Bounding-box change. |
 | `topology_change` | `TopologyDelta` | null | Count changes. |
 | `evidence` | `EffectEvidence` | not null | Effect evidence. |
@@ -187,11 +187,20 @@ does not draw has no row; that is not a missing row.
 | `bbox_max` | `Point3D` | not null | Region bounding-box maximum corner. |
 | `centroid` | `Point3D` | not null | Region volume centroid. |
 
-One row per added or removed region. A `modify` operation has no row. A region
-whose boolean difference fails, or whose difference yields no solid, is a
-`geometry_capture` failure, not a missing row: the region contract has no empty
-row and no null bounding box. A construction operation's region is its whole
-after state; it has no `before_state_id` when the operation starts the program.
+One row per solid state producing operation with a non-zero measured
+`volume_change`, plus one row per first state. The `region_sign` is the
+direction of the material difference, not the AST feature kind: a `fillet`,
+`chamfer`, `shell`, `split`, or `intersect` that removes material has a
+`removed` row, and a fillet on a concave edge that adds material has an `added`
+row. The change chooses the preferred direction; when the preferred difference
+has no solid and the opposite does, the opposite direction and sign are used.
+A zero change has no row, and a transform or `clean` that changes no material
+has no row. A region whose boolean
+difference fails, or whose difference yields no solid in either direction while
+the change is non-zero, is a `geometry_capture` failure, not a missing row: the
+region contract has no empty row and no null bounding box. A first state's
+region is its whole after state; it has no `before_state_id` when the operation
+starts the program.
 
 ## `runtime_profile_areas`
 

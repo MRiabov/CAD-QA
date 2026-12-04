@@ -1204,6 +1204,13 @@ numbers are the citation keys and never change meaning.
   is prompt copy, not task data: it names no variable and cannot be read as the
   program under test. The prompt version was `cadqa_prompt_v36` at acceptance;
   `prompt-content.md` §1.1 owns the paragraph and `prompts.yaml` owns its copy.
+- **Amended 2026-12-04:** "a CadQuery operation" includes a `modify` operation
+  that changes material. A region's sign is the sign of the operation's measured
+  volume change, not its AST feature kind, so a `fillet` or `chamfer` that
+  removes material is a removed region and a fillet on a concave edge that adds
+  material is an added region. The graph records a region for every non-zero
+  material change, and a zero change has none (`EX-36`). The prompt wording does
+  not change; the graph now matches what the wording already says.
 - **Amended 2026-12-04:** the reference phrase moved from **the material a
   CadQuery operation adds/removes** to **a CadQuery operation's added/removed
   material**. The earlier phrase fronted a definite mass noun, so a reader can
@@ -1230,12 +1237,15 @@ numbers are the citation keys and never change meaning.
   program arguments.
 - **Decision:** A feature target's `Volume` answer is the volume of the region
   the feature `adds_material` or `removes_material`. The graph stores the
-  volume on the region; the answer resolver reads it through the relation. The
-  operation's `Volume change` remains the operation's `Material change` answer
-  and is not a feature measurement. A feature question names `the target
-  feature` and says added or removed material; it does not state the clue
-  condition. A feature's possible-answer set is the features in the state scope
-  whose material-change region can carry the answer. The removed or added
+  volume on the region; the answer resolver reads it through the relation.
+  The relation is the measured direction, so a feature whose AST kind is
+  `modify` can carry `removes_material` or `adds_material` when its measured
+  change is non-zero (`EX-36`). The operation's `Volume change` remains the
+  operation's `Material change` answer and is not a feature measurement. A
+  feature question names `the target feature` and says added or removed
+  material; it does not state the clue condition. A feature's possible-answer
+  set is the features in the state scope whose material-change region can carry
+  the answer. The removed or added
   material volume is a magnitude; the sign belongs only to the operation's
   `Material change`. An aggregation over features orders by that region volume,
   never by the signed `Volume change`.

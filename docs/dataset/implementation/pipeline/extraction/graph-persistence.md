@@ -390,7 +390,7 @@ one-based.
 | `edge_endpoint` | `{edge_local_id}:{start\|end}` | state of the edge | producing operation of that state |
 | `cadquery_profile` | `{operation_id}:{ordinal}` | null | creating operation |
 | `cadquery_workplane` | `{operation_id}:{ordinal}` | null | creating or using operation |
-| `region` | `{feature_local_id}:{added\|removed}` | state after the feature | creating operation of the feature |
+| `region` | `{feature_local_id}:{added\|removed}` | state after the feature | creating operation of the feature; the sign is the measured material-change direction |
 | `cadquery_selector_result` | `selector_result_id` from `02b` | selected state | evaluated operation |
 | `point_probe` | `probe_id` from `02b` | probed solid state | producing operation of that state |
 
