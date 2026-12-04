@@ -268,7 +268,7 @@ is planar.
 ### 9. Volume of the target removed material
 
 ````text
-Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state. Added material is the material a CadQuery operation adds; removed material is the material it removes. The volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative.
+Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state. Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material. The volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative.
 
 ```python
 import cadquery as cq

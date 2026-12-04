@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 13
-version: cadqa_prompt_v35
+version: cadqa_prompt_v36
 
 namespaces:
   dataset:
@@ -280,7 +280,7 @@ namespaces:
 
       dataset.prompt_shell.region_material_convention:
         variants:
-          - "Added material is the material a CadQuery operation adds; removed material is the material it removes."
+          - "Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material."
         placeholders: {}
 
       dataset.prompt_shell.workplane_convention:

@@ -307,6 +307,15 @@ func TestRegionTargetPromptsRequireTheMaterialDefinition(t *testing.T) {
 		"What is the volume of the target added material?",
 	)
 	row.PromptSHA256 = sha256Text(row.Prompt)
+	if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "material definition") {
+		t.Fatalf("stale material definition error = %v", err)
+	}
+
+	row.Prompt = promptWithConventions(
+		"\nAdded material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.",
+		"What is the volume of the target added material?",
+	)
+	row.PromptSHA256 = sha256Text(row.Prompt)
 	if err := validateRow(row); err != nil {
 		t.Fatalf("region prompt with the material definition: %v", err)
 	}

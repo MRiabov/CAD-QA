@@ -35,7 +35,7 @@ const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x directi
 // convention in the prompt preamble. A region-target prompt without it names
 // "the target added material" before the prompt defines the material words, so
 // it is refused (prompt-content.md section 1.1, DS-REQ-47).
-const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation adds"
+const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation's result contains"
 
 // validateTable enforces the release-table rules the skeleton mode keeps. The
 // answer-freedom scan is advisory (DS-ADR-29): a row whose authored prompt

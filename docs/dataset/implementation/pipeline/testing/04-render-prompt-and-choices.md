@@ -129,9 +129,9 @@ and a region target or reference with no sign stops the render as a `03b`
 defect.
 
 `test_04_region_material_convention` — a region target, and a face target whose
-clue reference carries a region sign, each render "Added material is the
-material a CadQuery operation adds; removed material is the material it
-removes." as the second line of the conventions block. A target with no region
+clue reference carries a region sign, each render the material-words paragraph
+("Added material is the material a CadQuery operation's result contains ...")
+as the second line of the conventions block. A target with no region
 target or reference renders no material sentence, and a CadQuery workplane-state
 answer renders both conditional sentences on their own lines in the order
 material words, then CadQuery workplane frame.

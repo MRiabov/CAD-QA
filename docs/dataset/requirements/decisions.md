@@ -1161,6 +1161,18 @@ numbers are the citation keys and never change meaning.
   is a region or a clue reference carries a region sign, and `05` refuses a
   region-target row that omits it. `prompt-content.md` §1.1 owns the sentence;
   `prompts.yaml` owns its copy.
+- **Amended 2026-12-03 (follow-up):** the definition was circular: it defined
+  added material with the verb "adds". It also named the operation rather than
+  the two states the graph stores, so a solver could not tell which material the
+  operation contributes. The paragraph now states the set difference and shows
+  it: **Added material is the material a CadQuery operation's result contains
+  that the state before it did not; removed material is the material the state
+  before it contained that the result does not. Example: from a state holding a
+  2 mm cube to a later state holding a 5 mm cube that contains it, the operation
+  between them added 125 - 8 = 117 cubic millimetres of material.** The example
+  is prompt copy, not task data: it names no variable and cannot be read as the
+  program under test. The prompt version is `cadqa_prompt_v36`;
+  `prompt-content.md` §1.1 owns the paragraph and `prompts.yaml` owns its copy.
 
 ---
 

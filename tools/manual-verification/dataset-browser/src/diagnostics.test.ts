@@ -223,7 +223,7 @@ describe("fullPrompt", () => {
 
     const prompt = fullPrompt(detail);
     expect(prompt).toContain(
-      "Added material is the material a CadQuery operation adds; removed material is the material it removes.",
+      "Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.",
     );
     expect(prompt.indexOf("Faces, edges, and vertices")).toBeLessThan(
       prompt.indexOf("Added material is the material"),

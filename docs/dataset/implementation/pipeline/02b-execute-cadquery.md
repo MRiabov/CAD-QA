@@ -169,6 +169,15 @@ written as `runtime_regions` and keyed by `region:<operation_id>:<sign>`; `02c`
 maps it to the graph's region entity by the producing operation and the same
 sign.
 
+**Worked example.** A state holds a 2 mm cube (8 cubic millimetres) and a
+later state holds a 5 mm cube that contains it. The operation is `add_material`,
+so its region is the later state minus the earlier state: 125 - 8 = 117 cubic
+millimetres, the shell between the two cubes. Cutting the 2 mm cube out of the
+5 mm cube is the opposite case: the operation is `remove_material`, the state
+before it holds 125 cubic millimetres, the state after it holds 117, and the
+region is 125 - 117 = 8 cubic millimetres. In both cases the region is the
+material the operation changes, never the whole state.
+
 A **CadQuery profile area** is the area the sketch's pending wires enclose on
 its CadQuery workplane, before the solid-producing operation consumes them.
 `02b` measures the run's whole wire set at the sketch's closing call — its last

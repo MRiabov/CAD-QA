@@ -15,7 +15,7 @@ and, for multiple choice, the rendered choice set.
   final-scope task names the final solid state, and an intermediate-scope task
   names the state its `state_operation` produced (`DS-REQ-08`). A prompt that
   names a region target or a region reference appends the conditional
-  material-word sentence to the same block, so `the target added material` is
+  material-word paragraph to the same block, so `the target added material` is
   defined before the question (`DS-REQ-47`). A `CadQuery workplane state` answer
   appends the conditional workplane sentence after it, so the local x direction
   is defined before the question. A prompt with neither keeps the fixed block
@@ -277,7 +277,7 @@ placeholder forms, label tables, and validation rules are in
 - P2 near-miss choice copy uses the same template mechanism.
 - The conventions block is the first block of `dataset.prompt_shell` and matches
   `prompt-content.md` section 1.1. It is fixed, not a per-task variant. The
-  material-word sentence is one conditional part, selected when the target is a
+  material-word paragraph is one conditional part, selected when the target is a
   region or a clue reference carries a region sign; it fills `convention_note`
   with a leading line break. The CadQuery workplane sentence is another,
   selected by answer meaning, and follows the material words in

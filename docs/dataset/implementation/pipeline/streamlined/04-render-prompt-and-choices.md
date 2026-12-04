@@ -54,7 +54,7 @@ TRANSFORM:
     sign; fill `convention_note` with a leading line break, or empty otherwise
   - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
     when `answer_meaning=cadquery_workplane_state`; append it after the
-    material-word sentence on its own line, or empty for every other answer
+    material-word paragraph on its own line, or empty for every other answer
   - seam convention: `dataset.prompt_shell.seam_convention` when the target
     category is `edge` or `vertex`; fill `article` (`an` for an edge, `a` for a
     vertex) and `category_label` from the target category's
@@ -120,7 +120,7 @@ TRANSFORM:
   keep the recorded canonical text, and a probe point keeps its recorded digits
   without re-rounding
 - the conventions block's conditional sentences are joined with a line break:
-  the material-word sentence first, then the CadQuery workplane sentence, then
+  the material-word paragraph first, then the CadQuery workplane sentence, then
   the seam sentence, then the program-line sentence
 - render the question, the reference-set preamble, the clue block, and the
   choice list first; fill `dataset.prompt_shell` in this order: convention

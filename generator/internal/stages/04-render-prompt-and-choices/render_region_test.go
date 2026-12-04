@@ -43,7 +43,7 @@ func Test04RegionTargetPhrase(t *testing.T) {
 
 func Test04RegionMaterialConvention(t *testing.T) {
 	dataset := testDataset(t)
-	want := "\nAdded material is the material a CadQuery operation adds; removed material is the material it removes."
+	want := "\nAdded material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material."
 
 	added := iocontracts.RegionAdded
 	regionTarget := iocontracts.TaskDefinition{
@@ -127,7 +127,7 @@ func Test04RegionPromptDefinesMaterialBeforeTheProgram(t *testing.T) {
 	}
 
 	want := "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n" +
-		"Added material is the material a CadQuery operation adds; removed material is the material it removes.\n\n" +
+		"Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.\n\n" +
 		"```python\n"
 	if !strings.HasPrefix(row.Prompt, want) {
 		t.Fatalf("region prompt does not open with the material definition:\n%s", row.Prompt)

@@ -192,15 +192,16 @@ operation, **removed material** for a `remove_material` operation.
 | Reference, removed | the material a CadQuery operation removes | the material a CadQuery operation removes whose center of mass Y coordinate is less than 52.5 | one condition at most |
 
 The prompt's frame convention defines the two material words once: added
-material is the material a CadQuery operation adds, and removed material is the
-material it removes (`prompt-content.md` §1.1, `DS-REQ-47`). A region is a
-candidate only when its operation's after state is the final solid state or an
-ancestor of it. A tool body that no final state contains is not a region
-candidate. The candidate set is every eligible region of the requested
-sign; a reference states at most one condition over it, and the condition is
-read existentially when the set has several members. A region target asks for
-its volume, area, or center of mass, and carries the narrowing condition when no
-clue does (`task-structure.md` section 2.1).
+material is the material a CadQuery operation's result contains that the state
+before it did not, and removed material is the material the state before it
+contained that the result does not (`prompt-content.md` §1.1, `DS-REQ-47`).
+A region is a candidate only when its operation's after state is the final
+solid state or an ancestor of it. A tool body that no final state contains is
+not a region candidate. The candidate set is every eligible region of the
+requested sign; a reference states at most one condition over it, and the
+condition is read existentially when the set has several members. A region
+target asks for its volume, area, or center of mass, and carries the narrowing
+condition when no clue does (`task-structure.md` section 2.1).
 
 A centroid of added or removed material is the **center of mass**, never a bare
 "centroid"; a face uses **area centroid**, an edge **length centroid**, and a

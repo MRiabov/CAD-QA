@@ -118,17 +118,24 @@ the same one-based convention the typed `source_line` records
 citation keeps the block unchanged.
 
 **Material words.** A prompt that names a region target or a region reference
-adds one sentence to the same conventions block:
+adds the material-words paragraph to the same conventions block:
 
-> Added material is the material a CadQuery operation adds; removed material is
-> the material it removes.
+> Added material is the material a CadQuery operation's result contains that the
+> state before it did not; removed material is the material the state before it
+> contained that the result does not. Example: from a state holding a 2 mm cube
+> to a later state holding a 5 mm cube that contains it, the operation between
+> them added 125 - 8 = 117 cubic millimetres of material.
 
-The sentence defines the two material words once, so `the target added material`
-and `the material a CadQuery operation removes` read as the geometry one
-operation adds or removes, not as the whole program or the final solid. It is
-rendered when the target category is region or any clue reference carries a
-region sign; no other prompt gains it. The target's sign selects the phrase, not
-the sentence (`DS-REQ-47`).
+The paragraph defines the two material words once, as a set difference, so `the
+target added material` and `the material a CadQuery operation removes` read as
+the geometry one operation adds or removes against the state before it, not as
+the whole program or the final solid. The definition names the before and after
+states instead of repeating the verb it defines, because "the material a
+CadQuery operation adds" defined added material circularly. The example fixes
+the two states and shows the subtraction, so a reader sees that added material
+is not the volume of the new body. It is rendered when the target category is
+region or any clue reference carries a region sign; no other prompt gains it.
+The target's sign selects the phrase, not the paragraph (`DS-REQ-47`).
 
 **Material-volume sign.** A `Volume` answer over added or removed material adds
 one sentence to the same conventions block:

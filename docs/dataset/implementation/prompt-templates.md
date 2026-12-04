@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 13
-version: cadqa_prompt_v35
+version: cadqa_prompt_v36
 
 namespaces:
   dataset:
@@ -390,7 +390,11 @@ and the `dataset.target_note.edge` and `.vertex` templates, and added the
 `convention_note`. The seam rule and the program-line counting rule are
 conventions, so they belong to the block before the program, not to a note after
 the question (`prompt-content.md` §1.1); the merged prompt version is
-`cadqa_prompt_v35`.
+`cadqa_prompt_v35`. The material-words convention replaced its circular
+definition with the two states it compares and added a numeric example, so the
+prompt version became `cadqa_prompt_v36`; the template ID and its placeholders
+are unchanged, so this is a wording change, not a schema change
+(`prompt-content.md` §1.1, `DS-REQ-47`).
 
 ## 6. Templates and selection
 
@@ -484,7 +488,8 @@ list in that order. The conventions block is the first line and matches
 `prompt-content.md` section 1.1. Its `state_scope` placeholder is filled from
 `TaskDefinition.state_scope`; P0 fills `the final solid state`. Its
 `convention_note` placeholder is empty except when the prompt names added or
-removed material, where `04` inserts the material-word sentence on the next line
+removed material, where `04` inserts the material-word paragraph on the next
+line
 of the same block, when the answer is `CadQuery workplane state`, where it
 inserts the CadQuery workplane sentence after that, and when the target category
 is `edge` or `vertex`, where it inserts the seam sentence. Several conditional
