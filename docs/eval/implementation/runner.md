@@ -1,11 +1,13 @@
 # Evaluation runner
 
 **Status:** `exists` — runner package, unit tests, and live provider runs,
-2026-12-03. The scripted provider, all three modes, ledger/resume, grading
+2026-12-04. The scripted provider, all three modes, ledger/resume, grading
 handoff, and report are implemented. `no_tools`, `numpy`, and `cadquery` were
 each exercised against a live OpenAI-compatible endpoint over six attempts;
-one `cadquery` answer graded `correct`. Canary promotion is `[missing]`. The
-dataset-side evaluation material is
+one `cadquery` answer graded `correct`. The submit tool is typed and selected by
+`answer_format` ([`EV-19`](decisions.md)); the live check above ran under the
+superseded text tool. Canary promotion is `[missing]`. The dataset-side
+evaluation material is
 [`dataset/implementation/evaluation.md`](../../dataset/implementation/evaluation.md).
 
 **Parent:** [`../requirements/prd.md`](../requirements/prd.md) owns the claim,
@@ -137,7 +139,7 @@ identity matches a completed line in `attempts.jsonl`:
 | `max_shell_calls` | Optional total bash-execution cap per trial; unset means only the turn budget bounds calls. |
 | `mode_env_digest` | Hash of the mode environment manifest. |
 | `system_prompt_sha256` | The prompt set: the system template, every mode text, the forced-submission text, the nudge, and every answer instruction. |
-| `tool_schema_sha256` | The `bash` and `submit_answer` schemas. |
+| `tool_schema_sha256` | The `bash` schema and every `submit_*` schema the selected rows use, keyed by answer format and, for `structured`, by answer schema version and answer meaning. |
 | `task_set_sha256` | Sorted `task_id` list after selection. |
 | `sandbox_policy_version` | The sandbox policy constant. |
 | `code_commit` | `git rev-parse HEAD`, with a dirty marker. |
@@ -149,17 +151,20 @@ A run directory is immutable once complete. A changed identity starts a new
 
 | Mode | Tools exposed | Environment | Isolation |
 |---|---|---|---|
-| `no_tools` | `submit_answer` | none | none; the API loop only |
-| `numpy` | `bash`, `submit_answer` | Python with NumPy, without CadQuery | sandbox, no network |
-| `cadquery` | `bash`, `submit_answer` | Python with CadQuery and OCP | sandbox, no network |
+| `no_tools` | `submit_*` | none | none; the API loop only |
+| `numpy` | `bash`, `submit_*` | Python with NumPy, without CadQuery | sandbox, no network |
+| `cadquery` | `bash`, `submit_*` | Python with CadQuery and OCP | sandbox, no network |
 
 The tool surface follows the common agent convention rather than a bespoke
 envelope: one shell tool named `bash` taking a single `command` string, and one
-terminal tool whose argument is the answer text. A trial harness that a reader
-has to learn before trusting the numbers is the failure this avoids.
+terminal `submit_*` tool per answer format whose arguments are typed. The runner
+selects the submit tool deterministically from the row's `answer_format`; the
+LLM model never chooses among submit tools. A trial harness that a reader has to
+learn before trusting the numbers is the failure this avoids.
 
-`no_tools` is one completion with nothing to call except `submit_answer`: it has
-no retry round, so a completion that does not submit is `no_submission`.
+`no_tools` is one completion with nothing to call except the row's `submit_*`
+tool: it has no retry round, so a completion that does not submit is
+`no_submission`.
 Provider side tools (code execution, web search, file access) are disabled in
 the request and asserted absent in the response; a response that contains a
 provider tool call is an infrastructure failure, not a trial result.
@@ -177,13 +182,26 @@ One trial is one message sequence:
 1. The system message: the fixed system prompt plus the per-format answer
    instruction from `eval/prompts/`.
 2. The user message: the prompt-only `prompt`, verbatim.
-3. Alternating assistant text and tool calls until `submit_answer` is called or
-   a limit is reached.
+3. Alternating assistant text and tool calls until the row's `submit_*` tool is
+   called or a limit is reached.
 
-| Tool | Argument | Result |
+| Tool | Arguments | Result |
 |---|---|---|
 | `bash` | `command: string` | Terminal text: `stdout`, then `stderr`, then `[exit code N]` when non-zero and `[timed out after 30 s]` on a timeout; each stream capped at 64 KiB, truncated with a marker |
-| `submit_answer` | `answer: string` | Ends the trial; the string is written verbatim as `response` |
+| `submit_choice` | `label: string` | Ends the trial; the runner writes `{"answer": "<label>"}` as `response` |
+| `submit_number` | `value: number` | Ends the trial; the runner writes `{"answer": <number>}` as `response` |
+| `submit_integer` | `value: integer` | Ends the trial; the runner writes `{"answer": <integer>}` as `response` |
+| `submit_boolean` | `value: boolean` | Ends the trial; the runner writes `{"answer": <boolean>}` as `response` |
+| `submit_coordinate` | `x, y, z: number` | Ends the trial; the runner writes `{"answer": [x, y, z]}` as `response` |
+| `submit_bbox` | `min, max: [number, number, number]` | Ends the trial; the runner writes `{"answer": {"min": [...], "max": [...]}}` as `response` |
+| `submit_structured` | schema fields | Ends the trial; the runner writes `{"answer": <structured object>}` as `response` |
+
+Only the row's submit tool is in its tool list, so the LLM model cannot submit
+a coordinate for a number row. The typed arguments are serialized into the
+existing response envelope; the grader still parses the envelope and owns the
+score. The `submit_structured` schema is built at runtime from a registry keyed
+by `(answer_schema_version, answer_meaning)`; an unknown key is a configuration
+error before the run starts, not a fallback.
 
 Commands run as `/bin/bash -c`, so bash syntax (`[[ ]]`, arrays, `pipefail`)
 works; `llm-sandbox` would otherwise start every command with `/bin/sh`, which
@@ -197,7 +215,7 @@ One assistant message may carry any number of tool calls. Every `bash` call in
 it is one batch and runs concurrently, with up to eight sandbox sessions sharing
 the trial workspace; the results are appended as tool messages in call order.
 The budget counts assistant tool-use turns, not calls: a turn may issue as many
-`bash` calls as it needs. A `submit_answer` call in the batch ends the trial and
+`bash` calls as it needs. A `submit_*` call in the batch ends the trial and
 the other calls in that message are recorded but not run. A process-wide
 `ShellPool` caps concurrent bash executions at `--shell-concurrency` (default
 8), so the attempt pool can be much larger; the per-message eight is the inner
@@ -211,24 +229,25 @@ The system prompt and the per-format instruction are the first two messages.
 The nudge is appended after eight tool-use turns and when the LLM model returns
 text without a tool call. The whole prompt set, including the mode text, is
 hashed into `system_prompt_sha256`; the tool schemas are hashed separately.
-The system text requires the answer to arrive as a `submit_answer` tool call
-and states that a text answer is not a submission. A `no_tools` completion that
+The system text requires the answer to arrive as a `submit_*` tool call and
+states that a text answer is not a submission. A `no_tools` completion that
 writes only text is therefore a `no_submission` attempt whose recorded response
 is that text; the grader still reads the text when it scores the attempt.
 
 The tenth tool-use turn is followed by one submission turn: the runner appends
-the forced-submission text and sends only the `submit_answer` schema with
+the forced-submission text and sends only the row's `submit_*` schema with
 `tool_choice` forced to that function and a 120 s request timeout. The same
 turn runs after the wall clock stops the tool loop, so every tool-mode trial
-gets one final chance to answer. A submission turn that still does not call
-`submit_answer` ends the attempt as `no_submission`, with `submission turn did
-not submit` appended to why the loop stopped. The forced turn has its own
+gets one final chance to answer. A submission turn that still does not call the
+row's `submit_*` tool ends the attempt as `no_submission`, with `submission turn
+did not submit` appended to why the loop stopped. The forced turn has its own
 completion in the transcript and its tokens and cost are added to the trial.
 
-`submit_answer` takes text, not a typed value, so the runner never parses an
-answer and a wrong shape stays visible as `unparseable` in the grade
-([`EV-02`](decisions.md)). The instruction tells the LLM model to pass a JSON
-object with an `answer` key as that string.
+The runner does not parse an answer. It serializes the submit tool's typed
+arguments into the response envelope, so a provider that ignored the schema is
+the only way a wrong shape reaches the grade as `unparseable`
+([`EV-19`](decisions.md)). The instruction names the row's submit tool and its
+arguments; the tool schema carries the shape.
 
 A bash call that times out or exits non-zero is a tool result returned to the
 LLM model; it may try again. It is not an attempt failure.
@@ -474,11 +493,10 @@ uv run python -m eval run --provider scripted --mode no_tools \
   --trials 1 --limit 2 --out /tmp/opencode/eval-smoke
 ```
 
-The second command uses a scripted provider that calls `submit_answer`; it
-needs no
-network, no LLM model, and no API key. Add `--release` to grade and write the
-report. The pass condition is a manifest with one attempt per task and the two
-trial-000 response lines.
+The second command uses a scripted provider that calls the row's `submit_*`
+tool; it needs no network, no LLM model, and no API key. Add `--release` to
+grade and write the report. The pass condition is a manifest with one attempt
+per task and the two trial-000 response lines.
 
 The live check on 2026-12-03 used a DeepInfra OpenAI-compatible endpoint
 (`deepseek-ai/DeepSeek-V4.1-Flash-1017`), the `p1-dev-pass-bjd` release view,

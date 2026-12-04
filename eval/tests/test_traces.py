@@ -82,8 +82,8 @@ def _bash_then_submit(result: ShellResult) -> Responder:
                 tool_calls=[
                     ToolCall(
                         id="submit-1",
-                        name="submit_answer",
-                        arguments={"answer": '{"answer": 1}'},
+                        name="submit_number",
+                        arguments={"value": 1},
                     )
                 ]
             )
@@ -151,7 +151,7 @@ def test_a_trial_becomes_a_session_trace(tmp_path: Path) -> None:
     tool = messages[3]
     assert tool["toolCallId"] == "bash-1"
     assert tool["exitCode"] == 0
-    assert messages[4]["toolCalls"][0]["function"]["name"] == "submit_answer"
+    assert messages[4]["toolCalls"][0]["function"]["name"] == "submit_number"
 
 
 def test_a_tool_result_keeps_its_exit_code(tmp_path: Path) -> None:

@@ -208,9 +208,7 @@ def test_tool_calls_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EVAL_TEST_KEY", "key")
     raw_call = types.SimpleNamespace(
         id="call-1",
-        function=types.SimpleNamespace(
-            name="submit_answer", arguments='{"answer": "1"}'
-        ),
+        function=types.SimpleNamespace(name="submit_number", arguments='{"value": 1}'),
     )
     _install_fake_openai(monkeypatch, _FakeResponse(tool_calls=[raw_call]))
     provider = OpenAIProvider(_config())
@@ -218,7 +216,7 @@ def test_tool_calls_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
         [ChatMessage(role="user", content="hello")], [], _context()
     )
     assert completion.tool_calls == [
-        ToolCall(id="call-1", name="submit_answer", arguments={"answer": "1"})
+        ToolCall(id="call-1", name="submit_number", arguments={"value": 1})
     ]
 
 
@@ -275,12 +273,12 @@ def test_a_streamed_completion_is_accumulated(
     first_call = types.SimpleNamespace(
         index=0,
         id="call-1",
-        function=types.SimpleNamespace(name="submit_", arguments='{"ans'),
+        function=types.SimpleNamespace(name="submit_", arguments='{"val'),
     )
     second_call = types.SimpleNamespace(
         index=0,
         id=None,
-        function=types.SimpleNamespace(name="answer", arguments='wer": "4"}'),
+        function=types.SimpleNamespace(name="number", arguments='ue": 4}'),
     )
     stream = _FakeStream(
         [
@@ -310,8 +308,8 @@ def test_a_streamed_completion_is_accumulated(
     assert completion.tool_calls == [
         ToolCall(
             id="call-1",
-            name="submit_answer",
-            arguments={"answer": "4"},
+            name="submit_number",
+            arguments={"value": 4},
         )
     ]
     assert completion.prompt_tokens == 10

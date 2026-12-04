@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import random
 import threading
 import time
@@ -43,14 +42,15 @@ from eval.contracts import (
 from eval.errors import ConfigError, InputError, ProviderError, SandboxError
 from eval.prompts import (
     BASH_TOOL_NAME,
-    SUBMIT_TOOL_NAME,
     PromptSet,
     answer_instruction,
     build_system_prompt,
     nudge_text,
     prompt_set_sha256,
+    run_tool_catalog,
+    serialize_submission,
+    tool_catalog_key,
     tool_schema_sha256,
-    tool_schemas,
 )
 from eval.providers.base import ChatProvider, ProviderContext
 from eval.runs import RunDirectory, is_terminal
@@ -120,7 +120,7 @@ def _counts(attempts: list[Attempt]) -> tuple[int, int, int]:
 
 def _identity(
     request: RunRequest,
-    tools: list[dict[str, Any]],
+    tool_catalog: dict[str, dict[str, Any]],
     task_ids: list[str],
 ) -> RunIdentity:
     return RunIdentity(
@@ -143,7 +143,7 @@ def _identity(
         max_shell_calls=request.max_shell_calls,
         mode_env_digest=request.mode_env_digest,
         system_prompt_sha256=prompt_set_sha256(request.prompt_set),
-        tool_schema_sha256=tool_schema_sha256(tools),
+        tool_schema_sha256=tool_schema_sha256(tool_catalog),
         task_set_sha256=task_set_sha256(task_ids),
         sandbox_policy_version="none"
         if request.mode is Mode.NO_TOOLS
@@ -246,11 +246,8 @@ def _transcript(
     )
 
 
-def _answer_text(call: ToolCall) -> str:
-    value = call.arguments.get("answer", "")
-    if isinstance(value, str):
-        return value
-    return json.dumps(value)
+def _submission_text(task: PromptOnlyRow, call: ToolCall) -> str:
+    return serialize_submission(task.answer_format, call.arguments)
 
 
 def _command_of(call: ToolCall) -> str:
@@ -307,7 +304,7 @@ def execute_attempt(
     request: RunRequest,
     task: PromptOnlyRow,
     trial: int,
-    tools: list[dict[str, Any]],
+    tool_catalog: dict[str, dict[str, Any]],
     sandbox: Sandbox | None,
     run_dir: RunDirectory,
 ) -> Attempt:
@@ -354,10 +351,12 @@ def execute_attempt(
     nudge_after = max(1, request.max_tool_turns - 2)
     nudged_limit = False
     submission_attempted = False
-    submit_tool = next(
-        tool
-        for tool in tool_schemas(request.mode)
-        if tool["function"]["name"] == SUBMIT_TOOL_NAME
+    submit_tool = tool_catalog[tool_catalog_key(task)]
+    submit_name = submit_tool["function"]["name"]
+    tools = (
+        [tool_catalog[BASH_TOOL_NAME], submit_tool]
+        if request.mode is not Mode.NO_TOOLS
+        else [submit_tool]
     )
 
     def _completed(answer: str) -> Attempt:
@@ -394,7 +393,7 @@ def execute_attempt(
             messages,
             [submit_tool] if submission_turn else tools,
             ProviderContext(task_id=task.task_id, trial=trial, turn=turns - 1),
-            force_tool=SUBMIT_TOOL_NAME if submission_turn else None,
+            force_tool=submit_name if submission_turn else None,
             timeout_s=FORCED_SUBMIT_TIMEOUT_S if submission_turn else None,
         )
         added_prompt, added_completion, added_cost, content = _record_completion(
@@ -440,11 +439,9 @@ def execute_attempt(
                 arguments=call.arguments,
             )
 
-        submit_call = next(
-            (call for call in calls if call.name == SUBMIT_TOOL_NAME), None
-        )
+        submit_call = next((call for call in calls if call.name == submit_name), None)
         if submit_call is not None:
-            return _completed(_answer_text(submit_call))
+            return _completed(_submission_text(task, submit_call))
 
         if submission_turn:
             break
@@ -555,7 +552,7 @@ def execute_attempt(
                 messages,
                 [submit_tool],
                 ProviderContext(task_id=task.task_id, trial=trial, turn=turns),
-                force_tool=SUBMIT_TOOL_NAME,
+                force_tool=submit_name,
                 timeout_s=FORCED_SUBMIT_TIMEOUT_S,
             )
         except ProviderError as error:
@@ -586,15 +583,11 @@ def execute_attempt(
                     arguments=call.arguments,
                 )
             submit_call = next(
-                (
-                    call
-                    for call in completion.tool_calls
-                    if call.name == SUBMIT_TOOL_NAME
-                ),
+                (call for call in completion.tool_calls if call.name == submit_name),
                 None,
             )
             if submit_call is not None:
-                return _completed(_answer_text(submit_call))
+                return _completed(_submission_text(task, submit_call))
 
     reason = "wall clock" if time.monotonic() >= deadline else "no submission"
     if submission_attempted:
@@ -665,8 +658,8 @@ def run(request: RunRequest) -> RunDirectory:
     if not selected:
         raise InputError("the selection produced no tasks")
 
-    tools = tool_schemas(request.mode)
-    identity = _identity(request, tools, [row.task_id for row in selected])
+    tool_catalog = run_tool_catalog(request.mode, selected)
+    identity = _identity(request, tool_catalog, [row.task_id for row in selected])
     run_dir = RunDirectory(request.output_dir)
     run_dir.create()
     existing = run_dir.read_manifest()
@@ -720,7 +713,9 @@ def run(request: RunRequest) -> RunDirectory:
                     and request.sandbox_factory is not None
                 ):
                     sandbox = request.sandbox_factory()
-                attempt = execute_attempt(request, task, trial, tools, sandbox, run_dir)
+                attempt = execute_attempt(
+                    request, task, trial, tool_catalog, sandbox, run_dir
+                )
             except (ProviderError, SandboxError) as error:
                 retryable = isinstance(error, SandboxError) or (
                     isinstance(error, ProviderError) and error.retryable

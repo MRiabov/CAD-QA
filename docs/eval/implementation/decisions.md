@@ -27,7 +27,9 @@ evaluation material stays in
 
 ## EV-02 — One `submit_answer` tool takes the answer as text
 
-- **Status:** accepted (2026-12-01).
+- **Status:** superseded by
+  [`EV-19`](#ev-19--the-submit-tool-is-typed-and-selected-by-answer_format)
+  (2026-12-04). Kept as the record of the first runner arm.
 - **Context:** per-format submit tools (`submit_label`, `submit_bbox`, …) force
   the answer shape at the tool schema, so a malformed answer is a tool error.
   The study wants the interface failure to be visible in the grade, and the
@@ -361,3 +363,54 @@ evaluation material stays in
   the correctness count remain available. The version bump changes
   `system_prompt_sha256`, so a resume cannot mix the two prompt sets. This does
   not change the tool schema, the grading rule, or the answer parsing.
+
+## EV-19 — The submit tool is typed and selected by `answer_format`
+
+- **Status:** accepted (2026-12-04), owner.
+- **Context:** the dataset contract already says `answer_format` selects the
+  harness's submit tool
+  ([`evaluation.md`](../../dataset/implementation/evaluation.md#2-prompt-only-view)),
+  and the previous harness used typed `submit_label`, `submit_number`,
+  `submit_coordinate`, and `submit_bbox` tools. `EV-02` replaced them with one
+  `submit_answer(answer: string)`, so a correct answer must be JSON-encoded
+  inside a JSON string. That adds a second task — JSON syntax — to a benchmark
+  whose claim is about CAD reasoning, and a serialization slip is graded
+  `unparseable` rather than `incorrect`. The prompt-only view already carries
+  `answer_format`, so the runner can select the tool without reading an answer.
+- **Decision:** one submit tool per `AnswerFormat`, selected deterministically
+  by the runner from the row's `answer_format`, never by the LLM model:
+  `submit_choice`, `submit_number`, `submit_integer`, `submit_boolean`,
+  `submit_coordinate`, `submit_bbox`, and `submit_structured`. The tool takes
+  typed arguments; `submit_coordinate` takes `x`, `y`, and `z`, and
+  `submit_bbox` takes `min` and `max` arrays. The runner serializes the typed
+  arguments into the existing `{"answer": ...}` response envelope, so the
+  grader contract is unchanged. The forced submission turn exposes and forces
+  only the row's submit tool. For `structured`, the runner builds the tool
+  schema at runtime from a registry keyed by
+  `(answer_schema_version, answer_meaning)`; an unknown key is a configuration
+  error before the run, not a fallback. The prompt set is version 5.
+- **Consequences:** the tool schema hash covers every submit schema the selected
+  rows use, keyed by answer format and, for `structured`, by answer schema
+  version and meaning. A run under the old text tool is a different arm and
+  cannot resume or be compared with this one without saying so. `unparseable`
+  now means a provider that ignored the schema, not a JSON envelope the LLM
+  model was asked to hand-write. A `structured` meaning added without a registry
+  entry stops the run at selection.
+
+## EV-20 — The harness prompt does not name the dataset
+
+- **Status:** accepted (2026-12-04), owner.
+- **Context:** the system prompt is written into every published session trace
+  ([`runner.md`](runner.md#4-run-identity-and-resume) and `E-R10`), and the
+  dataset is about to be public. “You are solving a CAD-QA task” adds no
+  information to “the user gives you a CadQuery program and a question about
+  it”, but it names the benchmark, gives the LLM model an eval cue, and becomes
+  a permanent fingerprint in the released traces and any training data derived
+  from them.
+- **Decision:** the system prompt describes the work, not the dataset. The
+  opening sentence is “The user gives you a CadQuery program and a question
+  about it.” The prompt does not contain the dataset or benchmark name. The
+  prompt set is version 5, the same bump as `EV-19`.
+- **Consequences:** the prompt hash changes, so version-4 runs remain a separate
+  arm. The benchmark is still identifiable from its public artifacts; the
+  prompt itself no longer supplies the label.

@@ -89,9 +89,12 @@ environment, one `python`.
 
 | Mode | Tools | Environment | The question it answers |
 |---|---|---|---|
-| `no_tools` | `submit_answer` | none | Can the LLM model answer from the prompt alone? |
-| `numpy` | `bash`, `submit_answer` | Python and NumPy, no CadQuery, no network | Does arithmetic or scripting compute limit the answer? |
-| `cadquery` | `bash`, `submit_answer` | Python, CadQuery, and OCP, no network | Does the remaining failure need the CAD kernel, or does it persist? |
+| `no_tools` | `submit_*` | none | Can the LLM model answer from the prompt alone? |
+| `numpy` | `bash`, `submit_*` | Python and NumPy, no CadQuery, no network | Does arithmetic or scripting compute limit the answer? |
+| `cadquery` | `bash`, `submit_*` | Python, CadQuery, and OCP, no network | Does the remaining failure need the CAD kernel, or does it persist? |
+
+The runner selects exactly one `submit_*` tool from the row's `answer_format`;
+the LLM model fills its typed arguments and never chooses the tool.
 
 `no_tools` is a tool-calling loop with nothing to call except submission. It is
 not a chat-only condition and not a CLI agent.
@@ -105,7 +108,7 @@ reasoning failure.
 | ID | Requirement | Why |
 |---|---|---|
 | `E-R1` | The runner reads the prompt-only view and never passes an answer column, choice pool, tolerance, or gold answer to the LLM model. | A leak invalidates every failure claim. |
-| `E-R2` | The answer is a `submit_answer` tool call. There is no answer file and no final-text scrape. | The submission is the measured interface. |
+| `E-R2` | The answer is a typed `submit_*` tool call selected by `answer_format`. There is no answer file and no final-text scrape. | The submission is the measured interface, and a JSON string inside a tool argument is a second task. |
 | `E-R3` | `bash` runs in a sandbox: no network, read-only mode environment, private writable workspace, no host home, no credentials, bounded CPU, memory, files, and output. | The generated code is untrusted. |
 | `E-R4` | Every attempt is a ledger row with a status. An infrastructure failure is retried, recorded, and excluded from the success rate. | A provider outage must not read as a hard task. |
 | `E-R5` | The grader owns the score. The runner writes one responses file per trial and shells out to `generator eval grade`. | One scoring predicate, no second implementation. |
@@ -114,6 +117,7 @@ reasoning failure.
 | `E-R8` | A run resumes after an interruption without repeating a completed attempt. | A 1500-attempt run outlives one session. |
 | `E-R9` | Token, tool-call, turn, and wall-clock budgets are per trial and recorded. | Cost is a real constraint. |
 | `E-R10` | One command exports each trial's transcript to the Hub's session trace format, with the LLM model's reasoning, output, and tool results. | The failure claims must be inspectable, and the traces are released. |
+| `E-R11` | The system prompt does not name the dataset or benchmark. | The prompt is released with every session trace; a dataset name is an eval cue and a fingerprint. |
 
 ## 6. Deliverables
 

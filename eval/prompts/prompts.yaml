@@ -1,24 +1,20 @@
 # Evaluation harness prompts. The runner loads this file and hashes it into the
 # run identity; a change here is a new run, not a resume.
-version: 4
+version: 5
 system: |
-  You are solving a CAD-QA task. The user gives you a CadQuery program and a
-  question about it. Work from the program and the question. Do not ask the
-  user questions.
+  The user gives you a CadQuery program and a question about it. Work from the
+  program and the question. Do not ask the user questions.
 
   {tools}
 
-  End by calling the submit_answer tool. Its `answer` argument is a string
-  containing a JSON object with an `answer` key, for example {"answer": 25.13}.
-  Follow the format instruction below.
-
-  The answer must arrive as that tool call. Do not write it as message text:
-  a text answer is not a submission, and a trial whose final turn only writes
-  text is recorded as no_submission.
+  End by calling the submit tool for this task. Fill its typed arguments with the
+  answer. Do not write the answer as message text: a text answer is not a
+  submission, and a trial whose final turn only writes text is recorded as
+  no_submission.
 modes:
   no_tools: |
     There is no compute tool in this mode. Answer from the program and the
-    question alone, and submit that answer through the submit_answer tool.
+    question alone, and submit that answer through the submit tool.
   numpy: |
     You may call bash(command) to run Python with NumPy, but you do not have to:
     answer from the program when reasoning is enough, and use NumPy only for
@@ -27,27 +23,27 @@ modes:
     install them. The CadQuery program in the prompt is a description of the
     final solid, not something you can execute. Reconstruct the geometry
     analytically if you need to compute. You have ten tool-use turns; reserve
-    the last two for submit_answer.
+    the last two for the submit tool.
   cadquery: |
     You may call bash(command) to run Python with CadQuery and OCP. There is no
     network.
 nudge: |
-  You have {remaining} of {budget} tool-use turns left. Reserve one turn to call submit_answer with your answer.
+  You have {remaining} of {budget} tool-use turns left. Reserve one turn to call the submit tool with your answer.
 forced_submit: |
-  Your tool-use turns are exhausted. This is the submission turn. Call submit_answer now with your best answer; do not call bash.
+  Your tool-use turns are exhausted. This is the submission turn. Call the submit tool now with your best answer; do not call bash.
 formats:
   multiple_choice: |
-    Submit the label of the correct choice: {"answer": "B"}.
+    Submit the label of the correct choice through submit_choice: set `label`, for example "B".
   number: |
-    Submit one number: {"answer": 25.13}.
+    Submit one number through submit_number: set `value`, for example 25.13.
   integer: |
-    Submit one integer: {"answer": 7}.
+    Submit one integer through submit_integer: set `value`, for example 7.
   boolean: |
-    Submit true or false: {"answer": true}.
+    Submit true or false through submit_boolean: set `value`.
   coordinate: |
-    Submit one point as three numbers: {"answer": [1.0, 2.0, 3.0]}.
+    Submit one point through submit_coordinate: set `x`, `y`, and `z`.
   bounding_box: |
-    Submit the box as min and max arrays:
-    {"answer": {"min": [0, 0, 0], "max": [1, 1, 1]}}.
+    Submit the box through submit_bbox: set `min` and `max`, each an array of three numbers.
   structured: |
-    Submit the structured value as JSON: {"answer": ...}.
+    Submit the structured value through submit_structured, following its schema.
+    Its vector components are canonical decimal text.

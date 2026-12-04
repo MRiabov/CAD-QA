@@ -58,13 +58,14 @@ it is not copied into the release directory and it is not part of `release_id`
 | `prompt` | string | The dataset user message, answer-free. |
 | `prompt_sha256` | string | SHA-256 of the `prompt` bytes; the writer checks it against `prompt`. |
 | `answer_format` | enum | Selects the harness's submit tool and the grader's parser. |
-| `answer_meaning` | enum | What the answer is about, for reporting. |
+| `answer_meaning` | enum | What the answer is about; the harness uses it with `answer_schema_version` to select the `structured` submit schema, and the report groups by it. |
 | `answer_schema_version` | string | Version of the structured answer representation. |
 
 The view never carries `gold_answer`, `scoring_rule`, `answer_sha256`,
-`answer_evidence`, or `choices`. `answer_format` is not answer
-data: it names the representation the harness must ask for, not the answer
-value.
+`answer_evidence`, or `choices`. `answer_format` is not answer data: it names
+the representation the harness must ask for, not the answer value.
+`answer_meaning` names the answer's subject and, for `structured`, selects the
+schema entry together with `answer_schema_version`; it is not the answer value.
 
 The artifact identity is `release_table_sha256`, the prompt-only schema version,
 and the grader version. The file is written atomically and is immutable for that
@@ -87,6 +88,10 @@ A harness writes one JSON object per line:
 The responses file is the harness's artifact, so it is JSONL rather than
 Parquet: the harness owns its production and one line is an opaque completion.
 The grader output is typed Parquet.
+
+The harness supplies one typed `submit_*` tool selected by `answer_format`; the
+runner serializes that tool's arguments into the `{"answer": ...}` envelope.
+The dataset does not name the tool, and the LLM model does not choose it.
 
 ## 4. Submission contract and answer parsing
 

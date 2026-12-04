@@ -11,22 +11,46 @@ from eval.providers.base import ProviderContext
 Responder = Callable[[ProviderContext, list[ChatMessage]], Completion]
 
 
-def submit_zero(context: ProviderContext, messages: list[ChatMessage]) -> Completion:
-    """Submit a fixed answer without reading the prompt.
+def _zero_value(schema: dict[str, Any]) -> Any:
+    match schema.get("type"):
+        case "string":
+            return ""
+        case "number" | "integer":
+            return 0
+        case "boolean":
+            return False
+        case "array":
+            item = schema.get("items", {})
+            return [_zero_value(item) for _ in range(schema.get("minItems", 0))]
+        case "object":
+            return _zero_arguments(schema)
+    return None
 
-    This is the default for ``--provider scripted``: it proves the loop, the
-    ledger, the responses file, and the grader handoff without a network call.
-    The answer is intentionally not correct for a real task.
-    """
 
-    del messages
+def _zero_arguments(schema: dict[str, Any]) -> dict[str, Any]:
+    properties = schema.get("properties", {})
+    return {name: _zero_value(spec) for name, spec in properties.items()}
+
+
+def _default_submission(
+    context: ProviderContext, tools: list[dict[str, Any]]
+) -> Completion:
+    """Submit a shape-valid but deliberately wrong answer through the row's tool."""
+
+    submit = next(
+        (tool for tool in tools if tool["function"]["name"].startswith("submit_")),
+        None,
+    )
+    if submit is None:
+        return Completion(content="Scripted provider found no submit tool.")
+    function = submit["function"]
     return Completion(
         content="Scripted submission.",
         tool_calls=[
             ToolCall(
                 id=f"scripted-{context.task_id}-{context.trial}-{context.turn}",
-                name="submit_answer",
-                arguments={"answer": '{"answer": 0}'},
+                name=function["name"],
+                arguments=_zero_arguments(function["parameters"]),
             )
         ],
     )
@@ -35,12 +59,13 @@ def submit_zero(context: ProviderContext, messages: list[ChatMessage]) -> Comple
 class ScriptedProvider:
     """A provider that returns a caller-supplied response.
 
-    The responder receives the attempt context and the current messages. The
-    default responder submits ``{"answer": 0}``.
+    With no responder, it calls the task's submit tool with zero-valued typed
+    arguments. That proves the loop, the ledger, the responses file, and the
+    grader handoff without a network call; the answer is intentionally wrong.
     """
 
     def __init__(self, responder: Responder | None = None) -> None:
-        self._responder = responder or submit_zero
+        self._responder = responder
 
     def complete(
         self,
@@ -51,5 +76,7 @@ class ScriptedProvider:
         force_tool: str | None = None,
         timeout_s: float | None = None,
     ) -> Completion:
-        del tools, force_tool, timeout_s
+        del force_tool, timeout_s
+        if self._responder is None:
+            return _default_submission(context, tools)
         return self._responder(context, messages)

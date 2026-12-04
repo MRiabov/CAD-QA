@@ -26,8 +26,8 @@ def _submit(context: ProviderContext, messages: list[ChatMessage]) -> Completion
         tool_calls=[
             ToolCall(
                 id=f"submit-{context.task_id}-{context.trial}",
-                name="submit_answer",
-                arguments={"answer": '{"answer": 1}'},
+                name="submit_number",
+                arguments={"value": 1},
             )
         ]
     )

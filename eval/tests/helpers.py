@@ -30,7 +30,9 @@ def write_prompt_only(path: Path, tasks: list[dict[str, Any]]) -> None:
             "answer_meaning": [
                 task.get("answer_meaning", "position") for task in tasks
             ],
-            "answer_schema_version": ["1" for _ in tasks],
+            "answer_schema_version": [
+                task.get("answer_schema_version", "1") for task in tasks
+            ],
         }
     )
     path.parent.mkdir(parents=True, exist_ok=True)

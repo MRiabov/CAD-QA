@@ -39,8 +39,8 @@ function toolInput(call: TraceToolCall): { command: string; isShell: boolean } {
   if (call.name === "bash") {
     return { command: argumentText(call.arguments.command), isShell: true };
   }
-  if (call.name === "submit_answer") {
-    return { command: argumentText(call.arguments.answer), isShell: false };
+  if (call.name.startsWith("submit_")) {
+    return { command: argumentText(call.arguments), isShell: false };
   }
   return { command: JSON.stringify(call.arguments, null, 2), isShell: false };
 }
@@ -67,7 +67,7 @@ function ToolBlock({ call, result }: { call: TraceToolCall | null; result: Trace
         </pre>
       )}
       {result === null ? (
-        call?.name === "submit_answer" ? null : (
+        call?.name.startsWith("submit_") ? null : (
           <p className="trace-tool-pending">No result recorded.</p>
         )
       ) : (

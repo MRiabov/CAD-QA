@@ -59,8 +59,8 @@ def _submit(context: ProviderContext, messages: list[ChatMessage]) -> Completion
         tool_calls=[
             ToolCall(
                 id=f"submit-{context.trial}",
-                name="submit_answer",
-                arguments={"answer": '{"answer": 1}'},
+                name="submit_number",
+                arguments={"value": 1},
             )
         ]
     )
@@ -120,8 +120,8 @@ def test_retryable_provider_error_is_retried(tmp_path: Path) -> None:
             tool_calls=[
                 ToolCall(
                     id=f"submit-{context.trial}",
-                    name="submit_answer",
-                    arguments={"answer": '{"answer": 1}'},
+                    name="submit_number",
+                    arguments={"value": 1},
                 )
             ]
         )

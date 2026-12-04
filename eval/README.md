@@ -54,8 +54,8 @@ Attempts run 100 at a time by default;
 `--llm-concurrency` changes that, and `--shell-concurrency` separately bounds
 concurrent bash executions across the run (default 8). A tool-mode trial has
 ten tool-use turns plus one forced submission turn: the last turn offers only
-`submit_answer`, forces that tool, and uses a 120 s timeout, so a trial that
-runs out of turns or wall clock still gets one final answer.
+the row's `submit_*` tool, forces that tool, and uses a 120 s timeout, so a
+trial that runs out of turns or wall clock still gets one final answer.
 
 ## Mode environments
 
