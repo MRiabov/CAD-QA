@@ -316,8 +316,9 @@ the LLM can never reach the answer while omitting any of the clues.
 
 In total, we support the following types:
 
-- Target categories: operation, feature, solid state, face, edge, vertex,
-  CadQuery profile, CadQuery workplane, region, scalar value.
+- Target categories: feature, solid state, face, edge, vertex, CadQuery
+  profile, CadQuery workplane, region, scalar value; operation is deferred to
+  P2.
 - Clue types: property, relation, comparison, provenance, aggregation.
 - Answer formats: multiple choice, number, integer, boolean, 3D coordinate,
   bounding box; structured object.

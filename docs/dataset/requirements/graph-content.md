@@ -268,7 +268,9 @@ must support at least these.
 A feature has no stored volume measurement. Its material-change volume is the
 `Volume` of the region it `adds_material` or `removes_material`; the task
 resolver reads the relation. The operation's `Volume change` is the signed
-effect, not the feature's volume (`DS-REQ-48`).
+effect, not the feature's volume (`DS-REQ-48`). The `operation` target and its
+task readings are P2 (`DS-REQ-54`); `02c` still extracts `Volume change` and
+`Topology change`, and a future `Area change` is a P2 candidate (`DS-REQ-51`).
 
 `CadQuery workplane frame` is the CadQuery workplane's frame, not only its
 plane. The origin and normal leave the rotation about the normal free, so the x

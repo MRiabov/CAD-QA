@@ -59,7 +59,7 @@ by them and by nothing else.
   [Submission scope](#submission-scope--dataset-only-2026-12-01).
 - `P2` may never execute.
 
-Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W7`, and `P2-W1`–`P2-W6`.
+Work items are numbered `P0-W2`–`P0-W7`, `P1-W1`–`P1-W7`, and `P2-W1`–`P2-W7`.
 `P0-W1` is the historical name of the closed contract close-out and is not a
 work item. `W` is a work item and the number is dependency order within the
 scope. The suffix is deliberately not `T` or `M`: `task` already means a CAD-QA
@@ -110,6 +110,7 @@ The name is what a person reads and says.
 | `P2-W4` | Per-cell verified extraction oracles |
 | `P2-W5` | Perturbation-robust gold queries |
 | `P2-W6` | Seam-artifact edge and vertex filter |
+| `P2-W7` | Operation target and signed effect answers |
 
 The name has no short form. "Full-pool completeness" is not a name: it does not
 say what is complete or which pool, and the reader has to ask. Say graph
@@ -176,7 +177,7 @@ depends on it.
 | `P0-W6b` | R-1–R-4, R-6–R-10, R-13–R-15, R-17–R-19 | `05` full validation and release contracts | Every P0 check green or `known_miss`; export blocks on an extraction gap | Closed 2026-12-01 — the checks landed, the pass condition is met, and the `full` export path is wired by `P0-W6c` |
 | `P0-W6c` | R-14, R-17, R-19 | Review queue, ledgers, and the export gate | Missing review cell blocks export; absence and residual ledgers reconcile | Closed 2026-12-01 — browser queue, clue colours, `pending`, ledger views, review-coverage view, and ledger carry landed; `04` carries `definition_sha256`; `05` reads all three ledgers and the accepted-absence document, writes the absence ledger before the review gate, and the orchestrator accepts `full` |
 | `P0-W6d` | R-1–R-3 | Evaluation material and grader | Grader scores a gold row and a near-miss correctly | Closed |
-| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; the release is the safety-net submission artifact | Open — the release cannot yet realize and sample every target category (for example `operation`); sign-off waits on the P1 balance module (owner target 2026-12-02) that spreads the mix |
+| `P0-W7` | R-14, R-17–R-19 | First P0 release: tag, manifest, and sign-off | Tagged release revision and run manifest; the release is the safety-net submission artifact | Open — the operation target is deferred to P2 (`DS-REQ-54`), so the remaining blocker is the mix, not that category; sign-off waits on the P1 balance module (owner target 2026-12-02) that spreads the mix |
 
 State is as of 2026-12-01. The P0 implementation items are closed: `P0-W2`
 through `P0-W6d` are done, and the contract close-out that preceded `P0-W2` is
@@ -1270,6 +1271,7 @@ the support table and the dev mix are measured under it.
 | `P2-W4` | R-19 | Per-cell verified extraction oracles: a `cells` list carrying the must-extract cell identity on each extraction-graph oracle, and a `verified` record for every cell. `verified` means the emission rule, the count identities, and the named witnesses were checked, not that every row was read. Promote to `P0`/`P1` when owner or agent manual review finds persistent, recurring extraction failures — the same cell wrong or absent across programs. A one-off defect is fixed as a defect and does not promote `P2-W4`. |
 | `P2-W5` | R-1, R-2 | Perturbation-robust gold queries: each task-construction oracle carries a small set of perturbed programs as hidden test data, and its gold query must print the predicted answer on every one of them. The normalized program keeps its literals (`01d` does not rename variables), so a perturbation is one numeric argument substituted in the AST and re-normalized, or a rigid transform of the built shape; the variant is a program of its own with its own `program_sha256`. The expected answer is predicted from the perturbation rather than recomputed by the query, so the check cannot agree with itself: a translation leaves volume, area, length, angle, and count unchanged and shifts position and extent; a uniform scale of `k` multiplies volume by `k³`, area by `k²`, and length by `k`, and leaves angle and count unchanged. A variant that changes a clue's truth is a different task and is rejected, not recorded. The set exists because a query that selects its target by the answer value — `[v for v in result.vertices().vals() if canon(v.Center().x) == "-5" ...]`, then printing that coordinate — prints the expected line on the base program and passes both the record check and human review, while it proves no identification at all; it fails the first translated variant. The condition lands in the task-construction oracle contract (`docs/dataset/implementation/pipeline/testing/oracles/task-construction/README.md` §3.7) as a record field for the perturbations and their predicted answers. |
 | `P2-W6` | R-1 | **Seam-artifact filter (done 2026-12-01):** the owner chose every B-rep edge and vertex except a periodic surface's seam. `03b` derives a seam edge from the graph's `has_edge` sources and filters it and its endpoints from targets, references, and narrowing counts; `04` states the rule in the edge and vertex prompt; `05` refuses a release whose edge or vertex prompt omits it. No extractor field is added: the seam is a graph-derivable property, and every B-rep entity stays in the graph. A "bogus" face has no rule and is not filtered. The worked example is `stacked-vertex-position-step-8`, which narrows 16 to 8 to 4 to 2 to 1 after the six seam endpoints leave the answer candidate set. |
+| `P2-W7` | R-8 | **Operation target and signed effect answers (deferred 2026-12-04 by `DS-REQ-54`):** restore the `operation` target with `material_change` (signed volume), `topology_change` (signed face, edge, or vertex delta), and a candidate `area_change` (signed area delta, `DS-REQ-51`) on a P2 before/after scope. P1 reads the material magnitude through a feature or region volume instead. Closing the item needs the target phrase and operation candidates (`MC-116`), a prompt-safe operation description (`KI-DS-REQ-21`), and the support, construction, and rendering work. |
 
 ## P0 requirement coverage
 

@@ -44,7 +44,7 @@ The task target is the entity or value the task asks about.
 | Task target category | What it is | Priority |
 |---|---|---|
 | CadQuery program | The program as a whole. | P1 |
-| Operation | One modeling call in the program. | P0 |
+| Operation | One modeling call in the program. | P2 (`DS-REQ-54`) |
 | Feature | The modeling feature an operation creates or changes. | P1 |
 | Solid state | The shape after an operation, including the final shape. | P0 |
 | Face | A face of a solid state. | P0 |
@@ -473,8 +473,8 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Position | A point location in space, declared by the question: a face centroid, an edge length centroid, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
 | Extent | A minimum and maximum corner. | P0 |
 | CadQuery workplane state | The frame of a CadQuery workplane: origin, local x direction, and normal, all in the program frame. | P1 |
-| Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P0 |
-| Topology change | A change in face, edge, or vertex counts. The question declares the category; the answer is the signed delta for that category. | P0 |
+| Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P2 (`DS-REQ-54`) |
+| Topology change | A change in face, edge, or vertex counts. The question declares the category; the answer is the signed delta for that category. | P2 (`DS-REQ-54`) |
 | Validity | Whether a shape is valid. | P2 |
 
 Position, membership, topology change, and a face–axis angle declare a parameter
@@ -533,7 +533,10 @@ reading exists; a clue does not rescue it (`DS-REQ-49`,
 `shortcut-resistance.md`).
 A feature's added or removed material volume is a magnitude; the operation's
 `Material change` is the signed effect, and the two are never interchanged
-(`DS-REQ-48`).
+(`DS-REQ-48`). The operation target and its signed volume, topology, and area
+deltas are P2 (`DS-REQ-54`); P1 reads the material magnitude through a feature
+or region target, and a signed operation area change remains a P2 candidate
+(`DS-REQ-51`).
 
 ### 2.5 Task reasoning step count
 

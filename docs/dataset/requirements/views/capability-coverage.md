@@ -46,8 +46,10 @@ the graph has it.
 | Membership | `is_inside` with a point or point probe | solid state |
 | Position | `centroid` | face, edge, vertex, region, solid state |
 | Extent | `bounding_box` | solid state |
-| Material change | `volume_change` | operation |
-| Topology change | `topology_change` | operation |
+
+`Material change`, `Topology change`, and a signed operation `Area change` are
+P2 on an `operation` target (`DS-REQ-54`, `DS-REQ-51`). P1 reads the added or
+removed material magnitude through a feature or region volume.
 
 ## P0 measurements by subject
 
@@ -69,9 +71,10 @@ the graph has it.
 | region | `centroid` | Position: the center of mass; target or reference condition |
 | point probe | `probe_point` | Membership: the point literal |
 | point probe | `distance_to_face_surface` | none: the clear-case margin evidence |
-| operation | `volume_change` | Material change |
-| operation | `topology_change` | Topology change |
 | pair | `distance` | Distance |
+
+The operation `volume_change`, `topology_change`, and a future `area_change` are
+P2 (`DS-REQ-54`; `DS-REQ-51` names the area change as a candidate).
 
 Two P0 rows in the requirement's measurement table are reads, not stored
 measurements: a planar face's `outward_normal` is a face attribute, and a
@@ -113,7 +116,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | `has_edge`, `has_vertex` | containment clue |
 | `adjacent_to` | relation clue: is adjacent to |
 | `has_point_probe` | no clue: it supplies the membership point |
-| `adds_material`, `removes_material` | read by `Volume` on the feature's material-change region (P1); Material change reads the operation's volume change |
+| `adds_material`, `removes_material` | read by `Volume` on the feature's material-change region (P1); Material change reads the operation's volume change (P2, `DS-REQ-54`) |
 | `part_of` | no reader |
 
 ## P0 categories
@@ -124,7 +127,7 @@ the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 | Edge | yes | yes | yes |
 | Vertex | yes | none | yes, by containment or its own centroid |
 | Solid state | yes | `the final solid state` | no: the final state is the target |
-| Operation | yes | yes | yes, by its effects only |
+| Operation | P2 (`DS-REQ-54`) | yes | yes, by its effects only |
 | CadQuery profile | yes | yes, except `other` | no accepted reader: the CadQuery profile area is a program-construction shortcut; gap (`DS-REQ-49`) |
 | CadQuery workplane | P1 (`DS-REQ-42`) | none | yes, through the clues on the face it is derived from; the frame is measured from the built face (`DS-REQ-49`) |
 | Region | yes | yes, added or removed material | yes, by a property clue on the target |
@@ -176,4 +179,5 @@ clue-bearing task is not automatically shape-derived
   names a reference cannot ask for one (`task-structure.md` section 2.2).
 - `derived_from`, `part_of`, `adds_material`, `removes_material`, and the
   CadQuery workplane `uses` have no clue. Material change reads the operation's
-  volume change, so the region relations stay graph facts for now.
+  volume change and is P2 (`DS-REQ-54`), so the region relations stay graph
+  facts for now.

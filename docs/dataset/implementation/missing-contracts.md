@@ -9,9 +9,9 @@ The identity-choice question opened and closed in the 2026-11-29 candidate-text
 pass. This is not the contract. Each entry names an absent or contradictory
 contract. When the contract is written into its owner doc, delete the entry.
 Open questions remain in [`open-questions.md`](open-questions.md). `MC-116`
-opened 2026-12-02: the Operation target phrase and candidate set are undefined.
-`MC-117` opened 2026-12-02: the named-set depth and step-capacity contract is
-undecided.
+is deferred to P2 (`DS-REQ-54`): the Operation target phrase and candidate set
+are undefined for the P2 form. `MC-117` opened 2026-12-02: the named-set depth
+and step-capacity contract is undecided.
 
 The **Product** sections are the decisions only the owner can make: they change
 what the release claims or ships, what a task may ask, or what evidence the
@@ -80,43 +80,7 @@ None.
 
 ### Technical (P0)
 
-`MC-116` blocks the operation value answers `UF-7` records.
-
-#### MC-116 — The Operation target phrase and candidate set are undefined
-
-**Owner:** [`task-structure.md`](../requirements/task-structure.md) §2.1 and
-[`views/reference-forms.md`](../requirements/views/reference-forms.md)
-§An operation. **Priority:** P0.
-
-The docs give `operation` the `material_change` and `topology_change` answer
-meanings, the support table supports both at steps 1–3, and the
-`box-with-hole-material-change` and `box-with-hole-topology-change` records are
-verified P0 vocabulary. The docs do not say which operations form the candidate
-set for such a task, or how its target phrase names one.
-
-- `task-structure.md` §2.1 binds a target category to the final-state scope. An
-  operation entity carries no state, and the doc does not say whether the scope
-  means the operation that produced the final state, every operation on the
-  final state's chain, or the operations that carry the named effect
-  measurement.
-- `views/reference-forms.md#an-operation` gives method phrases (`the cutBlind
-  operation`) as *references*, while the target-phrase table gives `the target
-  operation`. The verified material-change record names its target `the cutBlind
-  operation` in a 0-clue, one-step task.
-- `censusGraph.candidates` in the `03a` census
-  (`generator/internal/stages/03-task-generation/03a-allocate-task-quotas/`)
-  therefore treats every operation entity as a candidate, and `stepBoundFor`
-  rejects the cell unless every candidate carries the measurement. A CadQuery
-  workplane operation and a CadQuery selector operation never carry
-  `volume_change` or `topology_change`, so no program offers the cell: run0003
-  exports 0 operation tasks and 0 of both meanings (`UF-7`).
-
-**Recommendation.** Define the operation target phrase and candidate set in
-`task-structure.md` §2.1, with the method or place form in
-`views/reference-forms.md#an-operation`. The candidate set is the operations the
-target phrase names, and every member must carry the answer measurement. Then
-make the census and the target phrase use that set. This is the contract `UF-7`
-is blocked on.
+None.
 
 ## P1
 
@@ -182,6 +146,48 @@ The measured ceilings, the proposed depth model, and the work items are in
 
 None. `MC-22` closed in the 2026-11-25 geometry-required pass and `MC-49`
 closed in the 2026-11-25 benchmark-program-set pass.
+
+## P2
+
+### Technical (P2)
+
+#### MC-116 — The Operation target phrase and candidate set are undefined
+
+**Owner:** [`task-structure.md`](../requirements/task-structure.md) §2.1 and
+[`views/reference-forms.md`](../requirements/views/reference-forms.md)
+§An operation. **Priority:** P2 (deferred 2026-12-04 by `DS-REQ-54`).
+
+The docs defer the `operation` target and its signed `material_change`,
+`topology_change`, and candidate `area_change` readings to P2. P1 reads the
+material magnitude through a feature or region volume. The P2 form still needs
+the operation target phrase and candidate set.
+
+The docs do not say which operations form the candidate set for such a task, or
+how its target phrase names one.
+
+- `task-structure.md` §2.1 binds a target category to the final-state scope. An
+  operation entity carries no state, and the doc does not say whether the scope
+  means the operation that produced the final state, every operation on the
+  final state's chain, or the operations that carry the named effect
+  measurement.
+- `views/reference-forms.md#an-operation` gives method phrases (`the cutBlind
+  operation`) as *references*, while the target-phrase table gives `the target
+  operation`. The verified material-change record names its target `the cutBlind
+  operation` in a 0-clue, one-step task.
+- `censusGraph.candidates` in the `03a` census
+  (`generator/internal/stages/03-task-generation/03a-allocate-task-quotas/`)
+  therefore treats every operation entity as a candidate, and `stepBoundFor`
+  rejects the cell unless every candidate carries the measurement. A CadQuery
+  workplane operation and a CadQuery selector operation never carry
+  `volume_change` or `topology_change`, so no program offers the cell: run0003
+  exports 0 operation tasks and 0 of both meanings (`UF-7`).
+
+**Recommendation.** The P2 work item `P2-W7` defines the operation target phrase
+and candidate set in `task-structure.md` §2.1, with the method or place form in
+`views/reference-forms.md#an-operation`. The candidate set is the operations the
+target phrase names, and every member must carry the answer measurement. Then
+make the census and the target phrase use that set. This is the contract `UF-7`
+is blocked on.
 
 ## Closed in the 2026-11-29 identity-choice candidate-text pass
 

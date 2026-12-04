@@ -556,8 +556,8 @@ and a matrix row without a record is a `P0-W4b` work item (`DS-REQ-42`).
 | Membership | Yes or no | `box-membership-inside`, `box-membership-outside` | Covered, both labels |
 | Position | 3D coordinate | `box-with-hole-top-face-centroid`, `box-vertex-position`, `stacked-vertex-position-step-8` | Covered; the stacked record measures eight reasoning steps and is P1 tail evidence |
 | Extent | Bounding box | `box-extent` | Covered |
-| Material change | Number | `box-with-hole-material-change` | Covered |
-| Topology change | Integer | `box-with-hole-topology-change` | Covered |
+| Material change | Number | `box-with-hole-material-change` | P2 (`DS-REQ-54`); the verified record stays review history |
+| Topology change | Integer | `box-with-hole-topology-change` | P2 (`DS-REQ-54`); the verified record stays review history |
 | Rank | Integer | — | P1 |
 | CadQuery workplane state | Structured object | — | P1 |
 | Validity | Yes or no | — | P2 |

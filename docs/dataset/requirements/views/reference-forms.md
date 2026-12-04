@@ -50,6 +50,10 @@ solid-state target is `the final solid state` (`task-structure.md` section 2.1,
 | Region | the target added material / the target removed material | What is the volume of the target removed material? |
 | Feature | the target feature | What volume of material did the target feature remove? |
 
+The `Operation` target phrase is P2 (`DS-REQ-54`); P1 expresses an operation's
+material effect as a feature or region volume. The signed volume, topology, and
+area deltas use this phrase when the operation target returns.
+
 A seam edge, and a pure seam endpoint on one, is a kernel representation
 artifact of a periodic surface and is not a task edge or vertex. A seam endpoint
 that meets an edge outside the seam's face is a genuine junction and stays a
@@ -139,6 +143,9 @@ else to narrow it to.
 
 ### An operation
 
+**Status:** P2 (`DS-REQ-54`). The forms below define the P2 operation target;
+P1 reads the material magnitude through a feature or region volume.
+
 | Form | Phrase | Example | Usable when |
 |---|---|---|---|
 | Method, indefinite | a `<method>` operation | a cutBlind operation | always |
@@ -153,7 +160,8 @@ describe the whole program rather than select an operation.
 
 A phrase in this table refers to an operation; it does not assert one. No
 predicate states the method, so a clue narrows an operation target by its
-effects only: `volume change` and `topology change`.
+effects only: `volume change` and `topology change`. A signed operation
+`area change` is a P2 candidate (`DS-REQ-51`).
 
 ### A CadQuery workplane
 

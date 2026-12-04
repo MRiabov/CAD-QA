@@ -44,7 +44,7 @@ golden record at `P0-W6a`. For every other row a golden record still pins only
 what the constructor did, so accepting one would return the task vocabulary to
 the observational support table, which is the defect `DS-REQ-42` removes.
 
-## Answer meanings — 12 in P0
+## Answer meanings — 10 in P0
 
 | Answer meaning | P0 task vocabulary evidence | Status |
 |---|---|---|
@@ -58,8 +58,8 @@ the observational support table, which is the defect `DS-REQ-42` removes.
 | Membership | [`box-membership-inside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-inside.json), [`box-membership-outside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-outside.json) | Covered, both labels, both verified. |
 | Position | [`box-with-hole-top-face-centroid`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-top-face-centroid.json), [`box-vertex-position`](../../implementation/pipeline/testing/oracles/task-construction/box-vertex-position.json) | Covered; the face-centroid and vertex records are verified. The `stacked-vertex-position-step-8` record now measures eight reasoning steps and is P1 tail evidence, not a P0 row. |
 | Extent | [`box-extent`](../../implementation/pipeline/testing/oracles/task-construction/box-extent.json) | Covered by a verified record. |
-| Material change | [`box-with-hole-material-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-material-change.json) | Covered. |
-| Topology change | [`box-with-hole-topology-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-topology-change.json) | Covered. |
+| Material change | [`box-with-hole-material-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-material-change.json) | Deferred to P2 (`DS-REQ-54`); the verified record stays review history. P1 reads the material magnitude through a feature or region volume. |
+| Topology change | [`box-with-hole-topology-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-topology-change.json) | Deferred to P2 (`DS-REQ-54`); the verified record stays review history. The topology delta is the P2 operation reading. |
 
 Every non-rejected P0 record is `verified`. Four records are rejected review
 history: `box-identity-top-face` (the answer is an internal position value, not
@@ -75,8 +75,8 @@ re-verified, not reused.
 | Answer format | P0 task vocabulary evidence | Status |
 |---|---|---|
 | Multiple choice | the constructed golden record at [`P0-W6a`](../../../../plans/nov/21/dataset-implementation-plan.md#p0-w6a--04-full-projection-prompts-and-choices) | Deferred to construction: the lettered pool is a `03b` output, so no pre-construction oracle can carry this row. The `box-identity-top-face` oracle is rejected and is not P0 task vocabulary evidence. |
-| Number | the Volume, Area, Length, Distance, Angle, and Material change records | Covered |
-| Integer | [`box-face-count`](../../implementation/pipeline/testing/oracles/task-construction/box-face-count.json), [`box-with-hole-topology-change`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-topology-change.json) | Covered |
+| Number | the Volume, Area, Length, Distance, and Angle records | Covered |
+| Integer | [`box-face-count`](../../implementation/pipeline/testing/oracles/task-construction/box-face-count.json) | Covered |
 | Yes or no | [`box-membership-inside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-inside.json), [`box-membership-outside`](../../implementation/pipeline/testing/oracles/task-construction/box-membership-outside.json) | Covered, both labels |
 | 3D coordinate | [`box-with-hole-top-face-centroid`](../../implementation/pipeline/testing/oracles/task-construction/box-with-hole-top-face-centroid.json) | Covered |
 | Bounding box | [`box-extent`](../../implementation/pipeline/testing/oracles/task-construction/box-extent.json) | Covered |

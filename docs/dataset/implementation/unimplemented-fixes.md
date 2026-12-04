@@ -104,8 +104,9 @@ member-level read that carries the singular `face R1` phrase.
 [capability coverage](../requirements/views/capability-coverage.md#p0-answer-meanings),
 [support derivation](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md),
 and [`task-structure.md`](../requirements/task-structure.md) §§2.1 and 2.4.
-**Status:** blocked on
-[`MC-116`](missing-contracts.md#mc-116--the-operation-target-phrase-and-candidate-set-are-undefined).
+**Status:** withdrawn (2026-12-04). `DS-REQ-54` defers the operation target and
+its signed effect answers to P2; `P2-W7` carries the work, and this entry stays
+as the P2 defect record.
 
 `capability-coverage.md` gives `operation` the `material_change` and
 `topology_change` answer meanings, read from `volume_change` and

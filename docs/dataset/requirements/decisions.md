@@ -1411,3 +1411,44 @@ numbers are the citation keys and never change meaning.
   change. `graph-content.md`
   §4.2, the `03b` clear-case margin contract, its testing mirror, and the
   `03b` test carry the rule. No view projects the margin, so no view changes.
+
+---
+
+## DS-REQ-54 — The operation target and its effect answers are P2
+
+- **Status:** accepted (2026-12-04).
+- **Context:** P1 expresses an operation's material effect as a feature or
+  region target. `DS-REQ-48` makes a feature's `Volume` the volume of its
+  material-change region, and the verified `feature-clipped-*` records ask for
+  the added or removed material volume with a provenance or aggregation clue.
+  The operation is named in the clue or the reference; the material is the
+  target. The `operation` target's remaining readings are signed effects:
+  `volume_change` (`Material change`), `topology_change` (a signed count
+  delta), and a future `area_change` (`Area(after) - Area(before)`), which
+  `DS-REQ-51` leaves as the candidate replacement for a surface-area effect
+  reading. None is built: `UF-7` and `MC-116` block the signed-effect
+  answers and the target phrase, and `KI-DS-REQ-21` blocks the identity form.
+  The fixture support table still marks `operation` supported at steps 1–3, so
+  a release reports it missing even though no program can carry the cell.
+- **Decision:** The `Operation` task target category is deferred to P2. The
+  `Material change` and `Topology change` answer meanings are deferred with it,
+  and a signed operation `Area change` is a P2 candidate, not part of the
+  current vocabulary (`DS-REQ-51`). The operation entity, its `volume_change`
+  and `topology_change` graph measurements, the `creates` and `uses` relations,
+  the provenance clue, and the operation wording in the conventions block stay.
+  `02a` and `02c` keep emitting them, and a feature or region target that names
+  an operation in a clue is unaffected. The two verified P0 records,
+  `box-with-hole-material-change` and `box-with-hole-topology-change`, stay as
+  review history, not P1 evidence.
+- **Consequences:** `task-structure.md` §2.1, §2.4, and §2.4.1,
+  `views/capability-coverage.md`, the P0 and P1 matrices, `PRD.md`, the plan's
+  `P0-W7` and new `P2-W7`, and the `UF-7` and `MC-116` statuses carry the
+  deferral. The immediate follow-up removes `operation`, `material_change`, and
+  `topology_change` from the planning and support vocabulary and regenerates
+  both support tables; `P2-W7` restores the capability on a P2 before/after
+  scope. Until the removal lands, a release either accepts the operation
+  coverage rows as known misses or runs the dev policy that reports them; this
+  decision does not make an enforced check pass by itself. A future operation
+  target needs its own decision for the target phrase and operation candidates
+  (`MC-116`), the prompt-safe operation description (`KI-DS-REQ-21`), and a P2
+  before/after scope (`cross_state`).

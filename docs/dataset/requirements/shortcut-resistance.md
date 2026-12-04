@@ -172,9 +172,10 @@ the target-eligibility rule in
 
 The review does not re-open an already accepted record by itself; the owner
 opens a record for review, and a rejected record stays as review history
-(see Rejection). The P0 baseline `box-volume` and
-`box-with-hole-material-change` records remain the P0 Volume and Material change
-evidence; a new record with a literal answer is rejected under this review.
+(see Rejection). The P0 baseline `box-volume` record remains the P0 Volume
+evidence; `box-with-hole-material-change` remains review history for the P2
+Material change reading (`DS-REQ-54`); a new record with a literal answer is
+rejected under this review.
 
 ## What is not checked
 

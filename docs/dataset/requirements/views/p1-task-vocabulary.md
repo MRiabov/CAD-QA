@@ -52,6 +52,11 @@ that `task-structure.md` forbids.
 | CadQuery selector result | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a 3-step chained CadQuery selector target on the named intermediate state after the box operation, whose `selected_by` relation clue leaves one of two CadQuery selector results. `03b` constructs the record on a P1 graph, and `02c` emits the CadQuery selector result entity, `selected_by`, and `selected_count`. `cadquery-selector-result-count-pocketed-box` was rejected on 2026-12-02 as unrealistic — `selected = result.faces()` feeds nothing, so a realistic program prunes the CadQuery selector — so the 0-clue CadQuery selector count cell is a gap ([target eligibility](../task-structure.md#a-target-survives-program-normalization)). `cadquery-selector-result-count` is stale because its count came from the single box primitive. The question does not restate the state; the fixed frame convention names it. The frame state sentence and the `selected_by` prompt label are implemented; the CadQuery selector result reference phrase is still missing (`UF-13`) |
 | Scalar value | — | Gap: the record format and question template for a measurement-instance target are not settled; the P1 scalar answer resolver is unbuilt. `P1-W6` |
 
+The `Operation` target is deferred to P2 (`DS-REQ-54`). P1 expresses an
+operation's material effect as a feature or region target whose volume is the
+added or removed material; the signed volume, topology, and area deltas are the
+P2 operation readings.
+
 ## Clue types — P1
 
 | Clue type | Evidence | Status |
@@ -108,7 +113,7 @@ provenance cells.
 | CadQuery workplane frame | — | Gap: `cadquery-workplane-frame` was rejected on 2026-12-02 as a construction-only shortcut; the program-stated frame is read from the program text. A face-derived workplane frame is measured from the built face and is the accepted reader; a gold record is missing (`DS-REQ-49`). `P1-W6` |
 | CadQuery selector count | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: the selected entity count over a chained CadQuery selector on the named intermediate state after the box operation. `cadquery-selector-result-count` is stale because its count came from the single box primitive, and `cadquery-selector-result-count-pocketed-box` is rejected as unrealistic because an unused `faces()` CadQuery selector is pruned, so the 0-clue cell is a gap |
 | Selected entity (`selected_by`) | [`cadquery-selector-result-chained-count`](../../implementation/pipeline/testing/oracles/task-construction/p1/cadquery-selector-result-chained-count.json) | Verified: a relation clue reads the edge the target CadQuery selector result selected; the `selected_by` prompt label is implemented |
-| Bounding-box change | — | Gap: no gold task exercises the operation's bounding-box change. `P1-W6` |
+| Bounding-box change | — | Deferred to P2 with the operation target (`DS-REQ-54`). |
 
 ## Structural limits
 

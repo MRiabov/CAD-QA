@@ -34,8 +34,9 @@ Training on the dataset should make an LLM model better at:
   angle, bounding box, centroid, and counts;
 - reasoning about relationships such as adjacent, contained, parallel,
   perpendicular, closer, farther, before, and after;
-- reasoning about what an operation changed, including material added, material
-  removed, volume change, and topology change;
+- reasoning about what an operation changed, including material added or
+  removed, and signed volume change, signed area change, or topology change
+  (P2, `DS-REQ-54`);
 - following several task clues in order until only one answer remains;
 - answering without access to CadQuery, OpenCascade, or any other CAD kernel
   (P0);
