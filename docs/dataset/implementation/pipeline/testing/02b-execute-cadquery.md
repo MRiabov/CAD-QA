@@ -38,20 +38,22 @@ the reader `02c` build CAD graph uses.
 
 `test_02b_point_probes_are_reproducible` — for every `point_probes` row,
 recompute `is_inside(state, point)` and compare the classification, and
-recompute `distance_to_face_surface` within kernel noise. The first probe of
-each bindable state is the Shape snapshot centroid on the 0.1 mm grid. The
-second probe is at most `sqrt(3) × 1` mm plus one grid step from the nearest
-face and may lie outside the bounding box. When both probes survive they carry
-opposite labels. Running the same program twice produces the same two points,
-because the draw is seeded from `program_sha256`, `state_id`, and `probe_index`.
-A state outside the implementation scope carries no probe row even though it has
-a Shape snapshot (`EX-26`).
+recompute `distance_to_face_surface` within kernel noise. Both probes of each
+bindable state are next to the tessellated surface, at most `sqrt(3) × 1` mm
+plus one grid step from the nearest face, and may lie outside the bounding box.
+Probe 0 is `inside` and probe 1 is `outside`; when only one survives it keeps
+its own label. The state centroid is not a probe, so the test does not compare
+probe 0 with it. Running the same program twice produces the same two points,
+because
+the draw is seeded from `program_sha256`, `state_id`, and `probe_index`. A state
+outside the implementation scope carries no probe row even though it has a Shape
+snapshot (`EX-26`).
 
 A probe within the clear-case margin is absent. The test feeds the probe filter
 constructed rows below, at, and above `100 × 1e-6 × d`, `d` the bounding-box
 diagonal, and asserts only the rows above survive. It does not need a degenerate
-program: a well-formed solid keeps its centroid probe, so no realistic program
-reaches zero probes.
+program: a well-formed solid keeps its probes next to a face, so no realistic
+program reaches zero probes.
 
 `test_02b_failure_tombstones` — a program that raises, one that exceeds the 60
 second wall clock, and one that exceeds 2 GiB each produce a failure tombstone
@@ -140,7 +142,7 @@ closing section measures `3421.19` and the non-planar set is not measured
 **TDD pin:** pins the emitted pair set, the class composition, the dedupe across
 classes, and the zero-on-touch rule before `02b` emits the table.
 
-**TDD pin:** pins the seam edge, the probe count and centroid rule, the margin
+**TDD pin:** pins the seam edge, the probe count and label rule, the margin
 filter, and the three failure tombstones before `02b` exists.
 
 ## Failure-mode tests

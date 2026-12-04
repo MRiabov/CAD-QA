@@ -3,14 +3,14 @@
   "oracle_kind": "task-construction",
   "slug": "box-membership-inside",
   "verification": {
-    "status": "verified",
+    "status": "stale",
     "verified_by": "MRiabov",
     "verified_at": "2026-11-28",
-    "rationale": "The task description and answer were written by hand. The program was rewritten on 2026-11-28 from one chained CadQuery call into the two top-level assignments 02a accepts at P0; the geometry is unchanged. The gold query executes the program with plain CadQuery and prints the answer; it does not use the CAD graph or the constructor. Owner checked the 2026-11-28 program rewrite on 2026-11-28: the old and new programs produce the same volume, area, bounding box, and face, edge, and vertex counts, and the gold query prints the recorded answer.",
+    "rationale": "The task description and answer were written by hand. The program was rewritten on 2026-11-28 from one chained CadQuery call into the two top-level assignments 02a accepts at P0; the geometry is unchanged. The point moved on 2026-12-04 from the state centroid to the inside probe next to a face, because `DS-REQ-55` makes both membership probes boundary probes; the new point is probe 0 of the same program and the gold query prints the recorded answer. The record is stale rather than verified because the contract moved; owner re-review is pending.",
     "gold_query": {
       "status": "passed",
       "stdout": "true",
-      "checked_at": "2026-11-28"
+      "checked_at": "2026-12-04"
     },
     "rejection": null
   },
@@ -27,7 +27,7 @@
   },
   "task": {
     "target_category": "solid_state",
-    "question": "Is the point (0, 0, 0) inside the target solid state?",
+    "question": "Is the point (1.1, -3.2, 1.7) inside the target solid state?",
     "state_scope": "final",
     "possible_answer_count": 1,
     "task_reasoning_step_count": 1,
@@ -47,19 +47,19 @@
     "parameter": {
       "parameter_kind": "membership_point",
       "point": {
-        "x": "0",
-        "y": "0",
-        "z": "0"
+        "x": "1.1",
+        "y": "-3.2",
+        "z": "1.7"
       }
     },
     "point_probe": {
       "point": {
-        "x": "0",
-        "y": "0",
-        "z": "0"
+        "x": "1.1",
+        "y": "-3.2",
+        "z": "1.7"
       },
       "location": "inside",
-      "distance_to_face_surface": "2.5",
+      "distance_to_face_surface": "0.8",
       "classifier": "is_inside",
       "margin": "0.0022912878474779"
     },
@@ -92,9 +92,9 @@
   },
   "gold_query": {
     "language": "python",
-    "code": "print(\"true\" if result.val().isInside(cq.Vector(0, 0, 0), 1e-6) else \"false\")",
+    "code": "print(\"true\" if result.val().isInside(cq.Vector(1.1, -3.2, 1.7), 1e-6) else \"false\")",
     "expected_stdout": "true",
-    "sha256": "9f92145d273d3e34aad88d0db17485f1f55472ee3c598d8e567c55b41ee57945"
+    "sha256": "6cdfb8675341ee53320abd8b99968319f89051d91eda031d9d1cfae7b1d74e29"
   },
   "covers": {
     "target_category": "solid_state",
@@ -111,6 +111,6 @@
     }
   ],
   "notes": [
-    "The point (0, 0, 0) is the state centroid, which is inside the box with a clear margin from every face."
+    "The point (1.1, -3.2, 1.7) is the inside probe next to a face of the box, 0.8 mm from the nearest face, with a clear margin."
   ]
 }

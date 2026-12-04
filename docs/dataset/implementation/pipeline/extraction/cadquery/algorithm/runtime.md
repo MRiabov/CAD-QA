@@ -295,21 +295,22 @@ clear-case margin is not emitted.
 - `margin = 100 × geometric_tolerance × d`, with `geometric_tolerance` the
   default `1e-6` and `d` the length of the state's bounding-box diagonal. A
   point has no size, so the state supplies the scale.
-- Probe 0 is the state centroid, rounded to the probe grid.
-- Probe 1 is drawn from the state surface: tessellate the shape at the sampling
-  tolerance `0.1` mm, choose one triangle with probability proportional to its
-  area, choose a point uniformly inside it, and add an offset whose x, y, and z
-  components are each drawn from `U(-1, 1)` mm in the program frame.
+- Both probes are drawn from the state surface: tessellate the shape at the
+  sampling tolerance `0.1` mm, choose one triangle with probability proportional
+  to its area, choose a point uniformly inside it, and add an offset whose x, y,
+  and z components are each drawn from `U(-1, 1)` mm in the program frame.
 - Round the point to the probe grid, `0.1` mm on each axis, before classifying
   it. The grid is a stated constant, not derived from the shape: the point the
   prompt renders is the point the kernel classified.
-- Probe 1 is redrawn, up to 32 attempts, until it clears the margin and, when
-  probe 0 survives, its label differs from probe 0's label.
+- Probe 0 is kept only when the kernel classifies it inside; probe 1 is kept
+  only when the kernel classifies it outside. Each is redrawn independently, up
+  to 32 attempts, until its label holds and it clears the margin.
   Attempt `k` uses `blake2b` over the UTF-8 fields `program_sha256`, `state_id`,
   `probe_index`, and `k`, joined by NUL bytes, as its seed, so the same program
   and state produce the same probes on every run.
 - The offset limit and the attempt limit are scope constants. A state whose
-  draws exhaust them has no probe 1; that is a probe deficit, not a failure row.
+  draws exhaust them has no probe for that label; that is a probe deficit, not a
+  failure row. The state centroid is not a probe; it stays a state measurement.
 
 ## Entity tables
 

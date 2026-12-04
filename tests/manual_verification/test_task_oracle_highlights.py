@@ -200,10 +200,14 @@ def test_named_set_relation_reconstructs_later_target_sets(
 
 
 def test_membership_probe_is_a_point_marker(oracles: dict[str, TaskOracle]) -> None:
+    oracle = oracles["box-membership-inside"]
     scene = highlights(oracles, "box-membership-inside")
 
+    assert oracle.answer.point_probe is not None
+    point = oracle.answer.point_probe.point
+    expected = (float(point.x), float(point.y), float(point.z))
     probe = next(value for key, value in scene.items() if key[0] == "point")
-    assert probe.center == (0.0, 0.0, 0.0)
+    assert probe.center == expected
     assert probe.color == PROBE_COLOR
     assert not _labelled(scene, "T")
 

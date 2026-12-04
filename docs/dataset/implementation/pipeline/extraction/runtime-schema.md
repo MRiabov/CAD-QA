@@ -126,7 +126,7 @@ Every AST call operation has exactly one row.
 |---|---|---|---|
 | `probe_id` | `STRING` | not null | `probe:<state_id>:<probe_index>`. |
 | `state_id` | `STRING` | not null | State the probe classifies. |
-| `probe_index` | `INT64` | not null | 0 for the centroid probe, 1 for the probe drawn next to a face surface. |
+| `probe_index` | `INT64` | not null | 0 for the inside probe next to a face surface, 1 for the outside probe next to a face surface. |
 | `point` | `Point3D` | not null | Probe point, on the 0.1 mm grid. |
 | `is_inside` | `BOOLEAN` | not null | `is_inside(state, point)` classification. |
 | `distance_to_face_surface` | `DOUBLE` | not null | Distance to the nearest face surface. |

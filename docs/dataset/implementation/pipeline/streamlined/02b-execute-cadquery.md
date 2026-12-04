@@ -71,10 +71,11 @@ TRANSFORM:
   failure; an open profile has no row
 - capture one or two `PointProbe` per bindable solid state:
   `probe_id, state_id, probe_index, point, is_inside, distance_to_face_surface, classifier, margin`;
-  the centroid probe plus a seeded point next to the state surface on either
-  side, with the first and second probes carrying opposite labels when both
-  survive; do not emit a probe within the clear-case margin; never confine a
-  probe to the bounding box
+  an inside probe and an outside probe, each a seeded point next to the state
+  surface and each redrawn until its label holds; the first probe carries
+  `inside` and the second `outside` when both survive; do not emit a probe
+  within the clear-case margin; never confine a probe to the bounding box, and
+  do not use the state centroid as a probe
 - capture one `PairDistance` per emitted measured-residue `distance` pair (a
   pair with a face or a curved edge) in each bindable state:
   `state_id, subject_entity_id, object_entity_id, subject_category, object_category, distance, kernel_call`;

@@ -35,10 +35,6 @@ def _probe_point_from_coordinates(
     )
 
 
-def _probe_point(vector: Any, grid_mm: float) -> dict[str, float]:
-    return _probe_point_from_coordinates(vector.x, vector.y, vector.z, grid_mm)
-
-
 def bounding_box_diagonal(bbox: dict[str, dict[str, float]]) -> float:
     squared = 0.0
     for axis in ("x", "y", "z"):
@@ -143,62 +139,51 @@ def capture_point_probes(
 ) -> list[dict[str, Any]]:
     """Return the surviving probes of one bindable solid state.
 
-    Probe 0 is the state centroid on the probe grid. Probe 1 is drawn from the
-    tessellated face surfaces, redrawn up to `attempt_limit` times until it
-    clears the margin
-    and — when probe 0 survived — carries the opposite label. A state whose draws
-    exhaust the attempts has no probe 1, and that is a probe deficit rather than
-    a failure row.
+    Probe 0 is drawn next to the tessellated face surfaces and kept only when
+    the kernel classifies it inside the state. Probe 1 is drawn the same way and
+    kept only when the kernel classifies it outside. Each probe is redrawn up to
+    `attempt_limit` times until its label and the clear-case margin hold. A
+    probe whose draws exhaust the attempts is absent, and that is a probe
+    deficit rather than a failure row.
+
+    Both probes sit next to a face surface, so a membership answer tests the
+    boundary rather than the middle of the state; the state centroid stays a
+    state measurement, not a membership point.
     """
 
     diagonal = bounding_box_diagonal(bbox)
     margin = round_double(CLEAR_CASE_MULTIPLIER * GEOMETRIC_TOLERANCE * diagonal)
 
     rows: list[dict[str, Any]] = []
-    centroid = _probe_point(shape.Center(), grid_mm)
-    first = classify(shape, (centroid["x"], centroid["y"], centroid["z"]), diagonal)
-    surviving_labels: set[bool] = set()
-    if first[1] >= margin:
-        surviving_labels.add(first[0])
-        rows.append(
-            _point_probe_row(
-                program_id=program_id,
-                program_sha256=program_sha256,
-                state_id=state_id,
-                probe_index=0,
-                coordinates=centroid,
-                classification=first,
-                margin=margin,
-                span=span,
+    for probe_index, want_inside in ((0, True), (1, False)):
+        for attempt in range(attempt_limit):
+            rng = random.Random(
+                _probe_seed(program_sha256, state_id, probe_index, attempt)
             )
-        )
-
-    for attempt in range(attempt_limit):
-        rng = random.Random(_probe_seed(program_sha256, state_id, 1, attempt))
-        drawn = draw(shape, rng, sampling_tolerance_mm, offset_limit_mm)
-        if drawn is None:
+            drawn = draw(shape, rng, sampling_tolerance_mm, offset_limit_mm)
+            if drawn is None:
+                break
+            coordinates = _probe_point_from_coordinates(*drawn, grid_mm=grid_mm)
+            classification = classify(
+                shape, (coordinates["x"], coordinates["y"], coordinates["z"]), diagonal
+            )
+            if classification[0] != want_inside:
+                continue
+            if classification[1] < margin:
+                continue
+            rows.append(
+                _point_probe_row(
+                    program_id=program_id,
+                    program_sha256=program_sha256,
+                    state_id=state_id,
+                    probe_index=probe_index,
+                    coordinates=coordinates,
+                    classification=classification,
+                    margin=margin,
+                    span=span,
+                )
+            )
             break
-        coordinates = _probe_point_from_coordinates(*drawn, grid_mm=grid_mm)
-        classification = classify(
-            shape, (coordinates["x"], coordinates["y"], coordinates["z"]), diagonal
-        )
-        if classification[1] < margin:
-            continue
-        if surviving_labels and classification[0] in surviving_labels:
-            continue
-        rows.append(
-            _point_probe_row(
-                program_id=program_id,
-                program_sha256=program_sha256,
-                state_id=state_id,
-                probe_index=1,
-                coordinates=coordinates,
-                classification=classification,
-                margin=margin,
-                span=span,
-            )
-        )
-        break
     return rows
 
 

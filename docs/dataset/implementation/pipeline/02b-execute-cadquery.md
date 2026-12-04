@@ -132,12 +132,13 @@ Each `PointProbe` contains:
 - `classifier` and the `margin` the probe was tested against;
 - `source_span`, when known.
 
-A probe within the clear-case margin is not emitted. The centroid probe is the
-state centroid already measured in the Shape snapshot, rounded to the probe
-grid. The second probe is a seeded point next to the state surface, on either
-side of it, drawn by the algorithm in
+A probe within the clear-case margin is not emitted. Probe 0 is a seeded point
+next to the state surface, kept only when it classifies inside; probe 1 is drawn
+the same way and kept only when it classifies outside. Both are drawn by the
+algorithm in
 [`extraction/cadquery/algorithm/runtime.md#point-probes`](extraction/cadquery/algorithm/runtime.md#point-probes).
-Neither probe is confined to the bounding box.
+Neither probe is confined to the bounding box, and the state centroid is not a
+probe.
 
 Each `CadFeatureSolidStateEffectDelta` contains:
 

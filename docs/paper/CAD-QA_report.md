@@ -379,7 +379,7 @@ The implementation follows this structure:
 
 <!--
 - Persist entities, relations and measurements as typed tables; derive deterministic UUIDv5 graph IDs.
-- Point probes: centroid plus a seeded near-surface probe; opposite labels when both survive; clear-case margin discards ambiguous probes.
+- Point probes: an inside and an outside seeded probe next to a face; the clear-case margin discards ambiguous probes.
 - Validation: must-extract capability set; release fails if no accepted graph carries a required capability.
 - Determinism: stable ordering by program_sha256 and operation order; no random IDs.
 -->

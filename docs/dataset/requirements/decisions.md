@@ -241,7 +241,8 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-33 — A probe is a point next to the state, on either side
 
-- **Status:** accepted (2026-11-25).
+- **Status:** accepted (2026-11-25); the probe-0 centroid is superseded by
+  [`DS-REQ-55`](#ds-req-55--both-membership-probes-sit-next-to-a-face).
 - **Context:** The second probe was "a seeded point inside the state bounding
   box" (`graph-content.md` §2.2). That names a region, not a procedure: it does
   not say how the point is drawn, what seed it uses, or what the clear-case
@@ -1452,3 +1453,31 @@ numbers are the citation keys and never change meaning.
   target needs its own decision for the target phrase and operation candidates
   (`MC-116`), the prompt-safe operation description (`KI-DS-REQ-21`), and a P2
   before/after scope (`cross_state`).
+
+## DS-REQ-55 — Both membership probes sit next to a face
+
+- **Status:** accepted (2026-12-04).
+- **Context:** `DS-REQ-33` made probe 0 the state centroid because the centroid
+  was already measured. Membership then read whichever surviving probe the task
+  constructor bound first. On a solid whose centroid is inside — a box with a
+  pocket, for example — that made half the membership questions ask whether the
+  middle of the body is inside, which it is for almost every solid, and the
+  rendered point could be more than a centimetre from the nearest face. The
+  probe next to a face that tests the boundary already existed as probe 1; the
+  centroid probe was the one that did not carry the question's intended work.
+- **Decision:** Membership probes are a boundary pair. Probe 0 is drawn next to
+  the tessellated faces and kept only when it classifies inside. Probe 1 is
+  drawn the same way and kept only when it classifies outside. Each is redrawn
+  up to the attempt limit until its label holds and it clears the clear-case
+  margin; a probe whose draws exhaust the attempts is absent. The state centroid
+  stays a state measurement and is no longer a membership point.
+- **Consequences:** Both membership answers test a point next to a face, so
+  neither is the trivial "the center of a body is inside it" reading. The draw,
+  the seed, the grid, the offset limit, the attempt limit, and the margin
+  (`100 × geometric_tolerance × d`) are unchanged; only the target label of each
+  probe changes and the centroid draw is removed. A thin state may fail to draw
+  an inside probe next to a face within the attempt limit, in which case it
+  supports only the outside answer and is a probe deficit for the other, rather
+  than falling back to the centroid. `graph-content.md` §2.2,
+  `extraction/cadquery/algorithm/runtime.md`, the `02b` step and testing docs,
+  and the `runtime_point_probes` schema state the new pair.

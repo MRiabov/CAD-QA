@@ -228,20 +228,65 @@ def capture(
     )
 
 
-def test_probe_margin_keeps_a_probe_at_the_boundary() -> None:
-    # Probe 0 is below the margin and is dropped. Probe 1's first draw is above
-    # it and survives, because the margin is a strict lower bound.
+def test_inside_probe_is_drawn_next_to_a_face() -> None:
+    probes = capture(
+        classify=classify_script([(True, BOX_MARGIN * 10), (False, BOX_MARGIN * 10)]),
+        draw=draw_random,
+    )
+
+    assert [probe["probe_index"] for probe in probes] == [0, 1]
+    assert probes[0]["is_inside"] is True
+    assert probes[1]["is_inside"] is False
+    assert probes[0]["point"] != probes[1]["point"]
+
+
+def test_probe_skips_a_draw_with_the_wrong_label() -> None:
+    # Probe 0's first draw is outside, so it is redrawn; probe 1's first draw is
+    # outside and survives.
     probes = capture(
         classify=classify_script(
-            [(True, BOX_MARGIN * 0.5), (False, BOX_MARGIN), (False, BOX_MARGIN * 2)]
+            [
+                (False, BOX_MARGIN * 10),
+                (True, BOX_MARGIN * 10),
+                (False, BOX_MARGIN * 10),
+            ]
         ),
+        draw=draw_random,
+    )
+
+    assert [probe["probe_index"] for probe in probes] == [0, 1]
+    assert probes[0]["is_inside"] is True
+    assert probes[1]["is_inside"] is False
+
+
+def test_probe_margin_keeps_a_probe_at_the_boundary() -> None:
+    # Both probes survive when each is exactly at the margin, because the margin
+    # is a strict lower bound.
+    probes = capture(
+        classify=classify_script([(True, BOX_MARGIN), (False, BOX_MARGIN)]),
         draw=draw_fixed,
     )
 
-    assert [probe["probe_index"] for probe in probes] == [1]
-    assert probes[0]["is_inside"] is False
+    assert [probe["probe_index"] for probe in probes] == [0, 1]
     assert probes[0]["distance_to_face_surface"] == BOX_MARGIN
+    assert probes[1]["distance_to_face_surface"] == BOX_MARGIN
     assert probes[0]["margin"] == BOX_MARGIN
+
+
+def test_probe_below_the_margin_is_redrawn() -> None:
+    probes = capture(
+        classify=classify_script(
+            [
+                (True, BOX_MARGIN * 0.5),
+                (True, BOX_MARGIN * 10),
+                (False, BOX_MARGIN * 10),
+            ]
+        ),
+        draw=draw_random,
+    )
+
+    assert [probe["probe_index"] for probe in probes] == [0, 1]
+    assert probes[0]["distance_to_face_surface"] == BOX_MARGIN * 10
 
 
 def test_probe_without_a_surviving_draw_emits_no_row() -> None:
@@ -253,26 +298,13 @@ def test_probe_without_a_surviving_draw_emits_no_row() -> None:
     assert probes == []
 
 
-def test_second_probe_takes_the_opposite_label() -> None:
+def test_attempt_limit_leaves_only_the_outside_probe() -> None:
     probes = capture(
-        classify=classify_script(
-            [(True, BOX_MARGIN * 10), (True, BOX_MARGIN * 10), (False, BOX_MARGIN * 10)]
-        ),
+        classify=classify_script([(False, BOX_MARGIN * 10)]),
         draw=draw_random,
     )
 
-    assert [probe["probe_index"] for probe in probes] == [0, 1]
-    assert probes[0]["is_inside"] is True
-    assert probes[1]["is_inside"] is False
-
-
-def test_attempt_limit_leaves_only_the_centroid_probe() -> None:
-    probes = capture(
-        classify=classify_script([(True, BOX_MARGIN * 10), (True, BOX_MARGIN * 10)]),
-        draw=draw_random,
-    )
-
-    assert [probe["probe_index"] for probe in probes] == [0]
+    assert [probe["probe_index"] for probe in probes] == [1]
 
 
 def test_probe_draw_is_seeded_by_the_program_and_state() -> None:
@@ -290,8 +322,9 @@ def test_probe_draw_is_seeded_by_the_program_and_state() -> None:
         draw=draw_random,
     )
 
-    assert first[1]["point"] == second[1]["point"]
-    assert first[1]["point"] != other[1]["point"]
+    assert first[0]["point"] == second[0]["point"]
+    assert first[0]["point"] != other[0]["point"]
+    assert first[0]["point"] != first[1]["point"]
 
 
 def test_probe_points_sit_on_the_grid() -> None:

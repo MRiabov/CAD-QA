@@ -102,9 +102,9 @@ that the task generator cannot classify without a kernel.
 
 - One or two probes per bindable solid state (`DS-REQ-10`, `EX-26`). An
   unbindable state has no probe, because no task can bind it and read one.
-- The first probe is the state centroid, which is already measured.
-- The second probe is a seeded point next to the state surface, on either side
-  of it. It is not confined to the bounding box.
+- Both probes are seeded points next to the state surface. The first is kept
+  only when the kernel classifies it inside; the second only when it classifies
+  it outside. Neither is confined to the bounding box.
 - A probe within the clear-case margin of a face surface is discarded. For a
   probe the margin is relative to the state, not to an entity: it is
   `100 × geometric_tolerance × d`, with `d` the bounding-box diagonal, because a
@@ -112,7 +112,8 @@ that the task generator cannot classify without a kernel.
 - Each probe records the point, `inside` or `outside`, the distance to the
   nearest face surface, the classifier, and the margin it was tested against.
 - The first and second probes carry opposite labels when both survive, so a
-  state supports both membership answers. The sampler in
+  state supports both membership answers and both points test the boundary
+  (`DS-REQ-55`). The sampler in
   `extraction/cadquery/algorithm/runtime.md#point-probes` states the draw.
 - A state with no surviving probe supports no membership task. That is a
   deficit, not a guess.

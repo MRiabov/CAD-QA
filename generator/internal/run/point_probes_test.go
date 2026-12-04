@@ -17,12 +17,17 @@ const (
 	probeGridMillimetres    = 0.1
 	probeMarginMultiplier   = 100.0
 	probeGeometricTolerance = 1e-6
+	// A probe is drawn on the tessellated faces, offset by at most sqrt(3) mm
+	// on the three axes, and quantised to the 0.1 mm grid. The tessellation is
+	// within 0.1 mm of the true face. The bound is rounded up to leave room
+	// for kernel noise; the centroid is about 14 mm from a face on this fixture.
+	probeMaxDistanceFromFace = 2.0
 )
 
 // assertPointProbes checks the `02b` point-probe contract and its `02c`
 // projection on a finished run. The checks are the ones the witness test names:
-// one or two probes per bindable state, both clearing the margin, opposite
-// labels, the centroid first, and the graph rows that carry them.
+// one or two probes per bindable state, both next to a face surface and clearing
+// the margin, the inside probe first, and the graph rows that carry them.
 func assertPointProbes(t *testing.T, runDir string, pool fixture) {
 	t.Helper()
 	for _, program := range pool.Programs {
@@ -65,21 +70,23 @@ func assertPointProbes(t *testing.T, runDir string, pool fixture) {
 				if probe.DistanceToFaceSurface < probe.Margin {
 					t.Fatalf("probe %q is inside the clear-case margin", probe.ProbeID)
 				}
+				if probe.DistanceToFaceSurface > probeMaxDistanceFromFace {
+					t.Fatalf("probe %q is %v mm from the nearest face, want at most %v", probe.ProbeID, probe.DistanceToFaceSurface, probeMaxDistanceFromFace)
+				}
 				onGrid := onProbeGrid(probe.Point)
 				if !onGrid {
 					t.Fatalf("probe %q point %v is off the %v mm grid", probe.ProbeID, probe.Point, probeGridMillimetres)
+				}
+				if probe.ProbeIndex == 0 && !probe.IsInside {
+					t.Fatalf("probe 0 of %s is outside, want the inside probe", program.CADEvolveID)
+				}
+				if probe.ProbeIndex == 1 && probe.IsInside {
+					t.Fatalf("probe 1 of %s is inside, want the outside probe", program.CADEvolveID)
 				}
 				labels[probe.IsInside] = true
 			}
 			if len(probes) == 2 && len(labels) != 2 {
 				t.Fatalf("%s has two probes with the same label", program.CADEvolveID)
-			}
-			if probes[0].ProbeIndex != 0 {
-				t.Fatalf("%s does not start with the centroid probe", program.CADEvolveID)
-			}
-			centroid := gridPoint(state.Centroid)
-			if !pointsClose(probes[0].Point, centroid) {
-				t.Fatalf("probe 0 is %v, want the grid centroid %v", probes[0].Point, centroid)
 			}
 
 			assertProbeGraph(t, runDir, program, finalStateID, probes)
