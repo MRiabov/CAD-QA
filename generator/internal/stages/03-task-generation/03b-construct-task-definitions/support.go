@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"sync"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
@@ -22,10 +23,13 @@ type SupportFixture struct {
 
 // SupportInput is one support-table derivation over the coverage fixture set.
 type SupportInput struct {
-	Fixtures         []SupportFixture
-	Scope            iocontracts.ImplementationScope
-	Steps            []int
-	Seed             int64
+	Fixtures []SupportFixture
+	Scope    iocontracts.ImplementationScope
+	Steps    []int
+	Seed     int64
+	// Jobs bounds how many fixture units derive at once. Zero derives one at a
+	// time. It is a scheduling input, so it is absent from the derivation key.
+	Jobs             int
 	PlanVersion      int
 	Limits           shared.ConstructionLimits
 	FixtureSetSHA256 string
@@ -172,61 +176,11 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 		}
 		return ordered[left].FixtureID < ordered[right].FixtureID
 	})
-	observed := map[supportKey]supportObservation{}
-	joint := map[jointKey]jointObservation{}
-	implemented := implementedVocabularySet(values)
-	unresolved := newSupportUnresolved()
-	censuses := make([]iocontracts.ProgramCapabilityCensus, 0, len(ordered))
-	for _, fixture := range ordered {
-		if err := ctx.Err(); err != nil {
-			return SupportOutput{}, err
-		}
-		graph, err := loadGraph(fixture.GraphDirectory, fixture.ProgramID, fixture.ProgramSHA256)
-		if err != nil {
-			return SupportOutput{}, fmt.Errorf("support fixture %s: %w", fixture.FixtureID, err)
-		}
-		census := deriveCensus(graph)
-		censuses = append(censuses, census)
-		for _, step := range steps {
-			requests := probeRequests(census, values, step, input.Limits)
-			if len(requests) == 0 {
-				continue
-			}
-			plan := iocontracts.TaskQuotaPlan{
-				PlanVersion: input.PlanVersion,
-				Seed:        input.Seed,
-				Subset:      map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
-			}
-			// The witness is a production definition, so the derivation runs the
-			// same scope-only validity gates 03b runs. Passing the scope is what
-			// keeps the P1 shortcut_resistance gate (R-5) in force: an empty
-			// scope is a P0 run, and a cell it accepts must not support a P1
-			// release the same scope gate rejects.
-			outcome, err := constructProgramOnGraph(
-				ProgramGraph{
-					ProgramID:                fixture.ProgramID,
-					ProgramSHA256:            fixture.ProgramSHA256,
-					CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
-					Split:                    iocontracts.SplitTrain,
-				},
-				Input{
-					Plan:                plan,
-					ImplementationScope: input.Scope,
-					ConstructionSeed:    input.Seed,
-					Limits:              input.Limits,
-					RankAware:           input.Scope != iocontracts.ScopeP0,
-				},
-				graph,
-				requests,
-			)
-			if err != nil {
-				return SupportOutput{}, fmt.Errorf("support fixture %s step %d: %w", fixture.FixtureID, step, err)
-			}
-			for _, definition := range outcome.definitions {
-				observeDefinition(observed, joint, implemented, fixture.ProgramSHA256, definition)
-			}
-			observeUnresolved(unresolved, outcome.counts, step)
-		}
+	observed, joint, unresolved, censuses, err := deriveFixtures(
+		ctx, ordered, steps, values, input, implementedVocabularySet(values),
+	)
+	if err != nil {
+		return SupportOutput{}, err
 	}
 	rows, err := supportRows(values, steps, input.Scope, observed, censuses, unresolved)
 	if err != nil {
@@ -244,6 +198,169 @@ func DeriveSupportTable(ctx context.Context, input SupportInput) (SupportOutput,
 		ConstructorVersion: ConstructorVersion,
 		FixtureSetSHA256:   input.FixtureSetSHA256,
 	}, nil
+}
+
+// fixtureSupport is one fixture's observed cells before they merge into the
+// table. A fixture is one scheduling unit: it owns its graph view and its
+// construction passes, so units share no mutable state.
+type fixtureSupport struct {
+	census     iocontracts.ProgramCapabilityCensus
+	observed   map[supportKey]supportObservation
+	joint      map[jointKey]jointObservation
+	unresolved supportUnresolved
+}
+
+// supportUnitResidentBytes charges one fixture unit in the derivation's live
+// budget. A unit streams its 02c part and retains one program's rows plus one
+// chunk, so the measured streamed-part peak (246 MiB,
+// a-support-derivation.md#decode-cost) is a conservative ceiling.
+const supportUnitResidentBytes int64 = 256 << 20
+
+// deriveFixtures runs one unit per fixture, up to Jobs at a time and within the
+// live-part memory charge, then merges the units in fixture order. The merge is
+// a smallest-witness reduction, so which unit finishes first does not decide a
+// row, and the same inputs write the same table at any Jobs.
+func deriveFixtures(
+	ctx context.Context,
+	fixtures []SupportFixture,
+	steps []int,
+	values []iocontracts.SupportValue,
+	input SupportInput,
+	implemented implementedVocabulary,
+) (map[supportKey]supportObservation, map[jointKey]jointObservation, supportUnresolved, []iocontracts.ProgramCapabilityCensus, error) {
+	jobs := input.Jobs
+	if jobs < 1 {
+		jobs = 1
+	}
+	if jobs > len(fixtures) {
+		jobs = len(fixtures)
+	}
+	units := make([]fixtureSupport, len(fixtures))
+	errs := make([]error, len(fixtures))
+	semaphore := make(chan struct{}, jobs)
+	budget := newShardBudget()
+	var wait sync.WaitGroup
+	for index, fixture := range fixtures {
+		wait.Add(1)
+		go func(index int, fixture SupportFixture) {
+			defer wait.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+			// A unit streams its part rather than holding it, so the fixed
+			// per-unit charge is what keeps --jobs from multiplying part reads.
+			budget.acquire(supportUnitResidentBytes)
+			defer budget.release(supportUnitResidentBytes)
+			if err := ctx.Err(); err != nil {
+				errs[index] = err
+				return
+			}
+			units[index], errs[index] = deriveFixtureSupport(ctx, fixture, steps, values, input, implemented)
+		}(index, fixture)
+	}
+	wait.Wait()
+	observed := map[supportKey]supportObservation{}
+	joint := map[jointKey]jointObservation{}
+	unresolved := newSupportUnresolved()
+	censuses := make([]iocontracts.ProgramCapabilityCensus, 0, len(fixtures))
+	for index := range fixtures {
+		if errs[index] != nil {
+			return nil, nil, supportUnresolved{}, nil, errs[index]
+		}
+		censuses = append(censuses, units[index].census)
+		mergeObservedCells(observed, units[index].observed)
+		mergeJointCells(joint, units[index].joint)
+		unresolved.merge(units[index].unresolved)
+	}
+	return observed, joint, unresolved, censuses, nil
+}
+
+// deriveFixtureSupport runs one fixture's construction passes and records its
+// cells locally. The view is per unit because it memoizes measurements during a
+// pass, so two units must not share one.
+func deriveFixtureSupport(
+	ctx context.Context,
+	fixture SupportFixture,
+	steps []int,
+	values []iocontracts.SupportValue,
+	input SupportInput,
+	implemented implementedVocabulary,
+) (fixtureSupport, error) {
+	graph, err := loadGraph(fixture.GraphDirectory, fixture.ProgramID, fixture.ProgramSHA256)
+	if err != nil {
+		return fixtureSupport{}, fmt.Errorf("support fixture %s: %w", fixture.FixtureID, err)
+	}
+	unit := fixtureSupport{
+		census:     deriveCensus(graph),
+		observed:   map[supportKey]supportObservation{},
+		joint:      map[jointKey]jointObservation{},
+		unresolved: newSupportUnresolved(),
+	}
+	for _, step := range steps {
+		if err := ctx.Err(); err != nil {
+			return fixtureSupport{}, err
+		}
+		requests := probeRequests(unit.census, values, step, input.Limits)
+		if len(requests) == 0 {
+			continue
+		}
+		plan := iocontracts.TaskQuotaPlan{
+			PlanVersion: input.PlanVersion,
+			Seed:        input.Seed,
+			Subset:      map[int]iocontracts.Subset{step: subsetForSupportStep(step)},
+		}
+		// The witness is a production definition, so the derivation runs the
+		// same scope-only validity gates 03b runs. Passing the scope is what
+		// keeps the P1 shortcut_resistance gate (R-5) in force: an empty scope
+		// is a P0 run, and a cell it accepts must not support a P1 release the
+		// same scope gate rejects.
+		outcome, err := constructProgramOnGraph(
+			ProgramGraph{
+				ProgramID:                fixture.ProgramID,
+				ProgramSHA256:            fixture.ProgramSHA256,
+				CadevolveProgramFamilyID: fixture.CadevolveProgramFamilyID,
+				Split:                    iocontracts.SplitTrain,
+			},
+			Input{
+				Plan:                plan,
+				ImplementationScope: input.Scope,
+				ConstructionSeed:    input.Seed,
+				Limits:              input.Limits,
+				RankAware:           input.Scope != iocontracts.ScopeP0,
+			},
+			graph,
+			requests,
+		)
+		if err != nil {
+			return fixtureSupport{}, fmt.Errorf("support fixture %s step %d: %w", fixture.FixtureID, step, err)
+		}
+		for _, definition := range outcome.definitions {
+			observeDefinition(unit.observed, unit.joint, implemented, fixture.ProgramSHA256, definition)
+		}
+		observeUnresolved(unit.unresolved, outcome.counts, step)
+	}
+	return unit, nil
+}
+
+// mergeObservedCells keeps the smallest witness per cell, so the merge does not
+// depend on the order units finish.
+func mergeObservedCells(dst, src map[supportKey]supportObservation) {
+	for key, observation := range src {
+		existing, ok := dst[key]
+		if !ok || observation.witness < existing.witness {
+			dst[key] = observation
+		}
+	}
+}
+
+// mergeJointCells keeps the smallest witness per joint cell, like the marginal
+// merge; the witness's clue shape travels with it.
+func mergeJointCells(dst, src map[jointKey]jointObservation) {
+	for key, observation := range src {
+		existing, ok := dst[key]
+		if !ok || observation.witness < existing.witness {
+			dst[key] = observation
+		}
+	}
 }
 
 // probeRequests names one constructor request per in-scope target category and
@@ -508,6 +625,20 @@ func newSupportUnresolved() supportUnresolved {
 		cells:   map[supportKey]bool{},
 		formats: map[supportFormatKey]bool{},
 		steps:   map[int]bool{},
+	}
+}
+
+// merge unions another fixture's undecided cells. Two fixtures that could not
+// decide the same cell still leave it undecided, so the union is the reduction.
+func (u supportUnresolved) merge(other supportUnresolved) {
+	for key := range other.cells {
+		u.cells[key] = true
+	}
+	for key := range other.formats {
+		u.formats[key] = true
+	}
+	for step := range other.steps {
+		u.steps[step] = true
 	}
 }
 

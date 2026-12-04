@@ -17,8 +17,13 @@ import (
 // supportFixtureGraph writes one synthetic 02c-style part with a solid state,
 // six faces, and twelve edges, and returns the support fixture that names it.
 func supportFixtureGraph(t *testing.T, root string) SupportFixture {
+	return supportFixtureGraphFor(t, root, strings.Repeat("a", 64), "synthetic-box")
+}
+
+// supportFixtureGraphFor is supportFixtureGraph with a caller-chosen program
+// hash and fixture id, so a test can derive over more than one fixture.
+func supportFixtureGraphFor(t *testing.T, root, programSHA, fixtureID string) SupportFixture {
 	t.Helper()
-	programSHA := strings.Repeat("a", 64)
 	programID := "cadqaprog:" + programSHA
 	identity := "graph-" + programSHA
 	stateID := "state-0"
@@ -74,12 +79,12 @@ func supportFixtureGraph(t *testing.T, root string) SupportFixture {
 		supportRelation(programID, faces[0], edges[0], iocontracts.RelHasEdge),
 		supportRelation(programID, faces[0], faces[1], iocontracts.RelAdjacentTo),
 	}
-	directory := filepath.Join(root, "support-fixture")
+	directory := filepath.Join(root, "support-fixture-"+fixtureID)
 	supportWritePart(t, filepath.Join(directory, "nodes.parquet"), nodes)
 	supportWritePart(t, filepath.Join(directory, "relations.parquet"), relations)
 	supportWritePart(t, filepath.Join(directory, "measurements.parquet"), measurements)
 	return SupportFixture{
-		FixtureID:                "synthetic-box",
+		FixtureID:                fixtureID,
 		ProgramID:                programID,
 		ProgramSHA256:            programSHA,
 		CadevolveProgramFamilyID: "support-family",
@@ -218,6 +223,107 @@ func TestSupportTableIsDeterministic(t *testing.T) {
 	}
 	if !reflect.DeepEqual(first.Rows, second.Rows) {
 		t.Fatalf("the support table depends on the run")
+	}
+}
+
+// TestSupportDerivationIsIndependentOfJobs pins the concurrency contract: a
+// fixture is an independent unit, the merge keeps the smallest witness, and the
+// schedule does not decide a row.
+func TestSupportDerivationIsIndependentOfJobs(t *testing.T) {
+	fixtures := []SupportFixture{
+		supportFixtureGraphFor(t, t.TempDir(), strings.Repeat("c", 64), "box-c"),
+		supportFixtureGraphFor(t, t.TempDir(), strings.Repeat("a", 64), "box-a"),
+	}
+	input := SupportInput{
+		Fixtures:         fixtures,
+		Scope:            iocontracts.ScopeP0,
+		Steps:            []int{1, 2, 3},
+		Seed:             7,
+		PlanVersion:      3,
+		Limits:           testSupportLimits(),
+		FixtureSetSHA256: "fixture-set-sha",
+	}
+	serialInput := input
+	serialInput.Jobs = 1
+	serial, err := DeriveSupportTable(context.Background(), serialInput)
+	if err != nil {
+		t.Fatalf("serial derivation: %v", err)
+	}
+	parallelInput := input
+	parallelInput.Jobs = len(fixtures) + 1
+	parallel, err := DeriveSupportTable(context.Background(), parallelInput)
+	if err != nil {
+		t.Fatalf("parallel derivation: %v", err)
+	}
+	if !reflect.DeepEqual(serial.Rows, parallel.Rows) {
+		t.Fatalf("the support table depends on --jobs")
+	}
+	if !reflect.DeepEqual(serial.JointRows, parallel.JointRows) {
+		t.Fatalf("the joint support table depends on --jobs")
+	}
+}
+
+// TestLoadGraphReadsOneProgramFromAPart pins the streamed loader: a part holds
+// sibling programs, and a fixture's view must hold only its own rows. A
+// whole-part read would let a fixture derive against another program's graph.
+func TestLoadGraphReadsOneProgramFromAPart(t *testing.T) {
+	first := supportFixtureGraphFor(t, t.TempDir(), strings.Repeat("a", 64), "box-a")
+	second := supportFixtureGraphFor(t, t.TempDir(), strings.Repeat("b", 64), "box-b")
+	ownNodes, err := shared.ReadParquet[iocontracts.CADGraphEntity](filepath.Join(first.GraphDirectory, "nodes.parquet"))
+	if err != nil {
+		t.Fatalf("read own nodes: %v", err)
+	}
+	mergeRows := func(name string) {
+		t.Helper()
+		path := filepath.Join(first.GraphDirectory, name+".parquet")
+		siblingPart := filepath.Join(second.GraphDirectory, name+".parquet")
+		switch name {
+		case "nodes":
+			existing, err := shared.ReadParquet[iocontracts.CADGraphEntity](path)
+			if err != nil {
+				t.Fatalf("read nodes: %v", err)
+			}
+			added, err := shared.ReadParquet[iocontracts.CADGraphEntity](siblingPart)
+			if err != nil {
+				t.Fatalf("read sibling nodes: %v", err)
+			}
+			supportWritePart(t, path, append(existing, added...))
+		case "relations":
+			existing, err := shared.ReadParquet[iocontracts.GraphRelation](path)
+			if err != nil {
+				t.Fatalf("read relations: %v", err)
+			}
+			added, err := shared.ReadParquet[iocontracts.GraphRelation](siblingPart)
+			if err != nil {
+				t.Fatalf("read sibling relations: %v", err)
+			}
+			supportWritePart(t, path, append(existing, added...))
+		case "measurements":
+			existing, err := shared.ReadParquet[iocontracts.GraphMeasurement](path)
+			if err != nil {
+				t.Fatalf("read measurements: %v", err)
+			}
+			added, err := shared.ReadParquet[iocontracts.GraphMeasurement](siblingPart)
+			if err != nil {
+				t.Fatalf("read sibling measurements: %v", err)
+			}
+			supportWritePart(t, path, append(existing, added...))
+		}
+	}
+	for _, name := range []string{"nodes", "relations", "measurements"} {
+		mergeRows(name)
+	}
+	view, err := loadGraph(first.GraphDirectory, first.ProgramID, first.ProgramSHA256)
+	if err != nil {
+		t.Fatalf("load graph: %v", err)
+	}
+	if len(view.nodes) != len(ownNodes) {
+		t.Fatalf("view holds %d nodes, want the fixture's %d", len(view.nodes), len(ownNodes))
+	}
+	for _, entity := range view.nodes {
+		if entity.ProgramID != first.ProgramID {
+			t.Fatalf("view holds a %s row from %s", entity.EntityType, entity.ProgramID)
+		}
 	}
 }
 

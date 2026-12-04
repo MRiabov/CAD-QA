@@ -57,6 +57,7 @@ func deriveRunSupport(ctx context.Context, input Input, programs []ProgramGraph)
 		Scope:            input.ImplementationScope,
 		Steps:            input.Balance.PlanStepCounts(),
 		Seed:             input.PlanSeed,
+		Jobs:             input.Jobs,
 		PlanVersion:      PlanVersion,
 		Limits:           input.Limits,
 		FixtureSetSHA256: string(input.SupportFixtureSetSHA256),

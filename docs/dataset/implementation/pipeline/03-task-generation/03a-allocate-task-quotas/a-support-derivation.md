@@ -82,6 +82,19 @@ defined in [`../../../task-step-support.md`](../../../task-step-support.md).
   is metadata for the batch that landed a value, not a filter (`TG-33`). A value
   the constructor implements has a row whatever scope label it carries.
 
+### Derivation concurrency
+
+Each fixture is an independent unit: it streams its `02c` part for the
+fixture's own rows and runs its own construction passes, so units share no
+mutable state. `03a` runs at most `min(--jobs, fixture count)` units at a time
+and merges their observed cells in fixture order, so the witness is still the
+smallest `program_sha256` and a rerun with a different `--jobs` writes
+byte-identical rows. A unit is charged 256 MiB against a budget of half of
+available memory; that charge is the measured streamed-part peak
+([decode cost](#decode-cost)), which bounds one program's rows plus the stream
+chunk. `--jobs` is a scheduling input, so it is absent from the derivation key
+and a concurrency change does not invalidate a warm table.
+
 ### Scope gates
 
 The derivation runs the constructor with the table's `implementation_scope`, not

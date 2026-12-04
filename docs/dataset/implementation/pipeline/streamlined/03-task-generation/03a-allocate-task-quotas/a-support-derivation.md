@@ -50,6 +50,12 @@ TRANSFORM:
 - `supported_values(s, d)` is the support-table derivation's output over the one
   implemented vocabulary; `03a` derives it in-process and writes the table, and
   does not read the table as a planning input
+- each fixture is one derivation unit: it streams its `02c` part for its own
+  rows and runs its own construction passes; units run up to
+  `min(--jobs, fixture count)` at a time and are charged 256 MiB each against
+  half of available memory (the measured streamed-part peak). Units merge in
+  fixture order, so the witness is the smallest `program_sha256` and `--jobs` is
+  scheduling, absent from the cache key
 - the probe runs the constructor with the derivation's `implementation_scope`,
   so the scope-only validity gates (P1/P2 `shortcut_resistance`) apply to the
   witness; a cell whose only witness fails the scope gate is unsupported, not a

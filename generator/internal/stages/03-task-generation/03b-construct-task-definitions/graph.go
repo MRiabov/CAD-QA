@@ -1,8 +1,11 @@
 package construct_task_definitions
 
 import (
+	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -10,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 // graphView is the loaded and indexed form of one program's CAD graph. 03b
@@ -59,15 +63,54 @@ type seriesKey struct {
 	name   string
 }
 
-// loadGraph reads the three graph tables of one part and indexes the trees 03b
-// reads. A pass reads the part once and builds every program's view from that
-// decode (shard_graph.go); this entry point is for one-program callers.
+// graphRowsPerRead is how many rows one graph table stream holds at a time. The
+// derivation needs one program's rows, not the part's, so the stream bounds a
+// fixture unit's transient footprint to one chunk
+// (a-support-derivation.md#decode-cost).
+const graphRowsPerRead = 8192
+
+// loadGraph reads one program's rows out of a 02c part and indexes the trees 03b
+// reads. The part holds many programs, so a sibling program's rows are decoded
+// and dropped instead of retained; this entry point is for one-program callers
+// (shard_graph.go is the whole-part reader).
 func loadGraph(directory, programID, programSHA256 string) (*graphView, error) {
-	tables, err := readGraphTables(directory)
-	if err != nil {
-		return nil, err
+	nodes := []iocontracts.CADGraphEntity{}
+	if err := shared.StreamParquet[iocontracts.CADGraphEntity](
+		filepath.Join(directory, "nodes.parquet"), graphRowsPerRead,
+		func(row iocontracts.CADGraphEntity) error {
+			if row.ProgramID == programID {
+				nodes = append(nodes, row)
+			}
+			return nil
+		},
+	); err != nil {
+		return nil, fmt.Errorf("read graph nodes: %w", err)
 	}
-	return buildGraphView(programID, programSHA256, tables.nodes, tables.relations, tables.measurements)
+	relations := []iocontracts.GraphRelation{}
+	if err := shared.StreamParquet[iocontracts.GraphRelation](
+		filepath.Join(directory, "relations.parquet"), graphRowsPerRead,
+		func(row iocontracts.GraphRelation) error {
+			if row.ProgramID == programID {
+				relations = append(relations, row)
+			}
+			return nil
+		},
+	); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read graph relations: %w", err)
+	}
+	measurements := []iocontracts.GraphMeasurement{}
+	if err := shared.StreamParquet[iocontracts.GraphMeasurement](
+		filepath.Join(directory, "measurements.parquet"), graphRowsPerRead,
+		func(row iocontracts.GraphMeasurement) error {
+			if row.ProgramID == programID {
+				measurements = append(measurements, row)
+			}
+			return nil
+		},
+	); err != nil {
+		return nil, fmt.Errorf("read graph measurements: %w", err)
+	}
+	return buildGraphView(programID, programSHA256, nodes, relations, measurements)
 }
 
 // buildGraphView indexes one program's rows into the trees 03b reads.

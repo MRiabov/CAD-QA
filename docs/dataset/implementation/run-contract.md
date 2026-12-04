@@ -441,7 +441,7 @@ Run wall time is bounded by CadQuery execution in `02b`, not by graph work
 | `01d` normalize programs | shard | up to `min(--jobs, journal_shard_count)` passes |
 | `01e` write external dataset manifest | manifest | one pass (single writer) |
 | `02a`–`02c` execute CadQuery and build graph | shard | up to `min(--jobs, journal_shard_count)` passes; `02b` runs at most `min(--cadquery-jobs, journal_shard_count, memory bound)` children |
-| `03a` allocate task quotas | plan revision | one pass (global allocation); census shard decodes use up to `--jobs` and the memory bound; family profiles may run per family |
+| `03a` allocate task quotas | plan revision | one pass (global allocation); census shard decodes and the support derivation use up to `--jobs` and the memory bound; family profiles may run per family |
 | `03b` construct task definitions | shard | each `02c` part decodes once; decoded parts stay live within a memory budget, `--jobs` programs in total |
 | `03c` resolve deficits | control decision | one pass (serial controller) |
 | `03d` select release tasks | release selection | one pass (deterministic reduction) |
@@ -765,7 +765,7 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--from` | no | first incomplete | First pipeline stage doc stem. |
 | `--to` | no | last | Last pipeline stage doc stem. |
 | `--force` | no | none | Comma-separated pipeline stage stems or `all`. |
-| `--jobs` | no | `NumCPU` | Maximum concurrent logic passes: shard passes for `01d`–`04`, `03a` census shard decodes, and `03b` programs. A sharded stage is also capped by `journal_shard_count`. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 256 MiB measured from one decoded part. It does not bound `02b` children; `--cadquery-jobs` does. |
+| `--jobs` | no | `NumCPU` | Maximum concurrent logic passes: shard passes for `01d`–`04`, `03a` census shard decodes, the `03a` support derivation's fixture units, and `03b` programs. A sharded stage is also capped by `journal_shard_count`. `03a` census shard decodes add the cap `floor(available_memory / census_part_resident_bytes)`, with `census_part_resident_bytes` = 256 MiB measured from one decoded part; the support derivation charges each fixture unit 256 MiB against half of available memory (the measured streamed-part peak). It does not bound `02b` children; `--cadquery-jobs` does. |
 | `--cadquery-jobs` | no | `--jobs` | Maximum concurrent `02b` execute CadQuery child workers. Omitted follows `--jobs`. Also capped by `journal_shard_count` and the memory cap `floor(available_memory / (memory_limit_bytes + worker_resident_bytes))`; `worker_resident_bytes` is measured once at startup by loading one preloaded worker and is a scheduling input, never enters `execution_environment` or a unit identity. |
 | `--flush-interval` | no | `30s` | Maximum interval between Parquet commits. |
 | `--flush-rows` | no | `10000` | Maximum rows between Parquet commits. |

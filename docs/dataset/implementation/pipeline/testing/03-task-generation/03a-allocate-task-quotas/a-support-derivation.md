@@ -45,6 +45,16 @@ second grammar typed model. A value the constructor does not implement has no
 row; a value it implements has a row whatever `implementation_scope` label it
 carries (`TG-33`).
 
+`test_03a_support_derivation_is_independent_of_jobs` — two fixtures derived with
+`--jobs 1` and with `--jobs` above the fixture count write the same marginal and
+joint rows, including the witness hashes, so the fixture order of the merge is
+the only order that decides a row. A changed `--jobs` is not a support-cache
+miss, because concurrency is a scheduling input the derivation key does not
+name. Each unit streams its part for its own rows, so a fixture derived in
+parallel performs the same construction work as one derived alone, and a part
+that also holds a sibling program's rows yields a view with only the fixture's
+rows (`TestLoadGraphReadsOneProgramFromAPart`).
+
 `test_03a_support_uses_the_run_scope_gates` — the derivation runs the
 constructor with the table's `implementation_scope`, so a cell is supported only
 by a witness the run's own validity gates accept. A fixture whose only

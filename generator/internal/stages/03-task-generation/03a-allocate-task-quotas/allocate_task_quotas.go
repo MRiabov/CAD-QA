@@ -73,8 +73,8 @@ type Input struct {
 	Limits                 shared.ConstructionLimits
 	ArtifactIdentitySHA256 iocontracts.Sha256
 	GeneratorVersion       string
-	// Jobs bounds how many 02c shard parts decode at once. Zero or negative
-	// decodes one part at a time.
+	// Jobs bounds how many 02c shard parts decode at once and how many support
+	// fixtures derive at once. Zero or negative decodes one part at a time.
 	Jobs int
 	// Logger records shard progress. A nil logger discards.
 	Logger *slog.Logger
