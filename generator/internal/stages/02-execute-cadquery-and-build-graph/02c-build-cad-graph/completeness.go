@@ -360,6 +360,11 @@ func chainOf(records extraction, operation iocontracts.ASTOperationRow) chain {
 	}
 	var result chain
 	seen := map[string]bool{}
+	// A solid state producing operation consumes the pending sketch on its
+	// receiver chain, so the CadQuery profiles below it belong to that
+	// operation. The CadQuery workplane search continues because the consuming
+	// operation still builds in the CadQuery workplane the sketch was drawn on.
+	pendingSketch := true
 	current := operation.ReceiverVar
 	for current != nil && !seen[*current] {
 		name := *current
@@ -371,11 +376,15 @@ func chainOf(records extraction, operation iocontracts.ASTOperationRow) chain {
 		if result.cadQueryWorkplaneID == "" {
 			result.cadQueryWorkplaneID = cadQueryWorkplaneByOp[row.OperationID]
 		}
-		if cadQueryProfileID, ok := cadQueryProfileByOp[row.OperationID]; ok {
+		if row.IsStateProducing {
+			pendingSketch = false
+		}
+		if cadQueryProfileID, ok := cadQueryProfileByOp[row.OperationID]; ok && pendingSketch {
 			result.cadQueryProfileIDs = append(result.cadQueryProfileIDs, cadQueryProfileID)
 		}
 		current = row.ReceiverVar
 	}
+	sort.Strings(result.cadQueryProfileIDs)
 	return result
 }
 

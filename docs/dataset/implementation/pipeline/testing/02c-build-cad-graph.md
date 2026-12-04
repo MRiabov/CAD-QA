@@ -57,6 +57,15 @@ pair set from the entity tables:
 A missing pair fails. So does an extra pair: it is a predicate the graph does
 not support, and a clue built from it would be a fact about nothing.
 
+`TestFeatureUsesOnlyItsOwnSketch` — a feature has a `uses` relation only to the
+CadQuery profile its operation consumes. A CadQuery profile drawn before the
+nearest solid state producing operation on the receiver chain was consumed by
+that operation, so a second-level cut relates to its own sketch only, a `hole`
+on a face relates to no CadQuery profile, and the feature still relates to the
+nearest CadQuery workplane, including one below the consuming operation.
+`TestChainStopsAtTheConsumingOperation` pins the same derivation the builder and
+the completeness report share, so their counts cannot drift apart.
+
 Three edge cases are asserted separately. A class with no member emits no pair.
 A class with several members within the bound emits its whole cross product:
 that is the case the single-endpoint rule used to drop, and it is why the bound

@@ -93,7 +93,14 @@ Create relations in this order; all endpoints must exist.
 - `creates` from an operation to its feature.
 - `creates` from an operation to its solid state.
 - `uses` from a feature to every CadQuery profile and CadQuery workplane used by
-  its operation.
+  its operation. The CadQuery profiles are the pending sketch the operation
+  consumes: a CadQuery profile drawn before the nearest solid state producing
+  operation on the receiver chain was consumed by that operation, so a
+  second-level feature has a `uses` relation only to its own sketch and none to
+  a first-level feature's CadQuery profile
+  ([`EX-33`](decisions.md#ex-33--a-cadquery-profile-is-the-sketchs-pending-wire-set)).
+  The CadQuery workplane is the nearest workplane record on the receiver chain,
+  which may sit below that operation.
 - `derived_from` from a CadQuery profile to its CadQuery workplane.
 
 ### Topology

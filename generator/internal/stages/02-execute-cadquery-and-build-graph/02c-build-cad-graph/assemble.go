@@ -3,7 +3,6 @@ package build_cad_graph
 import (
 	"fmt"
 	"slices"
-	"sort"
 
 	"github.com/google/uuid"
 
@@ -750,13 +749,13 @@ func (b *builder) provenanceRelations() error {
 		if !operation.IsStateProducing {
 			continue
 		}
-		cadQueryWorkplaneID, cadQueryProfileIDs := b.operationChain(operation)
+		chain := chainOf(b.records, operation)
 		featureNode, err := requireNode(b.entityKeys, operation.OperationID+":feature")
 		if err != nil {
 			return err
 		}
-		if cadQueryWorkplaneID != "" {
-			cadQueryWorkplaneEntity, err := requireNode(b.entityKeys, cadQueryWorkplaneID)
+		if chain.cadQueryWorkplaneID != "" {
+			cadQueryWorkplaneEntity, err := requireNode(b.entityKeys, chain.cadQueryWorkplaneID)
 			if err != nil {
 				return err
 			}
@@ -770,7 +769,7 @@ func (b *builder) provenanceRelations() error {
 				return err
 			}
 		}
-		for _, cadQueryProfileID := range cadQueryProfileIDs {
+		for _, cadQueryProfileID := range chain.cadQueryProfileIDs {
 			cadQueryProfileEntity, err := requireNode(b.cadQueryProfileKeys, cadQueryProfileID)
 			if err != nil {
 				return err
@@ -787,44 +786,6 @@ func (b *builder) provenanceRelations() error {
 		}
 	}
 	return nil
-}
-
-// operationChain walks a solid state producing operation's receiver chain to find
-// the cadQueryWorkplane and cadQueryProfile records it reads.
-func (b *builder) operationChain(operation iocontracts.ASTOperationRow) (string, []string) {
-	byVar := map[string]iocontracts.ASTOperationRow{}
-	cadQueryWorkplaneByOp := map[string]string{}
-	for _, row := range b.records.Ops {
-		byVar[row.ResultVar] = row
-	}
-	for _, row := range b.records.CadQueryWorkplanes {
-		cadQueryWorkplaneByOp[row.OperationID] = row.CadQueryWorkplaneID
-	}
-	cadQueryProfileByOp := map[string]string{}
-	for _, row := range b.records.Profiles {
-		cadQueryProfileByOp[row.OperationID] = row.CadQueryProfileID
-	}
-	cadQueryWorkplaneID := ""
-	var cadQueryProfileIDs []string
-	seen := map[string]bool{}
-	current := operation.ReceiverVar
-	for current != nil && !seen[*current] {
-		name := *current
-		seen[name] = true
-		row, ok := byVar[name]
-		if !ok {
-			break
-		}
-		if cadQueryWorkplaneID == "" {
-			cadQueryWorkplaneID = cadQueryWorkplaneByOp[row.OperationID]
-		}
-		if cadQueryProfileID, ok := cadQueryProfileByOp[row.OperationID]; ok {
-			cadQueryProfileIDs = append(cadQueryProfileIDs, cadQueryProfileID)
-		}
-		current = row.ReceiverVar
-	}
-	sort.Strings(cadQueryProfileIDs)
-	return cadQueryWorkplaneID, cadQueryProfileIDs
 }
 
 func (b *builder) topologyRelations() error {
