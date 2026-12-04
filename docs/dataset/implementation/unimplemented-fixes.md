@@ -76,28 +76,6 @@ justification in
 centroid first, and a fill run moves the operation-occurrence mix toward the
 plan targets without reducing the accepted task count.
 
-### UF-20 — A member-level named-set read has no plural phrase builder
-
-**Owner docs:**
-[`prompt-content.md` §4.3](../requirements/prompt-content.md#43-reference-sets-p1)
-and the
-[reference-forms view](../requirements/views/reference-forms.md#a-named-reference-set).
-**Status:** open.
-
-The contract says a named set's direct and versioned phrases stay singular
-(`face R1`), but a later clue that reads the set's members names them in the
-plural (`the second largest of the faces in R1`). The default
-`render_reference.go::namedReferencePhrase` returns only the singular label
-phrase, and the only member-level form today is the aggregated named-set
-template, which selects `category_label_plural` in `prompts.yaml`. A new
-member-level form — a count, a membership read, or an "each face in R1" reader —
-would use the singular phrase unless it selects the plural label explicitly, so
-the contract's plural rule is not enforced by the shared phrase builder.
-
-**Verification.** A render test pins a member-level named-set reference to the
-plural category noun (`the faces in R1`), and a render guard rejects a
-member-level read that carries the singular `face R1` phrase.
-
 ### UF-7 — Operation value answers are never supported
 
 **Owner docs:**

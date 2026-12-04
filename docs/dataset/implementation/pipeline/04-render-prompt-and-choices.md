@@ -157,7 +157,10 @@ binds no named set; the clue list is then one flat numbered list.
   set's size is the number of entity references the clue result carries, one
   per bound member, and the determiner follows it: `the` for one member, the
   indefinite article (`a` or `an`, by the first sound of the phrase) for
-  several. A set bound by an earlier clue is plural. An `aggregated` reference
+  several. A set bound by an earlier clue is plural. A member-level named-set
+  read selects the plural `label.category_plural` row, so the phrase is
+  `the faces in R1`; the shared phrase builder rejects a member-level binding
+  that would render the singular object phrase. An `aggregated` reference
   is one entity: `the largest of the faces from clue <n>` or `the second
   largest of the faces from clue <n>` over an earlier clue's set, and `the
   largest of the faces in R1` or `the second largest of the faces in R1` over a

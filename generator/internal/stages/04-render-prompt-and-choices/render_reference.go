@@ -245,7 +245,7 @@ func referencePhrase(
 	case iocontracts.ReductionSelectedInEarlierClue:
 		return earlierCluePhrase(dataset, binding, numbers)
 	case iocontracts.ReductionNamedReferenceSet:
-		return namedReferencePhrase(dataset, binding, numbers)
+		return namedReferencePhrase(dataset, binding, setPhraseSingular, numbers)
 	case iocontracts.ReductionAggregated:
 		return aggregatedPhrase(dataset, binding, numbers)
 	case iocontracts.ReductionCrossState:
@@ -460,7 +460,7 @@ func aggregatedPhrase(dataset iocontracts.PromptNamespace, binding iocontracts.B
 	if binding.Category == nil || *binding.Category == "" {
 		return "", errors.New("an aggregated reference has no category")
 	}
-	plural, err := labelPlaceholder(dataset, "category_plural", *binding.Category)
+	plural, err := setPhraseLabel(dataset, *binding.Category, setPhrasePlural)
 	if err != nil {
 		return "", err
 	}
@@ -543,29 +543,80 @@ func aggregationDirectionLabel(extreme *string) (string, error) {
 	}
 }
 
-// namedReferencePhrase renders a declared named reference set. The label takes
-// no article; a versioned citation supplies `the` and the presented number of
-// the last set clue that narrowed the set (prompt-content.md section 4.3).
-func namedReferencePhrase(dataset iocontracts.PromptNamespace, binding iocontracts.BindingRef, numbers clueNumbering) (string, error) {
+// setPhraseNumber selects the grammatical number of a reference set phrase. A
+// named set's direct and versioned read names it as one object, so the phrase
+// stays singular; a member-level read names the entities the set holds, so it
+// selects the plural category noun (prompt-content.md section 4.3).
+type setPhraseNumber int
+
+const (
+	setPhraseSingular setPhraseNumber = iota
+	setPhrasePlural
+)
+
+// setPhraseLabel selects the category noun for a reference set phrase. A
+// member-level read must select the plural explicitly; the number is part of
+// the typed phrase, never inferred from the set's size.
+func setPhraseLabel(dataset iocontracts.PromptNamespace, category string, number setPhraseNumber) (placeholderValue, error) {
+	if category == "" {
+		return placeholderValue{}, errors.New("a reference set phrase has no category")
+	}
+	switch number {
+	case setPhraseSingular:
+		return labelPlaceholder(dataset, "target_category", category)
+	case setPhrasePlural:
+		return labelPlaceholder(dataset, "category_plural", category)
+	default:
+		return placeholderValue{}, fmt.Errorf("reference set phrase number %d is not defined", number)
+	}
+}
+
+// namedReferencePhrase renders a declared named reference set. A direct read
+// keeps the singular label (`face R1`); a versioned citation supplies `the` and
+// the presented number of the last set clue that narrowed the set. A
+// member-level read names the set's members in the plural (`the faces in R1`),
+// because the members are many even when the set is one named object
+// (prompt-content.md section 4.3). A member-level read that would render the
+// singular object phrase is a render defect, not a quiet fallback.
+func namedReferencePhrase(
+	dataset iocontracts.PromptNamespace,
+	binding iocontracts.BindingRef,
+	number setPhraseNumber,
+	numbers clueNumbering,
+) (string, error) {
 	if binding.ReferenceSetLabel == nil || *binding.ReferenceSetLabel == "" {
 		return "", errors.New("a named reference set has no label")
 	}
-	if binding.Category == nil || *binding.Category == "" {
+	if binding.Category == nil {
 		return "", errors.New("a named reference set has no category")
 	}
-	noun, err := labelValue(dataset, "target_category", *binding.Category)
+	nounLabel, err := setPhraseLabel(dataset, *binding.Category, number)
 	if err != nil {
 		return "", err
 	}
-	phrase := noun + " " + *binding.ReferenceSetLabel
-	if binding.ClueID == nil || *binding.ClueID == "" {
-		return phrase, nil
+	noun := nounLabel.text
+	switch number {
+	case setPhrasePlural:
+		if binding.ClueID != nil && *binding.ClueID != "" {
+			return "", errors.New("a member-level named-set read does not cite a version")
+		}
+		return "the " + noun + " in " + *binding.ReferenceSetLabel, nil
+	case setPhraseSingular:
+		if binding.Aggregation != nil {
+			return "", errors.New("a member-level named-set read must use the plural phrase")
+		}
+		phrase := noun + " " + *binding.ReferenceSetLabel
+		if binding.ClueID == nil || *binding.ClueID == "" {
+			return phrase, nil
+		}
+		position, err := numbers.presented(*binding.ClueID)
+		if err != nil {
+			return "", err
+		}
+		return "the " + phrase + " from clue " + strconv.Itoa(position), nil
+	default:
+		return "", fmt.Errorf("reference set phrase number %d is not defined", number)
 	}
-	position, err := numbers.presented(*binding.ClueID)
-	if err != nil {
-		return "", err
-	}
-	return "the " + phrase + " from clue " + strconv.Itoa(position), nil
 }
 
 // earlierCluePhrase renders a set bound by an earlier clue. Such a set is

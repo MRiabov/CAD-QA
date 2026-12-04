@@ -96,6 +96,39 @@ func TestAggregatedReferenceRendersTheReduction(t *testing.T) {
 	}
 }
 
+// TestMemberLevelNamedSetReadSelectsThePluralNoun pins the shared named-set
+// phrase builder's number rule (prompt-content.md section 4.3): a member-level
+// read names the set's members in the plural, while a direct read stays
+// singular, and a member-level binding routed through the singular builder is a
+// render defect.
+func TestMemberLevelNamedSetReadSelectsThePluralNoun(t *testing.T) {
+	dataset := testDataset(t)
+	category := string(iocontracts.TargetFace)
+	label := "R1"
+	binding := iocontracts.BindingRef{
+		ValueKind:         "reference_set",
+		Category:          &category,
+		ReferenceSetLabel: &label,
+	}
+	phrase, err := namedReferencePhrase(dataset, binding, setPhrasePlural, nil)
+	if err != nil {
+		t.Fatalf("render the member-level named-set read: %v", err)
+	}
+	if phrase != "the faces in R1" {
+		t.Fatalf("member-level named-set read = %q, want %q", phrase, "the faces in R1")
+	}
+	direct, err := namedReferencePhrase(dataset, binding, setPhraseSingular, nil)
+	if err != nil || direct != "face R1" {
+		t.Fatalf("direct named-set read = %q, %v", direct, err)
+	}
+	binding.Aggregation = &iocontracts.AggregationCheck{
+		Scope: "reference", AggregationKind: "extreme", Measurement: "area", Extreme: stringPointer("max"),
+	}
+	if _, err := referencePhrase(dataset, binding, iocontracts.ReductionNamedReferenceSet, 1, false, nil); err == nil {
+		t.Fatal("a member-level named-set read rendered the singular object phrase")
+	}
+}
+
 func TestClueRendersAnIndefiniteVowelArticle(t *testing.T) {
 	dataset := testDataset(t)
 	clue := targetClue(iocontracts.ClueCheck{Relation: &iocontracts.RelationCheck{

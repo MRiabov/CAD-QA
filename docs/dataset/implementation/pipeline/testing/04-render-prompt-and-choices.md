@@ -90,11 +90,15 @@ members. A set-subject measurement clue
 renders `Face R1 has an area less than 181.` through
 `dataset.clue.property.threshold.set` or `.range.set`, while the target keeps
 `The area of the target face is ...`. A clue whose set label is not declared
-stops the render instead of dropping the clue. The Go tests are
+stops the render instead of dropping the clue. A member-level named-set read
+renders the plural `category_plural` row (`the faces in R1`), while a direct
+read stays singular (`face R1`), and a member-level binding routed through the
+singular builder stops the render. The Go tests are
 `TestProjectRendersTheNamedReferencePreambleAndChains`,
 `TestProjectRendersSeveralNamedSets`,
-`TestPresentedClueNumbersCountsTheDeclaration`, and
-`TestRenderClueBlockRejectsAClueOutsideEveryChain`.
+`TestPresentedClueNumbersCountsTheDeclaration`,
+`TestRenderClueBlockRejectsAClueOutsideEveryChain`, and
+`TestMemberLevelNamedSetReadSelectsThePluralNoun`.
 
 `test_04_plain_decimal_text` — a threshold of `1e-09` renders `0.000000001` and
 a threshold of `22384` renders `22380`, both outside the program fence; a

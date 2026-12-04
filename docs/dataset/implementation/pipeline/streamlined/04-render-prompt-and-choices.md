@@ -101,6 +101,10 @@ TRANSFORM:
   indefinite article (`a` or `an`, by the first sound of the phrase); a set
   bound by an earlier clue is plural; the determiner and connector vocabulary is
   the renderer's (`DS-ADR-26`)
+- a named reference set's direct and versioned read stays singular (`face R1`);
+  a member-level read selects the plural `label.category_plural` row
+  (`the faces in R1`), and a member-level binding routed through the singular
+  builder stops the render (`prompt-content.md` §4.3)
 - a region reference is the mass noun "the material a CadQuery operation adds"
   or "the material a CadQuery operation removes", selected by
   `BindingRef.region_sign`, with its one condition following as "whose ...";
