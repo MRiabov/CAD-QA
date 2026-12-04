@@ -400,6 +400,7 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
   const [solution, setSolution] = useState(true);
   const [choices, setChoices] = useState(true);
   const [axes, setAxes] = useState(true);
+  const choicesAvailable = scene !== null && scene.choices.length > 0;
   const scheme = useColorScheme();
 
   useEffect(() => {
@@ -719,10 +720,18 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
             />
             solution
           </label>
-          <label>
+          <label
+            className={choicesAvailable ? undefined : "disabled"}
+            title={
+              choicesAvailable
+                ? undefined
+                : "This task has no multiple-choice option tied to the final solid"
+            }
+          >
             <input
               type="checkbox"
-              checked={choices}
+              checked={choices && choicesAvailable}
+              disabled={!choicesAvailable}
               onChange={(event) => setChoices(event.currentTarget.checked)}
             />
             options

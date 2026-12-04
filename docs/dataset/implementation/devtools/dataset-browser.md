@@ -251,7 +251,10 @@ nothing about the answer. A target with no face, edge, or vertex geometry on the
 final solid, such as a region target, is marked at its graph centroid under the
 same `T` label, so the solution overlay names the region the answer is read
 from. **options** draws the multiple-choice letter badges at the entities their
-options name; with it off, only the task's Choices panel names them. **axes**
+options name; with it off, only the task's Choices panel names them. A task
+whose options name no final-solid entity, or that has no multiple-choice answer
+at all, leaves the toggle disabled, with a tooltip saying why, so an inert
+switch is never mistaken for a working one. **axes**
 draws a CAD-style modelling grid on the XY
 plane under the part: grey grid lines and a frame across the footprint, the X
 and Y axes through the origin on that floor, and a blue Z graduation standing on
