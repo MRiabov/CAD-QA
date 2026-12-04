@@ -1,22 +1,7 @@
-import { Highlight, themes } from "prism-react-renderer";
+import { Highlight } from "prism-react-renderer";
 import type { Language, PrismTheme } from "prism-react-renderer";
 import { lineClass } from "./Code";
-
-// The VS Code Light theme, extended with the Markdown tokens Prism emits. The
-// bundled theme leaves Markdown's own tokens the plain colour, so fences and
-// list markers would disappear into the text.
-const markdownTheme: PrismTheme = {
-  plain: themes.vsLight.plain,
-  styles: [
-    ...themes.vsLight.styles,
-    { types: ["title"], style: { color: "#800000", fontWeight: "bold" } },
-    { types: ["bold"], style: { fontWeight: "bold" } },
-    { types: ["italic"], style: { fontStyle: "italic" } },
-    { types: ["code", "code-block"], style: { color: "#a31515" } },
-    { types: ["list", "punctuation"], style: { color: "#0451a5" } },
-    { types: ["url", "link"], style: { color: "#0451a5" } },
-  ],
-};
+import { codeThemes, useColorScheme } from "./theme";
 
 type Part =
   | { kind: "prose"; text: string }
@@ -87,11 +72,7 @@ function Tokens({
             return (
               <div
                 {...lineProps}
-                className={lineClass(
-                  lineProps.className,
-                  numbered,
-                  highlighted.has(lineNumber),
-                )}
+                className={lineClass(lineProps.className, numbered, highlighted.has(lineNumber))}
                 key={lineIndex}
               >
                 {numbered ? (
@@ -118,6 +99,7 @@ export function PromptCode({
   numbered?: boolean;
   highlightedLines?: number[];
 }) {
+  const theme = codeThemes(useColorScheme());
   return (
     <pre className="code">
       {splitPrompt(prompt).map((part, index) => {
@@ -132,7 +114,7 @@ export function PromptCode({
           <Tokens
             code={part.text}
             language={part.kind === "code" ? part.language : "markdown"}
-            theme={part.kind === "code" ? themes.vsLight : markdownTheme}
+            theme={part.kind === "code" ? theme.program : theme.markdown}
             numbered={part.kind === "code" && numbered}
             highlightedLines={part.kind === "code" ? highlightedLines : []}
             key={index}

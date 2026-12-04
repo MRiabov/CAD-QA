@@ -4,6 +4,7 @@ import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { ViewHelper } from "three/addons/helpers/ViewHelper.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Color, ScenePayload } from "./types";
+import { cssColor, useColorScheme } from "./theme";
 
 const CREASE_ANGLE = Math.PI / 6;
 //: Fallbacks for the neutral palette, used only when a served legend lacks the
@@ -30,10 +31,14 @@ const PART_LIGHTS: ReadonlyArray<{ direction: [number, number, number]; intensit
 //: cells cover the scene, so a ten-millimetre part gets millimetre cells and a
 //: large one gets tens of millimetres.
 const AXIS_TARGET_TICKS = 10;
-const AXIS_GRID_COLOR = 0xaab3c2;
-const AXIS_X_COLOR = 0xb03a2e;
-const AXIS_Y_COLOR = 0x1e7a40;
-const AXIS_Z_COLOR = 0x23609b;
+//: The light-mode defaults; the stylesheet's scene custom properties override
+//: them, so the grid, axes, and background follow the OS light/dark scheme.
+const AXIS_GRID_FALLBACK = "#aab3c2";
+const AXIS_X_FALLBACK = "#b03a2e";
+const AXIS_Y_FALLBACK = "#1e7a40";
+const AXIS_Z_FALLBACK = "#23609b";
+const SCENE_CLEAR_FALLBACK = "#f7f7f9";
+const SCENE_HALO_FALLBACK = "rgba(255, 255, 255, 0.92)";
 //: Labels are a constant screen size, like the clue sprites, so they stay
 //: legible when the whole part is in view; their density drops when one grid
 //: line is too narrow for a number to fit.
@@ -41,11 +46,32 @@ const AXIS_LABEL_WIDTH = 0.048;
 const AXIS_LABEL_HEIGHT = 0.024;
 const AXIS_LABEL_MIN_STEP_PX = 30;
 
+interface ScenePalette {
+  clear: string;
+  halo: string;
+  grid: THREE.Color;
+  x: THREE.Color;
+  y: THREE.Color;
+  z: THREE.Color;
+}
+
+function readScenePalette(): ScenePalette {
+  return {
+    clear: cssColor("--scene-clear", SCENE_CLEAR_FALLBACK),
+    halo: cssColor("--scene-halo", SCENE_HALO_FALLBACK),
+    grid: new THREE.Color(cssColor("--scene-grid", AXIS_GRID_FALLBACK)),
+    x: new THREE.Color(cssColor("--scene-axis-x", AXIS_X_FALLBACK)),
+    y: new THREE.Color(cssColor("--scene-axis-y", AXIS_Y_FALLBACK)),
+    z: new THREE.Color(cssColor("--scene-axis-z", AXIS_Z_FALLBACK)),
+  };
+}
+
 function textSprite(
   text: string,
   color: THREE.Color,
   width: number,
   height: number,
+  halo: string,
 ): { sprite: THREE.Sprite; material: THREE.Material; texture: THREE.Texture } | null {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -55,9 +81,10 @@ function textSprite(
   context.font = "bold 88px system-ui, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  // A white outline keeps a number readable where the ruler crosses the solid.
+  // An outline in the scene background colour keeps a number readable where
+  // the ruler crosses the solid, in either mode.
   context.lineWidth = 16;
-  context.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  context.strokeStyle = halo;
   context.strokeText(text, 128, 70);
   context.fillStyle = `#${color.getHexString()}`;
   context.fillText(text, 128, 70);
@@ -150,6 +177,7 @@ function buildCadAxes(
   geometries: THREE.BufferGeometry[],
   materials: THREE.Material[],
   textures: THREE.Texture[],
+  palette: ScenePalette,
 ): { group: THREE.Group; labels: AxisLabel[] } {
   const group = new THREE.Group();
   const labels: AxisLabel[] = [];
@@ -168,9 +196,9 @@ function buildCadAxes(
   const yMin = bounds.min.y - margin;
   const yMax = bounds.max.y + margin;
   const labelOffset = step * 0.12;
-  const xColor = new THREE.Color(AXIS_X_COLOR);
-  const yColor = new THREE.Color(AXIS_Y_COLOR);
-  const zColor = new THREE.Color(AXIS_Z_COLOR);
+  const xColor = palette.x;
+  const yColor = palette.y;
+  const zColor = palette.z;
 
   const addLine = (points: number[], color: THREE.Color, opacity: number, visible: boolean) => {
     const material = new THREE.LineBasicMaterial({
@@ -229,7 +257,7 @@ function buildCadAxes(
     yMin,
     floorZ,
   );
-  addLine(gridPositions, new THREE.Color(AXIS_GRID_COLOR), 0.55, true);
+  addLine(gridPositions, palette.grid, 0.55, true);
 
   // The origin axes, when the origin falls inside the grid.
   if (yMin <= 0 && yMax >= 0) addLine([xMin, 0, floorZ, xMax, 0, floorZ], xColor, 0.9, true);
@@ -254,6 +282,7 @@ function buildCadAxes(
       color,
       AXIS_LABEL_WIDTH,
       AXIS_LABEL_HEIGHT,
+      palette.halo,
     );
     if (label === null) return;
     label.sprite.center.set(centerX, centerY);
@@ -282,7 +311,13 @@ function buildCadAxes(
   }
 
   const addLetter = (text: string, position: THREE.Vector3, color: THREE.Color) => {
-    const label = textSprite(text, color, AXIS_LABEL_WIDTH * 1.6, AXIS_LABEL_HEIGHT * 1.6);
+    const label = textSprite(
+      text,
+      color,
+      AXIS_LABEL_WIDTH * 1.6,
+      AXIS_LABEL_HEIGHT * 1.6,
+      palette.halo,
+    );
     if (label === null) return;
     label.sprite.center.set(0.5, 0.5);
     label.sprite.position.copy(position);
@@ -365,19 +400,21 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
   const [solution, setSolution] = useState(true);
   const [choices, setChoices] = useState(true);
   const [axes, setAxes] = useState(true);
+  const scheme = useColorScheme();
 
   useEffect(() => {
     const element = container.current;
     if (!element || scene === null) return;
 
+    const palette = readScenePalette();
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0xf7f7f9, 1);
+    renderer.setClearColor(palette.clear, 1);
     renderer.autoClear = false;
     element.appendChild(renderer.domElement);
 
     const world = new THREE.Scene();
-    world.background = new THREE.Color(0xf7f7f9);
+    world.background = new THREE.Color(palette.clear);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100_000);
     camera.up.set(0, 0, 1);
 
@@ -561,7 +598,7 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     }
     choiceSprites.current = options;
 
-    const ruler = buildCadAxes(bounds, extent, geometries, materials, labelTextures);
+    const ruler = buildCadAxes(bounds, extent, geometries, materials, labelTextures, palette);
     world.add(ruler.group);
     axesRuler.current = ruler.group;
     const axisLabels = ruler.labels;
@@ -618,7 +655,7 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
         element.removeChild(renderer.domElement);
       }
     };
-  }, [scene]);
+  }, [scene, scheme]);
 
   useEffect(() => {
     const handles = partHandles.current;
@@ -650,7 +687,7 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     }
     if (axesRuler.current !== null) axesRuler.current.visible = axes;
     renderScene.current?.();
-  }, [scene, xray, smooth, solution, choices, axes]);
+  }, [scene, xray, smooth, solution, choices, axes, scheme]);
 
   return (
     <div className="scene-view" ref={container}>

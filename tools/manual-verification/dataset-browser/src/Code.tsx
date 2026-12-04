@@ -1,7 +1,12 @@
-import { Highlight, themes } from "prism-react-renderer";
+import { Highlight } from "prism-react-renderer";
 import type { Language } from "prism-react-renderer";
+import { codeThemes, useColorScheme } from "./theme";
 
-export function lineClass(tokenLine: string | undefined, numbered: boolean, cited: boolean): string {
+export function lineClass(
+  tokenLine: string | undefined,
+  numbered: boolean,
+  cited: boolean,
+): string {
   return [tokenLine, numbered ? "numbered-line" : null, cited ? "cited-line" : null]
     .filter(Boolean)
     .join(" ");
@@ -19,8 +24,9 @@ export function Code({
   highlightedLines?: number[];
 }) {
   const highlighted = new Set(highlightedLines);
+  const theme = codeThemes(useColorScheme()).program;
   return (
-    <Highlight theme={themes.vsLight} code={code.trimEnd()} language={language}>
+    <Highlight theme={theme} code={code.trimEnd()} language={language}>
       {({ tokens, getLineProps, getTokenProps }) => (
         <pre className="code">
           {tokens.map((line, index) => {
@@ -32,11 +38,7 @@ export function Code({
             return (
               <div
                 {...lineProps}
-                className={lineClass(
-                  lineProps.className,
-                  numbered,
-                  highlighted.has(lineNumber),
-                )}
+                className={lineClass(lineProps.className, numbered, highlighted.has(lineNumber))}
                 key={index}
               >
                 {numbered ? (

@@ -30,7 +30,9 @@ coverage and queue move from per-step answer cells and tier targets to review
 predicates, answer meanings, and answer formats, 2026-12-04; the Distribution
 view flags a whole-input value the support table or balance policy expects but
 the input lacks, and a value under a policy floor, the planned operation range,
-or a Split task target on a release input, 2026-12-04.
+or a Split task target on a release input, 2026-12-04; the reviewer frontend
+follows the OS light/dark preference across the DOM, the code panels, and the
+3D scene, 2026-12-04.
 Browsing a run's
 rendered
 table, an exported release table, or the
@@ -796,8 +798,18 @@ release or gold input an agent needs to reproduce the view. The copied text is
 data only — it carries no question or instruction — so the reviewer writes the
 ask themselves before pasting. The program, the gold query, and the fenced
 program inside the `Full prompt` are highlighted as `python` with
-`prism-react-renderer` on the VS Code Light theme; the prompt's Markdown markers
-use that theme extended with the Markdown tokens Prism emits. The 3D view uses
+`prism-react-renderer` on the VS Code theme that matches the reviewer's OS
+preference (`vsLight` or `vsDark`); the prompt's Markdown markers use that theme
+extended with the Markdown tokens Prism emits. The app is theme-adaptive: every
+colour is a CSS custom property declared in a light `:root` block in
+`src/index.css` and redefined by a `prefers-color-scheme: dark` block, so a
+light or dark OS draws the same layout with no in-app switch. `color-scheme`
+and `accent-color` carry that preference to native controls, scrollbars, and
+progress bars. One `useColorScheme` hook feeds the matching Prism theme to the
+code panels and re-runs the scene build, and the scene reads the scene custom
+properties (`--scene-clear`, `--scene-grid`, `--scene-axis-x`, `--scene-axis-y`,
+`--scene-axis-z`, `--scene-halo`) from the stylesheet, so the palette has one
+home. The 3D view uses
 three.js `OrbitControls` with `Z` up, so the view matches the program frame.
 Four fixed directional lights around the part and a hemisphere fill keep every
 visible face lit and the shading soft as the reviewer orbits, and a corner
