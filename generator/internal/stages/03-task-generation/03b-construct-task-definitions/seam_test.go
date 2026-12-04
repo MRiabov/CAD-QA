@@ -17,6 +17,7 @@ import (
 // rather than the geometric type of the face, so the seam disappears from the
 // answer candidate set the same way.
 func TestSeamArtifactsAreNotCandidates(t *testing.T) {
+	parallelGraphTest(t)
 	cases := []struct {
 		name     string
 		program  string

@@ -235,6 +235,7 @@ func containsString(values []string, want string) bool {
 // support derivation at the run's P1 scope, so the row and the constructor
 // cannot disagree, and the witness has passed the P1 shortcut-resistance gate.
 func TestNamedReferenceSetSupportAtStepSeven(t *testing.T) {
+	parallelGraphTest(t)
 	root := repositoryRoot(t)
 	data, err := os.ReadFile(filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "coverage-fixtures.json"))
 	if err != nil {

@@ -25,7 +25,9 @@ Nothing else is mocked: CadQuery and OCP execute, the graph is built,
 definitions are constructed, prompts are rendered, and the release is exported.
 
 **When** the chain runs once with a fixed `release_seed` in a temporary runs
-root; it allocates `run0001`.
+root; it allocates `run0001`. The end-to-end cases run in parallel, and each
+owns its runs root, cache, external dataset copy, and support fixture set, so no
+case observes another's run.
 
 **Then** assert:
 

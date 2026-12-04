@@ -42,6 +42,7 @@ func finishMemo(t *testing.T, logs, pipelineStage string) (hits, searches int) {
 // question memo from the shared cache, so its constructor searches are already
 // answered and the definitions are identical.
 func TestPipelineEndToEndQuestionMemoReusesASecondRun(t *testing.T) {
+	t.Parallel()
 	setup := newEndToEndSetup(t)
 	options := setup.options
 	options.To = string(iocontracts.Stem03bConstructTaskDefinitions)

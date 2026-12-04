@@ -60,6 +60,7 @@ type cacheRow struct {
 // TestPipelineEndToEnd implements the test_pipeline_end_to_end contract in
 // docs/dataset/implementation/pipeline/testing/00-end-to-end.md.
 func TestPipelineEndToEnd(t *testing.T) {
+	t.Parallel()
 	setup := newEndToEndSetup(t)
 	options, pool, runsRoot, work := setup.options, setup.pool, setup.runsRoot, setup.work
 	var logs bytes.Buffer

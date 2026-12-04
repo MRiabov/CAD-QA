@@ -66,6 +66,7 @@ func writeFixtureCache(t *testing.T, path string, programs []fixtureProgram, sch
 // adds a program, the delta is fetched and graphed, the plan is revised, and
 // 03b resumes without losing its accepted definitions.
 func TestSlowLoopExpandsThePool(t *testing.T) {
+	t.Parallel()
 	root := testRepositoryRoot(t)
 	fixturePath := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "pipeline-pool.json")
 	data, err := os.ReadFile(fixturePath)

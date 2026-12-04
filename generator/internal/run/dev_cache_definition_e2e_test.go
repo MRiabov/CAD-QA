@@ -51,6 +51,7 @@ func finishUnits(t *testing.T, logs, pipelineStage string) pipelineStageUnits {
 // dev entry, and a second pass over the same pool reuses every one of them and
 // reproduces the same definitions.
 func TestPipelineEndToEndDevCacheReuses03bUnits(t *testing.T) {
+	t.Parallel()
 	setup := newEndToEndSetup(t)
 	programs := len(setup.pool.Programs)
 	options := setup.options

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,25 +20,54 @@ import (
 )
 
 // graphFixtureCache memoizes one graph per distinct program text and input
-// version for the test binary. The 30 buildGraph sites cover 10 programs, and
+// version for the test binary. Many buildGraph sites name the same program, and
 // each build starts two Python workers; the memo removes the repeated OCP
 // import and geometry execution without turning a graph-schema or
 // scope-constants change into a stale hit.
 var graphFixtureCache struct {
-	once    sync.Once
-	root    string
-	mu      sync.Mutex
-	entries map[string]graphFixtureEntry
+	once       sync.Once
+	root       string
+	prepareErr error
+	mu         sync.Mutex
+	entries    map[string]*graphFixtureEntry
 }
 
+// graphFixtureEntry is one memoized build. done closes when the build either
+// produced a graph or failed, so a concurrent caller with the same key waits
+// instead of starting a second worker pair.
 type graphFixtureEntry struct {
 	directory string
 	program   iocontracts.NormalizedProgram
+	err       error
+	done      chan struct{}
 }
 
 var normalizationVersionCache struct {
 	once  sync.Once
 	value string
+	err   error
+}
+
+// graphBuildConcurrency bounds how many coverage-fixture graphs one witness
+// tier builds at once. A build is a pair of Python workers, one with CadQuery
+// loaded, plus the in-process 02c pass, so the bound keeps the tier's worker
+// memory modest while still overlapping the startup cost that dominates a
+// serial fixture build.
+const graphBuildConcurrency = 4
+
+// graphTestSlots bounds the parallel tail's graph builds to the same worker
+// count one witness tier uses.
+var graphTestSlots = make(chan struct{}, graphBuildConcurrency)
+
+// parallelGraphTest admits one graph-building test into the package's parallel
+// tail. It must be the test's first statement: Parallel pauses the test until
+// the sequential tests finish, and the slot then bounds how many CadQuery
+// worker pairs run together.
+func parallelGraphTest(t *testing.T) {
+	t.Helper()
+	t.Parallel()
+	graphTestSlots <- struct{}{}
+	t.Cleanup(func() { <-graphTestSlots })
 }
 
 // TestMain removes the package-scoped graph fixture directory after the tier.
@@ -66,33 +96,108 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 	if testing.Short() {
 		t.Skip("geometry tier skipped in -short")
 	}
+	prepareGraphFixtures(t)
+	directory, program, err := graphFixtureFor(repositoryRoot(t), programText, implementationScope)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	return directory, program
+}
+
+// buildGraphsForScope builds several programs at one scope, up to
+// graphBuildConcurrency at a time, and returns the results in input order. The
+// witness tier builds the whole coverage fixture set before deriving, so
+// overlapping the worker startup and the 02c pass is what keeps a cold tier
+// proportional to its fixture count instead of to the number of sequential
+// builds.
+func buildGraphsForScope(t *testing.T, programTexts []string, implementationScope iocontracts.ImplementationScope) []graphFixtureEntry {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("geometry tier skipped in -short")
+	}
+	prepareGraphFixtures(t)
 	root := repositoryRoot(t)
+	results := make([]graphFixtureEntry, len(programTexts))
+	jobs := graphBuildConcurrency
+	if jobs > len(programTexts) {
+		jobs = len(programTexts)
+	}
+	if jobs < 1 {
+		jobs = 1
+	}
+	semaphore := make(chan struct{}, jobs)
+	var wait sync.WaitGroup
+	for index, programText := range programTexts {
+		wait.Add(1)
+		go func(index int, programText string) {
+			defer wait.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+			results[index].directory, results[index].program, results[index].err =
+				graphFixtureFor(root, programText, implementationScope)
+		}(index, programText)
+	}
+	wait.Wait()
+	return results
+}
+
+// prepareGraphFixtures creates the package-scoped fixture root and reads the
+// normalization version. It runs on the test goroutine before any build
+// starts, so a build goroutine never has to fail the test.
+func prepareGraphFixtures(t *testing.T) {
+	t.Helper()
 	graphFixtureCache.once.Do(func() {
 		directory, err := os.MkdirTemp("", "cadqa-03b-graph-fixtures-")
 		if err != nil {
-			t.Fatalf("create graph fixture root: %v", err)
+			graphFixtureCache.prepareErr = err
+			return
 		}
 		graphFixtureCache.root = directory
-		graphFixtureCache.entries = map[string]graphFixtureEntry{}
+		graphFixtureCache.entries = map[string]*graphFixtureEntry{}
 	})
-	programSHA256 := sha256Text(programText)
+	if graphFixtureCache.prepareErr != nil {
+		t.Fatalf("create graph fixture root: %v", graphFixtureCache.prepareErr)
+	}
 	normalizationVersionCache.once.Do(func() {
-		normalizationVersionCache.value = normalizationVersion(t, root)
+		normalizationVersionCache.value, normalizationVersionCache.err =
+			normalizationVersion(graphFixtureCache.root)
 	})
+	if normalizationVersionCache.err != nil {
+		t.Fatalf("read normalization version: %v", normalizationVersionCache.err)
+	}
+}
+
+// graphFixtureFor returns the memoized graph for one program and scope.
+// Distinct keys build in parallel; a key that is already building is waited on
+// rather than built twice.
+func graphFixtureFor(root, programText string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram, error) {
+	programSHA256 := sha256Text(programText)
 	_, _, scopeSHA, err := shared.LoadScopeConstants(filepath.Join(root, "generator", "config", "scope-constants.yaml"))
 	if err != nil {
-		t.Fatalf("load scope constants: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("load scope constants: %w", err)
 	}
 	key := graphFixtureKey(programSHA256, normalizationVersionCache.value, string(scopeSHA), implementationScope)
 	graphFixtureCache.mu.Lock()
 	if entry, ok := graphFixtureCache.entries[key]; ok {
 		graphFixtureCache.mu.Unlock()
-		return entry.directory, entry.program
+		<-entry.done
+		return entry.directory, entry.program, entry.err
 	}
+	entry := &graphFixtureEntry{done: make(chan struct{})}
+	graphFixtureCache.entries[key] = entry
 	graphFixtureCache.mu.Unlock()
+	entry.directory, entry.program, entry.err = buildGraphPart(root, programText, programSHA256, key, implementationScope)
+	close(entry.done)
+	return entry.directory, entry.program, entry.err
+}
+
+// buildGraphPart runs 02a, 02b, and 02c for one program. It returns an error
+// instead of failing the test, because a witness tier may call it from several
+// goroutines at once.
+func buildGraphPart(root, programText, programSHA256, key string, implementationScope iocontracts.ImplementationScope) (string, iocontracts.NormalizedProgram, error) {
 	work := filepath.Join(graphFixtureCache.root, sha256Text(key))
 	if err := os.MkdirAll(work, 0o755); err != nil {
-		t.Fatalf("create graph fixture work directory: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("create graph fixture work directory: %w", err)
 	}
 	program := iocontracts.NormalizedProgram{
 		ProgramID:                "cadqaprog:" + programSHA256,
@@ -103,17 +208,21 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 		CadevolveProgramFamilyID: "fixture-family",
 	}
 	normalizedPath := filepath.Join(work, "normalized.parquet")
-	writePart(t, normalizedPath, []iocontracts.NormalizedProgram{program}, iocontracts.Stem01dNormalizePrograms)
+	if err := writePartResult(normalizedPath, []iocontracts.NormalizedProgram{program}, iocontracts.Stem01dNormalizePrograms); err != nil {
+		return "", iocontracts.NormalizedProgram{}, err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	var astResult shared.S02aExtractCadqueryAstResult
-	runWorker(t, ctx, root, "02a_extract_cadquery_ast", shared.S02aExtractCadqueryAstRequest{
+	if err := runWorkerResult(ctx, root, "02a_extract_cadquery_ast", shared.S02aExtractCadqueryAstRequest{
 		NormalizedPartPaths: []string{normalizedPath},
 		OutputDirectory:     filepath.Join(work, "ast"),
 		ShardIndex:          0,
 		ShardCount:          1,
-	}, &astResult)
+	}, &astResult); err != nil {
+		return "", iocontracts.NormalizedProgram{}, err
+	}
 	if astResult.SuccessCount != 1 {
 		detail := ""
 		if rows, readErr := shared.ReadParquet[shared.FailureRecord](astResult.FailurePartPath); readErr == nil {
@@ -121,35 +230,35 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 				detail = detail + row.ReasonCode + ": " + row.Detail + "\n"
 			}
 		}
-		t.Fatalf("02a accepted %d programs, want 1:\n%s", astResult.SuccessCount, detail)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("02a accepted %d programs, want 1:\n%s", astResult.SuccessCount, detail)
 	}
 	runtimeDirectory := filepath.Join(work, "runtime")
 	scope, _, _, err := shared.LoadScopeConstants(filepath.Join(root, "generator", "config", "scope-constants.yaml"))
 	if err != nil {
-		t.Fatalf("load scope constants: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("load scope constants: %w", err)
 	}
 	maxAnchor, err := scope.MaxAnchorClassSize()
 	if err != nil {
-		t.Fatalf("scope constants max_anchor_class_size: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("scope constants max_anchor_class_size: %w", err)
 	}
 	probeGrid, err := scope.ProbeGridMM()
 	if err != nil {
-		t.Fatalf("scope constants probe_grid_mm: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("scope constants probe_grid_mm: %w", err)
 	}
 	probeSampling, err := scope.ProbeSamplingToleranceMM()
 	if err != nil {
-		t.Fatalf("scope constants probe_sampling_tolerance_mm: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("scope constants probe_sampling_tolerance_mm: %w", err)
 	}
 	probeOffset, err := scope.ProbeOffsetLimitMM()
 	if err != nil {
-		t.Fatalf("scope constants probe_offset_limit_mm: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("scope constants probe_offset_limit_mm: %w", err)
 	}
 	probeAttempts, err := scope.ProbeAttemptLimit()
 	if err != nil {
-		t.Fatalf("scope constants probe_attempt_limit: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("scope constants probe_attempt_limit: %w", err)
 	}
 	var runtimeResult shared.S02bExecuteCadqueryResult
-	runWorker(t, ctx, root, "02b_execute_cadquery", shared.S02bExecuteCadqueryRequest{
+	if err := runWorkerResult(ctx, root, "02b_execute_cadquery", shared.S02bExecuteCadqueryRequest{
 		ArtifactIdentitySHA256:   strings.Repeat("0", 64),
 		GeneratorVersion:         "test",
 		NormalizedPartPath:       normalizedPath,
@@ -163,7 +272,9 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 		ProbeSamplingToleranceMM: probeSampling,
 		ProbeOffsetLimitMM:       probeOffset,
 		ProbeAttemptLimit:        probeAttempts,
-	}, &runtimeResult)
+	}, &runtimeResult); err != nil {
+		return "", iocontracts.NormalizedProgram{}, err
+	}
 	if runtimeResult.RuntimeStatus != "success" {
 		detail := ""
 		if rows, readErr := shared.ReadParquet[shared.FailureRecord](runtimeResult.FailurePartPath); readErr == nil {
@@ -171,7 +282,7 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 				detail = detail + row.ReasonCode + ": " + row.Detail + "\n"
 			}
 		}
-		t.Fatalf("02b runtime status is %q, want success:\n%s", runtimeResult.RuntimeStatus, detail)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("02b runtime status is %q, want success:\n%s", runtimeResult.RuntimeStatus, detail)
 	}
 	graphDirectory := filepath.Join(work, "graph")
 	if _, err := build_cad_graph.Run(ctx, build_cad_graph.Input{
@@ -187,12 +298,9 @@ func buildGraphForScope(t *testing.T, programText string, implementationScope io
 		TolerancePolicyVersion: 1,
 		TolerancePolicySHA256:  iocontracts.Sha256(sha256Text("tolerance-fixture")),
 	}); err != nil {
-		t.Fatalf("02c build graph: %v", err)
+		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("02c build graph: %w", err)
 	}
-	graphFixtureCache.mu.Lock()
-	graphFixtureCache.entries[key] = graphFixtureEntry{directory: graphDirectory, program: program}
-	graphFixtureCache.mu.Unlock()
-	return graphDirectory, program
+	return graphDirectory, program, nil
 }
 
 // graphFixtureKey names every input that determines a cached graph. A
@@ -227,13 +335,12 @@ func TestGraphFixtureKeyNamesEveryInput(t *testing.T) {
 	}
 }
 
-func runWorker(t *testing.T, ctx context.Context, root, pipelineStage string, request any, response any) {
-	t.Helper()
+func runWorkerResult(ctx context.Context, root, pipelineStage string, request any, response any) error {
 	worker := shared.NewPythonWorker(pipelineStage)
-	worker.Python = pythonExecutable(t, root)
+	worker.Python = pythonExecutable(root)
 	worker.Env = append(worker.Env, "PYTHONPATH="+filepath.Join(root, "generator", "python"))
 	if err := worker.Start(ctx); err != nil {
-		t.Fatalf("start %s worker: %v", pipelineStage, err)
+		return fmt.Errorf("start %s worker: %w", pipelineStage, err)
 	}
 	defer func() { _ = worker.Close() }()
 	if response == nil {
@@ -241,27 +348,34 @@ func runWorker(t *testing.T, ctx context.Context, root, pipelineStage string, re
 		response = &result
 	}
 	if err := worker.Run(ctx, request, response); err != nil {
-		t.Fatalf("%s worker: %v", pipelineStage, err)
+		return fmt.Errorf("%s worker: %w", pipelineStage, err)
 	}
+	return nil
 }
 
 func writePart[T any](t *testing.T, path string, rows []T, pipelineStage iocontracts.PipelineStageStem) {
 	t.Helper()
+	if err := writePartResult(path, rows, pipelineStage); err != nil {
+		t.Fatalf("%v", err)
+	}
+}
+
+func writePartResult[T any](path string, rows []T, pipelineStage iocontracts.PipelineStageStem) error {
 	if err := shared.WriteParquetPart(path, rows, shared.PartMetadata{
 		PipelineStage:    pipelineStage,
 		SchemaVersion:    "test",
 		GeneratorVersion: "test",
 		Complete:         true,
 	}); err != nil {
-		t.Fatalf("write %s: %v", path, err)
+		return fmt.Errorf("write %s: %w", path, err)
 	}
+	return nil
 }
 
 // normalizationVersion asks the 01d module for the version it stamps, so the
 // test never hardcodes a Python or Ruff version.
-func normalizationVersion(t *testing.T, root string) string {
-	t.Helper()
-	command := exec.Command(pythonExecutable(t, root), "-c",
+func normalizationVersion(root string) (string, error) {
+	command := exec.Command(pythonExecutable(root), "-c",
 		"from cadqa_dataset_generator.s01d_normalize_programs import normalization_version; print(normalization_version())")
 	command.Dir = root
 	command.Env = append(os.Environ(), "PYTHONPATH="+filepath.Join(root, "generator", "python"))
@@ -272,17 +386,16 @@ func normalizationVersion(t *testing.T, root string) string {
 		if errors.As(err, &exit) {
 			detail = string(exit.Stderr)
 		}
-		t.Fatalf("read normalization version: %v %s", err, detail)
+		return "", fmt.Errorf("read normalization version: %w %s", err, detail)
 	}
 	version := strings.TrimSpace(string(output))
 	if version == "" {
-		t.Fatalf("normalization version is empty")
+		return "", fmt.Errorf("normalization version is empty")
 	}
-	return version
+	return version, nil
 }
 
-func pythonExecutable(t *testing.T, root string) string {
-	t.Helper()
+func pythonExecutable(root string) string {
 	if fromEnv := os.Getenv("CADQA_PYTHON"); fromEnv != "" {
 		return fromEnv
 	}

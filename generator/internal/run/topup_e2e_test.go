@@ -15,6 +15,7 @@ import (
 // the previous target plus N, leaves 01/02 and the accepted definitions
 // untouched, and a repeat is a no-op (run-contract.md#911-dev-sample-mode-and-top-up).
 func TestRunTopUpAppendsAPlanRevisionWithoutRerunningThePool(t *testing.T) {
+	t.Parallel()
 	setup := newEndToEndSetup(t)
 	if err := Run(context.Background(), setup.options, io.Discard); err != nil {
 		t.Fatalf("first run: %v", err)

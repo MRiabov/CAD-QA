@@ -20,6 +20,7 @@ const prismProgram = "import cadquery as cq\n\nwp1 = cq.Workplane(\"YZ\")\nwp2 =
 // answer-unique under same_answer, every clue narrows, every clue is true of all
 // final possible answers, and the validity record carries the closed check set.
 func Test03bPropertyOverConstructedDefinitions(t *testing.T) {
+	parallelGraphTest(t)
 	graphDirectory, program := buildGraph(t, prismProgram)
 	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)
 	if err != nil {

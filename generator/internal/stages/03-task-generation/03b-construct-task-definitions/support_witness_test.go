@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"testing"
 	"time"
@@ -29,7 +30,8 @@ type coverageFixtureProgram struct {
 
 // coverageSupportFixtures builds every committed fixture's graph through 02a,
 // 02b, and 02c at one scope and returns the support fixtures plus the fixture
-// set hash.
+// set hash. The builds run concurrently, so the tier pays the Python worker
+// startup once per fixture pair rather than once for the whole set.
 func coverageSupportFixtures(t *testing.T, root string, scope iocontracts.ImplementationScope) ([]SupportFixture, string) {
 	t.Helper()
 	documentPath := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "fixtures", "coverage-fixtures.json")
@@ -44,10 +46,19 @@ func coverageSupportFixtures(t *testing.T, root string, scope iocontracts.Implem
 	if len(document.Programs) == 0 {
 		t.Fatal("the coverage fixture set is empty")
 	}
+	texts := make([]string, len(document.Programs))
+	for index, program := range document.Programs {
+		texts[index] = program.NormalizedText
+	}
+	graphs := buildGraphsForScope(t, texts, scope)
 	fixtures := make([]SupportFixture, 0, len(document.Programs))
 	hashes := make([]string, 0, len(document.Programs))
-	for _, program := range document.Programs {
-		directory, normalized := buildGraphForScope(t, program.NormalizedText, scope)
+	for index, program := range document.Programs {
+		built := graphs[index]
+		if built.err != nil {
+			t.Fatalf("fixture %s graph: %v", program.FixtureID, built.err)
+		}
+		normalized := built.program
 		if normalized.ProgramSHA256 != program.ProgramSHA256 {
 			t.Fatalf("fixture %s graph hash %s, want %s", program.FixtureID, normalized.ProgramSHA256, program.ProgramSHA256)
 		}
@@ -56,7 +67,7 @@ func coverageSupportFixtures(t *testing.T, root string, scope iocontracts.Implem
 			ProgramID:                normalized.ProgramID,
 			ProgramSHA256:            normalized.ProgramSHA256,
 			CadevolveProgramFamilyID: normalized.CadevolveProgramFamilyID,
-			GraphDirectory:           directory,
+			GraphDirectory:           built.directory,
 		})
 		hashes = append(hashes, normalized.ProgramSHA256)
 	}
@@ -116,7 +127,9 @@ type supportTableTier struct {
 func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	t.Helper()
 	root := repositoryRoot(t)
+	buildStart := time.Now()
 	fixtures, fixtureSetSHA256 := coverageSupportFixtures(t, root, tier.scope)
+	t.Logf("built %d fixture graphs in %s", len(fixtures), time.Since(buildStart).Round(time.Millisecond))
 	scopeConstants, _, _, err := shared.LoadScopeConstants(filepath.Join(root, tier.scopeConstantsPath))
 	if err != nil {
 		t.Fatalf("load scope constants: %v", err)
@@ -127,11 +140,13 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
+	deriveStart := time.Now()
 	output, err := DeriveSupportTable(ctx, SupportInput{
 		Fixtures:         fixtures,
 		Scope:            tier.scope,
 		Steps:            tier.steps,
 		Seed:             7,
+		Jobs:             runtime.NumCPU(),
 		PlanVersion:      3,
 		Limits:           limits,
 		FixtureSetSHA256: fixtureSetSHA256,
@@ -139,6 +154,7 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	if err != nil {
 		t.Fatalf("derive support table: %v", err)
 	}
+	t.Logf("derived %d support rows in %s", len(output.Rows), time.Since(deriveStart).Round(time.Millisecond))
 	for _, row := range output.Rows {
 		if row.Supported && (row.WitnessProgramSHA256 == nil || row.ReasonCode != nil) {
 			t.Fatalf("supported row %s/%s/%d is not witness-only", row.Dimension, row.Value, row.TaskReasoningStepCount)

@@ -84,6 +84,7 @@ func Test03bGoldLabelDoesNotTrackSelection(t *testing.T) {
 // Test03bChoicePoolRejectsSmallPenultimate pins the five-choice floor: a
 // penultimate set of four distinct answers is a rejection, not a shorter pool.
 func Test03bChoicePoolRejectsSmallPenultimate(t *testing.T) {
+	parallelGraphTest(t)
 	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(10, 20, 5)\n")
 	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
 	if err != nil {
@@ -113,6 +114,7 @@ func Test03bChoicePoolRejectsSmallPenultimate(t *testing.T) {
 // pool whose entries include two concentric edges shares a centroid and is
 // rejected, not described by a conjunction.
 func Test03bChoicePoolRejectsSharedCentroid(t *testing.T) {
+	parallelGraphTest(t)
 	dir, program := buildGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nwp2 = wp.circle(10)\nwp3 = wp2.circle(5)\ntube = wp3.extrude(5)\nflange_wp = cq.Workplane(\"XY\")\nflange = flange_wp.box(30, 30, 1)\nresult = tube.union(flange)\n")
 	graph, err := loadGraph(dir, program.ProgramID, program.ProgramSHA256)
 	if err != nil {

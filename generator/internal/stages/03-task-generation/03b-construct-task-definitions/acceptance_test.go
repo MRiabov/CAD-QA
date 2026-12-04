@@ -198,6 +198,7 @@ func Test03bNecessaryClueBound(t *testing.T) {
 // with no_cover instead of writing the definition. A clue-bearing profile task
 // is also ineligible under DS-REQ-49; that rejection is UF-8.
 func Test03bZeroClueProfileTargetIsRejected(t *testing.T) {
+	parallelGraphTest(t)
 	programText := "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nbox = wp.box(10, 20, 5)\ntop = box.faces(\">Z\")\nplane = top.workplane()\nhole = plane.circle(2)\nresult = hole.cutBlind(-2)\n"
 	graphDirectory, program := buildGraph(t, programText)
 	graph, err := loadGraph(graphDirectory, program.ProgramID, program.ProgramSHA256)

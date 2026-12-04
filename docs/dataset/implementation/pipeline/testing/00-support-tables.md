@@ -119,8 +119,13 @@ establish one.
 
 ## Tier 2 — witness
 
-1. Build the graph for each fixture program. The set is small enough to build in
-   seconds, so the tier runs without a cache.
+1. Build the graph for each fixture program. A build is a `02a`/`02b` worker
+   pair plus the in-process `02c` pass; the tier builds up to four fixtures at
+   once and memoizes each graph per program, scope, and input version for the
+   life of the test binary, so a program is built once no matter how many tests
+   name it. The derivation then runs one unit per fixture, up to the CPU count,
+   so the witness tier uses the same concurrent derivation as a run
+   ([`a-support-derivation.md#derivation-concurrency`](../03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#derivation-concurrency)).
 2. Fail if a fixture program has no accepted graph, naming the fixture.
 3. Run the constructor over each graph for the cells its census claims.
 4. Record every cell that produced at least one valid task.

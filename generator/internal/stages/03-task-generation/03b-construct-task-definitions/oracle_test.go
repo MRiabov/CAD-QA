@@ -24,6 +24,7 @@ import (
 // A hand-authored record is the independent expectation; a mismatch is a defect
 // in the graph, the constructor, or the contract.
 func Test03bTaskConstructionOracleRecords(t *testing.T) {
+	parallelGraphTest(t)
 	root := repositoryRoot(t)
 	directory := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "oracles", "task-construction")
 	entries, err := os.ReadDir(directory)
@@ -56,6 +57,7 @@ func Test03bTaskConstructionOracleRecords(t *testing.T) {
 // cell is still a gap, so a skipped record is visible review evidence rather
 // than a silent pass.
 func Test03bP1TaskConstructionOracleRecords(t *testing.T) {
+	parallelGraphTest(t)
 	root := repositoryRoot(t)
 	directory := filepath.Join(root, "docs", "dataset", "implementation", "pipeline", "testing", "oracles", "task-construction", "p1")
 	entries, err := os.ReadDir(directory)

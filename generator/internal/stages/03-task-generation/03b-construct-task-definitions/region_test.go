@@ -30,6 +30,7 @@ func regionGraph(t *testing.T) *graphView {
 }
 
 func Test03bRegionCandidateScope(t *testing.T) {
+	parallelGraphTest(t)
 	graph := regionGraph(t)
 
 	if got, want := len(graph.candidates(iocontracts.TargetRegion)), 2; got != want {

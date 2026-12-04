@@ -37,6 +37,7 @@ func Test03bRankAnswerUsesThePenultimateSet(t *testing.T) {
 // target's position is ambiguous, so the task is rejected rather than ordered by
 // an internal entity key.
 func Test03bRankAnswerRejectsATiedPosition(t *testing.T) {
+	parallelGraphTest(t)
 	graph, _ := rankAnswerGraph(t, "import cadquery as cq\n\nwp = cq.Workplane(\"XY\")\nresult = wp.box(20, 10, 5)\n")
 	projected, err := projectAnswers(graph, iocontracts.TargetFace, iocontracts.AnswerRank, iocontracts.FormatInteger)
 	if err != nil {

@@ -580,6 +580,10 @@ type endToEndSetup struct {
 // three-program fixture pool: it writes the external dataset, the selection
 // policy, and the coverage-fixture set into a fresh directory and validates the
 // options that run them.
+// newEndToEndSetup builds one isolated pipeline fixture for a test. Every case
+// owns its temporary runs root, cache, and fixture copy, so the end-to-end
+// cases run in parallel: five pipeline runs otherwise serialize and dominate
+// the package's test time.
 func newEndToEndSetup(t *testing.T) endToEndSetup {
 	t.Helper()
 	root := testRepositoryRoot(t)
