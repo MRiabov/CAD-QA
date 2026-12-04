@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -16,19 +17,20 @@ sys.path.insert(0, str(TOOLS))
 
 import reproduce
 import reproduce_pool
+import reproduce_review
 
 
-def test_load_smoke_pool_names_the_three_fixture_programs() -> None:
-    pool = reproduce_pool.load_smoke_pool()
+def test_load_pipeline_pool_names_the_three_fixture_programs() -> None:
+    pool = reproduce_pool.load_pipeline_pool()
 
     assert len(pool.programs) == 3
     assert len({program.cadevolve_id for program in pool.programs}) == 3
     assert all(len(program.program_sha256) == 64 for program in pool.programs)
 
 
-def test_write_smoke_inputs_replicates_the_end_to_end_seam(tmp_path: Path) -> None:
-    pool = reproduce_pool.load_smoke_pool()
-    inputs = reproduce_pool.write_smoke_inputs(pool, tmp_path / "inputs")
+def test_write_pipeline_inputs_replicates_the_end_to_end_seam(tmp_path: Path) -> None:
+    pool = reproduce_pool.load_pipeline_pool()
+    inputs = reproduce_pool.write_pipeline_inputs(pool, tmp_path / "inputs")
 
     table = pq.read_table(inputs.external_dataset)
     assert table.num_rows == 3
@@ -154,9 +156,11 @@ def test_generator_run_command_carries_the_mode_and_cache_choice(
 def test_parser_defaults_point_at_the_reproduction_root(
     tmp_path: Path,
 ) -> None:
-    args = reproduce.parser().parse_args(["smoke", "--out", str(tmp_path / "smoke")])
-    assert args.command == "smoke"
-    assert args.out == tmp_path / "smoke"
+    args = reproduce.parser().parse_args(
+        ["quickstart", "--out", str(tmp_path / "quickstart")]
+    )
+    assert args.command == "quickstart"
+    assert args.out == tmp_path / "quickstart"
 
     args = reproduce.parser().parse_args(["verify", "--release", "release.parquet"])
     assert args.command == "verify"
@@ -193,3 +197,112 @@ def test_evaluation_request_rejects_a_bad_provider() -> None:
             mode="no_tools",
             trials=1,
         )
+
+
+def test_latest_reproduction_run_picks_the_newest_output(tmp_path: Path) -> None:
+    older = tmp_path / "quickstart" / "runs" / "run0001"
+    newer = tmp_path / "dev-sample" / "runs" / "run0001"
+    for path, stamp in ((older, 1_700_000_000), (newer, 1_700_000_100)):
+        path.mkdir(parents=True)
+        os.utime(path, (stamp, stamp))
+
+    assert reproduce_review.latest_reproduction_run(tmp_path) == newer
+
+
+def test_latest_reproduction_run_prefers_the_last_written_manifest(
+    tmp_path: Path,
+) -> None:
+    older = tmp_path / "quickstart" / "runs" / "run0001"
+    newer = tmp_path / "dev-sample" / "runs" / "run0001"
+    for path, stamp in ((older, 1_700_000_000), (newer, 1_700_000_100)):
+        path.mkdir(parents=True)
+        os.utime(path, (stamp, stamp))
+    manifest = older / "run.json"
+    manifest.write_text("{}", encoding="utf-8")
+    os.utime(manifest, (1_700_000_200, 1_700_000_200))
+
+    assert reproduce_review.latest_reproduction_run(tmp_path) == older
+
+
+def test_review_target_adds_the_reproduction_evaluation_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(reproduce_review, "REPRODUCTION_ROOT", tmp_path)
+    run = tmp_path / "dev-sample" / "runs" / "run0001"
+    run.mkdir(parents=True)
+    eval_run = tmp_path / "dev-sample" / "eval"
+    eval_run.mkdir(parents=True)
+    (eval_run / "manifest.json").write_text("{}", encoding="utf-8")
+    nested = eval_run / "canary"
+    nested.mkdir()
+    (nested / "manifest.json").write_text("{}", encoding="utf-8")
+    shared = tmp_path / "eval" / "eval"
+    shared.mkdir(parents=True)
+    (shared / "manifest.json").write_text("{}", encoding="utf-8")
+
+    args = reproduce.parser().parse_args(["review", "--run", str(run)])
+    target = reproduce_review.review_target_from_args(args)
+
+    assert target.run == run.resolve()
+    assert target.eval_runs == [
+        eval_run.resolve(),
+        nested.resolve(),
+        shared.resolve(),
+    ]
+
+
+def test_review_defaults_to_the_newest_reproduction_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(reproduce_review, "REPRODUCTION_ROOT", tmp_path)
+    run = tmp_path / "quickstart" / "runs" / "run0001"
+    run.mkdir(parents=True)
+
+    args = reproduce.parser().parse_args(["review"])
+    target = reproduce_review.review_target_from_args(args)
+
+    assert target.run == run.resolve()
+    assert target.run is not None
+
+
+def test_browser_argv_derives_the_graph_and_eval_runs(tmp_path: Path) -> None:
+    run = tmp_path / "run0001"
+    graph = run / "02c-build-cad-graph" / "parts"
+    graph.mkdir(parents=True)
+    eval_run = tmp_path / "eval"
+    eval_run.mkdir()
+
+    request = reproduce_review.ReviewRequest(
+        target=reproduce_review.ReviewTarget(run=run, eval_runs=[eval_run]),
+        web_dist=tmp_path / "dist",
+        cache_dir=tmp_path / "cache",
+        port=8767,
+        reviewer="reviewer",
+    )
+    argv = reproduce_review.browser_argv(request)
+
+    assert argv[0:2] == [sys.executable, str(reproduce_review.DATASET_BROWSER)]
+    assert argv[argv.index("--run") + 1] == str(run)
+    assert argv[argv.index("--graph") + 1] == str(graph)
+    assert argv[argv.index("--eval-run") + 1] == str(eval_run)
+    assert argv[argv.index("--port") + 1] == "8767"
+    assert argv[argv.index("--reviewer") + 1] == "reviewer"
+
+
+def test_review_parser_has_the_browser_defaults(tmp_path: Path) -> None:
+    args = reproduce.parser().parse_args(["review"])
+
+    assert args.command == "review"
+    assert args.run is None
+    assert args.release is None
+    assert not hasattr(args, "oracles")
+    assert args.eval_run == []
+    assert args.host == "127.0.0.1"
+    assert args.port == 8765
+    assert args.web_dist == reproduce_review.BROWSER_DIST
+    assert args.cache_dir == reproduce_review.BROWSER_CACHE
+
+
+def test_review_refuses_a_gold_oracle_input() -> None:
+    with pytest.raises(SystemExit):
+        reproduce.parser().parse_args(["review", "--oracles", "records"])

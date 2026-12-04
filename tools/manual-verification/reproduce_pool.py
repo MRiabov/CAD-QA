@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import urllib.parse
 import urllib.request
 from collections.abc import Sequence
@@ -34,8 +35,8 @@ FIXTURES = (
     / "testing"
     / "fixtures"
 )
-SMOKE_POOL = FIXTURES / "pipeline-pool.json"
-SMOKE_CHECKS = FIXTURES / "release-checks-skeleton.yaml"
+PIPELINE_POOL = FIXTURES / "pipeline-pool.json"
+SKELETON_CHECKS = FIXTURES / "release-checks-skeleton.yaml"
 COVERAGE_FIXTURES = FIXTURES / "coverage-fixtures.json"
 DEV_SAMPLE_SELECTION = REPRO_ROOT / "dev-sample-selection.yaml"
 DEV_SAMPLE_POOL = REPRO_ROOT / "dev-sample-pool.json"
@@ -58,6 +59,15 @@ DEFAULT_CACHE_REVISION = (
     "sha256:957313d5bfd1320b393ef458046d2f5308875131c6b593311fe05119b7e14a44"
 )
 CAD_EVOLVE_REVISION = "8add14c5e069c73a1aa5c1449ae24c00278d3e0f"
+
+
+def run_checked(command: Sequence[str], root: Path, env: dict[str, str]) -> None:
+    """Run one child process and stop on a non-zero exit code."""
+
+    print("$ " + " ".join(command), flush=True)
+    completed = subprocess.run(list(command), cwd=root, env=env, check=False)
+    if completed.returncode != 0:
+        raise SystemExit(f"command failed with exit code {completed.returncode}")
 
 
 class PinnedRow(BaseModel):
@@ -87,7 +97,7 @@ class PoolManifest(BaseModel):
     rows: list[PinnedRow] = Field(min_length=1)
 
 
-class SmokeProgram(BaseModel):
+class PipelineProgram(BaseModel):
     """One row of the committed fixture pool."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -106,7 +116,7 @@ class SmokeProgram(BaseModel):
     tier: str = Field(default="C", min_length=1, max_length=1)
 
 
-class SmokePool(BaseModel):
+class PipelinePool(BaseModel):
     """The committed fixture pool document."""
 
     model_config = ConfigDict(extra="forbid")
@@ -114,11 +124,11 @@ class SmokePool(BaseModel):
     cache_revision: str = Field(min_length=1)
     cache_schema_version: str = Field(min_length=1)
     selection_policy: dict[str, Any]
-    programs: list[SmokeProgram] = Field(min_length=1)
+    programs: list[PipelineProgram] = Field(min_length=1)
 
 
-class SmokeInputs(BaseModel):
-    """The files a smoke run passes to the generator."""
+class PipelineInputs(BaseModel):
+    """The files a quickstart run passes to the generator."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -194,13 +204,13 @@ class HttpRangeFile(io.RawIOBase):
         return bytes(buffer[:read])
 
 
-def load_smoke_pool(path: Path = SMOKE_POOL) -> SmokePool:
+def load_pipeline_pool(path: Path = PIPELINE_POOL) -> PipelinePool:
     """Read and validate the committed three-program fixture pool."""
 
-    return SmokePool.model_validate_json(path.read_text("utf-8"))
+    return PipelinePool.model_validate_json(path.read_text("utf-8"))
 
 
-def write_smoke_inputs(pool: SmokePool, directory: Path) -> SmokeInputs:
+def write_pipeline_inputs(pool: PipelinePool, directory: Path) -> PipelineInputs:
     """Write the external dataset, selection policy, and coverage fixtures.
 
     The three files replicate the end-to-end test's input seam: the production
@@ -276,7 +286,7 @@ def write_smoke_inputs(pool: SmokePool, directory: Path) -> SmokeInputs:
         + "\n",
         encoding="utf-8",
     )
-    return SmokeInputs(
+    return PipelineInputs(
         directory=directory,
         external_dataset=external,
         selection_policy=selection,

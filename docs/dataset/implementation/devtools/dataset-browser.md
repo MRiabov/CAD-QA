@@ -161,6 +161,11 @@ directory or a parts directory containing `*/nodes.parquet` files.
 paths. `--target-ledger` and `--release-selection` override the two run-level
 control records and default to the run's `03a` and `03d` directories.
 
+A run or release produced by the [reproduction CLI](reproduction.md#review) has
+a defaulted launcher: `reproduce.py review` derives the graph, the support
+table, the ledgers, and the reproduction's evaluation runs, and builds the app
+when the build is missing.
+
 ## Inputs
 
 One of:

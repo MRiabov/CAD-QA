@@ -17,9 +17,10 @@ person types.
 
 ```bash
 uv sync --extra cadquery --extra eval
-uv run python tools/manual-verification/reproduce.py smoke
+uv run python tools/manual-verification/reproduce.py quickstart
 uv run python tools/manual-verification/reproduce.py dev-sample
 uv run python tools/manual-verification/reproduce.py eval --release <release.parquet>
+uv run python tools/manual-verification/reproduce.py review --run <run_dir>
 uv run python tools/manual-verification/reproduce.py verify --run <run_dir>
 ```
 
@@ -29,15 +30,16 @@ Every command has a default for every input. `--help` lists the overrides.
 
 | Command | What it does | Network | Wall time |
 |---|---|---|---|
-| `smoke` | Runs `01a`–`05` on the committed three-program fixture pool, writes the prompt-only view, and runs the scripted LLM evaluation on five tasks. | none | about one minute |
+| `quickstart` | Runs `01a`–`05` on the committed three-program fixture pool, writes the prompt-only view, and runs the scripted LLM evaluation on five tasks. | none | about one minute |
 | `dev-sample` | Runs `01a`–`05` in `--dev-sample` mode over the pinned 100-program CADEvolve slice and the 500-task target. | Hugging Face range reads, about 25 MB | about seven minutes on a 4-job host with a cold cache |
-| `eval` | Runs the Python evaluation runner against a release. The scripted provider is the default; `--provider openai` uses an OpenAI-compatible endpoint and the key in the named environment variable. | none for scripted; the endpoint for openai | minutes for the scripted smoke; the LLM model's latency for openai |
+| `eval` | Runs the Python evaluation runner against a release. The scripted provider is the default; `--provider openai` uses an OpenAI-compatible endpoint and the key in the named environment variable. | none for scripted; the endpoint for openai | minutes for the scripted provider; the LLM model's latency for openai |
+| `review` | Serves a run or an exported release in the dataset browser, deriving the CAD graph, support table, ledgers, and the reproduction's evaluation runs from the input. | none | until stopped with Ctrl-C |
 | `verify` | Reads a run or release and prints the counts, split, answer-format, and task-reasoning-step distributions. Exits 1 on an empty table, duplicate task ids, or a manifest count that disagrees with the table. | none | seconds |
 | `prepare-pool` | Owner-only: slices a local CADEvolve cache to a run's selected programs, writes the pinned manifest and the small pool, and prints the Hugging Face upload command. | none | seconds after the cache is local |
 
 ## Inputs
 
-The `smoke` command reads only committed fixtures:
+The `quickstart` command reads only committed fixtures:
 
 - [`pipeline-pool.json`](../pipeline/testing/fixtures/pipeline-pool.json), the
   three-program fixture pool;
@@ -46,6 +48,12 @@ The `smoke` command reads only committed fixtures:
 - [`coverage-fixtures.json`](../pipeline/testing/fixtures/coverage-fixtures.json),
   the coverage fixture set;
 - the policy files under `generator/config/`.
+
+It is a real three-program run, not an oracle and not a release: it writes the
+tasks the generator produced, and nothing in it is a hand-verified expected
+record. An oracle is a checked-in expected record a checker compares against,
+and the generator never reads it
+([`oracles/README.md`](../pipeline/testing/oracles/README.md#what-an-oracle-is)).
 
 The `dev-sample` command reads
 [`dev-sample-pool.json`](../../../../tools/manual-verification/repro/dev-sample-pool.json),
@@ -64,7 +72,7 @@ Every command writes under
 directory:
 
 ```text
-smoke/
+quickstart/
   generator                  built generator binary
   inputs/
     cadevolve_sources.parquet
@@ -87,6 +95,50 @@ The dev sample uses the shared cache under `runs/cache/`; `--no-cache` disables
 it. `runs/` is gitignored; the tool never writes an artifact into the tracked
 tree.
 
+## Review
+
+`review` is the reading surface for every other command's output. It starts the
+[dataset browser](dataset-browser.md) on a run or an exported release and prints
+the URL. Both inputs carry release tasks; a gold record is not a review input,
+and the browser's own `--oracles` mode serves the oracle workflow instead.
+
+```bash
+uv run python tools/manual-verification/reproduce.py review --run <run_dir>
+uv run python tools/manual-verification/reproduce.py review --release <release_dir>
+```
+
+Without an input flag it opens the most recently written run under
+`runs/manual_verification/reproduction/`. `quickstart`, `dev-sample`, and `eval`
+therefore print a ready-to-paste `review_command` in their JSON summary, so the
+path from a finished command to the review is one copy. `--open` opens the URL
+once the server is listening, and `--port` moves it off the default 8765.
+
+The command derives the paths the browser otherwise asks for:
+
+- `--graph` from `<run_dir>/02c-build-cad-graph/parts`, so a run with a CAD
+  graph colours the clue-bound entities and labels the clues;
+- `--eval-run` from the `<output>/eval` directory and its one-level
+  subdirectories that the same reproduction output wrote, plus the shared
+  `runs/manual_verification/reproduction/eval/eval` directory that the default
+  `eval` output writes, so the eval trace pane opens beside the tasks;
+- the definitions, support table, absence and residual ledgers, target ledger,
+  and release selection from the run directory, through the browser's own
+  defaults. A run or release outside a reproduction output opens with only the
+  input; the browser's direct flags add those paths when they live elsewhere.
+
+`--eval-run` adds or overrides evaluation runs. `--web-dist` and `--cache-dir`
+move the built app and the scene cache. When `dataset-browser/dist` is missing,
+the command installs the app's dependencies when they are absent and builds it
+with `pnpm`; `--no-build` serves the API without building, and a missing `pnpm`
+stops with the build command to run.
+
+The browser runs no pipeline stage and no evaluation. It reads the row set,
+executes the served program to tessellate its final solid state, caches one
+scene per program and definition, and appends a release row's verdict to the
+run's task review ledger. The evaluation run stays the `eval` command's output;
+the eval trace pane only reads it. The browser's own document owns the views and
+the ledger rule.
+
 ## What it does not prove
 
 - A dev sample is not a release. Its manifest mode is `dev_sample`, its check
@@ -107,6 +159,6 @@ tree.
 ## Test
 
 [`tests/manual_verification/test_reproduce.py`](../../../../tests/manual_verification/test_reproduce.py)
-covers the fixture input builder, the split choice, the pinned manifest, and
-the command-line defaults. It does not run CadQuery; the smoke command is the
-end-to-end check.
+covers the fixture input builder, the split choice, the pinned manifest, the
+command-line defaults, and the review target and browser argument derivation.
+The tests do not run CadQuery; the quickstart command is the end-to-end check.

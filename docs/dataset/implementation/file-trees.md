@@ -542,6 +542,10 @@ tools/manual-verification/
   task_review_queue.py                     exists; the review-cell matrix and coverage-gap queue
   task_ledgers.py                          exists; typed read-only absence and geometry residual ledger views
   dataset-browser/                         exists; Vite+ frontend: task list, review queue, Other views, 3D stage, detail panel
+  reproduce.py                             exists; the defaulted quickstart, dev-sample, eval, review, verify, and prepare-pool commands
+  reproduce_pool.py                        exists; the pinned fixture and dev-sample pools and their HTTP range reader
+  reproduce_review.py                      exists; the dataset browser launcher behind the review command
+  configuration-manual.md                  exists; the human walkthrough of the reproduction CLI
   build_extraction_oracle.py               exists; derives a proposed extraction-graph oracle from a program
   cadquery_method_specs.py                 exists; the method table the oracle builder diffs against the allowlist
   extraction_oracle_schema.py              exists; the Pydantic schema for an oracle record

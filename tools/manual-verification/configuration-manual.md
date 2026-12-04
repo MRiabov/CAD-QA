@@ -10,7 +10,10 @@ the run contract is
 
 Everything below is one command. Run every command from the repository root.
 The tool fills in the policy paths, seeds, shard count, fixture paths, and
-output directories, and prints the artifacts it wrote.
+output directories, and prints the artifacts it wrote. Generation and evaluation
+are command-line steps; the read-only reading surface for their output is the
+[dataset browser](../../docs/dataset/implementation/devtools/dataset-browser.md),
+started with `review`.
 
 ---
 
@@ -18,13 +21,14 @@ output directories, and prints the artifacts it wrote.
 
 | Path | What it runs | Needs | Time |
 |---|---|---|---|
-| Smoke | The whole pipeline on three committed CAD-QA programs, then the scripted LLM evaluation on five tasks. | Nothing beyond the install. No network, no API key. | About one minute. |
+| Quickstart | A real three-program run of the whole pipeline, then the scripted LLM evaluation on five tasks. Not an oracle and not a release. | Nothing beyond the install. No network, no API key. | About one minute. |
 | Dev sample | The production scheduler and task constructor on a pinned 100-program slice, 500-task target. | About 25 MB from Hugging Face. | About 7 minutes on a 4-job host. |
-| LLM model evaluation | The Python evaluation runner on a release, with the scripted provider or a real OpenAI-compatible endpoint. | A release; for a real LLM model, an API key. | Minutes for the scripted smoke; the LLM model's latency for a real run. |
-| Verify | A read-only summary of a run or release. | A run or release directory. | Seconds. |
+| LLM model evaluation | The Python evaluation runner on a release, with the scripted provider or a real OpenAI-compatible endpoint. | A release; for a real LLM model, an API key. | Minutes for the scripted provider; the LLM model's latency for a real run. |
+| Review | The dataset browser on a run or an exported release. | A run or release from one of the paths above. | Until stopped with Ctrl-C. |
+| Verify | A read-only structural summary of a run or release. | A run or release directory. | Seconds. |
 
 The full 10,000-task release is a production run, not a reviewer run. It is
-described in [section 7](#7-the-production-release) and is not part of the
+described in [section 8](#8-the-production-release) and is not part of the
 one-command path.
 
 ---
@@ -61,7 +65,7 @@ binary under the output directory. If Go is not on `PATH`, build once and pass
 
 ```bash
 (cd generator && go build -o /tmp/cadqa-generator .)
-uv run python tools/manual-verification/reproduce.py smoke --generator /tmp/cadqa-generator
+uv run python tools/manual-verification/reproduce.py quickstart --generator /tmp/cadqa-generator
 ```
 
 The generator starts its Python worker with `CADQA_PYTHON` when it is set, and
@@ -71,17 +75,24 @@ otherwise with the repository virtual environment. The tool sets
 
 ---
 
-## 3. Step 1 — offline smoke
+## 3. Step 1 — quickstart run
 
 ```bash
-uv run python tools/manual-verification/reproduce.py smoke
+uv run python tools/manual-verification/reproduce.py quickstart
 ```
 
-This is the first command to run after the install. It exercises every pipeline
-stage on the three-program fixture pool, writes the prompt-only view, and runs
-the scripted LLM evaluation on five tasks.
+This is the first command to run after the install. It runs the whole pipeline
+on three real CADEvolve programs, writes the prompt-only view, and runs the
+scripted LLM evaluation on five tasks.
 
-What it produces under `runs/manual_verification/reproduction/smoke/`:
+It is a trial run, not an oracle and not a release. An oracle is a checked-in
+expected record that a person verifies and a checker compares against; the
+generator never reads one. The quickstart produces the tasks itself, live, from
+the committed three-program fixture pool, so it shows that every pipeline stage
+runs and gives a real task set to open in the browser. Whether the tasks are
+good is what the gold oracles and the dev sample are for.
+
+What it produces under `runs/manual_verification/reproduction/quickstart/`:
 
 ```text
 generator
@@ -89,28 +100,39 @@ inputs/cadevolve_sources.parquet
 inputs/selection-policy.yaml
 inputs/coverage-fixtures.json
 runs/run0001/                      the run directory
-prompt-only.parquet                22 rows
+prompt-only.parquet                25 rows
 eval/                              attempts, responses, grades, report.json
 ```
 
-The smoke run's release has 22 rows and 4 failure rows. All 22 rows are in the
+The quickstart's release has 25 rows and 5 failure rows. All 25 rows are in the
 `train` split: the two program families in the exported rows both landed there,
 and the split rule keeps a family in one split. The scripted provider submits a
 fixed answer, so the report is `underpowered` with a 0.0 pass rate; that is
 expected.
-The point of the smoke is that the runner, the ledger, the responses file, the
-grader, and the report writer all complete.
+The point of the quickstart is that the runner, the ledger, the responses file,
+the grader, and the report writer all complete.
 
-The smoke uses the skeleton check policy
+The quickstart uses the skeleton check policy
 ([`release-checks-skeleton.yaml`](../../docs/dataset/implementation/pipeline/testing/fixtures/release-checks-skeleton.yaml)),
 which has no check rows. It exports a release table without running the
 production release checks. That is deliberate: three programs cannot meet a
-10,000-task release, and the smoke proves the mechanics, not the release
+10,000-task release, and the quickstart proves the mechanics, not the release
 contract.
 
-If the command prints a JSON summary with `"row_count": 22` and
-`"eval_report"`, the smoke passed. Keep the printed paths; they are the
-artifacts to inspect.
+If the command prints a JSON summary with `"row_count": 25` and
+`"eval_report"`, the quickstart passed. Keep the printed paths; they are the
+artifacts to inspect. The summary's `review_command` opens the quickstart run in
+the dataset browser:
+
+```bash
+uv run python tools/manual-verification/reproduce.py review --run \
+  runs/manual_verification/reproduction/quickstart/runs/run0001
+```
+
+The quickstart's tasks, the review queue, the distribution counts, and the five
+scripted attempts are then readable as one view;
+[section 6](#6-step-4--review-in-the-dataset-browser) describes what each view
+answers.
 
 ---
 
@@ -165,7 +187,19 @@ run.
 The command ends with a JSON summary of the release: `release_id`, `task_count`,
 `failure_count`, `row_count`, `distinct_task_count`, the split counts, the
 answer-format counts, and the task-reasoning-step counts. The full release table
-is at `runs/run0001/release/current/release.parquet`.
+is at `runs/run0001/release/current/release.parquet`. The summary's
+`review_command` opens the same run in the dataset browser, with the support
+table, the derived ledgers, and the run's CAD graph already attached:
+
+```bash
+uv run python tools/manual-verification/reproduce.py review --run \
+  runs/manual_verification/reproduction/dev-sample/runs/run0001
+```
+
+That is the pass to read the dataset rather than its counts: the review queue
+orders the uncovered cells, Distribution shows the composition at every task
+reasoning step count, and opening a task shows the prompt, the answer, and the
+final solid state with the target and the clue-bound entities in colour.
 
 ### Expected size and timing
 
@@ -195,7 +229,7 @@ uv run python tools/manual-verification/reproduce.py dev-sample \
 
 That run reads the 508 MB cache and takes longer. It is the exact path; the
 pinned slice is the fast path. Check the cache's SHA-256 against the pin in
-[section 10](#10-provenance-pins): the published cache carries no revision
+[section 11](#11-provenance-pins): the published cache carries no revision
 metadata, so the generator cannot check that file for you.
 
 ### If the run stops
@@ -222,8 +256,8 @@ and its own quickstart is [`eval/README.md`](../../eval/README.md).
 
 ### Scripted provider
 
-The smoke already runs the scripted provider on five tasks. To run it on another
-release:
+The quickstart already runs the scripted provider on five tasks. To run it on
+another release:
 
 ```bash
 uv run python tools/manual-verification/reproduce.py eval \
@@ -282,6 +316,20 @@ messages, its tool calls, and each tool result; export them to the Hub session
 trace format with `python -m eval traces --run <eval-run>` when a run is to be
 published.
 
+The summary's `review_command` opens the release in the dataset browser with
+this evaluation run attached:
+
+```bash
+uv run python tools/manual-verification/reproduce.py review \
+  --release <release.parquet> --eval-run <eval-run>
+```
+
+The task list then marks the tasks the run attempted, and the `Traces` pane
+shows one session per attempt: the system prompt, the task prompt, the LLM
+model's reasoning, each tool call and its output, and the grade. A pass or fail
+is the projection of the grade, not a second score. This is the fastest way to
+read why a scripted run is `underpowered` or which task a real model failed.
+
 ### Prebuilt outputs on Hugging Face
 
 A reviewer who does not want to regenerate the dataset can run only the
@@ -316,7 +364,58 @@ beside the report.
 
 ---
 
-## 6. Step 4 — verify a run
+## 6. Step 4 — review in the dataset browser
+
+The browser is the reading surface for every artifact above. It reads a run's
+rendered rows or an exported release and never the checked-in gold records, and
+it never runs the generator or the evaluation. Its own contract is
+[`dataset-browser.md`](../../docs/dataset/implementation/devtools/dataset-browser.md).
+
+```bash
+uv run python tools/manual-verification/reproduce.py review
+```
+
+With no input flag the command opens the newest reproduction run. Pass `--run`
+or `--release` to choose one, `--open` to open the URL when the server is
+listening, and `--port` to move it off 8765. It prints the URL before it starts
+serving; Ctrl-C stops it.
+
+The command derives the browser flags the run already answers: the `02c` CAD
+graph for the clue colours, the `03a` support table and the derived ledgers, the
+`03a` target ledger and the `03d` release selection, and the `<output>/eval`
+directory the same reproduction wrote plus the shared
+`reproduction/eval/eval` directory the default `eval` output writes, for the
+eval trace pane. `--eval-run` adds another evaluation run, `--web-dist` and
+`--cache-dir` move the built app and the scene cache, and `--no-build` serves
+the API without building the app.
+
+The views answer different questions:
+
+| View | Read it for |
+|---|---|
+| Tasks | The prompt, the gold answer, and the final solid state with the target in the target colour and the clue-bound entities in theirs. The `solution` toggle hides the answer overlay, so the prompt can be read without the answer. |
+| Review queue | The next task to review, ordered by coverage gap and then by reasoning-step tier. |
+| Review coverage | How much review work is left: one row per required review cell, its verdicts, and the current defect tasks. |
+| Distribution | What the input contains, counted along every filter dimension and at every task reasoning step count. It copies the counts as a Markdown message for an agent. |
+| Support table | What the generator can construct at every dimension value and step count, with the reason each unsupported cell carries. |
+| Eval traces | The configured evaluation run's attempts: grade, reasoning, tool calls, and output, beside the task. |
+| Other | The absence ledger, geometry residual ledger, live target ledger, and release selection. These are read-only. |
+
+A release row's verdict is `pass`, `pending`, or `defect`, and a `defect` needs
+a note. The browser appends each verdict to the run's task review ledger under
+`05-validate-and-export-release/review-ledger.parquet`, which is the ledger `05`
+reads; `--reviewer` names the reviewer. A `pending` row records that the task
+was looked at without a decision, and it never covers a review cell.
+
+For a first pass on the quickstart or dev sample, open the review queue, work
+the uncovered cells, and use Distribution to see which composition the release
+actually carries. The scene cache is under
+`runs/manual_verification/dataset_browser/cache/`; deleting it costs a
+re-tessellation, not a run.
+
+---
+
+## 7. Step 5 — verify a run
 
 ```bash
 uv run python tools/manual-verification/reproduce.py verify \
@@ -330,12 +429,13 @@ appears twice, or when the release manifest's `task_count` disagrees with the
 table. A zero exit code is a structural check, not a release verdict: the
 release checks are the `05` pipeline stage's report.
 
-The same summary is at the end of `smoke` and `dev-sample`, so a separate
-`verify` is only needed when inspecting an existing run.
+The same summary is at the end of `quickstart` and `dev-sample`, so a separate
+`verify` is only needed when inspecting an existing run. It is a structural
+gate, not the reading pass: open the run with `review` to read the tasks.
 
 ---
 
-## 7. The production release
+## 8. The production release
 
 The production release is one `generator run` with the release policies, the
 full active pool, and the review and residual ledgers that the release check
@@ -371,13 +471,13 @@ full release is the certification pass, recorded once per extraction revision.
 
 ---
 
-## 8. What is deterministic, and what is not
+## 9. What is deterministic, and what is not
 
 A rerun with the same inputs, declared versions, and `journal_shard_count`
 produces byte-identical parts and the same `run_id`
 ([`run-contract.md` §1](../../docs/dataset/implementation/run-contract.md#1-principle-a-run-is-incremental)).
-A second `smoke --keep` run on 2026-12-03 skipped every pipeline stage and left
-`release.parquet` at the same SHA-256. The following are expected to differ
+A second `quickstart --keep` run on 2026-12-03 skipped every pipeline stage and
+left `release.parquet` at the same SHA-256. The following are expected to differ
 across the reviewer paths:
 
 | Difference | Why |
@@ -404,7 +504,7 @@ optimization; a miss is a recomputation.
 
 ---
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -414,10 +514,14 @@ optimization; a miss is a recomputation.
 | `the selection produced no tasks` | The requested split has no rows. | Pass `--split` with a split the release has; the tool prints the split it chose. |
 | `pinned source code hash drifted` | The Hugging Face revision moved or the cache file changed. | Use the pinned revision in `dev-sample-pool.json`, or regenerate the pinned manifest with `prepare-pool`. |
 | The run stops at `02b` | CadQuery or OCP failed to import, or memory is short. | Check the worker stderr in the log; lower `--jobs`; the run resumes with `--keep`. |
+| `Address already in use` when `review` starts | Another dataset browser is on the port. | Keep it and open its URL, or pass `--port <n>`. |
+| The browser's task list shows a neutral scene | No CAD graph was attached, so no entity can carry a clue colour. | Pass `--graph <run>/02c-build-cad-graph/parts`; `review --run` does this from the run directory. |
+| `Web app ... (not built)` in the `review` banner | `dataset-browser/dist` is missing and the command could not build it, or `--no-build` was passed. | `cd tools/manual-verification/dataset-browser && pnpm install && pnpm build`, or drop `--no-build`. |
+| The `Traces` pane is absent in `review` | The browser started without `--eval-run`. | Pass `--eval-run <eval-run>`; a reproduction output's own `eval/` directory is added automatically. |
 
 ---
 
-## 10. Provenance pins
+## 11. Provenance pins
 
 | Pin | Value | Home |
 |---|---|---|
@@ -442,7 +546,7 @@ files and component versions that produced it.
 
 ```text
 runs/manual_verification/reproduction/
-  smoke/
+  quickstart/
     generator
     inputs/
     runs/run0001/

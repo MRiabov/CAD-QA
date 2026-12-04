@@ -16,13 +16,17 @@ a user gets from it.
 
 ```bash
 uv sync --extra cadquery --extra eval
-uv run python tools/manual-verification/reproduce.py smoke
+uv run python tools/manual-verification/reproduce.py quickstart
+uv run python tools/manual-verification/reproduce.py review
 ```
 
-The smoke command runs the whole dataset pipeline on three committed CAD-QA
-programs and the scripted LLM evaluation, with no network and no API key. The
-step-by-step walkthrough, the pinned 100-program dev sample, and the real LLM
-model evaluation are in
+The quickstart command runs the whole dataset pipeline on three committed
+CAD-QA programs and the scripted LLM evaluation, with no network and no API
+key. It is a real three-program run, not an oracle and not a release.
+`review` serves the newest run in the dataset browser, which reads the tasks,
+the scenes, the review queue, and the evaluation traces. The step-by-step
+walkthrough, the pinned 100-program dev sample, and the real LLM model
+evaluation are in
 [`tools/manual-verification/configuration-manual.md`](tools/manual-verification/configuration-manual.md).
 
 ## Status

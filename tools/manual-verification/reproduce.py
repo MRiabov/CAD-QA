@@ -7,10 +7,11 @@ artifacts it produced.
 
 Subcommands:
 
-``smoke``
-    Run the full pipeline on the three-program fixture pool, render the
-    prompt-only view, and run the scripted LLM evaluation. It needs no network,
-    no API key, and no large download, and finishes in about a minute.
+``quickstart``
+    Run the whole pipeline on the three-program fixture pool, render the
+    prompt-only view, and run the scripted LLM evaluation. It produces a real,
+    tiny run, not an oracle; it needs no network, no API key, and no large
+    download, and finishes in about a minute.
 
 ``dev-sample``
     Run the production dev sample (100 programs, 500-task target) over a pinned
@@ -23,6 +24,13 @@ Subcommands:
     Run the Python evaluation runner against a release. The scripted provider is
     the default; a real OpenAI-compatible endpoint is opt-in and reads its key
     from the environment variable named on the command line.
+
+``review``
+    Serve a run or an exported release in the dataset browser and print its URL.
+    The CAD graph, support table, derived ledgers, and the reproduction's
+    evaluation runs are derived from the input, so the reviewer does not retype
+    the browser's path flags. It serves release tasks only; gold records are
+    not a review input. The browser never runs the generator or the evaluation.
 
 ``verify``
     Read a run or release directory and print the counts and hashes a reviewer
@@ -59,19 +67,24 @@ from reproduce_pool import (
     DEV_SAMPLE_POOL,
     DEV_SAMPLE_SELECTION,
     REPO_ROOT,
-    SMOKE_CHECKS,
+    SKELETON_CHECKS,
+    PipelineInputs,
+    PipelinePool,
     PoolManifest,
-    SmokeInputs,
-    SmokePool,
     download_pool,
     fetch_pinned_pool,
-    load_smoke_pool,
+    load_pipeline_pool,
     pinned_pool_is_valid,
     prepare_pool,
-    write_smoke_inputs,
+    run_checked,
+    write_pipeline_inputs,
 )
-
-REPRODUCTION_ROOT = REPO_ROOT / "runs" / "manual_verification" / "reproduction"
+from reproduce_review import (
+    REPRODUCTION_ROOT,
+    add_review_flags,
+    command_review,
+    review_command_line,
+)
 
 
 class Provider(StrEnum):
@@ -170,15 +183,6 @@ def find_run_directory(runs_root: Path) -> Path:
     if not candidates:
         raise SystemExit(f"no run directory under {runs_root}")
     return candidates[0]
-
-
-def run_checked(command: Sequence[str], root: Path, env: dict[str, str]) -> None:
-    """Run one child process and stop on a non-zero exit code."""
-
-    print("$ " + " ".join(command), flush=True)
-    completed = subprocess.run(list(command), cwd=root, env=env, check=False)
-    if completed.returncode != 0:
-        raise SystemExit(f"command failed with exit code {completed.returncode}")
 
 
 def generator_environment(python: Path) -> dict[str, str]:
@@ -477,16 +481,16 @@ def evaluation_request_from_args(
     )
 
 
-def command_smoke(args: argparse.Namespace) -> int:
-    """Run the offline three-program pipeline and the scripted evaluation."""
+def command_quickstart(args: argparse.Namespace) -> int:
+    """Run the three-program pipeline and the scripted evaluation."""
 
     output = args.out.resolve()
     if output.exists() and not args.keep:
         shutil.rmtree(output)
     output.mkdir(parents=True, exist_ok=True)
     generator = args.generator or build_generator(REPO_ROOT, output / "generator")
-    pool: SmokePool = load_smoke_pool()
-    inputs: SmokeInputs = write_smoke_inputs(pool, output / "inputs")
+    pool: PipelinePool = load_pipeline_pool()
+    inputs: PipelineInputs = write_pipeline_inputs(pool, output / "inputs")
     command = generator_run_command(
         generator=generator,
         runs_root=output / "runs",
@@ -499,7 +503,7 @@ def command_smoke(args: argparse.Namespace) -> int:
         release_seed=inputs.release_seed,
         jobs=1,
         dev_sample=False,
-        checks=SMOKE_CHECKS,
+        checks=SKELETON_CHECKS,
         log_level=args.log_level,
     )
     run_checked(command, REPO_ROOT, generator_environment(args.python))
@@ -525,10 +529,11 @@ def command_smoke(args: argparse.Namespace) -> int:
     print_summary(
         summarize_release(release, run_directory),
         {
-            "command": "smoke",
+            "command": "quickstart",
             "run_directory": str(run_directory),
             "prompt_only": str(prompt_only_path),
             "eval_report": str(report),
+            "review_command": review_command_line("--run", run_directory),
         },
     )
     return 0
@@ -583,7 +588,11 @@ def command_dev_sample(args: argparse.Namespace) -> int:
     release = release_path_for(run_directory)
     print_summary(
         summarize_release(release, run_directory),
-        {"command": "dev-sample", "run_directory": str(run_directory)},
+        {
+            "command": "dev-sample",
+            "run_directory": str(run_directory),
+            "review_command": review_command_line("--run", run_directory),
+        },
     )
     return 0
 
@@ -615,6 +624,9 @@ def command_eval(args: argparse.Namespace) -> int:
                 "release": str(release),
                 "prompt_only": str(prompt_only_path),
                 "eval_report": str(report),
+                "review_command": review_command_line(
+                    "--release", release, eval_run=request.output
+                ),
             },
             indent=2,
             sort_keys=True,
@@ -712,13 +724,17 @@ def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__)
     subparsers = root.add_subparsers(dest="command", required=True)
 
-    smoke = subparsers.add_parser("smoke", help="offline three-program smoke run")
-    add_output_flag(smoke, "smoke")
-    smoke.add_argument("--keep", action="store_true", help="resume the previous output")
-    smoke.add_argument("--generator", type=Path)
-    smoke.add_argument("--python", type=Path, default=Path(sys.executable))
-    smoke.add_argument("--log-level", default="info")
-    smoke.set_defaults(handler=command_smoke)
+    quickstart = subparsers.add_parser(
+        "quickstart", help="three-program trial run of the whole pipeline"
+    )
+    add_output_flag(quickstart, "quickstart")
+    quickstart.add_argument(
+        "--keep", action="store_true", help="resume the previous output"
+    )
+    quickstart.add_argument("--generator", type=Path)
+    quickstart.add_argument("--python", type=Path, default=Path(sys.executable))
+    quickstart.add_argument("--log-level", default="info")
+    quickstart.set_defaults(handler=command_quickstart)
 
     dev = subparsers.add_parser("dev-sample", help="100-program production dev sample")
     add_output_flag(dev, "dev-sample")
@@ -751,6 +767,12 @@ def parser() -> argparse.ArgumentParser:
     group.add_argument("--run", type=Path)
     group.add_argument("--release", type=Path)
     verify.set_defaults(handler=command_verify)
+
+    review = subparsers.add_parser(
+        "review", help="serve a run or release in the dataset browser"
+    )
+    add_review_flags(review)
+    review.set_defaults(handler=command_review)
 
     prepare = subparsers.add_parser(
         "prepare-pool", help="slice a local cache for upload"
