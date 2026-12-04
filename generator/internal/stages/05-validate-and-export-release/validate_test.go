@@ -303,6 +303,43 @@ func TestRegionTargetPromptsRequireTheMaterialDefinition(t *testing.T) {
 	}
 }
 
+func TestFaceAnglePromptsRequireTheFaceAngleConvention(t *testing.T) {
+	row := fullExportRow()
+	row.TargetCategory = iocontracts.TargetFace
+	row.AnswerMeaning = iocontracts.AnswerAngle
+	row.ClueOperations = []iocontracts.ClueOperation{iocontracts.OperationAngle}
+	row.GoldAnswer = numberAnswer("0")
+	row.AnswerEvidence.AnswerEquivalentAnswer = numberAnswer("0")
+	row.Prompt = promptWithProgram("What is the angle between the target face and the +z axis?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+
+	if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "face-angle convention") {
+		t.Fatalf("face-angle prompt without the convention error = %v", err)
+	}
+
+	convention := "\nAn angle between two planar faces is the angle between their outward normals; an angle between a planar face and a directed program axis is the angle between the face's outward normal and that axis. Only a planar face has a single outward normal, so a curved face is not part of an angle between faces or between a face and an axis."
+	row.Prompt = promptWithConventions(convention, "What is the angle between the target face and the +z axis?")
+	row.PromptSHA256 = sha256Text(row.Prompt)
+	if err := validateRow(row); err != nil {
+		t.Fatalf("face-angle prompt with the convention: %v", err)
+	}
+
+	area := fullExportRow()
+	area.Prompt = promptWithProgram("What is the area of the target face?")
+	area.PromptSHA256 = sha256Text(area.Prompt)
+	if err := validateRow(area); err != nil {
+		t.Fatalf("non-angle face prompt was checked for the face-angle convention: %v", err)
+	}
+
+	clueOnly := fullExportRow()
+	clueOnly.ClueOperations = []iocontracts.ClueOperation{iocontracts.OperationAngle}
+	clueOnly.Prompt = promptWithProgram("What is the area of the target face?")
+	clueOnly.PromptSHA256 = sha256Text(clueOnly.Prompt)
+	if err := validateRow(clueOnly); err == nil || !strings.Contains(err.Error(), "face-angle convention") {
+		t.Fatalf("face-angle clue without the convention error = %v", err)
+	}
+}
+
 func TestEdgeAndVertexPromptsRequireTheSeamDefinition(t *testing.T) {
 	for _, category := range []iocontracts.TargetCategory{
 		iocontracts.TargetEdge,

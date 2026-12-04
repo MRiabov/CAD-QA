@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,6 +37,21 @@ const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x directi
 // "the target added material" before the prompt defines the material words, so
 // it is refused (prompt-content.md section 1.1, DS-REQ-47).
 const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation's result contains"
+
+// faceAngleDefinitionPhrase is the opening of the conditional face-angle
+// convention in the prompt preamble. A face–face or face–axis angle prompt
+// without it leaves the angle reading undefined, so it is refused
+// (prompt-content.md section 1.1).
+const faceAngleDefinitionPhrase = "An angle between two planar faces is the angle between their outward normals"
+
+// faceAngleAxisPhrase is the face–axis half of the face-angle convention. The
+// face–axis form reads a directed program axis, never a curved face's axis.
+const faceAngleAxisPhrase = "an angle between a planar face and a directed program axis"
+
+// faceAngleCurvedPhrase is the consequence of the face-angle convention: only a
+// planar face has a single outward normal, so a curved face is not part of the
+// comparison.
+const faceAngleCurvedPhrase = "a curved face is not part of an angle"
 
 // validateTable enforces the release-table rules the skeleton mode keeps. The
 // answer-freedom scan is advisory (DS-ADR-29): a row whose authored prompt
@@ -86,6 +102,12 @@ func validateRow(row iocontracts.ReleaseRow) error {
 			!strings.Contains(preamble, seamConsequencePhrase)) {
 		return fmt.Errorf("%s prompt has no seam definition in the conventions block", row.TargetCategory)
 	}
+	if faceAngleRow(row) &&
+		(!strings.Contains(preamble, faceAngleDefinitionPhrase) ||
+			!strings.Contains(preamble, faceAngleAxisPhrase) ||
+			!strings.Contains(preamble, faceAngleCurvedPhrase)) {
+		return fmt.Errorf("face-angle prompt has no face-angle convention in the conventions block")
+	}
 	if row.AnswerMeaning == iocontracts.AnswerWorkplaneState &&
 		!strings.Contains(preamble, cadQueryWorkplaneFrameDefinitionPhrase) {
 		return fmt.Errorf("CadQuery workplane state prompt has no frame definition")
@@ -131,6 +153,19 @@ func validateRow(row iocontracts.ReleaseRow) error {
 		}
 	}
 	return validateChoices(row)
+}
+
+// faceAngleRow reports whether the row carries a face–face or face–axis angle
+// clue or answer. An edge–edge angle uses the acute angle between lines and
+// does not carry the face-angle convention.
+func faceAngleRow(row iocontracts.ReleaseRow) bool {
+	if row.TargetCategory != iocontracts.TargetFace {
+		return false
+	}
+	if row.AnswerMeaning == iocontracts.AnswerAngle {
+		return true
+	}
+	return slices.Contains(row.ClueOperations, iocontracts.OperationAngle)
 }
 
 func validateAnswerFormat(row iocontracts.ReleaseRow) error {

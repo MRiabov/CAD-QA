@@ -146,6 +146,18 @@ target or reference renders no material sentence, and a CadQuery workplane-state
 answer renders both conditional sentences on their own lines in the order
 material words, then CadQuery workplane frame.
 
+`test_04_face_angle_convention` — a face target with a face–face or face–axis
+angle clue or answer renders "An angle between two planar faces is the angle
+between their outward normals; an angle between a planar face and a directed
+program axis is the angle between the face's outward normal and that axis. Only
+a planar face has a single outward normal, so a curved face is not part of an
+angle between faces or between a face and an axis." in the conventions block
+before the program fence. A face target with no angle clue or answer, and an
+edge–edge angle target, render no such sentence. The rendered prompt never
+states the sentence after the program text, after the question, or inside the
+clue block; `05` refuses the same shape at release time
+(`test_05_face_angle_convention`).
+
 `test_04_seam_convention` — an edge target renders "Assume a seam that a curved
 surface uses to close on itself is not an edge of the solid. For this CadQuery
 solid, a seam marks where the curved surface's parameterization closes: it is a

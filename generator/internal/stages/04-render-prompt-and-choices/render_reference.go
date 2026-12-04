@@ -3,6 +3,7 @@ package render_prompt_and_choices
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -80,6 +81,13 @@ const multiBodyConventionTemplateID = "dataset.prompt_shell.multi_body_conventio
 // (prompt-content.md section 1.1).
 const cadQueryWorkplaneConventionTemplateID = "dataset.prompt_shell.workplane_convention"
 
+// faceAngleConventionTemplateID is the conditional sentence that defines a
+// face angle as an outward-normal reading and excludes a curved face. A
+// face–face or face–axis angle clue or answer carries it, so a reader does not
+// use a face plane against an axis or a local normal on a curved face
+// (prompt-content.md section 1.1).
+const faceAngleConventionTemplateID = "dataset.prompt_shell.face_angle_convention"
+
 // regionMaterialConventionTemplateID is the conditional sentence that defines
 // added and removed material in the fixed frame convention. It is rendered
 // whenever the prompt names either phrase, so "the target added material" is
@@ -97,8 +105,8 @@ const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
 // with the line break that places them in the conventions block, or the empty
 // string when none applies. Every convention sentence belongs to that block
 // before the program text (prompt-content.md section 1.1): the multi-body state,
-// the region-material definition, the CadQuery workplane frame, and the seam
-// rule.
+// the region-material definition, the CadQuery workplane frame, the face-angle
+// rule, and the seam rule.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
@@ -126,6 +134,13 @@ func renderConventionNote(
 		}
 		notes = append(notes, note)
 	}
+	if definitionHasFaceAngle(definition) {
+		note, err := renderConventionTemplate(dataset, faceAngleConventionTemplateID, seed, nil)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
 	if definition.TargetCategory == iocontracts.TargetEdge || definition.TargetCategory == iocontracts.TargetVertex {
 		label, err := labelPlaceholder(dataset, "target_category", string(definition.TargetCategory))
 		if err != nil {
@@ -148,6 +163,22 @@ func renderConventionNote(
 		return "", nil
 	}
 	return "\n" + strings.Join(notes, "\n"), nil
+}
+
+// definitionHasFaceAngle reports whether the prompt carries a face–face or
+// face–axis angle clue or answer. The face-angle convention defines the angle
+// reading and excludes a curved face; an edge–edge angle uses the acute angle
+// between lines and leaves the conventions block unchanged.
+func definitionHasFaceAngle(definition iocontracts.TaskDefinition) bool {
+	if definition.TargetCategory != iocontracts.TargetFace {
+		return false
+	}
+	if definition.AnswerMeaning == iocontracts.AnswerAngle {
+		return true
+	}
+	return slices.ContainsFunc(definition.TaskClues, func(clue iocontracts.TaskClue) bool {
+		return iocontracts.OperationOf(clue.Check) == iocontracts.OperationAngle
+	})
 }
 
 func renderConventionTemplate(

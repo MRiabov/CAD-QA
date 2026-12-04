@@ -319,7 +319,7 @@ func answerMeaningLabel(meaning iocontracts.AnswerMeaning) string {
 func answerConvention(meaning iocontracts.AnswerMeaning) string {
 	switch meaning {
 	case iocontracts.AnswerAngle:
-		return "Two faces: the angle between the outward normals, 0-180 degrees. Two edges: the acute angle between the lines, 0-90 degrees. Degrees. Parallel and perpendicular are renderings of 0 or 180 and 90, not separate values (`DS-REQ-36`)."
+		return "Two planar faces: the angle between the outward normals, 0-180 degrees. A planar face and a directed program axis: the angle between the outward normal and the axis, 0-180 degrees. Two edges: the acute angle between the lines, 0-90 degrees. A curved face has no single outward normal and is not part of an angle; a cylindrical face's axis is not an angle operand. Degrees. Parallel and perpendicular are renderings of 0 or 180 and 90, not separate values (`DS-REQ-36`)."
 	case iocontracts.AnswerDistance:
 		return "The shortest distance between the two entities' geometry, at their closest points, or from the point to the nearest point of the entity. Millimetres; 0 when they touch or intersect. Never the distance between centroids."
 	case iocontracts.AnswerMaterialChange:

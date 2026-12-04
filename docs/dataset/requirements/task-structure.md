@@ -477,7 +477,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Area | An area. | P0 |
 | Length | A length. | P0 |
 | Distance | A distance between two entities or a point and an entity. A vertex or straight-edge pair is derived; a pair with a face or a curved edge is measured by the kernel (`DS-REQ-41`). | P0 |
-| Angle | A derived angle between two faces, two straight edges, or a planar face and a directed program axis; P1: a curved edge. Two faces use outward normals, two straight edges the acute angle between the lines. It is a derived predicate, not a stored measurement row (`DS-REQ-39`). | P0 |
+| Angle | A derived angle between two planar faces, two straight edges, or a planar face and a directed program axis; P1: a curved edge. Two faces use outward normals, two straight edges the acute angle between the lines. A curved face has no single outward normal, so it is not an angle target or reference; a cylindrical face's axis is not an angle operand (Q13). It is a derived predicate, not a stored measurement row (`DS-REQ-39`). | P0 |
 | Count | A number of entities. | P0 |
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
@@ -806,6 +806,17 @@ together.
   and a vertex named set keeps its comparison reader. The owner decides whether
   an aggregated vertex read exists and, if it does, which scalar the phrase
   names; until then the view's vertex row is not exercised.
+
+- **Q13.**
+  *Should a cylindrical face's axis be an angle operand?* The current `Angle`
+  forms read planar face outward normals, straight edges, and directed program
+  axes. A cylindrical face has no single outward normal, and its axis is not a
+  graph entity or measurement, so no task compares a hole's axis to a face or
+  to `+z`. That omission is a known limitation, not a hidden prompt rule: a
+  cylinder-axis angle would need a stored axis or direction primitive, a new
+  angle form, and a phrase naming the axis. Whether the vocabulary adds that P2
+  form is the owner's call; until then the face-angle convention states that a
+  curved face is not part of an angle.
 
 ## 9. Resolved questions
 

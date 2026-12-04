@@ -176,6 +176,7 @@ P0 gaps table).
 
 ````text
 Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.
+An angle between two planar faces is the angle between their outward normals; an angle between a planar face and a directed program axis is the angle between the face's outward normal and that axis. Only a planar face has a single outward normal, so a curved face is not part of an angle between faces or between a face and an axis.
 
 ```python
 import cadquery as cq
@@ -196,7 +197,9 @@ faces, so it is necessary.
 The clue is a measured direction, not a categorical value. One degree selects
 the face whose outward normal is along +z; a side face is 90 degrees away and
 the bottom face is 180 degrees away, because the angle is measured to the
-directed axis.
+directed axis. The conventions block states the face-angle rule, so "angle"
+reads as the outward-normal angle and a curved face would not be part of the
+comparison.
 
 ### 7. Area of a face, a comparison clue
 

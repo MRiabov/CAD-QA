@@ -267,9 +267,11 @@ placeholder forms, label tables, and validation rules are in
   `dataset.prompt_shell.region_material_convention` when the prompt names added
   or removed material, then from
   `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
-  answer, then from `dataset.prompt_shell.seam_convention` for an edge or vertex
-  target, each on its own line; it is empty otherwise, and the empty value
-  leaves the conventions block byte-identical.
+  answer, then from `dataset.prompt_shell.face_angle_convention` for a face–face
+  or face–axis angle clue or answer, then from
+  `dataset.prompt_shell.seam_convention` for an edge or vertex target, each on
+  its own line; it is empty otherwise, and the empty value leaves the
+  conventions block byte-identical.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -288,12 +290,15 @@ placeholder forms, label tables, and validation rules are in
   target is a region or a clue reference carries a region sign; it fills
   `convention_note` with a leading line break. The CadQuery workplane sentence
   is another, selected by answer meaning, and follows the material words in
-  `convention_note`. The seam sentence is the fourth, selected when the target
-  category is edge or vertex; it fills `convention_note` and says "not an edge"
-  or "not a vertex" from `label.target_category` and its article. The
-  material-volume sign sentence is selected when the answer is `Volume` over
-  added or removed material; it fills `material_sign_note` and is empty
-  otherwise. None of them restates a question
+  `convention_note`. The face-angle sentence is another, selected when the task
+  has a face–face or face–axis angle clue or answer; it fills `convention_note`
+  and says that a face angle uses outward normals and a curved face is not part
+  of it. The seam sentence follows it, selected when the target category is edge
+  or vertex; it fills `convention_note` and says "not an edge" or "not a vertex"
+  from `label.target_category` and its article. The material-volume sign
+  sentence is selected when the answer is `Volume` over added or removed
+  material; it fills `material_sign_note` and is empty otherwise. None of them
+  restates a question
   or adds a task clue, and none appears after the program text.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.

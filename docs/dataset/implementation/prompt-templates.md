@@ -418,7 +418,12 @@ read as a box in another frame. The same version adds
 `target_state_multi_body` is true, so a compound state is described as a
 compound in the conventions block (`prompt-content.md` §1.1). Both changes are
 wording and template additions, not a schema change, and they ship as
-`cadqa_prompt_v38`.
+`cadqa_prompt_v38`. The face-angle convention adds
+`dataset.prompt_shell.face_angle_convention`, rendered when the task has a
+face–face or face–axis angle clue or answer, so a prompt states that a face
+angle uses outward normals and a curved face is not part of it. It is a template
+addition and wording change, not a schema change, and ships as
+`cadqa_prompt_v39`.
 
 ## 6. Templates and selection
 
@@ -431,6 +436,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Frame convention note, multi-body state | `dataset.prompt_shell.multi_body_convention` | `target_state_multi_body=true`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
+| Frame convention note, face angle | `dataset.prompt_shell.face_angle_convention` | The target category is `face` and the task has a face–face or face–axis angle clue or answer; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. An edge–edge angle does not select it. |
 | Frame convention note, seam rule | `dataset.prompt_shell.seam_convention` | The target category is `edge` or `vertex`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. `article` is `an` for an edge and `a` for a vertex, and `category_label` is the target category's `label.target_category` row, so the sentence says "not an edge" or "not a vertex". |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
@@ -515,10 +521,12 @@ list in that order. The conventions block is the first line and matches
 removed material, where `04` inserts the material-word paragraph on the next
 line
 of the same block, when the answer is `CadQuery workplane state`, where it
-inserts the CadQuery workplane sentence after that, and when the target category
-is `edge` or `vertex`, where it inserts the seam sentence. Several conditional
-sentences are joined with a line break in the order material words, then
-CadQuery workplane frame, then seam rule. Its `material_sign_note` placeholder
+inserts the CadQuery workplane sentence after that, when the task has a
+face–face or face–axis angle clue or answer, where it inserts the face-angle
+sentence, and when the target category is `edge` or `vertex`, where it inserts
+the seam sentence. Several conditional sentences are joined with a line break in
+the order material words, then CadQuery workplane frame, then face angle, then
+seam rule. Its `material_sign_note` placeholder
 is empty except for a `Volume` answer over added or removed material, where `04`
 inserts the material-volume sign sentence on the next line of the same block.
 Its `reference_set_preamble` placeholder is empty when the task binds no named

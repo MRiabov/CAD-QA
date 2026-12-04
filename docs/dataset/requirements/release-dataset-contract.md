@@ -647,7 +647,7 @@ release:
 
 | Convention | The card states |
 |---|---|
-| Angle | Two faces: the angle between the outward normals, 0–180°. Two edges: the acute angle between the lines, 0–90°. Degrees. Parallel and perpendicular are renderings of 0 or 180° and 90° (`DS-REQ-36`), not separate values. |
+| Angle | Two planar faces: the angle between the outward normals, 0–180°. A planar face and a directed program axis: the angle between the outward normal and the axis, 0–180°. Two edges: the acute angle between the lines, 0–90°. A curved face has no single outward normal and is not part of an angle; a cylindrical face's axis is not an angle operand. Degrees. Parallel and perpendicular are renderings of 0 or 180° and 90° (`DS-REQ-36`), not separate values. |
 | Distance | The shortest distance between the two entities' geometry, at their closest points, or from the point to the nearest point of the entity. Millimetres; 0 when they touch or intersect. Never the distance between centroids. |
 | Material change | Signed: added material is positive, a cut is negative. |
 | Volume of added or removed material | A positive magnitude; not signed. Only a material change is signed: added material is positive and removed material is negative. |

@@ -385,6 +385,62 @@ func TestRenderConventionNoteNamesOnlySeamArtifacts(t *testing.T) {
 	}
 }
 
+// TestRenderConventionNoteAddsTheFaceAngleRule pins the face-angle selection:
+// a face–face or face–axis angle clue or answer carries the sentence, an
+// edge–edge angle and a non-angle face do not.
+func TestRenderConventionNoteAddsTheFaceAngleRule(t *testing.T) {
+	dataset := testDataset(t)
+	angleClue := targetClue(iocontracts.ClueCheck{Property: &iocontracts.PropertyCheck{
+		Measurement: "angle",
+		Comparator:  "lt",
+		Threshold:   stringPointer("45"),
+		Axis:        stringPointer("+z"),
+	}}, 0)
+	const phrase = "An angle between two planar faces is the angle between their outward normals"
+	cases := []struct {
+		name       string
+		definition iocontracts.TaskDefinition
+		want       bool
+	}{
+		{
+			name:       "face angle answer",
+			definition: iocontracts.TaskDefinition{TargetCategory: iocontracts.TargetFace, AnswerMeaning: iocontracts.AnswerAngle},
+			want:       true,
+		},
+		{
+			name: "face angle clue",
+			definition: iocontracts.TaskDefinition{
+				TargetCategory: iocontracts.TargetFace,
+				AnswerMeaning:  iocontracts.AnswerArea,
+				TaskClues:      []iocontracts.TaskClue{angleClue},
+			},
+			want: true,
+		},
+		{
+			name:       "face area",
+			definition: iocontracts.TaskDefinition{TargetCategory: iocontracts.TargetFace, AnswerMeaning: iocontracts.AnswerArea},
+			want:       false,
+		},
+		{
+			name:       "edge angle",
+			definition: iocontracts.TaskDefinition{TargetCategory: iocontracts.TargetEdge, AnswerMeaning: iocontracts.AnswerAngle},
+			want:       false,
+		},
+	}
+	for _, testCase := range cases {
+		note, err := renderConventionNote(dataset, testCase.definition, 0)
+		if err != nil {
+			t.Fatalf("%s convention note: %v", testCase.name, err)
+		}
+		if got := strings.Contains(note, phrase); got != testCase.want {
+			t.Fatalf("%s convention note contains face-angle rule = %v, want %v:\n%s", testCase.name, got, testCase.want, note)
+		}
+		if !testCase.want && testCase.definition.TargetCategory == iocontracts.TargetFace && note != "" {
+			t.Fatalf("%s convention note = %q, want none", testCase.name, note)
+		}
+	}
+}
+
 // TestProjectRendersTheVertexSeamConventionInThePreamble pins that the seam
 // sentence reaches the conventions block before the program fence, never after
 // the question, and that a category with no sentence leaves no extra line.
@@ -442,5 +498,54 @@ func TestProjectRendersTheVertexSeamConventionInThePreamble(t *testing.T) {
 	withoutNote := render(volumeDefinition())
 	if strings.Contains(withoutNote, "Assume a seam that a curved surface uses to close on itself") {
 		t.Fatalf("a non-edge, non-vertex prompt gained the seam convention:\n%s", withoutNote)
+	}
+}
+
+// TestProjectRendersTheFaceAngleConventionInThePreamble pins that the
+// face-angle sentence reaches the conventions block before the program fence,
+// never after the question, and that a non-angle task leaves the block alone.
+func TestProjectRendersTheFaceAngleConventionInThePreamble(t *testing.T) {
+	dataset := testDataset(t)
+	definition := volumeDefinition()
+	definition.TaskID = "cadqatask:face-angle-convention"
+	definition.TargetCategory = iocontracts.TargetFace
+	definition.AnswerMeaning = iocontracts.AnswerAngle
+	definition.AnswerParameter = &iocontracts.AnswerParameter{
+		ValueKind: "angle_axis",
+		Axis:      stringPointer("+z"),
+	}
+	definition.GoldAnswer = iocontracts.AnswerValue{
+		ValueKind:  "number",
+		NumberText: stringPointer("0"),
+	}
+
+	render := func(definition iocontracts.TaskDefinition) string {
+		row, err := project(definition, Input{
+			ReleaseSeed: 7,
+			ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+		}, dataset)
+		if err != nil {
+			t.Fatalf("project %s: %v", definition.TaskID, err)
+		}
+		return row.Prompt
+	}
+
+	note := "An angle between two planar faces is the angle between their outward normals; an angle between a planar face and a directed program axis is the angle between the face's outward normal and that axis. Only a planar face has a single outward normal, so a curved face is not part of an angle between faces or between a face and an axis."
+	question := "What is the angle between the target face and the +z axis?"
+	withNote := render(definition)
+	noteIndex := strings.Index(withNote, note)
+	if noteIndex < 0 {
+		t.Fatalf("the face-angle prompt has no face-angle convention:\n%s", withNote)
+	}
+	if noteIndex > strings.Index(withNote, "```python") {
+		t.Fatalf("the face-angle convention is not in the block before the program:\n%s", withNote)
+	}
+	if noteIndex > strings.Index(withNote, question) {
+		t.Fatalf("the face-angle convention appears after the question:\n%s", withNote)
+	}
+
+	withoutNote := render(volumeDefinition())
+	if strings.Contains(withoutNote, "An angle between two planar faces") {
+		t.Fatalf("a non-angle prompt gained the face-angle convention:\n%s", withoutNote)
 	}
 }

@@ -71,6 +71,11 @@ TRANSFORM:
   a candidate, a reference, or part of an answer; the check is fixed phrases,
   and a prompt without them is refused
   ([`prompt-content.md` §1.2](../../../requirements/prompt-content.md#12-seam-convention))
+- a face–face or face–axis angle row's prompt states, in the conventions block
+  before the program, the face-angle convention: an angle uses outward normals
+  and a curved face is not part of it. The check is fixed phrases, and a prompt
+  without them is refused
+  ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-conventions-block))
 - a `Volume` row over added or removed material states the material-volume sign
   sentence; the check is a fixed phrase, and a prompt without it is refused
   ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-conventions-block))

@@ -131,6 +131,14 @@ document.
   states it after the program, is refused. The candidate filter and the sentence
   ship together, so a release cannot name a curved surface's seam as an edge or
   a vertex (`graph-content.md` section 2.3).
+- Check that a face–face or face–axis angle prompt states the face-angle
+  convention
+  ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-conventions-block)).
+  The condition is a face target with an angle answer or an angle clue; a
+  row whose prompt omits the sentence from the conventions block is refused.
+  The sentence defines the outward-normal reading and says a curved face is not
+  part of an angle (`graph-content.md` §4). An edge–edge angle does not carry
+  it, because its measure is the acute angle between the lines.
 - Check that a region target prompt states the material-word definition
   ([`prompt-content.md` §1.1](../../requirements/prompt-content.md#11-conventions-block)).
   Like the seam rule, the check is a fixed phrase: a row whose prompt omits it

@@ -204,6 +204,11 @@ the manifest-last rule before `05` exists.
   and names the material definition; a prompt that still carries the earlier
   circular sentence blocks the same way; the same row with the paragraph
   passes, and a non-region target is not checked for it.
+- `test_05_face_angle_convention` — a face-target row with an angle answer or an
+  angle clue whose prompt omits the face-angle convention blocks and names it;
+  the same row with the sentence in the conventions block passes; a face row
+  with no angle clue or answer, and an edge–edge angle row, are not checked for
+  it.
 - `test_05_no_partial_release` — a block after `release.parquet` is written
   leaves no `manifest.json` and no `dataset-card.md`, so the directory is not a
   release.

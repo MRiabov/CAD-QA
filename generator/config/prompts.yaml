@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 14
-version: cadqa_prompt_v38
+version: cadqa_prompt_v39
 
 namespaces:
   dataset:
@@ -291,6 +291,11 @@ namespaces:
       dataset.prompt_shell.workplane_convention:
         variants:
           - "A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame."
+        placeholders: {}
+
+      dataset.prompt_shell.face_angle_convention:
+        variants:
+          - "An angle between two planar faces is the angle between their outward normals; an angle between a planar face and a directed program axis is the angle between the face's outward normal and that axis. Only a planar face has a single outward normal, so a curved face is not part of an angle between faces or between a face and an axis."
         placeholders: {}
 
       dataset.prompt_shell.seam_convention:

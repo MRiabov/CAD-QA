@@ -28,8 +28,10 @@ TRANSFORM:
   prompt-content sub-document; its fixed sentences state the direction frame and
   the task's state scope from `TaskDefinition.state_scope` (P0: final,
   `DS-REQ-08`). A `CadQuery workplane state` answer appends the conditional
-  workplane sentence before the program text. A `Volume` answer over added or
-  removed material appends the conditional material-volume sign sentence there.
+  workplane sentence before the program text. A face–face or face–axis angle
+  clue or answer appends the conditional face-angle sentence there. A `Volume`
+  answer over added or removed material appends the conditional material-volume
+  sign sentence there.
 - the file is answer-free and contains no gold answer, hidden identifier,
   variable name, or step count
 - a missing template ID or an invalid placeholder stops the render before any
@@ -58,6 +60,9 @@ TRANSFORM:
   - CadQuery workplane convention: `dataset.prompt_shell.workplane_convention`
     when `answer_meaning=cadquery_workplane_state`; append it after the
     material-word paragraph on its own line, or empty for every other answer
+  - face-angle convention: `dataset.prompt_shell.face_angle_convention` when
+    the task has a face–face or face–axis angle clue or answer; append it after
+    the CadQuery workplane sentence on its own line, or empty otherwise
   - seam convention: `dataset.prompt_shell.seam_convention` when the target
     category is `edge` or `vertex`; fill `article` (`an` for an edge, `a` for a
     vertex) and `category_label` from the target category's
@@ -124,7 +129,7 @@ TRANSFORM:
   without re-rounding
 - the conventions block's conditional sentences are joined with a line break:
   the material-word paragraph first, then the CadQuery workplane sentence, then
-  the seam sentence
+  the face-angle sentence, then the seam sentence
 - render the question, the reference-set preamble, the clue block, and the
   choice list first; fill `dataset.prompt_shell` in this order: convention
   block, program text, question and preamble, clue block, choice list

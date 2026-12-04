@@ -62,6 +62,7 @@ that repeats a convention or states it anywhere else is a render defect.
 | multi-body state | the bound solid state is a compound of more than one body |
 | added and removed material words | the target category is region, or a clue reference, comparison reference, or binding carries a region sign |
 | CadQuery workplane local x direction | the answer meaning is `CadQuery workplane state` |
+| face-angle convention | the task has a face–face or face–axis angle clue or answer |
 | material-volume sign | the answer meaning is `Volume` and the target is a feature or a region with a material sign |
 | seam rule | the target category is edge or vertex (section 1.2) |
 
@@ -115,6 +116,24 @@ the block above unchanged. It defines the local x direction; the program
 frame's `+x` is not assumed. The question then names the three components
 without restating the definition. The sentence is retained for the face-derived
 workplane form; the program-stated form is rejected (`DS-REQ-49`).
+
+A face-angle task adds one sentence to the same conventions block, after the
+CadQuery workplane sentence and before the seam rule:
+
+> An angle between two planar faces is the angle between their outward normals;
+> an angle between a planar face and a directed program axis is the angle
+> between the face's outward normal and that axis. Only a planar face has a
+> single outward normal, so a curved face is not part of an angle between faces
+> or between a face and an axis.
+
+The sentence is rendered when the task has a face–face or face–axis angle clue
+or answer. It defines what the angle reads, so a reader does not measure the
+angle between a face plane and an axis or use a normal at a point on a curved
+face. A curved face has no single outward normal (`graph-content.md` §2.1), and
+the graph does not use a cylindrical face's axis as an angle operand. The
+sentence is a convention, not a task clue, and adds no reasoning step. It is
+scoped to face angles: an edge–edge angle uses the acute angle between the lines
+and leaves the block unchanged.
 
 **No program-line citations.** A prompt never cites a program line. A provenance
 clue names an operation by its method or a CadQuery profile by its CadQuery
@@ -591,9 +610,10 @@ or how to submit an answer. Those are harness policy (`DS-REQ-24`): a harness
 builds its answer instruction and submit tool from the row's `answer_format` and
 `answer_meaning`. The prompt does state the content conventions a solver needs
 to read the task unambiguously: the frame and state convention, the CadQuery
-workplane x direction, the seam rule for an edge or vertex target, the material
-words, and the material-volume sign. Every one of those is a sentence of the
-single conventions block of section 1.1, present only when its condition holds.
+workplane x direction, the face-angle rule, the seam rule for an edge or vertex
+target, the material words, and the material-volume sign. Every one of those is
+a sentence of the single conventions block of section 1.1, present only when its
+condition holds.
 The release dataset card repeats those conventions for a
 consumer and adds units, precision, and the scoring rule
 ([`release-dataset-contract.md`](release-dataset-contract.md#8-dataset-card)).
@@ -656,6 +676,8 @@ Before a prompt is accepted:
   the program, and no convention sentence appears after the program (section
   1.1);
 - a convention sentence is present only when its condition holds;
+- a face–face or face–axis angle prompt states the face-angle convention in the
+  block, and an edge–edge angle prompt does not carry the face-angle sentence;
 - the question is the interrogative sentence, not the whole task;
 - every task clue is one condition;
 - every task clue has a matching task clue step, and every reference condition

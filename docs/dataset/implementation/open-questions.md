@@ -6,7 +6,8 @@ task-structure Q6 closed 2026-11-30; three submission-scope questions and the
 03b Q1, 03a Q2, and 03c Q1 closed 2026-12-01; the PRD rationale question closed
 2026-12-01; the multi-step-reference contract resolved 2026-12-01; 03d Q1 and
 the construction-only target-cell and gold-review enforcement questions opened
-2026-12-02; the multi-step-reference dev-sample cross-check closed 2026-12-03.
+2026-12-02; the multi-step-reference dev-sample cross-check closed 2026-12-03;
+the cylindrical-face axis angle question opened 2026-12-04.
 The owning document is authoritative; this file mirrors every unresolved
 question so the whole set can be reviewed in one place. Each entry carries
 enough context to answer the question without opening every other doc: what is
@@ -37,6 +38,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 | [`03d-select-release-tasks.md`](pipeline/03-task-generation/03d-select-release-tasks.md#open-questions) | Q1 | P1 | The P0 release gate and `release-checks.yaml` step rows | Does P0 remain a safety-net release now that the selection keeps every implemented value? |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q11 | P1 | `P1-W6`, and the P0 CadQuery profile row | Which shape-derived reading, if any, closes the CadQuery profile cell now that its construction-only form is rejected? The path categories are withdrawn (`DS-REQ-50`). |
 | [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q12 | P1 | The aggregated vertex named-set read and the `reference-forms.md` vertex row | Which scalar orders an aggregated reference over a vertex set, given that a vertex has no size scalar? |
+| [`task-structure.md`](../requirements/task-structure.md#8-open-questions) | Q13 | P2 | Nothing scheduled; decides whether a cylindrical-face axis angle becomes a new P2 form | Should a cylindrical face's axis be an angle operand? |
 | [`shortcut-resistance.md`](../requirements/shortcut-resistance.md#open-questions) | Q5 | P1 | `P1-W6` failure semantics and the release shortcut guarantee | Does the gold-task review become a `03b` eligibility rule, or stay a manual test-data criterion? |
 | [`dataset-implementation-plan.md`](../../../plans/nov/21/dataset-implementation-plan.md#p0-work-list) | — | P0 | The `P0-W4b` closure claim and `P0-W7` sign-off | Does `P0-W4b` reopen while the CadQuery profile and region rows are uncovered, or does the owner accept them as gaps? |
 
@@ -535,3 +537,41 @@ decoded identity whenever the part is decoded anyway.
 **To close it.** Measure, then either record the decode as accepted dev-run cost
 and delete this entry, or write the probe and its reconciliation rule into the
 `03b` step doc.
+
+### task-structure Q13 — A cylindrical face's axis is not an angle operand
+
+**Owner:**
+[`task-structure.md` §8](../requirements/task-structure.md#8-open-questions)
+· **Priority:** P2 · **Blocks:** nothing scheduled; decides whether a
+cylindrical-face axis angle becomes a new P2 form.
+
+**Question.** Should an angle compare a cylindrical face's axis to another face
+or to a directed program axis? The current `Angle` forms read two planar face
+outward normals, two straight edges, or a planar face normal and a program
+axis. A cylindrical face has no single outward normal, and its axis is not a
+graph entity or measurement, so no task compares a hole's axis to a face or to
+`+z`.
+
+**What is settled.** `graph-content.md` §2.1 stores no normal for a curved face;
+`DS-REQ-30` and `DS-REQ-39` keep the P0 forms planar; the face-angle convention
+states the reading in the prompt. A cylinder-axis angle would be a new form, not
+a wording change.
+
+**Why it is open.** A cylinder axis is real geometry, but the graph does not
+store it, no answer meaning reads it, and no prompt phrase names it. Adding it
+needs a stored axis or direction primitive, a new angle form, an answer
+parameter or clue shape, and a phrase; whether that is worth a P2 form is the
+owner's call. Until then, the omission is a known limitation, not a hidden
+rule.
+
+**What a resolution must settle.** Whether the form exists, its priority, the
+axis primitive and its emission rule, the answer or clue parameter, and the
+prompt phrase.
+
+**Recommendation.** Keep it out of P0/P1. If it ships, add it as an explicit P2
+angle form with a stored axis direction and a phrase such as "the axis of the
+cylindrical face", not as an inference from a curved face's local normal.
+
+**To close it.** Record the decision in `task-structure.md` and
+`graph-content.md`, add the primitive and form if accepted, and delete this
+entry.
