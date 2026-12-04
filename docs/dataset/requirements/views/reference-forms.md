@@ -52,7 +52,7 @@ solid-state target is `the final solid state` (`task-structure.md` section 2.1,
 
 A seam edge, and a vertex on one, is a kernel representation artifact of a
 periodic surface and is not a task edge or vertex. The edge and vertex prompts
-state the rule (`prompt-content.md` §1.2), so the category phrase names the
+state the rule (`prompt-content.md` §1.1), so the category phrase names the
 candidate set.
 
 A target is identified by its category and scope, not by a condition. A task

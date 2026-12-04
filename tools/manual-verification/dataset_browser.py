@@ -50,6 +50,7 @@ from pydantic import ValidationError
 from task_bindings import (
     GraphIndex,
     TaskDefinitionRow,
+    build_choice_labels,
     build_highlights,
     definition_hashes,
     graph_entity_paths,
@@ -83,7 +84,6 @@ from task_oracles import (
     oracle_scene_sha256,
 )
 from task_release import (
-    ClueNarrowing,
     Facets,
     ReviewRequest,
     ReviewStore,
@@ -176,20 +176,14 @@ class TaskIndex:
             if definition is not None:
                 row.definition_sha256 = definition.definition_sha256
                 row.clue_operations = operations_of_definition(definition)
-                row.clues = [
-                    ClueNarrowing(
-                        order=clue.order,
-                        clue_type=clue.clue_type,
-                        before=clue.result.before_count,
-                        after=clue.result.after_count,
-                        program_line=(
-                            clue.check.provenance.program_line
-                            if clue.check.provenance is not None
-                            else None
-                        ),
-                    )
-                    for clue in sorted(definition.task_clues, key=lambda item: item.order)
-                ]
+                row.program_lines = sorted(
+                    {
+                        clue.check.provenance.program_line
+                        for clue in definition.task_clues
+                        if clue.check.provenance is not None
+                        and clue.check.provenance.program_line is not None
+                    }
+                )
         self.facets = Facets(
             task_count=len(self.rows),
             input_kind=input_kind,
@@ -504,12 +498,14 @@ class TaskIndex:
                 )
             shape = execute_program(row.program)
             if row.oracle is not None:
-                highlights = oracle_highlights(row.oracle, shape)
+                payload = scene_from_shape(shape, oracle_highlights(row.oracle, shape))
             else:
-                highlights = build_highlights(
-                    self.definitions.get(row.task_id), self.graph
+                definition = self.definitions.get(row.task_id)
+                payload = scene_from_shape(
+                    shape,
+                    build_highlights(definition, self.graph),
+                    build_choice_labels(definition, self.graph),
                 )
-            payload = scene_from_shape(shape, highlights)
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             temporary = cache_path.with_suffix(".tmp")
             temporary.write_text(payload.model_dump_json(), encoding="utf-8")

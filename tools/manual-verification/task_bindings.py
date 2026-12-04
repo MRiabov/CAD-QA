@@ -36,6 +36,7 @@ from task_scene import (
     QUESTION_REF,
     REF_SUFFIX,
     TARGET_COLOR,
+    ChoiceLabel,
     Highlight,
     merge_highlight,
 )
@@ -188,6 +189,24 @@ class TaskClue(BaseModel):
     result: ClueResult
 
 
+class ChoiceCandidate(BaseModel):
+    """The typed candidate one option names; only its candidate kind matters."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    candidate_kind: str = Field(alias="kind", min_length=1)
+
+
+class ChoicePoolEntry(BaseModel):
+    """One multiple-choice option and the CAD graph entity it names."""
+
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    label: str = Field(min_length=1, max_length=2)
+    candidate: ChoiceCandidate
+    entity_key: UUID | None = Field(default=None, alias="node_id")
+
+
 class TaskDefinitionRow(BaseModel):
     """The task-definition columns the browser reads."""
 
@@ -200,6 +219,7 @@ class TaskDefinitionRow(BaseModel):
     target_binding: TargetBinding
     task_clues: list[TaskClue] = Field(default_factory=list)
     reference_clue_id: str | None = None
+    choice_pool: list[ChoicePoolEntry] = Field(default_factory=list)
 
 
 def definition_part_paths(definitions: Path) -> list[Path]:
@@ -619,3 +639,32 @@ def build_highlights(
                 continue
             bind_or_point(cad_graph_key, possible_target)
     return highlights
+
+
+def build_choice_labels(
+    definition: TaskDefinitionRow | None,
+    graph: GraphIndex | None,
+) -> dict[tuple[str, str], ChoiceLabel]:
+    """Map each multiple-choice option to the final-solid entity it names.
+
+    Only an entity candidate has a place on the scene; a numeric or structured
+    option has no geometry to badge and stays in the choices panel. The option
+    badge is separate from the clue labels, so the letter never hides the
+    answer or a clue role.
+    """
+
+    if definition is None or graph is None or not definition.choice_pool:
+        return {}
+    entities = graph.entities(definition.program_id).entities
+    labels: dict[tuple[str, str], ChoiceLabel] = {}
+    for choice in definition.choice_pool:
+        if choice.candidate.candidate_kind != "entity" or choice.entity_key is None:
+            continue
+        entity = entities.get(choice.entity_key)
+        if entity is None:
+            continue
+        labels[entity] = ChoiceLabel(
+            label=choice.label,
+            detail="a multiple-choice option",
+        )
+    return labels

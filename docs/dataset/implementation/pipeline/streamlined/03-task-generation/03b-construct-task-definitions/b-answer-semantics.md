@@ -98,9 +98,7 @@ TRANSFORM:
   ordered by the declared measurement and direction; the set holds 2–10 entities
   and the answer is between 1 and its size; evidence = every ranked member and
   its ordering measurement, and the answer-equivalent set is the identified
-  target; a set-to-set rank filter is rejected at construction, and the last
-  clue is not an aggregation on the answer's ordering measurement because its
-  ordinal would state the answer position
+  target; a set-to-set rank filter is rejected at construction
 - membership → `is_inside(solid_state, point)` from the point probe; answer is
   inside or outside; a point within the clear-case margin is not used;
   evidence = the point, its classification, the solid state, the distance to the

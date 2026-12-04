@@ -1095,7 +1095,7 @@
     "supported": true,
     "implementation_scope": "p1",
     "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "clue_type",

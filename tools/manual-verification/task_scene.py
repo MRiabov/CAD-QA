@@ -49,7 +49,7 @@ CLUE_COLORS: tuple[Color, ...] = (
 
 #: Bump when the tessellation, payload shape, or highlight rules change, so a
 #: stale cache is not reused.
-SCENE_VERSION = 16
+SCENE_VERSION = 17
 #: The label of a pair answer's reference end: the entity the question names,
 #: which the answer is measured against.
 QUESTION_REF = "Q-ref"
@@ -111,6 +111,22 @@ class SceneLabel(BaseModel):
     color: Color
 
 
+class SceneChoice(BaseModel):
+    """One multiple-choice option, at the entity the option names.
+
+    The letter is drawn as its own badge rather than merged into the clue
+    label: an option is task content, while the clue and target labels are the
+    solution overlay. A reviewer can then read which entity each option names
+    without the option letter hiding a clue role.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(min_length=1, max_length=2)
+    detail: str = Field(default="", max_length=120)
+    position: Point
+
+
 class ScenePayload(BaseModel):
     """Everything the frontend needs to draw one final solid state."""
 
@@ -120,6 +136,7 @@ class ScenePayload(BaseModel):
     parts: list[MeshPart] = Field(default_factory=list)
     legend: list[LegendEntry] = Field(default_factory=list)
     labels: list[SceneLabel] = Field(default_factory=list)
+    choices: list[SceneChoice] = Field(default_factory=list)
     bounds_min: Point = (0.0, 0.0, 0.0)
     bounds_max: Point = (0.0, 0.0, 0.0)
     triangle_count: int = Field(default=0, ge=0)
@@ -162,6 +179,14 @@ class Highlight:
     #: merge cannot interleave them with another set's or a clue's numbers. When
     #: omitted, the comma-separated label is read as one group per token.
     groups: tuple[LabelGroup, ...] | None = None
+
+
+@dataclass(frozen=True)
+class ChoiceLabel:
+    """One multiple-choice option bound to a final-solid entity."""
+
+    label: str
+    detail: str
 
 
 REFERENCE_SET_TOKEN = re.compile(r"^R([1-9][0-9]*)(?:-([1-9][0-9]*))?$")
@@ -468,16 +493,33 @@ def _legend(
 def scene_from_shape(
     shape: Any,
     highlights: dict[tuple[str, str], Highlight] | None = None,
+    choices: dict[tuple[str, str], ChoiceLabel] | None = None,
 ) -> ScenePayload:
     """Tessellate one shape and assemble the scene payload.
 
     ``highlights`` maps ``(entity_category, fingerprint_sha256)`` to the colour
-    and label the browser draws. A missing or empty map gives the neutral scene.
+    and label the browser draws. ``choices`` maps the same entity key to the
+    multiple-choice option the entity names, so the scene can badge each option
+    where it sits. A missing or empty map gives the neutral scene.
     """
 
     highlights = highlights or {}
+    choices = choices or {}
     groups: dict[GroupKey, list[float]] = {}
     labels: list[SceneLabel] = []
+    option_labels: list[SceneChoice] = []
+
+    def add_choice(category: str, fingerprint: str, center: Point) -> None:
+        choice = choices.get((category, fingerprint))
+        if choice is not None:
+            option_labels.append(
+                SceneChoice(
+                    label=choice.label,
+                    detail=choice.detail,
+                    position=center,
+                )
+            )
+
     # Every highlighted entity gets its own sprite. A label can still be shared
     # by several entities, so ``used`` keeps one legend row per distinct label
     # rather than one row per entity.
@@ -487,7 +529,8 @@ def scene_from_shape(
     marker_size = extent * 0.02
 
     for face in shape.Faces():
-        highlight = highlights.get(("face", face_fingerprint(face)))
+        fingerprint = face_fingerprint(face)
+        highlight = highlights.get(("face", fingerprint))
         color = highlight.color if highlight is not None else FACE_COLOR
         key = highlight.key if highlight is not None else None
         _merge(
@@ -495,52 +538,61 @@ def scene_from_shape(
             (PrimitiveKind.TRIANGLES, color, key, False),
             _face_triangles(face),
         )
+        center = face_center(face)
         if highlight is not None:
             labels.append(
                 SceneLabel(
                     text=highlight.label,
                     detail=highlight.detail,
-                    position=face_center(face),
+                    position=center,
                     color=highlight.color,
                 )
             )
             used[highlight.label] = highlight
+        add_choice("face", fingerprint, center)
 
     for edge in shape.Edges():
-        highlight = highlights.get(("edge", edge_fingerprint(edge)))
+        fingerprint = edge_fingerprint(edge)
+        highlight = highlights.get(("edge", fingerprint))
         color = highlight.color if highlight is not None else EDGE_COLOR
         key = highlight.key if highlight is not None else None
         _merge(groups, (PrimitiveKind.LINES, color, key, False), _edge_segments(edge))
+        center = edge_center(edge)
         if highlight is not None:
             labels.append(
                 SceneLabel(
                     text=highlight.label,
                     detail=highlight.detail,
-                    position=edge_center(edge),
+                    position=center,
                     color=highlight.color,
                 )
             )
             used[highlight.label] = highlight
+        add_choice("edge", fingerprint, center)
 
     for vertex in shape.Vertices():
-        highlight = highlights.get(("vertex", vertex_fingerprint(vertex)))
-        if highlight is None:
+        fingerprint = vertex_fingerprint(vertex)
+        highlight = highlights.get(("vertex", fingerprint))
+        choice = choices.get(("vertex", fingerprint))
+        if highlight is None and choice is None:
             continue
         center = vertex_center(vertex)
-        _merge(
-            groups,
-            (PrimitiveKind.LINES, highlight.color, highlight.key, True),
-            _marker(center, marker_size),
-        )
-        used[highlight.label] = highlight
-        labels.append(
-            SceneLabel(
-                text=highlight.label,
-                detail=highlight.detail,
-                position=center,
-                color=highlight.color,
+        if highlight is not None:
+            _merge(
+                groups,
+                (PrimitiveKind.LINES, highlight.color, highlight.key, True),
+                _marker(center, marker_size),
             )
-        )
+            used[highlight.label] = highlight
+            labels.append(
+                SceneLabel(
+                    text=highlight.label,
+                    detail=highlight.detail,
+                    position=center,
+                    color=highlight.color,
+                )
+            )
+        add_choice("vertex", fingerprint, center)
 
     for (category, _), highlight in highlights.items():
         if category != "point" or highlight.center is None:
@@ -602,6 +654,7 @@ def scene_from_shape(
         parts=parts,
         legend=_legend(list(used.values())),
         labels=labels,
+        choices=sorted(option_labels, key=lambda item: item.label),
         bounds_min=bounds_min,
         bounds_max=bounds_max,
         triangle_count=triangle_count,

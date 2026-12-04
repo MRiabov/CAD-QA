@@ -22,13 +22,13 @@ removed material, and the solution overlay marks a target with no face, edge, or
 vertex geometry at its graph centroid, 2026-12-03; a multiple-choice row shows
 its labeled choices in the `Solution` pane with the gold option marked, and a
 gold record's prompt mirror carries the seam convention for an edge or vertex
-target, 2026-12-03; the release view's clue narrowing panel shows each clue's
-typed type and candidate counts, with a rank hint that names the penultimate
-answer candidate set, 2026-12-03. Browsing a
-run's rendered table, an exported release table, or the
+target, 2026-12-03; the release scene badges each multiple-choice option with
+its letter at the entity the option names, 2026-12-03. Browsing a run's rendered
+table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
 gold-record accept and reject write, the coverage-gap review queue, the
-review-coverage cell view, the clue-coloured scene with clue labels, the
+review-coverage cell view, the clue-coloured scene with clue labels and option
+badges, the
 `pending` verdict, the per-card
 verdict badge for both inputs, the floor axes grid, the eval trace pane, and the
 read-only absence and geometry residual ledger views are `available`, as is the
@@ -207,21 +207,20 @@ reference comes from the reference rows the definition recorded, and the
 comparison that picks its closest member reads the graph's
 `measurements.parquet`, which sits beside `nodes.parquet` in each `02c` part.
 
-A release row carries no clue text, so the browser reads the same
-`TaskDefinition` set for a **Clue narrowing** panel: each clue's order, typed
-clue type, and the stored `before → after` candidate counts. The counts answer a
-reviewer's "how many candidates did this clue leave?" without exposing the
-rendered sentence or the answer. A rank task adds one hint sentence naming the
-**penultimate answer candidate set**: the answer orders the candidates that
-remain before the last clue, and the last clue identifies the target. The
-clipboard diagnostics message carries the same counts and hint, so an agent
-hand-off keeps them. The Program and Full prompt panels also render a line
-number gutter for the program, and the line a provenance clue cites is
-highlighted, so `program line 29` is visible without counting blank lines. A
-gold record keeps its own clue chain because the record carries the statements;
-a release row has no statement field, so it never invents one.
+The Program and Full prompt panels render a line number gutter for the program,
+and the line a provenance clue cites is highlighted, so `program line 29` is
+visible without counting blank lines. A gold record keeps its own clue chain
+because the record carries the statements; a release row has no statement field,
+so it never invents one.
 
-The scene has four toggles, all on by default. **x-ray** draws the target and
+The scene reads the definition's `choice_pool` too and badges each
+multiple-choice option with its letter at the entity the option names. The
+letter is a separate round badge, not part of the clue label, so an option never
+hides the target or a clue role. A numeric or structured option has no entity on
+the final solid and stays in the Choices panel. The badge is task content, so
+the **options** toggle controls it independently of the solution overlay.
+
+The scene has five toggles, all on by default. **x-ray** draws the target and
 clue-bound entities through the solid, so an occluded target edge or a face
 inside a cavity is visible. The visible part stays opaque; only the occluded
 part is a translucent ghost, so x-ray never makes the entity itself look
@@ -237,7 +236,9 @@ probe are hidden, so the scene is the plain final solid state and reveals
 nothing about the answer. A target with no face, edge, or vertex geometry on the
 final solid, such as a region target, is marked at its graph centroid under the
 same `T` label, so the solution overlay names the region the answer is read
-from. **axes** draws a CAD-style modelling grid on the XY
+from. **options** draws the multiple-choice letter badges at the entities their
+options name; with it off, only the task's Choices panel names them. **axes**
+draws a CAD-style modelling grid on the XY
 plane under the part: grey grid lines and a frame across the footprint, the X
 and Y axes through the origin on that floor, and a blue Z graduation standing on
 a frame corner beside the part rather than through it. The grid step is a round
@@ -536,7 +537,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/facets` | Task count, the input (`release` or `gold`) and its path, the values of every filter dimension the data contains (split, subset, target category, answer meaning, answer format, clue type including `none`, step count, program family, review state, and state scope), the configured eval runs that ran the input with their position and mode, whether the approval action is enabled with the reason when it is not, and whether the review queue is enabled with its reason. |
 | `GET /api/tasks?offset=&limit=&order=&seed=&<filters>` | One page of task summaries, each with its latest review verdict for a release row or its record state for a gold row, and its eval trace trial and attempt counts from the configured evaluation runs. `order=random` with a `seed` is stable. |
 | `GET /api/tasks/<task_id>` | Task identity and hashes, prompt (null for a gold row), program, answer, choices, diagnostics, and the gold record. |
-| `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, labels, and counts. |
+| `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, clue labels, multiple-choice option badges, and counts. |
 | `GET /api/task-traces?task_id=` | One entry per attempt for the task in the configured evaluation runs, with its run, mode, LLM model, trial, retry, attempt status, grade, pass/fail verdict, tokens, cost, and duration. Empty with the reason when no evaluation run is configured. |
 | `GET /api/task-trace?task_id=&run_id=&trial=&retry=` | One attempt's projected stream: system and user messages, nudges, assistant text with its reasoning and tool calls, tool results with their exit status, and per-completion tokens and cost. |
 | `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
@@ -713,8 +714,12 @@ back face — so a shared entity is drawn once in its earliest binding's colour
 `Q-ref,1-ref,2-ref` or `T?,1,2`. The set a clue leaves, the possible-target set,
 and a pair answer's question reference resolve to every member and give each one
 its own sprite, so a coloured entity is never left unlabelled. The legend has
-one row per distinct label, however many entities carry it. A task whose
-definition or graph is unavailable keeps the neutral single-colour scene.
+one row per distinct label, however many entities carry it. An option badge is
+separate from these labels: a multiple-choice definition's `choice_pool` names
+the entity each option belongs to, and the scene carries the letter in `choices`
+so the reviewer can see where every option sits, independently of the solution
+overlay. A task whose definition or graph is unavailable keeps the neutral
+single-colour scene.
 
 A release scene resolves a clue reference from the reference rows the
 `TaskDefinition` records (`result.evidence_refs`), not by re-evaluating the

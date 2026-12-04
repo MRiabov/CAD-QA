@@ -10,6 +10,9 @@ const CREASE_ANGLE = Math.PI / 6;
 //: body or edge row; the legend is the normal source.
 const FALLBACK_BODY: Color = [0.68, 0.73, 0.8];
 const FALLBACK_EDGE: Color = [0.12, 0.14, 0.18];
+//: A multiple-choice option is task content, not part of the solution overlay:
+//: a dark round badge with the option letter, anchored just above the entity.
+const CHOICE_BADGE_COLOR = 0x2b3440;
 
 //: Four fixed directional lights around the part: one key from the front
 //: right, and softer fills from the other three quadrants, so no face depends
@@ -72,6 +75,43 @@ function textSprite(
   // space at any zoom.
   sprite.center.set(0.5, 0);
   sprite.renderOrder = 5;
+  return { sprite, material, texture };
+}
+
+//: A round badge with the option letter. It anchors at its bottom edge, a
+//: little above the entity's centre, so it never covers the clue label there.
+function choiceSprite(
+  label: string,
+): { sprite: THREE.Sprite; material: THREE.Material; texture: THREE.Texture } | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context === null) return null;
+  context.fillStyle = `#${new THREE.Color(CHOICE_BADGE_COLOR).getHexString()}`;
+  context.beginPath();
+  context.arc(64, 64, 58, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "rgba(255, 255, 255, 0.95)";
+  context.lineWidth = 8;
+  context.stroke();
+  context.fillStyle = "#ffffff";
+  context.font = "bold 72px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, 64, 68);
+  const texture = new THREE.CanvasTexture(canvas);
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    sizeAttenuation: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(0.04, 0.04, 1);
+  sprite.center.set(0.5, -0.6);
+  sprite.renderOrder = 6;
   return { sprite, material, texture };
 }
 
@@ -317,11 +357,13 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
   const container = useRef<HTMLDivElement | null>(null);
   const partHandles = useRef<PartHandle[] | null>(null);
   const labelSprites = useRef<THREE.Sprite[] | null>(null);
+  const choiceSprites = useRef<THREE.Sprite[] | null>(null);
   const axesRuler = useRef<THREE.Group | null>(null);
   const renderScene = useRef<(() => void) | null>(null);
   const [xray, setXray] = useState(true);
   const [smooth, setSmooth] = useState(true);
   const [solution, setSolution] = useState(true);
+  const [choices, setChoices] = useState(true);
   const [axes, setAxes] = useState(true);
 
   useEffect(() => {
@@ -507,6 +549,18 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     }
     labelSprites.current = sprites;
 
+    const options: THREE.Sprite[] = [];
+    for (const choice of scene.choices) {
+      const badge = choiceSprite(choice.label);
+      if (badge === null) continue;
+      badge.sprite.position.set(...choice.position);
+      labelTextures.push(badge.texture);
+      labelMaterials.push(badge.material);
+      world.add(badge.sprite);
+      options.push(badge.sprite);
+    }
+    choiceSprites.current = options;
+
     const ruler = buildCadAxes(bounds, extent, geometries, materials, labelTextures);
     world.add(ruler.group);
     axesRuler.current = ruler.group;
@@ -551,6 +605,7 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
       controls.dispose();
       partHandles.current = null;
       labelSprites.current = null;
+      choiceSprites.current = null;
       axesRuler.current = null;
       renderScene.current = null;
       for (const geometry of geometries) geometry.dispose();
@@ -590,9 +645,12 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
     for (const sprite of labelSprites.current ?? []) {
       sprite.visible = solution;
     }
+    for (const sprite of choiceSprites.current ?? []) {
+      sprite.visible = choices;
+    }
     if (axesRuler.current !== null) axesRuler.current.visible = axes;
     renderScene.current?.();
-  }, [scene, xray, smooth, solution, axes]);
+  }, [scene, xray, smooth, solution, choices, axes]);
 
   return (
     <div className="scene-view" ref={container}>
@@ -623,6 +681,14 @@ export function SceneView({ scene }: { scene: ScenePayload | null }) {
               onChange={(event) => setSolution(event.currentTarget.checked)}
             />
             solution
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={choices}
+              onChange={(event) => setChoices(event.currentTarget.checked)}
+            />
+            options
           </label>
           <label>
             <input

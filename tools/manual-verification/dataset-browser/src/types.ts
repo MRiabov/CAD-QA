@@ -174,14 +174,6 @@ export interface Diagnostic {
   value: string;
 }
 
-export interface ClueNarrowing {
-  order: number;
-  clue_type: string;
-  before: number;
-  after: number;
-  program_line: number | null;
-}
-
 export interface Choice {
   label: string;
   candidate: string;
@@ -290,7 +282,7 @@ export interface TaskDetail {
   definition_sha256: string | null;
   choices: Choice[];
   diagnostics: Diagnostic[];
-  clues: ClueNarrowing[];
+  program_lines: number[];
   oracle: OracleRecord | null;
 }
 
@@ -316,6 +308,7 @@ export interface ScenePayload {
   parts: MeshPart[];
   legend: LegendEntry[];
   labels: SceneLabel[];
+  choices: SceneChoice[];
   bounds_min: Point3;
   bounds_max: Point3;
   triangle_count: number;
@@ -327,6 +320,12 @@ export interface SceneLabel {
   detail: string;
   position: Point3;
   color: Color;
+}
+
+export interface SceneChoice {
+  label: string;
+  detail: string;
+  position: Point3;
 }
 
 export type DistributionDimension =

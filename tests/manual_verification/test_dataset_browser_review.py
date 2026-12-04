@@ -292,6 +292,48 @@ def test_release_scene_labels_every_possible_target(tmp_path: Path) -> None:
     }
 
 
+def test_release_scene_badges_each_option(tmp_path: Path) -> None:
+    pytest.importorskip("cadquery")
+    task = TASKS[0]
+    table = tmp_path / "release.parquet"
+    write_release(table, tasks=(task,), steps=[1])
+    shape = execute_program(PROGRAM)
+    longest = sorted(shape.Edges(), key=lambda edge: edge.Length(), reverse=True)[:2]
+    first_hash = edge_fingerprint(longest[0])
+    second_hash = edge_fingerprint(longest[1])
+    first_key = cad_graph_key("cadqaprog:shared", "edge", first_hash)
+    second_key = cad_graph_key("cadqaprog:shared", "edge", second_hash)
+
+    graph = tmp_path / "graph"
+    graph.mkdir()
+    write_cad_graph_entities(
+        graph / "nodes.parquet",
+        entities=[("edge", first_hash), ("edge", second_hash)],
+    )
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(
+        definitions,
+        tasks=(task,),
+        bindings={task[0]: (first_key, [])},
+        choices={task[0]: [("A", first_key), ("B", second_key)]},
+    )
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        definitions=load_task_definitions(definitions),
+        graph=GraphIndex(graph_entity_paths(graph)),
+    )
+
+    scene = index.scene(task[0])
+    # Each option is badged where its entity sits, separately from the T label.
+    assert [(choice.label, choice.position) for choice in scene.choices] == [
+        ("A", pytest.approx(edge_center(longest[0]))),
+        ("B", pytest.approx(edge_center(longest[1]))),
+    ]
+    assert [label.text for label in scene.labels] == ["T"]
+
+
 def test_scene_colours_an_edge_target(tmp_path: Path) -> None:
     pytest.importorskip("cadquery")
     task = TASKS[0]

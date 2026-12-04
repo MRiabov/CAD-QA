@@ -155,14 +155,14 @@ def write_definitions(
     checks: dict[str, dict[int, dict[str, Any]]] | None = None,
     references: dict[str, dict[int, list[UUID]]] | None = None,
     reference_clue_ids: dict[str, str] | None = None,
-    narrows: dict[str, dict[int, tuple[int, int]]] | None = None,
+    choices: dict[str, list[tuple[str, UUID]]] | None = None,
 ) -> None:
     hashes = hashes or [f"{index:064x}" for index in range(4, 4 + len(tasks))]
     bindings = bindings or {}
     checks = checks or {}
     references = references or {}
     reference_clue_ids = reference_clue_ids or {}
-    narrows = narrows or {}
+    choices = choices or {}
     target = pa.struct(
         [
             ("kind", pa.string()),
@@ -241,8 +241,24 @@ def write_definitions(
             ("result", clue_binary_result),
         ]
     )
+    choice_candidate = pa.struct([("kind", pa.string())])
+    choice_pool = pa.struct(
+        [
+            ("label", pa.string()),
+            ("candidate", choice_candidate),
+            ("node_id", pa.uuid()),
+        ]
+    )
+    choice_pool_binary = pa.struct(
+        [
+            ("label", pa.string()),
+            ("candidate", choice_candidate),
+            ("node_id", pa.binary(16)),
+        ]
+    )
     target_values: list[dict[str, Any]] = []
     clue_values: list[list[dict[str, Any]]] = []
+    choice_values: list[list[dict[str, Any]]] = []
     for task in tasks:
         target_node, clues = bindings.get(task[0], (None, []))
         target_values.append(
@@ -254,7 +270,6 @@ def write_definitions(
         )
         task_checks = checks.get(task[0], {})
         task_references = references.get(task[0], {})
-        task_narrows = narrows.get(task[0], {})
         clue_values.append(
             [
                 {
@@ -272,8 +287,8 @@ def write_definitions(
                         **task_checks.get(order, {}),
                     },
                     "result": {
-                        "before_count": task_narrows.get(order, (0, 0))[0],
-                        "after_count": task_narrows.get(order, (0, 0))[1],
+                        "before_count": 0,
+                        "after_count": 0,
                         "bound_entities": [key.bytes for key in keys],
                         "evidence_refs": [
                             {"kind": "node", "node": {"node_id": key.bytes}}
@@ -282,6 +297,16 @@ def write_definitions(
                     },
                 }
                 for order, clue_type, keys in clues
+            ]
+        )
+        choice_values.append(
+            [
+                {
+                    "label": label,
+                    "candidate": {"kind": "entity"},
+                    "node_id": entity_key.bytes,
+                }
+                for label, entity_key in choices.get(task[0], [])
             ]
         )
     table = pa.table(
@@ -295,6 +320,9 @@ def write_definitions(
                 pa.list_(clue)
             ),
             "reference_clue_id": [reference_clue_ids.get(task[0]) for task in tasks],
+            "choice_pool": pa.array(
+                choice_values, type=pa.list_(choice_pool_binary)
+            ).cast(pa.list_(choice_pool)),
         }
     )
     pq.write_table(table, path)

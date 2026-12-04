@@ -4,7 +4,6 @@ import { Code } from "./Code";
 import { buildDiagnostics, fullPrompt } from "./diagnostics";
 import { PromptCode } from "./PromptCode";
 import type {
-  ClueNarrowing,
   Facets,
   GoldVerdict,
   OracleRecord,
@@ -224,35 +223,6 @@ function ClueChainContent({ oracle }: { oracle: OracleRecord }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-function ClueNarrowingContent({
-  clues,
-  answerMeaning,
-}: {
-  clues: ClueNarrowing[];
-  answerMeaning: string;
-}) {
-  return (
-    <>
-      <ol className="clues">
-        {clues.map((clue) => (
-          <li key={clue.order}>
-            <span className="clue-meta">
-              clue {clue.order} · {clue.clue_type} · narrows {clue.before} → {clue.after}
-              {clue.program_line === null ? "" : ` · line ${clue.program_line}`}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {answerMeaning === "rank" ? (
-        <p className="meta">
-          A rank answer orders the candidates that remain before the last clue; the last clue
-          identifies the target.
-        </p>
-      ) : null}
-    </>
   );
 }
 
@@ -516,9 +486,7 @@ export function TaskDetail({
   }
 
   const oracle = detail.oracle;
-  const citedLines = detail.clues.flatMap((clue) =>
-    clue.program_line === null ? [] : [clue.program_line],
-  );
+  const citedLines = detail.program_lines;
   const counts =
     scene === null
       ? (sceneError ?? "loading scene…")
@@ -535,15 +503,6 @@ export function TaskDetail({
         {oracle === null
           ? null
           : panel("clues", "Clue chain", <ClueChainContent oracle={oracle} />)}
-        {oracle !== null
-          ? null
-          : detail.clues.length > 0
-            ? panel(
-                "clues",
-                "Clue narrowing",
-                <ClueNarrowingContent clues={detail.clues} answerMeaning={detail.answer_meaning} />,
-              )
-            : null}
         {oracle === null || oracle.reference_sets.length === 0
           ? null
           : panel("reference-sets", "Reference sets", <ReferenceSetsContent oracle={oracle} />)}
