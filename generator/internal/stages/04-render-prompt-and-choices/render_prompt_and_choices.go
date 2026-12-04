@@ -429,13 +429,18 @@ func project(
 	if err != nil {
 		return iocontracts.ReleaseRow{}, err
 	}
+	materialSignNote, err := renderMaterialSignNote(dataset, definition, seed)
+	if err != nil {
+		return iocontracts.ReleaseRow{}, err
+	}
 	shell, ok := dataset.Templates["dataset.prompt_shell"]
 	if !ok {
 		return iocontracts.ReleaseRow{}, fmt.Errorf("prompts.yaml has no dataset.prompt_shell template")
 	}
 	prompt, err := renderTemplate(shell, "dataset.prompt_shell", seed, map[string]placeholderValue{
-		"state_scope":     textValue(stateScope),
-		"convention_note": textValue(conventionNote),
+		"state_scope":        textValue(stateScope),
+		"convention_note":    textValue(conventionNote),
+		"material_sign_note": textValue(materialSignNote),
 		// The program text ends with one newline by contract; the shell supplies
 		// the line break before the closing fence.
 		"program_text":           codeValue(strings.TrimSuffix(programText, "\n")),

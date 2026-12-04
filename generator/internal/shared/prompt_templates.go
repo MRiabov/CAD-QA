@@ -44,6 +44,7 @@ var requiredDatasetTemplates = []string{
 	"dataset.prompt_shell.region_material_convention",
 	"dataset.prompt_shell.workplane_convention",
 	"dataset.prompt_shell.face_angle_convention",
+	"dataset.prompt_shell.material_volume_sign",
 	"dataset.prompt_shell.seam_convention",
 	"dataset.question.identity",
 	"dataset.question.volume",

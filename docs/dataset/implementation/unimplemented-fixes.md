@@ -313,31 +313,6 @@ projection and no prompt question.
 **Verification.** A feature added-material volume record constructs, and the
 question selects the added-material wording from the target's region sign.
 
-### UF-9 — The material-volume sign sentence is not rendered or validated
-
-**Owner docs:**
-[`prompt-content.md` §1.1 and §6](../requirements/prompt-content.md#11-conventions-block),
-[`prompt-templates.md`](prompt-templates.md#6-templates-and-selection),
-the `04` step doc, and the `05` step doc.
-**Status:** open.
-
-`prompt-content.md` now requires a conventions-block sentence when the answer is
-`Volume` over added or removed material: the volume is a positive magnitude, and
-only a material change is signed. `prompts.yaml` has no `material_volume_sign`
-template or `material_sign_note` placeholder, `04` never fills it, and `05`
-never refuses a feature or region volume prompt that omits it. An LLM model can
-therefore answer a removed-material volume with the operation's negative
-material change.
-
-**Observed.** The prompt example and dataset card state the convention, but the
-rendered prompt and the release validator do not.
-
-**Verification.** `prompts.yaml` gains the template and placeholder under a
-schema-version bump; `04` fills `material_sign_note` for a `Volume` answer over
-added or removed material and leaves it empty otherwise; `05` refuses a row that
-omits the fixed sentence; a render test pins both the sentence and its absence
-for a solid-state volume.
-
 ### UF-10 — A resumed run can keep a family in two splits
 
 **Owning doc:** [`03a` allocation]

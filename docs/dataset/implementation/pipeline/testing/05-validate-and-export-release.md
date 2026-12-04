@@ -204,6 +204,12 @@ the manifest-last rule before `05` exists.
   and names the material definition; a prompt that still carries the earlier
   circular sentence blocks the same way; the same row with the paragraph
   passes, and a non-region target is not checked for it.
+- `test_05_material_volume_sign_convention` — a feature or region row whose
+  `answer_meaning` is `volume` and whose prompt omits "The volume of added or
+  removed material is a positive magnitude" blocks and names the material-volume
+  sign convention, whether the sentence is absent or stated after the program;
+  the same row with the sentence in the conventions block passes; a solid-state
+  volume row and a non-volume row are not checked for it.
 - `test_05_face_angle_convention` — a face-target row with an angle answer or an
   angle clue whose prompt omits the face-angle convention blocks and names it;
   the same row with the sentence in the conventions block passes; a face row

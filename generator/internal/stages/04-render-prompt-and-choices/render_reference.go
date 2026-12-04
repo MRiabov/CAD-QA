@@ -101,12 +101,53 @@ const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material
 // program like every other convention (prompt-content.md sections 1.1 and 1.2).
 const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
 
+// materialVolumeSignTemplateID is the conditional sentence that fixes the sign
+// of a volume answer over added or removed material: the volume is a positive
+// magnitude and only a material change is signed (prompt-content.md section
+// 1.1, DS-REQ-48). It has its own shell placeholder so the conventions block
+// stays one block and the sentence is absent for every other answer.
+const materialVolumeSignTemplateID = "dataset.prompt_shell.material_volume_sign"
+
+// renderMaterialSignNote returns the material-volume sign sentence prefixed
+// with the line break that places it in the conventions block, or the empty
+// string when the task does not need it. It is rendered when the answer meaning
+// is Volume and the target is a feature or a region with a material sign, and
+// absent otherwise (prompt-content.md section 1.1).
+func renderMaterialSignNote(
+	dataset iocontracts.PromptNamespace,
+	definition iocontracts.TaskDefinition,
+	seed uint64,
+) (string, error) {
+	if !definitionNeedsMaterialVolumeSign(definition) {
+		return "", nil
+	}
+	note, err := renderConventionTemplate(dataset, materialVolumeSignTemplateID, seed, nil)
+	if err != nil {
+		return "", err
+	}
+	return "\n" + note, nil
+}
+
+// definitionNeedsMaterialVolumeSign reports whether the task answers a volume
+// over added or removed material. A solid-state volume has no material sign, so
+// it leaves the conventions block unchanged.
+func definitionNeedsMaterialVolumeSign(definition iocontracts.TaskDefinition) bool {
+	if definition.AnswerMeaning != iocontracts.AnswerVolume {
+		return false
+	}
+	if definition.TargetCategory == iocontracts.TargetFeature {
+		return true
+	}
+	return definition.TargetCategory == iocontracts.TargetRegion && definition.TargetBinding.RegionSign != nil
+}
+
 // renderConventionNote returns the conditional convention sentences prefixed
 // with the line break that places them in the conventions block, or the empty
 // string when none applies. Every convention sentence belongs to that block
 // before the program text (prompt-content.md section 1.1): the multi-body state,
 // the region-material definition, the CadQuery workplane frame, the face-angle
-// rule, and the seam rule.
+// rule, and the seam rule. The material-volume sign sentence is a separate
+// placeholder of the same block, rendered by renderMaterialSignNote.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,

@@ -18,8 +18,8 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 14
-version: cadqa_prompt_v40
+schema_version: 15
+version: cadqa_prompt_v41
 
 namespaces:
   dataset:
@@ -233,7 +233,7 @@ namespaces:
       dataset.prompt_shell:
         variants:
           - |
-            Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of {{state_scope}}.{{convention_note}}
+            Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of {{state_scope}}.{{convention_note}}{{material_sign_note}}
 
             ```python
             {{program_text}}
@@ -247,6 +247,7 @@ namespaces:
         placeholders:
           state_scope: text
           convention_note: text
+          material_sign_note: text
           program_text: code
           question: text
           reference_set_preamble: text
@@ -298,6 +299,11 @@ namespaces:
       dataset.prompt_shell.face_angle_convention:
         variants:
           - "An angle between two planar faces is the angle between their outward normals; an angle between a planar face and a directed program axis is the angle between the face's outward normal and that axis. Only a planar face has a single outward normal, so a curved face is not part of an angle between faces or between a face and an axis."
+        placeholders: {}
+
+      dataset.prompt_shell.material_volume_sign:
+        variants:
+          - "The volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative."
         placeholders: {}
 
       dataset.prompt_shell.seam_convention:

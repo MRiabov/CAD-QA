@@ -148,6 +148,16 @@ target or reference renders no material sentence, and a CadQuery workplane-state
 answer renders both conditional sentences on their own lines in the order
 material words, then CadQuery workplane frame.
 
+`test_04_material_volume_sign_convention` — a feature volume and a region
+volume with a material sign each render "The volume of added or removed material
+is a positive magnitude. Only a material change is signed: added material is
+positive and removed material is negative." as the last sentence of the
+conventions block, before the program fence. A solid-state volume and a feature
+area render no such sentence. The rendered prompt never states the sentence
+after the program text, after the question, or inside the clue block; `05`
+refuses the same shape at release time
+(`test_05_material_volume_sign_convention`).
+
 `test_04_face_angle_convention` — a face target with a face–face or face–axis
 angle clue or answer renders "An angle between two planar faces is the angle
 between their outward normals; an angle between a planar face and a directed

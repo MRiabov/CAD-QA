@@ -38,6 +38,12 @@ const cadQueryWorkplaneFrameDefinitionPhrase = "A CadQuery workplane's x directi
 // it is refused (prompt-content.md section 1.1, DS-REQ-47).
 const regionMaterialDefinitionPhrase = "Added material is the material a CadQuery operation's result contains"
 
+// materialVolumeSignPhrase is the opening of the conditional material-volume
+// sign convention in the prompt preamble. A Volume prompt over added or removed
+// material without it can be answered with the operation's negative material
+// change, so it is refused (prompt-content.md section 1.1, DS-REQ-48).
+const materialVolumeSignPhrase = "The volume of added or removed material is a positive magnitude"
+
 // faceAngleDefinitionPhrase is the opening of the conditional face-angle
 // convention in the prompt preamble. A face–face or face–axis angle prompt
 // without it leaves the angle reading undefined, so it is refused
@@ -116,6 +122,9 @@ func validateRow(row iocontracts.ReleaseRow) error {
 		!strings.Contains(preamble, regionMaterialDefinitionPhrase) {
 		return fmt.Errorf("region target prompt has no material definition")
 	}
+	if materialVolumeSignRow(row) && !strings.Contains(preamble, materialVolumeSignPhrase) {
+		return fmt.Errorf("volume prompt over added or removed material has no material-volume sign convention")
+	}
 	if err := validateDecimalNotation(row); err != nil {
 		return err
 	}
@@ -153,6 +162,17 @@ func validateRow(row iocontracts.ReleaseRow) error {
 		}
 	}
 	return validateChoices(row)
+}
+
+// materialVolumeSignRow reports whether the row answers a volume over added or
+// removed material. A feature's volume is the volume of its removed region
+// (DS-REQ-48), and a region target always carries a material sign, so both need
+// the sign convention. A solid-state volume has no material sign.
+func materialVolumeSignRow(row iocontracts.ReleaseRow) bool {
+	if row.AnswerMeaning != iocontracts.AnswerVolume {
+		return false
+	}
+	return row.TargetCategory == iocontracts.TargetFeature || row.TargetCategory == iocontracts.TargetRegion
 }
 
 // faceAngleRow reports whether the row carries a face–face or face–axis angle

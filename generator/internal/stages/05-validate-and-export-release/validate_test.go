@@ -303,6 +303,59 @@ func TestRegionTargetPromptsRequireTheMaterialDefinition(t *testing.T) {
 	}
 }
 
+func TestVolumeOverMaterialPromptsRequireTheSignConvention(t *testing.T) {
+	materialDefinition := "\nAdded material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material."
+	sign := "\nThe volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative."
+	question := "What is the volume of the target removed material?"
+
+	for _, category := range []iocontracts.TargetCategory{
+		iocontracts.TargetFeature,
+		iocontracts.TargetRegion,
+	} {
+		row := fullExportRow()
+		row.TargetCategory = category
+		row.AnswerMeaning = iocontracts.AnswerVolume
+		conventions := ""
+		if category == iocontracts.TargetRegion {
+			conventions = materialDefinition
+		}
+		row.Prompt = promptWithConventions(conventions, question)
+		row.PromptSHA256 = sha256Text(row.Prompt)
+
+		if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "material-volume sign convention") {
+			t.Fatalf("%s volume prompt without the sign convention error = %v", category, err)
+		}
+
+		row.Prompt = promptWithConventions(conventions+sign, question)
+		row.PromptSHA256 = sha256Text(row.Prompt)
+		if err := validateRow(row); err != nil {
+			t.Fatalf("%s volume prompt with the sign convention: %v", category, err)
+		}
+
+		row.Prompt = promptWithConventions(conventions, question+"\n\n"+sign)
+		row.PromptSHA256 = sha256Text(row.Prompt)
+		if err := validateRow(row); err == nil || !strings.Contains(err.Error(), "material-volume sign convention") {
+			t.Fatalf("%s prompt with the sign convention after the program error = %v", category, err)
+		}
+	}
+
+	solidState := fullExportRow()
+	solidState.AnswerMeaning = iocontracts.AnswerVolume
+	solidState.Prompt = promptWithProgram("What is the volume of the final solid state?")
+	solidState.PromptSHA256 = sha256Text(solidState.Prompt)
+	if err := validateRow(solidState); err != nil {
+		t.Fatalf("solid-state volume was checked for the sign convention: %v", err)
+	}
+
+	featureArea := fullExportRow()
+	featureArea.TargetCategory = iocontracts.TargetFeature
+	featureArea.Prompt = promptWithProgram("What is the area of the target feature?")
+	featureArea.PromptSHA256 = sha256Text(featureArea.Prompt)
+	if err := validateRow(featureArea); err != nil {
+		t.Fatalf("feature area was checked for the sign convention: %v", err)
+	}
+}
+
 func TestFaceAnglePromptsRequireTheFaceAngleConvention(t *testing.T) {
 	row := fullExportRow()
 	row.TargetCategory = iocontracts.TargetFace

@@ -370,10 +370,7 @@ Schema version 11 added `dataset.clue.property.threshold.set` and
 set clue reads `Face R1 has an area ...` instead of the possessive target
 sentence. The CadQuery workplane-state template is retained for a face-derived
 workplane task; the program-stated frame form is rejected as a construction-only
-shortcut (`DS-REQ-49`). The material-volume sign note adds the
-`material_sign_note` placeholder and the
-`dataset.prompt_shell.material_volume_sign` template. That is a schema change,
-not a wording variant; the implementation is `UF-9`. Schema version 11 also adds
+shortcut (`DS-REQ-49`). Schema version 11 also adds
 the four rank label tables and the `removed_material_volume` metric row, the
 `dataset.clue.aggregation.extreme` and `dataset.clue.aggregation.rank` clue
 templates, the `dataset.reference.aggregated.extreme` and
@@ -429,7 +426,11 @@ addition and wording change, not a schema change, and ships as
 CadQuery operation adds/removes` to `a CadQuery operation's added/removed
 material`, because the definite mass noun can be read as the union of every
 operation's material. It is a wording change, not a schema change, and ships as
-`cadqa_prompt_v40`.
+`cadqa_prompt_v40`. Schema version 15 adds the `material_sign_note` placeholder
+and the `dataset.prompt_shell.material_volume_sign` template, rendered when a
+`Volume` answer is over added or removed material, so a feature's positive
+removed volume is not answered as the operation's negative material change
+(`prompt-content.md` §1.1, `DS-REQ-48`). It ships as `cadqa_prompt_v41`.
 
 ## 6. Templates and selection
 

@@ -333,7 +333,7 @@ func answerConvention(meaning iocontracts.AnswerMeaning) string {
 	case iocontracts.AnswerIdentity:
 		return "Which entity is the answer, returned as a multiple-choice label; the candidate is the entity ID and type for audit."
 	case iocontracts.AnswerVolume:
-		return "The volume of a solid state or region, in mm3."
+		return "The volume of a solid state, a feature, or a region, in mm3. The volume of added or removed material is a positive magnitude; not signed. Only a material change is signed: added material is positive and removed material is negative."
 	case iocontracts.AnswerArea:
 		return "The area of a face or CadQuery profile, in mm2."
 	case iocontracts.AnswerLength:

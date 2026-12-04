@@ -137,6 +137,85 @@ func Test04RegionMaterialConvention(t *testing.T) {
 	}
 }
 
+func Test04MaterialVolumeSignConvention(t *testing.T) {
+	dataset := testDataset(t)
+	want := "\nThe volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative."
+
+	feature := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetFeature,
+		AnswerMeaning:  iocontracts.AnswerVolume,
+	}
+	note, err := renderMaterialSignNote(dataset, feature, 0)
+	if err != nil {
+		t.Fatalf("feature volume sign convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("feature volume sign convention = %q, want %q", note, want)
+	}
+
+	removed := iocontracts.RegionRemoved
+	region := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetRegion,
+		TargetBinding:  iocontracts.TargetBinding{ValueKind: "entity", RegionSign: &removed},
+		AnswerMeaning:  iocontracts.AnswerVolume,
+	}
+	note, err = renderMaterialSignNote(dataset, region, 0)
+	if err != nil {
+		t.Fatalf("region volume sign convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("region volume sign convention = %q, want %q", note, want)
+	}
+
+	solidState := iocontracts.TaskDefinition{
+		TargetCategory: iocontracts.TargetSolidState,
+		AnswerMeaning:  iocontracts.AnswerVolume,
+	}
+	note, err = renderMaterialSignNote(dataset, solidState, 0)
+	if err != nil {
+		t.Fatalf("solid-state volume sign convention: %v", err)
+	}
+	if note != "" {
+		t.Fatalf("solid-state volume gained the material-volume sign sentence: %q", note)
+	}
+
+	featureArea := feature
+	featureArea.AnswerMeaning = iocontracts.AnswerArea
+	note, err = renderMaterialSignNote(dataset, featureArea, 0)
+	if err != nil {
+		t.Fatalf("feature area sign convention: %v", err)
+	}
+	if note != "" {
+		t.Fatalf("feature area gained the material-volume sign sentence: %q", note)
+	}
+}
+
+func Test04MaterialVolumeSignBeforeTheProgram(t *testing.T) {
+	dataset := testDataset(t)
+	definition := volumeDefinition()
+	definition.TaskID = "cadqatask:feature"
+	definition.TargetCategory = iocontracts.TargetFeature
+
+	row, err := project(definition, Input{
+		ReleaseSeed: 7,
+		ProgramText: map[string]string{definition.ProgramSHA256: testProgramText},
+	}, dataset)
+	if err != nil {
+		t.Fatalf("project feature volume: %v", err)
+	}
+
+	sign := "\nThe volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative.\n"
+	programFence := "\n\n```python\n"
+	signIndex := strings.Index(row.Prompt, sign)
+	fenceIndex := strings.Index(row.Prompt, programFence)
+	if signIndex < 0 || fenceIndex < 0 || signIndex > fenceIndex {
+		t.Fatalf("material-volume sign is not in the conventions block before the program:\n%s", row.Prompt)
+	}
+	if strings.Contains(row.Prompt[fenceIndex:], "positive magnitude") {
+		t.Fatalf("material-volume sign repeated after the program:\n%s", row.Prompt)
+	}
+}
+
 func Test04RegionPromptDefinesMaterialBeforeTheProgram(t *testing.T) {
 	dataset := testDataset(t)
 	definition := volumeDefinition()
@@ -154,7 +233,8 @@ func Test04RegionPromptDefinesMaterialBeforeTheProgram(t *testing.T) {
 	}
 
 	want := "Directions use the program frame: +x is right, +y is back, +z is up. Faces, edges, and vertices are those of the final solid state.\n" +
-		"Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.\n\n" +
+		"Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material.\n" +
+		"The volume of added or removed material is a positive magnitude. Only a material change is signed: added material is positive and removed material is negative.\n\n" +
 		"```python\n"
 	if !strings.HasPrefix(row.Prompt, want) {
 		t.Fatalf("region prompt does not open with the material definition:\n%s", row.Prompt)
