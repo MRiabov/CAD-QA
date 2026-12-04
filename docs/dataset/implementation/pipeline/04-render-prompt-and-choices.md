@@ -62,13 +62,6 @@ column, so it is written once.
 - Render a provenance clue's operation or CadQuery profile label from the typed
   expression with `dataset.provenance.operation_label` or `.profile_label`.
   `03b` stores no prose and no operation or profile graph ID.
-- A prompt that cites a program line renders
-  `dataset.prompt_shell.program_line_convention` as the last convention
-  sentence, so `program line <n>` counts blank lines and a multi-line statement
-  the same way the typed `source_line` does. The sentence is rendered when a
-  clue or choice fact carries a provenance expression, or when the state
-  sentence names an intermediate-state operation; every other prompt keeps the
-  conventions block unchanged.
 - Copy the typed answer value, tolerance, and answer evidence. `03b` construct
   task definitions already produced them, and `04` never re-serializes or
   recomputes an answer value.
@@ -175,7 +168,10 @@ binds no named set; the clue list is then one flat numbered list.
   `centroid X coordinate` is not rendered when the category is known.
 - A provenance clue's operation or CadQuery profile label is rendered from the
   typed expression by `dataset.provenance.operation_label` or `.profile_label`.
-  The label is definite because the expression names the program line.
+  The label names the method or the CadQuery profile kind; it never cites a
+  program line. The operation label is definite only when the program holds one
+  operation with that method, and indefinite otherwise; the CadQuery profile
+  label is always indefinite.
 - An identity choice description is `dataset.choice.fact.centroid` filled from
   the entry's `description_point`: the target category label, the category's
   `centroid_point` measure, and the three coordinates at the stated coordinate
@@ -261,10 +257,8 @@ placeholder forms, label tables, and validation rules are in
   names added or removed material, then from
   `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
   answer, then from `dataset.prompt_shell.seam_convention` for an edge or vertex
-  target, then from `dataset.prompt_shell.program_line_convention` when a clue
-  or choice fact cites a program line or the state sentence names an
-  intermediate-state operation, each on its own line; it is empty otherwise, and
-  the empty value leaves the conventions block byte-identical.
+  target, each on its own line; it is empty otherwise, and the empty value
+  leaves the conventions block byte-identical.
 - Each template has a stable ID and typed placeholders. `04` validates the file
   before rendering. A missing, extra, or untyped placeholder is a release
   defect, not a task rejection.
@@ -284,11 +278,9 @@ placeholder forms, label tables, and validation rules are in
   `convention_note`. The seam sentence is the third, selected when the target
   category is edge or vertex; it fills `convention_note` and says "not an edge"
   or "not a vertex" from `label.target_category` and its article. The
-  program-line sentence is the fourth, selected when a clue or choice fact cites
-  a program line or the state sentence names an intermediate-state operation.
-  The material-volume sign sentence is selected
-  when the answer is `Volume` over added or removed material; it fills
-  `material_sign_note` and is empty otherwise. None of them restates a question
+  material-volume sign sentence is selected when the answer is `Volume` over
+  added or removed material; it fills `material_sign_note` and is empty
+  otherwise. None of them restates a question
   or adds a task clue, and none appears after the program text.
 - The renderer collapses a run of three or more newlines to two, so an empty
   `choices` list leaves one blank line at the end of the prompt.

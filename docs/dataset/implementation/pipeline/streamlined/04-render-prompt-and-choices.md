@@ -64,10 +64,6 @@ TRANSFORM:
     `answer_meaning=volume` and the target is a feature or region with a
     material sign; fill `material_sign_note` with a leading line break, or empty
     otherwise
-  - program-line convention: `dataset.prompt_shell.program_line_convention`
-    when a clue or choice fact cites a program line, or the state sentence names
-    an intermediate-state operation; append the sentence to the same block on
-    its own line, or empty otherwise
   - question: `dataset.question.<answer_meaning>`
   - property clue: `dataset.clue.property.threshold` when the check has
     `threshold`, `dataset.clue.property.range` when it has `range`
@@ -121,7 +117,7 @@ TRANSFORM:
   without re-rounding
 - the conventions block's conditional sentences are joined with a line break:
   the material-word paragraph first, then the CadQuery workplane sentence, then
-  the seam sentence, then the program-line sentence
+  the seam sentence
 - render the question, the reference-set preamble, the clue block, and the
   choice list first; fill `dataset.prompt_shell` in this order: convention
   block, program text, question and preamble, clue block, choice list

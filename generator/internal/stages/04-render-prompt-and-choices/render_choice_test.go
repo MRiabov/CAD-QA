@@ -155,13 +155,13 @@ func TestChoiceFactRendersAProvenanceOperation(t *testing.T) {
 	fact := iocontracts.ChoiceFact{
 		ValueKind: "provenance",
 		Provenance: &iocontracts.ProvenanceCheck{
-			ValueKind: "operation", Method: stringPointer("box"), ProgramLine: 4,
+			ValueKind: "operation", Method: stringPointer("box"), Unique: true,
 		},
 	}
 
 	phrase := renderOneFact(t, dataset, iocontracts.TargetFace, fact)
 
-	want := "the face created by the box operation on program line 4"
+	want := "the face created by the box operation"
 	if phrase != want {
 		t.Fatalf("phrase = %q, want %q", phrase, want)
 	}
@@ -172,13 +172,13 @@ func TestChoiceFactRendersAProvenanceCadQueryProfile(t *testing.T) {
 	fact := iocontracts.ChoiceFact{
 		ValueKind: "provenance",
 		Provenance: &iocontracts.ProvenanceCheck{
-			ValueKind: "profile", CadQueryProfileKind: stringPointer("circle"), ProgramLine: 4,
+			ValueKind: "profile", CadQueryProfileKind: stringPointer("circle"),
 		},
 	}
 
 	phrase := renderOneFact(t, dataset, iocontracts.TargetFace, fact)
 
-	want := "the face built from the circular CadQuery profile on program line 4"
+	want := "the face built from a circular CadQuery profile"
 	if phrase != want {
 		t.Fatalf("phrase = %q, want %q", phrase, want)
 	}

@@ -58,8 +58,8 @@ edge whose length is greater than 10`.
 |---|---|---|---|
 | Aggregation | Extreme | `Among the remaining <categories>, choose the one with the <extreme> <metric>.` | Among the remaining faces, choose the one with the largest area. |
 | Aggregation | Rank | `Among the remaining <categories>, choose the one with the <ordinal> <direction> <metric>.` | Among the remaining faces, choose the one with the second largest area. |
-| Provenance | Operation | `The <target> was created by the <operation>.` | The target feature was created by a cutBlind operation. |
-| Provenance | CadQuery profile | `The <target> uses the <CadQuery profile>.` | The target feature uses a circular CadQuery profile. |
+| Provenance | Operation | `The <target> was created by <operation>.` | The target feature was created by the cutBlind operation. |
+| Provenance | CadQuery profile | `The <target> uses <CadQuery profile>.` | The target feature uses a circular CadQuery profile. |
 
 Aggregation is P1, so no aggregation template ships in the first release. The
 rank string names its ordering measurement and direction; the ordinal is

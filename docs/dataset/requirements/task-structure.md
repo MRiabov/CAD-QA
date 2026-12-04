@@ -164,12 +164,13 @@ Every task clue has one of these clue types:
 | Provenance | The task target was created by an operation or uses a CadQuery profile. | P1 |
 
 A provenance clue is single-valued: it names one operation or one CadQuery
-profile, has no clue reduction form, and binds no reference set. A set-derived
-provenance, such as "the operation that created the faces from clue 2", is not a
-reference form: it would derive a set of creating operations from the referenced
-set, which traverses from it rather than reading it. Q10 does not admit that
-step: a named reference set is read, not traversed, so a set-derived provenance
-does not ship.
+profile, has no clue reduction form, and binds no reference set. It names an
+operation by its method, or a CadQuery profile by its CadQuery profile kind; it
+never cites a program line or an operation order. A set-derived provenance, such
+as "the operation that created the faces from clue 2", is not a reference form:
+it would derive a set of creating operations from the referenced set, which
+traverses from it rather than reading it. Q10 does not admit that step: a named
+reference set is read, not traversed, so a set-derived provenance does not ship.
 
 A property clue has one of two shapes:
 

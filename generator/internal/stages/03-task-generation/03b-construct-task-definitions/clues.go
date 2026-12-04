@@ -420,20 +420,14 @@ func (g *graphView) provenanceMatches(entity uuid.UUID, check iocontracts.Proven
 		if !ok {
 			return false
 		}
-		return operation.OperationKind == derefText(check.OperationKind) &&
-			operation.Method == derefText(check.Method) &&
-			operation.Order == check.Order &&
-			operation.ProgramLine == check.ProgramLine
+		return operation.Method == derefText(check.Method)
 	case "profile":
 		for _, cadqueryProfile := range g.usedProfiles(entity) {
 			attributes := g.nodes[cadqueryProfile].Attributes.CadQueryProfile
-			operation, ok := g.creatingOperation(cadqueryProfile)
-			if !ok || attributes == nil {
+			if attributes == nil {
 				continue
 			}
-			if string(attributes.CadQueryProfileKind) == derefText(check.CadQueryProfileKind) &&
-				operation.Order == check.Order &&
-				operation.ProgramLine == check.ProgramLine {
+			if string(attributes.CadQueryProfileKind) == derefText(check.CadQueryProfileKind) {
 				return true
 			}
 		}

@@ -88,9 +88,9 @@ class AggregationCheck(BaseModel):
 class ReferenceBinding(BaseModel):
     """A clue's reference or relation object, reduced to how it names its set."""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    kind: str = Field(min_length=1)
+    binding_kind: str = Field(min_length=1, alias="kind")
     reference_set_label: str | None = None
     aggregation: AggregationCheck | None = None
 

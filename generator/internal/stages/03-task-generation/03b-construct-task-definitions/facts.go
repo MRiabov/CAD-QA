@@ -43,6 +43,15 @@ func factSpecs(graph *graphView, projection *projection) ([]factSpec, error) {
 func aggregationSpecs(graph *graphView, projection *projection) []factSpec {
 	specs := make([]factSpec, 0, 16)
 	for _, measurement := range aggregationMeasurements(projection.category) {
+		if projection.meaning == iocontracts.AnswerRank && measurement == projection.rankMeasurement {
+			// A rank answer reads the target's position in the penultimate
+			// answer candidate set, and its last clue identifies the target in
+			// that same set. An aggregation on the answer's ordering
+			// measurement would state that position through its ordinal and the
+			// set size, so it is not a fact a rank projection may use
+			// (task-structure.md section 2.2).
+			continue
+		}
 		values := make([]float64, 0, projection.size())
 		for _, row := range projection.rows {
 			value, ok := graph.orderingValue(row.entityKey, measurement)
@@ -257,66 +266,81 @@ func angleRelationSpecs(graph *graphView, projection *projection) []factSpec {
 	return specs
 }
 
-// provenanceSpecs builds provenance facts from the typed operation and CadQuery capabilityProfile
-// expressions the graph holds. An expression is a property of the
-// program, never a graph entity key (MC-99).
+// provenanceSpecs builds provenance facts from the typed operation and CadQuery
+// capabilityProfile expressions the graph holds. An expression is a property of
+// the program, never a graph entity key (MC-99) and never a program position: a
+// method name or a CadQuery profile kind, so the prompt names the operation or
+// CadQuery profile
+// without asking the reader to count lines. Two candidates whose expression
+// renders the same sentence share one fact.
 func provenanceSpecs(graph *graphView, projection *projection) []factSpec {
 	specs := make([]factSpec, 0, 8)
+	seen := map[string]struct{}{}
+	add := func(check iocontracts.ProvenanceCheck) {
+		key := check.ValueKind + ":" + derefText(check.Method) + ":" + derefText(check.CadQueryProfileKind) + ":" + strconv.FormatBool(check.Unique)
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		specs = append(specs, factSpec{
+			clueType: iocontracts.ClueProvenance,
+			check:    iocontracts.ClueCheck{Provenance: &check},
+		})
+	}
 	for _, candidate := range projection.rows {
 		entity := graph.nodes[candidate.entityKey]
 		if entity.OperationID != nil {
 			if operation, ok := graph.creatingOperation(entity.EntityKey); ok {
-				check := iocontracts.ProvenanceCheck{
-					ValueKind:     "operation",
-					Method:        pointerTo(operation.Method),
-					OperationKind: pointerTo(operation.OperationKind),
-					Order:         operation.Order,
-					ProgramLine:   operation.ProgramLine,
-				}
-				specs = append(specs, factSpec{
-					clueType: iocontracts.ClueProvenance,
-					check:    iocontracts.ClueCheck{Provenance: &check},
+				add(iocontracts.ProvenanceCheck{
+					ValueKind: "operation",
+					Method:    pointerTo(operation.Method),
+					Unique:    graph.operationMethodUnique(operation.Method),
 				})
 			}
 		}
 		if entity.EntityType == iocontracts.CADGraphEntityCadQueryProfile {
 			if cadqueryProfile, ok := graph.cadqueryProfileExpression(entity.EntityKey); ok {
-				specs = append(specs, factSpec{
-					clueType: iocontracts.ClueProvenance,
-					check:    iocontracts.ClueCheck{Provenance: &cadqueryProfile},
-				})
+				add(cadqueryProfile)
 			}
 		}
 		for _, cadqueryProfileKey := range graph.targets(entity.EntityKey, iocontracts.RelUses) {
 			if cadqueryProfile, ok := graph.cadqueryProfileExpression(cadqueryProfileKey); ok {
-				specs = append(specs, factSpec{
-					clueType: iocontracts.ClueProvenance,
-					check:    iocontracts.ClueCheck{Provenance: &cadqueryProfile},
-				})
+				add(cadqueryProfile)
 			}
 		}
 	}
 	return specs
 }
 
-// cadqueryProfileExpression builds a CadQuery capabilityProfile expression. An `other`
-// CadQuery capabilityProfile has no label in prompts.yaml, so it cannot be a clue; the
-// renderer rejects it and the task is a render-time task defect, matching the
-// rule for face values.
+// operationMethodUnique reports whether the program holds exactly one operation
+// with the method, so the provenance label can take the definite article.
+func (g *graphView) operationMethodUnique(method string) bool {
+	count := 0
+	for _, candidate := range g.byEntityType[iocontracts.CADGraphEntityOperation] {
+		operation := g.nodes[candidate].Attributes.Operation
+		if operation == nil || operation.Method != method {
+			continue
+		}
+		count++
+		if count > 1 {
+			return false
+		}
+	}
+	return count == 1
+}
+
+// cadqueryProfileExpression builds a CadQuery capabilityProfile expression. An
+// `other` CadQuery capabilityProfile has no label in prompts.yaml, so it cannot
+// be a clue; the renderer rejects it and the task is a render-time task defect,
+// matching the rule for face values.
 func (g *graphView) cadqueryProfileExpression(entity uuid.UUID) (iocontracts.ProvenanceCheck, bool) {
 	attributes := g.nodes[entity].Attributes.CadQueryProfile
 	if attributes == nil || !iocontracts.LabeledCadQueryProfileKind(attributes.CadQueryProfileKind) {
 		return iocontracts.ProvenanceCheck{}, false
 	}
-	operation, ok := g.creatingOperation(entity)
-	if !ok {
-		return iocontracts.ProvenanceCheck{}, false
-	}
 	return iocontracts.ProvenanceCheck{
 		ValueKind:           "profile",
 		CadQueryProfileKind: pointerTo(string(attributes.CadQueryProfileKind)),
-		Order:               operation.Order,
-		ProgramLine:         operation.ProgramLine,
 	}, true
 }
 

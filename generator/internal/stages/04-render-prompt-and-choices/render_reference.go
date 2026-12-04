@@ -40,8 +40,8 @@ func stateScopePhrase(dataset iocontracts.PromptNamespace, definition iocontract
 			return "", errors.New("an intermediate-state task names no state operation")
 		}
 		values := map[string]placeholderValue{
-			"method": textValue(definition.StateOperation.Method),
-			"line":   integerValue(definition.StateOperation.ProgramLine),
+			"article": textValue("the"),
+			"method":  textValue(definition.StateOperation.Method),
 		}
 		template, ok := dataset.Templates["dataset.provenance.operation_label"]
 		if !ok {
@@ -80,12 +80,6 @@ const cadQueryWorkplaneConventionTemplateID = "dataset.prompt_shell.workplane_co
 // 1.1, DS-REQ-47).
 const regionMaterialConventionTemplateID = "dataset.prompt_shell.region_material_convention"
 
-// programLineConventionTemplateID is the conditional sentence that defines how
-// a program line citation is counted. A clue that names a program line is
-// ambiguous when the program has blank lines, so the prompt states the
-// one-based convention before the program text (prompt-content.md section 1.1).
-const programLineConventionTemplateID = "dataset.prompt_shell.program_line_convention"
-
 // seamConventionTemplateID is the conditional sentence that states a
 // curved surface's seam is not an edge or a vertex of the solid. An edge and a
 // vertex target carry it, and it is rendered in the conventions block before the
@@ -96,8 +90,7 @@ const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
 // with the line break that places them in the conventions block, or the empty
 // string when none applies. Every convention sentence belongs to that block
 // before the program text (prompt-content.md section 1.1): the region-material
-// definition, the CadQuery workplane frame, the seam rule, and the program-line
-// counting convention.
+// definition, the CadQuery workplane frame, and the seam rule.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
@@ -136,40 +129,10 @@ func renderConventionNote(
 		}
 		notes = append(notes, note)
 	}
-	if definitionNamesProgramLine(definition) {
-		note, err := renderConventionTemplate(dataset, programLineConventionTemplateID, seed, nil)
-		if err != nil {
-			return "", err
-		}
-		notes = append(notes, note)
-	}
 	if len(notes) == 0 {
 		return "", nil
 	}
 	return "\n" + strings.Join(notes, "\n"), nil
-}
-
-// definitionNamesProgramLine reports whether the prompt cites a program line.
-// A provenance clue and an intermediate-state question both render the line
-// through the operation or profile label, and a multiple-choice fact may cite
-// one too.
-func definitionNamesProgramLine(definition iocontracts.TaskDefinition) bool {
-	if definition.StateOperation != nil {
-		return true
-	}
-	for _, clue := range definition.TaskClues {
-		if clue.Check.Provenance != nil {
-			return true
-		}
-	}
-	for _, entry := range definition.ChoicePool {
-		for _, fact := range entry.DistinguishingFacts {
-			if fact.Provenance != nil {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func renderConventionTemplate(

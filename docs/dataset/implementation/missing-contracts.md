@@ -284,12 +284,11 @@ closed in the 2026-11-25 benchmark-program-set pass.
   pair answer reads, is covered by `definition_sha256`, and a missing or empty
   reference is `answer_reference_missing`. The typed-model doc, identity doc,
   resolver, test doc, and oracle README agree.
-- `MC-99` — a provenance clue carries a typed operation or CadQuery profile
-  expression (method, operation kind, order, program line, or profile kind),
-  never a graph entity ID. `04` renders the label from
-  `dataset.provenance.operation_label` / `.profile_label`; `prompts.yaml` and
-  `prompt-templates.md` declare them. The dead `BindingRef` provenance field is
-  removed.
+- `MC-99` — a provenance clue carries a typed operation method or CadQuery
+  profile kind, never a graph entity ID, an operation order, or a program line.
+  `04` renders the label from `dataset.provenance.operation_label` /
+  `.profile_label`; `prompts.yaml` and `prompt-templates.md` declare them. The
+  dead `BindingRef` provenance field is removed.
 - `MC-100` — the four construction constants join the same scope-constants
   record, and yield is defined in `scope-constants.md` §5: accepted definitions
   per program, per family, and per step count on a 50–100-program draw, with

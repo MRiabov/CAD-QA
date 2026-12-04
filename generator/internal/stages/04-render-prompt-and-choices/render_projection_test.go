@@ -87,7 +87,7 @@ func TestStateScopePhraseNamesTheTaskScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("intermediate state phrase: %v", err)
 	}
-	if phrase != "the solid state after the cutBlind operation on program line 12" {
+	if phrase != "the solid state after the cutBlind operation" {
 		t.Fatalf("intermediate state phrase = %q", phrase)
 	}
 	definition.StateScope = iocontracts.StateScope("other")

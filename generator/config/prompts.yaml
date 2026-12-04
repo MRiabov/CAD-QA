@@ -18,7 +18,7 @@
 # copy bumps `version`; a comment-only edit changes the file hash but not
 # `version`. A structural change bumps `schema_version` and `version`.
 
-schema_version: 13
+schema_version: 14
 version: cadqa_prompt_v37
 
 namespaces:
@@ -286,11 +286,6 @@ namespaces:
       dataset.prompt_shell.workplane_convention:
         variants:
           - "A CadQuery workplane's x direction is its local +x axis; its origin, x direction, and normal are in the program frame."
-        placeholders: {}
-
-      dataset.prompt_shell.program_line_convention:
-        variants:
-          - "Program lines are numbered from 1, counting blank lines; a statement that spans several lines is cited by its first line."
         placeholders: {}
 
       dataset.prompt_shell.seam_convention:
@@ -591,17 +586,16 @@ namespaces:
 
       dataset.provenance.operation_label:
         variants:
-          - "the {{method}} operation on program line {{line}}"
+          - "{{article}} {{method}} operation"
         placeholders:
+          article: text
           method: text
-          line: integer
 
       dataset.provenance.profile_label:
         variants:
-          - "the {{profile_kind_label}} CadQuery profile on program line {{line}}"
+          - "a {{profile_kind_label}} CadQuery profile"
         placeholders:
           profile_kind_label: label.cadquery_profile_kind
-          line: integer
 
       dataset.choice.fact.categorical.face_surface_kind:
         variants:

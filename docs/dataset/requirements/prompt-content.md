@@ -63,7 +63,6 @@ that repeats a convention or states it anywhere else is a render defect.
 | CadQuery workplane local x direction | the answer meaning is `CadQuery workplane state` |
 | material-volume sign | the answer meaning is `Volume` and the target is a feature or a region with a material sign |
 | seam rule | the target category is edge or vertex (section 1.2) |
-| program-line counting | a task clue or a choice fact cites a program line, or the state sentence names the operation that produced an intermediate state |
 
 A sentence whose condition does not hold is absent, not shortened, and no
 conditional sentence ever restates the fixed frame or the question. The
@@ -102,19 +101,13 @@ frame's `+x` is not assumed. The question then names the three components
 without restating the definition. The sentence is retained for the face-derived
 workplane form; the program-stated form is rejected (`DS-REQ-49`).
 
-**Program-line citations.** A prompt that cites a program line adds one
-sentence to the same conventions block:
-
-> Program lines are numbered from 1, counting blank lines; a statement that
-> spans several lines is cited by its first line.
-
-The sentence is rendered when a task clue or a choice fact names a program
-line, or when the state sentence names the operation that produced an
-intermediate state. It makes a line number like `program line 29` unambiguous
-when the program contains a blank line or a multi-line statement, and it uses
-the same one-based convention the typed `source_line` records
-([`glossary.md`](../../glossary.md#program-line)). A prompt with no line
-citation keeps the block unchanged.
+**No program-line citations.** A prompt never cites a program line. A provenance
+clue names an operation by its method or a CadQuery profile by its CadQuery
+profile kind, and an intermediate state is named by the operation that produced
+it, not by a line number. The program text is present only as the executable
+program; the reader is not asked to count blank lines or resolve a multi-line
+statement. A provenance label therefore reads like "the `cutBlind` operation" or
+"a circular CadQuery profile", never "on program line 29".
 
 **Material words.** A prompt that names a region target or a region reference
 adds the material-words paragraph to the same conventions block:

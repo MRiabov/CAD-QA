@@ -39,8 +39,14 @@ import (
 // the tasks those forms produce. Version 17 filtered a named-set reader whose
 // declaration printed the answer value; that filter was a false positive
 // (DS-ADR-29), so version 18 restores the v16 reader set and leaves the answer
-// scan advisory in 05.
-const ConstructorVersion = "03b-m3-v18"
+// scan advisory in 05. Version 19 drops the program-line and operation-order
+// fields from a provenance expression: a provenance clue names an operation by
+// its method or a CadQuery profile by its CadQuery profile kind, so a v18
+// definition can carry
+// order and source_line fields the renderer no longer reads. It also refuses an
+// aggregation on a rank answer's own ordering measurement
+// (task-structure.md section 2.2).
+const ConstructorVersion = "03b-m3-v19"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -49,10 +55,10 @@ const ConstructorVersion = "03b-m3-v18"
 // (search, validity gates, serialization) bumps ConstructorVersion alone and a
 // declared invalidation rule decides which units recompute. A vocabulary change
 // bumps both constants, as TG-13 requires.
-const ConstructorVocabularyVersion = "03b-vocabulary-v6"
+const ConstructorVocabularyVersion = "03b-vocabulary-v7"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
-const TaskDefinitionSchemaVersion = "cadqa-task-v4"
+const TaskDefinitionSchemaVersion = "cadqa-task-v5"
 
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v1"

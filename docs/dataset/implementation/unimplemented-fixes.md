@@ -397,3 +397,33 @@ rule.
 `family-split-registry.parquet`. The fix either pins the previous assignment on
 any re-derivation that finds an existing plan or advances the plan version
 instead of rewriting one.
+
+### UF-21 — A feature's `uses` profiles include every ancestor's profile
+
+**Owner docs:**
+[`graph-completeness.md`](pipeline/extraction/graph-completeness.md) (`uses` is
+one per profile the operation reads) and
+[`graph-construction.md`](pipeline/extraction/graph-construction.md#program-and-provenance).
+**Status:** open.
+
+`02c`'s `operationChain` walks the receiver variable chain to the first
+`Workplane` and records every CadQuery profile on the chain as a feature `uses`
+CadQuery profile. The contract is the CadQuery profile the operation consumes:
+the pending sketch that ends when the solid-producing operation consumes it. A
+`cutThruAll` on a face of a block therefore uses both its own `rect(32, 6)` and
+the block's `rect(87, 35)`, and a `hole` on that face uses the block's CadQuery
+profile although it consumes only a point set. A provenance clue that names a
+CadQuery profile kind then matches a feature that did not use a CadQuery profile
+of its own.
+
+**Observed.** In the 2026-12-04 P1 mixed run, the feature task on
+`cadqaprog:2159330876400ef1173ca19b1bfcc7791b0f0a2e4c6cb31cb21a7001694b558e`
+cited the rectangular CadQuery profile of the added block for a slot cut from
+its own rectangle, and both remaining features matched that CadQuery profile.
+The release label also cited a program line; that label is removed, but the
+relation is still over-broad.
+
+**Verification.** A feature has a `uses` relation only to the CadQuery
+profile(s) its operation consumes; a second-level feature has no `uses` relation
+to a first-level profile; and `feature-clipped-cutblind-provenance` and
+`feature-clipped-circle-cadquery-profile-provenance` still construct.

@@ -104,17 +104,14 @@ single hit.
 
 `test_04_provenance_label` — a provenance clue's typed operation or a CadQuery
 profile expression renders `dataset.provenance.operation_label` or
-`.profile_label` with the method or CadQuery profile kind and its program line.
-A check that carries an operation or a CadQuery profile graph ID is a schema
-error, not a rendered phrase.
-
-`test_04_program_line_convention` — a prompt whose clue or choice fact cites a
-program line renders
-`Program lines are numbered from 1, counting blank lines; a statement that spans
-several lines is cited by its first line.` as the last sentence of the
-conventions block, before the fenced program. A prompt with no line citation
-keeps the conventions block unchanged. `Test04ProgramLineConvention` and
-`Test04ProgramLineConventionPrecedesTheProgram` implement the check.
+`.profile_label` with the method or CadQuery profile kind, never a program
+line. The operation label is definite only when the program holds one operation
+with the method and indefinite otherwise; the CadQuery profile label is always
+indefinite. A check that carries an operation or a CadQuery profile graph ID or
+a program line is a schema error, not a rendered phrase.
+`TestClueRendersAProvenanceOperation`,
+`TestClueRendersAnIndefiniteProvenanceOperation`, and
+`TestClueRendersAProvenanceCadQueryProfile` implement the check.
 
 `test_04_position_parameter` — a Position question renders the
 `label.position_parameter` entry for the `point_kind`, never the coordinates, so

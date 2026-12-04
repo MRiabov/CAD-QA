@@ -49,7 +49,7 @@ this contract.
 A minimal file looks like this:
 
 ```yaml
-schema_version: 13
+schema_version: 14
 version: cadqa_prompt_v37
 
 namespaces:
@@ -180,9 +180,11 @@ no template is a render-time task defect; `04` does not fall back to an
 identifier.
 
 A `text` placeholder that names an entity is a full noun phrase with its
-determiner, for example `the box operation` or `the circular CadQuery profile`.
+determiner, for example `the box operation` or `a circular CadQuery profile`.
 For a provenance label, `04` renders the noun phrase from the typed expression;
-it does not invent one.
+it does not invent one. The operation label's article is the definite `the` when
+the program holds one operation with the expression's method and the indefinite
+`a` or `an` otherwise; the CadQuery profile label is always indefinite.
 
 The determiner follows what the description selects. It is definite only when
 the description selects exactly one element of that category in the program, as
@@ -401,9 +403,14 @@ are unchanged, so this is a wording change, not a schema change
 (`prompt-content.md` §1.1, `DS-REQ-47`). The reference-set preamble names the
 sets as references the task needs to find the target, so it no longer claims
 they are not the target; a set's members may include the target, and the claim
-was false whenever one did. The template IDs and placeholders are unchanged, so
-the prompt version became `cadqa_prompt_v37` and this is a wording change, not a
-schema change (`prompt-content.md` §4.3).
+was false whenever one did. That is a wording change, not a schema change
+(`prompt-content.md` §4.3). Schema version 14 removes
+`dataset.prompt_shell.program_line_convention`, so no prompt cites a program
+line. The provenance labels now name an operation by its method or a CadQuery
+profile by its CadQuery profile kind: the operation label takes an `article`
+placeholder and is definite only when the program holds one operation with that
+method, and the CadQuery profile label is indefinite. Both changes ship in
+`cadqa_prompt_v37`.
 
 ## 6. Templates and selection
 
@@ -416,7 +423,6 @@ field. The selection is deterministic; it does not use an LLM.
 | Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, seam rule | `dataset.prompt_shell.seam_convention` | The target category is `edge` or `vertex`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. `article` is `an` for an edge and `a` for a vertex, and `category_label` is the target category's `label.target_category` row, so the sentence says "not an edge" or "not a vertex". |
-| Frame convention note, program-line counting | `dataset.prompt_shell.program_line_convention` | A clue or choice fact carries a provenance expression, or the state sentence names an intermediate-state operation; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Material-volume sign note | `dataset.prompt_shell.material_volume_sign` | `answer_meaning=volume` and the target is a feature or a region with a material sign; the rendered sentence fills `material_sign_note` with a leading line break, and the placeholder is empty otherwise. |
 | Reference-set preamble, one set | `dataset.reference_set.preamble.one` | The definition binds exactly one named reference set; `reference_set` is the capitalized set phrase and `category_label` is the set's `label.target_category` row. |
 | Reference-set preamble, several sets | `dataset.reference_set.preamble.many` | The definition binds more than one named reference set; `reference_sets` is the joined list and `category_label_plural` is the first set's `label.category_plural` row. |
@@ -442,8 +448,8 @@ field. The selection is deterministic; it does not use an LLM.
 | Aggregated named-set reference, rank | `dataset.reference.aggregated.named_set.rank` | The same with `aggregation_kind=rank`. |
 | Provenance clue, operation | `dataset.clue.provenance.operation` | `clue_type=provenance`, check has the typed `operation` expression. |
 | Provenance clue, CadQuery profile | `dataset.clue.provenance.profile` | `clue_type=provenance`, check has the typed `cadquery_profile` expression. |
-| Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text. |
-| CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text. |
+| Operation label | `dataset.provenance.operation_label` | The provenance clue's `operation` expression; `04` builds the `operation_label` text and chooses the definite or indefinite article from the expression. |
+| CadQuery profile label | `dataset.provenance.profile_label` | The provenance clue's `cadquery_profile` expression; `04` builds the `profile_label` text, always indefinite. |
 | Choice description | `dataset.choice.description` | `answer_format=multiple_choice`; once per choice, after its description is rendered. |
 | Choice description, identity centroid | `dataset.choice.fact.centroid` | `answer_meaning=identity`; the entry's `description_point` at the stated coordinate precision, with the category's `centroid_point` measure. |
 | Choice fact, face position | `dataset.choice.fact.categorical.position` | `ChoiceFact.categorical` with feature `position`. |

@@ -57,7 +57,9 @@ six faces and answers 3; the one-clue record uses the whole state as its
 penultimate set. A ranked set outside 2–10, a rank whose neighbour is inside the
 clear-case margin, and a one-face set are rejected. The evidence names every
 ranked member and its ordering measurement, and the answer-equivalent set is the
-identified target. A set-to-set rank filter is not a supported clue.
+identified target. A set-to-set rank filter is not a supported clue, and the
+last clue is not an aggregation on the answer's ordering measurement: its
+ordinal and the penultimate set's size would state the answer position.
 
 `test_03b_membership_uses_the_probe` — a membership task's `answer_parameter` is
 the probe point, the answer is the probe classification, and the evidence
@@ -97,11 +99,11 @@ stored `edge_count`, and the question renders `edges`, not `faces`. A solid
 state still reads `face_count` and a CadQuery selector result `selected_count`.
 
 `test_03b_provenance_expression` — a provenance clue's check carries a typed
-operation or CadQuery profile expression (method, order, program line, or
-CadQuery profile predicate kind), never an operation or CadQuery profile graph
-ID. The clue matches the candidate created by exactly that expression, `04`
-renders the label from `dataset.provenance.operation_label` or `.profile_label`,
-and a definition that stores an ID is a schema error.
+operation method or CadQuery profile kind, never an operation or CadQuery
+profile graph ID, an operation order, or a program line. The clue matches every
+candidate with that expression, `04` renders the label from
+`dataset.provenance.operation_label` or `.profile_label`, and a definition that
+stores an ID or a position is a schema error.
 
 **TDD pin:** pins the choice pool, answer uniqueness, membership and position
 parameters, `same_answer`, the pair-answer reference clue, and the provenance
@@ -118,7 +120,7 @@ expression before `03b` exists.
 | `test_03b_choice_set_shortcut` | `Test03bChoicePoolRejectsCoordinateAggregation` covers an identity pool with a coordinate aggregation (rejected) and an area aggregation (accepted); `Test03bChoicePoolRejectsCoordinateProperty` covers a last coordinate property (rejected), a non-coordinate property (accepted), and an earlier non-discriminating coordinate property (accepted). |
 | `test_03b_choice_fact_rendering` | the fact construction is covered here; the template rendering is `04` work and its test is `TestChoiceFactRenders*` in `04` render prompt and choices (`P0-W6a`). |
 | `test_03b_answer_uniqueness` | `Test03bTaskConstructionOracleRecords` asserts every record's answer-equivalent set agrees under `same_answer` and that an identity answer holds one entity; `Test03bValidityRecordIsComplete` covers the `answer_unique` check. |
-| `test_03b_rank_answer_penultimate_set` | `Test03bRankAnswerUsesThePenultimateSet` pins the penultimate rank and the one-face rejection; `Test03bRankAnswerRejectsATiedPosition` pins the clear-case margin; `Test03bRankSearchKeepsThePenultimateSet` pins the P1 search's rank-aware necessity; `Test03bP1TaskConstructionOracleRecords` constructs `face-rank-by-area-two-clue` and `face-rank-by-area`. |
+| `test_03b_rank_answer_penultimate_set` | `Test03bRankAnswerUsesThePenultimateSet` pins the penultimate rank and the one-face rejection; `Test03bRankAnswerRejectsATiedPosition` pins the clear-case margin; `Test03bRankSearchKeepsThePenultimateSet` pins the P1 search's rank-aware necessity; `Test03bRankFactsExcludeTheAnswerMeasurementAggregation` pins the no-own-ordering-aggregation rule and `Test03bFeatureRankChainDoesNotEndInAVolumeAggregation` pins the reviewed feature chain; `Test03bP1TaskConstructionOracleRecords` constructs `face-rank-by-area-two-clue` and `face-rank-by-area`. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
 | `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |

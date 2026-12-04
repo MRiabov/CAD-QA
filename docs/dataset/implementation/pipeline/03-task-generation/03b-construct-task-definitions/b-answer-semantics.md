@@ -280,7 +280,12 @@ and the set size and the ranked set holds 2–10 entities. The question names th
 set ("of the faces that remain before the last clue") and the order, so every
 input is stated. The answer is never a rank of the whole final state: with
 several clues that set is larger than the ranked set, and ranking it asks for
-work the clues did not require (`task-structure.md` section 2.2).
+work the clues did not require (`task-structure.md` section 2.2). The last clue
+is not an aggregation on the answer's own ordering measurement: that clue would
+select the target by the scalar the answer orders, so its ordinal and the
+penultimate set's size would state the answer position without reading the
+shape. An aggregation on another measurement may identify the target, because
+the answer's ordering measurement is still unstated.
 
 The answer parameter is `rank`, carrying the ordering measurement and the
 direction. The evidence names every ranked member and its ordering measurement,

@@ -487,17 +487,20 @@ type AggregationCheck struct {
 	Extreme         *string `json:"extreme"          parquet:"extreme,optional"`
 }
 
-// ProvenanceCheck names the operation or CadQuery profile that produced the
-// subject by its typed expression, never by a graph entity key (MC-99). The
-// expression fields are the ones the operation and profile nodes carry, so the
-// constructor can match the expression to the graph and `04` can render it.
+// ProvenanceCheck names the operation that produced the subject by its method,
+// or the CadQuery profile the subject uses by its CadQuery profile kind, never
+// by a graph entity key (MC-99) and never by a program position. The expression
+// is what the prompt says: a method name or a CadQuery profile kind, not a line
+// the reader must count.
 type ProvenanceCheck struct {
 	ValueKind           string  `json:"kind"                 parquet:"kind"`
 	Method              *string `json:"method"               parquet:"method,optional"`
-	OperationKind       *string `json:"operation_kind"       parquet:"operation_kind,optional"`
 	CadQueryProfileKind *string `json:"profile_kind"         parquet:"profile_kind,optional"`
-	Order               int64   `json:"order"                parquet:"order"`
-	ProgramLine         int64   `json:"source_line"          parquet:"source_line"`
+	// Unique is true when the program holds exactly one operation with this
+	// method, so the prompt can say "the cutBlind operation". A program with
+	// several says "a cutBlind operation", because the expression names the
+	// method, not one operation. A CadQuery profile label is always indefinite.
+	Unique bool `json:"unique" parquet:"unique"`
 }
 
 // ClueCheck is a tagged union of clue checks.

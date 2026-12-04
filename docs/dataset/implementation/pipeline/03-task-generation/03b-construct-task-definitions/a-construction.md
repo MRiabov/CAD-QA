@@ -229,7 +229,7 @@ The typed check variants are:
 | Relation | `relation_type`, `direction` (`object_to_subject` or `subject_to_object`), `object`; or the derived `angle` predicate, `comparator`, `threshold`, `object`. |
 | Comparison | `measurement`, `comparator`, `reference`. |
 | Aggregation | `scope`, `aggregation_kind`, `measurement`, `rank` or extreme. |
-| Provenance | a typed operation expression (`method`, `operation_kind`, `order`, `program_line`) or CadQuery profile expression (`profile_kind`, `order`, `program_line`). It never stores an operation or CadQuery profile graph ID. |
+| Provenance | a typed operation expression (`method`) or CadQuery profile expression (`profile_kind`). It never stores an operation or CadQuery profile graph ID, an operation order, or a program line. |
 
 Every task clue records `before_count` and `after_count`, and the definition is
 rejected when `after` is not smaller than `before` (`clue_narrows`).

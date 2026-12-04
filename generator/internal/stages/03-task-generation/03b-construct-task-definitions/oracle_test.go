@@ -800,11 +800,9 @@ func oracleProvenanceCheck(graph *graphView, check taskOracleCheck) (*iocontract
 			return nil, fmt.Errorf("the operation descriptor has no operation attributes")
 		}
 		return &iocontracts.ProvenanceCheck{
-			ValueKind:     "operation",
-			Method:        &operation.Method,
-			OperationKind: &operation.OperationKind,
-			Order:         operation.Order,
-			ProgramLine:   operation.ProgramLine,
+			ValueKind: "operation",
+			Method:    &operation.Method,
+			Unique:    graph.operationMethodUnique(operation.Method),
 		}, nil
 	}
 	if check.CadQueryProfile != nil {
@@ -871,28 +869,10 @@ func oracleDescriptorMatches(graph *graphView, entity iocontracts.CADGraphEntity
 			if entity.Attributes.SolidState == nil || fmt.Sprintf("%t", entity.Attributes.SolidState.IsFinal) != value {
 				return false
 			}
-		case "method", "operation_kind", "source_line", "order":
+		case "method":
 			operation, ok := graph.creatingOperation(entity.EntityKey)
-			if !ok {
+			if !ok || operation.Method != value {
 				return false
-			}
-			switch key {
-			case "method":
-				if operation.Method != value {
-					return false
-				}
-			case "operation_kind":
-				if operation.OperationKind != value {
-					return false
-				}
-			case "source_line":
-				if fmt.Sprintf("%d", operation.ProgramLine) != value {
-					return false
-				}
-			case "order":
-				if fmt.Sprintf("%d", operation.Order) != value {
-					return false
-				}
 			}
 		case "profile_kind", "kind":
 			if entity.Attributes.CadQueryProfile == nil || string(entity.Attributes.CadQueryProfile.CadQueryProfileKind) != value {

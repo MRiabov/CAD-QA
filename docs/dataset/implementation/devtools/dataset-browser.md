@@ -207,11 +207,11 @@ reference comes from the reference rows the definition recorded, and the
 comparison that picks its closest member reads the graph's
 `measurements.parquet`, which sits beside `nodes.parquet` in each `02c` part.
 
-The Program and Full prompt panels render a line number gutter for the program,
-and the line a provenance clue cites is highlighted, so `program line 29` is
-visible without counting blank lines. A gold record keeps its own clue chain
-because the record carries the statements; a release row has no statement field,
-so it never invents one.
+The Program and Full prompt panels render a line number gutter for the program.
+A provenance clue never cites a program line, so the gutter carries no
+provenance highlight; it exists only to read the program. A gold record keeps
+its own clue chain because the record carries the statements; a release row has
+no statement field, so it never invents one.
 
 The scene reads the definition's `choice_pool` too and badges each
 multiple-choice option with its letter at the entity the option names. The

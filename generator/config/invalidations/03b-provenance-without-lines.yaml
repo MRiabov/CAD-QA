@@ -1,0 +1,14 @@
+schema_version: 1
+id: 03b-provenance-without-lines
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v18
+  to: 03b-m3-v19
+when:
+  all: true
+reason: >-
+  v19 drops the program-line and operation-order fields from a provenance
+  expression and refuses an aggregation on a rank answer's own ordering
+  measurement, so a v18 definition can carry a clue the v19 constructor would
+  not emit. A v18 dev entry must be constructed again.

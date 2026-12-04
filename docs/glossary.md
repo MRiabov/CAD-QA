@@ -101,9 +101,11 @@ One CadQuery program the benchmark draws from. `In code:` `SourceRecord`.
 ### Program line
 
 A one-based physical line of the normalized CadQuery program, counted from the
-first line and including blank lines. A statement that spans several lines is
-cited by its first line. `In code:` `source_line` on an operation or a CadQuery
-profile.
+first line and including blank lines. It is extraction evidence, not a prompt
+reference: no task clue, question, or choice cites a program line, and a
+provenance clue names an operation by its method or a CadQuery profile by its
+kind (`task-structure.md` §2.2). `In code:` `source_line` on an operation or a
+CadQuery profile.
 
 ---
 

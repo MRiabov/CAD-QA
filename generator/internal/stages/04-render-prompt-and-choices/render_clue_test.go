@@ -197,16 +197,29 @@ func TestClueRendersAComparison(t *testing.T) {
 func TestClueRendersAProvenanceOperation(t *testing.T) {
 	dataset := testDataset(t)
 	clue := targetClue(iocontracts.ClueCheck{Provenance: &iocontracts.ProvenanceCheck{
-		ValueKind:     "operation",
-		Method:        stringPointer("box"),
-		OperationKind: stringPointer("construction"),
-		Order:         1,
-		ProgramLine:   4,
+		ValueKind: "operation",
+		Method:    stringPointer("box"),
+		Unique:    true,
 	}}, 0)
 
 	rendered := renderOneClue(t, dataset, iocontracts.TargetFace, clue)
 
-	want := "The target face was created by the box operation on program line 4."
+	want := "The target face was created by the box operation."
+	if rendered != want {
+		t.Fatalf("clue = %q, want %q", rendered, want)
+	}
+}
+
+func TestClueRendersAnIndefiniteProvenanceOperation(t *testing.T) {
+	dataset := testDataset(t)
+	clue := targetClue(iocontracts.ClueCheck{Provenance: &iocontracts.ProvenanceCheck{
+		ValueKind: "operation",
+		Method:    stringPointer("cutThruAll"),
+	}}, 0)
+
+	rendered := renderOneClue(t, dataset, iocontracts.TargetFeature, clue)
+
+	want := "The target feature was created by a cutThruAll operation."
 	if rendered != want {
 		t.Fatalf("clue = %q, want %q", rendered, want)
 	}
@@ -217,13 +230,11 @@ func TestClueRendersAProvenanceCadQueryProfile(t *testing.T) {
 	clue := targetClue(iocontracts.ClueCheck{Provenance: &iocontracts.ProvenanceCheck{
 		ValueKind:           "profile",
 		CadQueryProfileKind: stringPointer("circle"),
-		Order:               1,
-		ProgramLine:         4,
 	}}, 0)
 
 	rendered := renderOneClue(t, dataset, iocontracts.TargetFace, clue)
 
-	want := "The target face uses the circular CadQuery profile on program line 4."
+	want := "The target face uses a circular CadQuery profile."
 	if rendered != want {
 		t.Fatalf("clue = %q, want %q", rendered, want)
 	}

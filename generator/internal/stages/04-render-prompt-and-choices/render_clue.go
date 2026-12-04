@@ -604,9 +604,13 @@ func provenanceLabel(
 		if check.Method == nil || *check.Method == "" {
 			return "", errors.New("an operation expression has no method")
 		}
+		article := "the"
+		if !check.Unique {
+			article = indefiniteArticle(*check.Method + " operation")
+		}
 		return renderTemplate(template, "dataset.provenance.operation_label", seed, map[string]placeholderValue{
-			"method": textValue(*check.Method),
-			"line":   integerValue(check.ProgramLine),
+			"article": textValue(article),
+			"method":  textValue(*check.Method),
 		})
 	case "profile":
 		template, ok := dataset.Templates["dataset.provenance.profile_label"]
@@ -622,7 +626,6 @@ func provenanceLabel(
 		}
 		return renderTemplate(template, "dataset.provenance.profile_label", seed, map[string]placeholderValue{
 			"profile_kind_label": cadqueryProfileKind,
-			"line":               integerValue(check.ProgramLine),
 		})
 	default:
 		return "", fmt.Errorf("provenance expression kind %q is not defined", check.ValueKind)
