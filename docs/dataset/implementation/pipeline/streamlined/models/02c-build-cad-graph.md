@@ -8,9 +8,9 @@
 The Go geometry types below mirror the Python `Point3D`, `Vector3D`,
 `BoundingBox`, and `BoundingBoxChange` shapes in
 [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md).
-The Go `Tolerance` is the measurement tolerance; the answer-scoring
-`AnswerTolerance` is declared in
-[`03-task-generation.md`](03-task-generation.md).
+The Go `Tolerance` is the measurement tolerance. There is no answer-scoring
+tolerance type: the release states one numeric precision, and the grading
+tolerance is derived from the exact answer (`DS-REQ-14`).
 
 ## 02c — CadGraph (Go, Parquet)
 

@@ -156,7 +156,11 @@ func canonicalAnswer(answer iocontracts.AnswerValue) string {
 		if answer.NumberText == nil {
 			return ""
 		}
-		return *answer.NumberText
+		value, err := strconv.ParseFloat(*answer.NumberText, 64)
+		if err != nil {
+			return ""
+		}
+		return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 	case "integer":
 		if answer.Integer == nil {
 			return ""
@@ -263,31 +267,6 @@ func sortedKeys(values map[string]string) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func statedTolerance(t *testing.T, row iocontracts.ReleaseRow, value float64) float64 {
-	t.Helper()
-	if row.Tolerance == nil {
-		return 0
-	}
-	if row.Tolerance.ValueText == nil {
-		t.Fatalf("task %s has a tolerance without value_text", row.TaskID)
-	}
-	tolerance, err := strconv.ParseFloat(*row.Tolerance.ValueText, 64)
-	if err != nil {
-		t.Fatalf("task %s tolerance %q is not a number: %v", row.TaskID, *row.Tolerance.ValueText, err)
-	}
-	switch row.Tolerance.ValueKind {
-	case iocontracts.ToleranceAbsolute:
-		return tolerance
-	case iocontracts.ToleranceRelative:
-		return abs(value) * tolerance
-	case iocontracts.ToleranceExact:
-		return 0
-	default:
-		t.Fatalf("task %s has unknown tolerance kind %q", row.TaskID, row.Tolerance.ValueKind)
-		return 0
-	}
 }
 
 func releaseIDFromManifest(t *testing.T, releaseDir string) string {
@@ -492,7 +471,10 @@ func assertReleaseAnswer(t *testing.T, runDir string, row iocontracts.ReleaseRow
 		if canonicalAnswer(row.GoldAnswer) != expectedText {
 			t.Fatalf("task %s answer %q is not the 4-significant-figure %q", row.TaskID, canonicalAnswer(row.GoldAnswer), expectedText)
 		}
-		tolerance := statedTolerance(t, row, value)
+		tolerance, err := strconv.ParseFloat(shared.HalfUnitDecimalText(value, shared.AnswerSignificantFigures), 64)
+		if err != nil {
+			t.Fatalf("task %s derived band is not a number: %v", row.TaskID, err)
+		}
 		if difference := abs(parsed - value); difference > tolerance {
 			t.Fatalf("task %s answer %v differs from graph measurement %v by more than %v", row.TaskID, parsed, value, tolerance)
 		}

@@ -46,15 +46,10 @@
     }
   ],
   "answer": {
-    "gold_answer": "187.4",
+    "gold_answer": "187.433629386",
     "choices": [],
-    "tolerance": {
-      "kind": "absolute",
-      "value_text": "0.05",
-      "unit": "square_millimetre"
-    },
     "scoring_rule": "numeric_tolerance",
-    "answer_schema_version": "cadqa-answer-v1",
+    "answer_schema_version": "cadqa-answer-v2",
     "answer_evidence": {
       "evidence_kind": "measured",
       "evidence_rule": "area",
@@ -78,7 +73,7 @@
               "position": "max_z"
             }
           },
-          "answer": "187.4"
+          "answer": "187.433629386"
         }
       ],
       "point_probe": null

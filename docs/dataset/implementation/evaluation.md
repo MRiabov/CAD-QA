@@ -61,8 +61,8 @@ it is not copied into the release directory and it is not part of `release_id`
 | `answer_meaning` | enum | What the answer is about, for reporting. |
 | `answer_schema_version` | string | Version of the structured answer representation. |
 
-The view never carries `gold_answer`, `tolerance`, `scoring_rule`,
-`answer_sha256`, `answer_evidence`, or `choices`. `answer_format` is not answer
+The view never carries `gold_answer`, `scoring_rule`, `answer_sha256`,
+`answer_evidence`, or `choices`. `answer_format` is not answer
 data: it names the representation the harness must ask for, not the answer
 value.
 
@@ -104,46 +104,48 @@ other format must be JSON.
 | `answer_format` | Accepted `answer` value | Comparison |
 |---|---|---|
 | `multiple_choice` | JSON string label, or bare label | The label must be one of `choices[].label`; the grader resolves it to its candidate and compares labels. |
-| `number` | JSON number or numeric string | Exact decimal or `tolerance`, never binary float equality. |
+| `number` | JSON number or numeric string | Exact decimal parsed as a rational, then projected at the release precision; never binary float equality. |
 | `integer` | JSON integer or integer string | Exact integer. A fractional value is unparseable. |
 | `boolean` | JSON boolean, or `true`, `false`, `yes`, `no` | Exact boolean after normalization. |
 | `coordinate` | JSON array of three numbers | Component by component. |
 | `bounding_box` | JSON object `{"min": [x,y,z], "max": [x,y,z]}` | Six components: min x,y,z and max x,y,z. |
-| `structured` | JSON value | Componentwise: object keys unordered, arrays ordered, numbers under the tolerance. |
+| `structured` | JSON value | Componentwise: object keys unordered, arrays ordered, numbers projected at the release precision. |
 
 A value that does not parse under its format is graded `unparseable`, not
 `incorrect`. The distinction matters: an LLM model that answers in the wrong
 shape did not answer the task, and a report that merges the two hides a harness
 or prompt defect.
 
-## 5. Tolerance and scoring
+## 5. Projection and scoring
 
-The grader reads `scoring_rule` and `tolerance` from the release row.
+The release states one numeric precision, four significant figures, and the
+grader derives the grading tolerance from it. A row stores no tolerance.
 
-| `scoring_rule` | `tolerance` | Rule |
-|---|---|---|
-| `exact` | null or `{kind: exact}` | Rational equality; no rounding. |
-| `numeric_tolerance` | `{kind: absolute, value_text}` | `abs(submitted - gold) <= value_text` per component. |
-| `numeric_tolerance` | `{kind: relative, value_text}` | `abs(submitted - gold) <= abs(gold) * value_text` per component. |
-| `structured_exact` | null, `{kind: exact}`, `{kind: absolute, value_text}`, or `{kind: relative, value_text}` | Componentwise: object keys unordered, arrays ordered, numbers under the tolerance; strings and booleans exact. |
+| `scoring_rule` | Rule |
+|---|---|
+| `exact` | Rational equality; no rounding. |
+| `numeric_tolerance` | Project the submitted value and the exact gold value to four significant figures and compare the canonical text. Equivalently, `abs(submitted - projected_gold) <= half a unit in the last stated place`, per component. |
+| `structured_exact` | Componentwise: object keys unordered, arrays ordered, numbers compared at the release precision; strings and booleans exact. |
 
+- The gold value is exact. Only the projection is rounded, and the tolerance is
+  centred on the projected gold, not on the exact value, so the grader accepts
+  exactly the submissions that render as the gold answer.
 - A number, coordinate component, or bounding-box component is parsed as exact
   decimal text and compared as a rational, so `0.1` and `0.10` compare equal
   while formatting never decides correctness.
-- A relative tolerance is relative to the gold component's magnitude. A
-  zero gold component accepts only an exact zero under a relative tolerance,
-  because the allowed absolute difference is zero.
-- The tolerance `unit` is descriptive. The submitted value is compared in the
+- The grading tolerance is derived from the exact gold and the release
+  precision; it is not a release column and has no per-task override
+  (`DS-REQ-14`).
+- The unit is the answer meaning's unit. The submitted value is compared in the
   same unit as the gold answer, with no conversion; the dataset card states the
   unit convention.
-- `multiple_choice`, `integer`, and `boolean` answers are exact. A tolerance on
-  them does not relax the comparison.
-- A row whose `scoring_rule` and `tolerance` disagree, whose gold answer kind
-  does not match `answer_format`, or whose multiple-choice gold label is not in
-  `choices` is a release-definition defect. The grader stops instead of scoring
-  it.
+- `multiple_choice`, `integer`, and `boolean` answers are exact. The release
+  precision does not relax their comparison.
+- A row whose gold answer kind does not match `answer_format`, or whose
+  multiple-choice gold label is not in `choices`, is a release-definition
+  defect. The grader stops instead of scoring it.
 
-The tolerance is the precision the task states, so the grader and `03b`
+The projection is the precision the release states, so the grader and `03b`
 construction use one relation, `same_answer` (`DS-REQ-15`). A task cannot pass
 construction answer uniqueness and fail scoring.
 
@@ -185,8 +187,8 @@ The Go tests sit beside the package and are the contract for the deliverable.
 | Test | Asserts |
 |---|---|
 | `grade_test.go` `TestGradeScoresGoldAndNearMiss` | A gold answer is `correct`; a near miss on the same row is `incorrect`. |
-| `grade_test.go` `TestGradeFormats` | Every answer format parses and compares; a value outside tolerance is `incorrect`; a wrong shape is `unparseable`. |
-| `grade_test.go` `TestGradeRejectsDefinitionDefects` | A gold kind/format mismatch, an exact rule with a numeric tolerance, and a gold label absent from `choices` stop the grader. |
+| `grade_test.go` `TestGradeFormats` | Every answer format parses and compares; a value outside the projected tolerance is `incorrect`; a wrong shape is `unparseable`. |
+| `grade_test.go` `TestGradeRejectsDefinitionDefects` | A gold kind/format mismatch and a gold label absent from `choices` stop the grader. |
 | `grade_test.go` `TestGradeRejectsResponseMismatch` | A duplicate and an unknown `task_id` are input errors; a missing response is `missing`. |
 | `prompt_only_test.go` `TestPromptOnlyViewOmitsAnswers` | The view has only the prompt columns, every `prompt_sha256` recomputes, and a corrupted prompt hash is rejected. |
 | `run/evaluation_test.go` `TestEvalCLI` | The CLI writes the view and the grades through the production Parquet reader. |

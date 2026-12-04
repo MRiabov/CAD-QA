@@ -73,13 +73,14 @@ not coordinates. The resolver returns the declared point, `04` renders the
 question from the parameter, and a parameter carrying coordinates is a schema
 error, not a prompt leak.
 
-`test_03b_same_answer_precision` — a number answer at 4 significant figures
-compares equal only at that precision; a coordinate compares componentwise; a
-material change compares the signed volume, so a cut answers a negative number.
-The tolerance is half a unit in the last place the stated precision reaches:
-`2` and `10` carry `0.0005` and `0.005`, not the `0.5` their printed text
-suggests, and a value that rounds up a decade states the place of the rounded
-value.
+`test_03b_same_answer_precision` — the definition stores the exact measured
+value, not its 4-significant-figure projection; a number answer compares equal
+only at the release precision; a coordinate compares componentwise; a material
+change compares the signed volume, so a cut answers a negative number. The
+default grading tolerance is half a unit in the last place the release
+projection reaches: `2` and `10` carry `0.0005` and `0.005`, not the `0.5` their
+printed text suggests, and a value that rounds up a decade states the place of
+the projected value. The tolerance is derived from the exact gold, not stored.
 
 `test_03b_distance_reads_the_clue_reference` — a distance task whose
 `reference_clue_id` names a clue that binds a three-face set resolves to the
@@ -123,7 +124,7 @@ expression before `03b` exists.
 | `test_03b_rank_answer_penultimate_set` | `Test03bRankAnswerUsesThePenultimateSet` pins the penultimate rank and the one-face rejection; `Test03bRankAnswerRejectsATiedPosition` pins the clear-case margin; `Test03bRankSearchKeepsThePenultimateSet` pins the P1 search's rank-aware necessity; `Test03bRankFactsExcludeTheAnswerMeasurementAggregation` pins the no-own-ordering-aggregation rule and `Test03bFeatureRankChainDoesNotEndInAVolumeAggregation` pins the reviewed feature chain; `Test03bP1TaskConstructionOracleRecords` constructs `face-rank-by-area-two-clue` and `face-rank-by-area`. |
 | `test_03b_membership_uses_the_probe` | `Test03bTaskConstructionOracleRecords` asserts the membership record's `membership_point` parameter, the probe point, and the point-probe evidence. |
 | `test_03b_position_parameter` | `Test03bTaskConstructionOracleRecords` asserts every Position record carries `position_point` with a point kind and no coordinates. |
-| `test_03b_same_answer_precision` | `TestCanonicalAnswerNumber` covers four-significant-figure text and the tolerance derived from the stated precision; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
+| `test_03b_same_answer_precision` | `TestExactAnswerNumber` covers exact storage and the four-significant-figure projection with its derived tolerance; `TestSameAnswerPrecision` covers componentwise coordinates and the signed material change. |
 | `test_03b_distance_reads_the_clue_reference` | `Test03bTaskConstructionOracleRecords` asserts each pair answer carries a `reference_clue_id` that names a clue with a bound set; `TestSupportTableOverCoverageFixtures` pins that the pair search observes distance at steps 3–5 on the coverage fixtures. |
 | `test_03b_count_on_face_reads_edge_count` | `Test03bCountOnFaceReadsTheEdgeCount` pins the face count measurement and answer values. |
 | `test_03b_provenance_expression` | `Test03bTaskConstructionOracleRecords` asserts every provenance clue carries a typed operation or CadQuery profile expression. |

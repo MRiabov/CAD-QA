@@ -180,7 +180,7 @@ func datasetCard(manifest iocontracts.ReleaseManifest, table iocontracts.Release
 	builder.WriteString("## What a task is\n\n")
 	builder.WriteString("The `prompt` column is the user message. It carries the conventions block (`+x` is right, `+y` is back, `+z` is up), the CadQuery program, the question, and the clue list. The dataset supplies no system prompt and no answer instruction; a harness owns those.\n\n")
 	builder.WriteString("## Columns\n\n")
-	builder.WriteString("`release.parquet` has one row per task. `prompt` is the only LLM-facing column. The answer columns are for training, scoring, and audit: `answer_format`, `answer_meaning`, `gold_answer`, `tolerance`, `scoring_rule`, `choices`, `answer_evidence`, and `answer_sha256`. The file has no `release_id` column; the release identity is in this manifest. The answer-free serving view is produced by `generator eval prompt-only`.\n\n")
+	builder.WriteString("`release.parquet` has one row per task. `prompt` is the only LLM-facing column. The answer columns are for training, scoring, and audit: `answer_format`, `answer_meaning`, `gold_answer`, `scoring_rule`, `choices`, `answer_evidence`, and `answer_sha256`. The file has no `release_id` column; the release identity is in this manifest. The answer-free serving view is produced by `generator eval prompt-only`.\n\n")
 	builder.WriteString("## Counts and splits\n\n")
 	builder.WriteString("| Split | Tasks |\n|---|---|\n")
 	for _, split := range []iocontracts.Split{iocontracts.SplitTrain, iocontracts.SplitValidation, iocontracts.SplitTest} {
@@ -207,7 +207,7 @@ func datasetCard(manifest iocontracts.ReleaseManifest, table iocontracts.Release
 	for _, meaning := range meanings {
 		fmt.Fprintf(&builder, "| %s | %s |\n", answerMeaningLabel(meaning), answerConvention(meaning))
 	}
-	builder.WriteString("| Answer precision | Four significant figures by default (`DS-REQ-14`). The stated precision is the precision a scorer compares at. |\n")
+	builder.WriteString("| Answer precision | Four significant figures (`DS-REQ-14`). The gold value is stored exactly and projected to this precision for display and scoring; the precision is stated once for the release. |\n")
 	builder.WriteString("| Units | No per-row unit column. CadQuery is unitless; the graph declares a measurement unit for tolerance selection, and this card states the convention once: 1 CAD unit = 1 mm, areas mm², volumes mm³, angles degrees. |\n\n")
 	builder.WriteString("## Provenance\n\n")
 	fmt.Fprintf(&builder, "- `generator_version`: `%s`\n", manifest.GeneratorVersion)

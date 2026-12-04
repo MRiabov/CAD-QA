@@ -84,7 +84,6 @@ type ReleaseRow struct {
 	AnswerMeaning            AnswerMeaning   `parquet:"answer_meaning"`
 	GeometryRequired         bool            `parquet:"geometry_required"`
 	GoldAnswer               AnswerValue     `parquet:"gold_answer"`
-	Tolerance                *AnswerTolerance `parquet:"tolerance"`
 	ScoringRule              ScoringRule     `parquet:"scoring_rule"`
 	AnswerSchemaVersion      string          `parquet:"answer_schema_version"`
 	AnswerSHA256             string          `parquet:"answer_sha256"`
@@ -106,7 +105,7 @@ type ReleaseAnswerEvidence struct { // the release carries the count, not the fu
 }
 ```
 
-`AnswerValue`, `AnswerTolerance`, `AnswerEvidence`, `ClueType`,
+`AnswerValue`, `AnswerEvidence`, `ClueType`,
 `ClueReductionFormEntry`, `TargetCategory`, `AnswerFormat`, `AnswerMeaning`, and
 `ScoringRule` are declared once in
 [`03-task-generation.md`](03-task-generation.md). `04` copies them; it does not

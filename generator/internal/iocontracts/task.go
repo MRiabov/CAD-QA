@@ -552,13 +552,6 @@ type AnswerValue struct {
 	Entity      *EntityAnswer `json:"entity"       parquet:"entity,optional"`
 }
 
-// AnswerTolerance is answer scoring, not a measurement tolerance.
-type AnswerTolerance struct {
-	ValueKind ToleranceKind `json:"kind"       parquet:"kind"`
-	ValueText *string       `json:"value_text" parquet:"value_text,optional"`
-	Unit      *string       `json:"unit"       parquet:"unit,optional"`
-}
-
 // AnswerParameter is the question parameter for position, membership, topology
 // change, or a face-axis angle. A position carries the point kind, never the
 // coordinates, so the question does not render the answer.
@@ -685,7 +678,6 @@ type TaskDefinition struct {
 	NativeAnswerFormat       AnswerFormat             `json:"native_answer_format"          parquet:"native_answer_format"`
 	AnswerFormat             AnswerFormat             `json:"answer_format"                 parquet:"answer_format"`
 	GoldAnswer               AnswerValue              `json:"gold_answer"                   parquet:"gold_answer"`
-	Tolerance                *AnswerTolerance         `json:"tolerance"                     parquet:"tolerance,optional"`
 	ScoringRule              ScoringRule              `json:"scoring_rule"                  parquet:"scoring_rule"`
 	AnswerSchemaVersion      string                   `json:"answer_schema_version"          parquet:"answer_schema_version"`
 	AnswerEvidence           AnswerEvidence           `json:"answer_evidence"               parquet:"answer_evidence"`

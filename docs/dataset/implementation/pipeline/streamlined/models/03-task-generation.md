@@ -380,7 +380,6 @@ type TaskDefinition struct { // Parquet
 	NativeAnswerFormat         AnswerFormat              `parquet:"native_answer_format"`
 	AnswerFormat               AnswerFormat              `parquet:"answer_format"`
 	GoldAnswer                 AnswerValue               `parquet:"gold_answer"`
-	Tolerance                  *AnswerTolerance          `parquet:"tolerance"`
 	ScoringRule                ScoringRule               `parquet:"scoring_rule"`
 	AnswerSchemaVersion        string                    `parquet:"answer_schema_version"`
 	AnswerEvidence             AnswerEvidence            `parquet:"answer_evidence"`
@@ -532,12 +531,6 @@ type AnswerValue struct { // exactly one group is non-null, matching Kind
 type EntityAnswerValue struct {
 	NodeID     uuid.UUID          `parquet:"node_id"`
 	EntityType CADGraphEntityType `parquet:"node_type"`
-}
-
-type AnswerTolerance struct { // answer scoring, not a measurement tolerance
-	Kind      ToleranceKind `parquet:"kind"`
-	ValueText *string       `parquet:"value_text"`
-	Unit      *string       `parquet:"unit"`
 }
 
 type AnswerParameter struct { // exactly one group is non-null, matching Kind

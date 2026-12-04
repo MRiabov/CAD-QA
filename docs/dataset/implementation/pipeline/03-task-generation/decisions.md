@@ -26,7 +26,7 @@ that owns them.
   passes it.
 - **Decision:** Every task clue must be necessary. Removing it from the chain
   must leave at least two distinct answers, or change the answer. Distinct
-  answers are compared with `same_answer` at the stated precision. A redundant
+  answers are compared with `same_answer` at the release precision. A redundant
   clue is dropped and the task shortened, or the chain is rejected.
 - **Consequences:** The achievable step count is the number of necessary clues
   plus their reference condition steps plus the answer step, so a quota target

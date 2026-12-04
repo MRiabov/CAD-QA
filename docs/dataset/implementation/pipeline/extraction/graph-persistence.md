@@ -174,8 +174,9 @@ A measurement `tolerance` of null inherits the policy entry for its
 `unit`; a non-null value overrides it. Counts and validity are exact by default
 through the `unitless` policy. A literal length may carry an `exact` override.
 
-Answer-scoring tolerance is not this tolerance type. It belongs to the task
-definition and the release `tolerance` field.
+Answer scoring is not this tolerance type. The release states one numeric
+precision and derives the tolerance from the exact answer; there is no answer
+tolerance field (`DS-REQ-14`).
 
 #### CAD graph evidence references
 
@@ -300,8 +301,9 @@ Measurement `tolerance` null inherits the policy; a non-null value overrides it.
 This policy covers measurement precision only. A relation row carries its own
 `tolerance` column: null inherits the policy's `unitless` entry, and a non-null
 value overrides it. The relation tolerance is excluded from `relation_id`.
-Answer-scoring tolerance remains the task definition's `Tolerance` and the
-release `tolerance` field.
+Answer scoring is a derived convention: the release states one numeric precision
+and derives the tolerance from the exact answer, with no per-row tolerance field
+(`DS-REQ-14`).
 
 ## Table scope
 

@@ -1366,9 +1366,9 @@ holds exactly one entity. `In code:` `answer_equivalent_set`.
 
 ### Same answer
 
-The comparison used for answer uniqueness: canonical equality at the answer's
-stated precision, which is the same comparison the release grader performs.
-`In code:` `same_answer`.
+The comparison used for answer uniqueness: canonical equality at the release
+precision (four significant figures), which is the same comparison the release
+grader performs on the exact answers' projection. `In code:` `same_answer`.
 
 ---
 
@@ -1537,7 +1537,7 @@ checker's `ALLOWLIST` exempts cross-cutting phrases. Enforced by
 | clue form | clue reduction form | drops "operand"; a clue has a clue type and a clue reduction form |
 | derivation steps | clue reduction form | counted internal work, not task reasoning steps |
 | witness set | answer-equivalent set | 'witness' is constraint-solver jargon |
-| separation margin | stated precision | there is no margin; equality is canonical at the stated precision |
+| separation margin | release precision | there is no margin; equality is canonical at the release precision |
 | answer separation | answer equality | separation is the negation of the answer equality |
 | specimen | prompt example | metaphor; not a CAD-QA term, and a physical test piece in CAD |
 

@@ -716,10 +716,6 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		goldAnswer = integerAnswer(*rankValue)
 	}
 	scoring := projected.scoring
-	tolerance := pointerTo(projected.tolerance(witness))
-	if scoring != iocontracts.ScoringNumericTolerance {
-		tolerance = nil
-	}
 	definition := iocontracts.TaskDefinition{
 		ProgramID:                p.program.ProgramID,
 		ProgramSHA256:            p.program.ProgramSHA256,
@@ -743,7 +739,6 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		NativeAnswerFormat:       native,
 		AnswerFormat:             projected.format,
 		GoldAnswer:               goldAnswer,
-		Tolerance:                tolerance,
 		ScoringRule:              scoring,
 		AnswerSchemaVersion:      AnswerSchemaVersion,
 		AnswerEvidence:           evidence,
@@ -775,14 +770,9 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		definition.ChoicePool = pool
 		label := goldLabel
 		definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "label", Label: &label}
-		definition.Tolerance = nil
 		definition.ScoringRule = iocontracts.ScoringExact
 	}
-	toleranceValue := iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
-	if definition.Tolerance != nil {
-		toleranceValue = *definition.Tolerance
-	}
-	answerHash, err := answerSHA256(definition.GoldAnswer, toleranceValue, definition.ScoringRule)
+	answerHash, err := answerSHA256(definition.GoldAnswer, definition.ScoringRule)
 	if err != nil {
 		return iocontracts.TaskDefinition{}, nil, err
 	}

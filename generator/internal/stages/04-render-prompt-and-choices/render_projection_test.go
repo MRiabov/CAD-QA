@@ -16,11 +16,6 @@ const testProgramText = "import cadquery as cq\n\nresult = cq.Workplane(\"XY\").
 
 func volumeDefinition() iocontracts.TaskDefinition {
 	value := "1000"
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer("0.5"),
-		Unit:      stringPointer(string(iocontracts.UnitCubicMillimetre)),
-	}
 	return iocontracts.TaskDefinition{
 		TaskID:                   "cadqatask:volume",
 		DefinitionSHA256:         "definition",
@@ -35,9 +30,8 @@ func volumeDefinition() iocontracts.TaskDefinition {
 		AnswerFormat:             iocontracts.FormatNumber,
 		NativeAnswerFormat:       iocontracts.FormatNumber,
 		GoldAnswer:               iocontracts.AnswerValue{ValueKind: "number", NumberText: &value},
-		Tolerance:                &tolerance,
 		ScoringRule:              iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion:      "cadqa-answer-v1",
+		AnswerSchemaVersion:      "cadqa-answer-v2",
 		TaskReasoningStepCount:   3,
 		TaskClueStepCount:        2,
 		PossibleAnswerCount:      1,
@@ -104,7 +98,6 @@ func cadQueryWorkplaneStateDefinition() iocontracts.TaskDefinition {
 	definition.AnswerFormat = iocontracts.FormatStructured
 	definition.NativeAnswerFormat = iocontracts.FormatStructured
 	definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "structured", Structured: &structured}
-	definition.Tolerance = nil
 	definition.ScoringRule = iocontracts.ScoringStructuredExact
 	definition.TaskClues = nil
 	definition.ClueReductionFormProfile = nil
@@ -251,7 +244,6 @@ func TestProjectRendersTheIdentityChoices(t *testing.T) {
 	definition.AnswerFormat = iocontracts.FormatMultipleChoice
 	definition.NativeAnswerFormat = iocontracts.FormatMultipleChoice
 	definition.GoldAnswer = iocontracts.AnswerValue{ValueKind: "label", Label: &gold}
-	definition.Tolerance = nil
 	definition.ScoringRule = iocontracts.ScoringExact
 	definition.ChoicePool = pool
 	definition.AnswerEvidence = iocontracts.AnswerEvidence{

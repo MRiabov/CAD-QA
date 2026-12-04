@@ -36,7 +36,6 @@ import math
 import re
 import statistics
 import sys
-from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -48,9 +47,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from task_release import program_text
 
-TOLERANCE_RELATIVE_LIMIT = Decimal("0.01")
 OPTION_LIMIT = 500
-SIGNIFICANT_FIGURES = 4
 EXACT_DOT = 1.0 - 1e-9
 DIRECTION_MARGIN_DEGREES = 1.0
 COUNT_CLUE_RE = re.compile(
@@ -87,12 +84,6 @@ class GoldAnswer(BaseModel):
     bounding_box: BoundingBox | None = None
 
 
-class Tolerance(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    value_text: str | None = None
-
-
 class Choice(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -114,7 +105,6 @@ class ReleaseTask(BaseModel):
     clue_types: list[str] = Field(default_factory=list)
     choices: list[Choice] = Field(default_factory=list)
     gold_answer: GoldAnswer
-    tolerance: Tolerance | None = None
     answer_equivalent_count: int = Field(default=1, ge=0)
     evidence_nodes: list[str] = Field(default_factory=list)
 
@@ -139,7 +129,6 @@ class ReleaseTask(BaseModel):
             clue_types=list(row.get("clue_types") or []),
             choices=list(row.get("choices") or []),
             gold_answer=row["gold_answer"],
-            tolerance=row.get("tolerance"),
             answer_equivalent_count=int(evidence.get("answer_equivalent_count") or 1),
             evidence_nodes=nodes,
         )
@@ -174,27 +163,6 @@ def question(tasks: list[ReleaseTask], task_id: str) -> tuple[ReleaseTask, str]:
     raise SystemExit(f"task {task_id} is not in the release")
 
 
-def expected_tolerance(value: float) -> Decimal:
-    """Half a unit in the last place four significant figures reach."""
-
-    if value == 0:
-        return Decimal(0)
-    rounded = float(f"{value:.{SIGNIFICANT_FIGURES - 1}e}")
-    exponent = math.floor(math.log10(abs(rounded)))
-    return Decimal(f"0.5e{exponent - SIGNIFICANT_FIGURES + 1}")
-
-
-def relative_tolerance(task: ReleaseTask) -> Decimal | None:
-    answer = task.gold_answer.number_text
-    shipped = task.tolerance.value_text if task.tolerance else None
-    if not answer or not shipped:
-        return None
-    value = abs(Decimal(answer))
-    if value == 0:
-        return None
-    return abs(Decimal(shipped)) / value
-
-
 def scientific_notation(text: str) -> bool:
     return re.search(r"(?<![\w.])-?\d+(?:\.\d+)?[eE][+-]\d+", text) is not None
 
@@ -203,7 +171,6 @@ def census(tasks: list[ReleaseTask]) -> list[Finding]:
     findings = [
         option_findings(tasks),
         label_findings(tasks),
-        tolerance_findings(tasks),
     ]
     findings.append(notation_findings(tasks))
     findings.append(article_findings(tasks))
@@ -302,36 +269,6 @@ def label_findings(tasks: list[ReleaseTask]) -> Finding:
             f"(index {worst[2]}, uniform {uniform:.1%}); index counts {table}"
         ),
         examples=[task.task_id for task in pools[:1]],
-    )
-
-
-def tolerance_findings(tasks: list[ReleaseTask]) -> Finding:
-    loose: list[tuple[Decimal, ReleaseTask]] = []
-    drifted: list[ReleaseTask] = []
-    for task in tasks:
-        ratio = relative_tolerance(task)
-        if ratio is not None and ratio > TOLERANCE_RELATIVE_LIMIT:
-            loose.append((ratio, task))
-        answer = task.gold_answer.number_text
-        shipped = task.tolerance.value_text if task.tolerance else None
-        if answer and shipped:
-            expected = expected_tolerance(float(answer))
-            if Decimal(shipped) != expected:
-                drifted.append(task)
-    loose.sort(key=lambda item: item[0], reverse=True)
-    worst = loose[0] if loose else (Decimal(0), None)
-    open_ = bool(loose) or bool(drifted)
-    return Finding(
-        identifier="B3",
-        title="grading tolerance exceeds the stated precision",
-        status=Status.OPEN if open_ else Status.CLEAR,
-        detail=(
-            f"{len(loose)} rows above {TOLERANCE_RELATIVE_LIMIT:.0%} relative "
-            f"tolerance (worst {worst[0]:.1%}); {len(drifted)} rows whose shipped "
-            f"tolerance differs from half a unit at {SIGNIFICANT_FIGURES} "
-            f"significant figures"
-        ),
-        examples=[task.task_id for _, task in loose[:2]],
     )
 
 

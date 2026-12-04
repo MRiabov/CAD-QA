@@ -80,7 +80,6 @@ func RowIdentity(row iocontracts.ReleaseRow) (iocontracts.Sha256, error) {
 		AnswerMeaning            iocontracts.AnswerMeaning            `json:"answer_meaning"`
 		GeometryRequired         bool                                 `json:"geometry_required"`
 		GoldAnswer               iocontracts.AnswerValue              `json:"gold_answer"`
-		Tolerance                *iocontracts.AnswerTolerance         `json:"tolerance"`
 		ScoringRule              iocontracts.ScoringRule              `json:"scoring_rule"`
 		AnswerSchemaVersion      string                               `json:"answer_schema_version"`
 		AnswerSHA256             string                               `json:"answer_sha256"`
@@ -100,7 +99,6 @@ func RowIdentity(row iocontracts.ReleaseRow) (iocontracts.Sha256, error) {
 		AnswerMeaning:            row.AnswerMeaning,
 		GeometryRequired:         row.GeometryRequired,
 		GoldAnswer:               row.GoldAnswer,
-		Tolerance:                row.Tolerance,
 		ScoringRule:              row.ScoringRule,
 		AnswerSchemaVersion:      row.AnswerSchemaVersion,
 		AnswerSHA256:             row.AnswerSHA256,
@@ -518,7 +516,6 @@ func project(
 		AnswerMeaning:            definition.AnswerMeaning,
 		GeometryRequired:         definition.GeometryRequired,
 		GoldAnswer:               definition.GoldAnswer,
-		Tolerance:                definition.Tolerance,
 		ScoringRule:              definition.ScoringRule,
 		AnswerSchemaVersion:      definition.AnswerSchemaVersion,
 		AnswerSHA256:             definition.AnswerSHA256,

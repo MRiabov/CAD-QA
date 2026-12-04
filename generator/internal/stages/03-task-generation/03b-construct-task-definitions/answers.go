@@ -135,43 +135,6 @@ func (p *projection) answerValue(index int) iocontracts.AnswerValue {
 	return p.rows[index].answer
 }
 
-// tolerance is the gold answer's grading tolerance: half a unit in the last
-// place its stated precision reaches (DS-REQ-14). The place is derived from the
-// value and the precision, never from the printed text: canonical text strips
-// trailing zeros, so a value of 2 prints as "2" and would otherwise claim the
-// units place and a tolerance of 0.5. It belongs to the chosen answer, not to
-// the projection: two candidates with different precision have different last
-// stated places. An exact answer has no tolerance.
-func (p *projection) tolerance(index int) iocontracts.AnswerTolerance {
-	unit := string(p.unit)
-	value := ""
-	switch p.rows[index].answer.ValueKind {
-	case "number":
-		number, err := strconv.ParseFloat(p.rows[index].text, 64)
-		if err != nil {
-			return iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
-		}
-		value = toleranceText(number)
-	case "point":
-		if p.rows[index].answer.Point != nil {
-			point := *p.rows[index].answer.Point
-			value = coarsestToleranceText(point.X, point.Y, point.Z)
-		}
-	case "bounding_box":
-		if p.rows[index].answer.BoundingBox != nil {
-			box := *p.rows[index].answer.BoundingBox
-			value = coarsestToleranceText(box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z)
-		}
-	default:
-		return iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceExact}
-	}
-	return iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: &value,
-		Unit:      &unit,
-	}
-}
-
 // nativeAnswerFormat is the answer meaning's native format (03b b-answer-semantics).
 func nativeAnswerFormat(meaning iocontracts.AnswerMeaning) (iocontracts.AnswerFormat, error) {
 	switch meaning {
@@ -712,7 +675,7 @@ func projectAxisAngle(graph *graphView, category iocontracts.TargetCategory, for
 			entityKey:  member,
 			entityType: iocontracts.CADGraphEntityFace,
 			text:       text,
-			answer:     numberAnswer(text),
+			answer:     numberAnswer(exactAnswerText(value)),
 			subject:    member,
 		})
 	}
@@ -749,7 +712,7 @@ func projectPairAnswers(graph *graphView, category iocontracts.TargetCategory, m
 		answerMeasurement: string(support.measurement),
 	}
 	for _, member := range candidates {
-		text, ok := graph.pairAnswerText(member, meaning, members)
+		value, ok := graph.pairAnswerValue(member, meaning, members)
 		if !ok {
 			projected.rows = append(projected.rows, unmeasuredRow(member, iocontracts.CADGraphEntityType(category)))
 			continue
@@ -757,8 +720,8 @@ func projectPairAnswers(graph *graphView, category iocontracts.TargetCategory, m
 		projected.rows = append(projected.rows, candidateRow{
 			entityKey:  member,
 			entityType: iocontracts.CADGraphEntityType(category),
-			text:       text,
-			answer:     numberAnswer(text),
+			text:       canonicalAnswerText(value),
+			answer:     numberAnswer(exactAnswerText(value)),
 			subject:    member,
 		})
 	}
@@ -788,9 +751,8 @@ func (graph *graphView) answerRow(member uuid.UUID, support answerSupport, answe
 		if !ok {
 			return candidateRow{}, fmt.Errorf("entity %s has no %s measurement", member, support.measurement)
 		}
-		text := canonicalAnswerText(value)
-		row.text = text
-		row.answer = numberAnswer(text)
+		row.text = canonicalAnswerText(value)
+		row.answer = numberAnswer(exactAnswerText(value))
 	case answerInteger:
 		value, ok := graph.measuredValue(member, string(support.measurement))
 		if !ok {
@@ -963,56 +925,24 @@ func equivalentEntries(p *projection, remaining mask) []iocontracts.AnswerEquiva
 }
 
 // answerSHA256 is the hash of the answer and scoring fields (c-definition-identity).
-func answerSHA256(answer iocontracts.AnswerValue, tolerance iocontracts.AnswerTolerance, scoring iocontracts.ScoringRule) (iocontracts.Sha256, error) {
+func answerSHA256(answer iocontracts.AnswerValue, scoring iocontracts.ScoringRule) (iocontracts.Sha256, error) {
 	return shared.SHA256Canonical(struct {
-		Answer              iocontracts.AnswerValue     `json:"gold_answer"`
-		Tolerance           iocontracts.AnswerTolerance `json:"tolerance"`
-		ScoringRule         iocontracts.ScoringRule     `json:"scoring_rule"`
-		AnswerSchemaVersion string                      `json:"answer_schema_version"`
-	}{answer, tolerance, scoring, AnswerSchemaVersion})
+		Answer              iocontracts.AnswerValue `json:"gold_answer"`
+		ScoringRule         iocontracts.ScoringRule `json:"scoring_rule"`
+		AnswerSchemaVersion string                  `json:"answer_schema_version"`
+	}{answer, scoring, AnswerSchemaVersion})
 }
 
-// canonicalAnswerText formats a measurement value at the default precision as
-// plain decimal text with no exponent (DS-REQ-14).
+// canonicalAnswerText formats a measurement value at the release precision as
+// plain decimal text with no exponent (DS-REQ-14). It is the comparison key and
+// the display projection, not the stored answer.
 func canonicalAnswerText(value float64) string {
 	return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 }
 
-// toleranceText is the absolute tolerance of one value: half a unit in the last
-// place the default precision states for it.
-func toleranceText(value float64) string {
-	return halfUnitText(lastStatedPlace(value))
-}
-
-// coarsestToleranceText is the largest component tolerance of a point or a
-// bounding box. The answer carries one tolerance, so the component with the
-// coarsest stated place sets it.
-func coarsestToleranceText(values ...float64) string {
-	place := lastStatedPlace(values[0])
-	for _, value := range values[1:] {
-		if candidate := lastStatedPlace(value); candidate > place {
-			place = candidate
-		}
-	}
-	return halfUnitText(place)
-}
-
-// lastStatedPlace is the decimal exponent of the last place the default
-// precision states for a number. It rounds first, so 9.9999 states the
-// hundredths place of 10.00, not the ten-thousandths place of 9.999.
-func lastStatedPlace(value float64) int {
-	rounded := strconv.FormatFloat(value, 'e', shared.AnswerSignificantFigures-1, 64)
-	index := strings.IndexAny(rounded, "eE")
-	exponent, err := strconv.Atoi(rounded[index+1:])
-	if err != nil {
-		return -(shared.AnswerSignificantFigures - 1)
-	}
-	return exponent - (shared.AnswerSignificantFigures - 1)
-}
-
-// halfUnitText is half a unit in the given decimal place, as canonical text.
-func halfUnitText(place int) string {
-	return strconv.FormatFloat(0.5*math.Pow(10, float64(place)), 'f', -1, 64)
+// exactAnswerText stores the measured value without precision rounding.
+func exactAnswerText(value float64) string {
+	return shared.ExactDecimalText(value)
 }
 
 // samePoint is the canonical point equality a probe selection uses.

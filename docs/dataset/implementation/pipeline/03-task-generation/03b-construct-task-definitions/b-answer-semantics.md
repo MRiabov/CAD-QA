@@ -34,7 +34,10 @@ distinct answers of that set. Fewer than five real options rejects the task.
 
 The answer must be produced by CadQuery execution or by an exact derivation from
 the program and its geometry, with answer evidence (`DS-REQ-13`). A guessed or
-approximate answer is not valid.
+approximate answer is not valid. The resolver stores the exact value it measured
+or derived and does not round it. The release precision is a projection applied
+when a consumer displays or scores the answer, never a rounding of the stored
+value (`DS-REQ-14`).
 
 ### Multiple-choice choices
 
@@ -60,7 +63,7 @@ compares the entity identity.
 
 An identity option's description is its `description_point`: the graph's
 `centroid` measurement for the candidate entity, at the position-answer
-coordinate precision (four significant figures by default). The centroid is a
+coordinate precision (four significant figures). The centroid is a
 geometric property, never a variable name or an internal identifier. Two entries
 whose centroids print the same at that precision are the same option, so the
 pool is rejected by `choice_pool_valid`; a subject with no centroid measurement
@@ -124,11 +127,11 @@ The pool checks run at construction, on the pool:
 |---|---|
 | Pool size | At least five entries and at most seven, because the alphabet ends at `G`. Seven is the goal. |
 | Correct choice | `gold_answer` is one of the pool labels, and the gold candidate is in the pool. |
-| Answer space | Every `candidate` is a valid answer under `answer_format`: an entity of the same target category for identity, the same unit and precision for a number, the same frame for a coordinate, and the documented fields for a structured answer. |
+| Answer space | Every `candidate` is a valid answer under `answer_format`: an entity of the same target category for identity, the same unit and release-precision projection for a number, the same frame for a coordinate, and the documented fields for a structured answer. |
 | Distinctness | No two entries hold the same answer under `same_answer`. |
 | Real candidates | Every entry comes from the penultimate answer candidate set. None is padding. |
 | Description basis | An identity entry's `description_point` is the graph's `centroid` measurement of its subject; a non-identity entry's `distinguishing_facts` are typed geometric or construction facts from the graph, not free text. |
-| Description identifies | Identity entries have distinct centroids at the stated coordinate precision; no two non-identity entries share the same `distinguishing_facts`. |
+| Description identifies | Identity entries have distinct centroids at the release coordinate precision; no two non-identity entries share the same `distinguishing_facts`. |
 | Description cleanliness | No description is a variable name or an internal identifier, and no description states the answer value. |
 | Labels | Labels are contiguous from `A`, with no repeat. |
 | P2 near-miss | Every near-miss fails at least one task clue or the answer step, and its `error_mode` is recorded (`DS-REQ-25`). |
@@ -308,8 +311,9 @@ top 50% by area") is deliberately not supported and is rejected at construction.
 
 `answer_equivalent_set` is stored so answer uniqueness can be rechecked from the
 definition alone, without the graph. The release does not carry the full set; it
-carries `answer_equivalent_count` and `answer_equivalent_answer`. Every entry's
-answer must equal the answer value under `same_answer`; an identity answer
+carries `answer_equivalent_count` and `answer_equivalent_answer`. Both the
+entries and the shared answer are exact values; equality is their projection at
+the release precision under `same_answer`. An identity answer
 requires exactly one entry, and a rank answer does too, because the rank is one
 answer for the identified target rather than one answer per ranked member. An
 entry's subject is a `node_id` for an entity target and the measurement name for
@@ -319,27 +323,29 @@ a scalar target.
 
 `same_answer(left_answer, right_answer)` is the comparison used for answer
 uniqueness and for scoring (`DS-REQ-15`). It is not a margin; it is canonical
-equality at the answer's stated precision.
+equality at the release precision. The exact answers are compared through their
+projection, so two exact values that project to the same canonical text are the
+same answer.
 
 | Answer meaning | `same_answer(left_answer, right_answer)` |
 |---|---|
 | identity | the two answers are the same entity |
-| volume, area, length, distance, angle | same canonical string at the stated precision |
+| volume, area, length, distance, angle | same canonical string at the release precision |
 | count, rank | same integer |
 | membership | same label: inside or outside |
 | validity | same boolean |
-| position | same point at the stated precision, component by component |
-| extent | same minimum and maximum corner at the stated precision |
-| CadQuery workplane state | same origin and frame at the stated precision |
-| material change | same added and removed volume at the stated precision |
+| position | same point at the release precision, component by component |
+| extent | same minimum and maximum corner at the release precision |
+| CadQuery workplane state | same origin and frame at the release precision |
+| material change | same added and removed volume at the release precision |
 | topology change | same face, edge, and vertex counts, and the same changed set |
 
-The precision comes from the answer format and the release scoring rule:
+The precision comes from the answer format and the release convention:
 
 | Answer format | Precision |
 |---|---|
 | integer, count, rank | exact integer equality |
-| number, coordinate, bounding box | canonical rounding, 4 significant figures by default |
+| number, coordinate, bounding box | canonical projection, 4 significant figures |
 | yes or no, membership, validity | label equality |
 | structured object | componentwise under the same rules |
 

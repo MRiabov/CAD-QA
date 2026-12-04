@@ -91,11 +91,6 @@ func TestRenderIdentityChangesWithTheDefinition(t *testing.T) {
 
 func renderDefinition(answer string) iocontracts.TaskDefinition {
 	number := answer
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: ptr("0.05"),
-		Unit:      ptr(string(iocontracts.UnitCubicMillimetre)),
-	}
 	answerValue := iocontracts.AnswerValue{ValueKind: "number", NumberText: &number}
 	taskID := "cadqatask:" + answer
 	return iocontracts.TaskDefinition{
@@ -110,9 +105,8 @@ func renderDefinition(answer string) iocontracts.TaskDefinition {
 		AnswerFormat:           iocontracts.FormatNumber,
 		NativeAnswerFormat:     iocontracts.FormatNumber,
 		GoldAnswer:             answerValue,
-		Tolerance:              &tolerance,
 		ScoringRule:            iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion:    "cadqa-answer-v1",
+		AnswerSchemaVersion:    "cadqa-answer-v2",
 		TaskReasoningStepCount: 1,
 		TaskClueStepCount:      0,
 		PossibleAnswerCount:    1,

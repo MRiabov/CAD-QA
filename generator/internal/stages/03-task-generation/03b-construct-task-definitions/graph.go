@@ -661,10 +661,10 @@ func (g *graphView) pairDistanceRow(entity uuid.UUID, members []uuid.UUID) (ioco
 	return iocontracts.GraphMeasurement{}, false
 }
 
-// pairAnswerText returns the distance or angle between a candidate and the
+// pairAnswerValue returns the distance or angle between a candidate and the
 // nearest member of the reference set. An angle takes the smallest angle, which
 // is the member closest in orientation.
-func (g *graphView) pairAnswerText(entity uuid.UUID, meaning iocontracts.AnswerMeaning, members []uuid.UUID) (string, bool) {
+func (g *graphView) pairAnswerValue(entity uuid.UUID, meaning iocontracts.AnswerMeaning, members []uuid.UUID) (float64, bool) {
 	switch meaning {
 	case iocontracts.AnswerDistance:
 		value := math.Inf(1)
@@ -688,13 +688,13 @@ func (g *graphView) pairAnswerText(entity uuid.UUID, meaning iocontracts.AnswerM
 			found = true
 		}
 		if !found {
-			return "", false
+			return 0, false
 		}
-		return canonicalAnswerText(value), true
+		return value, true
 	case iocontracts.AnswerAngle:
 		normal, ok := g.faceNormal(entity)
 		if !ok {
-			return "", false
+			return 0, false
 		}
 		value := math.Inf(1)
 		found := false
@@ -714,11 +714,11 @@ func (g *graphView) pairAnswerText(entity uuid.UUID, meaning iocontracts.AnswerM
 			found = true
 		}
 		if !found {
-			return "", false
+			return 0, false
 		}
-		return canonicalAnswerText(value), true
+		return value, true
 	default:
-		return "", false
+		return 0, false
 	}
 }
 

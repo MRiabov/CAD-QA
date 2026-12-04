@@ -147,8 +147,8 @@ release, lists every known miss with its reason, and names the regeneration
 inputs and entry point.
 
 `test_05_answer_columns` — the typed answer columns (`answer_format`,
-`answer_meaning`, `gold_answer`, `tolerance`, `scoring_rule`, `choices`,
-`answer_evidence`, `answer_sha256`) survive a Parquet write and read unchanged,
+`answer_meaning`, `gold_answer`, `scoring_rule`, `choices`, `answer_evidence`,
+`answer_sha256`) survive a Parquet write and read unchanged,
 and the grader scores the same row's gold answer as `correct` and a near miss as
 `incorrect`. This pins the answer-column review: the consumer columns are the
 ones the grader reads.

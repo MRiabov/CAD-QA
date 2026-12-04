@@ -101,9 +101,8 @@
         }
       }
     ],
-    "tolerance": null,
     "scoring_rule": "exact",
-    "answer_schema_version": "cadqa-answer-v1",
+    "answer_schema_version": "cadqa-answer-v2",
     "answer_evidence": {
       "evidence_kind": "measured",
       "evidence_rule": "identity",

@@ -61,7 +61,6 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		ReferenceSetLabel        *string                              `json:"reference_set_label,omitempty"`
 		AnswerParameter          *iocontracts.AnswerParameter         `json:"answer_parameter"`
 		GoldAnswer               iocontracts.AnswerValue              `json:"gold_answer"`
-		Tolerance                *iocontracts.AnswerTolerance         `json:"tolerance"`
 		ScoringRule              iocontracts.ScoringRule              `json:"scoring_rule"`
 		AnswerEvidence           iocontracts.AnswerEvidence           `json:"answer_evidence"`
 		ChoicePool               []iocontracts.ChoicePoolEntry        `json:"choice_pool"`
@@ -84,7 +83,6 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		ReferenceSetLabel:        definition.ReferenceSetLabel,
 		AnswerParameter:          definition.AnswerParameter,
 		GoldAnswer:               definition.GoldAnswer,
-		Tolerance:                definition.Tolerance,
 		ScoringRule:              definition.ScoringRule,
 		AnswerEvidence:           definition.AnswerEvidence,
 		ChoicePool:               definition.ChoicePool,

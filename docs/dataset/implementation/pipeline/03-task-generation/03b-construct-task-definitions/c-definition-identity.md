@@ -70,9 +70,8 @@ input, so every rule below is part of the contract:
 
 `task_id` and `definition_sha256` are excluded from their own hash input.
 
-The definition has no binary float fields. The answer precision rule already
-produces canonical decimal text, and the release stores the same `number_text`
-and `value_text` fields. Clue
+The definition has no binary float fields. The answer is stored as canonical
+decimal text, and the release stores the same `number_text` field. Clue
 thresholds, ranges, points, and choice answers reuse it. Canonical decimal text
 is plain decimal notation with no exponent (`DS-REQ-14`): a threshold of `1e-09`
 is `0.000000001`, and `1336300` is not `1.336e+06`. Because the text is hash
@@ -101,8 +100,8 @@ the hash.
 `definition_sha256` covers `state_scope`, `possible_answer_count`,
 `target_binding`, `reference_sets`, `task_clues`,
 `clue_reduction_form_profile`, `answer_meaning`, `answer_parameter`,
-`reference_clue_id`, `reference_set_label`, `gold_answer`, `tolerance`,
-`scoring_rule`, `answer_evidence`, and `choice_pool` in construction order. It
+`reference_clue_id`, `reference_set_label`, `gold_answer`, `scoring_rule`,
+`answer_evidence`, and `choice_pool` in construction order. It
 also covers the inputs that change that content: `program_sha256`,
 `graph_identity_sha256`, `graph_schema_version`,
 `runtime_extraction_sha256`, `constructor_version`,
@@ -124,7 +123,7 @@ revision part instead of rewriting an accepted row. A changed
 `definition_sha256` for an accepted `task_id` means an upstream content input
 moved; the later revision supersedes the earlier row for every reader.
 
-`answer_sha256` covers `gold_answer`, `tolerance`, `scoring_rule`, and
+`answer_sha256` covers `gold_answer`, `scoring_rule`, and
 `answer_schema_version`. For a multiple-choice task it also covers the
 `candidate` of the entry whose label is `gold_answer`, because a label is a
 position and does not identify the answer on its own. It excludes

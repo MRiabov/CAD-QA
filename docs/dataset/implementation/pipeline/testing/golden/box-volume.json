@@ -26,13 +26,8 @@
   "answer": {
     "gold_answer": "1000",
     "choices": [],
-    "tolerance": {
-      "kind": "absolute",
-      "value_text": "0.5",
-      "unit": "cubic_millimetre"
-    },
     "scoring_rule": "numeric_tolerance",
-    "answer_schema_version": "cadqa-answer-v1",
+    "answer_schema_version": "cadqa-answer-v2",
     "answer_evidence": {
       "evidence_kind": "measured",
       "evidence_rule": "volume",

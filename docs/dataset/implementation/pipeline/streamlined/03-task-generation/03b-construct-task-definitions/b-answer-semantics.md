@@ -44,7 +44,7 @@ TRANSFORM:
   distinct answers
 - an identity entry's `description_point` is the candidate entity's `centroid`
   measurement in the program frame, at the position-answer coordinate precision
-  (four significant figures by default), and its `distinguishing_facts` is
+  (four significant figures), and its `distinguishing_facts` is
   empty; the option text `04` renders is that one point
 - a non-identity multiple-choice entry keeps typed `distinguishing_facts`: a
   categorical feature, a measurement comparison, a named relation, or a
@@ -56,7 +56,7 @@ TRANSFORM:
   of the labels; every `candidate` is valid under `answer_format`; no two
   candidates are equal under `same_answer`; every candidate comes from the
   penultimate answer candidate set; identity entries have distinct centroids at
-  the stated precision and every identity subject has one, while no two
+  the release precision and every identity subject has one, while no two
   non-identity entries share the same `distinguishing_facts`, which are
   geometric or construction facts with no variable name, internal identifier, or
   answer value; labels are contiguous from `A` with no repeat
@@ -80,7 +80,8 @@ WRITE:
 TRANSFORM:
 
 - `resolve_answer(answer_meaning, bound_target, answer_parameter, penultimate_set)`
-  → `answer_value, answer_evidence`
+  → `answer_value, answer_evidence`; the answer value is exact and is never
+  rounded to the release precision
 - identity → the entity shared by the whole answer-equivalent set; evidence =
   the set and the binding
 - volume → kernel volume of the bound solid state; area → kernel area of the
@@ -138,9 +139,9 @@ WRITE:
 TRANSFORM:
 
 - `same_answer`: identity is the same entity; count and rank exact integers;
-  number, coordinate, and bounding box at canonical rounding, 4 significant
-  figures by default (`DS-REQ-14`); membership and validity label exact;
-  material change the same added and removed volume at the stated precision;
+  number, coordinate, and bounding box at canonical projection, 4 significant
+  figures (`DS-REQ-14`); membership and validity label exact;
+  material change the same added and removed volume at the release precision;
   topology change the same face, edge, and vertex counts and the same changed
   set; structured object componentwise
 - the precision comes from the answer format and the release scoring rule:

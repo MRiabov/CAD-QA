@@ -10,7 +10,7 @@ import (
 )
 
 func releaseRowWithPrompt(prompt string) iocontracts.ReleaseRow {
-	row := numberRow("25.13", "0.005")
+	row := numberRow("25.13")
 	row.Prompt = prompt
 	row.PromptSHA256 = string(shared.SHA256Bytes([]byte(prompt)))
 	row.Split = iocontracts.SplitTest

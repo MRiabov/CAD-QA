@@ -1002,8 +1002,10 @@ validated, and copied into the manifest with `tolerance_policy_version` and
 bytes. `policy_files.tolerance.sha256` is the file hash. A change to any entry
 is a new policy version, a new `tolerance_policy_sha256`, and a new graph
 artifact identity. A measurement `tolerance` of null inherits the policy entry
-for its unit; a non-null value overrides it. Answer-scoring tolerance is
-separate and belongs to the task definition and the release `tolerance` field.
+for its unit; a non-null value overrides it. Answer scoring is separate: the
+release states one numeric precision, the gold answer is stored exactly, and the
+grader derives the tolerance from the exact value and that precision. There is
+no answer tolerance field.
 
 The file has this shape:
 

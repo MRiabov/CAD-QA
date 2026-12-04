@@ -66,9 +66,10 @@ column, so it is written once.
 - Render a provenance clue's operation or CadQuery profile label from the typed
   expression with `dataset.provenance.operation_label` or `.profile_label`.
   `03b` stores no prose and no operation or profile graph ID.
-- Copy the typed answer value, tolerance, and answer evidence. `03b` construct
-  task definitions already produced them, and `04` never re-serializes or
-  recomputes an answer value.
+- Copy the typed answer value and answer evidence. `03b` construct task
+  definitions already produced them, and `04` never re-serializes or recomputes
+  the gold answer value. A numeric choice candidate is exact in the definition;
+  `04` renders it at the release precision for the option text.
 - Compute `prompt_sha256` over the `prompt` UTF-8 bytes after rendering.
 - Derive `clue_types` from `clue_reduction_form_profile`, so the two columns
   cannot disagree. Check that `task_clues` and the clue reduction form profile

@@ -15,10 +15,30 @@ import (
 	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
-// comparisonTolerance is one row's scoring tolerance in exact rational form.
-type comparisonTolerance struct {
-	toleranceKind iocontracts.ToleranceKind
-	value         *big.Rat
+// goldProjection is the release-precision projection of one exact gold number
+// and half a unit in its last stated place. The tolerance is centred on the
+// projection, not on the exact value, so it accepts exactly the submissions that
+// render as the gold answer (DS-REQ-14).
+type goldProjection struct {
+	center    *big.Rat
+	tolerance *big.Rat
+}
+
+func projectGold(value float64) goldProjection {
+	centerText := shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
+	center, centerErr := parseDecimal(centerText)
+	toleranceText := shared.HalfUnitDecimalText(value, shared.AnswerSignificantFigures)
+	tolerance, toleranceErr := parseDecimal(toleranceText)
+	if centerErr != nil || toleranceErr != nil {
+		return goldProjection{center: new(big.Rat), tolerance: new(big.Rat)}
+	}
+	return goldProjection{center: center, tolerance: tolerance}
+}
+
+func (p goldProjection) accepts(submitted *big.Rat) bool {
+	difference := new(big.Rat).Sub(submitted, p.center)
+	difference.Abs(difference)
+	return difference.Cmp(p.tolerance) <= 0
 }
 
 // Grade scores every response against its release row. A task with no response
@@ -143,8 +163,8 @@ func validateReleaseRow(row iocontracts.ReleaseRow) error {
 	if row.GoldAnswer.ValueKind != expectedKind {
 		return fmt.Errorf("task %s: gold answer kind %q does not match answer format %q", row.TaskID, row.GoldAnswer.ValueKind, row.AnswerFormat)
 	}
-	if _, err := toleranceFor(row); err != nil {
-		return fmt.Errorf("task %s: %w", row.TaskID, err)
+	if err := validateScoringRule(row); err != nil {
+		return err
 	}
 	switch row.AnswerFormat {
 	case iocontracts.FormatMultipleChoice:
@@ -228,44 +248,13 @@ func normalizeLabel(label string) string {
 	return strings.ToUpper(strings.TrimSpace(label))
 }
 
-func toleranceFor(row iocontracts.ReleaseRow) (comparisonTolerance, error) {
-	exact := comparisonTolerance{toleranceKind: iocontracts.ToleranceExact}
+func validateScoringRule(row iocontracts.ReleaseRow) error {
 	switch row.ScoringRule {
 	case iocontracts.ScoringExact, iocontracts.ScoringNumericTolerance, iocontracts.ScoringStructuredExact:
+		return nil
 	default:
-		return exact, fmt.Errorf("unknown scoring_rule %q", row.ScoringRule)
+		return fmt.Errorf("task %s: unknown scoring_rule %q", row.TaskID, row.ScoringRule)
 	}
-	if row.Tolerance == nil {
-		if row.ScoringRule == iocontracts.ScoringNumericTolerance {
-			return exact, fmt.Errorf("scoring_rule %q has no tolerance", row.ScoringRule)
-		}
-		return exact, nil
-	}
-	tolerance := *row.Tolerance
-	switch tolerance.ValueKind {
-	case iocontracts.ToleranceExact, "":
-		return exact, nil
-	case iocontracts.ToleranceAbsolute, iocontracts.ToleranceRelative:
-	default:
-		return exact, fmt.Errorf("unknown tolerance kind %q", tolerance.ValueKind)
-	}
-	if row.ScoringRule == iocontracts.ScoringExact {
-		return exact, fmt.Errorf("scoring_rule %q does not accept tolerance %q", row.ScoringRule, tolerance.ValueKind)
-	}
-	if row.ScoringRule != iocontracts.ScoringNumericTolerance && row.ScoringRule != iocontracts.ScoringStructuredExact {
-		return exact, fmt.Errorf("unknown scoring_rule %q", row.ScoringRule)
-	}
-	if tolerance.ValueText == nil || strings.TrimSpace(*tolerance.ValueText) == "" {
-		return exact, fmt.Errorf("tolerance kind %q has no value_text", tolerance.ValueKind)
-	}
-	value, err := parseDecimal(*tolerance.ValueText)
-	if err != nil {
-		return exact, fmt.Errorf("tolerance value_text: %w", err)
-	}
-	if value.Sign() < 0 {
-		return exact, fmt.Errorf("tolerance value_text %q is negative", *tolerance.ValueText)
-	}
-	return comparisonTolerance{toleranceKind: tolerance.ValueKind, value: value}, nil
 }
 
 func compareAnswer(row iocontracts.ReleaseRow, answer parsedAnswer) (bool, error) {
@@ -278,41 +267,30 @@ func compareAnswer(row iocontracts.ReleaseRow, answer parsedAnswer) (bool, error
 		}
 		return submittedLabel == goldLabel, nil
 	case iocontracts.FormatNumber:
-		gold, err := parseDecimal(*row.GoldAnswer.NumberText)
+		gold, err := strconv.ParseFloat(*row.GoldAnswer.NumberText, 64)
 		if err != nil {
 			return false, err
 		}
-		tolerance, err := toleranceFor(row)
-		if err != nil {
-			return false, err
-		}
-		return within(answer.number, gold, tolerance), nil
+		return compareNumeric(answer.number, gold, row.ScoringRule), nil
 	case iocontracts.FormatInteger:
 		return answer.integer.Cmp(big.NewInt(*row.GoldAnswer.Integer)) == 0, nil
 	case iocontracts.FormatBoolean:
 		return answer.boolean == *row.GoldAnswer.Boolean, nil
 	case iocontracts.FormatCoordinate:
-		tolerance, err := toleranceFor(row)
-		if err != nil {
-			return false, err
-		}
-		for index, component := range []float64{row.GoldAnswer.Point.X, row.GoldAnswer.Point.Y, row.GoldAnswer.Point.Z} {
-			if !within(answer.point[index], decimalRat(component), tolerance) {
+		gold := []float64{row.GoldAnswer.Point.X, row.GoldAnswer.Point.Y, row.GoldAnswer.Point.Z}
+		for index, component := range gold {
+			if !compareNumeric(answer.point[index], component, row.ScoringRule) {
 				return false, nil
 			}
 		}
 		return true, nil
 	case iocontracts.FormatBoundingBox:
-		tolerance, err := toleranceFor(row)
-		if err != nil {
-			return false, err
-		}
 		gold := []float64{
 			row.GoldAnswer.BoundingBox.Min.X, row.GoldAnswer.BoundingBox.Min.Y, row.GoldAnswer.BoundingBox.Min.Z,
 			row.GoldAnswer.BoundingBox.Max.X, row.GoldAnswer.BoundingBox.Max.Y, row.GoldAnswer.BoundingBox.Max.Z,
 		}
 		for index, component := range gold {
-			if !within(answer.boundingBox[index], decimalRat(component), tolerance) {
+			if !compareNumeric(answer.boundingBox[index], component, row.ScoringRule) {
 				return false, nil
 			}
 		}
@@ -322,11 +300,7 @@ func compareAnswer(row iocontracts.ReleaseRow, answer parsedAnswer) (bool, error
 		if err != nil {
 			return false, err
 		}
-		tolerance, err := toleranceFor(row)
-		if err != nil {
-			return false, err
-		}
-		return jsonEqual(answer.structured, gold, tolerance), nil
+		return jsonEqual(answer.structured, gold, row.ScoringRule == iocontracts.ScoringStructuredExact), nil
 	default:
 		return false, fmt.Errorf("unknown answer format %q", row.AnswerFormat)
 	}
@@ -356,29 +330,26 @@ func decimalRat(value float64) *big.Rat {
 	return number
 }
 
-func within(submitted, gold *big.Rat, tolerance comparisonTolerance) bool {
-	if tolerance.toleranceKind == iocontracts.ToleranceExact || tolerance.toleranceKind == "" {
-		return submitted.Cmp(gold) == 0
+// compareNumeric compares one submitted number with the exact gold. The default
+// numeric rule projects both to the release precision; an exact rule compares the
+// rationals.
+func compareNumeric(submitted *big.Rat, gold float64, scoring iocontracts.ScoringRule) bool {
+	if scoring == iocontracts.ScoringExact {
+		return submitted.Cmp(decimalRat(gold)) == 0
 	}
-	difference := new(big.Rat).Sub(submitted, gold)
-	difference.Abs(difference)
-	limit := new(big.Rat)
-	switch tolerance.toleranceKind {
-	case iocontracts.ToleranceAbsolute:
-		limit.Set(tolerance.value)
-	case iocontracts.ToleranceRelative:
-		limit.Abs(gold)
-		limit.Mul(limit, tolerance.value)
-	default:
-		return false
-	}
-	return difference.Cmp(limit) <= 0
+	return projectGold(gold).accepts(submitted)
 }
 
-// jsonEqual compares two decoded JSON values componentwise. Numbers follow the
-// row's tolerance; strings, booleans, nulls, and container shapes must match
-// exactly.
-func jsonEqual(left, right any, tolerance comparisonTolerance) bool {
+// projectedText projects one rational at the release precision.
+func projectedText(number *big.Rat) string {
+	value, _ := number.Float64()
+	return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
+}
+
+// jsonEqual compares two decoded JSON values componentwise. A projected number
+// compares at the release precision; an exact number compares as a rational.
+// Strings, booleans, nulls, and container shapes must match exactly.
+func jsonEqual(left, right any, project bool) bool {
 	switch typed := left.(type) {
 	case nil:
 		return right == nil
@@ -391,14 +362,20 @@ func jsonEqual(left, right any, tolerance comparisonTolerance) bool {
 	case json.Number:
 		leftNumber, leftErr := parseDecimal(string(typed))
 		rightNumber, rightErr := numberValue(right)
-		return leftErr == nil && rightErr == nil && within(leftNumber, rightNumber, tolerance)
+		if leftErr != nil || rightErr != nil {
+			return false
+		}
+		if !project {
+			return leftNumber.Cmp(rightNumber) == 0
+		}
+		return projectedText(leftNumber) == projectedText(rightNumber)
 	case []any:
 		value, ok := right.([]any)
 		if !ok || len(typed) != len(value) {
 			return false
 		}
 		for index := range typed {
-			if !jsonEqual(typed[index], value[index], tolerance) {
+			if !jsonEqual(typed[index], value[index], project) {
 				return false
 			}
 		}
@@ -410,7 +387,7 @@ func jsonEqual(left, right any, tolerance comparisonTolerance) bool {
 		}
 		for key, leftValue := range typed {
 			rightValue, present := value[key]
-			if !present || !jsonEqual(leftValue, rightValue, tolerance) {
+			if !present || !jsonEqual(leftValue, rightValue, project) {
 				return false
 			}
 		}
@@ -418,7 +395,13 @@ func jsonEqual(left, right any, tolerance comparisonTolerance) bool {
 	case float64:
 		leftNumber := decimalRat(typed)
 		rightNumber, err := numberValue(right)
-		return err == nil && within(leftNumber, rightNumber, tolerance)
+		if err != nil {
+			return false
+		}
+		if !project {
+			return leftNumber.Cmp(rightNumber) == 0
+		}
+		return projectedText(leftNumber) == projectedText(rightNumber)
 	default:
 		return false
 	}

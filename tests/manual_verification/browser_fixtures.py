@@ -234,9 +234,6 @@ def write_release(
             ("structured", pa.string()),
         ]
     )
-    tolerance = pa.struct(
-        [("kind", pa.string()), ("value_text", pa.string()), ("unit", pa.string())]
-    )
     clue_reduction = pa.struct(
         [("clue_type", pa.string()), ("clue_reduction_form", pa.string())]
     )
@@ -261,11 +258,6 @@ def write_release(
             "answer_meaning": [task[3] for task in tasks],
             "geometry_required": geometry_required,
             "gold_answer": pa.array(answers, type=answer),
-            "tolerance": pa.array(
-                [{"kind": "absolute", "value_text": "0.5", "unit": "millimetre"}]
-                * len(tasks),
-                type=tolerance,
-            ),
             "scoring_rule": ["numeric_tolerance"] * len(tasks),
             "answer_sha256": ["c" * 64] * len(tasks),
             "choices": pa.array([[] for _ in tasks], type=pa.list_(choice)),
@@ -733,11 +725,11 @@ def post_json(url: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
 # tests share them.
 
 QUEUE_TASKS = (
-    ("cadqatask:a", "train", "main", "edge", "length", "q1", "1"),
-    ("cadqatask:b", "train", "main", "edge", "length", "q2", "2"),
-    ("cadqatask:c", "train", "main", "face", "area", "q3", "3"),
-    ("cadqatask:d", "test", "main", "edge", "length", "q4", "4"),
-    ("cadqatask:e", "test", "main", "edge", "length", "q5", "5"),
+    ("cadqatask:a", "train", "edge", "length", "q1", "1"),
+    ("cadqatask:b", "train", "edge", "length", "q2", "2"),
+    ("cadqatask:c", "train", "face", "area", "q3", "3"),
+    ("cadqatask:d", "test", "edge", "length", "q4", "4"),
+    ("cadqatask:e", "test", "edge", "length", "q5", "5"),
 )
 QUEUE_CLUES = [
     ["property"],

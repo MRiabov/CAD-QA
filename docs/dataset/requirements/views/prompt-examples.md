@@ -315,7 +315,7 @@ E. the edge whose length centroid is (0, -10, -2.5)
 
 The full prompt is not shown because construction needs a five-candidate
 penultimate set; the option line is the part the centroid rule owns. A pool
-whose entries share a centroid at the stated precision is rejected, not padded.
+whose entries share a centroid at the release precision is rejected, not padded.
 
 ### Checking the numbers
 

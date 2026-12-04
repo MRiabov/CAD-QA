@@ -26,8 +26,8 @@ stages, so the graph under test is 02c's graph and not a checked-in copy.
   answer format, answer format, and `geometry_required`;
 - every clue's order, clue type, reduction form, subject, check, and narrowing
   counts;
-- the answer fields, including `choices`, `gold_answer`, `tolerance`,
-  `scoring_rule`, and `answer_evidence`;
+- the answer fields, including `choices`, `gold_answer`, `scoring_rule`, and
+  `answer_evidence`;
 - each entity reference by resolving it against the graph and comparing the
   resolved entity, never an entity identifier.
 

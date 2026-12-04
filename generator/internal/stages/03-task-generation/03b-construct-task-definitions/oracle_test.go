@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -983,8 +984,15 @@ func assertOracleDefinition(t *testing.T, graph *graphView, record taskOracleRec
 func assertOracleAnswer(graph *graphView, record taskOracleRecord, definition iocontracts.TaskDefinition) error {
 	switch record.Answer.ValueKind {
 	case "number":
-		if definition.GoldAnswer.NumberText == nil || *definition.GoldAnswer.NumberText != oracleString(record.Answer.Value) {
-			return fmt.Errorf("gold_answer = %v, record says %q", definition.GoldAnswer.NumberText, oracleString(record.Answer.Value))
+		if definition.GoldAnswer.NumberText == nil {
+			return fmt.Errorf("gold_answer is null, record says %q", oracleString(record.Answer.Value))
+		}
+		gold, err := strconv.ParseFloat(*definition.GoldAnswer.NumberText, 64)
+		if err != nil {
+			return fmt.Errorf("gold_answer %q does not parse: %w", *definition.GoldAnswer.NumberText, err)
+		}
+		if canonicalAnswerText(gold) != oracleString(record.Answer.Value) {
+			return fmt.Errorf("gold_answer projects as %q, record says %q", canonicalAnswerText(gold), oracleString(record.Answer.Value))
 		}
 	case "integer":
 		value, ok := oracleInt(record.Answer.Value)

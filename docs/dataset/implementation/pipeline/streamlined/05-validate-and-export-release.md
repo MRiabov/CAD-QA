@@ -79,8 +79,9 @@ TRANSFORM:
 - `clue_types` and `clue_operations` have one entry per
   `clue_reduction_form_profile` entry, same order and same clue type, and every
   operation is a member of the closed clue-operation vocabulary
-- check `gold_answer` against `answer_format`; require `tolerance` for every
-  non-exact answer
+- check `gold_answer` against `answer_format`; a numeric gold value is exact
+  text, and the release precision is projected at display and scoring time, so
+  there is no per-row tolerance
 - for a multiple-choice row, recheck `choices`: at least five entries, labels
   contiguous from `A` with no repeat, candidates non-empty and distinct,
   `gold_answer.label` one of the labels, and, when the evidence answer is text,

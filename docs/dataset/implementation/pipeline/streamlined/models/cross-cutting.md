@@ -253,5 +253,5 @@ policy entry for its `unit`; a non-null value overrides it.
   no pipeline stage edits it.
 - `StageCompletionMarker` is written by the orchestrator after each pipeline
   stage that writes an artifact; `03c` has no marker.
-- `TolerancePolicy` is read by `02c`; answer-scoring `AnswerTolerance` is a
-  different typed model owned by `03b`.
+- `TolerancePolicy` is read by `02c` for graph measurements. Answer scoring is a
+  derived convention, not a typed tolerance model (`DS-REQ-14`).

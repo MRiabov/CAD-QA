@@ -185,16 +185,17 @@ product requirement.
 | Answer format | What the user sees | Requirements | Priority |
 |---|---|---|---|
 | Multiple choice | A short list of choices, one of which is correct. | At least five choices, with seven as the goal, for every multiple-choice task; the correct answer is always present; choices are real candidates from the construction, not padding; descriptions do not repeat; no choice leaks the answer. | P0 |
-| Number | A finite numeric value. | Unit, precision, and tolerance are stated; the default precision is 4 significant figures; the number is measured from the real geometry. | P0 |
+| Number | A finite numeric value. | Unit is stated; the gold value is measured from the real geometry and stored exactly; the release states 4 significant figures for display and scoring. | P0 |
 | Integer | A whole number, usually a count or a rank. | Exact and non-negative where it is a count. | P0 |
 | Yes or no | A boolean answer. | Exactly one of true or false is correct. | P0 |
-| 3D coordinate | A point such as `(x, y, z)`. | Three finite numbers in a stated coordinate frame, with a stated tolerance; 4 significant figures per component by default. | P0 |
-| Bounding box | A minimum and maximum corner. | Two three-dimensional points in a stated frame, with a stated tolerance; 4 significant figures per component by default. | P0 |
+| 3D coordinate | A point such as `(x, y, z)`. | Three finite numbers in a stated coordinate frame, stored exactly; the release states 4 significant figures per component for display and scoring. | P0 |
+| Bounding box | A minimum and maximum corner. | Two three-dimensional points in a stated frame, stored exactly; the release states 4 significant figures per component for display and scoring. | P0 |
 | Structured object | A small object with named fields, such as a CadQuery workplane state. | The fields are meaningful and documented; the answer is not an internal object dump. | P1 |
 
-Numbers, coordinates, and bounding-box components are rounded to 4 significant
-figures by default. A task may state a different precision only with a
-documented reason.
+The gold answer is stored exactly. The release states one numeric precision,
+four significant figures, and a consumer projects the exact value to that
+precision for display or scoring; the default grading tolerance is half a unit
+in the last stated place. No task states a different precision.
 
 All answers must be objectively checkable. An answer that requires an LLM to
 judge is not allowed.

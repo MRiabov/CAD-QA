@@ -12,8 +12,8 @@ imports it.
 
 It is not the review frontend. The [dataset browser](dataset-browser.md) is how
 a person reads a row and records a verdict; this tool is how a person checks a
-*census claim* about the release, such as "640 rows grade with a tolerance above
-1% of the answer".
+*census claim* about the release, such as "640 rows state a number in exponent
+form".
 
 ## Invocation
 
@@ -53,8 +53,8 @@ read as an option.
 that show it. It covers the table-level findings of
 [`plans/nov/29/first-dataset-bugs-review.md`](../../../../plans/nov/29/first-dataset-bugs-review.md):
 option length and repeated noun phrases, the correct-choice position
-distribution, grading tolerance against the stated precision, scientific
-notation in prose, the indefinite article, zero and zero-extent answers,
+distribution, scientific notation in prose, the indefinite article, zero and
+zero-extent answers,
 provenance clues, answer-equivalent set size, the release mix, and count clues
 (`B13`).
 
@@ -72,5 +72,5 @@ do not sweep the release.
 
 The tool's own arithmetic is pinned by
 [`tests/manual_verification/test_check_release_findings.py`](../../../../tests/manual_verification/test_check_release_findings.py)
-for the tolerance rule, the notation rule, the label distribution, the repeat
-rule, and the count-clue rule.
+for the notation rule, the label distribution, the repeat rule, and the
+count-clue rule.

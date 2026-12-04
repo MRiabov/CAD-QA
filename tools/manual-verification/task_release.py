@@ -89,16 +89,6 @@ class AnswerValue(BaseModel):
     structured: str | None = None
 
 
-class Tolerance(BaseModel):
-    """How close an answer must be to the gold answer."""
-
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
-
-    tolerance_kind: str = Field(alias="kind")
-    value_text: str | None = None
-    unit: str | None = None
-
-
 class Choice(BaseModel):
     """One multiple-choice option."""
 
@@ -138,7 +128,6 @@ class ReleaseRow(BaseModel):
     answer_meaning: str = Field(min_length=1)
     geometry_required: bool
     gold_answer: AnswerValue
-    tolerance: Tolerance | None = None
     scoring_rule: str = Field(min_length=1)
     answer_sha256: str = Field(min_length=64, max_length=64)
     choices: list[Choice] = Field(default_factory=list)
@@ -578,7 +567,12 @@ def answer_display(row: ReleaseRow) -> str:
     answer = row.gold_answer
     match answer.answer_kind:
         case AnswerValueKind.NUMBER:
-            return str(answer.number_text)
+            if answer.number_text is None:
+                return ""
+            try:
+                return canonical_number(float(answer.number_text))
+            except ValueError:
+                return answer.number_text
         case AnswerValueKind.LABEL:
             return str(answer.label)
         case AnswerValueKind.INTEGER:
@@ -594,16 +588,6 @@ def answer_display(row: ReleaseRow) -> str:
         case AnswerValueKind.STRUCTURED:
             return str(answer.structured)
     raise ValueError(f"unsupported answer kind: {answer.answer_kind}")
-
-
-def tolerance_display(row: ReleaseRow) -> str:
-    """Render the answer tolerance in one line."""
-
-    tolerance = row.tolerance
-    if tolerance is None:
-        return "exact"
-    unit = tolerance.unit or ""
-    return f"{tolerance.tolerance_kind} {tolerance.value_text or ''} {unit}".strip()
 
 
 def answer_text(row: ReleaseRow) -> str:
@@ -638,7 +622,7 @@ def diagnostics(row: ReleaseRow) -> tuple[DiagnosticEntry, ...]:
         DiagnosticEntry(
             label="answer format", value=f"{row.answer_format} ({row.answer_meaning})"
         ),
-        DiagnosticEntry(label="tolerance", value=tolerance_display(row)),
+        DiagnosticEntry(label="answer precision", value="4 significant figures"),
         DiagnosticEntry(label="scoring rule", value=row.scoring_rule),
         DiagnosticEntry(label="clue types", value=", ".join(row.clue_types) or "none"),
     )

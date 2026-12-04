@@ -25,7 +25,7 @@ between pipeline stages is
 | [`failure-record.md`](failure-record.md) | The row schema for a rejected program or task, and the rules that merge it. |
 | [`run-contract.md`](run-contract.md) | The run manifest, incremental Parquet persistence, pipeline stage completion markers, cache, resume, command-line interface, and exit codes. |
 | [`scope-constants.md`](scope-constants.md) | The `ImplementationScope` policy record, the per-program execution timing table, and the construction yield report. |
-| [`evaluation.md`](evaluation.md) | The prompt-only view, harness response interface, answer parsing, tolerance, and grader. |
+| [`evaluation.md`](evaluation.md) | The prompt-only view, harness response interface, answer parsing, projected scoring, and grader. |
 | [`prompt-templates.md`](prompt-templates.md) | The `generator/config/prompts.yaml` artifact and its schema: template IDs, typed placeholders, label tables, variants, and validation. |
 | [`python-and-golang.md`](python-and-golang.md) | The Python and Go language boundary. |
 | [`file-trees.md`](file-trees.md) | Where the replacement generator's code, tests, fixtures, and config live. |

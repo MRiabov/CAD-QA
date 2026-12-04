@@ -13,19 +13,13 @@ func stringPointer(value string) *string { return &value }
 func int64Pointer(value int64) *int64    { return &value }
 func boolPointer(value bool) *bool       { return &value }
 
-func numberRow(numberText, toleranceText string) iocontracts.ReleaseRow {
-	scoring := iocontracts.ScoringNumericTolerance
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer(toleranceText),
-	}
+func numberRow(numberText string) iocontracts.ReleaseRow {
 	return iocontracts.ReleaseRow{
 		TaskID:              testTaskID,
 		AnswerFormat:        iocontracts.FormatNumber,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "number", NumberText: stringPointer(numberText)},
-		Tolerance:           &tolerance,
-		ScoringRule:         scoring,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		ScoringRule:         iocontracts.ScoringNumericTolerance,
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
@@ -43,7 +37,7 @@ func multipleChoiceRow(goldLabel string) iocontracts.ReleaseRow {
 		Choices:             choices,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "label", Label: stringPointer(goldLabel)},
 		ScoringRule:         iocontracts.ScoringExact,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
@@ -53,7 +47,7 @@ func integerRow(value int64) iocontracts.ReleaseRow {
 		AnswerFormat:        iocontracts.FormatInteger,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "integer", Integer: int64Pointer(value)},
 		ScoringRule:         iocontracts.ScoringExact,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
@@ -63,37 +57,27 @@ func booleanRow(value bool) iocontracts.ReleaseRow {
 		AnswerFormat:        iocontracts.FormatBoolean,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "boolean", Boolean: boolPointer(value)},
 		ScoringRule:         iocontracts.ScoringExact,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
-func coordinateRow(point iocontracts.Point3D, toleranceText string) iocontracts.ReleaseRow {
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer(toleranceText),
-	}
+func coordinateRow(point iocontracts.Point3D) iocontracts.ReleaseRow {
 	return iocontracts.ReleaseRow{
 		TaskID:              testTaskID,
 		AnswerFormat:        iocontracts.FormatCoordinate,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "point", Point: &point},
-		Tolerance:           &tolerance,
 		ScoringRule:         iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
-func boundingBoxRow(box iocontracts.BoundingBox, toleranceText string) iocontracts.ReleaseRow {
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer(toleranceText),
-	}
+func boundingBoxRow(box iocontracts.BoundingBox) iocontracts.ReleaseRow {
 	return iocontracts.ReleaseRow{
 		TaskID:              testTaskID,
 		AnswerFormat:        iocontracts.FormatBoundingBox,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "bounding_box", BoundingBox: &box},
-		Tolerance:           &tolerance,
 		ScoringRule:         iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
@@ -103,7 +87,7 @@ func structuredRow(structured string) iocontracts.ReleaseRow {
 		AnswerFormat:        iocontracts.FormatStructured,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "structured", Structured: stringPointer(structured)},
 		ScoringRule:         iocontracts.ScoringStructuredExact,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 
@@ -120,7 +104,7 @@ func gradeOne(t *testing.T, row iocontracts.ReleaseRow, response string) GradeRo
 }
 
 func TestGradeScoresGoldAndNearMiss(t *testing.T) {
-	row := numberRow("25.13", "0.005")
+	row := numberRow("25.1327412287")
 	gold := gradeOne(t, row, `The final volume is 25.13 cubic millimetres.
 {"answer": 25.13}`)
 	if gold.Status != GradeCorrect {
@@ -147,11 +131,11 @@ func TestGradeFormats(t *testing.T) {
 		{"multiple choice gold", multipleChoiceRow("B"), `{"answer": "b"}`, GradeCorrect},
 		{"multiple choice near miss", multipleChoiceRow("B"), `{"answer": "C"}`, GradeIncorrect},
 		{"multiple choice unknown label", multipleChoiceRow("B"), `{"answer": "Z"}`, GradeUnparseable},
-		{"number inside tolerance", numberRow("25.13", "0.005"), `{"answer": 25.134}`, GradeCorrect},
-		{"number at tolerance", numberRow("25.13", "0.005"), `{"answer": 25.135}`, GradeCorrect},
-		{"number outside tolerance", numberRow("25.13", "0.005"), `{"answer": 25.1351}`, GradeIncorrect},
-		{"number bare text", numberRow("25.13", "0.005"), `25.13`, GradeCorrect},
-		{"number malformed", numberRow("25.13", "0.005"), `{"answer": "twenty-five"}`, GradeUnparseable},
+		{"number inside tolerance", numberRow("25.1327412287"), `{"answer": 25.134}`, GradeCorrect},
+		{"number at tolerance", numberRow("25.1327412287"), `{"answer": 25.135}`, GradeCorrect},
+		{"number outside tolerance", numberRow("25.1327412287"), `{"answer": 25.1351}`, GradeIncorrect},
+		{"number bare text", numberRow("25.1327412287"), `25.13`, GradeCorrect},
+		{"number malformed", numberRow("25.1327412287"), `{"answer": "twenty-five"}`, GradeUnparseable},
 		{"integer", integerRow(3), `{"answer": 3}`, GradeCorrect},
 		{"integer string", integerRow(3), `{"answer": "3"}`, GradeCorrect},
 		{"integer wrong", integerRow(3), `{"answer": 4}`, GradeIncorrect},
@@ -159,14 +143,14 @@ func TestGradeFormats(t *testing.T) {
 		{"boolean", booleanRow(true), `{"answer": true}`, GradeCorrect},
 		{"boolean yes", booleanRow(true), `{"answer": "yes"}`, GradeCorrect},
 		{"boolean wrong", booleanRow(true), `{"answer": false}`, GradeIncorrect},
-		{"coordinate", coordinateRow(point, "0.005"), `{"answer": [1.001, 2, 3]}`, GradeCorrect},
-		{"coordinate near miss", coordinateRow(point, "0.005"), `{"answer": [1.01, 2, 3]}`, GradeIncorrect},
-		{"coordinate wrong length", coordinateRow(point, "0.005"), `{"answer": [1, 2]}`, GradeUnparseable},
-		{"bounding box", boundingBoxRow(box, "0.005"), `{"answer": {"min": [0, 0, 0], "max": [10, 10, 10]}}`, GradeCorrect},
-		{"bounding box near miss", boundingBoxRow(box, "0.005"), `{"answer": {"min": [0, 0, 0], "max": [10, 10, 10.01]}}`, GradeIncorrect},
+		{"coordinate", coordinateRow(point), `{"answer": [1.0004, 2, 3]}`, GradeCorrect},
+		{"coordinate near miss", coordinateRow(point), `{"answer": [1.001, 2, 3]}`, GradeIncorrect},
+		{"coordinate wrong length", coordinateRow(point), `{"answer": [1, 2]}`, GradeUnparseable},
+		{"bounding box", boundingBoxRow(box), `{"answer": {"min": [0, 0, 0], "max": [10, 10, 10]}}`, GradeCorrect},
+		{"bounding box near miss", boundingBoxRow(box), `{"answer": {"min": [0, 0, 0], "max": [10, 10, 10.01]}}`, GradeIncorrect},
 		{"structured reordered", structuredRow(`{"origin":[0,0,0],"normal":[0,0,1]}`), `{"answer": {"normal": [0, 0, 1.0], "origin": [0, 0, 0]}}`, GradeCorrect},
 		{"structured changed", structuredRow(`{"origin":[0,0,0],"normal":[0,0,1]}`), `{"answer": {"origin": [0, 0, 0], "normal": [0, 1, 0]}}`, GradeIncorrect},
-		{"unparseable", numberRow("25.13", "0.005"), `I cannot answer that.`, GradeUnparseable},
+		{"unparseable", numberRow("25.1327412287"), `I cannot answer that.`, GradeUnparseable},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -178,36 +162,24 @@ func TestGradeFormats(t *testing.T) {
 	}
 }
 
-func TestGradeStructuredTolerance(t *testing.T) {
-	row := structuredRow(`{"origin":[0,0,0],"normal":[0,0,1]}`)
-	row.Tolerance = &iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer("0.005"),
+// TestGradeCentresTheToleranceOnTheProjection pins the difference between the exact
+// gold and its release projection. Gold 16432.7 projects to 16430, whose tolerance is
+// [16425, 16435]. A submission of 16436 is within 5 of the exact value but
+// prints as a different four-significant-figure answer, so it is incorrect.
+func TestGradeCentresTheToleranceOnTheProjection(t *testing.T) {
+	row := numberRow("16432.7")
+	for _, answer := range []string{"16430", "16432.7", "16435"} {
+		if result := gradeOne(t, row, `{"answer": `+answer+`}`); result.Status != GradeCorrect {
+			t.Fatalf("answer %s: %q (%s), want correct", answer, result.Status, result.Detail)
+		}
 	}
-	if result := gradeOne(t, row, `{"answer": {"origin": [0.001, 0, 0], "normal": [0, 0, 1]}}`); result.Status != GradeCorrect {
-		t.Fatalf("inside structured tolerance: %q (%s)", result.Status, result.Detail)
-	}
-	if result := gradeOne(t, row, `{"answer": {"origin": [0.01, 0, 0], "normal": [0, 0, 1]}}`); result.Status != GradeIncorrect {
-		t.Fatalf("outside structured tolerance: %q (%s)", result.Status, result.Detail)
-	}
-}
-
-func TestGradeRelativeTolerance(t *testing.T) {
-	row := numberRow("100", "0")
-	row.Tolerance = &iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceRelative,
-		ValueText: stringPointer("0.01"),
-	}
-	if result := gradeOne(t, row, `{"answer": 100.5}`); result.Status != GradeCorrect {
-		t.Fatalf("inside relative tolerance: %q (%s)", result.Status, result.Detail)
-	}
-	if result := gradeOne(t, row, `{"answer": 101.1}`); result.Status != GradeIncorrect {
-		t.Fatalf("outside relative tolerance: %q (%s)", result.Status, result.Detail)
+	if result := gradeOne(t, row, `{"answer": 16435.1}`); result.Status != GradeIncorrect {
+		t.Fatalf("answer 16435.1: %q (%s), want incorrect", result.Status, result.Detail)
 	}
 }
 
 func TestGradeMissingAndSummary(t *testing.T) {
-	rows := iocontracts.ReleaseTable{numberRow("25.13", "0.005"), multipleChoiceRow("B")}
+	rows := iocontracts.ReleaseTable{numberRow("25.1327412287"), multipleChoiceRow("B")}
 	rows[1].TaskID = "cadqatask:second"
 	result, err := Grade(rows, []ResponseRow{{TaskID: testTaskID, Response: `{"answer": 25.13}`}})
 	if err != nil {
@@ -231,24 +203,16 @@ func TestGradeRejectsDefinitionDefects(t *testing.T) {
 	missingGoldLabel := multipleChoiceRow("B")
 	missingGoldLabel.Choices = missingGoldLabel.Choices[:1]
 
-	answerFormatMismatch := numberRow("25.13", "0.005")
+	answerFormatMismatch := numberRow("25.1327412287")
 	answerFormatMismatch.GoldAnswer.ValueKind = "label"
 
-	exactWithTolerance := numberRow("25.13", "0.005")
-	exactWithTolerance.ScoringRule = iocontracts.ScoringExact
-
-	numericWithoutTolerance := numberRow("25.13", "0.005")
-	numericWithoutTolerance.Tolerance = nil
-
-	unknownScoring := numberRow("25.13", "0.005")
+	unknownScoring := numberRow("25.1327412287")
 	unknownScoring.ScoringRule = "approx"
 
 	for name, row := range map[string]iocontracts.ReleaseRow{
-		"gold label absent":     missingGoldLabel,
-		"gold kind mismatch":    answerFormatMismatch,
-		"exact with tolerance":  exactWithTolerance,
-		"numeric without value": numericWithoutTolerance,
-		"unknown scoring rule":  unknownScoring,
+		"gold label absent":    missingGoldLabel,
+		"gold kind mismatch":   answerFormatMismatch,
+		"unknown scoring rule": unknownScoring,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Grade(iocontracts.ReleaseTable{row}, nil); err == nil {
@@ -259,7 +223,7 @@ func TestGradeRejectsDefinitionDefects(t *testing.T) {
 }
 
 func TestGradeRejectsResponseMismatch(t *testing.T) {
-	row := numberRow("25.13", "0.005")
+	row := numberRow("25.1327412287")
 	if _, err := Grade(iocontracts.ReleaseTable{row}, []ResponseRow{
 		{TaskID: testTaskID, Response: `{"answer": 25.13}`},
 		{TaskID: testTaskID, Response: `{"answer": 25.13}`},

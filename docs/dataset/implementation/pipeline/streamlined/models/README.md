@@ -76,7 +76,7 @@ answer that the check needs.
 | [`01-external-dataset-etl.md`](01-external-dataset-etl.md) | `ProgramMetadata`, `SelectionPolicy`, `ProgramSelection`, `ProgramSelectionDelta`, `ExclusionRow`, `ProgramPool`, `NormalizedProgram`, `ExternalDatasetManifest`. |
 | [`02-execute-cadquery-and-build-graph.md`](02-execute-cadquery-and-build-graph.md) | `02a` AST and `02b` runtime typed models, enums, and shared primitives. |
 | [`02c-build-cad-graph.md`](02c-build-cad-graph.md) | `02c` `CadGraph`, `GraphCompletenessReport`, graph entity/relation/measurement tables, and attribute enums. |
-| [`03-task-generation.md`](03-task-generation.md) | `ProgramCapabilityCensus`, `ProgramCapabilityProfile`, `TaskQuotaPlan`, `TargetLedger`, `TaskDefinition`, `ReleaseSelection`, control records, and answer typed models (`AnswerValue`, `AnswerTolerance`, `AnswerEvidence`). |
+| [`03-task-generation.md`](03-task-generation.md) | `ProgramCapabilityCensus`, `ProgramCapabilityProfile`, `TaskQuotaPlan`, `TargetLedger`, `TaskDefinition`, `ReleaseSelection`, control records, and answer typed models (`AnswerValue`, `AnswerEvidence`). |
 | [`04-render-prompt-and-choices.md`](04-render-prompt-and-choices.md) | `RenderConfig`, `PromptTemplateSet`, `ReleaseTable`, `ReleaseRow`. |
 | [`05-validate-and-export-release.md`](05-validate-and-export-release.md) | `ReleaseArtifacts`, `ReleaseManifest`, `CheckReport`, `TaskReasoningStepSupportRow`. |
 | [`cross-cutting.md`](cross-cutting.md) | `FailureRecord`, `RunManifest`, `StageCompletionMarker`, `TolerancePolicy`, shared enums. |
@@ -122,7 +122,7 @@ fixed these boundary defects:
 | The `03a` input table omitted `ProgramSelection`, although `03a` reads tier and family from it. | Added `ProgramSelection` to the `03a` input typed model list. |
 | The `03c` input table omitted `SelectionPolicy`, although `03c` reads `usable_floor`. | Added `SelectionPolicy` to the `03c` input typed model list. |
 | The release row reused the definition's `AnswerEvidence`, which carries the full answer-equivalent set. The release carries the count and the shared answer. | Added `ReleaseAnswerEvidence` in the `04` typed models and used it on `ReleaseRow`. |
-| The answer-scoring tolerance reused the graph measurement `Tolerance`, whose value is a binary float. The answer tolerance is canonical decimal text. | Added `AnswerTolerance` in the `03` typed models and used it on `TaskDefinition` and `ReleaseRow`. |
+| The answer-scoring tolerance reused the graph measurement `Tolerance`, whose value is a binary float. | Superseded by `DS-REQ-14`: the per-row `AnswerTolerance` was removed; the answer precision is a release-wide projection and the tolerance is derived. |
 | `FamilyProfile` carried one probe success rate, but the plan allocates per family and quota target. | Superseded: the measured profile is per program and cell, so the rate lives on `ProgramCapabilityProfile` and `FamilyProfile` carries none. |
 | `SelectionPolicy` had no version, although `01e` and the manifest record `policy_version`. | Added `Version` to `SelectionPolicy`. |
 | `ReleaseManifest` omitted `review_ledger_sha256`, which the `05` contract records and excludes from `release_id`. | Added `ReviewLedgerSHA256`; made the benchmark id and revision nullable for P0. |

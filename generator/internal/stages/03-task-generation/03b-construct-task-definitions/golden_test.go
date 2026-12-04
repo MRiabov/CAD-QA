@@ -218,9 +218,6 @@ func validateGoldenRecord(t *testing.T, record goldenRecord) {
 	if len(record.Answer.AnswerEvidence.EvidenceRefs) == 0 {
 		t.Fatalf("the answer has no evidence reference")
 	}
-	if record.Answer.ScoringRule == string(iocontracts.ScoringNumericTolerance) && record.Answer.Tolerance == nil {
-		t.Fatalf("a numeric-tolerance answer has no tolerance")
-	}
 }
 
 // goldenPlan is the plan one record is constructed under: one task at the
@@ -478,16 +475,6 @@ func compareGoldenDefinition(t *testing.T, graph *graphView, record goldenRecord
 		}
 	}
 	compareGoldenAnswer(t, record, definition)
-	if record.Answer.Tolerance != nil {
-		if definition.Tolerance == nil {
-			t.Fatalf("definition has no tolerance")
-		}
-		if string(definition.Tolerance.ValueKind) != record.Answer.Tolerance.ToleranceKind ||
-			definition.Tolerance.ValueText == nil || *definition.Tolerance.ValueText != record.Answer.Tolerance.ValueText ||
-			definition.Tolerance.Unit == nil || *definition.Tolerance.Unit != record.Answer.Tolerance.Unit {
-			t.Fatalf("tolerance = %+v, record says %+v", definition.Tolerance, record.Answer.Tolerance)
-		}
-	}
 	if string(definition.ScoringRule) != record.Answer.ScoringRule {
 		t.Fatalf("scoring_rule = %q, record says %q", definition.ScoringRule, record.Answer.ScoringRule)
 	}

@@ -36,10 +36,9 @@ labels, and placeholders are all declared.
   the two columns cannot disagree;
 - `clue_operations` has the same length and order as `clue_types`, and every
   entry is a member of the closed clue-operation vocabulary;
-- `gold_answer`, `tolerance`, `answer_evidence`, and `answer_sha256` equal the
-  definition's typed values byte for byte after canonical encoding. The fixture
-  writes its tolerance with a number form a serializer would change, so a
-  re-serialization fails here;
+- `gold_answer`, `answer_evidence`, and `answer_sha256` equal the definition's
+  typed values byte for byte after canonical encoding. The fixture's exact gold
+  number has a form a serializer would change, so a re-serialization fails here;
 - `answer_schema_version` is copied unchanged;
 - every column the release contract marks required is present, and no column is
   invented.

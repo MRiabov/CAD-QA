@@ -178,10 +178,6 @@ func TestPromptWithoutAProgramBlockIsCheckedWhole(t *testing.T) {
 // TestDecimalNotationBlocksAnExponent pins DS-REQ-14 on the release row: a
 // number the row writes is plain decimal text, so no column carries `1e-09`.
 func TestDecimalNotationBlocksAnExponent(t *testing.T) {
-	exponentTolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: textPointer("5e-09"),
-	}
 	cases := []struct {
 		name string
 		row  iocontracts.ReleaseRow
@@ -205,11 +201,6 @@ func TestDecimalNotationBlocksAnExponent(t *testing.T) {
 			want: "gold_answer.number_text",
 		},
 		{
-			name: "tolerance",
-			row:  iocontracts.ReleaseRow{Tolerance: &exponentTolerance},
-			want: "tolerance.value_text",
-		},
-		{
 			name: "probe margin",
 			row: iocontracts.ReleaseRow{AnswerEvidence: iocontracts.ReleaseAnswerEvidence{
 				PointProbe: &iocontracts.AnswerPointProbe{Margin: "1e-09"},
@@ -228,10 +219,6 @@ func TestDecimalNotationBlocksAnExponent(t *testing.T) {
 // TestDecimalNotationAcceptsPlainText pins the other half: the same numbers
 // written in full pass, and the program's own arithmetic is not inspected.
 func TestDecimalNotationAcceptsPlainText(t *testing.T) {
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: textPointer("0.000000005"),
-	}
 	row := iocontracts.ReleaseRow{
 		Prompt: "Directions use the program frame: +x is right, +y is back, +z is up.\n\n" +
 			"```python\nscale = 1e-6\n```\n\n" +
@@ -240,7 +227,6 @@ func TestDecimalNotationAcceptsPlainText(t *testing.T) {
 			{Label: "A", Candidate: "22380"},
 		},
 		GoldAnswer: numberAnswer("0.00001235"),
-		Tolerance:  &tolerance,
 		AnswerEvidence: iocontracts.ReleaseAnswerEvidence{
 			PointProbe: &iocontracts.AnswerPointProbe{
 				DistanceToFaceSurface: "0.000000001",
@@ -264,11 +250,6 @@ func TestWorkplaneStatePromptsRequireTheFrameDefinition(t *testing.T) {
 	row.AnswerMeaning = iocontracts.AnswerWorkplaneState
 	row.AnswerFormat = iocontracts.FormatStructured
 	row.GoldAnswer = iocontracts.AnswerValue{ValueKind: "structured", Structured: &structured}
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: textPointer("0.005"),
-	}
-	row.Tolerance = &tolerance
 	row.ScoringRule = iocontracts.ScoringStructuredExact
 	row.ClueTypes = nil
 	row.ClueReductionFormProfile = nil

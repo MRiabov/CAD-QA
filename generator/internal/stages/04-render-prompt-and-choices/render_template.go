@@ -178,7 +178,14 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 	case "label":
 		return deref(answer.Label)
 	case "number":
-		return deref(answer.NumberText)
+		if answer.NumberText == nil {
+			return ""
+		}
+		value, err := strconv.ParseFloat(*answer.NumberText, 64)
+		if err != nil {
+			return ""
+		}
+		return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 	case "integer":
 		if answer.Integer == nil {
 			return ""

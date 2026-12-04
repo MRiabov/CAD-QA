@@ -69,7 +69,6 @@ type ReleaseRow struct {
 	AnswerMeaning            AnswerMeaning            `parquet:"answer_meaning"`
 	GeometryRequired         bool                     `parquet:"geometry_required"`
 	GoldAnswer               AnswerValue              `parquet:"gold_answer"`
-	Tolerance                *AnswerTolerance         `parquet:"tolerance,optional"`
 	ScoringRule              ScoringRule              `parquet:"scoring_rule"`
 	AnswerSchemaVersion      string                   `parquet:"answer_schema_version"`
 	AnswerSHA256             string                   `parquet:"answer_sha256"`

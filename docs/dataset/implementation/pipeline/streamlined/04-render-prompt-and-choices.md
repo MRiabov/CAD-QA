@@ -168,8 +168,9 @@ TRANSFORM:
   `answer_schema_version`
 - derive `clue_operations` from `task_clues[].check` in the same order as
   `clue_types`; a clue with no operation is a projection defect
-- copy `gold_answer`, `tolerance`, and `answer_evidence` as typed values; never
-  re-serialize or recompute an answer value
+- copy `gold_answer` and `answer_evidence` as typed values; never re-serialize
+  or recompute the gold answer value; a numeric choice candidate is exact in the
+  definition, and `04` renders it at the release precision for the option text
 - copy `answer_sha256`; never recompute it
 - copy the label and the rendered description of every choice-pool entry into
   `choices`; an identity choice's candidate is the option description `04`
@@ -191,4 +192,4 @@ TRANSFORM:
 WRITE:
 
 - `ReleaseTable` → one row per task, in the release contract column order:
-  `task_id, split, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, clue_operations, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`
+  `task_id, split, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, clue_operations, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`

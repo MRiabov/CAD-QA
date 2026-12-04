@@ -272,9 +272,9 @@ set.
 | Key | Meaning |
 |---|---|
 | `value_kind` | `number`, `integer`, `boolean`, `point`, `bounding_box`, `label`, or `structured`. |
-| `value` | The answer value, in the shape its value kind declares. |
-| `unit` | The graph measurement unit of the expected answer: `millimetre`, `square_millimetre`, `cubic_millimetre`, `degree`, or `unitless`. It is test data used to choose the tolerance; it is not a release column. |
-| `tolerance` | `{tolerance_kind, value_text}` for a numeric answer; null for an exact answer. |
+| `value` | The answer value, in the shape its value kind declares. A numeric value is the release-precision projection the oracle's gold query prints; the definition stores the exact value, and the test checks the projection. |
+| `unit` | The graph measurement unit of the expected answer: `millimetre`, `square_millimetre`, `cubic_millimetre`, `degree`, or `unitless`. It is test data; it is not a release column. |
+| `tolerance` | `{tolerance_kind, value_text}` for a numeric answer; null for an exact answer. It is the derived grading tolerance, kept as test data; the definition does not store it. |
 | `scoring_rule` | `exact`, `numeric_tolerance`, or `structured_exact`. |
 | `parameter` | The meaning's declared parameter, or null. See section 4. |
 | `point_probe` | The probe for a membership answer; null otherwise. |
@@ -283,8 +283,11 @@ set.
 | `evidence_refs` | The graph references the rule uses. |
 | `answer_equivalent_set` | One entry per remaining candidate, with its subject and value. |
 
-A numeric answer is canonical decimal text at 4 significant figures, and its
-tolerance is explicit. An integer or boolean answer is exact. An identity answer
+A numeric oracle answer is canonical decimal text at 4 significant figures, the
+projection the gold query prints. The definition stores the exact value, and the
+test checks that the exact value projects to the recorded answer. The recorded
+tolerance is the derived grading tolerance; the definition does not store it. An
+integer or boolean answer is exact. An identity answer
 is a multiple-choice label, and the label is a construction output: a
 pre-construction oracle has no choice pool, so it cannot carry an identity
 answer, and its `label` value kind holds no identity text. The record that
@@ -398,8 +401,8 @@ the pair endpoint this way. A record that stores the second entity in
 
 A record's `answer.unit` is the graph measurement unit of the expected answer:
 `millimetre`, `square_millimetre`, `cubic_millimetre`, `degree`, or `unitless`.
-It is test data used to choose the answer's tolerance. It is not a release
-column.
+It is test data used to derive the answer's grading tolerance. It is not a
+release column.
 
 CadQuery is unitless, so the release has no per-row answer unit and no prompt
 renders one. The dataset card states the one convention a consumer needs: 1 CAD
@@ -490,8 +493,8 @@ The test proves:
   value, and the recorded check passed;
 - the clue orders, narrowing counts, step count, and coverage cell are
   internally consistent;
-- the answer value, tolerance, scoring rule, parameter, and equivalent set are
-  consistent with the answer meaning and format;
+- the answer value, derived tolerance, scoring rule, parameter, and equivalent
+  set are consistent with the answer meaning and format;
 - when CadQuery is installed, every gold query prints its `expected_stdout`;
 - an accepted record is constructed by `03b` and its answer and clue chain
   match; a rejected record is schema-checked but not constructed, because it is

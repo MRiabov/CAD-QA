@@ -434,9 +434,9 @@ and the default is `1e-6`.
   dataset builds, so a zero angle between exact-parallel faces passes.
 - A relation or pair measurement may override it. The override is recorded on
   the row with the tolerance and the reason.
-- It is not the answer precision. A numeric answer is scored at the stated
-  precision, four significant figures by default (`DS-REQ-14`), which is roughly
-  `1e-4` relative.
+- It is not the answer precision. A numeric answer is stored exactly and
+  projected at four significant figures for display and scoring (`DS-REQ-14`),
+  which is roughly `1e-4` relative.
 
 **Clear-case margin.** A predicate used by a task must clear the margin that
 belongs to its predicate kind.

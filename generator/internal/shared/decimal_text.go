@@ -34,6 +34,39 @@ func FixedDecimalText(value float64) string {
 	return expandExponent(strconv.FormatFloat(value, 'g', -1, 64))
 }
 
+// ExactDecimalText formats a measured value as the shortest decimal that
+// round-trips to it, in plain decimal notation with no exponent. It is the
+// stored gold answer: the release precision is a projection, not a rounding of
+// this text (DS-REQ-14).
+func ExactDecimalText(value float64) string {
+	return FixedDecimalText(value)
+}
+
+// HalfUnitDecimalText is half a unit in the last place the stated precision
+// reaches for value, as canonical decimal text. It is the default grading tolerance
+// around the projected answer (DS-REQ-14).
+func HalfUnitDecimalText(value float64, significantFigures int) string {
+	return halfUnitText(lastStatedPlace(value, significantFigures))
+}
+
+// lastStatedPlace is the decimal exponent of the last place the precision states
+// for a number. It rounds first, so 9.9999 states the hundredths place of 10.00,
+// not the ten-thousandths place of 9.999.
+func lastStatedPlace(value float64, significantFigures int) int {
+	rounded := strconv.FormatFloat(value, 'e', significantFigures-1, 64)
+	index := strings.IndexAny(rounded, "eE")
+	exponent, err := strconv.Atoi(rounded[index+1:])
+	if err != nil {
+		return -(significantFigures - 1)
+	}
+	return exponent - (significantFigures - 1)
+}
+
+// halfUnitText is half a unit in the given decimal place, as canonical text.
+func halfUnitText(place int) string {
+	return strconv.FormatFloat(0.5*math.Pow(10, float64(place)), 'f', -1, 64)
+}
+
 // expandExponent rewrites a Go 'g' formatted number in fixed notation. 'g'
 // switches to exponent form outside a magnitude window; the release writes the
 // same digits in full instead, so `1e-09` becomes `0.000000001` and `2.238e+04`

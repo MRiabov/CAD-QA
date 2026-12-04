@@ -256,7 +256,7 @@ may add one (`DS-REQ-24`).
 
 Parquet is canonical. JSONL is an optional export for inspection; it is not a
 second release format. Structured fields with a fixed schema use nested Parquet
-column types, including the answer value, tolerance, and answer evidence.
+column types, including the answer value and answer evidence.
 Canonical JSON text is limited to an opaque payload that has no typed schema; in
 P0 that is the `structured` CadQuery workplane-state answer only.
 
@@ -310,12 +310,6 @@ AnswerValue = STRUCT<
   > | NULL
 >
 
-Tolerance = STRUCT<
-  kind: STRING,
-  value_text: STRING | NULL,
-  unit: STRING | NULL
->
-
 AnswerEvidence = STRUCT<
   evidence_kind: STRING,
   evidence_rule: STRING,
@@ -336,10 +330,13 @@ AnswerEvidence = STRUCT<
 `bounding_box`, `structured`, `entity`.
 
 - `label` is a multiple-choice position, `A` to `G`.
-- `number` carries `number_text`, canonical decimal text. It is text, not a
-  binary float, so Go and Python cannot disagree on formatting. It is plain
-  decimal notation with no exponent (`DS-REQ-14`): a threshold of `1e-09` is
-  written `0.000000001`.
+- `number` carries `number_text`, the exact measured or derived value as
+  canonical decimal text. It is text, not a binary float, so Go and Python
+  cannot disagree on formatting. It is plain decimal notation with no exponent
+  (`DS-REQ-14`): a value of `1e-09` is written `0.000000001`. The text is the
+  shortest decimal that round-trips to the kernel value; it is never rounded to
+  the release precision. A consumer projects it at that precision to display or
+  score it.
 - `integer` carries `integer`; `boolean` carries `boolean`.
 - `point` carries `point`; `bounding_box` carries `bounding_box`.
 - `entity` carries the audit identity of an identity answer: the CAD graph
@@ -350,10 +347,6 @@ AnswerEvidence = STRUCT<
 - `structured` carries `structured`, canonical JSON text for the
   CadQuery workplane-state answer. It is the only JSON text in the answer
   columns, and its shape is versioned by `answer_schema_version`.
-
-`ToleranceKind`: `exact`, `absolute`, `relative`. `exact` has null `value_text`
-and null `unit`; `absolute` carries `value_text` and a unit; `relative` carries
-`value_text` and null `unit`.
 
 `AnswerEvidence` carries the rule and references, the number of entries in the
 answer-equivalent set, and the shared answer value. It does not carry the full
@@ -380,9 +373,8 @@ it from there when it needs to recheck uniqueness.
 | `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered, measure-qualified centroid description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
 | `geometry_required` | boolean | yes | Whether at least one task reasoning step (a task clue step, a reference condition step, or the task answer step) depends on the built shape. | `TaskDefinition.geometry_required` |
-| `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. | `TaskDefinition.gold_answer` |
-| `tolerance` | `Tolerance` struct or null | yes | Answer tolerance; null means exact. | `TaskDefinition.tolerance` |
-| `scoring_rule` | enum `exact`, `numeric_tolerance`, `structured_exact` | yes | How the answer is checked. | `TaskDefinition.scoring_rule` |
+| `gold_answer` | `AnswerValue` struct | yes | The gold answer, tagged by `kind`. A numeric value is exact, not rounded to the release precision. | `TaskDefinition.gold_answer` |
+| `scoring_rule` | enum `exact`, `numeric_tolerance`, `structured_exact` | yes | How the answer is checked. The grading tolerance is derived from the release precision, not stored. | `TaskDefinition.scoring_rule` |
 | `answer_schema_version` | string | yes | Version of the answer representation. | `TaskDefinition.answer_schema_version` |
 | `answer_sha256` | string | yes | Hash of the canonical answer and scoring fields. | `TaskDefinition.answer_sha256`, copied |
 | `answer_evidence` | `AnswerEvidence` struct | yes | Measured or derived evidence: the rule, references, the answer-equivalent count and shared answer, and the point probe. | `TaskDefinition.answer_evidence`, with the full set removed |
@@ -392,10 +384,12 @@ carries a `TaskDefinition` field unchanged, the part of a field the release
 needs, or a value that `04` render prompt and choices computes from the
 definition. `04` writes every column of the release table.
 
-`04` copies the typed answer value, tolerance, and answer evidence unchanged and
-never re-serializes or recomputes an answer value. `03b` construct task
-definitions already produced them, and a second serializer could format a number
-differently. `04` has no serializer for an answer value.
+`04` copies the typed answer value and answer evidence unchanged and never
+re-serializes or recomputes an answer value. `03b` construct task definitions
+already produced them, and a second serializer could format a number
+differently. A choice candidate that is not an entity is the answer value
+rendered at the release precision; `04` renders it from the exact value and
+does not write that text back into the definition.
 
 `clue_types` is the clue type sequence of `clue_reduction_form_profile`, not a
 second derivation from `task_clues`. `clue_operations` is the operation sequence
@@ -452,16 +446,25 @@ prompt lists every label, and which one is correct is not stated.
 
 - multiple choice: `kind` is `label`, and `label` is the chosen label. The
   label's answer value is in `choices`;
-- number: `kind` is `number`, and `number_text` is canonical decimal text;
+- number: `kind` is `number`, and `number_text` is the exact measured or
+  derived value as canonical decimal text;
 - integer: `kind` is `integer`;
 - yes or no: `kind` is `boolean`;
-- 3D coordinate: `kind` is `point`;
-- bounding box: `kind` is `bounding_box`;
+- 3D coordinate: `kind` is `point`, with exact components;
+- bounding box: `kind` is `bounding_box`, with exact components;
 - structured object: `kind` is `structured`, with canonical JSON text.
 
-Tolerance is explicit for every non-exact answer. This avoids relying on a
-reader to infer the last stated place. For a numeric answer, a typical tolerance
-is `{kind: absolute, value_text: "0.005"}`. P2 choice audit: P2 implementation
+The release states one numeric precision, four significant figures, in its card.
+A numeric answer is stored exactly and projected to that precision for display
+and scoring. The default grading tolerance is half a unit in the last stated
+place, so it is derived from the exact value and the release precision; it is
+not a release column. A scorer that uses a numeric tolerance must centre it on
+the projected gold value, not on the exact value, so it accepts exactly the
+values that render as the gold answer. `same_answer` uses the same projection
+(`DS-REQ-15`), and a task cannot pass construction answer uniqueness and fail
+scoring.
+
+P2 choice audit: P2 implementation
 adds `choice_audit_json` for multiple-choice tasks. It records the correct
 label, each distractor's error mode, and which task clue or answer step it
 fails. The P0 and P1 scopes do not require this column.
@@ -651,7 +654,7 @@ release:
 | Position | The point the question declares: a face area centroid, an edge length centroid, a vertex point, an added or removed material center of mass, or a solid state center of mass. A centroid is the measure-weighted center: the volume centroid (the center of mass under uniform density) for a solid state or added/removed material, the area centroid for a face, the length centroid for an edge, and the point for a vertex. The center of the bounding box is a different point and is never this answer. |
 | Topology change | The signed change in the entity category the question declares. |
 | Membership | Inside or outside. A point within the clear-case margin of a face surface is not used, so "on the boundary" is never an answer. |
-| Answer precision | Four significant figures by default (`DS-REQ-14`). The stated precision is the precision a scorer compares at. |
+| Answer precision | Four significant figures (`DS-REQ-14`). The gold value is stored exactly and projected to this precision for display and scoring. The precision is stated once for the release, not per task. |
 | Units | No per-row unit column. CadQuery is unitless; the graph declares a measurement unit for tolerance selection, and the card states the convention once: 1 CAD unit = 1 mm, areas mm², volumes mm³, angles degrees. |
 
 ## 9. Generation pipeline

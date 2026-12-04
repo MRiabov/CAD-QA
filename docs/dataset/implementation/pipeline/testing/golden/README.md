@@ -145,16 +145,15 @@ no direction.
 
 | Key | Field type | Meaning |
 |---|---|---|
-| `gold_answer` | string | Canonical text; the same text `TaskDefinition.gold_answer` holds. |
-| `choices` | list of struct `{label, candidate}` or `{label, subject}` | The multiple-choice pool; empty unless the answer format is multiple choice. A numeric pool's `candidate` is canonical decimal text. An identity pool's `subject` is the option entity's reference (§4), because the option description the LLM model reads is rendered text and belongs to the `04` render test, not this record. |
-| `tolerance` | object or null | Decoded tolerance with `kind`, `value_text`, and `unit`; null for an exact answer. `unit` is the graph measurement unit the tolerance policy keys on. |
+| `gold_answer` | string | Canonical text; the exact text `TaskDefinition.gold_answer` holds. A numeric value is not rounded to the release precision. |
+| `choices` | list of struct `{label, candidate}` or `{label, subject}` | The multiple-choice pool; empty unless the answer format is multiple choice. A numeric pool's `candidate` is canonical decimal text at the release precision. An identity pool's `subject` is the option entity's reference (§4), because the option description the LLM model reads is rendered text and belongs to the `04` render test, not this record. |
 | `scoring_rule` | string | `exact`, `numeric_tolerance`, or `structured_exact`. |
 | `answer_schema_version` | string | The answer representation version. |
 | `answer_evidence` | object | The typed evidence. |
 
-`tolerance` is decoded for readability. The definition carries a typed
-`Tolerance` whose numbers are canonical decimal text; the end-to-end test
-compares the typed value. A record never writes a binary float into the answer,
+The record carries no tolerance. The grading tolerance is derived from the exact
+answer and the release precision, not stored, so it is not part of the
+definition (`DS-REQ-14`). A record never writes a binary float into the answer,
 so the record and the definition format numbers the same way.
 
 `answer_evidence` has exactly five keys:
@@ -252,7 +251,7 @@ the pinned construction input, and compares it field by field:
 - the task description fields in `task`;
 - each clue's `order`, `clue_type`, `clue_reduction_form`, `subject`, `check`,
   and `narrows`;
-- the answer's `gold_answer`, `choices`, `tolerance`, `scoring_rule`,
+- the answer's `gold_answer`, `choices`, `scoring_rule`,
   `answer_schema_version`, and `answer_evidence`. `choices` compares because a
   constructed golden record carries the identity and multiple-choice matrix cell
   (`DS-REQ-42`), so the pool it pins is a contract, not a rendering detail. The
@@ -274,7 +273,7 @@ The test ignores fields that are not construction content:
 | `cadevolve_program_family_id`, `split` | `03a` assigns them. |
 | `provenance` | It records the input versions; `construction` pins the ones the record controls. |
 
-The test compares numeric answers under `same_answer` at the stated precision;
+The test compares numeric answers under `same_answer` at the release precision;
 strings compare exactly. It compares the canonical clue order as written; it
 does not reorder clues.
 
@@ -376,9 +375,9 @@ discovers every record and proves:
   ordered pair list;
 - every clue's `clue_reduction_form` is one of the four values and is null
   exactly for a property clue;
-- the answer-equivalent set is non-empty, every entry gives the gold answer,
-  and every entry has an evidence reference;
-- the tolerance and scoring rule are consistent with the answer.
+- the answer-equivalent set is non-empty, every entry projects to the gold
+  answer, and every entry has an evidence reference;
+- the scoring rule is consistent with the answer.
 
 It does not prove the record matches the constructor. That is
 `Test03bGoldenRecordContract`, which builds the graph from the record's program

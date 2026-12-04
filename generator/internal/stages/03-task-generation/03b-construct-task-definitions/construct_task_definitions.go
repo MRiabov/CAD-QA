@@ -63,7 +63,7 @@ const ConstructorVocabularyVersion = "03b-vocabulary-v7"
 const TaskDefinitionSchemaVersion = "cadqa-task-v6"
 
 // AnswerSchemaVersion is the answer representation version.
-const AnswerSchemaVersion = "cadqa-answer-v1"
+const AnswerSchemaVersion = "cadqa-answer-v2"
 
 // Input is one 03b pass. Sequence is the revision part to write and
 // ArtifactIdentitySHA256 is that revision's stage identity, which names the

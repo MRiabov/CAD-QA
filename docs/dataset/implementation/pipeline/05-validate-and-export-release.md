@@ -152,8 +152,9 @@ document.
   bytes, check `clue_types` and `clue_operations` against
   `clue_reduction_form_profile` (same length, same clue-type order, a known
   operation on every entry), check
-  `gold_answer` against `answer_format`, and require `tolerance` for every
-  non-exact answer. For a multiple-choice row, recheck the `choices` pool: at
+  `gold_answer` against `answer_format`. A numeric gold value is exact text;
+  the release precision is projected at display and scoring time, so there is no
+  per-row tolerance. For a multiple-choice row, recheck the `choices` pool: at
   least five entries, labels contiguous from `A` with no repeat, candidates
   non-empty and distinct, `gold_answer.label` one of the labels, and, when the
   evidence answer is text, that label's candidate equal to

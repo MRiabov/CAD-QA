@@ -103,9 +103,6 @@ func validateRow(row iocontracts.ReleaseRow) error {
 	if err := validateAnswerFormat(row); err != nil {
 		return err
 	}
-	if row.ScoringRule != iocontracts.ScoringExact && row.Tolerance == nil {
-		return fmt.Errorf("non-exact answer has no tolerance")
-	}
 	if row.AnswerEvidence.AnswerEquivalentCount < 1 {
 		return fmt.Errorf("answer evidence has no answer-equivalent entry")
 	}
@@ -420,7 +417,14 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 	case "label":
 		return derefString(answer.Label)
 	case "number":
-		return derefString(answer.NumberText)
+		if answer.NumberText == nil {
+			return ""
+		}
+		value, err := strconv.ParseFloat(*answer.NumberText, 64)
+		if err != nil {
+			return ""
+		}
+		return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 	case "integer":
 		if answer.Integer == nil {
 			return ""
@@ -450,9 +454,9 @@ func canonicalAnswerText(answer iocontracts.AnswerValue) string {
 var exponentNumberPattern = regexp.MustCompile(`[-+]?[0-9]+(?:\.[0-9]+)?[eE][-+]?[0-9]+`)
 
 // validateDecimalNotation enforces DS-REQ-14 on the numbers a row writes. A
-// prompt number outside the program fence, a choice candidate, the gold number
-// text, the tolerance, and the point-probe text are plain decimal notation with
-// no exponent; the program text keeps the program's own arithmetic untouched.
+// prompt number outside the program fence, a choice candidate, the exact gold
+// number text, and the point-probe text are plain decimal notation with no
+// exponent; the program text keeps the program's own arithmetic untouched.
 func validateDecimalNotation(row iocontracts.ReleaseRow) error {
 	if token := exponentNumberPattern.FindString(dropFencedBlock(row.Prompt)); token != "" {
 		return fmt.Errorf("prompt states %q in exponent form", token)
@@ -468,7 +472,6 @@ func validateDecimalNotation(row iocontracts.ReleaseRow) error {
 	}{
 		{"gold_answer.number_text", row.GoldAnswer.NumberText},
 		{"answer_evidence.answer_equivalent_answer.number_text", row.AnswerEvidence.AnswerEquivalentAnswer.NumberText},
-		{"tolerance.value_text", toleranceValueText(row.Tolerance)},
 	}
 	for _, field := range numberText {
 		if field.text == nil {
@@ -493,15 +496,6 @@ func validateDecimalNotation(row iocontracts.ReleaseRow) error {
 		}
 	}
 	return nil
-}
-
-// toleranceValueText returns the tolerance's text, or nil when the row has no
-// tolerance.
-func toleranceValueText(tolerance *iocontracts.AnswerTolerance) *string {
-	if tolerance == nil {
-		return nil
-	}
-	return tolerance.ValueText
 }
 
 func sha256Text(value string) string {

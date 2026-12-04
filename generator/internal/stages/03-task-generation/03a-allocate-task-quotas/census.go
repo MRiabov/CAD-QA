@@ -703,11 +703,11 @@ func acceptedMeasurementNames(category iocontracts.TargetCategory) []string {
 	}
 }
 
-// canonicalAnswerText formats a measurement value at the default precision as
-// plain decimal text with no exponent (DS-REQ-14). It matches `03b`'s answer
-// text, so the census counts the answers the release will write.
+// canonicalAnswerText formats a measurement value at the release precision as
+// plain decimal text with no exponent (DS-REQ-14). It matches `03b`'s comparison
+// key, so the census counts the answers the release will distinguish.
 func canonicalAnswerText(value float64) string {
-	return shared.CanonicalDecimalText(value, answerSignificantFigures)
+	return shared.CanonicalDecimalText(value, shared.AnswerSignificantFigures)
 }
 
 // Task-clue measurement names. They are the task-level reading, not the graph
@@ -723,10 +723,6 @@ const (
 	measurementCentroidY   = "centroid_y"
 	measurementCentroidZ   = "centroid_z"
 )
-
-// answerSignificantFigures is the default numeric-answer precision
-// (DS-REQ-14).
-const answerSignificantFigures = 4
 
 // relationTypes are the named relations the P0-W4a relation fact may use. A
 // relation is listed only when prompts.yaml has a phrase for it and the fact

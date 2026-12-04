@@ -14,7 +14,6 @@ import (
 )
 
 func evaluationReleaseRow(taskID, prompt, numberText string) iocontracts.ReleaseRow {
-	toleranceText := "0.005"
 	return iocontracts.ReleaseRow{
 		TaskID:              taskID,
 		Split:               iocontracts.SplitTest,
@@ -23,9 +22,8 @@ func evaluationReleaseRow(taskID, prompt, numberText string) iocontracts.Release
 		AnswerFormat:        iocontracts.FormatNumber,
 		AnswerMeaning:       iocontracts.AnswerVolume,
 		GoldAnswer:          iocontracts.AnswerValue{ValueKind: "number", NumberText: &numberText},
-		Tolerance:           &iocontracts.AnswerTolerance{ValueKind: iocontracts.ToleranceAbsolute, ValueText: &toleranceText},
 		ScoringRule:         iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion: "cadqa-answer-v1",
+		AnswerSchemaVersion: "cadqa-answer-v2",
 	}
 }
 

@@ -85,12 +85,11 @@ type goldenNarrows struct {
 }
 
 type goldenAnswer struct {
-	GoldAnswer          string           `json:"gold_answer"`
-	Choices             []goldenChoice   `json:"choices"`
-	Tolerance           *goldenTolerance `json:"tolerance"`
-	ScoringRule         string           `json:"scoring_rule"`
-	AnswerSchemaVersion string           `json:"answer_schema_version"`
-	AnswerEvidence      goldenEvidence   `json:"answer_evidence"`
+	GoldAnswer          string         `json:"gold_answer"`
+	Choices             []goldenChoice `json:"choices"`
+	ScoringRule         string         `json:"scoring_rule"`
+	AnswerSchemaVersion string         `json:"answer_schema_version"`
+	AnswerEvidence      goldenEvidence `json:"answer_evidence"`
 }
 
 // goldenChoice is one option of a multiple-choice pool. A numeric pool carries
@@ -101,12 +100,6 @@ type goldenChoice struct {
 	Label     string            `json:"label"`
 	Candidate *string           `json:"candidate,omitempty"`
 	Subject   *goldenDescriptor `json:"subject,omitempty"`
-}
-
-type goldenTolerance struct {
-	ToleranceKind string `json:"kind"`
-	ValueText     string `json:"value_text"`
-	Unit          string `json:"unit"`
 }
 
 type goldenEvidence struct {

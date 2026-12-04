@@ -53,7 +53,7 @@ describe the user-visible outcome.
 | **CAD graph evidence** | Internal | The record of how a CAD graph element (CAD graph relation or CAD graph measurement) was obtained: measured by running CadQuery, or derived by an exact rule, with the rule and references. |
 | **Answer evidence** | Domain | The record of how a task's gold answer was obtained: the referenced CAD graph evidence and the rule that produces the answer. |
 | **Answer-equivalent set** | Internal | The entities still possible after the last task clue step, which must all produce the same answer. `In code:` `answer_equivalent_set`. |
-| **Same answer** | Internal | The comparison used for answer uniqueness: canonical equality at the answer's stated precision. `In code:` `same_answer`. |
+| **Same answer** | Internal | The comparison used for answer uniqueness: canonical equality at the release precision (four significant figures), applied to the exact answers' projection. `In code:` `same_answer`. |
 | **Answer uniqueness** | Internal | Every entity in the answer-equivalent set produces the same answer. |
 | **Entity uniqueness** | Internal | The answer-equivalent set holds exactly one entity. |
 | **Validity record** | Internal | The check results that establish a task definition's uniqueness, target binding, clue narrowing, and geometry requirement. It is not answer evidence. |

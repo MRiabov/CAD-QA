@@ -472,26 +472,38 @@ numbers are the citation keys and never change meaning.
 - **Consequences:** A guessed or approximate value is not answer evidence. A
   task whose answer cannot be produced with answer evidence is rejected.
 
-## DS-REQ-14 — Numeric answers use 4 significant figures
+## DS-REQ-14 — The gold answer is exact; the release states one answer precision
 
-- **Status:** accepted (2026-10-21).
-- **Context:** The worked example printed `25.132741`, which implies eight
-  significant figures and an unnecessarily tight grader.
-- **Decision:** Numeric answers are rounded to 4 significant figures by default.
-  Coordinates and bounding-box components use the same default. A task may state
-  a different precision only with a documented reason.
-- **Consequences:** The worked example answer is `25.13`. The answer data stores
-  the rounded value; grading uses half a unit in the last stated place unless
-  the task states another tolerance. The last stated place is a property of the
-  stated precision, not of the printed text: `2` at four significant figures is
-  `2.000`, so its tolerance is `0.0005` even though canonical text strips the
-  trailing zeros. A coordinate or bounding box takes the coarsest of its
-  components' tolerances. Canonical decimal text is plain decimal notation: an
-  optional sign, an integer part, an optional fraction, and never an exponent.
-  A value is rounded to the stated precision and then written in full even when
-  that is longer, so `1e-09` is `0.000000001` and `22384` is `22380`. The answer
-  columns and the prompt prose use the same form, so a number reads the same
-  wherever a release writes it.
+- **Status:** accepted (2026-10-21); revised 2026-12-04.
+- **Context:** The original rule rounded the stored answer to 4 significant
+  figures and derived its tolerance from that text. The gold answer was
+  therefore a display projection, not the measured value: a task whose true
+  area was `16432.7` stored `16430`, and the exact value was not in the
+  release. The rule also made precision and tolerance per-row data even though
+  no task ever overrode either.
+- **Decision:** The gold answer is the exact value the resolver measured or
+  derived, stored without precision rounding. The release states one numeric
+  precision for every numeric answer it carries: four significant figures. A
+  numeric answer is rendered and scored by projecting the exact value to that
+  precision; the projection is canonical decimal text with no exponent. The
+  default grading tolerance is half a unit in the last place the projection
+  reaches, but it is a derived scoring convention, not an answer column. There
+  is no per-task precision or tolerance override.
+- **Consequences:** `gold_answer.number_text` is the exact value; the release
+  has no `tolerance` column. A consumer that displays the answer projects it at
+  the release precision, and a scorer compares the submission's projection with
+  the gold's projection, so it accepts exactly the values that render as the
+  gold answer. `same_answer` uses the same projection, so answer uniqueness and
+  scoring agree. The last stated place belongs to the projected value, not to
+  the printed text: `2` at four significant figures is `2.000`, so its tolerance
+  is `0.0005` even though canonical text strips the trailing zeros. A coordinate
+  or bounding box takes the coarsest of its components' tolerances. Canonical
+  decimal text is plain decimal notation: an optional sign, an integer part, an
+  optional fraction, and never an exponent. A value is projected at the release
+  precision and then written in full even when that is longer, so `1e-09` is
+  `0.000000001` and `22384` is `22380`. The prompt prose, choices, and display
+  use the same projected form, so a number reads the same wherever a release
+  writes it.
 
 ---
 
@@ -506,8 +518,9 @@ numbers are the citation keys and never change meaning.
 - **Decision:** Answer uniqueness compares every entity in the answer-equivalent
   set using `same_answer`, a relation supplied by the answer meaning and the
   answer format. Identity answers compare entities; numeric answers compare
-  canonical strings at the stated precision; label answers compare labels. The
-  chain search terminates on answer uniqueness, never on a set size of one.
+  canonical strings at the release precision (four significant figures); label
+  answers compare labels. The chain search terminates on answer uniqueness,
+  never on a set size of one.
 - **Consequences:** The answer-equivalent set is recorded in the answer
   evidence. `same_answer` is the comparison the release grader performs, so a
   task cannot pass build-time uniqueness and fail scoring. A comparison clue
@@ -684,7 +697,7 @@ numbers are the citation keys and never change meaning.
 
 ## DS-REQ-23 — Answer columns are typed; the release carries a bounded evidence summary
 
-- **Status:** accepted (2026-11-21).
+- **Status:** accepted (2026-11-21); revised 2026-12-04.
 - **Context:** The release stored `gold_answer_json`, `tolerance_json`, and
   `answer_evidence_json` as canonical JSON text, and `05` parsed them per row.
   `DS-ADR-03` bans per-row JSON on bulk paths, and `DS-ADR-04` measured JSON
@@ -693,15 +706,17 @@ numbers are the citation keys and never change meaning.
   (up to `max_state_entities`), so "small enough to keep with the task" was an
   assumption, not a bound.
 - **Decision:** The answer columns are typed Parquet structs: `AnswerValue` (a
-  tagged union with canonical decimal text for numbers), `Tolerance`, and
+  tagged union with exact canonical decimal text for numbers) and
   `AnswerEvidence`. The release carries the answer-equivalent count and the
   shared answer, not the full set; the full set stays in the task definition.
   `structured` is the only JSON text, for the CadQuery workplane-state answer,
-  and `answer_schema_version` versions its shape.
+  and `answer_schema_version` versions its shape. The per-row `Tolerance` column
+  is removed by `DS-REQ-14`: the precision is a release-wide projection, and the
+  tolerance is derived from the exact answer.
 - **Consequences:** `05` validates typed fields instead of parsing JSON, and a
   release row cannot grow with the candidate count. `04` copies typed values and
-  never serializes an answer. The canonical text for numbers is unchanged, so Go
-  and Python still agree byte for byte. A consumer that read the old JSON
+  never serializes the gold answer. The exact text for numbers is canonical, so
+  Go and Python still agree byte for byte. A consumer that read the old JSON
   columns is unaffected because no release has been published.
 
 ## DS-REQ-24 — The dataset prompt is the user message

@@ -415,7 +415,10 @@ def test_detail_has_program_and_diagnostics(index: TaskIndex) -> None:
     assert task.program_sha256 == "b" * 64
     assert task.prompt_sha256 == f"{1:064x}"
     assert "result = cq.Workplane" in task.program
-    assert {entry.label for entry in task.diagnostics} >= {"task_id", "tolerance"}
+    assert {entry.label for entry in task.diagnostics} >= {
+        "task_id",
+        "answer precision",
+    }
 
 
 def test_facets_carry_the_input_path(tmp_path: Path) -> None:

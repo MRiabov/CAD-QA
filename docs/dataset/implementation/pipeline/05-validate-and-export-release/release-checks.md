@@ -69,8 +69,8 @@ are the same number.
 **A correct answer is `(answer_format, answer_meaning, gold_answer)`, with
 `gold_answer` in its canonical text form, except for multiple choice.** It is
 deliberately coarser than `answer_sha256`, which also covers the scoring fields.
-Two tasks that ask for the same number with different tolerances have the same
-correct answer, and R-11 is about the answer, not about the tolerance.
+Two tasks that ask for the same number under the same release precision have the
+same correct answer, and R-11 is about the answer, not about the scoring rule.
 
 **A multiple-choice answer is counted by its answer value.** A label is a
 position, not an answer: counting labels would collapse thousands of tasks into

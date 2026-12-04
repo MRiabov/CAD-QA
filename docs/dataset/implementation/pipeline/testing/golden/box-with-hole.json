@@ -50,15 +50,10 @@
     }
   ],
   "answer": {
-    "gold_answer": "12.57",
+    "gold_answer": "12.566370614",
     "choices": [],
-    "tolerance": {
-      "kind": "absolute",
-      "value_text": "0.005",
-      "unit": "millimetre"
-    },
     "scoring_rule": "numeric_tolerance",
-    "answer_schema_version": "cadqa-answer-v1",
+    "answer_schema_version": "cadqa-answer-v2",
     "answer_evidence": {
       "evidence_kind": "measured",
       "evidence_rule": "length",
@@ -84,7 +79,7 @@
               "centroid_z": "0.5"
             }
           },
-          "answer": "12.57"
+          "answer": "12.566370614"
         },
         {
           "subject": {
@@ -94,7 +89,7 @@
               "centroid_z": "2.5"
             }
           },
-          "answer": "12.57"
+          "answer": "12.566370614"
         }
       ],
       "point_probe": null

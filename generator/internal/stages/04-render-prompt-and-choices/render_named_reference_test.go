@@ -17,11 +17,6 @@ func namedSetDefinition() iocontracts.TaskDefinition {
 	reduction := iocontracts.ReductionNamedReferenceSet
 	version := "clue-1"
 	value := "49.5"
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer("0.005"),
-		Unit:      stringPointer(string(iocontracts.UnitSquareMillimetre)),
-	}
 	return iocontracts.TaskDefinition{
 		TaskID:                   "cadqatask:named-set",
 		DefinitionSHA256:         "definition",
@@ -97,9 +92,8 @@ func namedSetDefinition() iocontracts.TaskDefinition {
 		AnswerFormat:           iocontracts.FormatNumber,
 		NativeAnswerFormat:     iocontracts.FormatNumber,
 		GoldAnswer:             iocontracts.AnswerValue{ValueKind: "number", NumberText: &value},
-		Tolerance:              &tolerance,
 		ScoringRule:            iocontracts.ScoringNumericTolerance,
-		AnswerSchemaVersion:    "cadqa-answer-v1",
+		AnswerSchemaVersion:    "cadqa-answer-v2",
 		AnswerEvidence: iocontracts.AnswerEvidence{
 			EvidenceKind: iocontracts.EvidenceMeasured,
 			EvidenceRule: "area",

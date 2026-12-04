@@ -14,17 +14,12 @@ import (
 // row's gold answer as correct and a near miss as incorrect. A second answer
 // representation, or a column the writer drops, breaks this test.
 func TestAnswerColumnsAreTheGraderInputs(t *testing.T) {
-	tolerance := iocontracts.AnswerTolerance{
-		ValueKind: iocontracts.ToleranceAbsolute,
-		ValueText: stringPointer("0.01"),
-	}
 	number := baseRow("number-task", 2)
 	number.AnswerFormat = iocontracts.FormatNumber
 	number.AnswerMeaning = iocontracts.AnswerArea
 	number.GoldAnswer = iocontracts.AnswerValue{ValueKind: "number", NumberText: stringPointer("12.5")}
-	number.Tolerance = &tolerance
 	number.ScoringRule = iocontracts.ScoringNumericTolerance
-	number.AnswerSchemaVersion = "cadqa-answer-v1"
+	number.AnswerSchemaVersion = "cadqa-answer-v2"
 	number.AnswerSHA256 = "answer-hash"
 	number.AnswerEvidence = iocontracts.ReleaseAnswerEvidence{
 		EvidenceKind:           iocontracts.EvidenceMeasured,
@@ -45,7 +40,7 @@ func TestAnswerColumnsAreTheGraderInputs(t *testing.T) {
 	}
 	choice.GoldAnswer = iocontracts.AnswerValue{ValueKind: "label", Label: stringPointer("B")}
 	choice.ScoringRule = iocontracts.ScoringExact
-	choice.AnswerSchemaVersion = "cadqa-answer-v1"
+	choice.AnswerSchemaVersion = "cadqa-answer-v2"
 	choice.AnswerSHA256 = "choice-hash"
 	choice.AnswerEvidence = iocontracts.ReleaseAnswerEvidence{
 		EvidenceKind:           iocontracts.EvidenceDerived,
@@ -77,9 +72,6 @@ func TestAnswerColumnsAreTheGraderInputs(t *testing.T) {
 	}
 	if gotNumber.GoldAnswer.NumberText == nil || *gotNumber.GoldAnswer.NumberText != "12.5" {
 		t.Fatalf("gold_answer = %+v", gotNumber.GoldAnswer)
-	}
-	if gotNumber.Tolerance == nil || gotNumber.Tolerance.ValueText == nil || *gotNumber.Tolerance.ValueText != "0.01" {
-		t.Fatalf("tolerance = %+v", gotNumber.Tolerance)
 	}
 	if gotNumber.ScoringRule != iocontracts.ScoringNumericTolerance || gotNumber.AnswerSHA256 != "answer-hash" {
 		t.Fatalf("scoring rule or answer hash changed: %+v", gotNumber)
