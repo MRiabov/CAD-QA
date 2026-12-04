@@ -66,13 +66,21 @@ the content of the inputs, never a manual version list:
 The scope constants and construction limits are already in those declared keys,
 so a balance edit does not miss a graph or a derivation.
 
-A changed input is a different key and therefore a rebuild; a restored entry is
-hardlinked, so a test treats it as read-only. The cache root is the primary
+A changed input is a different key and therefore a rebuild. A published entry
+is read-only, because a restore is a hardlink: a test that wrote a restored
+file would change the entry for every checkout. The cache root is the primary
 checkout's `runs/test-cache`; a linked worktree resolves that directory through
 its `.git` file, so every worktree and every run reuses the same entries.
 `CADQA_TEST_CACHE` points the root elsewhere, and `CADQA_TEST_CACHE=off`
-disables the cache for a cold control. The entry is disposable:
-`rm -rf runs/test-cache` is the whole eviction rule.
+disables the cache for a cold control.
+
+The cache prunes itself at most once an hour. It removes an entry unused for
+`CADQA_TEST_CACHE_MAX_AGE_DAYS` (default 14), then the least recently used
+entries until the root is under `CADQA_TEST_CACHE_MAX_BYTES` (default 4 GiB).
+A restore bumps the entry's last-use time. Pruning renames an entry before
+deleting it, so a concurrent restore misses or fails loudly instead of reading
+a half-deleted artifact. `rm -rf runs/test-cache` is still safe, but it
+invalidates every checkout at once.
 
 The fixture cache is not the Go test cache. The test binary still runs, reads
 the restored artifacts, and asserts on them; `-count=1` stays, and the cache

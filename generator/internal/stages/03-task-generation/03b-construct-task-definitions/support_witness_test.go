@@ -160,7 +160,8 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 	var output SupportOutput
 	hit, err := cache.RestoreJSON("support-table", key, &output)
 	if err != nil {
-		t.Fatalf("restore support table: %v", err)
+		// The cache is an optimization; a broken entry degrades to a derivation.
+		t.Logf("fixture cache: restore support table: %v", err)
 	}
 	if hit {
 		t.Logf("restored %d support rows in %s", len(output.Rows), time.Since(restoreStart).Round(time.Millisecond))
@@ -172,7 +173,7 @@ func runSupportTableTier(t *testing.T, tier supportTableTier) {
 		}
 		t.Logf("derived %d support rows in %s", len(output.Rows), time.Since(deriveStart).Round(time.Millisecond))
 		if err := cache.StoreJSON("support-table", key, output); err != nil {
-			t.Fatalf("store support table: %v", err)
+			t.Logf("fixture cache: store support table: %v", err)
 		}
 	}
 	for _, row := range output.Rows {

@@ -98,9 +98,9 @@ command, so the package starts with the files below rather than one growing
 `run.go`.
 
 `internal/fixturecache/` serves tests, not a pipeline stage: only `_test.go`
-files import it. It owns the entry layout, the content hash, and the
-link-or-copy restore, and it imports `shared` for that primitive. A pipeline
-stage does not import it.
+files import it. It owns the entry layout, the content hash, the link-or-copy
+restore, and the retention pass, and it imports `shared` for the link-or-copy
+primitive. A pipeline stage does not import it.
 
 ## Directory fanout
 
@@ -160,7 +160,11 @@ generator/
       prompt_only_test.go
     fixturecache/                          package fixturecache
       cache.go                             content-addressed geometry-test cache
+      prune.go                             age and size retention, last-use tracking
+      lock_unix.go                         cross-process prune lock
+      lock_other.go                        non-unix prune fallback
       cache_test.go
+      prune_test.go
     run/                                   package run
       run.go                               orchestrator entry, pipeline stage selection, exit codes
       cli.go                               `run`, `status`, `list`, and `eval` flag parsing

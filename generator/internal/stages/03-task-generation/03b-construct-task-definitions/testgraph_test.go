@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -248,7 +249,8 @@ func graphFixture(root, programText, programSHA256, key string, implementationSc
 	}
 	hit, err := graphFixtureCache.cache.RestoreDirectory("02c-graph", key, work)
 	if err != nil {
-		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("restore graph fixture: %w", err)
+		// The cache is an optimization; a broken entry degrades to a rebuild.
+		log.Printf("fixture cache: restore graph %s: %v", key, err)
 	}
 	if hit {
 		return filepath.Join(work, "graph"), program, nil
@@ -258,7 +260,7 @@ func graphFixture(root, programText, programSHA256, key string, implementationSc
 		return "", iocontracts.NormalizedProgram{}, err
 	}
 	if err := graphFixtureCache.cache.StoreDirectory("02c-graph", key, work); err != nil {
-		return "", iocontracts.NormalizedProgram{}, fmt.Errorf("store graph fixture: %w", err)
+		log.Printf("fixture cache: store graph %s: %v", key, err)
 	}
 	return directory, built, nil
 }

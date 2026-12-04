@@ -50,17 +50,23 @@ type Cache struct {
 // the primary checkout's runs/test-cache, resolved through the worktree's .git
 // file, so a linked worktree reuses the primary checkout's entries.
 func Open(repoRoot string) Cache {
+	cache := Cache{Root: DefaultRoot(repoRoot)}
 	if value, ok := os.LookupEnv(EnvironmentVariable); ok {
 		value = strings.TrimSpace(value)
 		switch value {
 		case "off", "0", "false":
-			return Cache{Disabled: true}
+			cache = Cache{Disabled: true}
 		case "":
 		default:
-			return Cache{Root: value}
+			cache = Cache{Root: value}
 		}
 	}
-	return Cache{Root: DefaultRoot(repoRoot)}
+	if !cache.Disabled && cache.Root != "" {
+		// Pruning is best effort: a read-only or full cache must not fail the
+		// test that opened it.
+		_, _ = cache.MaybePrune()
+	}
+	return cache
 }
 
 // DefaultRoot returns the primary checkout's runs/test-cache. A linked
@@ -224,6 +230,8 @@ func (c Cache) RestoreDirectory(namespace, key, target string) (bool, error) {
 	if err := shared.LinkOrCopyDirectory(payload, target, true); err != nil {
 		return false, err
 	}
+	// Age follows use, not creation, so the prune pass keeps a hot entry.
+	_ = touch(filepath.Join(entry, metaFileName))
 	return true, nil
 }
 
@@ -247,6 +255,12 @@ func (c Cache) StoreDirectory(namespace, key, directory string) error {
 	}
 	payload := filepath.Join(temporary, payloadName)
 	if err := shared.LinkOrCopyDirectory(directory, payload, false); err != nil {
+		_ = os.RemoveAll(temporary)
+		return err
+	}
+	// A restored entry is a hardlink, so the payload must be read-only: a test
+	// that writes it would poison the entry for every other checkout.
+	if err := makeReadOnly(payload); err != nil {
 		_ = os.RemoveAll(temporary)
 		return err
 	}
@@ -289,6 +303,7 @@ func (c Cache) RestoreJSON(namespace, key string, value any) (bool, error) {
 	if err := json.Unmarshal(data, value); err != nil {
 		return false, c.remove(entry)
 	}
+	_ = touch(filepath.Join(entry, metaFileName))
 	return true, nil
 }
 
@@ -312,7 +327,12 @@ func (c Cache) StoreJSON(namespace, key string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(temporary, valueFileName), data, 0o644); err != nil {
+	valuePath := filepath.Join(temporary, valueFileName)
+	if err := os.WriteFile(valuePath, data, 0o644); err != nil {
+		_ = os.RemoveAll(temporary)
+		return err
+	}
+	if err := os.Chmod(valuePath, 0o444); err != nil {
 		_ = os.RemoveAll(temporary)
 		return err
 	}
@@ -365,6 +385,20 @@ func writeMeta(directory string, meta entryMeta) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(directory, metaFileName), data, 0o644)
+}
+
+// makeReadOnly clears the write bits on every payload file. A restored entry is
+// hardlinked, so a write would change the shared cache entry as well.
+func makeReadOnly(root string) error {
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		return os.Chmod(path, 0o444)
+	})
 }
 
 func relativeFiles(root string) ([]string, error) {

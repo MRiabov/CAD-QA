@@ -314,6 +314,14 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
   cache-effect control, keeps its own cache directory and records why in its
   `command.sh`
   ([`run-contract.md#8-cache`](docs/dataset/implementation/run-contract.md#8-cache)).
+- **The fixture cache is shared too.** Geometry tests restore their `02c`
+  graphs and the support derivation from the primary checkout's
+  `runs/test-cache`; every worktree resolves that directory through its `.git`
+  file, so concurrent agents reuse identical inputs and stay disjoint on
+  different ones. `CADQA_TEST_CACHE=off` forces a cold run, and a path
+  overrides the root. Entries are read-only and self-prune once an hour to
+  `CADQA_TEST_CACHE_MAX_AGE_DAYS` (14) and `CADQA_TEST_CACHE_MAX_BYTES`
+  (4 GiB). `rm -rf` is safe but cold for every checkout.
 - Commit after each completed, self-contained step. Commit locally; do not push,
   open a pull request, or run CI unless the owner asks in that conversation.
 - Do not rebase. Sync by merging `origin/main` into the branch and keep the
