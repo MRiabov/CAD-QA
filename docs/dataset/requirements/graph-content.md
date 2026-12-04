@@ -438,11 +438,22 @@ and the default is `1e-6`.
   precision, four significant figures by default (`DS-REQ-14`), which is roughly
   `1e-4` relative.
 
-**Clear-case margin.** A predicate used by a task must be decided by at least
-`100 × geometric_tolerance`, default `1e-4` relative. Below that the task is
-rejected. The margin rarely binds here, because program dimensions are coarse
-and near-parallel geometry is rare; it exists to catch numerically degenerate
-programs, such as a cut tangent to a face.
+**Clear-case margin.** A predicate used by a task must clear the margin that
+belongs to its predicate kind.
+
+- **Zero-tolerance predicate.** `coplanar_with`, `coaxial_with`, a parallel or
+  perpendicular relation, and a `distance` compared with zero are decided by at
+  least `100 × geometric_tolerance`, default `1e-4` relative. This margin
+  absorbs kernel noise, so a tangent or exact-contact pair stays usable; it
+  exists to catch numerically degenerate programs, such as a cut tangent to a
+  face, and it rarely binds.
+- **Threshold.** A comparison against a stated value is decided by at least
+  `1e-2` relative (1%) from every candidate value it separates (`DS-REQ-53`).
+  Below that the two values are not distinguishable: four significant-figure
+  text resolves `1e-4`, so a narrower margin separates them only on paper. This
+  margin binds often, and it costs supply.
+
+Below its margin the task is rejected.
 
 ### 4.3 Measured and derived evidence
 

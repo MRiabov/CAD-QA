@@ -56,15 +56,21 @@ the first assertion. A constructor that records a pass for a clue whose `after`
 count equals its `before` count fails the second.
 
 `test_03b_predicate_margin` — every accepted definition's `predicate_margin`
-detail names the predicate, its operand, the two bands, and the side it was
+detail names the predicate, its operand, the two margins, and the side it was
 decided on. The test feeds the check constructed relation and measurement rows
 instead of a program, because the margin is a predicate rule: a value inside
 `tolerance` of zero is decided true, a value at `tolerance` is decided true, a
-value between `tolerance` and `margin` is undecided and produces a
+value between `tolerance` and the kernel margin is undecided and produces a
 `predicate_margin` failure with disposition `by_design`, and a value at the
 margin and beyond is decided false. A threshold clue whose threshold is inside
 the margin of a candidate value fails the same check, and a membership answer
 reads the margin the probe recorded rather than recomputing it.
+
+The threshold margin is 1% relative (`DS-REQ-53`), not the kernel margin, so
+the test also pins the cut itself: `cutThreshold(1874.5883, 1911.3450)` emits no
+cut, because the canonical midpoint `1893` sits `0.97%` from the lower value,
+while two values three percent apart still cut at their midpoint. A regression
+to the `1e-3` printing floor re-admits the first pair and fails here.
 
 The test does not require a degenerate program. A tangent cut is not a witness:
 its pairs are exactly decided, so the check has nothing to reject (see

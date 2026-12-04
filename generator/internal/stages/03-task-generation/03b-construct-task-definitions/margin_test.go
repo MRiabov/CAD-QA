@@ -44,6 +44,22 @@ func Test03bPredicateMarginConstructedRows(t *testing.T) {
 		}
 	})
 
+	t.Run("a threshold under one percent of a candidate is undecided", func(t *testing.T) {
+		// The run0006 face pair behind DS-REQ-53: 1874.5883 and 1911.3450
+		// differ by 1.96%, so their canonical midpoint 1893 sits 0.97% from the
+		// lower value and is no longer a cut.
+		if text, ok := cutThreshold(1874.5883, 1911.3450); ok {
+			t.Fatalf("cutThreshold(1874.5883, 1911.3450) = %q, want no cut", text)
+		}
+		if text, ok := cutThreshold(100, 101.5); ok {
+			t.Fatalf("cutThreshold(100, 101.5) = %q, want no cut inside one percent", text)
+		}
+		text, ok := cutThreshold(100, 103)
+		if !ok || text != "101.5" {
+			t.Fatalf("cutThreshold(100, 103) = %q, %t; want 101.5", text, ok)
+		}
+	})
+
 	t.Run("membership reads the recorded margin", func(t *testing.T) {
 		probe := &iocontracts.AnswerPointProbe{
 			Margin:                "0.0022912878474779",

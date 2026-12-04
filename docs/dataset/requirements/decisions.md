@@ -1361,3 +1361,38 @@ numbers are the citation keys and never change meaning.
   unchanged, so carried passes still count where the definition and prompt
   survive. The browser's Review coverage view and queue order by predicate and
   answer-value gaps instead of cells and tiers.
+
+---
+
+## DS-REQ-53 — A stated threshold clears one percent
+
+- **Status:** accepted (2026-12-04).
+- **Context:** The clear-case margin was one value, `100 × geometric_tolerance`,
+  default `1e-4` relative, and it served two purposes at once: absorbing kernel
+  noise on a degenerate pair and separating a stated threshold from the values
+  it must not select. The second purpose needs a wider margin than the first. At
+  `1e-4` a gold `142.2` shipped on run0005 with "greater than 142.2": the
+  midpoint sat
+  `0.03%` above a survivor, printed as the same four-significant-figure text,
+  and was both a giveaway and false for the target. `03b` then moved the margin
+  to `1e-3`, which covers the printing quantum but still admits separations a
+  reader cannot see: face areas `1874.5883` and `1911.3450` mm² differ by
+  `1.96%`, their midpoint `1893` sits `0.97%` from each, and a task can turn on
+  that. A difference below one percent is not a stated size; it is arithmetic
+  noise of the tessellation that produced the faces.
+- **Decision:** A threshold that selects among candidate values is decided only
+  when it sits at least `1e-2` relative (1%) from every candidate value it
+  separates. A zero-tolerance predicate and a point probe keep the kernel
+  margin, `100 × geometric_tolerance`, because they compare one value with zero
+  or a point with the shape, not one candidate's size with another's.
+- **Consequences:** `03b`'s `predicateMargin` is `1e-2`, and a task whose only
+  cut sits inside one percent is rejected with `predicate_margin` and
+  disposition `by_design`. The margin costs supply: `1e-2` measured on run0006
+  (`2026-11-29`) gives up 1,135 tasks against `1e-3`, and the owner accepted
+  that cost as the price of a distinguishable difference. On the committed
+  coverage fixtures every supported row keeps its support, while the witness
+  moves on one P0 row (the `aggregation` clue type at three task reasoning
+  steps) and ten P1 rows; both support tables are regenerated in the same
+  change. `graph-content.md`
+  §4.2, the `03b` clear-case margin contract, its testing mirror, and the
+  `03b` test carry the rule. No view projects the margin, so no view changes.

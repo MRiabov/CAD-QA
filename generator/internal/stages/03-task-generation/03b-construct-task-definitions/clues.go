@@ -34,14 +34,17 @@ const (
 // between the ranges is undecided and fails `predicate_margin`.
 const (
 	predicateTolerance = 0.0
-	// A threshold must print differently from every value it separates. Answers
-	// and thresholds are printed to four significant figures, so one printing
-	// quantum is five parts in ten thousand of the leading digit; 1e-3 leaves a
-	// factor of two of headroom. At 1e-4 a threshold of 142.2 could sit three
-	// ten-thousandths above a value of 142.2, print as the same text, and both
-	// leak the answer and be false for the target. One percent was tried and
-	// rejected: it dropped 1,135 more tasks than the printing rule requires.
-	predicateMargin = 1e-3
+	// A threshold must be a distinguishable difference from every value it
+	// separates, not merely a different piece of text. Below one percent the
+	// difference is insignificant: a task that turns on 0.96% of a face's area
+	// states nothing a reader can see, and four-significant-figure printing
+	// resolves only 1e-4, so a narrower margin buys nothing beyond distinct
+	// text. A threshold of 142.2 sitting three ten-thousandths above a value of
+	// 142.2 printed as the same text, leaked the answer, and was false for the
+	// target. This margin costs supply - 1e-2 on run0006 measured 1,135 fewer
+	// tasks than the printing floor did - and that cost is accepted (DS-REQ-53).
+	// The kernel-noise margin in clearCaseRangeFor stays at 100 x tolerance.
+	predicateMargin = 1e-2
 )
 
 // evaluatedClue is one typed clue and the answer candidate set it selects.

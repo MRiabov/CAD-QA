@@ -326,35 +326,46 @@ reason in its detail.
 
 ### Clear-case margin
 
-`predicate_margin` is decided per predicate, not per program. Two bands come
-from the tolerance, and a value between them is undecided:
+`predicate_margin` is decided per predicate, not per program. A zero-tolerance
+predicate has two margins from the tolerance, and a value between them is
+undecided. A threshold that selects among candidate values uses the
+significance margin instead, because it separates measured values rather than
+testing one against zero:
 
 ```text
-tolerance = geometric_tolerance × d
-margin    = 100 × geometric_tolerance × d
+tolerance         = geometric_tolerance × d
+kernel margin     = 100 × geometric_tolerance × d
+threshold margin  = 1e-2 relative
 ```
 
 `geometric_tolerance` is the policy entry for the operand's unit
 ([`graph-persistence.md`](../../extraction/graph-persistence.md)), so an
-override recorded on the relation or measurement moves both bands. `d` is the
-size of the entity the predicate is about, read from the graph, not from a
-kernel call: the solid state's diagonal for every predicate it scales; the
+override recorded on the relation or measurement moves both kernel margins. `d`
+is the size of the entity the predicate is about, read from the graph, not from
+a kernel call: the solid state's diagonal for every predicate it scales; the
 smaller endpoint's solid state diagonal for a pair. A face, edge, region, or
 vertex has no box of its own (`DS-ADR-24`). A point has no size of its own,
 which is why the state supplies the scale.
 
 - **Zero-tolerance predicate.** `coplanar_with`, `coaxial_with`, a parallel or
   perpendicular relation, and a `distance` compared with zero are true when the
-  operand is within `tolerance` of zero and false when it is at least `margin`
-  from zero. Kernel noise on an exactly degenerate pair stays inside
+  operand is within `tolerance` of zero and false when it is at least the kernel
+  margin from zero. Kernel noise on an exactly degenerate pair stays inside
   `tolerance`, so an exactly parallel pair and an exact contact remain usable.
 - **Threshold predicate.** A comparison against a stated value is decided when
-  the threshold is at least `margin` from every candidate value it separates, as
-  the threshold rule in
+  the threshold is at least `1e-2` relative (1%) from every candidate value it
+  separates, as the threshold rule in
   [`prompt-content.md`](../../../../requirements/prompt-content.md) requires.
+  The significance margin replaces the kernel margin here, because a stated
+  value separates two measured values rather than a measurement from zero
+  (`DS-REQ-53`). The margin costs supply - `1e-2` measured 1,135 fewer tasks
+  than `1e-3` on run0006 (`2026-11-29`) - and the owner accepted that cost as
+  the price of a difference a reader can see.
 - **Membership.** The probe carries the margin it was tested against, and a
   probe that would have been undecided was dropped at `02b`; the constructor
-  reads the recorded margin and does not re-derive it.
+  reads the recorded margin and does not re-derive it. A probe keeps the kernel
+  margin, because it is decided by the distance between the point and the shape,
+  not by a stated value.
 
 An undecided predicate fails `predicate_margin`, and the definition goes to the
 failure record with that reason and disposition `by_design`. The constructor

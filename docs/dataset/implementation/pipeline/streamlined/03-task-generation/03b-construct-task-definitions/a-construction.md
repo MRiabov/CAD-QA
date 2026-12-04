@@ -50,10 +50,10 @@ TRANSFORM:
   both the forward and reverse indexes; the stored row's orientation is a
   topology artifact, not a property of the clue
 - a measurement threshold is the canonical midpoint between two adjacent
-  distinct candidate values and is emitted only when it is at least the
-  clear-case margin from both; a fact is kept only when it is true of the
-  witness and its extension is a proper, non-empty subset of the possible set;
-  facts are ordered by extension size ascending, then stable hash, so
+  distinct candidate values and is emitted only when it is at least 1% relative
+  from both (`DS-REQ-53`); a fact is kept only when it is true of the witness
+  and its extension is a proper, non-empty subset of the possible set; facts are
+  ordered by extension size ascending, then stable hash, so
   `max_construction_facts` drops the least discriminating first (`TG-13`)
 - for each candidate as witness, `wrong` = the rows outside the witness's answer
   group;
