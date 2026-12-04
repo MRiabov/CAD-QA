@@ -947,6 +947,39 @@ that owns them.
   the fill honor the meaning rows it is given, not make an infeasible marginal
   set jointly feasible.
 
+## TG-40 — The Task reasoning step quota is allocated over the cells, and the marginals are their sums
+
+- **Status:** accepted (2026-12-04).
+- **Context:** `TG-32` made the task target-and-answer combination the
+  coverage unit, but `03a` still sized `target_category` and `answer_meaning`
+  with two independent `largest_remainder` calls. The joint table was only an
+  admission filter, so the marginals did not have to form a realizable cell
+  matrix. On the 2026-12-03 P1 dev sample the step-1 train plan asked for six
+  `extent` tasks while only four `solid_state` tasks existed at that step;
+  `extent` is supported only on `solid_state` at step 1 (`DS-ADR-24`).
+  `03b` could only underfill the row or take the other meanings' slots in the
+  same category. The residual came from the split-wide meaning cap: after the
+  higher steps spent the capped meanings' budgets, the step's remaining units
+  were dumped onto the only uncapped meanings.
+- **Decision:** the step is allocated in two stages. The admitted categories
+  are sized by the existing category allocation; each category's count is then
+  split over the meanings that category can answer, with one task per meaning
+  when the count allows it and the remainder by the meanings' conditional
+  shares. `answer_meaning` is the sum of the cells, `answer_format` is its
+  native projection, and `target_category` is the category count, which is the
+  sum of its cells by construction. The split-wide meaning cap is repaired only
+  when the supported meanings' caps can cover the Split task target; when they
+  cannot, the plan records `cap_conflict` and keeps the joint counts rather
+  than dumping the residue onto the meaning with room. The identity clue floor
+  is a move inside the same category. A support table with no joint rows keeps
+  the pre-joint independent allocation as a fallback.
+- **Consequences:** a meaning can no longer be planned beyond the cells that
+  host it, and the category and meaning rows are jointly realizable. A cap that
+  the support structure cannot satisfy still records `cap_conflict` and keeps
+  the step total. The P1 meaning cap is one such case: eight supported meanings
+  at 10% carry at most 80% of the split, below the 95% that steps 2–9 hold, so
+  the plan reports the conflict rather than inventing support
+
 ## Pending
 
 Requirements-level decisions live in

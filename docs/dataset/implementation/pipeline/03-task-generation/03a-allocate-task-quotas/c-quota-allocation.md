@@ -159,24 +159,83 @@ program is a plan-time `capability_deficit`; it is not a task target (`TG-32`).
 
 The admitted cells decide which values the step may demand: a category or answer
 meaning that appears in no admitted cell gets a zero target with
-`quota_target_unassigned` and is reported by the coverage check. The
-per-dimension allocation then sizes the admitted values by the equations below.
-It cannot demand a pair the joint set did not admit, so the run does not spend
-construction rounds on an impossible combination.
+`quota_target_unassigned` and is reported by the coverage check. The Task
+reasoning step quota is allocated over the admitted cells, and the marginal rows
+are their projections. A category and an answer meaning that never pair are
+therefore never demanded, and a meaning can never be planned beyond the cells
+that host it. This is the defect the independent allocation had:
+`answer_meaning`'s residual could ask for more `extent` tasks than the
+`solid_state` category had slots, and the fill could only underfill one row or
+steal the other row's slots.
 
-The cell allocation enforces the split-wide caps on the projection, not on each
-step row independently. When the supported cells cannot meet a cap or floor,
-record that row `infeasible` with the cell set that proves it; do not write a
-per-step minimum that exceeds the task reasoning step quota or a format target
-that contradicts
-its meaning.
+#### Step allocation over the cells
 
-### Quota target counts
+For one split and step, let the Task reasoning step quota be `Q` and the
+admitted cells be `C`. The allocation has two parts: the documented category
+allocation sizes each category, then that category's count is split over the
+meanings it can answer.
 
-The following equations project the cell plan into the marginal rows for each
-split, task reasoning step count, and share-bearing quota dimension (target
-category, answer meaning, and clue type). Answer format is not one of them: it
-is the native format of the meaning (`TG-35`):
+1. **Category count.** The admitted categories are allocated as any
+   share-bearing task dimension: one task per category, then the remainder by
+   `conditional_share(s, target_category, c)`, under the split's category cap.
+   The category row is this count.
+2. **Within-category split.** For a category with count `k` and admitted
+   meanings `M(c)`, if `k >= |M(c)|` every meaning takes one task; otherwise the
+   `k` meanings with the largest
+   `conditional_share(s, answer_meaning, m)` renormalized over `M(c)` take one,
+   ties by `sha256(seed || key || category || meaning)`. The rest take zero and
+   their meaning row records `coverage_infeasible`. The remainder
+   `k - covered` follows `largest_remainder` over the same shares.
+3. **Identity floor.** Compute `release_identity_tasks[split][s]` from the clue
+   equations below. If the projected identity count is below it, move tasks
+   into identity cells from other cells of the same category, never below a
+   covered cell's one task. If the floor cannot be reached, record
+   `clue_coverage_infeasible`.
+4. **Meaning cap.** The meaning cap is one budget per split. Before repairing
+   it, check whether the supported meanings' caps can cover the Split task
+   target (`sum(cap[m]) >= split_release_task_target`). When they cannot — for
+   example eight meanings at 10% carry at most 80% of the split while steps 2–9
+   hold 95% of it — no joint allocation can satisfy the cap. Record
+   `cap_conflict` on the rows that cross it and keep the cell counts; do not
+   move units to a meaning that happens to have room, because that is the
+   residue dump that over-asked `extent`. When the caps are feasible, move a
+   task out of an over-cap meaning's cell, never below a covered cell's one
+   task, into a cell of the same category whose meaning has room and whose
+   weight-based count the cell has not reached. Keeping the category fixed
+   preserves the category projection; the step total does not change.
+5. **Candidate level.** Repeat steps 1–4 with `candidate_step_quota` and the
+   candidate budgets. Do not multiply the release cell counts by
+   `candidate_oversampling`.
+
+Project the rows from the cell counts:
+
+- `target_category(c)` is the category count from step 1; it is also the sum of
+  the category's cells;
+- `answer_meaning(m) = sum over c of cell(c, m)`;
+- `answer_format(f) = sum over the meanings whose native format is f of answer_meaning`;
+- `clue_occurrences` from the projected identity count and the clue equations
+  below; clue type and clue reduction form are observed-output rows (`TG-35`).
+
+The meaning marginal is therefore a real sum over the support: when a category
+can answer only some meanings, those meanings receive that category's tasks and
+the marginal shows the support shape. The independent allocation could instead
+ask a category for a meaning it cannot answer, which is the defect this section
+removes.
+
+A supported category or meaning that received no task keeps a row with count 0
+and `coverage_infeasible`. A value the support table marks but no admitted cell
+carries keeps a zero row with `quota_target_unassigned`.
+
+A support table without joint rows (a hand-built package test, or a table
+written before the joint derivation) takes the pre-joint fallback described
+below. The derivation always writes joint rows for a production support table,
+so the fallback is not a second production rule.
+
+### Marginal fallback and clue type
+
+The equations in this section size the marginal rows independently. They are
+the fallback when the support table has no joint rows, and they size clue type,
+which has no target-and-answer cell:
 
 - `supported_values(s, d)` is the output of the support-table derivation; see
   [`a-support-derivation.md`](a-support-derivation.md). A value supported
@@ -207,9 +266,10 @@ gets the same coverage floor without a share: its target count is one clue
 occurrence per supported form at each step count where the task-definition rules
 mark it feasible.
 
-Project the target-category, answer-meaning, and answer-format rows from the
-cell plan; do not allocate them independently. Allocate the operation row as a
-marginal over the planned operation volume of the tasks that fill the cells. Do
+In the cell path, the target-category, answer-meaning, and answer-format rows
+are projections of the cell counts; the fallback above is the only independent
+allocation. Allocate the operation row as a marginal over the planned operation
+volume of the tasks that fill the cells. Do
 not divide the task reasoning step quota by three and do not create a full task
 target category × clue type × clue reduction form × answer meaning × answer
 format cross-product. The two-dimensional joint cell is the allocation; the
@@ -334,18 +394,20 @@ The target category, answer format, and answer meaning caps are one budget per
 split, shared by every step row of that dimension. The clue type cap is per
 step, because its denominator is that step's planned clue occurrences.
 
-`03a` allocates a shared-cap dimension one step count at a time and gives a row
-at most the dimension value's remaining budget minus the coverage floor the
-earlier steps cannot avoid: one per step where the dimension value is
-supported, or the whole Task reasoning step quota when it is the only supported
-value there. Units a cap removes move to a supported value with slack in the
-same step, so the step total does not change. A dimension value still above its
-budget after that records `cap_conflict` on the first row where it exceeds it;
-the plan keeps the task reasoning step total rather than dropping a unit,
-because dropping one would stop the dimension's rows from filling the step.
-When the support structure makes the cap impossible — for example a dimension
-value is the only supported one across steps whose share alone exceeds the cap
-— the conflict is the record and the plan does not invent support.
+In the cell path, the category count is the shared-cap dimension's step row and
+keeps the existing high-to-low budget. The meaning cap is checked after the
+within-category splits; a feasible cap moves units between meanings of the same
+category, so the category row and the step total do not change. When the
+support structure makes the meaning cap impossible — for example eight meanings
+each capped at 10% of the split must carry 95% of it — the conflict is the
+record and the plan does not invent support.
+
+In the fallback path, `03a` allocates the dimension one step count at a time
+and gives a row at most the dimension value's remaining budget minus the
+coverage floor the earlier steps cannot avoid: one per step where the dimension
+value is supported, or the whole Task reasoning step quota when it is the only
+supported value there. Units a cap removes move to a supported value with slack
+in the same step, so the step total does not change.
 
 The target count is the desired count; the minimum and maximum are acceptance
 bounds. A candidate target may exceed a release cap up to `candidate_maximum`;

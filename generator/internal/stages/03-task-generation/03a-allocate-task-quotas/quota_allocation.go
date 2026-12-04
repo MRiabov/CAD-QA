@@ -70,10 +70,12 @@ func allocateQuotaTargets(
 			meanings := support.meaningsByStep[step]
 			droppedCategories := []iocontracts.TargetCategory{}
 			droppedMeanings := []iocontracts.AnswerMeaning{}
+			cells := []jointCell(nil)
 			if len(support.jointByStep) > 0 {
 				var droppedCategoryDetails, droppedMeaningDetails []allocationDetail
 				categories, droppedCategories = admittedCategories(support, split, step)
 				meanings, droppedMeanings = admittedMeanings(support, split, step)
+				cells = plannedCells(support, split, step)
 				for _, category := range droppedCategories {
 					droppedCategoryDetails = append(droppedCategoryDetails, allocationDetail{
 						quotaTarget: quotaRef(split, step, iocontracts.DimensionTargetCategory, string(category)),
@@ -91,23 +93,37 @@ func allocateQuotaTargets(
 			}
 			clueTypes := support.clueTypesByStep[step]
 			forms := support.reductionFormsByStep[step]
-			releaseOcc, candidateOcc, meaningTargets, details := allocateMeaningTargets(
-				policy, split, step, meanings, len(clueTypes),
-				releaseTotal, candidateTotal, releaseTarget, seed, oversampling,
-				meaningRelease, meaningCandidate,
-			)
-			allocation.releaseOccurrences[split][step] = releaseOcc
-			allocation.candidateOccurrences[split][step] = candidateOcc
-			allocation.targets = append(allocation.targets, meaningTargets...)
-			allocation.details = append(allocation.details, details...)
-
-			allocation.targets = append(allocation.targets, allocation.shareTargets(
+			categoryTargets := allocation.shareTargets(
 				policy, split, step, iocontracts.DimensionTargetCategory,
 				targetCategoryStrings(categories),
 				releaseTotal, candidateTotal, releaseTarget, releaseTarget,
 				releaseTarget, seed, oversampling,
 				categoryRelease, categoryCandidate,
-			)...)
+			)
+			var releaseOcc, candidateOcc int
+			var meaningTargets []iocontracts.QuotaTarget
+			switch {
+			case len(cells) > 0:
+				releaseCounts, candidateCounts := targetCounts(categoryTargets)
+				releaseOcc, candidateOcc, meaningTargets = allocation.allocateJointStep(
+					policy, split, step, cells, releaseCounts, candidateCounts,
+					releaseTotal, candidateTotal, releaseTarget, len(clueTypes),
+					seed, oversampling,
+					meaningRelease, meaningCandidate,
+				)
+			case len(support.jointByStep) == 0:
+				var details []allocationDetail
+				releaseOcc, candidateOcc, meaningTargets, details = allocateMeaningTargets(
+					policy, split, step, meanings, len(clueTypes),
+					releaseTotal, candidateTotal, releaseTarget, seed, oversampling,
+					meaningRelease, meaningCandidate,
+				)
+				allocation.details = append(allocation.details, details...)
+			}
+			allocation.releaseOccurrences[split][step] = releaseOcc
+			allocation.candidateOccurrences[split][step] = candidateOcc
+			allocation.targets = append(allocation.targets, categoryTargets...)
+			allocation.targets = append(allocation.targets, meaningTargets...)
 			formatTargets, formatDetails := derivedFormatTargets(
 				policy, split, step, answerFormatStrings(support.formatsByStep[step]),
 				meaningTargets, releaseTarget, releaseTarget, oversampling,
@@ -375,12 +391,8 @@ func (a *planAllocation) shareTargets(
 	key := fmt.Sprintf("dimension|%s|%s|%d", split, dimension, step)
 	releaseCounts := coverageCounts(releaseTotal, shares, seed, key)
 	candidateCounts := coverageCounts(candidateTotal, shares, seed, key)
-	floors := map[string]int{}
-	for _, value := range sorted {
-		floors[value] = 1
-	}
-	releaseCounts = a.applyBudget(releaseBudget, split, step, dimension, releaseCounts, floors)
-	candidateCounts = a.applyBudget(candidateBudget, split, step, dimension, candidateCounts, floors)
+	releaseCounts = a.applyBudget(releaseBudget, split, step, dimension, releaseCounts, positiveFloors(releaseCounts))
+	candidateCounts = a.applyBudget(candidateBudget, split, step, dimension, candidateCounts, positiveFloors(candidateCounts))
 
 	minimums := map[string]int{}
 	releaseMaxima := map[string]int{}
@@ -445,6 +457,19 @@ func (a *planAllocation) applyBudget(
 		})
 	}
 	return capped
+}
+
+// positiveFloors keeps a value's one-task floor only when the step's coverage
+// allocation gave it a task. A value the quota could not cover keeps zero, so
+// the split budget does not write more units than the step holds.
+func positiveFloors(counts map[string]int) map[string]int {
+	floors := map[string]int{}
+	for value, count := range counts {
+		if count > 0 {
+			floors[value] = 1
+		}
+	}
+	return floors
 }
 
 // reductionFormTargets names the supported reduction forms as a coverage floor

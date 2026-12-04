@@ -58,6 +58,32 @@ func newSplitShareBudget(
 	}
 }
 
+// room returns the units a value may still take at this step before its split
+// cap, after the later steps' spend and the coverage floor the earlier steps
+// cannot avoid. It returns false when the dimension value has no cap.
+func (b *splitShareBudget) room(step int, value string) (int, bool) {
+	cap, ok := b.caps[value]
+	if !ok {
+		return 0, false
+	}
+	room := cap - b.used[value] - b.reserve(step, value)
+	if room < 1 {
+		room = 1
+	}
+	return room, true
+}
+
+// capacity returns the dimension value's split cap, when it has one.
+func (b *splitShareBudget) capacity(value string) (int, bool) {
+	cap, ok := b.caps[value]
+	return cap, ok
+}
+
+// commit records one step's spend of a dimension value.
+func (b *splitShareBudget) commit(value string, count int) {
+	b.used[value] += count
+}
+
 // apply caps one step row against the dimension value's remaining split budget.
 // It returns the allocated counts, which keep the raw total, and the values whose
 // split total has just crossed their cap. A step where the dimension value is the only

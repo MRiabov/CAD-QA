@@ -210,7 +210,19 @@ func coverageCounts(total int, weights map[string]float64, seed int64, key strin
 		return counts
 	}
 	if total < len(weights) {
+		// The quota cannot cover every value: the largest-weight values take
+		// one task each and the rest take zero (TG-32, c-quota-allocation.md).
+		keys := make([]string, 0, len(weights))
 		for value := range weights {
+			keys = append(keys, value)
+		}
+		sort.Slice(keys, func(left, right int) bool {
+			if weights[keys[left]] != weights[keys[right]] {
+				return weights[keys[left]] > weights[keys[right]]
+			}
+			return tieBreak(seed, key+"|"+keys[left]) < tieBreak(seed, key+"|"+keys[right])
+		})
+		for _, value := range keys[:total] {
 			counts[value] = 1
 		}
 		return counts

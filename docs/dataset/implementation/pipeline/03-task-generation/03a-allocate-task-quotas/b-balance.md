@@ -127,3 +127,31 @@ release records the centroid share as an accepted shortfall until `D1` lands.
 
 **To close it.** Decide in this doc and the release-check table, add the row and
 its test, then delete this entry.
+
+### Q2 — Is the answer-meaning cap feasible with the P1 vocabulary?
+
+**Question.** `dimensions.answer_meaning.max` is 0.10 of the split task
+target. At steps 2–9 the support table admits eight meanings, and those steps
+carry 95% of the split. Eight meanings at 10% can carry at most 80% of it, so
+the plan cannot both fill every step and keep every meaning under the cap; the
+joint allocation records `cap_conflict` on the meanings that cross it
+(`TG-40`). A full P1 release also fails `answer_meaning_share_range`.
+
+**What is settled.** The cap is a split-wide bound
+([`c-quota-allocation.md`](c-quota-allocation.md#coverage-bounds-and-plan-caps)),
+and the plan keeps the step total. The pre-joint allocation hid the conflict by
+dumping the residue onto `extent` and `membership`, which is the defect `TG-40`
+removes.
+
+**Why it is open.** The cap value, the step mix, and the supported meaning set
+are policy. A 0.125 cap would cover eight equal meanings; narrowing steps 2–9
+to fewer meanings would do the same; accepting the conflict as a shortfall is
+the third option. The owner decides.
+
+**What a resolution must settle.** Whether `answer_meaning.max` rises (and to
+what), whether the step/meaning support is narrowed, or whether the P1 release
+records the conflict as an accepted shortfall, and what `05`'s
+`answer_meaning_share_range` disposition is for that choice.
+
+**To close it.** Change `balance.yaml` and the release-check disposition, add
+the test, then delete this entry.

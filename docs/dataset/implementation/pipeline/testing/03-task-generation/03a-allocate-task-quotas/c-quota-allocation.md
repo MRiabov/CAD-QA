@@ -75,6 +75,31 @@ the category and meaning rows are their sums, not an independent allocation. A
 supported joint cell with no program in the split records `capability_deficit`
 with `remaining = 0` and writes no `03b` request.
 
+The test also pins the projections:
+
+- the category counts sum to the Task reasoning step quota, and the meaning
+  counts sum to the same quota, at the release and candidate levels;
+- every category row equals the sum of its cells and every meaning row equals
+  the sum of its cells;
+- the answer-format row equals the sum of the meaning rows whose native format
+  it is;
+- a category with fewer tasks than its meanings gives the highest-share
+  meanings the units and records `coverage_infeasible` on the rest;
+- a meaning whose only cell is a category with fewer slots than the category's
+  meanings cannot receive more tasks than that category's cells. The regression
+  case is the P1 step-1 solid-state cell: `extent` is supported only on
+  `solid_state` at step 1, so its target can never exceed the number of
+  `solid_state` tasks at that step, at 500 or 10,000 tasks;
+- a feasible meaning cap moves a task between meanings of one category, never
+  below a covered cell's one task, and leaves the step total unchanged; an
+  infeasible cap (`sum(cap[m]) < split target`, the P1 eight-meaning case)
+  records `cap_conflict` and keeps the joint counts instead of dumping the
+  residue onto a meaning with room;
+- the identity floor moves tasks inside the same category only, and an
+  unreachable floor records `clue_coverage_infeasible`;
+- a support table without joint rows still produces the pre-joint marginal
+  counts (the fallback).
+
 `test_03a_format_is_derived_from_meaning` — the answer-format rows equal the
 native format of the meaning rows; a fixture whose meaning and format shares
 would disagree cannot produce a format row that contradicts its meaning. A

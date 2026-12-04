@@ -33,15 +33,36 @@ TRANSFORM:
   - a category or meaning in no admitted cell gets a zero target with
     `quota_target_unassigned`; the marginal allocation sizes only admitted
     values and cannot demand an unadmitted pair
-  - the marginal rows are sized as follows:
-    - for each step `s` and share-bearing dimension `d`:
-      - `release_target_count = 1 + largest_remainder(release_step_quota[split][s] - supported_value_count, conditional_share)`
-      - `candidate_target_count` uses the same equation with
-        `candidate_step_quota[split][s]`
+  - allocate the step in two stages, then project the marginals:
+    - category count: one task per admitted category, then
+      `largest_remainder(release_step_quota - categories, conditional_share)`
+      under the split category cap
+    - within-category split: one task per admitted meaning when the category
+      count allows it, else the highest-share meanings take one and the rest
+      record `coverage_infeasible`; the remainder follows
+      `largest_remainder` over the meanings' conditional shares renormalized
+      within the category
+    - identity floor: move tasks into identity cells from other cells of the
+      same category, never below a covered cell's one task; unreachable →
+      `clue_coverage_infeasible`
+    - meaning cap: if `sum(cap[m]) < split_release_task_target` the cap is
+      infeasible; record `cap_conflict` and keep the joint counts. Otherwise
+      move a task from an over-cap meaning's cell to a meaning of the same
+      category with room and an unreached weight-based count
+    - candidate level repeats the same steps with `candidate_step_quota` and
+      the candidate budgets
+    - project `target_category(c) = sum_m cell(c, m)` (the category count),
+      `answer_meaning(m) = sum_c cell(c, m)`, and
+      `answer_format(f) = sum of meanings whose native format is f`
     - answer format is the meaning's native format (`TG-35`); it is not
       allocated
     - clue type and clue reduction form are observed outputs (`TG-35`); the
       clue occurrence rows remain reporting rows
+  - a support table with no joint rows takes the pre-joint fallback: size each
+    marginal independently with
+    `release_target_count = 1 + largest_remainder(release_step_quota - supported_value_count, conditional_share)`
+    and the candidate equation with `candidate_step_quota`; this is not a
+    production rule
   - clue type uses the split's planned clue occurrence count at each level
   - clue reduction form is coverage-only in P0: one clue occurrence per
     supported form at each feasible step count
@@ -52,13 +73,8 @@ TRANSFORM:
     candidate maximum is `ceil(candidate_oversampling * release_maximum)`
   - target category and answer meaning share one cap budget per split across
     their step rows; answer format is derived and reports a `cap_conflict`
-    instead of moving units. Allocate the step rows high to low and cap
-    a row at the dimension value's remaining budget minus the coverage floor the
-    earlier steps cannot avoid (one per supporting step, or the whole Task
-    reasoning step quota when the dimension value is the only supported value
-    there). Move removed units to a supported value with slack in the same step;
-    a dimension value still over its budget records `cap_conflict` and the task
-    reasoning step total is kept
+    instead of moving units. A dimension value still over its budget records
+    `cap_conflict` and the task reasoning step total is kept
 - `supported_value_count > available task or clue count` →
   `coverage_infeasible`; never drop a supported value
 - a task-count target (category or meaning) above the cell's supply

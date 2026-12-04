@@ -28,6 +28,7 @@ records the entity, and a scalar target is P1 (`DS-REQ-42`).
 |---|---|---|---|---|
 | [`03a/a-support-derivation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md#open-questions) | Q1 | P1 | The step-10 tier and any release that claims it | The 1,024-fact cap is adopted; does a cold run record 9 and 10, and does the search budget close the remaining `unknown_budget` rows? |
 | [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q1 | P1 | Any P1 release that claims balanced clue content | Should the balance policy carry a clue-measurement dimension? |
+| [`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions) | Q2 | P1 | A clean `answer_meaning_share_range` on a full P1 release | Is the 10% answer-meaning cap feasible with the eight meanings steps 2–9 admit? |
 | [`02a`](pipeline/02a-extract-cadquery-ast.md#open-questions) | — | P2 | `P2-W2` and every P-tier expansion | Should P2 support arbitrary Python control flow in P-tier programs, or keep the canonical-flat restriction and reject non-flat programs? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q6 | P2 | `P2-W1` only | How are plausible, deterministic near-miss choices generated and validated? |
 | [`03b`](pipeline/03-task-generation/03b-construct-task-definitions/README.md#open-questions) | Q7 | P2 | The dev-run cost of a fully reused `03b` pass | Does a fully reused `03b` part still pay the `02c` part decode, and should the pass probe its dev entries before decoding? |
@@ -147,6 +148,33 @@ its artifact (`ExternalBenchmarkProgramSet`) is still priced or left unbuilt.
 [`PRD.md` §7.3](../requirements/PRD.md#73-splits-and-reuse) and in the
 plan's P1 work list, then delete this entry. Moving the item to `P2` is the
 reading that keeps the code reachable.
+
+### 03a/b-balance Q2 — The answer-meaning cap cannot be met by the P1 step mix
+
+**Owner:**
+[`03a/b-balance.md`](pipeline/03-task-generation/03a-allocate-task-quotas/b-balance.md#open-questions)
+· **Priority:** P1 · **Blocks:** a clean `answer_meaning_share_range` on any
+full P1 release.
+
+**Question.** `dimensions.answer_meaning.max` is 0.10 of the split task
+target. Steps 2–9 admit eight meanings and carry 95% of the split, so eight
+meanings at 10% can carry at most 80% of it. The joint allocation (`TG-40`)
+records `cap_conflict` for the meanings that cross the cap; a full release
+fails `answer_meaning_share_range`.
+
+**What is settled.** The cap is a split-wide bound; the plan keeps the step
+total. The pre-joint allocator hid the conflict by dumping the residue onto
+`extent` and `membership`, which `TG-40` removes.
+
+**Why it is open.** The cap value, the step mix, and the supported meaning set
+are policy. Raising the cap to 0.125, narrowing steps 2–9, and accepting the
+conflict as a shortfall are all owner choices.
+
+**What a resolution must settle.** The new cap or narrowed support, or the
+accepted-shortfall record, and the `answer_meaning_share_range` disposition.
+
+**To close it.** Change `balance.yaml` and the release-check disposition, add
+the test, then delete this entry and the canonical one.
 
 ### P1 balance bounds: enforced or reported
 
