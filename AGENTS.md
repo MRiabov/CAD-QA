@@ -296,6 +296,14 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
 - **Reruns are P1.** `--scope` defaults to `p1`; do not start a `p0` run
   unless the owner asks for one in that conversation
   ([`run-contract.md#9-command-line-interface`](docs/dataset/implementation/run-contract.md#9-command-line-interface)).
+- **No run without permission.** Do not start a dev run or a release run on your
+  own initiative; ask in that conversation and wait for the owner's yes. The
+  rule is sharpest for a cold run, which executes `02b` over the whole slice and
+  pins every core and most of memory for 7–15 minutes: a rerun meant to resume
+  from `runs/cache` is the normal case, and noticing that the work is not
+  actually warm is a reason to stop and ask rather than to wait it out. Fixes
+  are rerun as a batch too: collect the fix set and ask for one run over it,
+  instead of proposing a run after each individual change.
 - Reuse one cache. Point every run at the shared `runs/cache` with
   `--cache-dir runs/cache` instead of giving a run a cache of its own: entries
   are keyed by unit identity, so a second cache duplicates the same parts and
