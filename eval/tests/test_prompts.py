@@ -59,6 +59,14 @@ def test_hashes_are_stable() -> None:
     assert first == second
 
 
+def test_the_system_prompt_requires_a_submit_tool_call() -> None:
+    prompt_set = load_prompts()
+    for mode in Mode:
+        text = build_system_prompt(prompt_set, mode)
+        assert "submit_answer" in text
+        assert "not a submission" in text
+
+
 def test_nudge_names_the_budget() -> None:
     prompt_set = load_prompts()
     text = nudge_text(prompt_set, remaining=2, budget=10)

@@ -211,6 +211,10 @@ The system prompt and the per-format instruction are the first two messages.
 The nudge is appended after eight tool-use turns and when the LLM model returns
 text without a tool call. The whole prompt set, including the mode text, is
 hashed into `system_prompt_sha256`; the tool schemas are hashed separately.
+The system text requires the answer to arrive as a `submit_answer` tool call
+and states that a text answer is not a submission. A `no_tools` completion that
+writes only text is therefore a `no_submission` attempt whose recorded response
+is that text; the grader still reads the text when it scores the attempt.
 
 The tenth tool-use turn is followed by one submission turn: the runner appends
 the forced-submission text and sends only the `submit_answer` schema with

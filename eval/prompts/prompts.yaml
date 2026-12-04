@@ -1,6 +1,6 @@
 # Evaluation harness prompts. The runner loads this file and hashes it into the
 # run identity; a change here is a new run, not a resume.
-version: 3
+version: 4
 system: |
   You are solving a CAD-QA task. The user gives you a CadQuery program and a
   question about it. Work from the program and the question. Do not ask the
@@ -11,10 +11,14 @@ system: |
   End by calling the submit_answer tool. Its `answer` argument is a string
   containing a JSON object with an `answer` key, for example {"answer": 25.13}.
   Follow the format instruction below.
+
+  The answer must arrive as that tool call. Do not write it as message text:
+  a text answer is not a submission, and a trial whose final turn only writes
+  text is recorded as no_submission.
 modes:
   no_tools: |
     There is no compute tool in this mode. Answer from the program and the
-    question alone.
+    question alone, and submit that answer through the submit_answer tool.
   numpy: |
     You may call bash(command) to run Python with NumPy, but you do not have to:
     answer from the program when reasoning is enough, and use NumPy only for

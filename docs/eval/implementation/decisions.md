@@ -342,3 +342,22 @@ evaluation material stays in
   experiment is exactly one CQ call and one forced submission call. The default
   study keeps ten turns and no shell cap, and an explicit `--max-shell-calls`
   refusal is a tool result the LLM model reads, not an attempt failure.
+
+## EV-18 — The answer must arrive as a `submit_answer` tool call
+
+- **Status:** accepted (2026-12-03), owner.
+- **Context:** the 2026-12-03 Hy4-flash `no_tools` canary scored 24/30 by the
+  grader but reached only 11/30 `completed` attempts: 19 trials wrote the JSON
+  answer as message text instead of calling `submit_answer`, so the harness
+  recorded them as `no_submission`. MiMo-V2.6-Flash mostly followed the tool
+  convention (28/30). Both rows were graded from the recorded text, which made
+  the no-submission count and the correctness count describe different things.
+- **Decision:** the system prompt states that the answer must arrive as the
+  `submit_answer` tool call and that a text answer is not a submission, and the
+  `no_tools` mode text says to submit through that tool. The prompt set is
+  version 4.
+- **Consequences:** a text-only completion stays a `no_submission` attempt, and
+  the grader still scores its recorded text, so both the behavioural count and
+  the correctness count remain available. The version bump changes
+  `system_prompt_sha256`, so a resume cannot mix the two prompt sets. This does
+  not change the tool schema, the grading rule, or the answer parsing.
