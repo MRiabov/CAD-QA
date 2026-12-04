@@ -742,10 +742,10 @@ generator eval grade --release <release.parquet> --responses <responses.jsonl> -
 | `--selection-policy` | yes | — | Selection policy file, including the seed. |
 | `--plan-seed` | yes | — | Deterministic task quota plan seed. |
 | `--release-seed` | yes | — | `RenderConfig.release_seed`. |
-| `--scope` | no | `p0` | `p0`, `p1`, or `p2`. |
-| `--balance` | no | `generator/config/<scope>/balance.yaml` | Balance policy file. The scope default is `p0`; `p1` reads `generator/config/p1/balance.yaml`. |
+| `--scope` | no | `p1` | `p0`, `p1`, or `p2`. |
+| `--balance` | no | `generator/config/<scope>/balance.yaml` | Balance policy file. The scope default is `p1`; `p0` reads `generator/config/p0/balance.yaml`. |
 | `--checks` | no | `generator/config/release-checks.yaml`; `generator/config/release-checks-dev.yaml` with `--dev-sample` | Check policy file. |
-| `--scope-constants` | no | `generator/config/scope-constants.yaml`; `generator/config/p1/scope-constants.yaml` for `p1` | Implementation-scope constants record. The file's `implementation_scope` must match the run's, so a P1 run passes the `p1/` record. |
+| `--scope-constants` | no | `generator/config/p1/scope-constants.yaml`; `generator/config/scope-constants.yaml` for `p0` | Implementation-scope constants record. The file's `implementation_scope` must match the run's, so a P0 run passes the root record. |
 | `--coverage-fixtures` | no | `docs/dataset/implementation/pipeline/testing/fixtures/coverage-fixtures.json` | Committed coverage fixture set. `01b` pins its `source_id` values into the active pool and `03a` derives the support table over its graphs. |
 | `--prompts` | no | `generator/config/prompts.yaml` | Prompt template file. |
 | `--tolerance-policy` | no | `generator/config/tolerance.yaml` | Tolerance policy file. |

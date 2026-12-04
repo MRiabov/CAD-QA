@@ -184,24 +184,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 func runCommand(ctx context.Context, interrupt <-chan struct{}, args []string, stdout, stderr io.Writer) int {
 	flags := newFlagSet("run", stderr)
-	options := RunOptions{
-		RunsRoot:         "runs",
-		Interrupt:        interrupt,
-		Scope:            ScopeP0,
-		Balance:          "",
-		Checks:           "generator/config/release-checks.yaml",
-		Prompts:          "generator/config/prompts.yaml",
-		TolerancePolicy:  "generator/config/tolerance.yaml",
-		ScopeConstants:   "generator/config/scope-constants.yaml",
-		CoverageFixtures: DefaultCoverageFixturesPath,
-		Invalidations:    "generator/config/invalidations",
-		Jobs:             runtime.NumCPU(),
-		ShardCount:       DefaultShardCount,
-		FlushInterval:    30 * time.Second,
-		FlushRows:        10000,
-		CacheMode:        CacheModeDev,
-		LogLevel:         LogLevelInfo,
-	}
+	options := defaultRunOptions()
+	options.Interrupt = interrupt
 	var planSeed, releaseSeed int64
 	var force string
 	var exact bool
@@ -376,16 +360,51 @@ func splitForce(value string) []string {
 	return stages
 }
 
+// defaultRunOptions returns the values `generator run` uses when a flag is
+// omitted. --scope defaults to P1; the balance and scope-constants paths are
+// filled from it by normalized.
+func defaultRunOptions() RunOptions {
+	return RunOptions{
+		RunsRoot:         "runs",
+		Scope:            ScopeP1,
+		Balance:          "",
+		Checks:           "generator/config/release-checks.yaml",
+		Prompts:          "generator/config/prompts.yaml",
+		TolerancePolicy:  "generator/config/tolerance.yaml",
+		ScopeConstants:   "",
+		CoverageFixtures: DefaultCoverageFixturesPath,
+		Invalidations:    "generator/config/invalidations",
+		Jobs:             runtime.NumCPU(),
+		ShardCount:       DefaultShardCount,
+		FlushInterval:    30 * time.Second,
+		FlushRows:        10000,
+		CacheMode:        CacheModeDev,
+		LogLevel:         LogLevelInfo,
+	}
+}
+
 // normalized applies the mode defaults a programmatic caller does not repeat.
 // The CLI records an explicit --from; this only fills the top-up range.
 func (o RunOptions) normalized() RunOptions {
 	if o.Balance == "" {
 		o.Balance = filepath.Join("generator/config", string(o.Scope), "balance.yaml")
 	}
+	if o.ScopeConstants == "" {
+		o.ScopeConstants = defaultScopeConstantsPath(o.Scope)
+	}
 	if o.AddTasks > 0 && o.From == "" {
 		o.From = string(iocontracts.Stem03aAllocateTaskQuotas)
 	}
 	return o
+}
+
+// defaultScopeConstantsPath returns the scope's record: P0 keeps the root file,
+// and P1 has its own under p1/.
+func defaultScopeConstantsPath(scope Scope) string {
+	if scope == ScopeP0 {
+		return "generator/config/scope-constants.yaml"
+	}
+	return filepath.Join("generator/config", string(scope), "scope-constants.yaml")
 }
 
 // Validate reports whether the run can start.

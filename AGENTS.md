@@ -112,7 +112,7 @@ The replacement:
   structs are hand-written against their schemas. Do not hand-edit the
   generated half.
 - `generator/config/` — the policy files, read by path and recorded by hash:
-  `balance.yaml` and `scope-constants.yaml` are the P0 defaults; `p0/` and
+  `balance.yaml` and `scope-constants.yaml` are the P0 policy records; `p0/` and
   `p1/` add per-scope balance records and `p1/scope-constants.yaml` adds the
   P1 constants; `prompts.yaml`, `release-checks*.yaml`, `tolerance.yaml`, and
   the `invalidations/` declared dev-cache rules are shared.
@@ -293,6 +293,9 @@ assertion. "It needs CadQuery" does not make a pytest file. The full rule is in
 - Other agents may have work in flight under `.worktrees/*`. Leave a branch,
   worktree, cache, or run directory you did not create alone;
   `git worktree list` shows them.
+- **Reruns are P1.** `--scope` defaults to `p1`; do not start a `p0` run
+  unless the owner asks for one in that conversation
+  ([`run-contract.md#9-command-line-interface`](docs/dataset/implementation/run-contract.md#9-command-line-interface)).
 - Reuse one cache. Point every run at the shared `runs/cache` with
   `--cache-dir runs/cache` instead of giving a run a cache of its own: entries
   are keyed by unit identity, so a second cache duplicates the same parts and
