@@ -15,7 +15,8 @@ before task definitions are generated.
   policy (`generator/config/<scope>/balance.yaml`), the current target ledger
   (empty on the first plan),
   the committed accepted task definitions from `03b` (empty on the first plan,
-  used by the supply check's per-program remaining capacity), the measured
+  used by the supply check's per-program remaining capacity and to pin a
+  family's split when the plan that named it is gone), the measured
   per-program capability profiles from a previous pass,
   `ProgramReassignmentRequest` records from `03c`, and a top-up target from the
   controller (`--add-tasks N` → `release_task_count = accepted + N`).

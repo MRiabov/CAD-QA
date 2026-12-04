@@ -23,8 +23,14 @@ unchanged.
 fetch, no normalize, and no execute call; only the plan part and the target
 ledger change.
 
-**TDD pin:** pins the remaining-amount equations, the immutability rule, and the
-no-fetch rule before `03a` exists.
+`test_03a_resume_keeps_a_family_in_one_split` — a resumed `03a` over a larger
+program pool, with the revision that named a family's split gone, pins the
+family to the split carried by its accepted definitions. The family enters no
+greedy ordering, so the new plan, the release table, and
+`family-split-registry.parquet` all keep it in exactly one split.
+
+**TDD pin:** pins the remaining-amount equations, the immutability rule, the
+resume split pin, and the no-fetch rule before `03a` exists.
 
 ## What this does not prove
 

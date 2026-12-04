@@ -89,6 +89,18 @@ same target ledger; accepted definitions are not regenerated.
 The plan version increments and `parent_plan_version` names the previous
 version. The previous plan and the accepted definitions remain immutable.
 
+## Resume
+
+A resumed run re-enters `03a` when its inputs changed. The pass reads the
+committed plan it replaces and pins every family that already has accepted tasks
+to the split that plan gave it. A stale plan revision is removed before the
+pass runs, so the plan is not always readable; the committed `03b` definitions
+then supply the same pin, because each definition carries the split it was
+stamped with. A family therefore never enters the greedy ordering while it has
+accepted tasks, whatever the size of the current program pool. The pass writes
+the revision it was asked for; the initial revision is rewritten only after its
+stale part was removed, and a controller revision keeps its own version.
+
 ## Top-up
 
 `--add-tasks N` asks for a new plan whose `release_task_count` is the previous

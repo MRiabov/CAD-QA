@@ -69,6 +69,59 @@ func TestReplanPinsFamilyWithAcceptedWork(t *testing.T) {
 	}
 }
 
+// TestResumedPlanPinsFamilyFromAcceptedDefinitions pins the resume rule: when
+// the plan revision a family's accepted tasks were built against is gone, the
+// definitions are still the durable record of the family's split, so a
+// re-derivation over a larger program pool cannot move it into a second split
+// (UF-10, d-replan.md#replanning-after-a-deficit).
+func TestResumedPlanPinsFamilyFromAcceptedDefinitions(t *testing.T) {
+	root := t.TempDir()
+	programs := []ProgramGraph{}
+	for _, spec := range []graphSpec{
+		{programSHA: "program-a", family: "family-a", volume: 24, faceAreas: []float64{4, 6, 8}, edgeLengths: []float64{4, 5, 6}, pointProbe: true},
+		{programSHA: "program-b", family: "family-b", volume: 30, faceAreas: []float64{4, 4, 6}, edgeLengths: []float64{2, 3, 4}},
+	} {
+		program, _ := writeGraphFixture(t, root, spec)
+		programs = append(programs, program)
+	}
+	input := withSupport(t, root, Input{
+		Programs:               programs,
+		Balance:                testBalancePolicy(500),
+		BalancePolicySHA256:    "balance-sha",
+		PlanSeed:               7,
+		ImplementationScope:    iocontracts.ScopeP0,
+		OutputPath:             filepath.Join(root, "task-quota-plan-3.parquet"),
+		ArtifactIdentitySHA256: "plan-identity",
+		GeneratorVersion:       "test",
+	}, programs)
+	if _, err := Run(context.Background(), input); err != nil {
+		t.Fatalf("initial plan: %v", err)
+	}
+	original := readPlan(t, input.OutputPath).FamilyAssignment["family-a"].Split
+	pinned := iocontracts.SplitTest
+	if original == pinned {
+		pinned = iocontracts.SplitTrain
+	}
+
+	resumed := input
+	resumed.AcceptedTasks = []AcceptedTask{{
+		ProgramSHA256:          "program-a",
+		Split:                  pinned,
+		TaskReasoningStepCount: 1,
+		TargetCategory:         iocontracts.TargetEdge,
+		AnswerMeaning:          iocontracts.AnswerLength,
+		AnswerFormat:           iocontracts.FormatNumber,
+	}}
+	if _, err := Run(context.Background(), resumed); err != nil {
+		t.Fatalf("resumed plan: %v", err)
+	}
+	plan := readPlan(t, resumed.OutputPath)
+	if plan.FamilyAssignment["family-a"].Split != pinned {
+		t.Fatalf("family-a split = %q, want the accepted %q",
+			plan.FamilyAssignment["family-a"].Split, pinned)
+	}
+}
+
 // TestTopUpRevisionCarriesAcceptedCountsAndTheParent pins the top-up contract:
 // --add-tasks N raises the absolute release target, the candidate target follows
 // the oversampling factor, the plan names its parent revision, and an accepted

@@ -101,10 +101,24 @@ func (e *environment) selectionParts() ([]string, error) {
 	return parts, nil
 }
 
+// planPartPaths lists the 03a plan revisions a derivation reads: the committed
+// backup while a forced pass recomputes 03a, otherwise the live parts.
+func (e *environment) planPartPaths() ([]string, error) {
+	if e.committedPlanPartsDirectory != "" {
+		parts, err := listPartPaths(e.committedPlanPartsDirectory)
+		if err != nil {
+			return nil, err
+		}
+		sort.Strings(parts)
+		return parts, nil
+	}
+	return e.successParts(iocontracts.Stem03aAllocateTaskQuotas)
+}
+
 // latestPlan reads the current 03a plan revision. A residual replan appends a
 // part; the highest plan version is the work list.
 func (e *environment) latestPlan() (iocontracts.TaskQuotaPlan, string, error) {
-	parts, err := e.successParts(iocontracts.Stem03aAllocateTaskQuotas)
+	parts, err := e.planPartPaths()
 	if err != nil {
 		return iocontracts.TaskQuotaPlan{}, "", err
 	}

@@ -66,7 +66,8 @@ type Input struct {
 	AcceptedTasks []AcceptedTask
 	// PreviousFamilyAssignment is the split every family had in the plan this
 	// revision replaces. A family with accepted tasks keeps its split
-	// (d-replan.md#replanning-after-a-deficit); the initial plan passes none.
+	// (d-replan.md#replanning-after-a-deficit); when no plan names the family,
+	// AcceptedTasks supplies the split, so a moved plan part cannot unpin it.
 	PreviousFamilyAssignment map[string]iocontracts.Split
 	// Limits are the constructor's four count bounds, read from the
 	// scope-constants record. The support derivation runs the same constructor.
@@ -187,8 +188,10 @@ func Run(ctx context.Context, input Input) (Output, error) {
 		candidateStepQuotas[split] = stepQuotas(candidateSplits[split], shares, input.PlanSeed)
 	}
 	acceptedByProgram := map[string]int{}
+	acceptedSplitByProgram := map[string]iocontracts.Split{}
 	for _, task := range input.AcceptedTasks {
 		acceptedByProgram[task.ProgramSHA256]++
+		acceptedSplitByProgram[task.ProgramSHA256] = task.Split
 	}
 	pinnedFamilies := map[string]iocontracts.Split{}
 	for _, family := range familyIDs {
@@ -196,7 +199,13 @@ func Run(ctx context.Context, input Input) (Output, error) {
 			if acceptedByProgram[program.ProgramSHA256] == 0 {
 				continue
 			}
+			// The plan names the split this revision replaces. When that plan
+			// part is gone, the accepted definition is the durable record of the
+			// split the family's tasks were stamped with, so the family cannot
+			// move into a second split (d-replan.md#replanning-after-a-deficit).
 			if split, ok := input.PreviousFamilyAssignment[family]; ok {
+				pinnedFamilies[family] = split
+			} else if split, ok := acceptedSplitByProgram[program.ProgramSHA256]; ok {
 				pinnedFamilies[family] = split
 			}
 			break

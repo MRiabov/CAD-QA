@@ -49,6 +49,10 @@ type environment struct {
 	// the backup.
 	committedPartsDirectory    string
 	committedFailuresDirectory string
+	// committedPlanPartsDirectory is set while a forced 03a pass recomputes the
+	// plan. The live parts are moved aside, so the committed revisions are read
+	// from the backup to reproduce the committed family assignment.
+	committedPlanPartsDirectory string
 	// topUp is the `--add-tasks` decision: the plan revision the run appends
 	// before it continues through 03b, 03d, 04, and 05.
 	topUp *topUpPlan
@@ -503,7 +507,15 @@ func (e *environment) runPipelineStageWithForce(
 			e.committedFailuresDirectory = ""
 		}
 	}
+	restoreCommittedPlan := func() {}
+	if pipelineStage == iocontracts.Stem03aAllocateTaskQuotas {
+		e.committedPlanPartsDirectory = backupParts
+		restoreCommittedPlan = func() {
+			e.committedPlanPartsDirectory = ""
+		}
+	}
 	result, runErr := e.runPipelineStage(ctx, pipelineStage)
+	restoreCommittedPlan()
 	restoreCommitted()
 	if runErr != nil {
 		restore()

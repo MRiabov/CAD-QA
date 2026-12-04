@@ -67,6 +67,36 @@ func (e *environment) allocationPrograms() ([]allocate_task_quotas.ProgramGraph,
 	return programs, nil
 }
 
+// previousFamilyAssignment is the family-to-split assignment a 03a pass pins
+// from the committed plan it replaces. When the plan is gone, the allocator's
+// accepted definitions supply the split. A family with accepted tasks keeps its
+// split, so a resumed re-derivation cannot move one family into a second split
+// (d-replan.md#replanning-after-a-deficit).
+func (e *environment) previousFamilyAssignment() (map[string]iocontracts.Split, error) {
+	assignment := map[string]iocontracts.Split{}
+	parts, err := e.planPartPaths()
+	if err != nil {
+		return nil, err
+	}
+	if len(parts) == 0 {
+		return assignment, nil
+	}
+	prior, _, err := e.latestPlan()
+	if err != nil {
+		if e.committedPlanPartsDirectory != "" {
+			// A forced pass repairs an unreadable committed plan. It has no
+			// assignment to reproduce, so the accepted definitions are the only
+			// pin.
+			return assignment, nil
+		}
+		return nil, err
+	}
+	for family, familyAssignment := range prior.FamilyAssignment {
+		assignment[family] = familyAssignment.Split
+	}
+	return assignment, nil
+}
+
 // runAllocation derives one plan revision. The initial pass writes
 // allocate_task_quotas.PlanVersion; a slow-loop replan or a top-up writes the
 // next version with an explicit target and parent so the fresh derivation stays
@@ -115,15 +145,9 @@ func (e *environment) runAllocation(
 			ProgramSHA256: ref.ProgramSHA256,
 		})
 	}
-	previousFamilyAssignment := map[string]iocontracts.Split{}
-	if override != nil && override.ParentPlanVersion > 0 {
-		prior, _, err := e.latestPlan()
-		if err != nil {
-			return pipelineStageResult{}, err
-		}
-		for family, assignment := range prior.FamilyAssignment {
-			previousFamilyAssignment[family] = assignment.Split
-		}
+	previousFamilyAssignment, err := e.previousFamilyAssignment()
+	if err != nil {
+		return pipelineStageResult{}, err
 	}
 	output := filepath.Join(shared.PipelineStagePartsDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), fmt.Sprintf("task-quota-plan-%d.parquet", version))
 	supportPath := filepath.Join(shared.PipelineStageDirectory(e.runDir, iocontracts.Stem03aAllocateTaskQuotas), "support", "support.parquet")

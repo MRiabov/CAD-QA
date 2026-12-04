@@ -28,6 +28,9 @@ TRANSFORM:
 - a clue type with accepted clue occurrences has a remaining minimum of zero
 - do not move an accepted task to another family or split; a family with
   accepted tasks keeps its split
+- a resumed pass reads the committed plan for that split; when the plan is gone,
+  the family's accepted definitions pin it, so a larger program pool cannot move
+  the family into a second split
 - apply only `add_family_capacity` (add an unassigned family or program to the
   split) and `relax_target` (stay within the plan bounds); a
   `raise_request_attempts` change is a hint for `03b` and leaves the plan's

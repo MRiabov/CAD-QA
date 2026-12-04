@@ -315,25 +315,36 @@ question selects the added-material wording from the target's region sign.
 
 ### UF-10 — A resumed run can keep a family in two splits
 
-**Owning doc:** [`03a` allocation]
-(pipeline/03-task-generation/03a-allocate-task-quotas/a-support-derivation.md)
-and [`05` validation](pipeline/05-validate-and-export-release.md); the rule is
+**Owning doc:** [`03a` replan]
+(pipeline/03-task-generation/03a-allocate-task-quotas/d-replan.md#resume) and
+[`05` validation](pipeline/05-validate-and-export-release.md); the rule is
 `05`'s split isolation check in
 `generator/internal/stages/05-validate-and-export-release/validate.go`
 (`validateTable`).
 
+**Status:** open; the code is patched (2026-12-04) and the resume run
+verification is pending.
+
 **Doc sentence.** A family has exactly one split
 ([`05`](pipeline/05-validate-and-export-release.md)), and a plan revision keeps
 a family that already has accepted tasks in its split
-(`a-support-derivation.md#replanning-after-a-deficit`).
+([`d-replan.md`](pipeline/03-task-generation/03a-allocate-task-quotas/d-replan.md#resume),
+[`c-quota-allocation.md`](pipeline/03-task-generation/03a-allocate-task-quotas/c-quota-allocation.md#program-capacity-and-split-assignment)).
 
-**Code.** `runAllocation` supplies `PreviousFamilyAssignment` only when
+**Code.** `runAllocation` supplied `PreviousFamilyAssignment` only when
 `override != nil && override.ParentPlanVersion > 0`
-(`generator/internal/run/pipeline_stage_03a.go`). A resumed run that re-derives
-the initial plan calls `allocationVersion()` with no override, so it writes
-`allocate_task_quotas.PlanVersion` again with no pin; the larger program pool
-can change an existing family's assignment, and `03b`'s committed definitions
-keep the old split because the `03b` resume reads them as accepted.
+(`generator/internal/run/pipeline_stage_03a.go`). A resumed run that re-derived
+the initial plan called an empty override, and the stale plan revision had
+already been removed as stale, so it wrote `allocate_task_quotas.PlanVersion`
+again with no pin; the larger program pool could change an existing family's
+assignment, and `03b`'s committed definitions kept the old split because the
+`03b` resume reads them as accepted.
+
+The patch pins from the durable record. `previousFamilyAssignment` reads the
+committed plan (or the forced pass's backup), and `Run` falls back to the
+accepted definition's own `AcceptedTask.Split` for a family no plan names. A
+re-derivation whose initial part was removed therefore still pins every family
+that already has accepted tasks.
 
 **Observed (2026-12-02, a dev sample at steps 5–10).** After the pool grew from
 100 to 111 programs and the run was resumed, `03b` held 245 definitions with 8
@@ -348,9 +359,7 @@ rule.
 
 **Verification.** Resume a run whose program pool grows between passes, finish
 `05`, and confirm no family has two splits in the release and in
-`family-split-registry.parquet`. The fix either pins the previous assignment on
-any re-derivation that finds an existing plan or advances the plan version
-instead of rewriting one.
+`family-split-registry.parquet`.
 
 ### UF-22 — A solid-state target is marked at a point, not drawn as the solid
 
