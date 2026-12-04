@@ -379,7 +379,11 @@ and witness. The seed is in the question because it chooses the choice pool and
 is part of the definition identity. The answer is one of `definition`,
 `rejected(reason)`, `proven_none`, or `unknown(budget)`.
 `quota`, the request budgets, and the plan's target counts are not part of the
-question: they change how many tasks are wanted, not whether a chain exists.
+question: they change how many tasks are wanted, not whether a chain exists. A
+memo hit answers the question's target-step definition; a shorter first-cover
+harvest is an opportunistic by-product of the search, so a reused question is
+not required to reproduce it. Every definition a reused run does construct is
+the stored definition unchanged.
 
 `proven_none` is stored only when the search exhausted the candidate space. A
 search stopped by the expansion cap is `unknown`, not a miss, so a later pass
@@ -403,8 +407,10 @@ search).
    answerable candidate for the target category and answer meaning, the request
    records `quota_target_unassigned` and no attempt. The seam filter is one
    cause: a program whose only edges are seams has an empty edge candidate set.
-   A projection failure that is not a no-candidate condition is an internal
-   failure, not a filter.
+   The closed-edge Position filter is another: a program whose only non-seam
+   edges are closed has no Position edge candidate (`DS-REQ-56`). A projection
+   failure that is not a no-candidate condition is an internal failure, not a
+   filter.
 3. **The graph has no fact type the answer meaning reads.** When the cell's
    evaluated fact set is empty, the request records `quota_target_unassigned`
    and no attempt.

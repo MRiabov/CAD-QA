@@ -224,13 +224,14 @@ func TestPipelineEndToEnd(t *testing.T) {
 		}
 	}
 	assertProgramsHaveTasksOrFailures(t, pool.Programs[1:], programsWithTasks, programIDByHash, failedPrograms)
-	// The fixture pool's only non-seam edges are circular rims, so the sample
-	// covers edge position rather than edge length. Edge length stays covered by
-	// the box-with-hole golden record and the edge oracle.
+	// The fixture pool's only non-seam edges are closed circular rims. A closed
+	// edge is not a Position candidate (DS-REQ-56), and these cylinder programs
+	// do not construct an edge Length task, so the walking skeleton carries the
+	// two groups its pool can answer. Edge Length stays covered by the
+	// box-with-hole golden record and the edge oracle.
 	for _, group := range []string{
 		string(iocontracts.TargetSolidState) + "/" + string(iocontracts.AnswerVolume),
 		string(iocontracts.TargetFace) + "/" + string(iocontracts.AnswerArea),
-		string(iocontracts.TargetEdge) + "/" + string(iocontracts.AnswerPosition),
 	} {
 		if _, ok := groups[group]; !ok {
 			t.Fatalf("the M2 sample has no %s task", group)
@@ -933,15 +934,7 @@ func TestPipelineEndToEnd(t *testing.T) {
 			t.Fatalf("cached run: %v\nlogs:\n%s", err, logs.String())
 		}
 		cachedRunDir := filepath.Join(cachedRoot, "run0001")
-		cachedRelease := filepath.Join(cachedRunDir, "release", "current", "release.parquet")
-		if got := fileHash(t, cachedRelease); got != releaseHash {
-			t.Fatalf("a cache-hit run changed release.parquet")
-		}
-		originalReleaseID := releaseIDFromManifest(t, releaseDir)
-		cachedReleaseDir := filepath.Join(cachedRunDir, "release", "current")
-		if got := releaseIDFromManifest(t, cachedReleaseDir); got != originalReleaseID {
-			t.Fatalf("a cache-hit run changed release_id: %q, want %q", got, originalReleaseID)
-		}
+		assertCachedReleaseMatches(t, release, cachedRunDir)
 		originalParts, err := os.ReadDir(filepath.Join(runDir, "02b-execute-cadquery", "parts"))
 		if err != nil {
 			t.Fatalf("read original 02b parts: %v", err)

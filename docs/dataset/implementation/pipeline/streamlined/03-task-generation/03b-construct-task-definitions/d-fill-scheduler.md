@@ -96,7 +96,8 @@ TRANSFORM:
   - a question already answered in the search memo (`definition`, `rejected`,
     `proven_none`, `unknown`) is not searched again; `quota` and the request
     budgets are not part of the question key. A memo hit skips the search, not
-    the part decode
+    the part decode, and returns the target-step definition, not a shorter
+    first-cover harvest
   - skip a question the census bound, the candidate count, or the fact
     vocabulary already rules out; the cell-level filters record
     `quota_target_unassigned`, the clue-bound and fact-count filters record

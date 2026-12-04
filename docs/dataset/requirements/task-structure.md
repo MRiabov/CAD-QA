@@ -80,6 +80,17 @@ endpoint and is not a target. The rule is deliberately conservative, because a
 tip cannot be told from a smooth pole such as a sphere's pole without a
 local-geometry measurement the graph does not carry.
 
+A **closed edge** is an edge whose start and end are the same point: the closure
+of a periodic curve, such as a full circle. It is not a seam edge, because it
+bounds two faces rather than one. A closed edge stays an edge candidate for
+`Length`, `Identity`, `Rank`, and every clue and reference, but it is not a
+`Position` candidate. A Position answer reads one B-rep edge's length centroid,
+and the kernel may place the closure point anywhere or split the closed curve
+into arcs there, so the selected edge and its centroid move with the
+representation. `03b` filters a closed edge out of the Position answer candidate
+set, and an aggregation over a centroid coordinate therefore cannot select one
+(`DS-REQ-56`). The graph keeps every closed edge and its `is_closed` attribute.
+
 #### A target survives program normalization
 
 CADEvolve prunes an operation or a CadQuery selector with no dataflow consumer,
@@ -522,7 +533,10 @@ section 2.2 fixes the measurement set, the direction words, and how
 construction avoids a tie. `Position` on an edge reads the edge centroid, which
 is the length centroid and coincides with the midpoint only for a straight edge.
 A curved edge's Position answer is that length centroid, and the question names
-it as one.
+it as one. A closed edge is not a Position candidate: its start and end are the
+same parameterization point, so the kernel can split it into arcs and move the
+length centroid of the selected edge (`DS-REQ-56`). A closed edge still has a
+Length reading, which is the length of the full edge.
 
 An answer meaning is a graph reading, not a construction lookup. A subject whose
 only available reading is its own program construction is not a task target: a

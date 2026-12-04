@@ -80,7 +80,10 @@ a `03b` re-entry reads the memo and performs no second search; a changed quota
 or request budget leaves the key unchanged, while a constructor version,
 construction-limit, or construction-seed change invalidates it. A memo hit
 skips the search but not the part decode; the test does not assert a
-decode-free replay.
+decode-free replay. A cross-run reuse constructs only definitions the first run
+constructed, each with the same hash; it does not require the same count,
+because a memo hit answers the question's target-step definition and does not
+replay a shorter first-cover harvest.
 
 `test_03b_proven_none_vs_unknown` — an exhausted search stores `proven_none`; a
 search stopped by `max_cover_expansions` stores `unknown(budget)`. A later pass

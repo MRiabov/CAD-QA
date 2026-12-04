@@ -164,6 +164,24 @@ seam, so the derivation relies on the graph being complete; that is what the
 extraction pipeline's completeness report already checks per program
 ([`graph-completeness.md`](../implementation/pipeline/extraction/graph-completeness.md)).
 
+### 2.4 Closed edges
+
+A **closed edge** is an edge whose start and end are the same point: the closure
+of a periodic curve, such as a full circle. The graph records it with
+`is_closed = true`. A closed edge is not a seam edge: it bounds two adjacent
+faces, and the seam filter in section 2.3 keeps it.
+
+The closure point is a parameterization artifact. OCCT stores a circle as one
+edge and places the start/end on the curve at a point the kernel chooses;
+another kernel may split the same circle into arcs at that point. The graph
+keeps the closed edge, its `is_closed` attribute, and its length and centroid
+measurements, but a task does not read its Position: a Position answer is one
+B-rep edge's length centroid, and an arc split at the closure point has a
+different centroid. `03b` excludes a closed edge from the Position answer
+candidate set and leaves it a Length, Identity, Rank, and reference candidate
+(`DS-REQ-56`). A closed edge's length is the full curve's length, which does not
+depend on where the closure point sits.
+
 ## 3. Relations
 
 Relations connect graph entities. The graph must contain at least the following

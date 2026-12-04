@@ -28,6 +28,10 @@ TRANSFORM:
   vertex candidate is never a pure seam artifact, derived from the graph's
   `has_edge` and `has_vertex` sources (`graph-content.md` section 2.3), while a
   seam endpoint that meets another face is a genuine junction
+- for an edge Position cell, a closed edge is not a possible answer: its start
+  and end are the same parameterization point, so the kernel can split it into
+  arcs and move the selected edge's length centroid; a closed edge stays a
+  Length, Identity, Rank, and reference candidate (`DS-REQ-56`)
 - for the bound state, derive `target_state_multi_body` from the connected
   components of the face `adjacent_to` graph; the graph has no body entity, and
   a state whose faces split into more than one component is a compound

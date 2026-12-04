@@ -46,11 +46,15 @@ case observes another's run.
 - each constructed task's release row carries the definition's `gold_answer`
   unchanged, and that value equals the graph measurement its target entity
   carries for the answer meaning: the final solid state's volume, the target
-  face's area, or the target edge's length. Every row is an M2 shape, so its
-  `task_reasoning_step_count` is 1–3 and its clue list accounts for the
-  remaining steps;
-- the constructed set covers the three M2 target/answer groups:
-  `solid_state`/`volume`, `face`/`area`, and `edge`/`length`;
+  face's area, or, when the sample constructs one, the target edge's length.
+  Every row is an M2 shape, so its `task_reasoning_step_count` is 1–3 and its
+  clue list accounts for the remaining steps;
+- the constructed set covers the two M2 target/answer groups this fixture pool
+  carries: `solid_state`/`volume` and `face`/`area`. The pool's only non-seam
+  edges are closed circular rims, so it cannot cover `edge`/`position`
+  (`DS-REQ-56`) and these cylinder programs construct no `edge`/`length` task;
+  edge length stays covered by the box-with-hole golden record and the edge
+  oracle;
 - each CADEvolve program family sits in exactly one split, and no `task_id`
   appears twice;
 - every multiple-choice row carries a `choices` pool whose correct label denotes

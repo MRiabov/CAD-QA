@@ -254,6 +254,20 @@ A face, edge, or vertex of a solid state.
 
 ---
 
+### CAD closed edge
+
+A B-rep edge whose start and end are the same point, so its curve closes on
+itself; OCCT stores a full circle as one such edge. The closure point is a
+parameterization seam that the kernel may place anywhere, and another kernel may
+split the same curve into arcs there. It is not a **CAD seam artifact**: a
+closed edge bounds two faces, while a seam edge has one. A closed edge is a task
+candidate for Length, Identity, Rank, and references, but never for Position,
+because a Position answer reads one B-rep edge's length centroid and the
+selected edge moves with the split (`DS-REQ-56`). `In code:` the `is_closed`
+graph attribute and the `03b` Position candidate filter.
+
+---
+
 ### CAD seam artifact
 
 The representation of a periodic surface's closure: a **CAD seam edge** is an

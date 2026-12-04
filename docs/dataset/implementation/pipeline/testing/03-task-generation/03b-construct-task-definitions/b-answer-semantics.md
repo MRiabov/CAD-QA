@@ -71,7 +71,9 @@ classifier, and the margin. A point inside the clear-case margin is not used.
 vertex point, added/removed material center of mass, or solid-state centroid),
 not coordinates. The resolver returns the declared point, `04` renders the
 question from the parameter, and a parameter carrying coordinates is a schema
-error, not a prompt leak.
+error, not a prompt leak. A closed edge is not a Position candidate; the
+candidate-set filter is `test_03b_closed_edge_position` in
+[`a-construction.md`](a-construction.md) (`DS-REQ-56`).
 
 `test_03b_same_answer_precision` — the definition stores the exact measured
 value, not its 4-significant-figure projection; a number answer compares equal

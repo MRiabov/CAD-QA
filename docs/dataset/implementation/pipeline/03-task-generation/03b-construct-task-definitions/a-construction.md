@@ -51,6 +51,15 @@ A seam endpoint whose other incident edges leave the seam's face is a genuine
 junction and stays a candidate. The filter is applied once, where the candidate
 set is built, so a clue and an answer read the same set.
 
+A closed edge is not a Position candidate. Its start and end are the same
+parameterization point, so the kernel can place the closure anywhere or split
+the closed curve into arcs there; a Position answer reads one edge's length
+centroid, which then moves with the split (`DS-REQ-56`). `03b` filters an edge
+whose graph `is_closed` attribute is true out of the Position answer candidate
+set, so an aggregation over a centroid coordinate cannot select one. The filter
+is on the Position cell only: a closed edge stays a Length, Identity, Rank, and
+reference candidate, and the graph keeps it.
+
 A CadQuery profile target is not constructed in P0 or P1 until a shape-derived
 reading lands (`DS-REQ-49`). Its only answer meaning is its area: a 2D sketch
 property read from the program text, so the task is a program-construction

@@ -40,7 +40,9 @@ func finishMemo(t *testing.T, logs, pipelineStage string) (hits, searches int) {
 // TestPipelineEndToEndQuestionMemoReusesASecondRun implements the config-switch
 // claim: a second run directory over the same graphs and seed reads the 03b
 // question memo from the shared cache, so its constructor searches are already
-// answered and the definitions are identical.
+// answered and every definition it constructs is the first run's exact
+// definition. A shorter first-cover harvest is not part of the question answer,
+// so the reused run may carry fewer definitions.
 func TestPipelineEndToEndQuestionMemoReusesASecondRun(t *testing.T) {
 	t.Parallel()
 	setup := newEndToEndSetup(t)
@@ -79,11 +81,19 @@ func TestPipelineEndToEndQuestionMemoReusesASecondRun(t *testing.T) {
 	}
 	secondDir := filepath.Join(options.RunsRoot, "run0002")
 	second := readDefinitions(t, secondDir)
-	if len(second) != len(first) {
-		t.Fatalf("the second run wrote %d definitions, want the first run's %d", len(second), len(first))
+	if len(second) == 0 {
+		t.Fatalf("the second run constructed no task definitions")
 	}
-	for taskID, definition := range first {
-		if second[taskID].DefinitionSHA256 != definition.DefinitionSHA256 {
+	// A memo hit answers the question's target-step definition. A shorter
+	// first-cover harvest is an opportunistic by-product of the search, so the
+	// reused run may carry fewer definitions. Every definition it does carry
+	// must be the first run's exact definition.
+	for taskID, definition := range second {
+		firstDefinition, ok := first[taskID]
+		if !ok {
+			t.Fatalf("the second run constructed task %s that the first run did not", taskID)
+		}
+		if firstDefinition.DefinitionSHA256 != definition.DefinitionSHA256 {
 			t.Fatalf("task %s changed its definition hash across the memo reuse", taskID)
 		}
 	}

@@ -1481,3 +1481,39 @@ numbers are the citation keys and never change meaning.
   than falling back to the centroid. `graph-content.md` §2.2,
   `extraction/cadquery/algorithm/runtime.md`, the `02b` step and testing docs,
   and the `runtime_point_probes` schema state the new pair.
+
+---
+
+## DS-REQ-56 — A closed edge is not a Position target
+
+- **Status:** accepted (2026-12-04).
+- **Context:** The 2026-12-04 P1 review rejected
+  `cadqatask:689d108cabfad7ab5c67fd13f5aefe707b872e91a9d0bda60a89b77336b89e6f`
+  as kernel-dependent. Its final solid is two stacked cylinders, and its target
+  is the bottom circular edge at z=-31. That edge is a **closed edge**: its
+  start and end are the same point, the closure of the circle's
+  parameterization, and OCCT places that point on the cylinder seam at
+  `(100, 0, -31)`. It bounds two faces, so it is not a periodic surface's seam
+  edge and the seam filter of `task-structure.md` §2.1 keeps it. The task's
+  aggregation clue then selects it by its length centroid and answers
+  `(0, 0, -31)`. Another kernel build may place the closure point elsewhere or
+  represent the same circle as two arcs split there; a Position answer reads one
+  B-rep edge's centroid, so the selected edge and its centroid move with the
+  split. The answer is then a representation artifact of the tokenized B-rep,
+  not a geometric invariant of the solid.
+- **Decision:** A closed edge is never a Position target. `03b` filters an edge
+  whose graph `is_closed` attribute is true out of the Position answer candidate
+  set, so it is not a Position target and an aggregation over a centroid
+  coordinate cannot select it. The filter is on the Position answer cell only. A
+  closed edge stays an edge candidate for Length, Identity, Rank, and every clue
+  and reference, because those readings use the full curve or the entity itself:
+  the `box-with-hole-edge-length` circular-rim record and the hole-rim identity
+  pools are unchanged. The graph keeps every closed edge and its `is_closed`
+  attribute; the filter is on task candidates, not on the graph.
+- **Consequences:** `task-structure.md` §2.1 and §2.4, `graph-content.md` §2.4,
+  `views/capability-coverage.md`, the `03b` construction and answer-semantics
+  docs with their streamlined and testing mirrors, and the `03b` regression test
+  carry the rule. A program whose only edges are closed and seam edges now has
+  no Position edge candidate, so the cell is a capability miss rather than a
+  kernel-dependent task. The filter does not change a Length, Identity, Rank, or
+  reference candidate count.

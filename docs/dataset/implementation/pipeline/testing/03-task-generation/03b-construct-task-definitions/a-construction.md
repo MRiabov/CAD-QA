@@ -43,6 +43,15 @@ components records `true`; a one-face state records `false`. The derivation is
 the face-graph components, not a body entity. The `04` render test pins the
 sentence for a definition whose field is true.
 
+`test_03b_closed_edge_position` — an edge whose graph `is_closed` attribute is
+true is not in a Position projection, while the same edge stays in a Length,
+Identity, and Rank projection; an open edge at the same state stays a Position
+candidate. The reported 2026-12-04 program (two stacked cylinders) has four
+closed circle edges and no open non-seam edge, so its edge Position projection
+is `errNoAnswerableCandidate` while its edge Length projection keeps all four.
+The filter is on the Position answer candidate set, so an aggregation over a
+centroid coordinate cannot select a closed edge (`DS-REQ-56`).
+
 `test_03b_validity_record_is_complete` — for every accepted definition over the
 coverage fixtures in [`../../fixtures/`](../../fixtures/),
 `validity_record.checks` carries every named rule except

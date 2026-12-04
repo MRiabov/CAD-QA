@@ -513,6 +513,22 @@ func (g *graphView) answerCandidates(category iocontracts.TargetCategory, suppor
 			}
 		}
 		return filtered
+	case category == iocontracts.TargetEdge && support.measurement == iocontracts.MeasureCentroid:
+		// A closed edge's start and end are the same parameterization point,
+		// so a kernel can place the closure anywhere or split the curve into
+		// arcs there. A Position answer reads one edge's length centroid and
+		// would move with the split, so a closed edge is not a Position
+		// candidate (DS-REQ-56). It stays a Length, Identity, Rank, and
+		// reference candidate.
+		filtered := make([]uuid.UUID, 0, len(members))
+		for _, member := range members {
+			edge := g.nodes[member].Attributes.Edge
+			if edge != nil && edge.IsClosed {
+				continue
+			}
+			filtered = append(filtered, member)
+		}
+		return filtered
 	default:
 		return members
 	}

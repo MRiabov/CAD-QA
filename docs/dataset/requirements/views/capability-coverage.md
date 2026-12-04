@@ -63,7 +63,7 @@ removed material magnitude through a feature or region volume.
 | face | `centroid` | Position: the area centroid, and the comparison clue on a centroid coordinate |
 | face | `edge_count`, `vertex_count` | Count |
 | edge | `length` | Length |
-| edge | `centroid` | Position: the length centroid, which is the midpoint of a straight edge |
+| edge | `centroid` | Position: the length centroid of an open edge, which is the midpoint of a straight edge; a closed edge is not a Position candidate (`DS-REQ-56`) |
 | vertex | `centroid` | Position: the vertex point |
 | CadQuery profile | `area` | Area, construction-only: no accepted task reading (`DS-REQ-49`) |
 | region | `volume` | Volume; target or reference condition |
@@ -98,8 +98,11 @@ P1 rows are not listed: `selected_count`, `workplane_frame`,
 volume centroid is the center of mass under uniform density. The center of the
 bounding box is the midpoint of `bounding_box`, an exact derivation and a
 different point; no answer meaning reads it, so a prompt that asks for a center
-names which one. `distance` on a pair is the shortest distance between the two
-entities' geometry, at their closest points, not the distance between their
+names which one. A closed edge's centroid is stored and an identity option can
+print it, but it is not a Position reading because the kernel can split the
+closed curve at its arbitrary closure point (`DS-REQ-56`). `distance` on a pair
+is the shortest distance between the two entities' geometry, at their closest
+points, not the distance between their
 centroids. It is derived for two vertices or two straight edges and measured by
 the kernel for a pair with a face or a curved edge (`DS-REQ-41`).
 

@@ -215,6 +215,13 @@ resolve_answer(answer_meaning, bound_target, answer_parameter, reference_set, pe
 | Material change | The signed volume or count the bound operation adds or removes. | Signed volume change or feature count. |
 | Topology change | The signed change in the declared category. | Topology change. |
 
+Position on an edge is the length centroid of an open edge. A closed edge is
+not a Position candidate: its closure point is arbitrary, and a kernel may split
+it into arcs there, so the selected edge and its centroid move with the
+representation (`DS-REQ-56`). The filter is in the Position answer candidate
+set, not in the resolver: the graph keeps the closed edge and its centroid
+measurement, and a Length, Identity, or Rank reading still uses them.
+
 The `Area` row keeps a CadQuery profile because the resolver supports the
 measurement, but it is not a constructible target reading: a CadQuery profile's
 area is a program-construction shortcut (`DS-REQ-49`). The same applies to a
