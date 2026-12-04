@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-import urllib.error
 from pathlib import Path
 from uuid import uuid4
 
@@ -29,7 +28,6 @@ from browser_fixtures import (
     write_definitions,
     write_release,
     write_residual_ledger,
-    write_support_table,
 )
 from dataset_browser import LedgerStore, TaskIndex
 from task_bindings import GraphIndex, graph_entity_paths, load_task_definitions
@@ -58,7 +56,6 @@ from task_review_queue import (
     ReviewQueueReason,
 )
 from task_scene import CLUE_COLORS, TARGET_COLOR, scene_digest
-from task_support import load_support_table
 
 
 def entry(page: ReviewQueuePage, task_id: str) -> ReviewQueueEntry:
@@ -67,38 +64,30 @@ def entry(page: ReviewQueuePage, task_id: str) -> ReviewQueueEntry:
     return matches[0]
 
 
-def test_queue_restricts_to_supported_cells(tmp_path: Path) -> None:
+def test_queue_contains_every_release_row(tmp_path: Path) -> None:
     queue, _, rows = build_queue(tmp_path)
     page = queue.page(rows, offset=0, limit=50)
-    assert page.total == 4
+    assert page.total == 5
     assert {item.task.task_id for item in page.entries} == {
         "cadqatask:a",
         "cadqatask:b",
+        "cadqatask:c",
         "cadqatask:d",
         "cadqatask:e",
     }
-    assert entry(page, "cadqatask:a").cell.clue_type == "property"
+    primary = entry(page, "cadqatask:a").predicate
+    assert primary is not None
+    assert primary.clue_type == "property"
+    assert primary.clue_operation == "unknown"
     assert entry(page, "cadqatask:a").coverage_gap is True
     assert entry(page, "cadqatask:a").verdict is ReviewVerdict.PENDING
 
 
-def test_no_clue_task_is_a_required_cell(tmp_path: Path) -> None:
+def test_no_clue_task_uses_the_none_predicate(tmp_path: Path) -> None:
     table = tmp_path / "release.parquet"
     write_release(table)
     definitions = tmp_path / "definitions.parquet"
     write_definitions(definitions)
-    support_path = tmp_path / "support.parquet"
-    write_support_table(
-        support_path,
-        [
-            ("answer_meaning", "length", 1, True),
-            ("answer_meaning", "area", 2, True),
-            ("answer_meaning", "length", 3, True),
-            ("answer_format", "number", 1, True),
-            ("answer_format", "number", 2, True),
-            ("answer_format", "number", 3, True),
-        ],
-    )
     rows = load_release_rows(table)
     queue = ReviewQueue(
         rows,
@@ -107,15 +96,16 @@ def test_no_clue_task_is_a_required_cell(tmp_path: Path) -> None:
             load_definition_hashes(definitions),
             "reviewer",
         ),
-        load_support_table(support_path),
         "seed",
     )
     page = queue.page(rows, offset=0, limit=50)
     assert page.total == 3
-    assert {item.cell.clue_type for item in page.entries} == {"none"}
+    predicates = [item.predicate for item in page.entries]
+    assert all(predicate is not None for predicate in predicates)
+    assert {predicate.clue_type for predicate in predicates if predicate} == {"none"}
 
 
-def test_queue_orders_by_gap_then_tier_target(tmp_path: Path) -> None:
+def test_queue_orders_by_predicate_then_answer_gap(tmp_path: Path) -> None:
     queue, store, rows = build_queue(tmp_path)
     by_id = {row.task_id: row for row in rows}
 
@@ -124,24 +114,20 @@ def test_queue_orders_by_gap_then_tier_target(tmp_path: Path) -> None:
     assert entry(page, "cadqatask:a").coverage_gap is False
     assert entry(page, "cadqatask:a").verdict is ReviewVerdict.PASS
     assert entry(page, "cadqatask:a").task.review_verdict is ReviewVerdict.PASS
-    # The 7-step cell is still uncovered, so those tasks lead the queue.
-    assert {item.task.task_id for item in page.entries[:2]} == {
-        "cadqatask:d",
-        "cadqatask:e",
-    }
-    assert entry(page, "cadqatask:b").reason is ReviewQueueReason.STABLE_ORDER
+    # The relation predicate has no pass, so cadqatask:c leads the queue.
+    assert page.entries[0].task.task_id == "cadqatask:c"
+    assert entry(page, "cadqatask:c").reason is ReviewQueueReason.PREDICATE_GAP
 
-    store.append(by_id["cadqatask:d"], ReviewVerdict.PASS, None, "b" * 64, 1)
+    store.append(by_id["cadqatask:c"], ReviewVerdict.PASS, None, "b" * 64, 1)
     page = queue.page(rows, offset=0, limit=50)
-    # One of the two 7-step tasks is still below the tier target, so it comes
-    # before the step-1 task whose cell is covered.
-    order = [item.task.task_id for item in page.entries]
-    assert order.index("cadqatask:e") < order.index("cadqatask:b")
-    assert entry(page, "cadqatask:e").reason is ReviewQueueReason.TIER_TARGET
-    assert entry(page, "cadqatask:e").coverage_gap is False
+    # Every predicate and answer value now has a pass, so the queue falls back
+    # to the stable order; there is no tier target.
+    assert entry(page, "cadqatask:c").coverage_gap is False
+    assert entry(page, "cadqatask:b").reason is ReviewQueueReason.STABLE_ORDER
+    assert {item.reason for item in page.entries} == {ReviewQueueReason.STABLE_ORDER}
 
 
-def test_pending_and_defect_do_not_cover_a_cell(tmp_path: Path) -> None:
+def test_pending_and_defect_do_not_cover_a_predicate(tmp_path: Path) -> None:
     queue, store, rows = build_queue(tmp_path)
     by_id = {row.task_id: row for row in rows}
 
@@ -883,7 +869,7 @@ def test_api_serves_the_queue_and_ledgers(tmp_path: Path) -> None:
         assert facets["review_queue_enabled"] is True
 
         page = get_json(f"{origin}/api/review-queue?limit=50")
-        assert page["total"] == 4
+        assert page["total"] == 5
 
         status, review = post_json(
             f"{origin}/api/reviews",
@@ -912,18 +898,31 @@ def test_api_serves_the_queue_and_ledgers(tmp_path: Path) -> None:
         assert selection_page_value["rows"][0]["disposition"] == "underfilled"
 
 
-def test_api_rejects_the_queue_when_no_support_table_is_configured(
-    tmp_path: Path,
-) -> None:
+def test_api_serves_the_queue_without_a_support_table(tmp_path: Path) -> None:
     table = tmp_path / "release.parquet"
     write_release(table)
-    index = TaskIndex(load_release_rows(table), tmp_path / "cache", "release")
-    with serve(index) as origin:
+    definitions = tmp_path / "definitions.parquet"
+    write_definitions(definitions)
+    store = ReviewStore(
+        tmp_path / "review-ledger.parquet",
+        load_definition_hashes(definitions),
+        "reviewer",
+    )
+    rows = load_release_rows(table)
+    queue = ReviewQueue(rows, store, "seed")
+    index = TaskIndex(
+        load_release_rows(table),
+        tmp_path / "cache",
+        "release",
+        review_store=store,
+        definitions=load_task_definitions(definitions),
+        review_queue=queue,
+    )
+    with serve(index, review_store=store) as origin:
         facets = get_json(f"{origin}/api/facets")
-        assert facets["review_queue_enabled"] is False
-        with pytest.raises(urllib.error.HTTPError) as error:
-            get_json(f"{origin}/api/review-queue")
-        assert error.value.code == 400
+        assert facets["review_queue_enabled"] is True
+        page = get_json(f"{origin}/api/review-queue?limit=50")
+        assert page["total"] == 3
 
 
 def test_step_scoped_release_outcome_carries_no_split(tmp_path: Path) -> None:

@@ -206,6 +206,11 @@ func TestProjectRendersThePromptLayout(t *testing.T) {
 	if len(row.ClueTypes) != 2 || row.ClueTypes[0] != iocontracts.ClueProperty {
 		t.Fatalf("clue_types = %v", row.ClueTypes)
 	}
+	if len(row.ClueOperations) != 2 ||
+		row.ClueOperations[0] != iocontracts.OperationVolume ||
+		row.ClueOperations[1] != iocontracts.OperationVolume {
+		t.Fatalf("clue_operations = %v", row.ClueOperations)
+	}
 	if row.GoldAnswer.NumberText == nil || *row.GoldAnswer.NumberText != "1000" {
 		t.Fatalf("gold_answer = %+v", row.GoldAnswer)
 	}

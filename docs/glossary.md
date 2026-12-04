@@ -757,6 +757,18 @@ grouping, not a domain object: the combination with no clue is `none`.
 
 ---
 
+### Review predicate
+
+The triple of one clue's [clue type](#clue-type),
+[clue operation](#clue-operation), and
+[clue reduction form](#clue-reduction-form) that the release review gate
+covers. A task with no clue contributes the one `none` predicate. It is the
+review unit, not a new domain object; the task's clue is the domain object.
+`Distinct from:` **clue kind**, which omits the clue reduction form.
+`In code:` `ReviewPredicate`.
+
+---
+
 ### Reference class
 
 The set of graph entities one clue reference names directly: all faces of one
@@ -1139,11 +1151,11 @@ are derived and machine-checked, and from a pipeline stage, which it is not.
 
 ### Review coverage
 
-The **Dataset browser** aggregation of the review queue's cells: one row per
-required **review cell**, with its tasks and current verdicts, the 6–10 tier
-targets, and the tasks whose current key carries a `defect`. It reports how much
-review work is left; the **Review queue** never hides reviewed work, so its
-length is not the remaining work.
+The **Dataset browser** aggregation of the review gate: one row per **review
+predicate**, one per answer meaning, and one per answer format, with each row's
+tasks and current verdicts, plus the tasks whose current key carries a `defect`.
+It reports how much review work is left; the **Review queue** never hides
+reviewed work, so its length is not the remaining work.
 
 ---
 

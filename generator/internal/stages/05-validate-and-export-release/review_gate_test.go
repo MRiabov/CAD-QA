@@ -41,39 +41,41 @@ func reviewRow(taskID string, verdict iocontracts.TaskReviewVerdict, reviewedAt 
 	}
 }
 
-// reviewTable returns one row whose cell the support table supports.
-func reviewTable() iocontracts.ReleaseTable {
+// reviewedRow returns one release row with a supported predicate and answer
+// value. The review gate reads the release row and the ledger, not the support
+// table.
+func reviewedRow() iocontracts.ReleaseRow {
 	row := baseRow("cadqatask:a", 1)
 	row.DefinitionSHA256 = testDefinitionSHA
 	row.PromptSHA256 = testPromptSHA
-	return iocontracts.ReleaseTable{row}
-}
-
-func reviewSupport(step int) []iocontracts.TaskReasoningStepSupportRow {
-	return []iocontracts.TaskReasoningStepSupportRow{
-		supportRow(iocontracts.SupportClueType, string(iocontracts.ClueProperty), step, true, ""),
-		supportRow(iocontracts.SupportAnswerMeaning, string(iocontracts.AnswerArea), step, true, ""),
-		supportRow(iocontracts.SupportAnswerFormat, string(iocontracts.FormatNumber), step, true, ""),
+	row.ClueTypes = []iocontracts.ClueType{iocontracts.ClueProperty}
+	row.ClueOperations = []iocontracts.ClueOperation{iocontracts.OperationArea}
+	row.ClueReductionFormProfile = []iocontracts.ClueReductionFormEntry{
+		{ClueType: iocontracts.ClueProperty},
 	}
+	return row
 }
 
-func TestReviewGateRequiresACurrentPassForEveryCell(t *testing.T) {
+func reviewTable() iocontracts.ReleaseTable {
+	return iocontracts.ReleaseTable{reviewedRow()}
+}
+
+func TestReviewGateRequiresACurrentPassForEveryPredicate(t *testing.T) {
 	table := reviewTable()
-	support := reviewSupport(1)
 	path := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
 	})
-	if _, err := evaluateTaskReviewGate(path, table, support); err != nil {
+	if _, err := evaluateTaskReviewGate(path, table); err != nil {
 		t.Fatalf("passing review gate: %v", err)
 	}
 
-	// A pending verdict is not an approval, so the cell is uncovered.
+	// A pending verdict is not an approval, so the predicate is uncovered.
 	pending := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		reviewRow("cadqatask:a", iocontracts.TaskReviewPending, "2026-11-30T10:00:00Z"),
 	})
-	_, err := evaluateTaskReviewGate(pending, table, support)
-	if err == nil || !strings.Contains(err.Error(), "missing pass for step_1/property") {
-		t.Fatalf("pending verdict error = %v, want the missing cell named", err)
+	_, err := evaluateTaskReviewGate(pending, table)
+	if err == nil || !strings.Contains(err.Error(), "missing pass for predicate property/area") {
+		t.Fatalf("pending verdict error = %v, want the predicate named", err)
 	}
 }
 
@@ -81,7 +83,7 @@ func TestReviewGateDefectBlocksAReleaseRow(t *testing.T) {
 	path := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		reviewRow("cadqatask:a", iocontracts.TaskReviewDefect, "2026-11-30T10:00:00Z"),
 	})
-	_, err := evaluateTaskReviewGate(path, reviewTable(), reviewSupport(1))
+	_, err := evaluateTaskReviewGate(path, reviewTable())
 	if err == nil || !strings.Contains(err.Error(), "defect verdict for cadqatask:a") {
 		t.Fatalf("defect error = %v, want the defect named", err)
 	}
@@ -91,9 +93,9 @@ func TestReviewGateStaleKeyDoesNotCoverTheRow(t *testing.T) {
 	stale := reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z")
 	stale.DefinitionSHA256 = iocontracts.Sha256(strings.Repeat("3", 64))
 	path := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{stale})
-	_, err := evaluateTaskReviewGate(path, reviewTable(), reviewSupport(1))
-	if err == nil || !strings.Contains(err.Error(), "missing pass") {
-		t.Fatalf("stale review error = %v, want a missing cell", err)
+	_, err := evaluateTaskReviewGate(path, reviewTable())
+	if err == nil || !strings.Contains(err.Error(), "missing pass for predicate") {
+		t.Fatalf("stale review error = %v, want a missing predicate", err)
 	}
 }
 
@@ -102,34 +104,94 @@ func TestReviewGateLatestVerdictWins(t *testing.T) {
 		reviewRow("cadqatask:a", iocontracts.TaskReviewDefect, "2026-11-30T10:00:00Z"),
 		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T11:00:00Z"),
 	})
-	if _, err := evaluateTaskReviewGate(path, reviewTable(), reviewSupport(1)); err != nil {
+	if _, err := evaluateTaskReviewGate(path, reviewTable()); err != nil {
 		t.Fatalf("latest pass should supersede the defect: %v", err)
 	}
 }
 
-func TestReviewGateSixToTenTierCountsTasks(t *testing.T) {
-	first := baseRow("cadqatask:a", 6)
-	first.DefinitionSHA256 = testDefinitionSHA
-	first.PromptSHA256 = testPromptSHA
-	second := baseRow("cadqatask:b", 6)
+func TestReviewGateRequiresEveryAnswerMeaningAndFormat(t *testing.T) {
+	first := reviewedRow()
+	second := baseRow("cadqatask:b", 1)
 	second.DefinitionSHA256 = testDefinitionSHA
 	second.PromptSHA256 = testPromptSHA
+	second.ClueTypes = []iocontracts.ClueType{iocontracts.ClueRelation}
+	second.ClueOperations = []iocontracts.ClueOperation{iocontracts.OperationHasEdge}
+	second.ClueReductionFormProfile = []iocontracts.ClueReductionFormEntry{
+		{ClueType: iocontracts.ClueRelation},
+	}
+	second.AnswerMeaning = iocontracts.AnswerIdentity
+	second.AnswerFormat = iocontracts.FormatMultipleChoice
 	table := iocontracts.ReleaseTable{first, second}
 
 	onePass := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
 	})
-	_, err := evaluateTaskReviewGate(onePass, table, nil)
-	if err == nil || !strings.Contains(err.Error(), "step_6 has 1 of 2 passing tasks") {
-		t.Fatalf("tier gap error = %v, want the short tier named", err)
+	_, err := evaluateTaskReviewGate(onePass, table)
+	if err == nil ||
+		!strings.Contains(err.Error(), "missing pass for predicate relation/has_edge") ||
+		!strings.Contains(err.Error(), "missing pass for answer meaning identity") ||
+		!strings.Contains(err.Error(), "missing pass for answer format multiple_choice") {
+		t.Fatalf("answer gap error = %v, want the predicate and both answer values named", err)
 	}
 
 	bothPass := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
 		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
 		reviewRow("cadqatask:b", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
 	})
-	if _, err := evaluateTaskReviewGate(bothPass, table, nil); err != nil {
-		t.Fatalf("both tier tasks passed: %v", err)
+	if _, err := evaluateTaskReviewGate(bothPass, table); err != nil {
+		t.Fatalf("both tasks passed: %v", err)
+	}
+}
+
+func TestReviewGateDoesNotCountPerStep(t *testing.T) {
+	first := reviewedRow()
+	first.TaskID = "cadqatask:a"
+	first.TaskReasoningStepCount = 6
+	second := reviewedRow()
+	second.TaskID = "cadqatask:b"
+	second.TaskReasoningStepCount = 6
+	third := reviewedRow()
+	third.TaskID = "cadqatask:c"
+	third.TaskReasoningStepCount = 7
+	table := iocontracts.ReleaseTable{first, second, third}
+
+	// One pass covers the single predicate and the single answer meaning and
+	// format, even though two step-6 tasks carry them and no tier target exists.
+	onePass := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
+		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
+	})
+	if _, err := evaluateTaskReviewGate(onePass, table); err != nil {
+		t.Fatalf("one pass should cover the shared predicate and answer values: %v", err)
+	}
+}
+
+func TestReviewGateTreatsANoClueTaskAsTheNonePredicate(t *testing.T) {
+	row := baseRow("cadqatask:a", 1)
+	row.DefinitionSHA256 = testDefinitionSHA
+	row.PromptSHA256 = testPromptSHA
+	row.ClueTypes = nil
+	row.ClueOperations = nil
+	row.ClueReductionFormProfile = nil
+	table := iocontracts.ReleaseTable{row}
+
+	path := writeReviewLedger(t, []iocontracts.TaskReviewLedgerRow{
+		reviewRow("cadqatask:a", iocontracts.TaskReviewPass, "2026-11-30T10:00:00Z"),
+	})
+	if _, err := evaluateTaskReviewGate(path, table); err != nil {
+		t.Fatalf("no-clue task passed: %v", err)
+	}
+	_, err := evaluateTaskReviewGate(writeReviewLedger(t, nil), table)
+	if err == nil || !strings.Contains(err.Error(), "missing pass for predicate none") {
+		t.Fatalf("no-clue gap error = %v, want the none predicate named", err)
+	}
+}
+
+func TestReviewGateRequiresAClueOperationPerClue(t *testing.T) {
+	row := reviewedRow()
+	row.ClueOperations = nil
+	_, err := evaluateTaskReviewGate(writeReviewLedger(t, nil), iocontracts.ReleaseTable{row})
+	if err == nil || !strings.Contains(err.Error(), "clue operations") {
+		t.Fatalf("missing operation error = %v, want the mismatch named", err)
 	}
 }
 

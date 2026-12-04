@@ -197,9 +197,10 @@ uv run python tools/manual-verification/reproduce.py review --run \
 ```
 
 That is the pass to read the dataset rather than its counts: the review queue
-orders the uncovered cells, Distribution shows the composition at every task
-reasoning step count, and opening a task shows the prompt, the answer, and the
-final solid state with the target and the clue-bound entities in colour.
+orders the uncovered predicates and answer values, Distribution shows the
+composition at every task reasoning step count, and opening a task shows the
+prompt, the answer, and the final solid state with the target and the clue-bound
+entities in colour.
 
 ### Expected size and timing
 
@@ -394,8 +395,8 @@ The views answer different questions:
 | View | Read it for |
 |---|---|
 | Tasks | The prompt, the gold answer, and the final solid state with the target in the target colour and the clue-bound entities in theirs. The `solution` toggle hides the answer overlay, so the prompt can be read without the answer. |
-| Review queue | The next task to review, ordered by coverage gap and then by reasoning-step tier. |
-| Review coverage | How much review work is left: one row per required review cell, its verdicts, and the current defect tasks. |
+| Review queue | The next task to review, ordered by uncovered review predicate and then by uncovered answer type. |
+| Review coverage | How much review work is left: one row per review predicate, answer meaning, and answer format, its verdicts, and the current defect tasks. |
 | Distribution | What the input contains, counted along every filter dimension and at every task reasoning step count. It copies the counts as a Markdown message for an agent. |
 | Support table | What the generator can construct at every dimension value and step count, with the reason each unsupported cell carries. |
 | Eval traces | The configured evaluation run's attempts: grade, reasoning, tool calls, and output, beside the task. |
@@ -405,11 +406,12 @@ A release row's verdict is `pass`, `pending`, or `defect`, and a `defect` needs
 a note. The browser appends each verdict to the run's task review ledger under
 `05-validate-and-export-release/review-ledger.parquet`, which is the ledger `05`
 reads; `--reviewer` names the reviewer. A `pending` row records that the task
-was looked at without a decision, and it never covers a review cell.
+was looked at without a decision, and it never covers a predicate or answer
+value.
 
 For a first pass on the quickstart or dev sample, open the review queue, work
-the uncovered cells, and use Distribution to see which composition the release
-actually carries. The scene cache is under
+the uncovered predicates and answer values, and use Distribution to see which
+composition the release actually carries. The scene cache is under
 `runs/manual_verification/dataset_browser/cache/`; deleting it costs a
 re-tessellation, not a run.
 

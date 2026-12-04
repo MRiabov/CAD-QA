@@ -254,12 +254,13 @@ A 6–10 tier enters the release only when all of the following hold:
   final selection is not a formality;
 - the definition passes the same uniqueness, answer-equivalence, and
   no-leakage rules as a 1–5 task;
-- a manual review of at least 30 tasks at that step count confirms the clue
-  chain, the answer, and the absence of ambiguity; if the tier has fewer than
-  30 tasks, every task is reviewed;
 - the test split contains at least one task at that step count, and the release
   report states the per-tier test count. A tier with no test row is not a
   benchmark cell.
+
+The human review gate does not add a per-tier sample. It covers the release's
+review predicates and answer types (`R-17`, `DS-REQ-52`), so a 6–10 tier does
+not need its own 30-task review count.
 
 If a tier fails the release gate, the release reports the highest contiguous
 tier that passed and does not claim the failed tier. The fallback is 1–5.
@@ -315,7 +316,7 @@ to a later implementation scope is not a coverage gap in the current release.
 
 | ID | Requirement | How the user can tell |
 |---|---|---|
-| **R-17** | A careful human can understand every task. | Sampled tasks covering every clue type, answer meaning, answer format, and every task reasoning step count in the release, up to 10, are reviewed before a dataset release; unclear wording is a defect. The 6–10 tiers use the stricter sample in section 6.1. |
+| **R-17** | A careful human can understand every task. | Sampled tasks covering every review predicate (clue type, clue operation, and clue reduction form) and every distinct answer meaning and answer format are reviewed before a dataset release; unclear wording is a defect. A task with no clue contributes the `none` predicate. The review is not sampled per task reasoning step count; the per-step composition checks remain in the release checks. |
 | **R-18** | The dataset can be reproduced. | The same programs and the same generator version produce the same dataset; the dataset card documents versions, settings, and how to regenerate it. |
 | **R-19** | Nothing disappears silently. | Every rejected program or task is reported with a reason, and the counts add up. |
 | **R-20** (P2) | The dataset can grow without breaking users. | New tasks, clue types, or answer meanings can be added without changing the release dataset layout or the evaluation interface. |

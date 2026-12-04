@@ -1,12 +1,15 @@
 """The review queue over a release table or the checked-in gold records.
 
-A release table has the sampling matrix owned by the ``05`` review gate: the
-cross product of clue type, answer meaning, answer format, and task reasoning
-step count, restricted to the cells the support table supports and the release
-contains. Gold records have no support table and no coverage matrix, so their
-queue orders by verdict: a record with no verdict first, then a rejected record
-that needs rework, then a stale record that needs a re-check, then a verified
-record. The browser only orders the rows the rule selects.
+A release has one review gate: every distinct review predicate, every distinct
+answer meaning, and every distinct answer format needs a current ``pass``. A
+review predicate is a clue's clue type, clue operation, and clue reduction form;
+a task with no clue contributes the one ``none`` predicate. The review gate is
+not a cross product and has no task reasoning step dimension.
+
+Gold records have no release coverage matrix, so their queue orders by verdict:
+a record with no verdict first, then a rejected record that needs rework, then a
+stale record that needs a re-check, then a verified record. The browser only
+orders the rows the rule selects.
 
 This is a manual-verification devtool. The generator never imports it.
 """
@@ -29,9 +32,7 @@ from task_release import (
     TaskSummary,
     summary,
 )
-from task_support import SupportTable
 
-TIER_TARGET = 30
 NO_CLUE = "none"
 
 
@@ -83,31 +84,81 @@ def clue_kinds_of_row(row: TaskRow) -> list[ClueKind]:
     return [ClueKind(clue_type=NO_CLUE, clue_operation=NO_CLUE)]
 
 
-class ReviewCell(BaseModel):
-    """One sampling cell: clue type, answer meaning, answer format, and step."""
+class ReviewPredicate(BaseModel):
+    """One clue's review identity: clue type, operation, and reduction form."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     clue_type: str = Field(min_length=1)
-    answer_meaning: str = Field(min_length=1)
-    answer_format: str = Field(min_length=1)
-    task_reasoning_step_count: int = Field(ge=1, le=10)
+    clue_operation: str = Field(min_length=1)
+    clue_reduction_form: str | None = Field(default=None)
 
-    def key(self) -> tuple[str, str, str, int]:
-        return (
-            self.clue_type,
-            self.answer_meaning,
-            self.answer_format,
-            self.task_reasoning_step_count,
+    def key(self) -> tuple[str, str, str | None]:
+        return (self.clue_type, self.clue_operation, self.clue_reduction_form)
+
+
+def predicates_of_row(row: TaskRow) -> list[ReviewPredicate]:
+    """The distinct review predicates one task carries.
+
+    The release row carries the three clue sequences in the same order. A legacy
+    row without ``clue_operations`` falls back to the clue kinds the definitions
+    supplied, with no reduction form; a row with no clue carries the one
+    ``none`` predicate.
+    """
+
+    if not row.clue_types:
+        return [ReviewPredicate(clue_type=NO_CLUE, clue_operation=NO_CLUE)]
+    if row.clue_operations:
+        predicates: list[ReviewPredicate] = []
+        for index, clue_type in enumerate(row.clue_types):
+            operation = (
+                row.clue_operations[index]
+                if index < len(row.clue_operations)
+                else UNKNOWN_CLUE_OPERATION
+            )
+            reduction_form = None
+            if index < len(row.clue_reduction_form_profile):
+                reduction_form = row.clue_reduction_form_profile[
+                    index
+                ].clue_reduction_form
+            predicates.append(
+                ReviewPredicate(
+                    clue_type=clue_type,
+                    clue_operation=operation,
+                    clue_reduction_form=reduction_form,
+                )
+            )
+        return list(dict.fromkeys(predicates))
+    return [
+        ReviewPredicate(
+            clue_type=clue_kind.clue_type,
+            clue_operation=clue_kind.clue_operation,
         )
+        for clue_kind in clue_kinds_of_row(row)
+    ]
+
+
+class AnswerDimension(StrEnum):
+    """Which answer dimension a gap belongs to."""
+
+    MEANING = "answer_meaning"
+    FORMAT = "answer_format"
+
+
+class ReviewAnswerGap(BaseModel):
+    """One answer value with no current pass."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    dimension: AnswerDimension
+    value: str = Field(min_length=1)
 
 
 class ReviewQueueReason(StrEnum):
     """Why a task sits where it does in the queue."""
 
-    COVERAGE_GAP = "coverage_gap"
-    TIER_TARGET = "tier_target"
-    STEP_ORDER = "step_order"
+    PREDICATE_GAP = "predicate_gap"
+    ANSWER_GAP = "answer_gap"
     STABLE_ORDER = "stable_order"
     UNREVIEWED = "unreviewed"
     REJECTED = "rejected"
@@ -116,13 +167,13 @@ class ReviewQueueReason(StrEnum):
 
 
 class ReviewQueueEntry(BaseModel):
-    """One queued task, its primary cell, and its current verdict."""
+    """One queued task, its primary gap, and its current verdict."""
 
     model_config = ConfigDict(extra="forbid")
 
     task: TaskSummary
-    cell: ReviewCell
-    tier: int = Field(ge=1, le=10)
+    predicate: ReviewPredicate | None = Field(default=None)
+    answer_gaps: list[ReviewAnswerGap] = Field(default_factory=list)
     verdict: ReviewVerdict
     reviewed_at: str | None = Field(default=None)
     coverage_gap: bool
@@ -140,12 +191,12 @@ class ReviewQueuePage(BaseModel):
     entries: list[ReviewQueueEntry] = Field(default_factory=list)
 
 
-class ReviewCellProgress(BaseModel):
-    """One required cell and its current verdicts."""
+class ReviewPredicateProgress(BaseModel):
+    """One review predicate and the verdicts of the tasks that carry it."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cell: ReviewCell
+    predicate: ReviewPredicate
     task_count: int = Field(ge=0)
     pass_count: int = Field(ge=0)
     pending_count: int = Field(ge=0)
@@ -153,12 +204,12 @@ class ReviewCellProgress(BaseModel):
     covered: bool
 
 
-class ClueKindProgress(BaseModel):
-    """One clue kind and the verdicts of the tasks that carry it."""
+class ReviewValueProgress(BaseModel):
+    """One answer meaning or answer format and its task verdicts."""
 
     model_config = ConfigDict(extra="forbid")
 
-    clue_kind: ClueKind
+    value: str = Field(min_length=1)
     task_count: int = Field(ge=0)
     pass_count: int = Field(ge=0)
     pending_count: int = Field(ge=0)
@@ -179,24 +230,13 @@ class ClueCombinationProgress(BaseModel):
     covered: bool
 
 
-class ReviewTierProgress(BaseModel):
-    """One 6-10 tier's task target and current pass count."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    step: int = Field(ge=1, le=10)
-    task_count: int = Field(ge=0)
-    pass_count: int = Field(ge=0)
-    target: int = Field(ge=0)
-
-
 class ReviewDefect(BaseModel):
-    """One task whose current key carries a defect, and the cells it blocks."""
+    """One task whose current key carries a defect, and its predicates."""
 
     model_config = ConfigDict(extra="forbid")
 
     task: TaskSummary
-    cells: list[ReviewCell] = Field(default_factory=list)
+    predicates: list[ReviewPredicate] = Field(default_factory=list)
     note: str | None = Field(default=None)
     reviewer: str = Field(min_length=1)
     reviewed_at: str = Field(min_length=1)
@@ -209,14 +249,16 @@ class ReviewCoverage(BaseModel):
 
     available: bool = True
     reason: str | None = None
-    cell_total: int = Field(ge=0)
-    cell_covered: int = Field(ge=0)
-    cells: list[ReviewCellProgress] = Field(default_factory=list)
-    tiers: list[ReviewTierProgress] = Field(default_factory=list)
+    predicate_total: int = Field(ge=0)
+    predicate_covered: int = Field(ge=0)
+    predicates: list[ReviewPredicateProgress] = Field(default_factory=list)
+    answer_meaning_total: int = Field(ge=0)
+    answer_meaning_covered: int = Field(ge=0)
+    answer_meanings: list[ReviewValueProgress] = Field(default_factory=list)
+    answer_format_total: int = Field(ge=0)
+    answer_format_covered: int = Field(ge=0)
+    answer_formats: list[ReviewValueProgress] = Field(default_factory=list)
     defects: list[ReviewDefect] = Field(default_factory=list)
-    clue_kind_total: int = Field(ge=0)
-    clue_kind_covered: int = Field(ge=0)
-    clue_kinds: list[ClueKindProgress] = Field(default_factory=list)
     clue_combination_total: int = Field(ge=0)
     clue_combination_covered: int = Field(ge=0)
     clue_combinations: list[ClueCombinationProgress] = Field(default_factory=list)
@@ -224,16 +266,17 @@ class ReviewCoverage(BaseModel):
 
 
 class _CoverageState(BaseModel):
-    """One pass over the release's cells, verdicts, and tiers."""
+    """One pass over the release's predicates, answer values, and verdicts."""
 
     model_config = ConfigDict(extra="forbid")
 
-    cells_by_task: dict[str, list[ReviewCell]]
-    cell_tasks: dict[tuple[str, str, str, int], set[str]]
-    cell_passes: dict[tuple[str, str, str, int], set[str]]
-    tier_tasks: dict[int, set[str]]
-    tier_passes: dict[int, set[str]]
-    clue_kind_tasks: dict[tuple[str, str], set[str]]
+    predicates_by_task: dict[str, list[ReviewPredicate]]
+    predicate_tasks: dict[tuple[str, str, str | None], set[str]]
+    covered_predicates: set[tuple[str, str, str | None]]
+    meaning_tasks: dict[str, set[str]]
+    covered_meanings: set[str]
+    format_tasks: dict[str, set[str]]
+    covered_formats: set[str]
     clue_combination_tasks: dict[tuple[str, ...], set[str]]
     reviews: dict[str, TaskReview | None]
 
@@ -245,39 +288,11 @@ class ReviewQueue:
         self,
         rows: Iterable[TaskRow],
         review_store: ReviewStore,
-        support: SupportTable,
         seed: str,
     ) -> None:
         self.rows = list(rows)
         self.review_store = review_store
-        self.support = support
         self.seed = seed
-
-    def _required_cells(self, row: TaskRow) -> list[ReviewCell]:
-        if not self.support.supports(
-            "answer_meaning", row.answer_meaning, row.task_reasoning_step_count
-        ):
-            return []
-        if not self.support.supports(
-            "answer_format", row.answer_format, row.task_reasoning_step_count
-        ):
-            return []
-        clue_types = sorted(set(row.clue_types)) or [NO_CLUE]
-        cells: list[ReviewCell] = []
-        for clue_type in clue_types:
-            if clue_type != NO_CLUE and not self.support.supports(
-                "clue_type", clue_type, row.task_reasoning_step_count
-            ):
-                continue
-            cells.append(
-                ReviewCell(
-                    clue_type=clue_type,
-                    answer_meaning=row.answer_meaning,
-                    answer_format=row.answer_format,
-                    task_reasoning_step_count=row.task_reasoning_step_count,
-                )
-            )
-        return cells
 
     def _stable_hash(self, task_id: str) -> str:
         material = f"{self.seed}\0{task_id}".encode()
@@ -286,59 +301,54 @@ class ReviewQueue:
     def page(
         self, rows: Iterable[TaskRow], *, offset: int, limit: int
     ) -> ReviewQueuePage:
-        """Order the filtered rows by coverage gap and slice one page."""
+        """Order the filtered rows by predicate and answer-value gap."""
 
         state = self._coverage_state()
-        covered = {key for key, passed in state.cell_passes.items() if passed}
-        tier_target = {
-            tier: min(TIER_TARGET, len(tasks))
-            for tier, tasks in state.tier_tasks.items()
-        }
-
-        ordered: list[tuple[tuple[int, int, int, int, str], ReviewQueueEntry]] = []
+        ordered: list[tuple[tuple[int, str], ReviewQueueEntry]] = []
         for row in rows:
-            cells = state.cells_by_task.get(row.task_id)
-            if not cells:
+            predicates = state.predicates_by_task.get(row.task_id)
+            if predicates is None:
                 continue
-            uncovered = [cell for cell in cells if cell.key() not in covered]
-            has_gap = bool(uncovered)
-            step = row.task_reasoning_step_count
-            target = tier_target.get(step, 0)
-            tier_pass_count = len(state.tier_passes.get(step, set()))
-            under_target = 6 <= step <= 10 and tier_pass_count < target
-            remaining = max(0, target - tier_pass_count)
-            if has_gap:
-                reason = ReviewQueueReason.COVERAGE_GAP
-            elif under_target:
-                reason = ReviewQueueReason.TIER_TARGET
-            elif step > 1:
-                reason = ReviewQueueReason.STEP_ORDER
+            uncovered = [
+                predicate
+                for predicate in predicates
+                if predicate.key() not in state.covered_predicates
+            ]
+            answer_gaps: list[ReviewAnswerGap] = []
+            if row.answer_meaning not in state.covered_meanings:
+                answer_gaps.append(
+                    ReviewAnswerGap(
+                        dimension=AnswerDimension.MEANING,
+                        value=row.answer_meaning,
+                    )
+                )
+            if row.answer_format not in state.covered_formats:
+                answer_gaps.append(
+                    ReviewAnswerGap(
+                        dimension=AnswerDimension.FORMAT,
+                        value=row.answer_format,
+                    )
+                )
+            if uncovered:
+                reason = ReviewQueueReason.PREDICATE_GAP
+            elif answer_gaps:
+                reason = ReviewQueueReason.ANSWER_GAP
             else:
                 reason = ReviewQueueReason.STABLE_ORDER
             review = state.reviews.get(row.task_id)
             entry = ReviewQueueEntry(
                 task=summary(row, review),
-                cell=(uncovered[0] if uncovered else cells[0]),
-                tier=step,
+                predicate=(uncovered[0] if uncovered else None),
+                answer_gaps=answer_gaps,
                 verdict=(
                     review.verdict if review is not None else ReviewVerdict.PENDING
                 ),
                 reviewed_at=review.reviewed_at if review is not None else None,
-                coverage_gap=has_gap,
+                coverage_gap=bool(uncovered) or bool(answer_gaps),
                 reason=reason,
             )
-            ordered.append(
-                (
-                    (
-                        0 if has_gap else 1,
-                        0 if under_target else 1,
-                        -remaining,
-                        -step,
-                        self._stable_hash(row.task_id),
-                    ),
-                    entry,
-                )
-            )
+            rank = 0 if uncovered else (1 if answer_gaps else 2)
+            ordered.append(((rank, self._stable_hash(row.task_id)), entry))
 
         ordered.sort(key=lambda item: item[0])
         window = ordered[offset : offset + limit]
@@ -350,7 +360,7 @@ class ReviewQueue:
         )
 
     def coverage(self) -> ReviewCoverage:
-        """Aggregate every required cell, the 6-10 tiers, and the defects.
+        """Aggregate every predicate and answer value over the whole release.
 
         The whole release is the denominator, not the task-list filters: the
         review gate is computed over the release, so a filtered view would stop
@@ -358,49 +368,41 @@ class ReviewQueue:
         """
 
         state = self._coverage_state()
-        cells: list[ReviewCellProgress] = []
-        for key, task_ids in state.cell_tasks.items():
+        predicates: list[ReviewPredicateProgress] = []
+        for key, task_ids in state.predicate_tasks.items():
             task_count, pass_count, pending_count, defect_count = _verdict_counts(
                 state.reviews, task_ids
             )
-            cells.append(
-                ReviewCellProgress(
-                    cell=ReviewCell(
+            predicates.append(
+                ReviewPredicateProgress(
+                    predicate=ReviewPredicate(
                         clue_type=key[0],
-                        answer_meaning=key[1],
-                        answer_format=key[2],
-                        task_reasoning_step_count=key[3],
+                        clue_operation=key[1],
+                        clue_reduction_form=key[2],
                     ),
                     task_count=task_count,
                     pass_count=pass_count,
                     pending_count=pending_count,
                     defect_count=defect_count,
-                    covered=bool(state.cell_passes.get(key)),
+                    covered=key in state.covered_predicates,
                 )
             )
-        cells.sort(
+        predicates.sort(
             key=lambda item: (
-                item.cell.task_reasoning_step_count,
                 item.covered,
-                item.cell.clue_type,
-                item.cell.answer_meaning,
-                item.cell.answer_format,
+                item.predicate.clue_type,
+                item.predicate.clue_operation,
+                item.predicate.clue_reduction_form or "",
+                -item.task_count,
             )
         )
 
-        tiers: list[ReviewTierProgress] = []
-        for step in sorted(state.tier_tasks):
-            if step < 6:
-                continue
-            tasks = state.tier_tasks[step]
-            tiers.append(
-                ReviewTierProgress(
-                    step=step,
-                    task_count=len(tasks),
-                    pass_count=len(state.tier_passes.get(step, set())),
-                    target=min(TIER_TARGET, len(tasks)),
-                )
-            )
+        answer_meanings = self._value_progress(
+            state.meaning_tasks, state.covered_meanings, state.reviews
+        )
+        answer_formats = self._value_progress(
+            state.format_tasks, state.covered_formats, state.reviews
+        )
 
         defects: list[ReviewDefect] = []
         for row in self.rows:
@@ -410,40 +412,13 @@ class ReviewQueue:
             defects.append(
                 ReviewDefect(
                     task=summary(row, review),
-                    cells=state.cells_by_task.get(row.task_id, []),
+                    predicates=state.predicates_by_task.get(row.task_id, []),
                     note=review.defect_note,
                     reviewer=review.reviewer,
                     reviewed_at=review.reviewed_at,
                 )
             )
         defects.sort(key=lambda item: item.task.task_id)
-
-        clue_kinds: list[ClueKindProgress] = []
-        for (clue_type, clue_operation), task_ids in state.clue_kind_tasks.items():
-            task_count, pass_count, pending_count, defect_count = _verdict_counts(
-                state.reviews, task_ids
-            )
-            clue_kinds.append(
-                ClueKindProgress(
-                    clue_kind=ClueKind(
-                        clue_type=clue_type,
-                        clue_operation=clue_operation,
-                    ),
-                    task_count=task_count,
-                    pass_count=pass_count,
-                    pending_count=pending_count,
-                    defect_count=defect_count,
-                    covered=pass_count > 0,
-                )
-            )
-        clue_kinds.sort(
-            key=lambda item: (
-                item.covered,
-                item.clue_kind.clue_type,
-                -item.task_count,
-                item.clue_kind.clue_operation,
-            )
-        )
 
         clue_combinations: list[ClueCombinationProgress] = []
         for clue_types, task_ids in state.clue_combination_tasks.items():
@@ -470,68 +445,93 @@ class ReviewQueue:
         )
 
         return ReviewCoverage(
-            cell_total=len(cells),
-            cell_covered=sum(1 for item in cells if item.covered),
-            cells=cells,
-            tiers=tiers,
+            predicate_total=len(predicates),
+            predicate_covered=sum(1 for item in predicates if item.covered),
+            predicates=predicates,
+            answer_meaning_total=len(answer_meanings),
+            answer_meaning_covered=sum(1 for item in answer_meanings if item.covered),
+            answer_meanings=answer_meanings,
+            answer_format_total=len(answer_formats),
+            answer_format_covered=sum(1 for item in answer_formats if item.covered),
+            answer_formats=answer_formats,
             defects=defects,
-            clue_kind_total=len(clue_kinds),
-            clue_kind_covered=sum(1 for item in clue_kinds if item.covered),
-            clue_kinds=clue_kinds,
             clue_combination_total=len(clue_combinations),
             clue_combination_covered=sum(
                 1 for item in clue_combinations if item.covered
             ),
             clue_combinations=clue_combinations,
             blocked=(
-                any(not item.covered for item in cells)
-                or any(item.pass_count < item.target for item in tiers)
+                any(not item.covered for item in predicates)
+                or any(not item.covered for item in answer_meanings)
+                or any(not item.covered for item in answer_formats)
                 or bool(defects)
             ),
         )
 
+    @staticmethod
+    def _value_progress(
+        tasks: dict[str, set[str]],
+        covered: set[str],
+        reviews: dict[str, TaskReview | None],
+    ) -> list[ReviewValueProgress]:
+        progress: list[ReviewValueProgress] = []
+        for value, task_ids in tasks.items():
+            task_count, pass_count, pending_count, defect_count = _verdict_counts(
+                reviews, task_ids
+            )
+            progress.append(
+                ReviewValueProgress(
+                    value=value,
+                    task_count=task_count,
+                    pass_count=pass_count,
+                    pending_count=pending_count,
+                    defect_count=defect_count,
+                    covered=value in covered,
+                )
+            )
+        progress.sort(key=lambda item: (item.covered, item.value))
+        return progress
+
     def _coverage_state(self) -> _CoverageState:
         """One pass over the whole release; the queue and the view share it."""
 
-        cells_by_task: dict[str, list[ReviewCell]] = {}
-        cell_tasks: dict[tuple[str, str, str, int], set[str]] = {}
-        cell_passes: dict[tuple[str, str, str, int], set[str]] = {}
-        tier_tasks: dict[int, set[str]] = {}
-        tier_passes: dict[int, set[str]] = {}
-        clue_kind_tasks: dict[tuple[str, str], set[str]] = {}
+        predicates_by_task: dict[str, list[ReviewPredicate]] = {}
+        predicate_tasks: dict[tuple[str, str, str | None], set[str]] = {}
+        covered_predicates: set[tuple[str, str, str | None]] = set()
+        meaning_tasks: dict[str, set[str]] = {}
+        covered_meanings: set[str] = set()
+        format_tasks: dict[str, set[str]] = {}
+        covered_formats: set[str] = set()
         clue_combination_tasks: dict[tuple[str, ...], set[str]] = {}
         reviews: dict[str, TaskReview | None] = {}
         for row in self.rows:
             review = self.review_store.latest_for_row(row)
             reviews[row.task_id] = review
             passed = review is not None and review.verdict is ReviewVerdict.PASS
-            tier_tasks.setdefault(row.task_reasoning_step_count, set()).add(row.task_id)
-            if passed:
-                tier_passes.setdefault(row.task_reasoning_step_count, set()).add(
-                    row.task_id
-                )
-            clue_kinds = clue_kinds_of_row(row)
-            for clue_kind in clue_kinds:
-                clue_kind_tasks.setdefault(clue_kind.key(), set()).add(row.task_id)
-            clue_combination_tasks.setdefault(
-                tuple(sorted({clue_kind.clue_type for clue_kind in clue_kinds})), set()
-            ).add(row.task_id)
-            cells = self._required_cells(row)
-            if not cells:
-                continue
-            cells_by_task[row.task_id] = cells
-            for cell in cells:
-                key = cell.key()
-                cell_tasks.setdefault(key, set()).add(row.task_id)
+            predicates = predicates_of_row(row)
+            predicates_by_task[row.task_id] = predicates
+            for predicate in predicates:
+                key = predicate.key()
+                predicate_tasks.setdefault(key, set()).add(row.task_id)
                 if passed:
-                    cell_passes.setdefault(key, set()).add(row.task_id)
+                    covered_predicates.add(key)
+            meaning_tasks.setdefault(row.answer_meaning, set()).add(row.task_id)
+            if passed:
+                covered_meanings.add(row.answer_meaning)
+            format_tasks.setdefault(row.answer_format, set()).add(row.task_id)
+            if passed:
+                covered_formats.add(row.answer_format)
+            clue_combination_tasks.setdefault(
+                tuple(sorted({predicate.clue_type for predicate in predicates})), set()
+            ).add(row.task_id)
         return _CoverageState(
-            cells_by_task=cells_by_task,
-            cell_tasks=cell_tasks,
-            cell_passes=cell_passes,
-            tier_tasks=tier_tasks,
-            tier_passes=tier_passes,
-            clue_kind_tasks=clue_kind_tasks,
+            predicates_by_task=predicates_by_task,
+            predicate_tasks=predicate_tasks,
+            covered_predicates=covered_predicates,
+            meaning_tasks=meaning_tasks,
+            covered_meanings=covered_meanings,
+            format_tasks=format_tasks,
+            covered_formats=covered_formats,
             clue_combination_tasks=clue_combination_tasks,
             reviews=reviews,
         )
@@ -540,11 +540,12 @@ class ReviewQueue:
 class GoldReviewQueue:
     """The review queue over the checked-in gold records.
 
-    A gold record has no support table, so the queue has no coverage matrix to
-    order by. It orders by verdict instead: a record with no verdict first,
-    then a rejected record that needs rework, then a stale record that needs a
-    re-check, then a verified record. Within one state the higher task reasoning
-    step count comes first and the slug breaks the tie, so the order is stable.
+    A gold record has no release coverage matrix, so the queue has no predicate
+    or answer-value gap to order by. It orders by verdict instead: a record with
+    no verdict first, then a rejected record that needs rework, then a stale
+    record that needs a re-check, then a verified record. Within one state the
+    higher task reasoning step count comes first and the slug breaks the tie, so
+    the order is stable.
     """
 
     def __init__(self, rows: Iterable[TaskRow]) -> None:
@@ -561,17 +562,10 @@ class GoldReviewQueue:
             if oracle is None:
                 continue
             rank, reason, verdict, reviewed_at = gold_queue_state(oracle)
-            coverage = oracle.covers
-            clue_type = coverage.clue_types[0].value if coverage.clue_types else NO_CLUE
             entry = ReviewQueueEntry(
                 task=summary(row),
-                cell=ReviewCell(
-                    clue_type=clue_type,
-                    answer_meaning=row.answer_meaning,
-                    answer_format=row.answer_format,
-                    task_reasoning_step_count=row.task_reasoning_step_count,
-                ),
-                tier=row.task_reasoning_step_count,
+                predicate=None,
+                answer_gaps=[],
                 verdict=verdict,
                 reviewed_at=reviewed_at,
                 coverage_gap=False,

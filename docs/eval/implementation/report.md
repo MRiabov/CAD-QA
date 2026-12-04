@@ -81,9 +81,10 @@ The declared slices are:
 | Clue type | one per clue, a multiset | presence/diagnostic; overlapping, never a disjoint cell |
 
 The predicate/operation slice needs the clue-operation multiset. The release
-carries `clue_types` and `clue_reduction_form_profile` but not operations, so
-the report reads a reporting-only column or a `task_id`-keyed sidecar; the
-prompt-only view and the runner never carry it. That column is `missing`.
+carries `clue_operations` beside `clue_types` and
+`clue_reduction_form_profile`, so the report reads that column; the prompt-only
+view and the runner never carry it. A legacy release without the column reports
+the slice as missing.
 
 A single task is also a cell, for the per-task failure list.
 

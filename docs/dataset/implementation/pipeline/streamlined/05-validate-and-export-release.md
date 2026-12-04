@@ -76,8 +76,9 @@ TRANSFORM:
   ([`prompt-content.md` §1.1](../../../requirements/prompt-content.md#11-conventions-block))
 - `task_id` is unique; exactly one answer set per row
 - recompute `prompt_sha256` from the `prompt` bytes
-- `clue_types` has one entry per `clue_reduction_form_profile` entry, same order
-  and same clue type
+- `clue_types` and `clue_operations` have one entry per
+  `clue_reduction_form_profile` entry, same order and same clue type, and every
+  operation is a member of the closed clue-operation vocabulary
 - check `gold_answer` against `answer_format`; require `tolerance` for every
   non-exact answer
 - for a multiple-choice row, recheck `choices`: at least five entries, labels
@@ -160,16 +161,18 @@ TRANSFORM:
   but no review ledger blocks the export; it reads no task review or residual
   ledger
 - dataset release task review ledger: require a current `pass` for every
-  required sampling cell; a `defect` or a missing cell blocks the export
-- a review cell is
-  `(clue type, answer meaning, answer format, task reasoning step count)`; a row
-  with no clue contributes the `none` clue type and needs no clue-type support
-  row; the cell is required when the support table supports its other values at
-  that step count and the release contains it; the 6–10 tier target counts
-  tasks, not cells
-- the sample covers every clue type, every answer meaning, every answer format,
-  and every task reasoning step count in the release, up to 10; for 6–10, review
-  at least 30 tasks per tier or every task if fewer
+  distinct review predicate, every distinct answer meaning, and every distinct
+  answer format the release carries; a `defect` or a missing review unit blocks
+  the export
+- a review predicate is `(clue type, clue operation, clue reduction form)`; a
+  row with no clue contributes the one `none` predicate; `05` zips
+  `clue_types`, `clue_operations`, and `clue_reduction_form_profile` in release
+  row order and does not read the support table
+- one current pass covers every predicate, answer meaning, and answer format
+  the task carries; the sample is not a cross product, the task reasoning step
+  count is not a review dimension, and there is no tier target
+- the per-step coverage and balance release checks (R-8, R-7, R-12) are
+  composition checks and are unchanged
 - each sampled task carries the prompt, the final solid state with the target
   and every clue-bound entity in a distinct colour and labelled with its clue
   number in the dataset browser's 3D view, and the gold answer

@@ -24,13 +24,17 @@ its labeled choices in the `Solution` pane with the gold option marked, and a
 gold record's prompt mirror carries the seam convention for an edge or vertex
 target, 2026-12-03; the release scene badges each multiple-choice option with
 its letter at the entity the option names, 2026-12-03; the Review coverage view
-also aggregates clue coverage by clue kind and by exact clue-type combination,
-with click-through to the matching tasks, 2026-12-04. Browsing a run's rendered
+also aggregates clue coverage by exact clue-type combination, with click-through
+to the matching tasks, 2026-12-04; the review gate and the browser's Review
+coverage and queue move from per-step answer cells and tier targets to review
+predicates, answer meanings, and answer formats, 2026-12-04. Browsing a run's
+rendered
 table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
-gold-record accept and reject write, the coverage-gap review queue, the
-review-coverage cell view, the clue-coloured scene with clue labels and option
-badges, the
+gold-record accept and reject write, the predicate-gap review queue, the
+review-coverage predicate, answer-meaning, and answer-format view, the
+clue-coloured scene with
+clue labels and option badges, the
 `pending` verdict, the per-card
 verdict badge for both inputs, the floor axes grid, the eval trace pane, and the
 read-only absence and geometry residual ledger views are `available`, as is the
@@ -58,8 +62,8 @@ menu opens the review documents that are not task rows:
 | View | Input | What a person does |
 |---|---|---|
 | Tasks | release table or gold oracles | Opens one task: prompt (when there is one), gold answer, and the final solid state with the target and clue-bound entities in distinct colours. |
-| Review queue | release table and the run's task reasoning step support table, or gold oracles | Works the sample in priority order: coverage gap for a release, verdict state for gold. It is a sort over the Tasks view, not a second list. |
-| Review coverage | release table and the run's task reasoning step support table | Reads how much review work is left: one row per required review cell, its coverage, the 6–10 tier targets, the current defect tasks, and the release's clue kinds and clue-type combinations with their task verdicts. |
+| Review queue | release table, or gold oracles | Works the sample in priority order: predicate gap, then answer meaning and format gap, for a release; verdict state for gold. It is a sort over the Tasks view, not a second list. |
+| Review coverage | release table | Reads how much review work is left: one row per review predicate, answer meaning, and answer format, its coverage, the current defect tasks, and the release's advisory clue type combinations with their task verdicts. |
 | Distribution | the current input's task rows | Reads what the input contains: one count per dimension value, plus the same counts at every task reasoning step count. Clicking a value opens the matching tasks. |
 | Support table | the run's task reasoning step support table | Reads what the generator can construct at every dimension value and step count, including the cells it does not support and why. |
 | Dataset release absence ledger | `absence-ledger.parquet` | Reads why each absent program, capability, or capacity was dropped. Read-only. |
@@ -152,10 +156,10 @@ Open `http://127.0.0.1:8765`. `--host`, `--port`, `--cache-dir`, and
 `--run`, or a release inside a run, the API reads
 `<run_dir>/03b-construct-task-definitions/parts` and the default ledger path; a
 copied release outside a run needs both flags. `--support-table` supplies the
-task reasoning step support table the review queue and the Support table view
-read, and defaults to
+task reasoning step support table the Support table view reads, and defaults to
 `<run_dir>/03a-allocate-task-quotas/support/support.parquet` for `--run` or a
-release inside a run. `--graph` supplies the CAD graph whose entities carry the
+release inside a run; the review queue and the review gate no longer read it.
+`--graph` supplies the CAD graph whose entities carry the
 fingerprint of each clue-bound entity; without it the scene is one neutral
 colour and the clue labels are absent. The graph flag accepts one `02c` part
 directory or a parts directory containing `*/nodes.parquet` files.
@@ -197,10 +201,9 @@ per-completion usage; the export is derived and may not exist. A run that was
 never graded leaves its attempts `ungraded`, and a missing grades directory is
 not an error.
 
-The review queue also reads the task reasoning step support table from the run
-(`03a-allocate-task-quotas/support/support.parquet`); it is not copied into the
-release. The clue-coloured scene additionally reads the `TaskDefinition` set and
-the CAD graph: the release row does not carry the clue-to-entity binding. The
+The review queue reads only the release row and the task review ledger. The
+clue-coloured scene additionally reads the `TaskDefinition` set and the CAD
+graph: the release row does not carry the clue-to-entity binding. The
 browser matches a graph entity to the shape by the geometric fingerprint — face
 centroid, area, normal, and bounding box; unordered edge endpoints, length, and
 centroid; vertex point — and two entities in one state and category with the
@@ -267,146 +270,127 @@ default `05` reads. A release directory already exported keeps the ledger copy
 
 ## Review queue
 
-For a release the queue applies the sampling matrix in the
+For a release the queue applies the review gate in the
 [`05` review gate](../pipeline/05-validate-and-export-release.md#review-gate):
-the cross product of clue type, answer meaning, answer format, and task
-reasoning step count, restricted to the cells the support table supports and the
-release contains. The matrix rule has one home in `05`; the browser only orders
-the tasks the rule selects.
+every distinct review predicate, answer meaning, and answer format the release
+carries. The review-gate rule has one home in `05`; the browser only orders the
+tasks
+the rule selects.
 
-A **review cell** is one such tuple. A release row contributes one cell per
-distinct clue type in `clue_types`; a row with no clue contributes one cell with
-clue type `none`. A cell is **required** when the support table marks the
-`clue_type`, `answer_meaning`, and `answer_format` values supported at that task
-reasoning step count and at least one release row is in it. The `none` clue type
-needs no support row: a no-clue task is required when its answer meaning and
-format are supported. A cell is **covered** when at least one task in it has a
-current `pass`: the latest ledger row for the task's current
+A **review predicate** is one clue's clue type, clue operation, and clue
+reduction form. A release row contributes one predicate per clue, zipped from
+`clue_types`, `clue_operations`, and `clue_reduction_form_profile` in release
+row order; a row with no clue contributes the one `none` predicate. A predicate
+is **covered** when at least one task carrying it has a current `pass`: the
+latest ledger row for the task's current
 `(task_id, definition_sha256, prompt_sha256)` key with verdict `pass`. A
 `pending` or `defect` row, and a pass recorded against an older key, do not
-cover a cell.
+cover a predicate. Answer meanings and answer formats are separate values, each
+covered by one current pass; they are not a cross product.
 
-The order is the coverage gap, largest first:
+The order is:
 
-1. a task with at least one uncovered required cell;
-2. then a task in a reasoning step tier of 6–10 that is below the 30-pass
-   target, the tier with the larger remaining count first; the tier target is 30
-   tasks or every task in the tier when it has fewer, and a pass counts once per
-   task;
-3. then the higher task reasoning step count;
-4. then a stable SHA-256 of the release seed and `task_id`, so two runs open the
+1. a task with at least one uncovered review predicate;
+2. then a task that carries an uncovered answer meaning or answer format;
+3. then a stable SHA-256 of the release seed and `task_id`, so two runs open the
    same queue.
 
-The API reports each task's primary cell: its first uncovered required cell in
-canonical `(clue type, answer meaning, answer format, step)` order, or its first
-required cell when every cell is covered. A task with a current `pass` stays in
-the list with its verdict and review date; the queue never hides reviewed work.
-A `defect` stays in the cell's gap until the task is re-reviewed. A task that
-the reviewer recorded `pending` stays in the gap and is shown as `pending`; the
-verdict means "looked at, no decision", and it never covers a cell.
+There is no step tier and no support-table restriction. The API reports each
+task's primary predicate: its first uncovered predicate, or none when every
+predicate is covered. A task with a current `pass` stays in the list with its
+verdict and review date; the queue never hides reviewed work. A `defect` stays
+in the gap until the task is re-reviewed. A task that the reviewer recorded
+`pending` stays in the gap and is shown as `pending`; the verdict means "looked
+at, no decision", and it never covers a predicate.
 
-In gold mode the queue has the same shape but no support table. Each record is
-one cell, built from the record's coverage values, and the step count is the
-tier. The order is the verdict state: a record with no verdict first, then a
-rejected record whose rejection is the work item, then a stale record that needs
-a re-check, then a verified record. Within one state the higher task reasoning
-step count comes first and the slug breaks the tie, so two loads open the same
-order. The queue never hides a record; a verified record stays at the end.
+In gold mode the queue has no release coverage matrix. The order is the verdict
+state: a record with no verdict first, then a rejected record whose rejection is
+the work item, then a stale record that needs a re-check, then a verified
+record. Within one state the higher task reasoning step count comes first and
+the slug breaks the tie, so two loads open the same order. The queue never hides
+a record; a verified record stays at the end.
 
 ## Review coverage
 
-The **Review coverage** view aggregates the queue's matrix instead of listing
+The **Review coverage** view aggregates the queue's coverage instead of listing
 tasks. It answers how much review work is left, which the queue cannot: the
 queue never hides reviewed work, so its length is not the remaining work.
 
-The view is two sections: **Clue review**, which is advisory, and **Answer
-cells**, which carries the export gate.
+The view is three sections: **Predicates** and **Answer types**, which carry the
+export gate, and **Clue combinations**, which is advisory.
 
-### Answer cells
+### Predicates
 
-A row is one **review cell** — task reasoning step count, clue type, answer
-meaning, and answer format — with the number of tasks in it and its current
-verdicts. Coverage is binary and per cell: one current `pass` in the cell covers
-it, so a cell holding hundreds of tasks still needs one review. The task count
-is shown to choose a cell, not as work. One task contributes one cell per
-distinct clue type it carries, so a single review can cover two or three cells.
+A row is one **review predicate** — clue type, clue operation, and clue
+reduction form — with the number of tasks carrying it and its current verdicts.
+Coverage is binary and per predicate: one current `pass` on a task carrying it
+covers it, so a predicate shared by hundreds of tasks still needs one review.
+The task count is shown to choose a task, not as work. A task carrying several
+clues contributes to each predicate, so a single review can cover more than one
+row. A no-clue task contributes the one `none` predicate.
 
-Rows are grouped by task reasoning step count. Within a group, uncovered cells
-come first and then the canonical cell order the queue uses (clue type, answer
-meaning, answer format). A group header carries its covered and total cell
-counts. Steps 6–10 additionally show a bar of tasks with a current pass against
-30 tasks, or the whole tier when it is smaller, because that rule counts tasks
-rather than cells.
+Uncovered predicates come first, then clue type, operation, and reduction form.
+Clicking a row opens the `Tasks` view with exactly that predicate applied as the
+`clue_predicate` filter, so every task the row counts stays in view.
+
+### Answer types
+
+**Answer meanings** and **answer formats** are two independent lists. A row is
+one distinct meaning or format with the number of tasks carrying it and its
+current verdicts, and one current `pass` on any of those tasks covers it. The
+two lists are not a cross product and there is no per-step group.
+
+Uncovered values come first, then each name. Clicking a meaning row opens
+`Tasks` with the `answer_meaning` filter; clicking a format row opens it with
+the `answer_format` filter.
 
 A `defect` is not coverage work. A separate section lists every task whose
-current key carries a `defect`, deduplicated by task rather than by cell: one
-task with several clue types blocks several cells but is one fix. Each row
-carries its `defect_note`, which is the fix instruction, and opens the task, so
-the detail panel's `Copy diagnostics` hand-off is one click away. A defect
-blocks the export even when another task covers the cell, so a covered cell can
-still be blocked.
+current key carries a `defect`, deduplicated by task: one task with several
+predicates blocks several rows but is one fix. Each row carries its
+`defect_note`, which is the fix instruction, and opens the task, so the detail
+panel's `Copy diagnostics` hand-off is one click away. A defect blocks the
+export even when another task covers the predicate, so a covered row can still
+be blocked.
 
 The view reads the whole release and ignores the task-list filters: the review
 gate is computed over the whole release, and a filtered denominator would stop
 matching it. The header therefore reports the review gate's own quantities —
-uncovered cells, tier shortfalls, and defect tasks — not a filtered sample.
-
-Clicking a cell opens the `Tasks` view with the review queue on and the cell's
-step, clue type, answer meaning, and answer format applied as list filters. The
-task list shows those four values as a removable chip, so the queue is the work
-list for that box. They are ordinary query parameters and do not change the
-coverage numbers.
+uncovered predicates, meanings, formats, and defect tasks — not a filtered
+sample.
 
 The header also carries a **Support table** button with the unsupported-cell
 count; it opens the Support table view. The button is absent when the input has
-no support table.
+no support table. The support table is a composition reference, not a review
+gate input.
 
-### Clue review
+### Clue combinations
 
-The cell matrix mixes the clue type with the answer meaning, answer format, and
-step, and one pass anywhere in a cell covers it, so it cannot show which clues
-or which clue combinations are actually reviewed. The view therefore aggregates
-the same verdicts a second way, by clue:
+A **clue combination** is the exact set of clue types one task carries
+(`glossary.md#clue-combination`). The view shows one row per distinct set in
+the release, with `none` for a no-clue task. A task belongs to exactly one
+combination row. The row shows the task, pending, and defect counts, so a
+combination with a pass and an older defect stays visible.
 
-- A **clue kind** is one clue type together with the clue operation it applies
-  (`glossary.md#clue-kind`). The view shows one row per kind the release
-  carries, with `none · none` for a task with no clue. A task carrying two
-  clue kinds counts once in each.
-- A **clue combination** is the exact set of clue types one task carries
-  (`glossary.md#clue-combination`). The view shows one row per distinct set in
-  the release, with `none` for a no-clue task. A task belongs to exactly one
-  combination row.
-
-Clue kinds come from the run's `03b` definitions, because the release row names
-only the clue types and not which operation belongs to which clue. When the
-input has no definitions, the clue kind rows collapse to one row per clue type
-with operation `unknown`; the combination rows still read the release row's
-clue types because those are release columns.
-
-Coverage has the same meaning as a cell's: at least one task carrying the clue
-kind or combination has a current `pass`. The row also shows the task, pending,
-and defect counts, so a clue kind with a pass and an older defect stays visible.
-This aggregation is advisory: it never changes the review gate, which stays the
-required cells, the tier targets, and the defect tasks from `05`
+This aggregation is advisory: it never changes the review gate, which is the
+predicate, answer meaning, and answer format coverage plus the defect tasks
+from `05`
 ([`05` review gate](../pipeline/05-validate-and-export-release.md#review-gate)).
-It exists to show a clue kind or combination with no pass that the cell matrix
-hides behind a pass on another clue in the same cell.
+It exists to show a clue combination with no pass that the predicate rows cannot
+show as a chain.
 
-Uncovered clue kinds come first, then clue type, then operation; uncovered
-combinations come first, then the combinations with more clue types, then task
-count, so a multi-clue chain leads. Clicking a clue kind row opens `Tasks` with
-exactly that clue kind as a list filter, so every task the row counts stays in
-view; the queue toggle remains available. Clicking a combination row opens
-`Tasks` with exactly that set of clue types, not a superset. Both are ordinary
-query parameters and do not change the coverage numbers.
+Uncovered combinations come first, then the combinations with more clue types,
+then task count, so a multi-clue chain leads. Clicking a combination row opens
+`Tasks` with exactly that set of clue types, not a superset. It is an ordinary
+query parameter and does not change the coverage numbers.
 
 ## Support table
 
 The **Support table** view shows the produced task reasoning step support table:
 one cell per dimension value and step count, marked supported or unsupported
 with the reason code the table carries. It answers what the generator can
-construct, which the Review coverage view cannot: coverage lists only the cells
-the table supports, so an unsupported value is absent there. The view is
+construct. The review gate no longer reads it: coverage evaluates the release's
+predicates and answer values directly, so an unsupported value still appears in
+Review coverage when the release carries it. The view is
 unavailable for gold records and for a release without a support table, with the
 reason.
 
@@ -586,8 +570,8 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/tasks/<task_id>/scene` | Tessellated triangles and line segments, bounds, legend, clue labels, multiple-choice option badges, and counts. |
 | `GET /api/task-traces?task_id=` | One entry per attempt for the task in the configured evaluation runs, with its run, mode, LLM model, trial, retry, attempt status, grade, pass/fail verdict, tokens, cost, and duration. Empty with the reason when no evaluation run is configured. |
 | `GET /api/task-trace?task_id=&run_id=&trial=&retry=` | One attempt's projected stream: system and user messages, nudges, assistant text with its reasoning and tool calls, tool results with their exit status, and per-completion tokens and cost. |
-| `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's cell, tier, latest verdict, gap flag, and order reason. A release orders by coverage gap; gold orders by verdict state. The filters keep the list's current filter values; a cell's four values narrow it to that cell. |
-| `GET /api/review-coverage` | The whole-release coverage aggregation: every required cell with its task and verdict counts, the covered and total cell counts, the 6–10 tier progress, the current defect tasks, every clue kind and exact clue-type combination with the same counts, and whether the review gate would be blocked. Unavailable in gold mode and without a support table, with the reason. |
+| `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's primary uncovered predicate, its uncovered answer meanings and formats, latest verdict, gap flag, and order reason. A release orders by predicate gap, then answer meaning or format gap; gold orders by verdict state. The filters keep the list's current filter values; `clue_predicate` narrows it to one predicate. |
+| `GET /api/review-coverage` | The whole-release coverage aggregation: every review predicate, answer meaning, and answer format with its task and verdict counts, the covered and total counts, the current defect tasks, every exact clue type combination with the same counts, and whether the review gate would be blocked. Unavailable in gold mode, with the reason. |
 | `GET /api/distribution` | The whole input's task counts along its composition dimensions, with the distinct-program count and one clue, clue-operation, answer-meaning, answer-format, and target-category group per task reasoning step count. Ignores the task-list filters. |
 | `GET /api/support-table` | The produced support matrix: every dimension value's supported and unsupported cells at every step count, with reason codes, the supported and unsupported totals, the open and structural splits, the implementation scope, and the path. Unavailable outside a run or in gold mode, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
@@ -608,7 +592,7 @@ record's target invalidates it.
 | Parameter | Narrows to |
 |---|---|
 | `search` | A substring of the task ID, program ID, target category, answer meaning, answer, preview, or prompt. |
-| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `clue_operation`, `clue_kind`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
+| `split`, `subset`, `target_category`, `answer_meaning`, `answer_format`, `clue_type`, `clue_operation`, `clue_kind`, `clue_predicate`, `step`, `review_state`, `program_family`, `state_scope` | Rows whose value is one of the repeated values. |
 | `clue_match` | `any` (the default) requires one selected clue type; `all` requires every selected type; `exact` requires exactly the selected set with no other type. |
 | `clue_count_min`, `clue_count_max` | The distinct clue-type count, inclusive. |
 | `geometry_required` | `true` or `false`; absent is either. |
@@ -627,6 +611,10 @@ only the operations the input can carry. `clue_kind` is one
 clue-type–operation value, such as `property:centroid`, and selects the tasks
 carrying at least one clue of exactly that clue kind; a task carrying that clue
 type with another operation does not match, and `clue_kind=none:none` selects a
+row with no clue. `clue_predicate` is one review predicate as
+`clue_type:clue_operation:clue_reduction_form`, with the form empty when the
+clue has none, such as `property:area:`; it selects the tasks carrying at least
+one clue with exactly that triple, and `clue_predicate=none:none:` selects a
 row with no clue.
 `clue_match=exact` compares the set of distinct clue types, so a combination
 opens its own tasks rather than every task holding those clue types plus
@@ -646,12 +634,12 @@ the detail panel. The top bar opens `Tasks`, `Distribution`, `Review coverage`,
 `Support table`, and, under `Other`, the read-only ledger views; `Tasks` is the
 default. `Distribution` replaces the list column with the whole-input section
 cards and the per-step groups below them. `Review coverage` replaces the list
-column with the step-grouped cell list, the clue kind and clue combination
-lists, and the defect rows above it, and the 3D view and detail panel stay empty
-until a row is opened. `Support table` replaces the list column with the
-aggregate and the grouped unsupported and supported cells. A cell filter or a
-clue filter set from the coverage view appears above the task cards as one
-removable chip.
+column with the predicate, answer meaning, and answer format lists, the
+advisory clue-combination list, and the defect rows above them, and the 3D view
+and detail panel stay empty until a row is opened. `Support table` replaces the
+list column with the aggregate and the grouped unsupported and supported
+cells. A predicate, answer value, or clue filter set from the coverage view
+appears above the task cards as one removable chip.
 
 Each distribution section is one card with a row per dimension value: the name,
 its count, a bar, and its share of the tasks. A multi-valued section says that a
@@ -706,8 +694,9 @@ latest ledger verdict (`pass`, `pending`, `defect`) or a gold record's state
 (`proposed`, `verified`, `stale`, `rejected`). A release row with no row for its
 current `(definition_sha256, prompt_sha256)` key carries no badge, so a verdict
 against an older definition or prompt does not label the task the reviewer would
-open now. A queue entry adds its cell and reason under the card rather than
-repeating the badge. The detail panel groups its content into `Task`,
+open now. A queue entry adds its primary predicate or answer gap and its reason
+under the card rather than repeating the badge. The detail panel groups its
+content into `Task`,
 `Solution`, and `Other`, in that order. `Task` holds the `Full prompt`, the
 question, the program, and, for a gold record, the clue chain; `Solution` holds
 the choices for a multiple-choice row, then the answer, the verification, and

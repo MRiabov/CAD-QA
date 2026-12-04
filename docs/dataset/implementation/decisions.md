@@ -934,3 +934,32 @@ meaning.
   of a refusal. The supply the v17 filter removed returns. This does not weaken
   the target-clue filter, the pair-chain check, or `shortcut_resistance`; those
   decide whether the answer is derivable, and they remain enforced.
+
+## DS-ADR-30 — The review gate is evaluated from predicates and answer values
+
+- **Status:** accepted (2026-12-04).
+- **Context:** `DS-REQ-52` changes the human review unit. `05` previously built
+  a cell key from clue type, answer meaning, answer format, and step, restricted
+  by the task reasoning step support table, and also required 30 passes per
+  6–10 tier. The release table carried clue types and clue reduction forms but
+  not clue operations, so the predicate identity had no release column. The
+  browser duplicated the cell and tier rule in Python, which must stay in sync
+  with `05`.
+- **Decision:** `05` reads the release table and the task review ledger only for
+  the human review gate. It zips `clue_types`, `clue_operations`, and
+  `clue_reduction_form_profile` into review-predicate keys, and counts each
+  distinct answer meaning and answer format. The review gate no longer reads
+  the support table and has no tier target. The dataset browser evaluates the
+  same predicate and answer-value coverage and reports the same `blocked` flag.
+  The browser keeps clue-type–operation and clue-combination breakdowns as
+  advisory composition views; they are not review-gate units.
+- **Consequences:** `04` projects `clue_operations`; `05` validates the
+  three clue sequences agree. `evaluateTaskReviewGate` loses its
+  support-table parameter. The browser's review queue no longer needs a support
+  table to be available. The new `clue_predicate` filter opens exactly the tasks
+  carrying a reviewed predicate, and the answer meaning and answer format rows
+  reuse the existing `answer_meaning` and
+  `answer_format` filters. A legacy release table without
+  `clue_operations` still validates as a release artifact of its own version,
+  but it cannot feed the predicate gate; the browser shows the operation as
+  `unknown` for such an input.

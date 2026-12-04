@@ -129,7 +129,7 @@ func Run(ctx context.Context, input Input) (Output, error) {
 	registry := familySplitRegistry(table)
 	reviewGate := ReviewGateResult{}
 	if input.Checks.EffectiveValidationMode() == shared.ValidationModeFull {
-		reviewGate, err = evaluateFullReviewGate(input, releaseID, table, supportRows, failures, completeness)
+		reviewGate, err = evaluateFullReviewGate(input, releaseID, table, failures, completeness)
 		if err != nil {
 			return Output{}, err
 		}

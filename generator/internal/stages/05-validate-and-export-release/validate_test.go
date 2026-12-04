@@ -272,6 +272,7 @@ func TestWorkplaneStatePromptsRequireTheFrameDefinition(t *testing.T) {
 	row.ScoringRule = iocontracts.ScoringStructuredExact
 	row.ClueTypes = nil
 	row.ClueReductionFormProfile = nil
+	row.ClueOperations = nil
 	row.TaskReasoningStepCount = 1
 	row.AnswerEvidence.AnswerEquivalentAnswer = row.GoldAnswer
 	row.AnswerEvidence.AnswerEquivalentCount = 1

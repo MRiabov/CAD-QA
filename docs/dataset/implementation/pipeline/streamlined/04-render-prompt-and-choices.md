@@ -166,6 +166,8 @@ TRANSFORM:
 
 - copy definition fields unchanged, including `clue_reduction_form_profile` and
   `answer_schema_version`
+- derive `clue_operations` from `task_clues[].check` in the same order as
+  `clue_types`; a clue with no operation is a projection defect
 - copy `gold_answer`, `tolerance`, and `answer_evidence` as typed values; never
   re-serialize or recompute an answer value
 - copy `answer_sha256`; never recompute it
@@ -174,7 +176,8 @@ TRANSFORM:
   writes into the prompt, and `description_point` stays in the definition
   (`DS-REQ-44`)
 - `choices` is empty for every answer format other than multiple choice
-- derive `clue_types` from `clue_reduction_form_profile`, in the same order
+- derive `clue_types` from `clue_reduction_form_profile`, in the same order, and
+  check that `task_clues` has the same length and clue type order
 - `prompt_sha256 = SHA-256(prompt UTF-8 bytes)` after rendering
 - one row per selected `task_id`; rendering does not reject a definition, and
   an unselected candidate produces no row
@@ -188,4 +191,4 @@ TRANSFORM:
 WRITE:
 
 - `ReleaseTable` → one row per task, in the release contract column order:
-  `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`
+  `task_id, split, subset, prompt, prompt_sha256, program_id, program_sha256, cadevolve_program_family_id, task_reasoning_step_count, target_category, clue_types, clue_reduction_form_profile, clue_operations, answer_format, choices (label, candidate), answer_meaning, geometry_required, gold_answer, tolerance, scoring_rule, answer_schema_version, answer_sha256, answer_evidence`

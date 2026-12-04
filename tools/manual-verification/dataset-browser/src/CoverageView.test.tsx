@@ -6,15 +6,14 @@ import type { ReviewCoverage, SupportTableView } from "./types";
 const COVERAGE: ReviewCoverage = {
   available: true,
   reason: null,
-  cell_total: 1,
-  cell_covered: 0,
-  cells: [
+  predicate_total: 1,
+  predicate_covered: 0,
+  predicates: [
     {
-      cell: {
+      predicate: {
         clue_type: "property",
-        answer_meaning: "length",
-        answer_format: "number",
-        task_reasoning_step_count: 2,
+        clue_operation: "centroid",
+        clue_reduction_form: "filtered",
       },
       task_count: 3,
       pass_count: 0,
@@ -23,13 +22,11 @@ const COVERAGE: ReviewCoverage = {
       covered: false,
     },
   ],
-  tiers: [],
-  defects: [],
-  clue_kind_total: 1,
-  clue_kind_covered: 0,
-  clue_kinds: [
+  answer_meaning_total: 1,
+  answer_meaning_covered: 0,
+  answer_meanings: [
     {
-      clue_kind: { clue_type: "property", clue_operation: "centroid" },
+      value: "length",
       task_count: 3,
       pass_count: 0,
       pending_count: 0,
@@ -37,6 +34,19 @@ const COVERAGE: ReviewCoverage = {
       covered: false,
     },
   ],
+  answer_format_total: 1,
+  answer_format_covered: 0,
+  answer_formats: [
+    {
+      value: "number",
+      task_count: 3,
+      pass_count: 0,
+      pending_count: 0,
+      defect_count: 0,
+      covered: false,
+    },
+  ],
+  defects: [],
   clue_combination_total: 1,
   clue_combination_covered: 0,
   clue_combinations: [
@@ -71,8 +81,8 @@ function markup(support: SupportTableView | null): string {
     <CoverageView
       coverage={COVERAGE}
       support={support}
-      onOpenCell={() => undefined}
-      onOpenClueKind={() => undefined}
+      onOpenPredicate={() => undefined}
+      onOpenAnswer={() => undefined}
       onOpenClueCombination={() => undefined}
       onOpenTask={() => undefined}
       onOpenSupport={() => undefined}
@@ -99,27 +109,27 @@ describe("CoverageView support hand-off", () => {
   });
 });
 
-describe("CoverageView clue review", () => {
-  it("shows the clue-kind and clue-combination summaries", () => {
+describe("CoverageView review gate", () => {
+  it("shows predicate and answer-type coverage", () => {
     const html = markup(SUPPORT);
 
-    expect(html).toContain("Clue review");
+    expect(html).toContain("Predicates");
+    expect(html).toContain("0 / 1 predicates");
+    expect(html).toContain("property · centroid · filtered");
+    expect(html).toContain("Answer types");
+    expect(html).toContain("length");
+    expect(html).toContain("number");
+  });
+
+  it("keeps clue combinations as an advisory composition view", () => {
+    const html = markup(SUPPORT);
+
+    expect(html).toContain("Clue combinations");
     expect(html).toContain("advisory");
-    expect(html).toContain("0 / 1 kinds");
-    expect(html).toContain("0 / 1 combinations");
-    expect(html).toContain("property · centroid");
     expect(html).toContain("property + relation");
   });
 
-  it("separates the clue review from the gated answer cells", () => {
-    const html = markup(SUPPORT);
-
-    expect(html).toContain("Answer cells");
-    expect(html).toContain("export gate");
-    expect(html).toContain("Step 2");
-  });
-
-  it("marks a clue row as uncovered and shows its task count", () => {
+  it("marks a coverage row as uncovered and shows its task count", () => {
     const html = markup(SUPPORT);
 
     expect(html).toContain("3 tasks · 0 pass");

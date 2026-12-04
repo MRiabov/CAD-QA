@@ -34,6 +34,7 @@ export interface TaskQuery {
   clueTypes: string[];
   clueOperations: string[];
   clueKinds: string[];
+  cluePredicates: string[];
   clueMatch: ClueMatch;
   clueCountMin: string;
   clueCountMax: string;
@@ -68,6 +69,7 @@ function taskParams(query: TaskQuery): URLSearchParams {
   appendValues(params, "clue_type", query.clueTypes);
   appendValues(params, "clue_operation", query.clueOperations);
   appendValues(params, "clue_kind", query.clueKinds);
+  appendValues(params, "clue_predicate", query.cluePredicates);
   if (query.clueMatch !== "any") params.set("clue_match", query.clueMatch);
   if (query.clueCountMin) params.set("clue_count_min", query.clueCountMin);
   if (query.clueCountMax) params.set("clue_count_max", query.clueCountMax);

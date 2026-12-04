@@ -1325,3 +1325,35 @@ numbers are the citation keys and never change meaning.
   accepted-measurement list and its region test, and the dataset card's area
   description carry the withdrawal. A future operation area-change reading needs
   its own decision, graph measurement, and gold record.
+
+## DS-REQ-52 — Human review covers predicates and answer types, not reasoning steps
+
+- **Status:** accepted (2026-12-04).
+- **Context:** The release review sample was the cross product of clue type,
+  answer meaning, answer format, and task reasoning step count. On a 283-task
+  run that produced 114 required cells while the review work was concentrated
+  in a handful of clue kinds: comparison, aggregation, and provenance clues
+  with no current pass. The generator does not change behaviour at step 5 and
+  step 7; only the composition of clues changes, and the clue and predicate
+  dimensions already name that composition. A per-tier 30-task target is also
+  unstable when the dataset is regenerated several times a day. Evaluation
+  failures are named by the clue or predicate the LLM model failed to follow, so
+  the
+  review unit and the failure unit should be the same.
+- **Decision:** A release review requires a current `pass` for every distinct
+  **review predicate** — a clue's clue type, clue operation, and clue reduction
+  form — and for every distinct answer meaning and answer format the release
+  carries. A zero-clue task contributes the one `none` predicate. The sample is
+  not a cross product: one pass covers every predicate and answer value the
+  task carries. The task reasoning step count is not a review dimension, the
+  support table is not a review input, and the 6–10 tier 30-task target is
+  removed from the human review gate. A current `defect` still blocks. The
+  per-step coverage and balance release checks (R-8, R-7, R-12) are unchanged;
+  they are composition checks, not the human review.
+- **Consequences:** R-17 and PRD section 6.1 carry the new gate. The release
+  table carries `clue_operations`, and `05` and the dataset browser evaluate
+  the same predicate, answer meaning, and answer format coverage. The review
+  ledger key is
+  unchanged, so carried passes still count where the definition and prompt
+  survive. The browser's Review coverage view and queue order by predicate and
+  answer-value gaps instead of cells and tiers.

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
@@ -14,14 +13,6 @@ import (
 // reviewNoClue is the pseudo clue type a row with no clue contributes to the
 // review matrix. It needs no clue-type support row (05-validate-and-export-release.md#review-gate).
 const reviewNoClue = "none"
-
-// reviewTierTarget is the 6-10 tier target: at least this many tasks with a
-// current pass per tier, or every task when the tier is smaller.
-const reviewTierTarget = 30
-
-// reviewFirstTieredStep is the first step count measured by task count rather
-// than by the cell matrix.
-const reviewFirstTieredStep = 6
 
 // AcceptedAbsenceInput is the owner's accepted-absence document named by
 // --accepted-absences. The key is the derived absence ledger identity.
@@ -73,7 +64,6 @@ func evaluateFullReviewGate(
 	input Input,
 	releaseID string,
 	table iocontracts.ReleaseTable,
-	supportRows []iocontracts.TaskReasoningStepSupportRow,
 	failures []shared.FailureRecord,
 	reports []iocontracts.GraphCompletenessReport,
 ) (ReviewGateResult, error) {
@@ -101,7 +91,7 @@ func evaluateFullReviewGate(
 	if waived.Blocked() {
 		return ReviewGateResult{}, fmt.Errorf("05: the dataset release absence ledger blocks the export: %s", waived.Summary())
 	}
-	reviewHash, err := evaluateTaskReviewGate(input.ReviewLedgerPath, table, supportRows)
+	reviewHash, err := evaluateTaskReviewGate(input.ReviewLedgerPath, table)
 	if err != nil {
 		return ReviewGateResult{}, err
 	}
@@ -230,28 +220,34 @@ type reviewKey struct {
 	PromptSHA256     string
 }
 
-// reviewCellKey is one required review cell.
-type reviewCellKey struct {
-	Step          int
-	ClueType      string
-	AnswerMeaning string
-	AnswerFormat  string
+// reviewPredicateKey is one clue's review identity: its clue type, clue
+// operation, and clue reduction form. The form is empty for a clue with no
+// reference, so the zero value is the no-reference form.
+type reviewPredicateKey struct {
+	ClueType          string
+	ClueOperation     string
+	ClueReductionForm string
 }
 
-func (key reviewCellKey) String() string {
+func (key reviewPredicateKey) String() string {
+	if key.ClueType == reviewNoClue {
+		return "predicate none"
+	}
+	if key.ClueReductionForm == "" {
+		return fmt.Sprintf("predicate %s/%s", key.ClueType, key.ClueOperation)
+	}
 	return fmt.Sprintf(
-		"step_%d/%s/%s/%s",
-		key.Step, key.ClueType, key.AnswerMeaning, key.AnswerFormat,
+		"predicate %s/%s/%s",
+		key.ClueType, key.ClueOperation, key.ClueReductionForm,
 	)
 }
 
-// evaluateTaskReviewGate requires a current pass for every required cell and
-// blocks a defect whose key still matches a release row. It returns the review
-// ledger file hash.
+// evaluateTaskReviewGate requires a current pass for every review predicate,
+// answer meaning, and answer format the release carries. It blocks a defect
+// whose key still matches a release row. It returns the review ledger file hash.
 func evaluateTaskReviewGate(
 	path string,
 	table iocontracts.ReleaseTable,
-	supportRows []iocontracts.TaskReasoningStepSupportRow,
 ) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("05: the full validation mode requires the task review ledger")
@@ -283,22 +279,32 @@ func evaluateTaskReviewGate(
 			defects = append(defects, row.TaskID)
 		}
 	}
-	missing, tierGaps := uncoveredReviewCells(table, supportRows, passing)
+	missingPredicates, missingMeanings, missingFormats, err := uncoveredReviewUnits(table, passing)
+	if err != nil {
+		return "", err
+	}
 	sort.Strings(defects)
-	sort.Strings(missing)
-	sort.Strings(tierGaps)
-	if len(defects) > 0 || len(missing) > 0 || len(tierGaps) > 0 {
+	if len(defects) > 0 ||
+		len(missingPredicates) > 0 ||
+		len(missingMeanings) > 0 ||
+		len(missingFormats) > 0 {
 		parts := []string{}
-		if len(missing) > 0 {
-			parts = append(parts, "missing pass for "+strings.Join(missing, ", "))
+		if len(missingPredicates) > 0 {
+			parts = append(parts, "missing pass for "+strings.Join(missingPredicates, ", "))
 		}
-		if len(tierGaps) > 0 {
-			parts = append(parts, "6-10 tier short: "+strings.Join(tierGaps, ", "))
+		if len(missingMeanings) > 0 {
+			parts = append(parts, "missing pass for answer meaning "+strings.Join(missingMeanings, ", "))
+		}
+		if len(missingFormats) > 0 {
+			parts = append(parts, "missing pass for answer format "+strings.Join(missingFormats, ", "))
 		}
 		if len(defects) > 0 {
 			parts = append(parts, "defect verdict for "+strings.Join(defects, ", "))
 		}
-		return "", fmt.Errorf("05: the dataset release task review ledger blocks the export: %s", strings.Join(parts, "; "))
+		return "", fmt.Errorf(
+			"05: the dataset release task review ledger blocks the export: %s",
+			strings.Join(parts, "; "),
+		)
 	}
 	return string(hash), nil
 }
@@ -318,113 +324,108 @@ func latestReviews(rows []iocontracts.TaskReviewLedgerRow) map[reviewKey]iocontr
 	return latest
 }
 
-// uncoveredReviewCells reports the required cells with no current pass and the
-// 6-10 tiers below their task target. A cell is required when the support table
-// supports its answer meaning, answer format, and clue type (or the row has no
-// clue) at that step count and at least one release row is in it.
-func uncoveredReviewCells(
-	table iocontracts.ReleaseTable,
-	supportRows []iocontracts.TaskReasoningStepSupportRow,
-	passing map[string]bool,
-) ([]string, []string) {
-	supported := map[string]bool{}
-	for _, row := range supportRows {
-		if !row.Supported {
-			continue
-		}
-		supported[supportKey(
-			row.Dimension,
-			row.Value,
-			int(row.TaskReasoningStepCount),
-		)] = true
+// reviewPredicates returns one key per task clue, zipped from the release's
+// clue type, operation, and reduction form sequences in the same order. A row
+// with no clue returns the one none predicate.
+func reviewPredicates(row iocontracts.ReleaseRow) ([]reviewPredicateKey, error) {
+	if len(row.ClueTypes) == 0 {
+		return []reviewPredicateKey{{
+			ClueType:      reviewNoClue,
+			ClueOperation: reviewNoClue,
+		}}, nil
 	}
-	cellTasks := map[reviewCellKey]map[string]bool{}
-	cellPass := map[reviewCellKey]bool{}
-	tierTasks := map[int]map[string]bool{}
-	tierPass := map[int]map[string]bool{}
-	for _, row := range table {
-		step := row.TaskReasoningStepCount
-		if tierTasks[step] == nil {
-			tierTasks[step] = map[string]bool{}
-		}
-		tierTasks[step][row.TaskID] = true
-		if passing[row.TaskID] {
-			if tierPass[step] == nil {
-				tierPass[step] = map[string]bool{}
-			}
-			tierPass[step][row.TaskID] = true
-		}
-		for _, cell := range requiredReviewCells(row, supported) {
-			if cellTasks[cell] == nil {
-				cellTasks[cell] = map[string]bool{}
-			}
-			cellTasks[cell][row.TaskID] = true
-			if passing[row.TaskID] {
-				cellPass[cell] = true
-			}
-		}
+	if len(row.ClueOperations) != len(row.ClueTypes) {
+		return nil, fmt.Errorf(
+			"05: release row %s has %d clue types and %d clue operations",
+			row.TaskID, len(row.ClueTypes), len(row.ClueOperations),
+		)
 	}
-	missing := []string{}
-	for cell := range cellTasks {
-		if !cellPass[cell] {
-			missing = append(missing, cell.String())
+	if len(row.ClueReductionFormProfile) != len(row.ClueTypes) {
+		return nil, fmt.Errorf(
+			"05: release row %s has %d clue types and %d clue reduction form entries",
+			row.TaskID, len(row.ClueTypes), len(row.ClueReductionFormProfile),
+		)
+	}
+	keys := make([]reviewPredicateKey, 0, len(row.ClueTypes))
+	for index, clueType := range row.ClueTypes {
+		form := ""
+		if entry := row.ClueReductionFormProfile[index]; entry.ClueReductionForm != nil {
+			form = string(*entry.ClueReductionForm)
 		}
-	}
-	tierGaps := []string{}
-	for step, tasks := range tierTasks {
-		if step < reviewFirstTieredStep {
-			continue
-		}
-		target := min(reviewTierTarget, len(tasks))
-		if len(tierPass[step]) < target {
-			tierGaps = append(tierGaps, fmt.Sprintf(
-				"step_%d has %d of %d passing tasks",
-				step, len(tierPass[step]), target,
-			))
-		}
-	}
-	return missing, tierGaps
-}
-
-// requiredReviewCells mirrors the dataset browser's queue matrix.
-func requiredReviewCells(row iocontracts.ReleaseRow, supported map[string]bool) []reviewCellKey {
-	step := row.TaskReasoningStepCount
-	if !supported[supportKey(iocontracts.SupportAnswerMeaning, string(row.AnswerMeaning), step)] {
-		return nil
-	}
-	if !supported[supportKey(iocontracts.SupportAnswerFormat, string(row.AnswerFormat), step)] {
-		return nil
-	}
-	clueTypes := make([]string, 0, len(row.ClueTypes))
-	seen := map[string]bool{}
-	for _, clueType := range row.ClueTypes {
-		value := string(clueType)
-		if !seen[value] {
-			seen[value] = true
-			clueTypes = append(clueTypes, value)
-		}
-	}
-	if len(clueTypes) == 0 {
-		clueTypes = []string{reviewNoClue}
-	}
-	sort.Strings(clueTypes)
-	cells := make([]reviewCellKey, 0, len(clueTypes))
-	for _, clueType := range clueTypes {
-		if clueType != reviewNoClue && !supported[supportKey(iocontracts.SupportClueType, clueType, step)] {
-			continue
-		}
-		cells = append(cells, reviewCellKey{
-			Step:          step,
-			ClueType:      clueType,
-			AnswerMeaning: string(row.AnswerMeaning),
-			AnswerFormat:  string(row.AnswerFormat),
+		keys = append(keys, reviewPredicateKey{
+			ClueType:          string(clueType),
+			ClueOperation:     string(row.ClueOperations[index]),
+			ClueReductionForm: form,
 		})
 	}
-	return cells
+	return keys, nil
 }
 
-func supportKey(dimension iocontracts.SupportDimension, value string, step int) string {
-	return string(dimension) + "\x00" + value + "\x00" + strconv.Itoa(step)
+// uncoveredReviewUnits reports the predicates, answer meanings, and answer
+// formats with no current pass.
+func uncoveredReviewUnits(
+	table iocontracts.ReleaseTable,
+	passing map[string]bool,
+) ([]string, []string, []string, error) {
+	predicateTasks := map[reviewPredicateKey]map[string]bool{}
+	predicatePass := map[reviewPredicateKey]bool{}
+	meaningTasks := map[string]map[string]bool{}
+	meaningPass := map[string]bool{}
+	formatTasks := map[string]map[string]bool{}
+	formatPass := map[string]bool{}
+	for _, row := range table {
+		predicates, err := reviewPredicates(row)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, key := range predicates {
+			if predicateTasks[key] == nil {
+				predicateTasks[key] = map[string]bool{}
+			}
+			predicateTasks[key][row.TaskID] = true
+			if passing[row.TaskID] {
+				predicatePass[key] = true
+			}
+		}
+		meaning := string(row.AnswerMeaning)
+		if meaningTasks[meaning] == nil {
+			meaningTasks[meaning] = map[string]bool{}
+		}
+		meaningTasks[meaning][row.TaskID] = true
+		if passing[row.TaskID] {
+			meaningPass[meaning] = true
+		}
+		format := string(row.AnswerFormat)
+		if formatTasks[format] == nil {
+			formatTasks[format] = map[string]bool{}
+		}
+		formatTasks[format][row.TaskID] = true
+		if passing[row.TaskID] {
+			formatPass[format] = true
+		}
+	}
+	missingPredicates := []string{}
+	for key := range predicateTasks {
+		if !predicatePass[key] {
+			missingPredicates = append(missingPredicates, key.String())
+		}
+	}
+	missingMeanings := missingValues(meaningTasks, meaningPass)
+	missingFormats := missingValues(formatTasks, formatPass)
+	sort.Strings(missingPredicates)
+	sort.Strings(missingMeanings)
+	sort.Strings(missingFormats)
+	return missingPredicates, missingMeanings, missingFormats, nil
+}
+
+func missingValues(tasks map[string]map[string]bool, passing map[string]bool) []string {
+	missing := []string{}
+	for value := range tasks {
+		if !passing[value] {
+			missing = append(missing, value)
+		}
+	}
+	return missing
 }
 
 // evaluateResidualLedger requires a full, clean draw over the pinned release

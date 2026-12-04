@@ -134,6 +134,23 @@ def operations_of_oracle(oracle: TaskOracle) -> list[str]:
     return [operation.value for operation in dict.fromkeys(operations)]
 
 
+def operation_profile_of_definition(row: TaskDefinitionRow) -> list[str]:
+    """One clue operation per task clue, in clue order.
+
+    The release row carries this sequence as ``clue_operations``. A clue whose
+    check names no operation keeps the ``unknown`` marker so the sequence stays
+    aligned with the clue types.
+    """
+
+    operations: list[str] = []
+    for clue in row.task_clues:
+        operation = _definition_operation(clue.check)
+        operations.append(
+            operation.value if operation is not None else UNKNOWN_CLUE_OPERATION
+        )
+    return operations
+
+
 def clue_kinds_of_definition(row: TaskDefinitionRow) -> list[ClueKind]:
     """Every distinct clue kind one task definition's clues carry.
 

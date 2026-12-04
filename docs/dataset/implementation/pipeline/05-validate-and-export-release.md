@@ -149,7 +149,9 @@ document.
   text a row carries. An exponent form blocks and names the row and the
   column, so a renderer that reintroduces `1e-09` cannot ship it.
 - Check the release projection: recompute `prompt_sha256` from the `prompt`
-  bytes, check `clue_types` against `clue_reduction_form_profile`, check
+  bytes, check `clue_types` and `clue_operations` against
+  `clue_reduction_form_profile` (same length, same clue-type order, a known
+  operation on every entry), check
   `gold_answer` against `answer_format`, and require `tolerance` for every
   non-exact answer. For a multiple-choice row, recheck the `choices` pool: at
   least five entries, labels contiguous from `A` with no repeat, candidates
@@ -202,8 +204,9 @@ document.
   before it runs the check. At P0 all four benchmark fields are null.
 - Under the `full` validation mode, hold the review gate before export against
   the three ledgers (R-17) unless the policy declares `review_gate: skipped`.
-  The dataset release task review ledger requires a current `pass` per required
-  sampling cell. The dataset release absence ledger
+  The dataset release task review ledger requires a current `pass` per
+  distinct review predicate, answer meaning, and answer format. The dataset
+  release absence ledger
   is derived from the failure partitions, the `GraphCompletenessReport` set, and
   the target ledger, and blocks on a missing key, on a capability row, or on an
   `extractor_gap` disposition the owner has not accepted. A capability row
@@ -319,21 +322,26 @@ from an earlier run is the
 [ledger carry step](../devtools/review-ledger-carry.md), run before export.
 `05` reads whatever ledger the run owns and never carries rows itself.
 
-The sample is the cross product of clue type, answer meaning, answer format, and
-task reasoning step count, restricted to the cells the support table supports
-and the release contains. Steps 6–10 use at least 30 tasks per tier, or every
-task if the tier has fewer; that is the same review the dataset PRD section 6.1
-release gate requires.
+A **review predicate** is one clue's clue type, clue operation, and clue
+reduction form; the triple is the unit the review gate covers
+([`glossary.md#review-predicate`](../../../glossary.md#review-predicate)). A
+release row contributes one review predicate per task clue, zipped from
+`clue_types`, `clue_operations`, and `clue_reduction_form_profile` in the same
+order. A row with no clue contributes the one `none` predicate.
 
-A **review cell** is one such tuple. A release row contributes one cell per
-distinct clue type in `clue_types`; a row with no clue contributes one cell with
-clue type `none`. A cell is required when the support table marks the
-`clue_type`, `answer_meaning`, and `answer_format` values supported at that task
-reasoning step count and at least one release row is in it. The `none` clue type
-needs no support row: a no-clue task is required when its answer meaning and
-format are supported. A cell is covered when at least one task in it has a
-current `pass`. The 6–10 tier target counts tasks with a current `pass`, not
-cells.
+The review sample also covers every distinct `answer_meaning` and every distinct
+`answer_format` in the release. It is not a cross product: one `pass` on a task
+covers every predicate and answer value that task carries. The task reasoning
+step count is not a review dimension, and the support table is not an input:
+the release already contains only the rows the constructor supported, so the
+review covers what the release carries rather than what the table would allow.
+
+A predicate, answer meaning, or answer format is covered when at least one task
+carrying it has a current `pass` whose `(definition_sha256, prompt_sha256)`
+matches the release row. A `defect` blocks until the task is re-reviewed. The
+6–10 tier task target is not part of the human review gate; the per-step
+coverage and balance release checks (R-8, R-7, R-12) remain composition checks
+and are not the human review (`DS-REQ-52`).
 
 Each sampled task carries:
 
@@ -348,11 +356,12 @@ scene does the work that re-deriving the task would otherwise take, and the
 browser records the scene hash rather than a render file.
 
 **Dataset release task review ledger.** `05` blocks the export unless every
-required cell has a current `pass` whose `(definition_sha256, prompt_sha256)`
-matches the release row. A `defect` blocks until the task is re-reviewed. `05`
-reads every row. A row covers a cell only when its `(definition_sha256,
-prompt_sha256)` matches the release row, so the `P0-W4a` sample's rows count
-exactly when the same definition and prompt survive to the release.
+review predicate, answer meaning, and answer format has a current `pass` whose
+`(definition_sha256, prompt_sha256)` matches the release row. A `defect` blocks
+until the task is re-reviewed. `05` reads every row. A row covers a predicate or
+answer value only when its `(definition_sha256, prompt_sha256)` matches the
+release row, so the `P0-W4a` sample's rows count exactly when the same
+definition and prompt survive to the release.
 
 **Dataset release absence ledger.** `05` derives the expected absence key set
 from the failure partitions, the `GraphCompletenessReport` set, and the deficit

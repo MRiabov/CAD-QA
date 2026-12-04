@@ -33,14 +33,13 @@ import { TaskList } from "./TaskList";
 import { TraceView } from "./TraceView";
 import type {
   AbsenceLedgerRow,
-  ClueKind,
+  AnswerDimension,
   DistributionDimension,
   Facets,
   GoldVerdict,
   LedgerPage,
   ReleaseSelectionRow,
   ResidualLedgerRow,
-  ReviewCell,
   ReviewCoverage,
   ReviewQueuePage,
   ReviewVerdict,
@@ -48,6 +47,7 @@ import type {
   SupportTableView,
   TaskDetail as TaskDetailType,
   TaskDistribution,
+  ReviewPredicate,
   TargetLedgerRow,
   TaskPage,
   TaskReview,
@@ -100,6 +100,7 @@ const INITIAL_QUERY: TaskQuery = {
   clueTypes: [],
   clueOperations: [],
   clueKinds: [],
+  cluePredicates: [],
   clueMatch: "any",
   clueCountMin: "",
   clueCountMax: "",
@@ -559,32 +560,36 @@ export default function App() {
       .catch((reason: unknown) => setError(String(reason)));
   };
 
-  const openCoverageCell = (cell: ReviewCell) => {
-    setQuery((current) => ({
-      ...current,
-      clueTypes: [cell.clue_type],
-      clueOperations: [],
-      clueKinds: [],
-      clueMatch: "any",
-      answerMeanings: [cell.answer_meaning],
-      answerFormats: [cell.answer_format],
-      steps: [String(cell.task_reasoning_step_count)],
-      offset: 0,
-    }));
-    setQueueMode(true);
-    setView("tasks");
-    setActiveId(null);
-  };
-
-  const openClueKind = (kind: ClueKind) => {
+  const openPredicate = (predicate: ReviewPredicate) => {
     setQuery((current) => ({
       ...current,
       clueTypes: [],
       clueOperations: [],
-      clueKinds: [`${kind.clue_type}:${kind.clue_operation}`],
+      clueKinds: [],
+      cluePredicates: [
+        `${predicate.clue_type}:${predicate.clue_operation}:${predicate.clue_reduction_form ?? ""}`,
+      ],
       clueMatch: "any",
       answerMeanings: [],
       answerFormats: [],
+      steps: [],
+      offset: 0,
+    }));
+    setQueueMode(false);
+    setView("tasks");
+    setActiveId(null);
+  };
+
+  const openAnswer = (dimension: AnswerDimension, value: string) => {
+    setQuery((current) => ({
+      ...current,
+      clueTypes: [],
+      clueOperations: [],
+      clueKinds: [],
+      cluePredicates: [],
+      clueMatch: "any",
+      answerMeanings: dimension === "answer_meaning" ? [value] : [],
+      answerFormats: dimension === "answer_format" ? [value] : [],
       steps: [],
       offset: 0,
     }));
@@ -599,6 +604,7 @@ export default function App() {
       clueTypes,
       clueOperations: [],
       clueKinds: [],
+      cluePredicates: [],
       clueMatch: "exact",
       answerMeanings: [],
       answerFormats: [],
@@ -617,6 +623,7 @@ export default function App() {
       clueTypes: [],
       clueOperations: [],
       clueKinds: [],
+      cluePredicates: [],
       clueMatch: "any",
       answerMeanings: [],
       answerFormats: [],
@@ -634,6 +641,7 @@ export default function App() {
       clueTypes: [],
       clueOperations: [],
       clueKinds: [],
+      cluePredicates: [],
       clueMatch: "any",
       answerMeanings: [],
       answerFormats: [],
@@ -837,8 +845,8 @@ export default function App() {
           <CoverageView
             coverage={coverage}
             support={supportTable}
-            onOpenCell={openCoverageCell}
-            onOpenClueKind={openClueKind}
+            onOpenPredicate={openPredicate}
+            onOpenAnswer={openAnswer}
             onOpenClueCombination={openClueCombination}
             onOpenTask={openCoverageTask}
             onOpenSupport={() => chooseView("support")}

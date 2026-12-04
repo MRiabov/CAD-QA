@@ -39,7 +39,9 @@ gate. No external benchmark set is supplied: it is a P1 input.
 - `prompt_sha256` matches the test's recomputation from `prompt` for every row,
   and the answer-freedom scan records, but does not refuse, a row whose authored
   prompt prints the answer (`DS-ADR-29`);
-- `clue_types` equals the clue type sequence of `clue_reduction_form_profile`;
+- `clue_types` equals the clue type sequence of `clue_reduction_form_profile`,
+  and `clue_operations` has the same length and order with every entry in the
+  closed clue-operation vocabulary;
 - every multiple-choice row has at least five entries, labels contiguous from
   `A`, candidates non-empty and distinct, `gold_answer.label` among the labels,
   and, when the evidence answer is text, that label's candidate equal to
@@ -160,7 +162,8 @@ the manifest-last rule before `05` exists.
 
 - `test_05_missing_column` — a release table without
   `clue_reduction_form_profile` blocks and names the column; no manifest is
-  written.
+  written. The same test covers a `clue_operations` sequence that does not
+  match the clue count.
 - `test_05_count_mismatch` — a step with 10 entering, 8 leaving, and 1 failure
   blocks and names the step and the three counts, because a failure row cannot
   report its own absence.
@@ -171,11 +174,15 @@ the manifest-last rule before `05` exists.
   support table, and no ledgers exports, and a non-zero `graph_completeness`
   count still blocks. The same inputs with `validation_mode: full` block as
   missing required inputs.
-- `test_05_review_gate` — a task review sample missing one answer format
-  blocks, and a `defect` verdict records its note and blocks. A `pending`
-  verdict is not an approval, a review whose `(definition_sha256,
-  prompt_sha256)` key no longer matches the release row does not cover it, and a
-  later pass supersedes an earlier defect for the same key.
+- `test_05_review_gate` — a release missing one answer format, one answer
+  meaning, or one review predicate blocks, and a `defect` verdict records its
+  note and blocks. A `pending` verdict is not an approval, a review whose
+  `(definition_sha256, prompt_sha256)` key no longer matches the release row
+  does not cover it, and a later pass supersedes an earlier defect for the same
+  key. One pass covers every predicate and answer value the task carries, and
+  two tasks at the same step count need no review tier beyond the one predicate
+  and answer value they share. A row with no clue requires only the `none`
+  predicate.
 - `test_05_skipped_review_gate` — a `full` policy with `review_gate: skipped`
   runs its check rows and exports with no task review or residual ledger, writes
   the derived absence ledger, and records its hash with null review and residual

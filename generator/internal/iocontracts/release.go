@@ -64,6 +64,7 @@ type ReleaseRow struct {
 	TargetCategory           TargetCategory           `parquet:"target_category"`
 	ClueTypes                []ClueType               `parquet:"clue_types"`
 	ClueReductionFormProfile []ClueReductionFormEntry `parquet:"clue_reduction_form_profile"`
+	ClueOperations           []ClueOperation          `parquet:"clue_operations"`
 	AnswerFormat             AnswerFormat             `parquet:"answer_format"`
 	Choices                  []ReleaseChoice          `parquet:"choices"`
 	AnswerMeaning            AnswerMeaning            `parquet:"answer_meaning"`

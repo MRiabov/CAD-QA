@@ -457,6 +457,29 @@ func project(
 	for _, entry := range definition.ClueReductionFormProfile {
 		clueTypes = append(clueTypes, entry.ClueType)
 	}
+	if len(definition.TaskClues) != len(definition.ClueReductionFormProfile) {
+		return iocontracts.ReleaseRow{}, fmt.Errorf(
+			"definition %s has %d task clues but %d clue reduction form entries",
+			definition.TaskID, len(definition.TaskClues), len(definition.ClueReductionFormProfile),
+		)
+	}
+	clueOperations := make([]iocontracts.ClueOperation, 0, len(definition.TaskClues))
+	for index, clue := range definition.TaskClues {
+		if clue.ClueType != definition.ClueReductionFormProfile[index].ClueType {
+			return iocontracts.ReleaseRow{}, fmt.Errorf(
+				"definition %s clue %s is out of clue reduction form order",
+				definition.TaskID, clue.ClueID,
+			)
+		}
+		operation := iocontracts.OperationOf(clue.Check)
+		if operation == "" {
+			return iocontracts.ReleaseRow{}, fmt.Errorf(
+				"definition %s clue %s has no clue operation",
+				definition.TaskID, clue.ClueID,
+			)
+		}
+		clueOperations = append(clueOperations, operation)
+	}
 	choices := make([]iocontracts.ReleaseChoice, 0, len(definition.ChoicePool))
 	if definition.AnswerFormat == iocontracts.FormatMultipleChoice {
 		for index, entry := range definition.ChoicePool {
@@ -492,6 +515,7 @@ func project(
 		TargetCategory:           definition.TargetCategory,
 		ClueTypes:                clueTypes,
 		ClueReductionFormProfile: definition.ClueReductionFormProfile,
+		ClueOperations:           clueOperations,
 		AnswerFormat:             definition.AnswerFormat,
 		Choices:                  choices,
 		AnswerMeaning:            definition.AnswerMeaning,

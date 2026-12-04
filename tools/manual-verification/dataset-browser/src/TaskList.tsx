@@ -23,15 +23,22 @@ interface TaskListProps {
 }
 
 function QueueMeta({ entry }: { entry: ReviewQueueEntry }) {
-  const cell = entry.cell;
+  const primary =
+    entry.predicate !== null
+      ? `${entry.predicate.clue_type} · ${entry.predicate.clue_operation}${
+          entry.predicate.clue_reduction_form === null
+            ? ""
+            : ` · ${entry.predicate.clue_reduction_form}`
+        }`
+      : entry.answer_gaps.length > 0
+        ? entry.answer_gaps
+            .map((gap) => `${gap.dimension.replace("_", " ")}: ${gap.value}`)
+            .join(" · ")
+        : "no gap";
   return (
     <span className="task-card-queue">
-      <span className="queue-cell">
-        {cell.clue_type} · {cell.answer_meaning} · {cell.answer_format} · step {entry.tier}
-      </span>
-      <span className="queue-reason">
-        {entry.coverage_gap ? "coverage gap" : entry.reason.replaceAll("_", " ")}
-      </span>
+      <span className="queue-cell">{primary}</span>
+      <span className="queue-reason">{entry.reason.replaceAll("_", " ")}</span>
     </span>
   );
 }
@@ -123,28 +130,35 @@ export function TaskList({
   const first = count === 0 ? 0 : query.offset + 1;
   const last = query.offset + count;
   const gold = facets?.input_kind === "gold";
-  const cellFilter =
-    query.clueKinds.length === 0 &&
-    query.clueTypes.length === 1 &&
-    query.answerMeanings.length === 1 &&
-    query.answerFormats.length === 1 &&
-    query.steps.length === 1;
-  const cellParts = cellFilter
-    ? [
-        `step ${query.steps[0]}`,
-        query.clueTypes[0],
-        query.answerMeanings[0],
-        query.answerFormats[0],
-      ]
-    : [];
+  const predicateFilter = query.cluePredicates.length > 0;
+  const predicateLabel = query.cluePredicates
+    .map((value) => {
+      const [clueType, clueOperation, clueReductionForm] = value.split(":");
+      return [clueType, clueOperation, clueReductionForm || null]
+        .filter((part): part is string => part !== null && part !== "")
+        .join(" · ");
+    })
+    .join(", ");
   const kindFilter = query.clueKinds.length > 0;
   const kindLabel = query.clueKinds.map((value) => value.replace(":", " · ")).join(", ");
   const combinationFilter =
-    !cellFilter && !kindFilter && query.clueTypes.length > 0 && query.clueMatch === "exact";
+    !predicateFilter &&
+    !kindFilter &&
+    query.clueTypes.length > 0 &&
+    query.clueMatch === "exact";
   const combinationLabel =
     query.clueTypes.length === 1 && query.clueTypes[0] === "none"
       ? "no clue"
       : query.clueTypes.join(" + ");
+  const answerMeaningFilter =
+    query.answerMeanings.length === 1 && query.answerFormats.length === 0;
+  const answerFormatFilter =
+    query.answerFormats.length === 1 && query.answerMeanings.length === 0;
+  const answerLabel = answerMeaningFilter
+    ? `meaning: ${query.answerMeanings[0]}`
+    : answerFormatFilter
+      ? `format: ${query.answerFormats[0]}`
+      : "";
 
   return (
     <section className="task-list">
@@ -166,7 +180,7 @@ export function TaskList({
             disabled={facets === null || !facets.review_queue_enabled}
             title={
               facets?.review_queue_reason ??
-              (gold ? "Unreviewed records first" : "Order by coverage gap")
+              (gold ? "Unreviewed records first" : "Order by predicate and answer gap")
             }
             onClick={onToggleQueue}
           >
@@ -188,9 +202,17 @@ export function TaskList({
         </div>
       </div>
 
-      {cellFilter ? (
+      {predicateFilter ? (
         <div className="cell-chip">
-          <span>Cell: {cellParts.join(" · ")}</span>
+          <span>Predicate: {predicateLabel}</span>
+          <button type="button" onClick={onClearCell}>
+            Clear
+          </button>
+        </div>
+      ) : null}
+      {answerMeaningFilter || answerFormatFilter ? (
+        <div className="cell-chip">
+          <span>Answer {answerLabel}</span>
           <button type="button" onClick={onClearCell}>
             Clear
           </button>

@@ -539,7 +539,7 @@ tools/manual-verification/
   task_scene.py                            exists; typed scene payload, clue colours, labels, and CadQuery tessellation
   task_geometry.py                         exists; entity fingerprints, centres, and the real-corner predicate
   task_bindings.py                         exists; task definitions, CAD graph entities, and clue-bound entity bindings
-  task_review_queue.py                     exists; the review-cell matrix and coverage-gap queue
+  task_review_queue.py                     exists; predicate and answer-type coverage and the review queue
   task_ledgers.py                          exists; typed read-only absence and geometry residual ledger views
   dataset-browser/                         exists; Vite+ frontend: task list, review queue, Other views, 3D stage, detail panel
   reproduce.py                             exists; the defaulted quickstart, dev-sample, eval, review, verify, and prepare-pool commands

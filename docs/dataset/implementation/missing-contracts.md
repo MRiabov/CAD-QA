@@ -798,10 +798,11 @@ closed in the 2026-11-25 benchmark-program-set pass.
   A miss blocks export until the owner accepts it into `known_misses`; a bound
   that coverage makes impossible is `infeasible` rather than a miss. The
   conditional release share is one implementation, called by `03a` and `05`.
-- `MC-38` — the release table carries `clue_reduction_form_profile`, and
-  `support/` carries five tables including `clue-reduction-form-by-step.json`.
-  `04` copies it from the definition, and `05` reads it for clue reduction form
-  coverage.
+- `MC-38` — the release table carries `clue_reduction_form_profile` and
+  `clue_operations`, and `support/` carries five tables including
+  `clue-reduction-form-by-step.json`. `04` copies the clue reduction form
+  profile and projects the operations from `task_clues[].check`, and `05` reads
+  both for clue reduction form coverage and the review gate.
 - `MC-46` — dissolved. The census is a typed function of the graph, not an
   artifact: `03a` derives it and stores the union per family in
   `family_profiles`, `03b` derives it per program, and `03c` reads the plan.

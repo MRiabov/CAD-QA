@@ -139,6 +139,7 @@ class ReleaseRow(BaseModel):
     target_category: str = Field(min_length=1)
     clue_types: list[str] = Field(default_factory=list)
     clue_reduction_form_profile: list[ClueReductionForm] = Field(default_factory=list)
+    clue_operations: list[str] = Field(default_factory=list)
     answer_format: str = Field(min_length=1)
     answer_meaning: str = Field(min_length=1)
     geometry_required: bool
@@ -224,6 +225,7 @@ class TaskRow(BaseModel):
     definition_sha256: str | None = Field(default=None, min_length=64, max_length=64)
     clue_types: list[str] = Field(default_factory=list)
     clue_operations: list[str] = Field(default_factory=list)
+    clue_reduction_form_profile: list[ClueReductionForm] = Field(default_factory=list)
     clue_kinds: list[ClueKind] = Field(default_factory=list)
     program_family: str | None = Field(default=None, min_length=1)
     geometry_required: bool | None = Field(default=None)
@@ -677,6 +679,14 @@ def to_task_row(row: ReleaseRow) -> TaskRow:
         prompt=row.prompt,
         prompt_sha256=row.prompt_sha256,
         clue_types=list(row.clue_types),
+        clue_operations=list(row.clue_operations),
+        clue_reduction_form_profile=list(row.clue_reduction_form_profile),
+        clue_kinds=[
+            ClueKind(clue_type=clue_type, clue_operation=clue_operation)
+            for clue_type, clue_operation in zip(
+                row.clue_types, row.clue_operations, strict=False
+            )
+        ],
         program_family=row.cadevolve_program_family_id,
         geometry_required=row.geometry_required,
         choices=row.choices,

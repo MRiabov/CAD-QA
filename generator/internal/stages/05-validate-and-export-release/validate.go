@@ -125,6 +125,14 @@ func validateRow(row iocontracts.ReleaseRow) error {
 			return fmt.Errorf("clue_types does not match clue_reduction_form_profile")
 		}
 	}
+	if len(row.ClueOperations) != len(row.ClueTypes) {
+		return fmt.Errorf("clue_operations does not match clue_types")
+	}
+	for _, operation := range row.ClueOperations {
+		if !iocontracts.IsClueOperation(operation) {
+			return fmt.Errorf("clue_operations carries an unknown operation %q", operation)
+		}
+	}
 	return validateChoices(row)
 }
 

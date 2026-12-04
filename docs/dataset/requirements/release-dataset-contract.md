@@ -378,6 +378,7 @@ it from there when it needs to recheck uniqueness.
 | `target_category` | enum | yes | Task target category. | `TaskDefinition.target_category` |
 | `clue_types` | list of enum | yes | Ordered task clue types; empty for a task with no task clue. | The clue type sequence of `clue_reduction_form_profile` |
 | `clue_reduction_form_profile` | list of struct `{clue_type, clue_reduction_form}` | yes | Ordered clue type and clue reduction form of every task clue, one entry per `clue_types` entry. `clue_reduction_form` is null for a clue that carries no reference (`DS-REQ-19`). | `TaskDefinition.clue_reduction_form_profile` |
+| `clue_operations` | list of enum | yes | Ordered clue operation of every task clue, one entry per `clue_types` entry. The release review gate and the evaluation report read it as the predicate slice; it is empty exactly when `clue_types` is empty. | The clue operation of `TaskDefinition.task_clues[].check` |
 | `answer_format` | enum | yes | Format the LLM model must return. | `TaskDefinition.answer_format` |
 | `choices` | list of struct `{label, candidate}`, both strings | yes | The multiple-choice pool: the position label and the description the prompt shows for that option. An identity choice's `candidate` is that rendered, measure-qualified centroid description, never the entity ID. Empty for every other answer format. | `TaskDefinition.choice_pool`, label and choice description |
 | `answer_meaning` | enum | yes | What the answer is about. | `TaskDefinition.answer_meaning` |
@@ -400,9 +401,10 @@ definitions already produced them, and a second serializer could format a number
 differently. `04` has no serializer for an answer value.
 
 `clue_types` is the clue type sequence of `clue_reduction_form_profile`, not a
-second derivation from `task_clues`. The two columns then cannot disagree, and
-`05` validate and export release still checks them, because a release file can
-be corrupted after it is written.
+second derivation from `task_clues`. `clue_operations` is the operation sequence
+of the same `task_clues`, so all three columns have the same length and order.
+The three columns then cannot disagree, and `05` validate and export release
+still checks them, because a release file can be corrupted after it is written.
 
 `prompt_sha256` is SHA-256 over the UTF-8 bytes of the `prompt` string, with no
 normalization and no added trailing newline. A consumer that normalizes the

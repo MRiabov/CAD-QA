@@ -406,17 +406,22 @@ export interface SupportTableView {
   reasons: SupportReasonCount[];
 }
 
-export interface ReviewCell {
+export interface ReviewPredicate {
   clue_type: string;
-  answer_meaning: string;
-  answer_format: string;
-  task_reasoning_step_count: number;
+  clue_operation: string;
+  clue_reduction_form: string | null;
+}
+
+export type AnswerDimension = "answer_meaning" | "answer_format";
+
+export interface ReviewAnswerGap {
+  dimension: AnswerDimension;
+  value: string;
 }
 
 export type ReviewQueueReason =
-  | "coverage_gap"
-  | "tier_target"
-  | "step_order"
+  | "predicate_gap"
+  | "answer_gap"
   | "stable_order"
   | "unreviewed"
   | "rejected"
@@ -425,8 +430,8 @@ export type ReviewQueueReason =
 
 export interface ReviewQueueEntry {
   task: TaskSummary;
-  cell: ReviewCell;
-  tier: number;
+  predicate: ReviewPredicate | null;
+  answer_gaps: ReviewAnswerGap[];
   verdict: ReviewVerdict;
   reviewed_at: string | null;
   coverage_gap: boolean;
@@ -440,8 +445,8 @@ export interface ReviewQueuePage {
   entries: ReviewQueueEntry[];
 }
 
-export interface ReviewCellProgress {
-  cell: ReviewCell;
+export interface ReviewPredicateProgress {
+  predicate: ReviewPredicate;
   task_count: number;
   pass_count: number;
   pending_count: number;
@@ -449,13 +454,8 @@ export interface ReviewCellProgress {
   covered: boolean;
 }
 
-export interface ClueKind {
-  clue_type: string;
-  clue_operation: string;
-}
-
-export interface ClueKindProgress {
-  clue_kind: ClueKind;
+export interface ReviewValueProgress {
+  value: string;
   task_count: number;
   pass_count: number;
   pending_count: number;
@@ -472,16 +472,9 @@ export interface ClueCombinationProgress {
   covered: boolean;
 }
 
-export interface ReviewTierProgress {
-  step: number;
-  task_count: number;
-  pass_count: number;
-  target: number;
-}
-
 export interface ReviewDefect {
   task: TaskSummary;
-  cells: ReviewCell[];
+  predicates: ReviewPredicate[];
   note: string | null;
   reviewer: string;
   reviewed_at: string;
@@ -490,14 +483,16 @@ export interface ReviewDefect {
 export interface ReviewCoverage {
   available: boolean;
   reason: string | null;
-  cell_total: number;
-  cell_covered: number;
-  cells: ReviewCellProgress[];
-  tiers: ReviewTierProgress[];
+  predicate_total: number;
+  predicate_covered: number;
+  predicates: ReviewPredicateProgress[];
+  answer_meaning_total: number;
+  answer_meaning_covered: number;
+  answer_meanings: ReviewValueProgress[];
+  answer_format_total: number;
+  answer_format_covered: number;
+  answer_formats: ReviewValueProgress[];
   defects: ReviewDefect[];
-  clue_kind_total: number;
-  clue_kind_covered: number;
-  clue_kinds: ClueKindProgress[];
   clue_combination_total: number;
   clue_combination_covered: number;
   clue_combinations: ClueCombinationProgress[];

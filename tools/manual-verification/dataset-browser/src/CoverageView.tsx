@@ -1,18 +1,18 @@
 import type {
+  AnswerDimension,
   ClueCombinationProgress,
-  ClueKind,
-  ClueKindProgress,
-  ReviewCell,
-  ReviewCellProgress,
   ReviewCoverage,
+  ReviewPredicate,
+  ReviewPredicateProgress,
+  ReviewValueProgress,
   SupportTableView,
 } from "./types";
 
 interface CoverageViewProps {
   coverage: ReviewCoverage | null;
   support: SupportTableView | null;
-  onOpenCell: (cell: ReviewCell) => void;
-  onOpenClueKind: (kind: ClueKind) => void;
+  onOpenPredicate: (predicate: ReviewPredicate) => void;
+  onOpenAnswer: (dimension: AnswerDimension, value: string) => void;
   onOpenClueCombination: (clueTypes: string[]) => void;
   onOpenTask: (taskId: string) => void;
   onOpenSupport: () => void;
@@ -26,13 +26,12 @@ interface ProgressCounts {
   covered: boolean;
 }
 
-function cellLabel(cell: ReviewCell): string {
-  return `${cell.clue_type} · ${cell.answer_meaning} · ${cell.answer_format}`;
-}
-
-function clueKindLabel(kind: ClueKind): string {
-  if (kind.clue_type === "none" && kind.clue_operation === "none") return "no clue";
-  return `${kind.clue_type} · ${kind.clue_operation}`;
+function predicateLabel(predicate: ReviewPredicate): string {
+  if (predicate.clue_type === "none") return "no clue";
+  const base = `${predicate.clue_type} · ${predicate.clue_operation}`;
+  return predicate.clue_reduction_form === null
+    ? base
+    : `${base} · ${predicate.clue_reduction_form}`;
 }
 
 function clueCombinationLabel(clueTypes: string[]): string {
@@ -79,35 +78,43 @@ function CoverageRow({
   );
 }
 
-function CellRow({ progress, onOpen }: { progress: ReviewCellProgress; onOpen: () => void }) {
-  return (
-    <CoverageRow
-      label={cellLabel(progress.cell)}
-      progress={progress}
-      title="Open the review queue filtered to this cell"
-      onOpen={onOpen}
-    />
-  );
-}
-
-function ClueKindRow({
+function PredicateRow({
   progress,
   onOpen,
 }: {
-  progress: ClueKindProgress;
+  progress: ReviewPredicateProgress;
   onOpen: () => void;
 }) {
   return (
     <CoverageRow
-      label={clueKindLabel(progress.clue_kind)}
+      label={predicateLabel(progress.predicate)}
       progress={progress}
-      title="Open the review queue filtered to this clue kind"
+      title="Open the tasks that carry this review predicate"
       onOpen={onOpen}
     />
   );
 }
 
-function ClueCombinationRow({
+function ValueRow({
+  progress,
+  dimension,
+  onOpen,
+}: {
+  progress: ReviewValueProgress;
+  dimension: AnswerDimension;
+  onOpen: () => void;
+}) {
+  return (
+    <CoverageRow
+      label={progress.value}
+      progress={progress}
+      title={`Open the tasks with this ${dimension.replace("_", " ")}`}
+      onOpen={onOpen}
+    />
+  );
+}
+
+function CombinationRow({
   progress,
   onOpen,
 }: {
@@ -118,7 +125,7 @@ function ClueCombinationRow({
     <CoverageRow
       label={clueCombinationLabel(progress.clue_types)}
       progress={progress}
-      title="Open the review queue filtered to exactly this clue combination"
+      title="Open the tasks with exactly this clue combination"
       onOpen={onOpen}
     />
   );
@@ -127,8 +134,8 @@ function ClueCombinationRow({
 export function CoverageView({
   coverage,
   support,
-  onOpenCell,
-  onOpenClueKind,
+  onOpenPredicate,
+  onOpenAnswer,
   onOpenClueCombination,
   onOpenTask,
   onOpenSupport,
@@ -151,16 +158,14 @@ export function CoverageView({
     );
   }
 
-  const steps = [
-    ...new Set(coverage.cells.map((item) => item.cell.task_reasoning_step_count)),
-  ].sort((left, right) => left - right);
-
   return (
     <section className="coverage">
       <header className="coverage-head">
         <h2>Review coverage</h2>
         <span className="coverage-summary">
-          {coverage.cell_covered} / {coverage.cell_total} cells covered
+          {coverage.predicate_covered} / {coverage.predicate_total} predicates ·{" "}
+          {coverage.answer_meaning_covered} / {coverage.answer_meaning_total} meanings ·{" "}
+          {coverage.answer_format_covered} / {coverage.answer_format_total} formats
         </span>
         <span className={`coverage-gate ${coverage.blocked ? "blocked" : "clear"}`}>
           {coverage.blocked ? "gate blocked" : "gate satisfied"}
@@ -186,7 +191,8 @@ export function CoverageView({
             {coverage.defects.length === 1 ? "" : "s"} blocking the export
           </h3>
           <p className="coverage-note">
-            A defect is a fix, not a review. It blocks even when another task covers the same cell.
+            A defect is a fix, not a review. It blocks even when another task covers
+            the same predicate or answer value.
           </p>
           {coverage.defects.map((defect) => (
             <button
@@ -199,9 +205,9 @@ export function CoverageView({
               <span className="defect-task">{defect.task.task_id}</span>
               <span className="defect-note">{defect.note ?? "(no note recorded)"}</span>
               <span className="defect-cells">
-                {defect.cells.length === 0
-                  ? "no required cell"
-                  : defect.cells.map(cellLabel).join("; ")}
+                {defect.predicates.length === 0
+                  ? "no predicate"
+                  : defect.predicates.map(predicateLabel).join("; ")}
               </span>
             </button>
           ))}
@@ -210,95 +216,89 @@ export function CoverageView({
 
       <section className="coverage-clue">
         <h3>
-          Clue review
+          Predicates
           <span className="coverage-step-count">
-            advisory · {coverage.clue_kind_covered} / {coverage.clue_kind_total} kinds ·{" "}
-            {coverage.clue_combination_covered} / {coverage.clue_combination_total}{" "}
-            combinations
+            export gate · {coverage.predicate_covered} /{" "}
+            {coverage.predicate_total} covered
           </span>
         </h3>
         <p className="coverage-note">
-          Clue coverage reads the same verdicts as the cells. It is advisory: the
-          export gate stays the required answer cells, the tier targets, and the
-          defect tasks.
+          A review predicate is one clue's type, operation, and reduction form. One
+          current pass covers every predicate the task carries; the task reasoning
+          step count is not a review dimension.
         </p>
-
-        <h4>Clue kinds</h4>
-        {coverage.clue_kinds.length === 0 ? (
-          <p className="empty">No clue kind is present in this release.</p>
+        {coverage.predicates.length === 0 ? (
+          <p className="empty">No review predicate is present in this release.</p>
         ) : (
-          coverage.clue_kinds.map((item) => (
-            <ClueKindRow
-              key={`${item.clue_kind.clue_type}|${item.clue_kind.clue_operation}`}
+          coverage.predicates.map((item) => (
+            <PredicateRow
+              key={`${item.predicate.clue_type}|${item.predicate.clue_operation}|${item.predicate.clue_reduction_form ?? ""}`}
               progress={item}
-              onOpen={() => onOpenClueKind(item.clue_kind)}
-            />
-          ))
-        )}
-
-        <h4>Clue combinations</h4>
-        {coverage.clue_combinations.length === 0 ? (
-          <p className="empty">No clue combination is present in this release.</p>
-        ) : (
-          coverage.clue_combinations.map((item) => (
-            <ClueCombinationRow
-              key={item.clue_types.join("|")}
-              progress={item}
-              onOpen={() => onOpenClueCombination(item.clue_types)}
+              onOpen={() => onOpenPredicate(item.predicate)}
             />
           ))
         )}
       </section>
 
-      <section className="coverage-cells">
+      <section className="coverage-clue">
         <h3>
-          Answer cells
+          Answer types
           <span className="coverage-step-count">
-            export gate · {coverage.cell_covered} / {coverage.cell_total} covered
+            export gate · {coverage.answer_meaning_covered} /{" "}
+            {coverage.answer_meaning_total} meanings ·{" "}
+            {coverage.answer_format_covered} / {coverage.answer_format_total}{" "}
+            formats
           </span>
         </h3>
         <p className="coverage-note">
-          The export gate uses these answer cells, the 6–10 tier targets, and the
-          defect tasks. Steps group the cells for display.
+          Every distinct answer meaning and answer format needs one current pass.
+          The two lists are independent, not a cross product.
         </p>
 
-        {steps.map((step) => {
-          const cells = coverage.cells.filter(
-            (item) => item.cell.task_reasoning_step_count === step,
-          );
-          const covered = cells.filter((item) => item.covered).length;
-          return (
-            <section className="coverage-step" key={step}>
-              <h4>
-                Step {step}
-                <span className="coverage-step-count">
-                  {covered} / {cells.length} cells
-                </span>
-              </h4>
-              {cells.map((item) => (
-                <CellRow
-                  key={`${item.cell.clue_type}|${item.cell.answer_meaning}|${item.cell.answer_format}|${item.cell.task_reasoning_step_count}`}
-                  progress={item}
-                  onOpen={() => onOpenCell(item.cell)}
-                />
-              ))}
-            </section>
-          );
-        })}
+        <h4>Answer meanings</h4>
+        {coverage.answer_meanings.map((item) => (
+          <ValueRow
+            key={`meaning|${item.value}`}
+            progress={item}
+            dimension="answer_meaning"
+            onOpen={() => onOpenAnswer("answer_meaning", item.value)}
+          />
+        ))}
 
-        {coverage.tiers.length === 0 ? null : (
-          <section className="coverage-tiers">
-            <h4>Tier targets</h4>
-            {coverage.tiers.map((tier) => (
-              <div className="tier-row" key={tier.step}>
-                <span>Step {tier.step}</span>
-                <progress value={tier.pass_count} max={Math.max(1, tier.target)} />
-                <span>
-                  {tier.pass_count} / {tier.target} passes
-                </span>
-              </div>
-            ))}
-          </section>
+        <h4>Answer formats</h4>
+        {coverage.answer_formats.map((item) => (
+          <ValueRow
+            key={`format|${item.value}`}
+            progress={item}
+            dimension="answer_format"
+            onOpen={() => onOpenAnswer("answer_format", item.value)}
+          />
+        ))}
+      </section>
+
+      <section className="coverage-clue">
+        <h3>
+          Clue combinations
+          <span className="coverage-step-count">
+            advisory · {coverage.clue_combination_covered} /{" "}
+            {coverage.clue_combination_total} covered
+          </span>
+        </h3>
+        <p className="coverage-note">
+          The exact set of clue types one task carries. This is a composition view
+          for finding faulty chains; the predicate and answer rows above are the
+          gate.
+        </p>
+        {coverage.clue_combinations.length === 0 ? (
+          <p className="empty">No clue combination is present in this release.</p>
+        ) : (
+          coverage.clue_combinations.map((item) => (
+            <CombinationRow
+              key={item.clue_types.join("|")}
+              progress={item}
+              onOpen={() => onOpenClueCombination(item.clue_types)}
+            />
+          ))
         )}
       </section>
     </section>

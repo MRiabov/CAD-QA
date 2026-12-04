@@ -23,6 +23,7 @@ function activeFilterCount(query: TaskQuery): number {
     query.clueTypes.length +
     query.clueOperations.length +
     query.clueKinds.length +
+    query.cluePredicates.length +
     query.steps.length +
     query.reviewStates.length +
     query.programFamilies.length +
@@ -50,6 +51,7 @@ function clearedFilters(query: TaskQuery): TaskQuery {
     clueTypes: [],
     clueOperations: [],
     clueKinds: [],
+    cluePredicates: [],
     clueMatch: "any",
     clueCountMin: "",
     clueCountMax: "",

@@ -33,6 +33,7 @@ func fullExportRow() iocontracts.ReleaseRow {
 		ClueReductionFormProfile: []iocontracts.ClueReductionFormEntry{
 			{ClueType: iocontracts.ClueProperty},
 		},
+		ClueOperations:      []iocontracts.ClueOperation{iocontracts.OperationArea},
 		AnswerFormat:        iocontracts.FormatNumber,
 		AnswerMeaning:       iocontracts.AnswerArea,
 		GeometryRequired:    true,
@@ -354,8 +355,8 @@ func TestRunFullExportBlocksWithoutAReviewPass(t *testing.T) {
 		}(),
 	})
 	_, err := Run(context.Background(), input)
-	if err == nil || !strings.Contains(err.Error(), "missing pass for step_1/property") {
-		t.Fatalf("full export error = %v, want the missing review cell", err)
+	if err == nil || !strings.Contains(err.Error(), "missing pass for predicate property/area") {
+		t.Fatalf("full export error = %v, want the missing review predicate", err)
 	}
 	manifests, globErr := filepath.Glob(filepath.Join(input.ReleaseRoot, "*", "manifest.json"))
 	if globErr != nil {

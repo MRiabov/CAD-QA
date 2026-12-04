@@ -104,5 +104,5 @@ uv run pytest -q eval/tests
   are not automated yet.
 - The sandbox limits each command, not the run as a whole: there is no aggregate
   cgroup memory or process-count cap yet.
-- The predicate/operation report slice is absent until the release carries
-  `clue_operations` or a sidecar provides them.
+- The predicate/operation report slice reads the release's `clue_operations`
+  column; a legacy release without it reports the slice as missing.

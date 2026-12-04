@@ -41,6 +41,10 @@ column, so it is written once.
 
 - Copy the definition fields unchanged, including `clue_reduction_form_profile`,
   which `05` validate and export release reads for clue reduction form coverage.
+- Derive `clue_operations` from `task_clues[].check` in the same order, so the
+  release carries the clue operation sequence the review gate and the evaluation
+  report read. A clue with no operation is a projection defect, not an empty
+  entry.
 - Copy `definition_sha256` unchanged. `05` joins the task review ledger on it,
   so the review gate can tell that the definition the reviewer saw is the one
   the release row projects (`MC-115`).
@@ -67,7 +71,8 @@ column, so it is written once.
   recomputes an answer value.
 - Compute `prompt_sha256` over the `prompt` UTF-8 bytes after rendering.
 - Derive `clue_types` from `clue_reduction_form_profile`, so the two columns
-  cannot disagree.
+  cannot disagree. Check that `task_clues` and the clue reduction form profile
+  have the same length and clue type order before writing either sequence.
 - Copy `answer_sha256`. Do not recompute it: it covers a fixed set of answer
   fields in a canonical form, and a second implementation would make a mismatch
   ambiguous between a changed answer column and two serializers that drifted.

@@ -44,7 +44,6 @@ from task_release import (
     load_release_rows,
 )
 from task_review_queue import ReviewQueue
-from task_support import load_support_table
 
 PROGRAM = """import cadquery as cq
 
@@ -208,6 +207,8 @@ def write_release(
     *,
     tasks: tuple[tuple[str, str, str, str, str, str, str], ...] = TASKS,
     clue_types: list[list[str]] | None = None,
+    clue_operations: list[list[str]] | None = None,
+    clue_reduction_form_profile: list[list[dict[str, str | None]]] | None = None,
     answer_formats: list[str] | None = None,
     steps: list[int] | None = None,
     answers: list[dict[str, Any]] | None = None,
@@ -215,6 +216,8 @@ def write_release(
     families: list[str] | None = None,
 ) -> None:
     clue_types = clue_types or [[] for _ in tasks]
+    clue_operations = clue_operations or [[] for _ in tasks]
+    clue_reduction_form_profile = clue_reduction_form_profile or [[] for _ in tasks]
     answer_formats = answer_formats or ["number" for _ in tasks]
     steps = steps or [1, 2, 3][: len(tasks)]
     answers = answers or [{"kind": "number", "number_text": task[6]} for task in tasks]
@@ -255,8 +258,9 @@ def write_release(
             "target_category": [task[3] for task in tasks],
             "clue_types": pa.array(clue_types, type=pa.list_(pa.string())),
             "clue_reduction_form_profile": pa.array(
-                [[] for _ in tasks], type=pa.list_(clue_reduction)
+                clue_reduction_form_profile, type=pa.list_(clue_reduction)
             ),
+            "clue_operations": pa.array(clue_operations, type=pa.list_(pa.string())),
             "answer_format": answer_formats,
             "answer_meaning": [task[4] for task in tasks],
             "geometry_required": geometry_required,
@@ -338,7 +342,9 @@ def write_definitions(
     aggregation_check = pa.struct(
         [("measurement", pa.string()), ("aggregation_kind", pa.string())]
     )
-    provenance_check = pa.struct([("operation", pa.string()), ("source_line", pa.int64())])
+    provenance_check = pa.struct(
+        [("operation", pa.string()), ("source_line", pa.int64())]
+    )
     check = pa.struct(
         [
             ("comparison", comparison),
@@ -780,7 +786,6 @@ def build_queue(
     queue = ReviewQueue(
         load_release_rows(table),
         store,
-        load_support_table(support_path),
         "seed",
     )
     return queue, store, load_release_rows(table)

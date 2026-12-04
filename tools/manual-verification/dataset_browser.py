@@ -74,7 +74,10 @@ from task_filters import (
     str_param,
 )
 from task_ledger_store import LedgerStore
-from task_operations import clue_kinds_of_definition, operations_of_definition
+from task_operations import (
+    clue_kinds_of_definition,
+    operation_profile_of_definition,
+)
 from task_oracle_highlights import oracle_highlights
 from task_oracles import (
     GoldStore,
@@ -109,6 +112,7 @@ from task_review_queue import (
     ReviewQueue,
     ReviewQueuePage,
     clue_kinds_of_row,
+    predicates_of_row,
 )
 from task_scene import SCENE_VERSION, ScenePayload, scene_digest, scene_from_shape
 from task_support import (
@@ -176,8 +180,9 @@ class TaskIndex:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
                 row.definition_sha256 = definition.definition_sha256
-                row.clue_operations = operations_of_definition(definition)
-                row.clue_kinds = clue_kinds_of_definition(definition)
+                if definition.task_clues:
+                    row.clue_operations = operation_profile_of_definition(definition)
+                    row.clue_kinds = clue_kinds_of_definition(definition)
                 row.program_lines = sorted(
                     {
                         clue.check.provenance.program_line
@@ -246,7 +251,7 @@ class TaskIndex:
             ),
             review_queue_enabled=review_queue is not None,
             review_queue_reason=(
-                (queue_reason or "no support table configured")
+                (queue_reason or "review queue unavailable")
                 if review_queue is None
                 else None
             ),
@@ -322,6 +327,18 @@ class TaskIndex:
                 for row in rows
                 if wanted_kinds
                 & {clue_kind.key() for clue_kind in clue_kinds_of_row(row)}
+            ]
+        if filters.clue_predicates:
+            wanted_predicates = set(filters.clue_predicates)
+            rows = [
+                row
+                for row in rows
+                if wanted_predicates
+                & {
+                    f"{predicate.clue_type}:{predicate.clue_operation}:"
+                    f"{predicate.clue_reduction_form or ''}"
+                    for predicate in predicates_of_row(row)
+                }
             ]
         if filters.clue_count_min:
             rows = [
@@ -455,10 +472,12 @@ class TaskIndex:
             return ReviewCoverage(
                 available=False,
                 reason=reason,
-                cell_total=0,
-                cell_covered=0,
-                clue_kind_total=0,
-                clue_kind_covered=0,
+                predicate_total=0,
+                predicate_covered=0,
+                answer_meaning_total=0,
+                answer_meaning_covered=0,
+                answer_format_total=0,
+                answer_format_covered=0,
                 clue_combination_total=0,
                 clue_combination_covered=0,
                 blocked=False,
@@ -979,19 +998,12 @@ def build_queue(
     rows: list[TaskRow],
     review_store: ReviewStore,
     run_dir: Path | None,
-    support: SupportTable | None,
-    support_reason: str | None,
 ) -> tuple[ReviewQueue | None, str | None]:
     """Build the review queue, or name why it is unavailable."""
 
     if not review_store.enabled:
         return None, review_store.reason
-    if support is None:
-        return None, support_reason
-    return (
-        ReviewQueue(rows, review_store, support, release_seed(run_dir)),
-        None,
-    )
+    return ReviewQueue(rows, review_store, release_seed(run_dir)), None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1043,9 +1055,7 @@ def main(argv: list[str] | None = None) -> int:
             graph = GraphIndex(graph_entity_paths(args.graph))
         review_store = build_review_store(args, definitions, run_dir)
         support, support_reason = build_support(args, run_dir)
-        queue, queue_reason = build_queue(
-            rows, review_store, run_dir, support, support_reason
-        )
+        queue, queue_reason = build_queue(rows, review_store, run_dir)
         index = TaskIndex(
             rows,
             args.cache_dir,

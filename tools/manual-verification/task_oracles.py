@@ -34,7 +34,7 @@ from task_oracle_schema import (
     ValueKind,
     render_answer_value,
 )
-from task_release import DiagnosticEntry, TaskRow
+from task_release import ClueReductionForm, DiagnosticEntry, TaskRow
 
 GOLD_SPLIT = "gold"
 GOLD_SUBSET = "oracle"
@@ -210,6 +210,17 @@ def oracle_row(oracle: TaskOracle) -> TaskRow:
         prompt=None,
         clue_types=[clue.value for clue in oracle.covers.clue_types],
         clue_operations=operations_of_oracle(oracle),
+        clue_reduction_form_profile=[
+            ClueReductionForm(
+                clue_type=clue.clue_type.value,
+                clue_reduction_form=(
+                    clue.clue_reduction_form.value
+                    if clue.clue_reduction_form is not None
+                    else None
+                ),
+            )
+            for clue in oracle.clues
+        ],
         clue_kinds=clue_kinds_of_oracle(oracle),
         geometry_required=oracle.task.geometry_required,
         possible_answer_count=oracle.task.possible_answer_count,
