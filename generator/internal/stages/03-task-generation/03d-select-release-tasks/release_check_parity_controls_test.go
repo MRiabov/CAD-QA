@@ -24,7 +24,7 @@ func surplusPool(plan iocontracts.TaskQuotaPlan, surplus int, category iocontrac
 				step:     3,
 				program:  parityProgram(base + index),
 				category: category,
-				meaning:  iocontracts.AnswerArea,
+				meaning:  iocontracts.AnswerAngle,
 				format:   iocontracts.FormatNumber,
 			},
 		))
@@ -88,7 +88,7 @@ func TestBypassedSelectionFailsTheReleaseChecks(t *testing.T) {
 func TestRemovedReleaseCapChangesTheRelease(t *testing.T) {
 	balance, _ := parityPolicy(t)
 	plan := parityPlan(balance)
-	pool := surplusPool(plan, 300, iocontracts.TargetFace)
+	pool := surplusPool(plan, 300, iocontracts.TargetRegion)
 
 	capped := paritySelect(t, plan, pool)
 	for _, row := range capped.Checks {

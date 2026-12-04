@@ -50,7 +50,15 @@ func TestSupportVocabularyIsOneImplementedSet(t *testing.T) {
 	if !has(SupportAnswerMeaning, string(AnswerRank)) {
 		t.Fatalf("the implemented rank meaning has no row")
 	}
-	if !has(SupportAnswerMeaning, string(AnswerMaterialChange)) {
-		t.Fatalf("the implemented material-change meaning has no row")
+	// DS-REQ-54 defers the operation target and its signed effect answers to
+	// P2; the one implemented vocabulary must not advertise them.
+	if has(SupportTargetCategory, string(TargetOperation)) {
+		t.Fatalf("the deferred operation target still has a row")
+	}
+	if has(SupportAnswerMeaning, string(AnswerMaterialChange)) {
+		t.Fatalf("the deferred material-change meaning still has a row")
+	}
+	if has(SupportAnswerMeaning, string(AnswerTopologyChange)) {
+		t.Fatalf("the deferred topology-change meaning still has a row")
 	}
 }

@@ -208,7 +208,6 @@ var p0TargetCategories = []iocontracts.TargetCategory{
 	iocontracts.TargetEdge,
 	iocontracts.TargetVertex,
 	iocontracts.TargetFeature,
-	iocontracts.TargetOperation,
 	iocontracts.TargetCadQueryProfile,
 	iocontracts.TargetRegion,
 	iocontracts.TargetCadQuerySelectorResult,
@@ -244,11 +243,6 @@ func answerMeaningsForCategory(category iocontracts.TargetCategory) []iocontract
 	case iocontracts.TargetFeature:
 		return []iocontracts.AnswerMeaning{
 			iocontracts.AnswerIdentity, iocontracts.AnswerVolume, iocontracts.AnswerRank,
-		}
-	case iocontracts.TargetOperation:
-		return []iocontracts.AnswerMeaning{
-			iocontracts.AnswerIdentity, iocontracts.AnswerMaterialChange,
-			iocontracts.AnswerTopologyChange,
 		}
 	case iocontracts.TargetCadQueryProfile:
 		return []iocontracts.AnswerMeaning{iocontracts.AnswerIdentity, iocontracts.AnswerArea}

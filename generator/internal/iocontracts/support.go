@@ -166,7 +166,6 @@ func SupportVocabulary(scope ImplementationScope) ([]SupportValue, error) {
 func ImplementedSupportVocabulary() []SupportValue {
 	values := []SupportValue{}
 	for _, value := range []TargetCategory{
-		TargetOperation,
 		TargetSolidState,
 		TargetFace,
 		TargetEdge,
@@ -196,8 +195,6 @@ func ImplementedSupportVocabulary() []SupportValue {
 		AnswerMembership,
 		AnswerPosition,
 		AnswerExtent,
-		AnswerMaterialChange,
-		AnswerTopologyChange,
 	} {
 		values = append(values, SupportValue{Dimension: SupportAnswerMeaning, Value: string(value)})
 	}

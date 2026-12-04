@@ -26,7 +26,6 @@ func deriveCensus(graph *graphView) iocontracts.ProgramCapabilityCensus {
 		iocontracts.TargetFace,
 		iocontracts.TargetEdge,
 		iocontracts.TargetVertex,
-		iocontracts.TargetOperation,
 		iocontracts.TargetFeature,
 		iocontracts.TargetCadQueryProfile,
 		iocontracts.TargetRegion,

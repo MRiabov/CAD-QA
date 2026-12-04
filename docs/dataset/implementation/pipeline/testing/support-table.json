@@ -226,51 +226,6 @@
   },
   {
     "dimension": "target_category",
-    "dimension_value": "operation",
-    "task_reasoning_step_count": 1,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
-  },
-  {
-    "dimension": "target_category",
-    "dimension_value": "operation",
-    "task_reasoning_step_count": 2,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "target_category",
-    "dimension_value": "operation",
-    "task_reasoning_step_count": 3,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "target_category",
-    "dimension_value": "operation",
-    "task_reasoning_step_count": 4,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
-  },
-  {
-    "dimension": "target_category",
-    "dimension_value": "operation",
-    "task_reasoning_step_count": 5,
-    "supported": false,
-    "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
-  },
-  {
-    "dimension": "target_category",
     "dimension_value": "region",
     "task_reasoning_step_count": 1,
     "supported": true,
@@ -564,7 +519,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "clue_type",
@@ -573,7 +528,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
+    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
   },
   {
     "dimension": "clue_type",
@@ -1126,51 +1081,6 @@
   },
   {
     "dimension": "answer_meaning",
-    "dimension_value": "material_change",
-    "task_reasoning_step_count": 1,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "material_change",
-    "task_reasoning_step_count": 2,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "material_change",
-    "task_reasoning_step_count": 3,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "material_change",
-    "task_reasoning_step_count": 4,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "material_change",
-    "task_reasoning_step_count": 5,
-    "supported": false,
-    "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
-  },
-  {
-    "dimension": "answer_meaning",
     "dimension_value": "membership",
     "task_reasoning_step_count": 1,
     "supported": true,
@@ -1303,51 +1213,6 @@
     "implementation_scope": "p0",
     "reason_code": null,
     "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "topology_change",
-    "task_reasoning_step_count": 1,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "0f59f204a8a079290f4978f0276beedbd28066e9c837d22097ecd14ae7901979"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "topology_change",
-    "task_reasoning_step_count": 2,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "topology_change",
-    "task_reasoning_step_count": 3,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "02aa1604e85678dcf49c4161762f5e2b1757537161415fe30e95e6bd2c602e0a"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "topology_change",
-    "task_reasoning_step_count": 4,
-    "supported": true,
-    "implementation_scope": "p0",
-    "reason_code": null,
-    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
-  },
-  {
-    "dimension": "answer_meaning",
-    "dimension_value": "topology_change",
-    "task_reasoning_step_count": 5,
-    "supported": false,
-    "implementation_scope": "p0",
-    "reason_code": "no_valid_construction",
-    "witness_program_sha256": null
   },
   {
     "dimension": "answer_meaning",

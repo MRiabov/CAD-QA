@@ -24,7 +24,6 @@ var (
 	paritySteps = []int{1, 2, 3, 4, 5}
 
 	parityCategories = []iocontracts.TargetCategory{
-		iocontracts.TargetOperation,
 		iocontracts.TargetSolidState,
 		iocontracts.TargetFace,
 		iocontracts.TargetEdge,
@@ -43,8 +42,7 @@ var (
 		iocontracts.AnswerMembership,
 		iocontracts.AnswerPosition,
 		iocontracts.AnswerExtent,
-		iocontracts.AnswerMaterialChange,
-		iocontracts.AnswerTopologyChange,
+		iocontracts.AnswerRank,
 	}
 	parityFormats = []iocontracts.AnswerFormat{
 		iocontracts.FormatMultipleChoice,
