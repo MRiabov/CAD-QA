@@ -2,9 +2,9 @@
   "schema_version": 3,
   "golden_id": "box-volume",
   "construction": {
-    "constructor_version": "03b-m2-v1",
+    "constructor_version": "03b-m3-v21",
     "construction_seed": 0,
-    "definition_schema_version": "cadqa-task-v6",
+    "definition_schema_version": "cadqa-task-v7",
     "graph_schema_version": "cadqa-graph-v4"
   },
   "program": {

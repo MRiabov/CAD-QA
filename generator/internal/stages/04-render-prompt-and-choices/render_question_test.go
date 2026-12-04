@@ -1,10 +1,12 @@
 package render_prompt_and_choices
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/MRiabov/CAD-QA/generator/internal/iocontracts"
+	"github.com/MRiabov/CAD-QA/generator/internal/shared"
 )
 
 // questionFixture builds a namespace with one question template and the label
@@ -168,6 +170,41 @@ func TestQuestionNamesTheFinalSolidState(t *testing.T) {
 	}
 	if text := questionText(t, definition, namespace); text != "What is the volume of the final solid state?" {
 		t.Fatalf("question = %q", text)
+	}
+}
+
+// TestQuestionNamesTheAxisAlignedBoundingBox pins that an Extent question
+// names the axis-aligned bounding box, so the box cannot be read as a box in
+// another frame (prompt-content.md section 3).
+func TestQuestionNamesTheAxisAlignedBoundingBox(t *testing.T) {
+	namespace := testDataset(t)
+	definition := iocontracts.TaskDefinition{
+		AnswerMeaning:  iocontracts.AnswerExtent,
+		TargetCategory: iocontracts.TargetSolidState,
+	}
+	if text := questionText(t, definition, namespace); text != "What is the axis-aligned bounding box of the final solid state?" {
+		t.Fatalf("question = %q", text)
+	}
+}
+
+// TestEveryExtentVariantNamesTheAxisAlignedBoundingBox pins both shipped
+// variants, because the render seed can select either one.
+func TestEveryExtentVariantNamesTheAxisAlignedBoundingBox(t *testing.T) {
+	templates, err := shared.LoadPromptTemplates(filepath.Join("..", "..", "..", "config", "prompts.yaml"))
+	if err != nil {
+		t.Fatalf("load prompts: %v", err)
+	}
+	template, ok := templates.Namespaces["dataset"].Templates["dataset.question.extent"]
+	if !ok {
+		t.Fatal("prompts.yaml has no dataset.question.extent template")
+	}
+	if len(template.Variants) == 0 {
+		t.Fatal("dataset.question.extent has no variants")
+	}
+	for _, variant := range template.Variants {
+		if !strings.Contains(variant, "axis-aligned bounding box") {
+			t.Fatalf("extent variant %q does not name the axis-aligned bounding box", variant)
+		}
 	}
 }
 

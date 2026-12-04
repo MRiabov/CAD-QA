@@ -640,6 +640,14 @@ The state scope is `final` in P0 (`DS-REQ-08`). The set is not curated: it is
 whatever the graph holds for that category and state. Breadth is a property of
 the graph, not a construction choice.
 
+The graph does not store a body entity. `03b` derives whether the bound state is
+a multi-body compound from the face `adjacent_to` graph: a solid's face
+adjacency graph is connected, so a state whose faces split into more than one
+connected component holds more than one body. The definition records the result
+as `target_state_multi_body`; the derivation adds no task clue step and changes
+no candidate set. `04` renders the multi-body convention from that field
+(`prompt-content.md` section 1.1).
+
 A scalar target is deferred; no P0 task uses one. The rest of the search is
 unchanged: facts constrain the candidate entity, and `same_answer` compares
 answers.

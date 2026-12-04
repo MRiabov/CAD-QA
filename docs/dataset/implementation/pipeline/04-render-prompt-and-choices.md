@@ -259,8 +259,10 @@ placeholder forms, label tables, and validation rules are in
   and `state_operation`. `final` is `the final solid state`; `intermediate` is
   `the solid state after <operation>`, rendered from the typed operation
   reference. A scope with no phrase stops the render. `convention_note` is
-  filled from `dataset.prompt_shell.region_material_convention` when the prompt
-  names added or removed material, then from
+  filled from `dataset.prompt_shell.multi_body_convention` when the definition's
+  `target_state_multi_body` is true, then from
+  `dataset.prompt_shell.region_material_convention` when the prompt names added
+  or removed material, then from
   `dataset.prompt_shell.workplane_convention` for a `CadQuery workplane state`
   answer, then from `dataset.prompt_shell.seam_convention` for an edge or vertex
   target, each on its own line; it is empty otherwise, and the empty value
@@ -277,11 +279,13 @@ placeholder forms, label tables, and validation rules are in
 - P2 near-miss choice copy uses the same template mechanism.
 - The conventions block is the first block of `dataset.prompt_shell` and matches
   `prompt-content.md` section 1.1. It is fixed, not a per-task variant. The
-  material-word paragraph is one conditional part, selected when the target is a
-  region or a clue reference carries a region sign; it fills `convention_note`
-  with a leading line break. The CadQuery workplane sentence is another,
-  selected by answer meaning, and follows the material words in
-  `convention_note`. The seam sentence is the third, selected when the target
+  multi-body sentence is the first conditional part, selected when the bound
+  state is a compound of more than one body; it fills `convention_note` with a
+  leading line break. The material-word paragraph is another, selected when the
+  target is a region or a clue reference carries a region sign; it fills
+  `convention_note` with a leading line break. The CadQuery workplane sentence
+  is another, selected by answer meaning, and follows the material words in
+  `convention_note`. The seam sentence is the fourth, selected when the target
   category is edge or vertex; it fills `convention_note` and says "not an edge"
   or "not a vertex" from `label.target_category` and its article. The
   material-volume sign sentence is selected when the answer is `Volume` over

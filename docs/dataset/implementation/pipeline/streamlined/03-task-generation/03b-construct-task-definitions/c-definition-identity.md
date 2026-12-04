@@ -56,7 +56,8 @@ TRANSFORM:
   `graph_schema_version`, `runtime_extraction_sha256`, `constructor_version`,
   `definition_schema_version`, `construction_seed`; it excludes `plan_version`,
   `cadevolve_program_family_id`, and `split`
-- `definition_sha256` covers `state_scope`, `possible_answer_count`,
+- `definition_sha256` covers `state_scope`, `target_state_multi_body`,
+  `possible_answer_count`,
   `target_binding`, `task_clues`, `clue_reduction_form_profile`,
   `answer_meaning`, `answer_parameter`, `gold_answer`, `scoring_rule`,
   `answer_evidence`, and `choice_pool`
@@ -87,7 +88,7 @@ TRANSFORM:
 WRITE:
 
 - `TaskDefinition` Parquet `(task_id)` →
-  `definition_sha256, answer_sha256, program_id, program_sha256, cadevolve_program_family_id, split, graph_schema_version, definition_schema_version, state_scope, possible_answer_count, target_category, target_binding, task_clues, clue_reduction_form_profile, answer_meaning, task_answer_step, answer_parameter, native_answer_format, answer_format, gold_answer, scoring_rule, answer_schema_version, answer_evidence, choice_pool, task_clue_step_count, task_reasoning_step_count, geometry_required, validity_record, provenance`
+  `definition_sha256, answer_sha256, program_id, program_sha256, cadevolve_program_family_id, split, graph_schema_version, definition_schema_version, state_scope, target_state_multi_body, possible_answer_count, target_category, target_binding, task_clues, clue_reduction_form_profile, answer_meaning, task_answer_step, answer_parameter, native_answer_format, answer_format, gold_answer, scoring_rule, answer_schema_version, answer_evidence, choice_pool, task_clue_step_count, task_reasoning_step_count, geometry_required, validity_record, provenance`
 - `TargetLedger` `(plan_version, update sequence)` → accepted and rejected
   counts by quota target and step count, and rejection reason; a `DeficitClass`
   value (`probe_deficit`, `construction_deficit`) and the stop detail where

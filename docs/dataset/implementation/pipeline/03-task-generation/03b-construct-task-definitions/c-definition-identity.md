@@ -97,8 +97,8 @@ the hash.
 | `definition_sha256` | the canonical task content | accepted-definition immutability, duplicate content, reproduction check |
 | `answer_sha256` | the answer and scoring fields | release answer column integrity |
 
-`definition_sha256` covers `state_scope`, `possible_answer_count`,
-`target_binding`, `reference_sets`, `task_clues`,
+`definition_sha256` covers `state_scope`, `target_state_multi_body`,
+`possible_answer_count`, `target_binding`, `reference_sets`, `task_clues`,
 `clue_reduction_form_profile`, `answer_meaning`, `answer_parameter`,
 `reference_clue_id`, `reference_set_label`, `gold_answer`, `scoring_rule`,
 `answer_evidence`, and `choice_pool` in construction order. It

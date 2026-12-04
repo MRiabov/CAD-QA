@@ -28,6 +28,10 @@ TRANSFORM:
   vertex candidate is never a pure seam artifact, derived from the graph's
   `has_edge` and `has_vertex` sources (`graph-content.md` section 2.3), while a
   seam endpoint that meets another face is a genuine junction
+- for the bound state, derive `target_state_multi_body` from the connected
+  components of the face `adjacent_to` graph; the graph has no body entity, and
+  a state whose faces split into more than one component is a compound
+  (`prompt-content.md` section 1.1)
 - project candidate rows once per pass: stable row order, fact bitsets, and the
   canonical answer plus its `same_answer` group for each answer meaning in the
   plan; never recompute `answer(candidate)` inside the witness or cover loop

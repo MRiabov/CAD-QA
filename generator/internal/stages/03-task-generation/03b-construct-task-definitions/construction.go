@@ -725,6 +725,7 @@ func (p *constructionPass) definitionFor(projected *projection, witness int, cha
 		DefinitionSchemaVersion:  TaskDefinitionSchemaVersion,
 		StateScope:               stateScope,
 		StateOperation:           p.stateOperation,
+		TargetStateMultiBody:     p.graph.stateIsMultiBody(),
 		PossibleAnswerCount:      possibleCount,
 		TargetCategory:           projected.category,
 		TargetBinding:            binding,

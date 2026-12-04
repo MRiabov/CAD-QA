@@ -27,7 +27,7 @@
   },
   "task": {
     "target_category": "solid_state",
-    "question": "What is the bounding box of the target solid state?",
+    "question": "What is the axis-aligned bounding box of the target solid state?",
     "state_scope": "final",
     "possible_answer_count": 1,
     "task_reasoning_step_count": 1,
@@ -119,6 +119,7 @@
     }
   ],
   "notes": [
-    "The box is centred at the origin."
+    "The box is centred at the origin.",
+    "The question wording now names the axis-aligned bounding box explicitly, matching cadqa_prompt_v38; the answer and gold query are unchanged."
   ]
 }

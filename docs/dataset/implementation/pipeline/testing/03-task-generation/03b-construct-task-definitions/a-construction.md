@@ -37,6 +37,12 @@ of target-category entities in the final state, and each clue's `before` and
 `possible_answer_count` or a reference set, while the graph still contains them
 ([`a-construction.md#target-binding`](../../../03-task-generation/03b-construct-task-definitions/a-construction.md#target-binding)).
 
+`test_03b_multi_body` — a synthetic face graph with one connected `adjacent_to`
+component records `target_state_multi_body=false`, and a graph with two
+components records `true`; a one-face state records `false`. The derivation is
+the face-graph components, not a body entity. The `04` render test pins the
+sentence for a definition whose field is true.
+
 `test_03b_validity_record_is_complete` — for every accepted definition over the
 coverage fixtures in [`../../fixtures/`](../../fixtures/),
 `validity_record.checks` carries every named rule except

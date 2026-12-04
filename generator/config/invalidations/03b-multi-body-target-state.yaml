@@ -1,0 +1,13 @@
+schema_version: 1
+id: 03b-multi-body-target-state
+pipeline_stage: 03b-construct-task-definitions
+change:
+  atom: constructor_version
+  from: 03b-m3-v20
+  to: 03b-m3-v21
+when:
+  all: true
+reason: >-
+  v21 records whether the bound state is a multi-body compound in
+  target_state_multi_body, and 04 renders the multi-body convention from that
+  field. A v20 definition has no field, so it must be constructed again.

@@ -48,7 +48,10 @@ import (
 // (task-structure.md section 2.2). Version 20 keeps a seam endpoint that is also
 // a genuine junction (a hole boundary tangent to a rim, a fillet join) as a
 // vertex candidate, so a v19 definition was built from a narrower answer candidate set.
-const ConstructorVersion = "03b-m3-v20"
+// Version 21 records whether the bound state is a multi-body compound, derived
+// from the face adjacent_to components, so a v20 definition cannot tell the
+// renderer to add the multi-body convention (prompt-content.md section 1.1).
+const ConstructorVersion = "03b-m3-v21"
 
 // ConstructorVocabularyVersion is the identity of the constructor's closed
 // vocabulary: the fact vocabulary, the answer vocabulary, and the choice-pool
@@ -60,7 +63,7 @@ const ConstructorVersion = "03b-m3-v20"
 const ConstructorVocabularyVersion = "03b-vocabulary-v7"
 
 // TaskDefinitionSchemaVersion is the persisted definition schema version.
-const TaskDefinitionSchemaVersion = "cadqa-task-v6"
+const TaskDefinitionSchemaVersion = "cadqa-task-v7"
 
 // AnswerSchemaVersion is the answer representation version.
 const AnswerSchemaVersion = "cadqa-answer-v2"

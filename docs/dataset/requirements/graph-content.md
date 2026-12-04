@@ -219,7 +219,10 @@ literal and a solid state; see `03b`. Entity containment stays with `has_face`,
 Pair intersection is not a relation. Within one solid state it is either trivial
 or a duplicate of `adjacent_to`; between two bodies it would need a body entity,
 which the graph does not represent. Multi-body programs are one compound state,
-and tasks are about that compound as a whole.
+and tasks are about that compound as a whole. The graph has no body entity; the
+bodies are the connected components of the face `adjacent_to` graph within the
+state, and a prompt for a multi-body state says it is a compound in the
+conventions block (`prompt-content.md` section 1.1).
 
 ### 3.4 Material change
 

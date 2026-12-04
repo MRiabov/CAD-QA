@@ -67,6 +67,13 @@ func targetPhraseForDefinition(dataset iocontracts.PromptNamespace, definition i
 	return targetPhrase(dataset, definition.TargetCategory, definition.TargetBinding)
 }
 
+// multiBodyConventionTemplateID is the conditional sentence added to the fixed
+// frame convention when the bound solid state is a compound of more than one
+// body. It tells the reader that the state is not one connected body and that
+// its faces, edges, vertices, and measurements are those of the whole compound
+// (prompt-content.md section 1.1).
+const multiBodyConventionTemplateID = "dataset.prompt_shell.multi_body_convention"
+
 // cadQueryWorkplaneConventionTemplateID is the conditional sentence added to the fixed
 // frame convention for a CadQuery workplane state answer. It defines the
 // CadQuery workplane's local x direction, which origin and normal do not determine
@@ -89,14 +96,22 @@ const seamConventionTemplateID = "dataset.prompt_shell.seam_convention"
 // renderConventionNote returns the conditional convention sentences prefixed
 // with the line break that places them in the conventions block, or the empty
 // string when none applies. Every convention sentence belongs to that block
-// before the program text (prompt-content.md section 1.1): the region-material
-// definition, the CadQuery workplane frame, and the seam rule.
+// before the program text (prompt-content.md section 1.1): the multi-body state,
+// the region-material definition, the CadQuery workplane frame, and the seam
+// rule.
 func renderConventionNote(
 	dataset iocontracts.PromptNamespace,
 	definition iocontracts.TaskDefinition,
 	seed uint64,
 ) (string, error) {
-	notes := make([]string, 0, 4)
+	notes := make([]string, 0, 5)
+	if definition.TargetStateMultiBody {
+		note, err := renderConventionTemplate(dataset, multiBodyConventionTemplateID, seed, nil)
+		if err != nil {
+			return "", err
+		}
+		notes = append(notes, note)
+	}
 	if definitionNamesMaterial(definition) {
 		note, err := renderConventionTemplate(dataset, regionMaterialConventionTemplateID, seed, nil)
 		if err != nil {

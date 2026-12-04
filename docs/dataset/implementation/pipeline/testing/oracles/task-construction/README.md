@@ -517,7 +517,7 @@ review history.
 | [`box-face-count`](box-face-count.json) | How many faces does the target solid state have? | `6` |
 | [`box-membership-inside`](box-membership-inside.json) | Is the point `(0, 0, 0)` inside the target solid state? | `true` |
 | [`box-membership-outside`](box-membership-outside.json) | Is the point `(1.2, -5.5, 3.1)` inside the target solid state? | `false` |
-| [`box-extent`](box-extent.json) | What is the bounding box of the target solid state? | `(-5, -10, -2.5)`–`(5, 10, 2.5)` |
+| [`box-extent`](box-extent.json) | What is the axis-aligned bounding box of the target solid state? | `(-5, -10, -2.5)`–`(5, 10, 2.5)` |
 | [`box-identity-top-face`](box-identity-top-face.json) | Which face satisfies the condition below? | `max_z` (rejected) |
 | [`box-with-hole-top-face-area`](box-with-hole-top-face-area.json) | What is the area of the target face? | `187.4` |
 | [`box-with-hole-top-face-centroid`](box-with-hole-top-face-centroid.json) | What is the area centroid of the target face? | `(0, 0, 2.5)` |

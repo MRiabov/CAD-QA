@@ -126,6 +126,14 @@ reference keeps "the material ..." for a one-member and a several-member set,
 and a region target or reference with no sign stops the render as a `03b`
 defect.
 
+`test_04_multi_body_convention` — a definition with
+`target_state_multi_body=true` renders "The solid state is a compound of several
+disjoint bodies; its faces, edges, vertices, and measurements are those of the
+whole compound." as the first line of the conventions block, before the program
+fence; a definition with the field false renders no such sentence. The sentence
+is a convention, so it never appears after the program text or inside the clue
+block.
+
 `test_04_region_material_convention` — a region target, and a face target whose
 clue reference carries a region sign, each render the material-words paragraph
 ("Added material is the material a CadQuery operation's result contains ...")

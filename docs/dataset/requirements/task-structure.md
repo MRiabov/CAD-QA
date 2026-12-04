@@ -446,7 +446,7 @@ The answer format is what the LLM model must return.
 | Integer | One whole number. | P0 |
 | Yes or no | One boolean value. | P0 |
 | 3D coordinate | One point. | P0 |
-| Bounding box | One minimum corner and one maximum corner. | P0 |
+| Bounding box | One minimum corner and one maximum corner of an axis-aligned bounding box. | P0 |
 | Structured object | One small object with named fields. | P1 |
 
 The answer format is independent of the task target and the task clue. A task
@@ -471,7 +471,7 @@ returned. The answer format says "number" or "boolean"; the answer meaning says
 | Rank | A position in an ordered set. | P1 |
 | Membership | Whether a point is inside the solid state. Points within tolerance of a face surface are not used. | P0 |
 | Position | A point location in space, declared by the question: a face centroid, an edge length centroid, a vertex point, an added/removed material center of mass, or a solid state centroid. | P0 |
-| Extent | A minimum and maximum corner. | P0 |
+| Extent | The minimum and maximum corners of the axis-aligned bounding box. | P0 |
 | CadQuery workplane state | The frame of a CadQuery workplane: origin, local x direction, and normal, all in the program frame. | P1 |
 | Material change | Material added or removed, as a signed volume or count. A cut answers negative. | P2 (`DS-REQ-54`) |
 | Topology change | A change in face, edge, or vertex counts. The question declares the category; the answer is the signed delta for that category. | P2 (`DS-REQ-54`) |

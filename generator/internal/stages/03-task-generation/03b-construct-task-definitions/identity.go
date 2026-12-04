@@ -51,6 +51,7 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		DefinitionSchemaVersion  string                               `json:"definition_schema_version"`
 		ConstructionSeed         int64                                `json:"construction_seed"`
 		StateScope               iocontracts.StateScope               `json:"state_scope"`
+		TargetStateMultiBody     bool                                 `json:"target_state_multi_body"`
 		PossibleAnswerCount      int                                  `json:"possible_answer_count"`
 		TargetBinding            iocontracts.TargetBinding            `json:"target_binding"`
 		ReferenceSets            []iocontracts.NamedReferenceSet      `json:"reference_sets,omitempty"`
@@ -73,6 +74,7 @@ func definitionIdentityDocument(definition iocontracts.TaskDefinition) any {
 		DefinitionSchemaVersion:  definition.DefinitionSchemaVersion,
 		ConstructionSeed:         definition.Provenance.ConstructionSeed,
 		StateScope:               definition.StateScope,
+		TargetStateMultiBody:     definition.TargetStateMultiBody,
 		PossibleAnswerCount:      definition.PossibleAnswerCount,
 		TargetBinding:            definition.TargetBinding,
 		ReferenceSets:            definition.ReferenceSets,

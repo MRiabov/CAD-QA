@@ -49,6 +49,9 @@ TRANSFORM:
 - `variant_index = hash(template_id, task_render_seed) mod len(variants)`
 - select templates by part and definition field:
   - prompt layout: `dataset.prompt_shell`
+  - multi-body convention: `dataset.prompt_shell.multi_body_convention` when
+    the definition's `target_state_multi_body` is true; fill `convention_note`
+    with a leading line break, or empty otherwise
   - material-word convention: `dataset.prompt_shell.region_material_convention`
     when the target category is `region` or a clue reference carries a region
     sign; fill `convention_note` with a leading line break, or empty otherwise

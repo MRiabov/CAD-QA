@@ -19,7 +19,7 @@
 # `version`. A structural change bumps `schema_version` and `version`.
 
 schema_version: 14
-version: cadqa_prompt_v37
+version: cadqa_prompt_v38
 
 namespaces:
   dataset:
@@ -108,7 +108,7 @@ namespaces:
         centroid_x_solid_state: "center of mass X coordinate"
         centroid_y_solid_state: "center of mass Y coordinate"
         centroid_z_solid_state: "center of mass Z coordinate"
-        bounding_box: "bounding box"
+        bounding_box: "axis-aligned bounding box"
         count: "count"
         face_count: "face count"
         edge_count: "edge count"
@@ -117,7 +117,7 @@ namespaces:
         volume_change: "volume change"
         # p1
         removed_material_volume: "removed-material volume"
-        bounding_box_change: "bounding-box change"
+        bounding_box_change: "axis-aligned bounding-box change"
         topology_change_faces: "face count change"
         topology_change_edges: "edge count change"
         topology_change_vertices: "vertex count change"
@@ -278,6 +278,11 @@ namespaces:
         placeholders:
           subject: text
 
+      dataset.prompt_shell.multi_body_convention:
+        variants:
+          - "The solid state is a compound of several disjoint bodies; its faces, edges, vertices, and measurements are those of the whole compound."
+        placeholders: {}
+
       dataset.prompt_shell.region_material_convention:
         variants:
           - "Added material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material."
@@ -365,8 +370,8 @@ namespaces:
 
       dataset.question.extent:
         variants:
-          - "What is the bounding box of {{target_phrase}}?"
-          - "What are the minimum and maximum corners of {{target_phrase}}?"
+          - "What is the axis-aligned bounding box of {{target_phrase}}?"
+          - "What are the minimum and maximum corners of the axis-aligned bounding box of {{target_phrase}}?"
         placeholders:
           target_phrase: text
 

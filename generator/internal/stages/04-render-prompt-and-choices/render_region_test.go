@@ -41,6 +41,33 @@ func Test04RegionTargetPhrase(t *testing.T) {
 	}
 }
 
+func Test04MultiBodyConvention(t *testing.T) {
+	dataset := testDataset(t)
+	want := "\nThe solid state is a compound of several disjoint bodies; its faces, edges, vertices, and measurements are those of the whole compound."
+
+	multiBody := iocontracts.TaskDefinition{
+		TargetCategory:       iocontracts.TargetSolidState,
+		AnswerMeaning:        iocontracts.AnswerExtent,
+		TargetStateMultiBody: true,
+	}
+	note, err := renderConventionNote(dataset, multiBody, 0)
+	if err != nil {
+		t.Fatalf("multi-body convention: %v", err)
+	}
+	if note != want {
+		t.Fatalf("multi-body convention = %q, want %q", note, want)
+	}
+
+	multiBody.TargetStateMultiBody = false
+	note, err = renderConventionNote(dataset, multiBody, 0)
+	if err != nil {
+		t.Fatalf("single-body convention: %v", err)
+	}
+	if note != "" {
+		t.Fatalf("single-body state gained a convention: %q", note)
+	}
+}
+
 func Test04RegionMaterialConvention(t *testing.T) {
 	dataset := testDataset(t)
 	want := "\nAdded material is the material a CadQuery operation's result contains that the state before it did not; removed material is the material the state before it contained that the result does not. Example: from a state holding a 2 mm cube to a later state holding a 5 mm cube that contains it, the operation between them added 125 - 8 = 117 cubic millimetres of material."

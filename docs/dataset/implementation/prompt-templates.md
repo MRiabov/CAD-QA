@@ -50,7 +50,7 @@ A minimal file looks like this:
 
 ```yaml
 schema_version: 14
-version: cadqa_prompt_v37
+version: cadqa_prompt_v38
 
 namespaces:
   dataset:
@@ -410,7 +410,15 @@ line. The provenance labels now name an operation by its method or a CadQuery
 profile by its CadQuery profile kind: the operation label takes an `article`
 placeholder and is definite only when the program holds one operation with that
 method, and the CadQuery profile label is indefinite. Both changes ship in
-`cadqa_prompt_v37`.
+`cadqa_prompt_v37`. The extent question now names the axis-aligned bounding box
+explicitly, in both variants, because the answer is measured in the program
+frame and an unqualified "bounding box" or "minimum and maximum corners" can be
+read as a box in another frame. The same version adds
+`dataset.prompt_shell.multi_body_convention`, rendered when the definition's
+`target_state_multi_body` is true, so a compound state is described as a
+compound in the conventions block (`prompt-content.md` §1.1). Both changes are
+wording and template additions, not a schema change, and they ship as
+`cadqa_prompt_v38`.
 
 ## 6. Templates and selection
 
@@ -420,6 +428,7 @@ field. The selection is deterministic; it does not use an LLM.
 | Rendered part | Template ID | Selection rule |
 |---|---|---|
 | Prompt layout | `dataset.prompt_shell` | Always. |
+| Frame convention note, multi-body state | `dataset.prompt_shell.multi_body_convention` | `target_state_multi_body=true`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, material words | `dataset.prompt_shell.region_material_convention` | The target category is `region` or a clue reference carries a region sign; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, CadQuery workplane frame | `dataset.prompt_shell.workplane_convention` | `answer_meaning=cadquery_workplane_state`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. |
 | Frame convention note, seam rule | `dataset.prompt_shell.seam_convention` | The target category is `edge` or `vertex`; the rendered sentence fills `convention_note` with a leading line break, and the placeholder is empty otherwise. `article` is `an` for an edge and `a` for a vertex, and `category_label` is the target category's `label.target_category` row, so the sentence says "not an edge" or "not a vertex". |

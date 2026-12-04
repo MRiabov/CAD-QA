@@ -664,6 +664,7 @@ type TaskDefinition struct {
 	DefinitionSchemaVersion  string                   `json:"definition_schema_version"     parquet:"definition_schema_version"`
 	StateScope               StateScope               `json:"state_scope"                   parquet:"state_scope"`
 	StateOperation           *OperationRef            `json:"state_operation"               parquet:"state_operation,optional"`
+	TargetStateMultiBody     bool                     `json:"target_state_multi_body"       parquet:"target_state_multi_body"`
 	PossibleAnswerCount      int                      `json:"possible_answer_count"         parquet:"possible_answer_count"`
 	TargetCategory           TargetCategory           `json:"target_category"               parquet:"target_category"`
 	TargetBinding            TargetBinding            `json:"target_binding"                parquet:"target_binding"`

@@ -49,6 +49,7 @@ task. It is not prompt text and not a loose task tuple. It is what `04` renders.
 | `split` | Split assigned by `03a`. |
 | `graph_schema_version`, `definition_schema_version` | Versions needed to reproduce the definition. |
 | `state_scope` | Which solid state the task binds: `final`, or one `intermediate` state named by `state_operation` (`DS-REQ-08`). |
+| `target_state_multi_body` | Whether the bound state is a compound of more than one body, derived from the connected components of its face `adjacent_to` graph. `04` renders the multi-body convention when it is true (`prompt-content.md` section 1.1). |
 | `possible_answer_count` | The size of the initial possible-answer set for the target category in the state scope, before any task clue narrows it. |
 | `target_category` | Task target category from `requirements/task-structure.md`. |
 | `target_binding` | The concrete graph entity the task asks about. P0 binds an entity; a scalar measurement-instance binding is deferred. |

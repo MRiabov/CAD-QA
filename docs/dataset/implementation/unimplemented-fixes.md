@@ -428,3 +428,27 @@ relation is still over-broad.
 profile(s) its operation consumes; a second-level feature has no `uses` relation
 to a first-level profile; and `feature-clipped-cutblind-provenance` and
 `feature-clipped-circle-cadquery-profile-provenance` still construct.
+
+### UF-22 — A solid-state target is marked at a point, not drawn as the solid
+
+**Owner docs:**
+[`dataset-browser.md#frontend`](devtools/dataset-browser.md#frontend), which
+says a task opens "the final solid state with the target and clue-bound
+entities in
+distinct colours", and says only a target with no face, edge, or vertex geometry
+on the final solid, such as a region target, is marked at its graph centroid.
+**Status:** open; the owner deferred the patch on 2026-12-04.
+
+`tools/manual-verification/task_bindings.py::build_highlights` calls
+`bind_or_point(target_key, target_highlight)` for every target. A solid-state
+target has a graph centroid but is not a face, edge, or vertex, so it takes the
+point fallback and the whole solid stays neutral. On a multi-body compound the
+`T` point sits in empty space between the bodies, and the scene does not show
+which geometry the answer is read from. The screenshot in the 2026-12-04 review
+of `cadqatask:1f59dd9777d104e6eb016bc769a0e8006ed6c13451347cf56baa3368a9dfd0d3`
+shows the seven bodies neutral with the `T` marker between them.
+
+**Verification.** A release task whose target category is `solid_state` draws
+the whole final solid in `TARGET_COLOR`, including every body of a compound, and
+keeps the `T` point marker only for a target with no solid geometry, such as a
+region.

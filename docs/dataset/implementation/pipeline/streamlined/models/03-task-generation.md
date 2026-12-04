@@ -368,6 +368,7 @@ type TaskDefinition struct { // Parquet
 	DefinitionSchemaVersion    string                    `parquet:"definition_schema_version"`
 	StateScope                 StateScope                `parquet:"state_scope"`
 	StateOperation             *OperationRef             `parquet:"state_operation,optional"` // the operation an intermediate state follows; null for final
+	TargetStateMultiBody       bool                      `parquet:"target_state_multi_body"` // bound state is a compound of more than one body
 	PossibleAnswerCount        int                       `parquet:"possible_answer_count"`
 	TargetCategory             TargetCategory            `parquet:"target_category"`
 	TargetBinding              TargetBinding             `parquet:"target_binding"`

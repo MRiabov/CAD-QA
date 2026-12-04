@@ -59,6 +59,7 @@ that repeats a convention or states it anywhere else is a render defect.
 
 | Conditional sentence | Rendered only when |
 |---|---|
+| multi-body state | the bound solid state is a compound of more than one body |
 | added and removed material words | the target category is region, or a clue reference, comparison reference, or binding carries a region sign |
 | CadQuery workplane local x direction | the answer meaning is `CadQuery workplane state` |
 | material-volume sign | the answer meaning is `Volume` and the target is a feature or a region with a material sign |
@@ -87,6 +88,20 @@ rendered from `TaskDefinition.state_scope`: P0 binds the final state, so the
 sentence says `the final solid state`. A later scope fills its own state phrase
 and changes the definition, not the prompt layout. The question then does not
 have to restate the scope.
+
+The multi-body sentence is rendered when the bound state is a compound of more
+than one body:
+
+> The solid state is a compound of several disjoint bodies; its faces, edges,
+> vertices, and measurements are those of the whole compound.
+
+`03b` derives the condition from the graph: two faces belong to the same body
+when a chain of `adjacent_to` relations connects them, because a solid's face
+adjacency graph is connected and a compound's is not. The definition records
+the result as `target_state_multi_body`, and `04` renders the sentence only
+when it is true. The sentence tells the reader that the state is not one
+connected body, so a measurement of the state covers every body in the
+compound; it is a convention, not a task clue, and adds no reasoning step.
 
 A CadQuery workplane-state task adds one sentence to the same conventions block,
 after the state sentence:
@@ -223,8 +238,16 @@ Examples of a question:
 - "What volume of material did the target feature remove?"
 - "What are the origin, x direction, and normal of the target CadQuery
   workplane?"
+- "What is the axis-aligned bounding box of the final solid state?"
 - "What is the shortest distance between the task target and the face touching
   the bottom of the axis-aligned bounding box?"
+
+An extent question names the axis-aligned bounding box explicitly. It may ask
+for the box itself or for its minimum and maximum corners, but it never says
+just "bounding box" and never leaves "minimum and maximum corners" without
+naming the axis-aligned box those corners belong to. The answer is measured in
+the program frame, so a box in a rotated frame is a different object; the
+qualifier is what fixes the reading.
 
 A rank answer names the ranked set and the declared order in the question:
 "Of the faces that remain before the last clue, what is the rank of the target
