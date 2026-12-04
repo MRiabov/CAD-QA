@@ -528,7 +528,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "clue_type",
@@ -564,7 +564,7 @@
     "supported": true,
     "implementation_scope": "p0",
     "reason_code": null,
-    "witness_program_sha256": "14ea9a177bd4f3415c793752fbab3165009f0222cfe3cd42a8382329b9e47b9b"
+    "witness_program_sha256": "134cc239d711cd33211d20412ca127f5be95f0e385c74559951a7c444024cc02"
   },
   {
     "dimension": "clue_type",

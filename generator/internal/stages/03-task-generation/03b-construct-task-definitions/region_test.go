@@ -58,6 +58,107 @@ func Test03bRegionAreaIsNotATaskClue(t *testing.T) {
 	}
 }
 
+// regionReference builds one filtered region reference of the declared sign.
+func regionReference(sign iocontracts.RegionSign, predicate *iocontracts.PropertyCheck) iocontracts.BindingRef {
+	category := string(iocontracts.TargetRegion)
+	form := string(iocontracts.ReductionFiltered)
+	return iocontracts.BindingRef{
+		ValueKind:         "filtered",
+		ClueReductionForm: &form,
+		Category:          &category,
+		RegionSign:        &sign,
+		Predicate:         predicate,
+	}
+}
+
+// regionVolumeGreaterThan is a measurement condition the added box satisfies
+// and the thin removed region does not.
+func regionVolumeGreaterThan(value string) *iocontracts.PropertyCheck {
+	threshold := value
+	return &iocontracts.PropertyCheck{
+		Measurement: measurementVolume,
+		Comparator:  comparatorGT,
+		Threshold:   &threshold,
+	}
+}
+
+// Test03bRegionReferenceCarriesSign pins that a region reference resolves only
+// the eligible regions of its declared sign. A removed reference must never
+// fall back to added material, even when its measurement condition matches only
+// the added region (DS-REQ-47, reference-forms.md).
+func Test03bRegionReferenceCarriesSign(t *testing.T) {
+	parallelGraphTest(t)
+	graph := regionGraph(t)
+
+	for _, sign := range []iocontracts.RegionSign{iocontracts.RegionAdded, iocontracts.RegionRemoved} {
+		members, err := graph.referenceSet(regionReference(sign, nil))
+		if err != nil {
+			t.Fatalf("%s reference: %v", sign, err)
+		}
+		want := graph.regionCandidates(sign)
+		if len(members) != len(want) {
+			t.Fatalf("%s reference members = %d, want %d", sign, len(members), len(want))
+		}
+		for _, member := range members {
+			region := graph.nodes[member].Attributes.Region
+			if region == nil || region.RegionSign != sign {
+				t.Fatalf("%s reference contains a region of sign %v", sign, region)
+			}
+		}
+	}
+
+	// The box has volume 1000 and the cut removes about 126; this condition
+	// matches only the added box.
+	removed, err := graph.referenceSet(regionReference(iocontracts.RegionRemoved, regionVolumeGreaterThan("500")))
+	if err != nil {
+		t.Fatalf("removed reference with a condition: %v", err)
+	}
+	if len(removed) != 0 {
+		t.Fatalf("removed reference with an added-only condition has %d members, want 0", len(removed))
+	}
+	added, err := graph.referenceSet(regionReference(iocontracts.RegionAdded, regionVolumeGreaterThan("500")))
+	if err != nil {
+		t.Fatalf("added reference with a condition: %v", err)
+	}
+	if len(added) != 1 {
+		t.Fatalf("added reference with the matching condition has %d members, want 1", len(added))
+	}
+}
+
+// Test03bRegionReferenceRequiresSign pins that a region reference states its
+// sign; an unsigned region reference is a construction defect, not a set that
+// silently mixes added and removed material.
+func Test03bRegionReferenceRequiresSign(t *testing.T) {
+	parallelGraphTest(t)
+	graph := regionGraph(t)
+	category := string(iocontracts.TargetRegion)
+	_, err := graph.referenceSet(iocontracts.BindingRef{ValueKind: "filtered", Category: &category})
+	if err == nil || !strings.Contains(err.Error(), "region sign") {
+		t.Fatalf("region reference without a sign returned %v, want a region-sign error", err)
+	}
+}
+
+// Test03bRemovedRegionComparisonExcludesAddedMaterial pins the consequence for
+// a comparison clue: a removed reference whose condition matches only added
+// material has no member to compare against, so the clue cannot be built from
+// the added box.
+func Test03bRemovedRegionComparisonExcludesAddedMaterial(t *testing.T) {
+	parallelGraphTest(t)
+	graph := regionGraph(t)
+	projection, err := projectAnswers(graph, iocontracts.TargetRegion, iocontracts.AnswerPosition, iocontracts.FormatCoordinate)
+	if err != nil {
+		t.Fatalf("project region answers: %v", err)
+	}
+	check := iocontracts.ClueCheck{Comparison: &iocontracts.ComparisonCheck{
+		Measurement: measurementCentroidX,
+		Comparator:  comparatorGT,
+		Reference:   regionReference(iocontracts.RegionRemoved, regionVolumeGreaterThan("500")),
+	}}
+	if _, err := evaluateCheckFor(graph, projection, check, nil); err == nil {
+		t.Fatal("a removed reference that matches only added material produced a comparison")
+	}
+}
+
 func Test03bRegionTargetCarriesSign(t *testing.T) {
 	graph := regionGraph(t)
 	removed := graph.regionCandidates(iocontracts.RegionRemoved)

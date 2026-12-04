@@ -238,8 +238,11 @@ rejected rather than using the seam side as a tie-break.
 the final state or an ancestor of it is a target and reference candidate; a tool
 body that no final state contains is not. A region target carries its sign in
 `TargetBinding.region_sign`, a region reference carries its sign in
-`BindingRef.region_sign`, and a region target with no sign is rejected as a
-construction defect rather than rendered as "region" (`DS-REQ-47`).
+`BindingRef.region_sign` and resolves only the eligible regions of that sign,
+and a region target or reference with no sign is rejected as a construction
+defect rather than rendered as "region" (`DS-REQ-47`). A `removed` reference
+does not fall back to an added region even when its measurement condition
+matches only the added one.
 
 ## Failure-mode tests
 
@@ -295,7 +298,7 @@ names the test that carries the assertion, so the contract and the suite agree.
 | `test_03b_task_construction_oracles` | `Test03bTaskConstructionOracleRecords`: every checked-in gold task is constructed from its program and typed task description, the definition matches the record, and `assertOracleProperties` checks `same_answer`, narrowing, and clue truth over the final answer-equivalent set. |
 | `test_03b_named_reference_set_reader` | `TestNamedReferenceSetConstructsDefinition` pins the definition; `TestNamedReferenceSetIsOneImplementedVocabulary` pins the vocabulary; `TestNamedReferenceSetSupportAtStepSeven` pins the support row. |
 | `test_03b_named_set_aggregated_reader` | `TestNamedSetAggregatedReaderConstructsDefinition` pins the aggregated fact, the reduced member, and the reference step count. |
-| `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope` and `Test03bRegionTargetCarriesSign`. |
+| `test_03b_region_candidate_scope` | `Test03bRegionCandidateScope`, `Test03bRegionTargetCarriesSign`, `Test03bRegionReferenceCarriesSign`, `Test03bRegionReferenceRequiresSign`, and `Test03bRemovedRegionComparisonExcludesAddedMaterial`. |
 | `test_03b_seam_artifact_excluded` | `TestSeamArtifactsAreNotCandidates`. |
 
 `P0-W4b` adds the oracle-record row; the vocabulary half is the twenty

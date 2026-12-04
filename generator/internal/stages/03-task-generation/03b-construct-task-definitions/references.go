@@ -93,7 +93,23 @@ func (g *graphView) referenceSetFor(reference iocontracts.BindingRef, bindings m
 		return nil, fmt.Errorf("reference binding states %d conditions, want at most one", conditions)
 	}
 	category := iocontracts.TargetCategory(*reference.Category)
-	members := g.candidates(category)
+	var members []uuid.UUID
+	if category == iocontracts.TargetRegion {
+		// A region reference is a set of eligible regions of one sign. The
+		// sign is part of the category, not a second condition, so it filters
+		// the answer candidate set before the condition does (DS-REQ-47,
+		// reference-forms.md). Resolving a removed reference over every region
+		// would let added material into a clue that says "removes".
+		if reference.RegionSign == nil {
+			return nil, fmt.Errorf("region reference has no region sign")
+		}
+		members = g.regionCandidates(*reference.RegionSign)
+	} else {
+		if reference.RegionSign != nil {
+			return nil, fmt.Errorf("reference binding %q carries a region sign", *reference.Category)
+		}
+		members = g.candidates(category)
+	}
 	result := make([]uuid.UUID, 0, len(members))
 	for _, member := range members {
 		entity := g.nodes[member]
