@@ -41,16 +41,16 @@ CadQuery or OCP starts the Python worker or tool and asserts on its output.
 The tests execute real CadQuery, so a package bounds how many Python worker
 pairs it starts. A graph-building test shares the package's memoized build for
 that program, scope, and input version, or joins a bounded parallel slot; the
-pipeline cases run in a fixed parallel set. A pipeline run owns its temporary
+run cases execute in a fixed parallel set. A generation run owns its temporary
 runs root and cache, so cases that run together cannot observe each other's
 state.
 
 ### Execution cost
 
 The Go suite's wall time is the `03b` support witness tier, not the rest of the
-packages: a 2026-12-04 profile of `go test ./...` was 292 s, of which `03b` took
-289 s, `internal/run` 95 s (overlapping), and every other package seconds. The
-tier's `-v` output splits its time between the coverage fixture graph builds
+packages: a 2026-12-04 cost record of `go test ./...` was 292 s, of which `03b`
+took 289 s, `internal/run` 95 s (overlapping), and every other package seconds.
+The tier's `-v` output splits its time between the coverage fixture graph builds
 (four at a time) and the derivation (one unit per fixture, up to the CPU
 count); name the phase a change grows rather than raising a timeout. The
 derivation unit is the fixture, not the fixture step: a step unit re-streams

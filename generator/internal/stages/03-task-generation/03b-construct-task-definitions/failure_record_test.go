@@ -23,3 +23,28 @@ func TestCanonicalFailureDetailKeepsShortcutResistanceStable(t *testing.T) {
 		t.Fatal("shortcut_resistance has no canonical detail")
 	}
 }
+
+// TestCanonicalFailureDetailKeepsChoiceSetShortcutStable pins the same merge
+// rule for the coordinate shortcut. The same program can reject a last clue on
+// centroid_x, centroid_y, and centroid_z across plan revisions, but those rows
+// share one dedupe key, so the detail must not name the coordinate.
+func TestCanonicalFailureDetailKeepsChoiceSetShortcutStable(t *testing.T) {
+	x := canonicalFailureDetail(
+		"choice_set_shortcut",
+		"an identity choice description prints every candidate's centroid, so the last clue's property predicate on centroid_x is readable from the choices",
+	)
+	y := canonicalFailureDetail(
+		"choice_set_shortcut",
+		"an identity choice description prints every candidate's centroid, so the last clue's property predicate on centroid_y is readable from the choices",
+	)
+	z := canonicalFailureDetail(
+		"choice_set_shortcut",
+		"an identity choice description prints every candidate's centroid, so the last clue's property predicate on centroid_z is readable from the choices",
+	)
+	if x != y || y != z {
+		t.Fatalf("choice_set_shortcut details differ: %q vs %q vs %q", x, y, z)
+	}
+	if x == "" {
+		t.Fatal("choice_set_shortcut has no canonical detail")
+	}
+}

@@ -143,7 +143,9 @@ func buildGraphsForScope(t *testing.T, programTexts []string, implementationScop
 
 // prepareGraphFixtures creates the package-scoped fixture root and reads the
 // normalization version. It runs on the test goroutine before any build
-// starts, so a build goroutine never has to fail the test.
+// starts, so a build goroutine never has to fail the test. The version comes
+// from the repository root, not the fixture root: the 01d module lives under
+// `generator/python`, and the fixture root is only a temporary work directory.
 func prepareGraphFixtures(t *testing.T) {
 	t.Helper()
 	graphFixtureCache.once.Do(func() {
@@ -160,7 +162,7 @@ func prepareGraphFixtures(t *testing.T) {
 	}
 	normalizationVersionCache.once.Do(func() {
 		normalizationVersionCache.value, normalizationVersionCache.err =
-			normalizationVersion(graphFixtureCache.root)
+			normalizationVersion(repositoryRoot(t))
 	})
 	if normalizationVersionCache.err != nil {
 		t.Fatalf("read normalization version: %v", normalizationVersionCache.err)

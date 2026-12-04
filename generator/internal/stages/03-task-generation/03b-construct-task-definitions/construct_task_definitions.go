@@ -504,6 +504,8 @@ func canonicalFailureDetail(reason, detail string) string {
 		return "the stored geometry requirement disagrees with the solution sequence"
 	case "shortcut_resistance":
 		return "the definition failed shortcut_resistance"
+	case "choice_set_shortcut":
+		return "the multiple-choice options answer the discriminating clue alone"
 	}
 	if slices.Contains(validityRuleNames, reason) {
 		return "the definition failed " + reason

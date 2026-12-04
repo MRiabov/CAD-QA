@@ -22,7 +22,7 @@ started with `review`.
 | Path | What it runs | Needs | Time |
 |---|---|---|---|
 | Quickstart | A real three-program run of the whole pipeline, then the scripted LLM evaluation on five tasks. Not an oracle and not a release. | Nothing beyond the install. No network, no API key. | About one minute. |
-| Dev sample | The production scheduler and task constructor on a pinned 100-program slice, 500-task target. | About 25 MB from Hugging Face. | About 7 minutes on a 4-job host. |
+| Dev sample | The production scheduler and task constructor on a pinned 100-program slice, 500-task target. | About 25 MB from Hugging Face. | About 8 minutes on a 4-job host with a cold cache; about 16 minutes for the full-pool path. |
 | LLM model evaluation | The Python evaluation runner on a release, with the scripted provider or a real OpenAI-compatible endpoint. | A release; for a real LLM model, an API key. | Minutes for the scripted provider; the LLM model's latency for a real run. |
 | Review | The dataset browser on a run or an exported release. | A run or release from one of the paths above. | Until stopped with Ctrl-C. |
 | Verify | A read-only structural summary of a run or release. | A run or release directory. | Seconds. |
@@ -209,6 +209,22 @@ constructed definitions, with 142 failure rows, in about seven minutes on a
 4-job host with a cold cache. The split counts were 302 train, 69 validation,
 and 63 test. The task-reasoning-step counts were 19 / 57 / 154 / 133 / 71 at
 steps 1–5. The command prints the same summary.
+
+On 2026-12-04 the full-pool path (`--pool data/cadevolve_sources.parquet`,
+P0, 4 jobs) reached `05` in 15m51s on a shared cache whose `02b` entries covered
+only 14 of the 98 executable programs. The initial pass took 8m12s; the rest
+was `03c` running three expansion rounds and adding 57 programs. The dominant
+stages were `02b` execute CadQuery (2m27s for 84 executions), `03a` allocate
+task quotas (2m47s), and `03b` construct task definitions (2m0s, plus 32s in
+its first re-entry). The per-round `03c` stages cost another 5m30s. A pinned
+100-program run has no supplemental programs to fetch, so it stops after the
+initial pass and keeps the roughly eight-minute time above.
+
+A second full-pool pass on the same host, with the 100-program slice's `02b`
+and `02c` entries warm and `03b` recomputed, reached `05` in 9m43s. `02b`
+reused 98 units in 7.7s and `02c` reused 83 in 1.1s; `03b` still spent 2m12s
+constructing definitions, and the three `03c` expansion rounds made up the
+remaining 5m40s.
 
 The recorded full-pool dev sample at `runs/dev-condition-count/run0003` exported
 352 rows from 362 definitions. Its selection parts name 156 programs: the 100
