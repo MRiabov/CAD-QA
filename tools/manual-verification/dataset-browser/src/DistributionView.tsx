@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { buildDistributionSummary, shareText } from "./distribution";
+import { buildDistributionSummary, flagLabel, flagTitle, shareText } from "./distribution";
 import { SupportCoverageCard } from "./SupportView";
 import type {
   DistributionDimension,
@@ -60,34 +60,51 @@ function CopyDistribution({
 
 function SectionRow({
   section,
-  denominator,
   step,
   onOpen,
 }: {
   section: DistributionSection;
-  denominator: number;
   step: number | null;
   onOpen: DistributionViewProps["onOpen"];
 }) {
-  const widest = section.values.reduce((maximum, value) => Math.max(maximum, value.count), 0);
+  const widest = section.values.reduce((maximum, value) => Math.max(maximum, value.count), 1);
   return (
     <section className="distribution-section">
       <header className="distribution-section-head">
         <h3>{section.label}</h3>
         {section.multi_valued ? (
-          <span className="distribution-note">a task can carry more than one</span>
+          <span className="distribution-note">
+            {section.dimension === "clue_operation"
+              ? "shares are of clue-operation occurrences"
+              : "a task can carry more than one"}
+          </span>
         ) : null}
+        {section.flagged_count === 0 ? null : (
+          <span className="distribution-flagged">
+            {section.flagged_count} {section.flagged_count === 1 ? "gap" : "gaps"}
+          </span>
+        )}
       </header>
       <div className="distribution-values">
         {section.values.map((value) => (
           <button
             type="button"
-            className="distribution-row"
+            className={`distribution-row${value.flag === null ? "" : " flagged"}`}
             key={value.value}
             onClick={() => onOpen(section.dimension, value.value, step)}
             title={`Open the tasks with ${section.label.toLowerCase()} ${value.value}`}
           >
-            <span className="distribution-value">{value.value}</span>
+            <span className="distribution-value">
+              <span className="distribution-value-name">{value.value}</span>
+              {value.flag === null ? null : (
+                <span
+                  className={`distribution-flag ${value.flag}`}
+                  title={flagTitle(value, section.dimension)}
+                >
+                  {flagLabel(value)}
+                </span>
+              )}
+            </span>
             <span className="distribution-bar" aria-hidden="true">
               <span
                 className="distribution-fill"
@@ -95,7 +112,9 @@ function SectionRow({
               />
             </span>
             <span className="distribution-count">{value.count}</span>
-            <span className="distribution-share">{shareText(value.count, denominator)}</span>
+            <span className="distribution-share">
+              {shareText(value.count, section.share_total)}
+            </span>
           </button>
         ))}
       </div>
@@ -135,6 +154,22 @@ export function DistributionView({
           {distribution.distinct_programs}{" "}
           {distribution.distinct_programs === 1 ? "distinct program" : "distinct programs"}
         </span>
+        {distribution.expected_basis === null ? (
+          <span className="distribution-note">
+            coverage not compared: no support table or balance policy
+          </span>
+        ) : (
+          <span
+            className={`distribution-gaps${distribution.flagged_count > 0 ? " bad" : ""}`}
+            title={distribution.policy_path ?? distribution.expected_basis}
+          >
+            {distribution.flagged_count === 0
+              ? "no coverage gaps"
+              : `${distribution.flagged_count} coverage ${
+                  distribution.flagged_count === 1 ? "gap" : "gaps"
+                }`}
+          </span>
+        )}
         <span className="distribution-note">
           counts cover the whole input; click a value to open those tasks
         </span>
@@ -146,7 +181,6 @@ export function DistributionView({
           <SectionRow
             key={section.dimension}
             section={section}
-            denominator={distribution.total}
             step={null}
             onOpen={onOpen}
           />
@@ -168,7 +202,6 @@ export function DistributionView({
               <SectionRow
                 key={section.dimension}
                 section={section}
-                denominator={group.task_count}
                 step={group.step}
                 onOpen={onOpen}
               />

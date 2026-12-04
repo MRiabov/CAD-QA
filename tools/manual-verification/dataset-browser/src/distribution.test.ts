@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { buildDistributionSummary, distributionFilter, shareText } from "./distribution";
-import type { TaskDistribution } from "./types";
+import type { DistributionValue, TaskDistribution } from "./types";
+
+function value(name: string, count: number): DistributionValue {
+  return { value: name, count, expected: false, flag: null, bound: null, target: null };
+}
 
 const DISTRIBUTION: TaskDistribution = {
   total: 5,
@@ -10,19 +14,28 @@ const DISTRIBUTION: TaskDistribution = {
       dimension: "clue_type",
       label: "Clue types",
       multi_valued: true,
-      values: [
-        { value: "property", count: 3 },
-        { value: "none", count: 1 },
-      ],
+      values: [value("property", 3), value("none", 1)],
+      flagged_count: 0,
+      share_total: 5,
     },
     {
       dimension: "answer_meaning",
       label: "Answer meaning",
       multi_valued: false,
+      values: [value("length", 3), value("area", 2)],
+      flagged_count: 0,
+      share_total: 5,
+    },
+    {
+      dimension: "answer_format",
+      label: "Answer format",
+      multi_valued: false,
       values: [
-        { value: "length", count: 3 },
-        { value: "area", count: 2 },
+        value("number", 4),
+        { value: "bounding_box", count: 0, expected: true, flag: "missing", bound: null, target: null },
       ],
+      flagged_count: 1,
+      share_total: 5,
     },
   ],
   steps: [
@@ -34,10 +47,9 @@ const DISTRIBUTION: TaskDistribution = {
           dimension: "target_category",
           label: "Target category",
           multi_valued: false,
-          values: [
-            { value: "edge", count: 1 },
-            { value: "face", count: 1 },
-          ],
+          values: [value("edge", 1), value("face", 1)],
+          flagged_count: 0,
+          share_total: 2,
         },
       ],
     },
@@ -49,11 +61,16 @@ const DISTRIBUTION: TaskDistribution = {
           dimension: "target_category",
           label: "Target category",
           multi_valued: false,
-          values: [{ value: "vertex", count: 2 }],
+          values: [value("vertex", 2)],
+          flagged_count: 0,
+          share_total: 2,
         },
       ],
     },
   ],
+  flagged_count: 1,
+  expected_basis: "support table and balance policy",
+  policy_path: "generator/config/p1/balance.yaml",
 };
 
 describe("buildDistributionSummary", () => {
@@ -64,6 +81,8 @@ describe("buildDistributionSummary", () => {
     expect(summary).toContain("- input: release · /tmp/release.parquet");
     expect(summary).toContain("- tasks: 5");
     expect(summary).toContain("- distinct programs: 1");
+    expect(summary).toContain("- coverage: support table and balance policy");
+    expect(summary).toContain("- gaps: 1");
     expect(summary).toContain("clue type and clue operation are multi-valued");
   });
 
@@ -74,6 +93,14 @@ describe("buildDistributionSummary", () => {
     expect(summary).toContain("- property: 3 (60%)");
     expect(summary).toContain("## Answer meaning");
     expect(summary).toContain("- area: 2 (40%)");
+  });
+
+  it("marks a gap inline and collects the gaps for an agent", () => {
+    const summary = buildDistributionSummary(DISTRIBUTION, "release", "");
+
+    expect(summary).toContain("- bounding_box: 0 (0%) — missing");
+    expect(summary).toContain("## Coverage gaps");
+    expect(summary).toContain("- Answer format · bounding_box: 0 (0%) — missing");
   });
 
   it("writes one compact group per reasoning step", () => {

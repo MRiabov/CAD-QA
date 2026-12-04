@@ -338,9 +338,15 @@ export type DistributionDimension =
   | "state_scope"
   | "possible_answer_count";
 
+export type DistributionFlag = "missing" | "below_minimum" | "below_target";
+
 export interface DistributionValue {
   value: string;
   count: number;
+  expected: boolean;
+  flag: DistributionFlag | null;
+  bound: number | null;
+  target: number | null;
 }
 
 export interface DistributionSection {
@@ -348,6 +354,8 @@ export interface DistributionSection {
   label: string;
   multi_valued: boolean;
   values: DistributionValue[];
+  flagged_count: number;
+  share_total: number;
 }
 
 export interface DistributionStep {
@@ -361,6 +369,9 @@ export interface TaskDistribution {
   distinct_programs: number;
   sections: DistributionSection[];
   steps: DistributionStep[];
+  flagged_count: number;
+  expected_basis: string | null;
+  policy_path: string | null;
 }
 
 export type SupportGapKind = "open" | "structural";

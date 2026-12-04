@@ -34,26 +34,25 @@ This is a manual-verification devtool. The generator never imports it.
 from __future__ import annotations
 
 import argparse
-import getpass
 import json
 import logging
 import mimetypes
 import random
 import threading
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any, override
 from urllib.parse import parse_qs, unquote, urlparse
 
 from pydantic import ValidationError
+from task_balance_policy import BalancePolicy, load_balance_policy
 from task_bindings import (
     GraphIndex,
     TaskDefinitionRow,
     build_choice_labels,
     build_highlights,
     definition_hashes,
-    graph_entity_paths,
     load_task_definitions,
 )
 from task_distribution import TaskDistribution, build_distribution
@@ -82,7 +81,6 @@ from task_oracle_highlights import oracle_highlights
 from task_oracles import (
     GoldStore,
     GoldVerdictRequest,
-    load_oracle_rows,
     oracle_diagnostics,
     oracle_scene_sha256,
 )
@@ -98,11 +96,8 @@ from task_release import (
     detail,
     execute_program,
     gold_progress,
-    load_release_rows,
-    load_run_rows,
     release_run_dir,
     release_table_path,
-    resolve_run_dir,
     summary,
 )
 from task_review_queue import (
@@ -124,6 +119,7 @@ from task_support import (
 
 LOGGER = logging.getLogger("cadqa.dataset_browser")
 MAX_PAGE_SIZE = 200
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 FALLBACK_HTML = """<!doctype html>
 <html lang="en">
@@ -163,6 +159,9 @@ class TaskIndex:
         input_path: str = "",
         support: SupportTable | None = None,
         support_reason: str | None = None,
+        balance: BalancePolicy | None = None,
+        balance_path: str | None = None,
+        run_mode: str = "release",
     ) -> None:
         self.rows = rows
         self.cache_dir = cache_dir
@@ -176,6 +175,9 @@ class TaskIndex:
         self.eval_traces = eval_traces
         self.support = support
         self.support_reason = support_reason
+        self.balance = balance
+        self.balance_path = balance_path
+        self.run_mode = run_mode
         for row in self.rows:
             definition = self.definitions.get(row.task_id)
             if definition is not None:
@@ -450,7 +452,13 @@ class TaskIndex:
     def distribution(self) -> TaskDistribution:
         """The whole-input task distribution, independent of the list filters."""
 
-        return build_distribution(self.rows)
+        return build_distribution(
+            self.rows,
+            support=self.support,
+            balance=self.balance,
+            policy_path=self.balance_path,
+            run_mode=self.run_mode,
+        )
 
     def support_table(self) -> SupportTableView:
         """The run's whole support table, or why it is unavailable."""
@@ -805,105 +813,6 @@ def build_handler(
     )
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
-    inputs = parser.add_mutually_exclusive_group(required=True)
-    inputs.add_argument(
-        "--run",
-        type=Path,
-        help="run directory whose 04 rendered parts are the review table",
-    )
-    inputs.add_argument(
-        "--release",
-        type=Path,
-        help="exported release directory, current symlink, or release.parquet",
-    )
-    inputs.add_argument(
-        "--oracles",
-        type=Path,
-        help="directory of task-construction gold records",
-    )
-    parser.add_argument(
-        "--oracles-recursive",
-        action="store_true",
-        help=(
-            "also load gold records in subdirectories, so the P0 parent and "
-            "the P1 design set share one review queue"
-        ),
-    )
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=Path("runs/manual_verification/dataset_browser/cache"),
-        help="scene cache; one JSON per program and definition",
-    )
-    parser.add_argument(
-        "--web-dist",
-        type=Path,
-        default=Path(__file__).with_name("dataset-browser") / "dist",
-        help="built Vite+ app to serve",
-    )
-    parser.add_argument(
-        "--definitions",
-        type=Path,
-        help="task-definition parts used to key the review ledger and scene",
-    )
-    parser.add_argument(
-        "--review-ledger",
-        type=Path,
-        help="review ledger path; defaults to the run's 05 pipeline stage directory",
-    )
-    parser.add_argument(
-        "--reviewer",
-        default=getpass.getuser(),
-        help="reviewer name recorded in the ledger",
-    )
-    parser.add_argument(
-        "--support-table",
-        type=Path,
-        help="task reasoning step support table for the review queue",
-    )
-    parser.add_argument(
-        "--graph",
-        type=Path,
-        help="02c CAD graph entities directory used for clue colours",
-    )
-    parser.add_argument(
-        "--absence-ledger",
-        type=Path,
-        help="absence ledger path; defaults to the release or run directory",
-    )
-    parser.add_argument(
-        "--residual-ledger",
-        type=Path,
-        help="geometry residual ledger path; defaults to the release or run directory",
-    )
-    parser.add_argument(
-        "--target-ledger",
-        type=Path,
-        help="live target ledger JSON; defaults to the run's 03a pipeline stage directory",
-    )
-    parser.add_argument(
-        "--release-selection",
-        type=Path,
-        help="release selection JSON; defaults to the run's 03d pipeline stage directory",
-    )
-    parser.add_argument(
-        "--eval-run",
-        type=Path,
-        action="append",
-        default=[],
-        metavar="DIR",
-        help=(
-            "evaluation run directory whose transcripts and grades the trace "
-            "pane reads; repeat to compare runs"
-        ),
-    )
-    return parser
-
-
 def run_artifact(run_dir: Path | None, relative: str) -> Path | None:
     """A run-level control record, for a run directory or a release inside one."""
 
@@ -991,6 +900,65 @@ def build_support(
     return load_support_table(support_path), None
 
 
+def run_scope(run_dir: Path | None) -> str:
+    """The run's implementation scope, or ``p1`` when the input names none."""
+
+    if run_dir is None:
+        return "p1"
+    manifest = run_dir / "run.json"
+    if not manifest.is_file():
+        return "p1"
+    try:
+        value = json.loads(manifest.read_text(encoding="utf-8")).get(
+            "implementation_scope"
+        )
+    except (OSError, ValueError):
+        return "p1"
+    return value if value in ("p0", "p1", "p2") else "p1"
+
+
+def run_mode_of(run_dir: Path | None) -> str:
+    """The run's mode, or ``release`` when the input names none."""
+
+    if run_dir is None:
+        return "release"
+    manifest = run_dir / "run.json"
+    if not manifest.is_file():
+        return "release"
+    try:
+        value = json.loads(manifest.read_text(encoding="utf-8")).get("run_mode")
+    except (OSError, ValueError):
+        return "release"
+    return value if value in ("release", "dev_sample") else "release"
+
+
+def build_balance(
+    args: argparse.Namespace,
+    run_dir: Path | None,
+    input_kind: str,
+) -> tuple[BalancePolicy | None, str | None]:
+    """Resolve and read the balance policy the distribution compares with.
+
+    Gold records are not a release composition, so they never load one.
+    """
+
+    if input_kind == "gold":
+        return None, None
+    path = args.balance
+    if path is None:
+        path = (
+            PROJECT_ROOT / "generator" / "config" / run_scope(run_dir) / "balance.yaml"
+        )
+    if not path.is_file():
+        if args.balance is not None:
+            raise SystemExit(f"balance policy does not exist: {path}")
+        return None, None
+    try:
+        return load_balance_policy(path), str(path)
+    except (OSError, TypeError, ValueError) as error:
+        raise SystemExit(f"cannot read balance policy {path}: {error}") from error
+
+
 def build_queue(
     rows: list[TaskRow],
     review_store: ReviewStore,
@@ -1003,154 +971,7 @@ def build_queue(
     return ReviewQueue(rows, review_store, release_seed(run_dir)), None
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-    )
-    review_store: ReviewStore | None = None
-    gold_store: GoldStore | None = None
-    ledger_store = LedgerStore(None, None)
-    graph: GraphIndex | None = None
-    try:
-        eval_traces = EvalTraceIndex(args.eval_run)
-    except Exception as error:
-        raise SystemExit(f"cannot read evaluation run: {error}") from error
-    if args.oracles_recursive and args.oracles is None:
-        raise SystemExit("--oracles-recursive needs --oracles")
-    if args.oracles is not None:
-        rows = load_oracle_rows(args.oracles, recursive=args.oracles_recursive)
-        gold_store = GoldStore(
-            args.oracles, args.reviewer, recursive=args.oracles_recursive
-        )
-        index = TaskIndex(
-            rows,
-            args.cache_dir,
-            input_kind="gold",
-            gold_store=gold_store,
-            review_queue=GoldReviewQueue(rows),
-            eval_traces=eval_traces,
-            input_path=str(args.oracles),
-            support_reason="gold records have no support table",
-        )
-        input_line = f"Gold oracles: {args.oracles}"
-        title = "CAD-QA gold oracle review"
-        queue_line = "Review queue: unreviewed records first"
-    else:
-        if args.run is not None:
-            run_dir = resolve_run_dir(args.run)
-            rows, table_path = load_run_rows(run_dir)
-            input_line = f"Run rendered table: {table_path}"
-        else:
-            run_dir = release_run_dir(args.release)
-            table_path = release_table_path(args.release)
-            rows = load_release_rows(table_path)
-            input_line = f"Release table: {table_path}"
-        definitions = load_definitions(args, run_dir)
-        if args.graph is not None:
-            graph = GraphIndex(graph_entity_paths(args.graph))
-        review_store = build_review_store(args, definitions, run_dir)
-        support, support_reason = build_support(args, run_dir)
-        queue, queue_reason = build_queue(rows, review_store, run_dir)
-        index = TaskIndex(
-            rows,
-            args.cache_dir,
-            input_kind="release",
-            review_store=review_store,
-            definitions=definitions,
-            graph=graph,
-            review_queue=queue,
-            queue_reason=queue_reason,
-            eval_traces=eval_traces,
-            input_path=str(table_path),
-            support=support,
-            support_reason=support_reason,
-        )
-        if args.run is not None:
-            absence_path = args.absence_ledger or run_ledger_path(
-                run_dir, "absence-ledger.parquet"
-            )
-            residual_path = args.residual_ledger or run_ledger_path(
-                run_dir, "residual-ledger.parquet"
-            )
-        else:
-            absence_path = args.absence_ledger or default_ledger_path(
-                args.release, "absence-ledger.parquet"
-            )
-            residual_path = args.residual_ledger or default_ledger_path(
-                args.release, "residual-ledger.parquet"
-            )
-        ledger_store = LedgerStore(
-            absence_path,
-            residual_path,
-            args.target_ledger
-            or run_artifact(run_dir, "03a-allocate-task-quotas/target-ledger.json"),
-            args.release_selection
-            or run_artifact(run_dir, "03d-select-release-tasks/release-selection.json"),
-        )
-        title = "CAD-QA dataset browser"
-        queue_line = (
-            "Review queue: available"
-            if queue is not None
-            else f"Review queue: unavailable ({queue_reason})"
-        )
-    server = ThreadingHTTPServer(
-        (args.host, args.port),
-        build_handler(
-            index,
-            args.web_dist,
-            review_store,
-            ledger_store,
-            eval_traces,
-        ),
-    )
-    url = f"http://{args.host}:{server.server_port}"
-    built = "built" if args.web_dist.is_dir() else "not built; run pnpm build"
-    print(f"Serving {title} at {url}")
-    print(input_line)
-    print(f"Rows: {len(index.rows)}")
-    print(queue_line)
-    support_view = index.support_table()
-    if support_view.available:
-        total = support_view.supported_count + support_view.unsupported_count
-        print(
-            f"Support table: {support_view.supported_count} / {total} cells "
-            f"supported ({support_view.open_count} open, "
-            f"{support_view.structural_count} structural)"
-        )
-    else:
-        print(f"Support table: unavailable ({support_view.reason})")
-    if args.oracles is not None:
-        print("Clue colours: from the record's entity descriptors")
-    else:
-        print(f"Clue colours: {'available' if graph is not None else 'neutral scene'}")
-    print(f"Scene cache: {args.cache_dir}")
-    print(
-        "Eval traces: "
-        + (
-            f"{len(eval_traces.runs)} run(s)"
-            if eval_traces.available
-            else "disabled (no --eval-run)"
-        )
-    )
-    print(f"Web app: {args.web_dist} ({built})")
-    if gold_store is not None:
-        print(f"Review: accept/reject as {gold_store.reviewer}")
-    else:
-        print(
-            f"Review: {'enabled' if review_store and review_store.enabled else 'read-only'}"
-        )
-    if review_store is not None and review_store.reason is not None:
-        print(f"Review unavailable: {review_store.reason}")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nStopping dataset browser")
-    finally:
-        server.server_close()
-    return 0
-
-
 if __name__ == "__main__":
+    from dataset_browser_cli import main
+
     raise SystemExit(main())

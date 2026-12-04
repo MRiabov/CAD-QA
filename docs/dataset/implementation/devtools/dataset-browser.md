@@ -27,7 +27,11 @@ its letter at the entity the option names, 2026-12-03; the Review coverage view
 also aggregates clue coverage by exact clue-type combination, with click-through
 to the matching tasks, 2026-12-04; the review gate and the browser's Review
 coverage and queue move from per-step answer cells and tier targets to review
-predicates, answer meanings, and answer formats, 2026-12-04. Browsing a run's
+predicates, answer meanings, and answer formats, 2026-12-04; the Distribution
+view flags a whole-input value the support table or balance policy expects but
+the input lacks, and a value under a policy floor, the planned operation range,
+or a Split task target on a release input, 2026-12-04.
+Browsing a run's
 rendered
 table, an exported release table, or the
 checked-in gold task oracles, the dataset release task review ledger write, the
@@ -166,6 +170,9 @@ directory or a parts directory containing `*/nodes.parquet` files.
 `--absence-ledger` and `--residual-ledger` override the two derived ledger
 paths. `--target-ledger` and `--release-selection` override the two run-level
 control records and default to the run's `03a` and `03d` directories.
+`--balance` supplies the balance policy the Distribution view compares against,
+and defaults to `generator/config/<implementation_scope>/balance.yaml`, or
+`p1` when the input has no run manifest.
 
 A run or release produced by the [reproduction CLI](reproduction.md#review) has
 a defaulted launcher: `reproduce.py review` derives the graph, the support
@@ -425,7 +432,7 @@ clue type, clue operation, answer meaning, answer format, target category,
 program family, geometry requirement, and, for gold records, state scope and
 possible-answer count. It answers what the input contains, which the task list
 does not: the list shows one page, and the review coverage view aggregates the
-review matrix. The view reads the whole input and ignores the task-list filters,
+review gate. The view reads the whole input and ignores the task-list filters,
 so its numbers do not change when a filter is set. A click applies a value as a
 filter and opens the matching tasks.
 
@@ -433,37 +440,91 @@ A row contributes one count per dimension value it carries. Clue type and clue
 operation are multi-valued: a task with two clue types counts once in each clue
 type, so a section's counts can exceed the task count and its shares can sum
 past 100%. A task with no clue contributes to the `none` clue type. Every other
-section counts each task once. A share is the count divided by the task count —
-the whole input, or the step group's task count — not by the section's own
-total, so a multi-valued section's shares stay comparable with the other
-sections.
+section counts each task once. A share is the count divided by the section's
+share total. The share total is the task count — the whole input, or the step
+group's task count — for every section except clue operation, which divides by
+its clue-operation occurrences because the balance policy counts occurrences. A
+multi-valued section's shares can therefore sum past 100%, while clue-operation
+shares sum to 100%.
 
-The sections keep the dimension order above. A section is present only when a
-row carries a value for it, so a release row set without task definitions has no
-clue-operation section, and a gold record set has no program-family section. The
-header carries the task count and distinct-program count.
+### Coverage gaps
 
-Values are ordered by count, largest first, then by value; the numeric
-dimensions, task reasoning step count and possible-answer count, are ordered
-ascending by number instead.
+A whole-input section can hold a value the input does not contain. The view
+marks such a value instead of omitting it, so a missing answer format or clue
+operation is visible without opening the support table:
+
+- **missing** — the dimension value is expected but no task in the input carries
+  it.
+- **below** — the dimension value is present, but its share is under a balance
+  policy floor, the planned operation range, or, for a release input, a Split
+  task target outside its tolerance.
+
+The expected values come from the run's task reasoning step support table for
+clue type, answer meaning, answer format, and target category: a value is
+expected when the table marks it supported at a step count the input carries.
+Clue operation and split values have no support-table row; their expected set is
+the balance policy's operation targets and, for a release input, the release
+split shares. A dev sample reports the split share in its `05` manifest, so the
+view shows the present split counts without a split gap. The balance policy also
+supplies the floors: `answer_format.min`, `answer_meaning.min`,
+`release.built_shape_min_share` for the `yes` geometry value, and
+`release.splits` with `release.share_tolerance` for split values on a release
+input. An operation
+value is red only when its occurrence share is under `0.5 ×` its target, the
+acceptable lower bound in the [operation balance
+plan](../../../../plans/dec/02/operation-balance-final.md); the preferred range
+is `0.8t..1.25t`, and the release operation check is deferred
+(`generator/config/p1/balance.yaml`), so a value inside the acceptable range is
+not a gap. The section keeps the occurrence share so the reviewer can compare
+it with the target, and the row's tooltip names both the acceptable floor and
+the target. A dimension that declares only a maximum is not flagged below;
+over-representation is not a coverage gap.
+
+A missing or below value leads its section, then values follow by count. The
+row carries the dimension value, its count, its share, and a `missing` or
+`below` marker.
+The header reports the gap count, and **Copy distribution** writes the same gaps
+for an agent. The view does not show a per-step gap: a value supported at two
+step counts but present at one is present in the whole-input union, and the
+release `*_coverage` checks are the per-step authority
+([release checks](../pipeline/05-validate-and-export-release/release-checks.md#coverage)).
+For a release or run input the view reads a support table when the input is a
+run, a release inside one, or `--support-table` supplies one, and it reads a
+balance policy from `--balance` or the scope default. A gold record set has
+neither, so it has no missing or below rows. The balance policy path otherwise
+follows the run's implementation scope and defaults to
+`generator/config/p1/balance.yaml`.
+
+The sections keep the dimension order above. A section is present when a row
+carries a value for it or the expected set names a value, so a release with no
+clue-operation row still shows the operations the balance policy targets, and a
+gold record set has no program-family section. The header carries the task
+count, distinct-program count, and gap count.
+
+Values are ordered with a flagged value first, then by count, largest first,
+then by value; the numeric dimensions, task reasoning step count and
+possible-answer count, are ordered ascending by number instead.
 
 Below the sections the view repeats five dimensions at every reasoning step
 count: clue type, clue operation, answer meaning, answer format, and target
 category. One group per step count holds its task count and sections, so the
 same input can be read at one step count. Clicking a value in a step group
-applies both that dimension value and the step count to the task list.
+applies both that dimension value and the step count to the task list. A step
+group is a count, not a coverage check: it never shows a missing value, because
+a step group has no expected set.
 
 The header's **Copy distribution** button copies one Markdown message for an
 agent: the input, the counts, the counting rule, every whole-input section with
-each value's count and share, and every step group. It writes nothing. Like
-`Copy diagnostics`, the text is data only — it carries no question or
-instruction — so the reviewer writes the ask before pasting. The button reports
-`Copied` for two seconds, or `Copy failed` when the clipboard rejects the write.
+each value's count and share, the coverage gaps, and every step group. It writes
+nothing. Like `Copy diagnostics`, the text is data only — it carries no question
+or instruction — so the reviewer writes the ask before pasting. The button
+reports `Copied` for two seconds, or `Copy failed` when the clipboard rejects
+the write.
 
-The view does not read the support table, the quota targets, or the release
-selection, and it never says whether a composition is adequate: it counts what
-the input holds. The live target ledger and the release selection views report
-the targets and how each release target was filled.
+The view reads the support table and the balance policy, but it never says
+whether a release is adequate: it shows the gaps a reviewer can act on. The live
+target ledger and the release selection views report the quota targets and how
+each release target was filled, and the release checks are the enforced verdict.
 
 ## Eval traces
 
@@ -572,7 +633,7 @@ reproducible from `program_sha256`, the `TaskDefinition`, the CAD graph, and
 | `GET /api/task-trace?task_id=&run_id=&trial=&retry=` | One attempt's projected stream: system and user messages, nudges, assistant text with its reasoning and tool calls, tool results with their exit status, and per-completion tokens and cost. |
 | `GET /api/review-queue?offset=&limit=&<filters>` | The review queue in priority order, with each task's primary uncovered predicate, its uncovered answer meanings and formats, latest verdict, gap flag, and order reason. A release orders by predicate gap, then answer meaning or format gap; gold orders by verdict state. The filters keep the list's current filter values; `clue_predicate` narrows it to one predicate. |
 | `GET /api/review-coverage` | The whole-release coverage aggregation: every review predicate, answer meaning, and answer format with its task and verdict counts, the covered and total counts, the current defect tasks, every exact clue type combination with the same counts, and whether the review gate would be blocked. Unavailable in gold mode, with the reason. |
-| `GET /api/distribution` | The whole input's task counts along its composition dimensions, with the distinct-program count and one clue, clue-operation, answer-meaning, answer-format, and target-category group per task reasoning step count. Ignores the task-list filters. |
+| `GET /api/distribution` | The whole input's task counts along its composition dimensions, with the distinct-program count, the gap count, the balance policy path, each section's share total, each whole-input value's expected and flagged state with its bound and target, and one clue, clue-operation, answer-meaning, answer-format, and target-category group per task reasoning step count. Ignores the task-list filters. |
 | `GET /api/support-table` | The produced support matrix: every dimension value's supported and unsupported cells at every step count, with reason codes, the supported and unsupported totals, the open and structural splits, the implementation scope, and the path. Unavailable outside a run or in gold mode, with the reason. |
 | `GET /api/reviews?task_id=` | The latest verdict for the task's current `(definition_sha256, prompt_sha256)` key, or none. |
 | `POST /api/reviews` | Appends one ledger row; the body carries `task_id`, `verdict`, and `defect_note`. `scene_sha256` and `scene_version` are optional and must match the served scene when present. |
